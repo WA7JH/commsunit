@@ -1,0 +1,47 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $ver = (Get-Item build\DireWolfStudio.exe).VersionInfo.FileVersion -replace '\.0$',''
+          $name = "DireWolfStudio-$ver"
+          New-Item -ItemType Directory -Force dist\$name | Out-Null
+          Copy-Item build\DireWolfStudio.exe, 'README - Dire Wolf Studio.txt', LICENSE dist\$name\
+          Copy-Item src\vendor\*LICENSE*.txt, src\vendor\APRS-SYMBOLS-COPYRIGHT.md dist\$name\
+          Compress-Archive -Path dist\$name\* -DestinationPath dist\$name.zip -Force
+          "ZIP=dist\$name.zip" | Out-File -Append $env:GITHUB_ENV
+          "VER=$ver" | Out-File -Append $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DireWolfStudio
+          path: ${{ env.ZIP }}
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = "Dire Wolf Studio $env:VER. Unzip into your Dire Wolf folder (next to direwolf.exe) and run DireWolfStudio.exe. See the README for what changed."
+          gh release create "$env:GITHUB_REF_NAME" "$env:ZIP" --title "Dire Wolf Studio $env:VER" --notes "$notes"

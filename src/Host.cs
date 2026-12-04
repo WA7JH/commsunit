@@ -1,0 +1,3833 @@
+// Dire Wolf Studio - a modern Windows front end for the Dire Wolf software TNC tools.
+// Small host process: runs the Dire Wolf command-line tools, streams their output to a
+// local web UI (served on the loopback interface only) and opens that UI in an Edge app window.
+// Targets .NET Framework 4.x, which ships with Windows 10 and 11, so no install is needed.
+
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using Microsoft.Win32.SafeHandles;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+[assembly: AssemblyTitle("Dire Wolf Studio")]
+[assembly: AssemblyProduct("Dire Wolf Studio")]
+[assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
+[assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
+[assembly: AssemblyVersion("1.17.0.0")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
+[assembly: AssemblyFileVersion("1.17.0.0")]
+
+namespace DireWolfStudio
+{
+    static class Program
+    {
+        public static readonly string[] Tools = {
+            "direwolf", "decode_aprs", "gen_packets", "atest", "kissutil", "text2tt", "tt2text",
+            "ttcalc", "ll2utm", "utm2ll", "log2gpx", "cm108", "tnctest", "aclients", "appserver"
+        };
+
+        public static string ToolDir;
+        public static bool Background;   // started at Windows sign-in: no window, TNC on, stay in the tray
+        public static string Token;
+        public static int Port;
+        public static bool IsWindows = Environment.OSVersion.Platform == PlatformID.Win32NT;
+        public static string AppDataDir;
+        public static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
+
+        [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+        static int sseClients = 0;
+        static DateTime lastClientSeen = DateTime.UtcNow;
+        static bool everConnected = false;
+        public static void ClientConnected() { Interlocked.Increment(ref sseClients); everConnected = true; lastClientSeen = DateTime.UtcNow; }
+        public static void ClientDisconnected() { Interlocked.Decrement(ref sseClients); lastClientSeen = DateTime.UtcNow; }
+
+        [STAThread]
+        static int Main(string[] args)
+        {
+            AppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DireWolfStudio");
+            try { Directory.CreateDirectory(AppDataDir); } catch { }
+            Log.Start(Path.Combine(AppDataDir, "studio.log"));
+            Jobs.DwLogPath = Path.Combine(AppDataDir, "direwolf.log");   // everything Dire Wolf prints, for troubleshooting
+            try { if (File.Exists(Jobs.DwLogPath) && new FileInfo(Jobs.DwLogPath).Length > 2 * 1024 * 1024) { File.Copy(Jobs.DwLogPath, Jobs.DwLogPath + ".old", true); File.Delete(Jobs.DwLogPath); } } catch { }
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Fatal(e.ExceptionObject as Exception);
+            try { return Run(args); }
+            catch (Exception ex) { Fatal(ex); return 1; }
+        }
+
+        static void Fatal(Exception ex)
+        {
+            Log.Write("FATAL: " + ex);
+            Jobs.KillAll();
+            if (IsWindows)
+            {
+                try
+                {
+                    System.Windows.Forms.MessageBox.Show(
+                        "Dire Wolf Studio stopped because of an error:\n\n" + (ex == null ? "unknown" : ex.Message) +
+                        "\n\nDetails are in " + Log.FilePath, "Dire Wolf Studio",
+                        System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+                }
+                catch { }
+            }
+            Environment.Exit(1);
+        }
+
+        static int Run(string[] args)
+        {
+            bool openBrowser = true;
+            int fixedPort = 0;
+            string toolArg = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--no-browser") openBrowser = false;
+                else if (args[i] == "--port" && i + 1 < args.Length) fixedPort = int.Parse(args[++i]);
+                else if (args[i] == "--tools" && i + 1 < args.Length) toolArg = args[++i];
+                else if (args[i] == "--token" && i + 1 < args.Length) Token = args[++i];
+                else if (args[i] == "--fake-devices") Devices.Fake = true;
+                else if (args[i] == "--background") Background = true;
+            }
+            Log.Write("Starting Dire Wolf Studio " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " on " + Environment.OSVersion + ", .NET " + Environment.Version + ", exe in " + AppDomain.CurrentDomain.BaseDirectory);
+
+            if (IsWindows)
+            {
+                try { SetProcessDPIAware(); } catch { }
+                try { System.Windows.Forms.Application.EnableVisualStyles(); } catch { }
+            }
+
+            // If another copy is already running and answering, just show its window.
+            string instFile = Path.Combine(AppDataDir, "instance.txt");
+            if (openBrowser && File.Exists(instFile))
+            {
+                string old = "";
+                try { old = File.ReadAllText(instFile).Trim(); } catch { }
+                if (old.Length > 0 && SelfTest(old))
+                {
+                    if (Background) { Log.Write("Already running; background start skipped."); return 0; }
+                    Log.Write("Another copy is running at " + old + "; opening its window.");
+                    Ui.Launch(old);
+                    return 0;
+                }
+            }
+
+            ToolDir = toolArg ?? Settings.Get("toolDir");
+            if (ToolDir == null || !HasTool(ToolDir, "direwolf")) ToolDir = AppDomain.CurrentDomain.BaseDirectory;
+            if (!HasTool(ToolDir, "direwolf"))
+            {
+                // Common layout: the studio exe sits next to (or one level above) the direwolf folder.
+                foreach (var d in SafeDirs(AppDomain.CurrentDomain.BaseDirectory))
+                    if (HasTool(d, "direwolf")) { ToolDir = d; break; }
+            }
+            ToolDir = ToolDir.TrimEnd('\\', '/');
+            Log.Write("Dire Wolf folder: " + ToolDir + (HasTool(ToolDir, "direwolf") ? "" : " (direwolf not found here)"));
+
+            if (Token == null)
+            {
+                var rnd = new byte[16];
+                new System.Security.Cryptography.RNGCryptoServiceProvider().GetBytes(rnd);
+                Token = BitConverter.ToString(rnd).Replace("-", "").ToLowerInvariant();
+            }
+
+            var server = new HttpServer();
+            Port = server.Start(fixedPort);
+            string url = "http://127.0.0.1:" + Port + "/?t=" + Token;
+            Log.Write("Listening on 127.0.0.1:" + Port);
+            ObjectBeacons.Init();
+            IsCache.Init();
+            IsBeacon.Init();
+            AprsIs.AutoStart();
+            Adsb.AutoStart();
+            AcRegistry.Init();
+            Ais.AutoStart();
+            Sdr.AutoStart();
+            try { File.WriteAllText(instFile, url); } catch { }
+
+            if (!SelfTest(url))
+            {
+                Log.Write("Self-test failed: could not load the page from 127.0.0.1:" + Port);
+                if (IsWindows)
+                    System.Windows.Forms.MessageBox.Show(
+                        "Dire Wolf Studio started its local server on 127.0.0.1:" + Port + " but could not reach it.\n\n" +
+                        "Security software on this computer may be blocking local connections for programs that aren't signed. " +
+                        "Ask your IT team to allow DireWolfStudio.exe, or try running it from a different folder.\n\nLog: " + Log.FilePath,
+                        "Dire Wolf Studio", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
+            }
+            else Log.Write("Self-test OK");
+
+            if (Background || Settings.Get("autoStart") == "true")
+            {
+                try { Jobs.StartTnc(); Log.Write("Started the TNC automatically"); }
+                catch (Exception ex) { Log.Write("Automatic TNC start failed: " + ex.Message); }
+            }
+
+            if (openBrowser && !Background) Ui.Launch(url);
+
+            if (IsWindows && openBrowser) Tray.Run(url);   // message loop until the window closes or Quit is chosen
+            else
+            {
+                while (true) Thread.Sleep(1000);
+            }
+
+            Log.Write("Exiting");
+            Jobs.KillAll();
+            try { File.Delete(instFile); } catch { }
+            return 0;
+        }
+
+        // Should the app exit? True a few seconds after the last window closes.
+        public static bool KeepRunning { get { return Background || Settings.Get("keepRunning") == "true"; } }
+        public static bool WindowClosed
+        {
+            get { return everConnected && sseClients <= 0 && (DateTime.UtcNow - lastClientSeen).TotalSeconds > 8; }
+        }
+        public static bool ShouldExit()
+        {
+            if (KeepRunning) return false;                 // stays in the tray until Quit
+            return WindowClosed;
+        }
+
+        // Load our own page over the loopback interface to prove the server answers.
+        static bool SelfTest(string url)
+        {
+            try
+            {
+                var u = new Uri(url);
+                using (var c = new TcpClient())
+                {
+                    var ar = c.BeginConnect(IPAddress.Loopback, u.Port, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(3000)) return false;
+                    c.EndConnect(ar);
+                    c.ReceiveTimeout = 3000;
+                    var st = c.GetStream();
+                    var req = Encoding.ASCII.GetBytes("GET /api/ping" + u.Query + " HTTP/1.1\r\nHost: 127.0.0.1:" + u.Port + "\r\nConnection: close\r\n\r\n");
+                    st.Write(req, 0, req.Length);
+                    var buf = new byte[64];
+                    int n = st.Read(buf, 0, buf.Length);
+                    return n > 12 && Encoding.ASCII.GetString(buf, 0, n).StartsWith("HTTP/1.1 200");
+                }
+            }
+            catch (Exception ex) { Log.Write("Self-test error: " + ex.Message); return false; }
+        }
+
+        static IEnumerable<string> SafeDirs(string root)
+        {
+            var list = new List<string>();
+            try { list.AddRange(Directory.GetDirectories(root)); } catch { }
+            try { var p = Directory.GetParent(root.TrimEnd('\\', '/')); if (p != null) list.Add(p.FullName); } catch { }
+            return list;
+        }
+
+        public static bool HasTool(string dir, string tool)
+        {
+            try { return File.Exists(ToolPath(dir, tool)); } catch { return false; }
+        }
+
+        public static string ToolPath(string dir, string tool)
+        {
+            return Path.Combine(dir, IsWindows ? tool + ".exe" : tool);
+        }
+
+        public static string ResolvePath(string p)
+        {
+            if (string.IsNullOrEmpty(p)) return ToolDir;
+            p = Environment.ExpandEnvironmentVariables(p);
+            return Path.IsPathRooted(p) ? p : Path.GetFullPath(Path.Combine(ToolDir, p));
+        }
+    }
+
+    // ---------------------------------------------------------------- log file
+    static class Log
+    {
+        public static string FilePath;
+        static readonly object gate = new object();
+        public static void Start(string path)
+        {
+            FilePath = path;
+            try { if (File.Exists(path) && new FileInfo(path).Length > 512 * 1024) File.Delete(path); } catch { }
+        }
+        public static void Write(string msg)
+        {
+            try { lock (gate) File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "  " + msg + Environment.NewLine); } catch { }
+            try { Console.WriteLine(msg); } catch { }
+        }
+    }
+
+    // ---------------------------------------------------------------- CAT push to talk (Dire Wolf for Windows has no hamlib)
+    // The configuration carries a comment line such as
+    //   # Dire Wolf Studio CAT PTT: protocol=anytone port=COM5 baud=115200 civ=94 channel=0
+    // Dire Wolf runs with "-d o", prints "PTT 0 = 1" / "PTT 0 = 0", and we send the radio's own commands.
+    class CatPtt
+    {
+        public string Protocol, Port; public int Baud = 115200, Channel = 0; byte Civ = 0x94;
+        System.IO.Ports.SerialPort sp; Stream fakeOut; System.Threading.Timer keepAlive;
+        readonly object gate = new object(); bool keyed;
+        static readonly System.Text.RegularExpressions.Regex PttLine = new System.Text.RegularExpressions.Regex(@"^\s*PTT\s+(\d+)\s*=\s*([01])\s*$");
+
+        public string Describe
+        {
+            get { return Protocol == "anytone" ? "AnyTone mic protocol" : Protocol == "icom" ? "Icom CI-V, address " + Civ.ToString("X2") : Protocol == "yaesu" ? "Yaesu TX1;/TX0;" : "Kenwood/Elecraft TX;/RX;"; }
+        }
+
+        public static CatPtt ForConfig(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return null;
+                foreach (var raw in File.ReadAllLines(path))
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(raw, @"^#\s*Dire Wolf Studio CAT PTT:\s*(.*)$");
+                    if (!m.Success) continue;
+                    var c = new CatPtt();
+                    foreach (System.Text.RegularExpressions.Match kv in System.Text.RegularExpressions.Regex.Matches(m.Groups[1].Value, @"(\w+)=(\S+)"))
+                    {
+                        string k = kv.Groups[1].Value.ToLowerInvariant(), v = kv.Groups[2].Value;
+                        if (k == "protocol") c.Protocol = v.ToLowerInvariant();
+                        else if (k == "port") c.Port = v;
+                        else if (k == "baud") int.TryParse(v, out c.Baud);
+                        else if (k == "channel") int.TryParse(v, out c.Channel);
+                        else if (k == "civ") { int a; if (int.TryParse(v, System.Globalization.NumberStyles.HexNumber, null, out a)) c.Civ = (byte)a; }
+                    }
+                    if (string.IsNullOrEmpty(c.Port) || string.IsNullOrEmpty(c.Protocol)) return null;
+                    if (c.Protocol == "anytone") c.Baud = 115200;
+                    return c;
+                }
+            }
+            catch (Exception ex) { Log.Write("CAT PTT config: " + ex.Message); }
+            return null;
+        }
+
+        public string Open()
+        {
+            try
+            {
+                if (Devices.Fake && Port.StartsWith("file:")) fakeOut = new FileStream(Port.Substring(5), FileMode.Create, FileAccess.Write, FileShare.Read);
+                else
+                {
+                    sp = new System.IO.Ports.SerialPort(Port, Baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
+                    { Handshake = System.IO.Ports.Handshake.None, WriteTimeout = 500 };
+                    sp.Open();
+                    try { sp.RtsEnable = false; sp.DtrEnable = false; } catch { }   // don't key anything by accident
+                }
+                if (Protocol == "anytone")   // the radio expects the mic's heartbeat about once a second
+                    keepAlive = new System.Threading.Timer(_ => { lock (gate) { if (!keyed) Write(new byte[] { 0x06 }); } }, null, 0, 1000);
+                Log.Write("CAT PTT open: " + Describe + " on " + Port + " at " + Baud);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("CAT PTT open failed on " + Port + ": " + ex.Message);
+                Close();
+                return ex is UnauthorizedAccessException ? "the port is in use by another program" : ex.Message;
+            }
+        }
+
+        public void OnLine(string line)
+        {
+            var m = PttLine.Match(line);
+            if (!m.Success || int.Parse(m.Groups[1].Value) != Channel) return;
+            Key(m.Groups[2].Value == "1");
+        }
+
+        public void Key(bool on)
+        {
+            lock (gate)
+            {
+                keyed = on;
+                switch (Protocol)
+                {
+                    case "anytone": Write(new byte[] { 0x41, (byte)(on ? 1 : 0), 0, 0, 0, 0, 0, 0x06 }); break;
+                    case "icom": Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x1C, 0x00, (byte)(on ? 1 : 0), 0xFD }); break;
+                    case "yaesu": Write(Encoding.ASCII.GetBytes(on ? "TX1;" : "TX0;")); break;
+                    default: Write(Encoding.ASCII.GetBytes(on ? "TX;" : "RX;")); break;
+                }
+            }
+        }
+
+        void Write(byte[] b)
+        {
+            try
+            {
+                if (fakeOut != null) { fakeOut.Write(b, 0, b.Length); fakeOut.Flush(); }
+                else if (sp != null && sp.IsOpen) sp.Write(b, 0, b.Length);
+            }
+            catch (Exception ex) { Log.Write("CAT PTT write failed: " + ex.Message); }
+        }
+
+        public void Close()
+        {
+            try { if (keepAlive != null) keepAlive.Dispose(); } catch { }
+            keepAlive = null;
+            lock (gate)
+            {
+                if (sp != null || fakeOut != null) { Key(false); Thread.Sleep(50); }   // always leave the radio unkeyed
+                try { if (sp != null) sp.Close(); } catch { }
+                try { if (fakeOut != null) fakeOut.Close(); } catch { }
+                sp = null; fakeOut = null;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- Ctrl+C for console programs
+    static class Console2
+    {
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool AttachConsole(uint pid);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool FreeConsole();
+        [DllImport("kernel32.dll")] static extern bool SetConsoleCtrlHandler(IntPtr handler, bool add);
+        [DllImport("kernel32.dll")] static extern bool GenerateConsoleCtrlEvent(uint ctrlEvent, uint processGroupId);
+        static readonly object gate = new object();
+
+        public static bool SendCtrlC(int pid)
+        {
+            lock (gate)
+            {
+                try
+                {
+                    FreeConsole();
+                    if (!AttachConsole((uint)pid)) return false;
+                    SetConsoleCtrlHandler(IntPtr.Zero, true);      // don't stop ourselves
+                    bool ok = GenerateConsoleCtrlEvent(0, 0);
+                    Thread.Sleep(300);
+                    FreeConsole();
+                    Thread.Sleep(200);
+                    SetConsoleCtrlHandler(IntPtr.Zero, false);
+                    return ok;
+                }
+                catch (Exception ex) { Log.Write("Ctrl+C failed: " + ex.Message); return false; }
+            }
+        }
+    }
+
+
+    // ---------------------------------------------------------------- Pseudo console for Dire Wolf
+    // Dire Wolf never flushes its output. Through a pipe, Windows holds it back in 4 KB chunks, so the
+    // level meter, packets and "PTT 0 = 1" (CAT keying) arrive late or only when it exits. Run in a
+    // pseudo console (Windows 10 1809 and later), its output is treated as going to a screen and arrives at once.
+    class VtLines
+    {
+        readonly Action<string> emit;
+        readonly StringBuilder line = new StringBuilder();
+        readonly StringBuilder param = new StringBuilder();
+        int state;   // 0 text, 1 after ESC, 2 CSI, 3 OSC, 4 OSC after ESC, 5 skip one char
+        public VtLines(Action<string> emit) { this.emit = emit; }
+
+        public void Feed(string chunk)
+        {
+            foreach (char c in chunk)
+            {
+                switch (state)
+                {
+                    case 0:
+                        if (c == '\x1b') state = 1;
+                        else if (c == '\n') Flush(true);
+                        else if (c == '\b') { if (line.Length > 0) line.Length--; }
+                        else if (c >= ' ' || c == '\t') line.Append(c);
+                        break;
+                    case 1:
+                        if (c == '[') { state = 2; param.Length = 0; }
+                        else if (c == ']') state = 3;
+                        else if (c == '(' || c == ')' || c == '#' || c == '%') state = 5;
+                        else state = 0;
+                        break;
+                    case 2:
+                        if (c >= '@' && c <= '~') { Csi(c, param.ToString()); state = 0; }
+                        else param.Append(c);
+                        break;
+                    case 3:
+                        if (c == '\x07') state = 0; else if (c == '\x1b') state = 4;
+                        break;
+                    case 4:
+                        state = c == '\\' ? 0 : 3;
+                        break;
+                    case 5:
+                        state = 0;
+                        break;
+                }
+            }
+        }
+
+        void Csi(char final, string p)
+        {
+            int n = 1; int.TryParse(p.Split(new[] { ';' })[0].TrimStart('?'), out n); if (n < 1) n = 1;
+            if (final == 'C') line.Append(' ', Math.Min(n, 400));          // the console sends runs of spaces as "move right"
+            else if ((final == 'H' || final == 'f') && line.Length > 0) Flush(false);   // moved to another row
+        }
+
+        public void Flush(bool always)
+        {
+            string t = line.ToString().TrimEnd(' ');
+            line.Length = 0;
+            if (always || t.Length > 0) emit(t);
+        }
+    }
+
+    class Pty
+    {
+        [StructLayout(LayoutKind.Sequential)] struct COORD { public short X, Y; }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct STARTUPINFO
+        {
+            public int cb; public string lpReserved, lpDesktop, lpTitle;
+            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+            public short wShowWindow, cbReserved2; public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+        }
+        [StructLayout(LayoutKind.Sequential)] struct STARTUPINFOEX { public STARTUPINFO StartupInfo; public IntPtr lpAttributeList; }
+        [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId; }
+
+        [DllImport("kernel32.dll", SetLastError = true)] static extern int CreatePseudoConsole(COORD size, SafeFileHandle hInput, SafeFileHandle hOutput, uint flags, out IntPtr hPC);
+        [DllImport("kernel32.dll")] static extern void ClosePseudoConsole(IntPtr hPC);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool CreatePipe(out SafeFileHandle read, out SafeFileHandle write, IntPtr sa, int size);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool InitializeProcThreadAttributeList(IntPtr list, int count, int flags, ref IntPtr size);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, IntPtr attr, IntPtr value, IntPtr size, IntPtr prev, IntPtr retSize);
+        [DllImport("kernel32.dll")] static extern void DeleteProcThreadAttributeList(IntPtr list);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern bool CreateProcessW(string app, StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string dir, ref STARTUPINFOEX si, out PROCESS_INFORMATION pi);
+        [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h, uint ms);
+        [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr h, out uint code);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr h, uint code);
+
+        IntPtr hPC, hProcess;
+        FileStream input;
+        Thread reader;
+        public int Pid;
+        volatile bool exited;
+        public int ExitCode = -1;
+        readonly object inGate = new object();
+
+        public static Pty Start(string exe, string args, string dir, Action<string> onLine, Action<int> onExit)
+        {
+            SafeFileHandle inRead, inWrite, outRead, outWrite;
+            if (!CreatePipe(out inRead, out inWrite, IntPtr.Zero, 0)) throw new Win32Exception();
+            if (!CreatePipe(out outRead, out outWrite, IntPtr.Zero, 0)) throw new Win32Exception();
+            var t = new Pty();
+            int hr = CreatePseudoConsole(new COORD { X = 1024, Y = 40 }, inRead, outWrite, 0, out t.hPC);
+            if (hr != 0) throw new Exception("CreatePseudoConsole failed (0x" + hr.ToString("X") + ")");
+
+            IntPtr size = IntPtr.Zero;
+            InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
+            IntPtr list = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (!InitializeProcThreadAttributeList(list, 1, 0, ref size)) throw new Win32Exception();
+                if (!UpdateProcThreadAttribute(list, 0, (IntPtr)0x00020016, t.hPC, (IntPtr)IntPtr.Size, IntPtr.Zero, IntPtr.Zero)) throw new Win32Exception();
+                var si = new STARTUPINFOEX();
+                si.StartupInfo.cb = Marshal.SizeOf(typeof(STARTUPINFOEX));
+                si.lpAttributeList = list;
+                PROCESS_INFORMATION pi;
+                var cmd = new StringBuilder("\"" + exe + "\" " + args);
+                if (!CreateProcessW(null, cmd, IntPtr.Zero, IntPtr.Zero, false, 0x00080000 /* EXTENDED_STARTUPINFO_PRESENT */, IntPtr.Zero, dir, ref si, out pi))
+                    throw new Win32Exception();
+                CloseHandle(pi.hThread);
+                t.hProcess = pi.hProcess; t.Pid = pi.dwProcessId;
+            }
+            catch { ClosePseudoConsole(t.hPC); inWrite.Dispose(); outRead.Dispose(); throw; }
+            finally { DeleteProcThreadAttributeList(list); Marshal.FreeHGlobal(list); inRead.Dispose(); outWrite.Dispose(); }
+
+            t.input = new FileStream(inWrite, FileAccess.Write, 1);
+            var vt = new VtLines(onLine);
+            t.reader = new Thread(() =>
+            {
+                var dec = new UTF8Encoding(false).GetDecoder();
+                var buf = new byte[4096]; var chars = new char[4096 + 4];
+                try
+                {
+                    using (var fs = new FileStream(outRead, FileAccess.Read, 1))
+                        for (int n; (n = fs.Read(buf, 0, buf.Length)) > 0; )
+                            vt.Feed(new string(chars, 0, dec.GetChars(buf, 0, n, chars, 0)));
+                }
+                catch { }
+                vt.Flush(false);
+            }) { IsBackground = true, Name = "pty reader" };
+            t.reader.Start();
+
+            new Thread(() =>
+            {
+                WaitForSingleObject(t.hProcess, 0xFFFFFFFF);
+                uint code; t.ExitCode = GetExitCodeProcess(t.hProcess, out code) ? (int)code : -1;
+                t.exited = true;
+                Thread.Sleep(200);                 // let the last output arrive
+                ClosePseudoConsole(t.hPC);         // ends the output pipe, so the reader finishes
+                t.reader.Join(3000);
+                try { t.input.Dispose(); } catch { }
+                CloseHandle(t.hProcess);
+                onExit(t.ExitCode);
+            }) { IsBackground = true, Name = "pty wait" }.Start();
+            return t;
+        }
+
+        public bool HasExited { get { return exited; } }
+        public bool WaitForExit(int ms) { var end = DateTime.Now.AddMilliseconds(ms); while (!exited && DateTime.Now < end) Thread.Sleep(50); return exited; }
+        public void Write(string text) { lock (inGate) { var b = Encoding.UTF8.GetBytes(text); input.Write(b, 0, b.Length); input.Flush(); } }
+        public void CtrlC() { try { Write("\x03"); } catch { } }
+        public void Kill() { if (!exited) TerminateProcess(hProcess, 1); }
+    }
+
+    // ---------------------------------------------------------------- GPS: Windows location or an NMEA receiver on a COM port
+    static class Gps
+    {
+        public static Dictionary<string, object> Read(string source, int baud)
+        {
+            if (string.IsNullOrEmpty(source) || source == "windows") return Windows();
+            if (Devices.Fake && source.StartsWith("file:")) return ParseFile(source.Substring(5));
+            return Nmea(source, baud);
+        }
+
+        static Dictionary<string, object> Fix(double lat, double lon, string src, Dictionary<string, object> extra)
+        {
+            var d = new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "source", src } };
+            if (extra != null) foreach (var kv in extra) d[kv.Key] = kv.Value;
+            return d;
+        }
+
+        // Windows location (built-in GPS, or Windows' Wi-Fi and network positioning).
+        // System.Device is loaded by name so this builds without it; it is part of .NET Framework on Windows.
+        static Dictionary<string, object> Windows()
+        {
+            if (Devices.Fake) return Fix(47.56501, -122.62402, "Windows location", new Dictionary<string, object> { { "accuracy", 18.0 } });
+            if (!Program.IsWindows) throw new Exception("Windows location is only available on Windows.");
+            Assembly asm;
+            try { asm = Assembly.Load("System.Device, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"); }
+            catch { throw new Exception("Windows location isn't available on this computer."); }
+            var wType = asm.GetType("System.Device.Location.GeoCoordinateWatcher");
+            var accType = asm.GetType("System.Device.Location.GeoPositionAccuracy");
+            object watcher = Activator.CreateInstance(wType, Enum.Parse(accType, "High"));
+            try
+            {
+                wType.GetMethod("TryStart", new[] { typeof(bool), typeof(TimeSpan) }).Invoke(watcher, new object[] { false, TimeSpan.FromSeconds(10) });
+                var deadline = DateTime.UtcNow.AddSeconds(20);
+                while (DateTime.UtcNow < deadline)
+                {
+                    string perm = Convert.ToString(wType.GetProperty("Permission").GetValue(watcher, null));
+                    string status = Convert.ToString(wType.GetProperty("Status").GetValue(watcher, null));
+                    if (perm == "Denied" || status == "Disabled")
+                        throw new Exception("Windows location is turned off for desktop apps. In Windows Settings, open Privacy & security > Location, turn on Location services and \"Let desktop apps access your location\", then try again.");
+                    object pos = wType.GetProperty("Position").GetValue(watcher, null);
+                    object loc = pos == null ? null : pos.GetType().GetProperty("Location").GetValue(pos, null);
+                    if (loc != null && !(bool)loc.GetType().GetProperty("IsUnknown").GetValue(loc, null))
+                    {
+                        double lat = (double)loc.GetType().GetProperty("Latitude").GetValue(loc, null);
+                        double lon = (double)loc.GetType().GetProperty("Longitude").GetValue(loc, null);
+                        double acc = (double)loc.GetType().GetProperty("HorizontalAccuracy").GetValue(loc, null);
+                        double alt = (double)loc.GetType().GetProperty("Altitude").GetValue(loc, null);
+                        var extra = new Dictionary<string, object>();
+                        if (!double.IsNaN(acc)) extra["accuracy"] = Math.Round(acc);
+                        if (!double.IsNaN(alt)) extra["alt"] = Math.Round(alt);
+                        return Fix(lat, lon, "Windows location", extra);
+                    }
+                    Thread.Sleep(500);
+                }
+                throw new Exception("Windows didn't report a position within 20 seconds. If this computer has no GPS, Windows uses nearby Wi-Fi networks, which needs Wi-Fi turned on.");
+            }
+            catch (TargetInvocationException ex) { throw new Exception("Windows location failed: " + (ex.InnerException ?? ex).Message); }
+            finally { try { wType.GetMethod("Stop").Invoke(watcher, null); ((IDisposable)watcher).Dispose(); } catch { } }
+        }
+
+        // A GPS that sends NMEA sentences on a serial or USB COM port. Tries the common speeds when baud is 0.
+        static Dictionary<string, object> Nmea(string port, int baud)
+        {
+            var bauds = baud > 0 ? new[] { baud } : new[] { 4800, 9600, 38400, 115200 };
+            bool sawNmea = false; int sats = -1; string lastErr = null;
+            foreach (int b in bauds)
+            {
+                System.IO.Ports.SerialPort sp = null;
+                try
+                {
+                    sp = new System.IO.Ports.SerialPort(port, b) { ReadTimeout = 1500, NewLine = "\n" };
+                    try { sp.Open(); }
+                    catch (UnauthorizedAccessException) { throw new Exception(port + " is in use by another program. If the TNC is reading this GPS, stop the TNC first, or close other GPS software."); }
+                    catch (IOException ex) { throw new Exception("Couldn't open " + port + ": " + ex.Message); }
+                    try { sp.DtrEnable = true; } catch { }
+                    var deadline = DateTime.UtcNow.AddSeconds(b == bauds[0] && bauds.Length > 1 ? 3 : (bauds.Length > 1 ? 2.5 : 8));
+                    while (DateTime.UtcNow < deadline)
+                    {
+                        string line;
+                        try { line = sp.ReadLine().Trim(); } catch (TimeoutException) { continue; }
+                        if (!line.StartsWith("$") || line.Length < 10 || !ChecksumOk(line)) continue;
+                        if (!sawNmea) { sawNmea = true; deadline = DateTime.UtcNow.AddSeconds(8); }   // found the right speed: wait for a fix
+                        var fix = Parse(line, ref sats);
+                        if (fix != null) { fix["source"] = "GPS on " + port; fix["baud"] = b; return fix; }
+                    }
+                    if (sawNmea) break;
+                }
+                catch (Exception ex) when (ex.Message.Contains(port)) { throw; }
+                catch (Exception ex) { lastErr = ex.Message; }
+                finally { if (sp != null) { try { sp.Close(); } catch { } } }
+            }
+            if (sawNmea) throw new Exception("The GPS on " + port + " is talking but doesn't have a position fix yet" + (sats >= 0 ? " (" + sats + " satellites)" : "") + ". Give it a clear view of the sky and try again in a minute.");
+            throw new Exception("No GPS data on " + port + (baud > 0 ? " at " + baud + " baud" : " at 4800, 9600, 38400 or 115200 baud") + ". Check that this is the GPS's port." + (lastErr != null ? " (" + lastErr + ")" : ""));
+        }
+
+        // One NMEA sentence: returns a position for a GGA with a fix or an RMC marked valid, else null.
+        public static Dictionary<string, object> Parse(string line, ref int sats)
+        {
+            string[] f = line.Split(new[] { '*' })[0].Split(new[] { ',' });
+            string type = f[0].Length >= 6 ? f[0].Substring(3) : "";
+            double la, lo;
+            if (type == "GGA" && f.Length > 9)
+            {
+                int.TryParse(f[7], out sats);
+                int q; int.TryParse(f[6], out q);
+                if (q > 0 && Coord(f[2], f[3], out la) && Coord(f[4], f[5], out lo))
+                {
+                    var d = Fix(la, lo, "GPS", new Dictionary<string, object> { { "sats", sats } });
+                    double alt; if (double.TryParse(f[9], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out alt)) d["alt"] = Math.Round(alt);
+                    return d;
+                }
+            }
+            else if (type == "RMC" && f.Length > 6 && f[2] == "A" && Coord(f[3], f[4], out la) && Coord(f[5], f[6], out lo))
+                return Fix(la, lo, "GPS", new Dictionary<string, object> { { "sats", sats } });
+            return null;
+        }
+
+        // Test hook (simulated devices only): run the parser over sentences in a text file.
+        public static Dictionary<string, object> ParseFile(string path)
+        {
+            int sats = -1; bool saw = false;
+            foreach (var raw in File.ReadAllLines(path))
+            {
+                string line = raw.Trim();
+                if (!line.StartsWith("$") || line.Length < 10 || !ChecksumOk(line)) continue;
+                saw = true;
+                var fix = Parse(line, ref sats);
+                if (fix != null) { fix["source"] = "GPS file"; return fix; }
+            }
+            throw new Exception(saw ? "The GPS is talking but doesn't have a position fix yet (" + sats + " satellites)." : "No GPS data.");
+        }
+
+        static bool ChecksumOk(string line)
+        {
+            int star = line.IndexOf('*');
+            if (star < 0) return true;
+            if (star + 3 > line.Length) return false;
+            int sum = 0;
+            for (int i = 1; i < star; i++) sum ^= line[i];
+            int want;
+            return int.TryParse(line.Substring(star + 1, 2), System.Globalization.NumberStyles.HexNumber, null, out want) && want == sum;
+        }
+
+        // NMEA ddmm.mmmm / dddmm.mmmm plus hemisphere to decimal degrees.
+        static bool Coord(string v, string hemi, out double deg)
+        {
+            deg = 0;
+            double raw;
+            if (string.IsNullOrEmpty(v) || !double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out raw)) return false;
+            double d = Math.Floor(raw / 100), m = raw - d * 100;
+            deg = d + m / 60.0;
+            if (hemi == "S" || hemi == "W") deg = -deg;
+            return true;
+        }
+    }
+
+    // ---------------------------------------------------------------- start with Windows
+    static class Startup
+    {
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        public static bool Enabled
+        {
+            get
+            {
+                if (!Program.IsWindows) return Settings.Get("runAtLogin") == "true";
+                try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("DireWolfStudio") != null; }
+                catch { return false; }
+            }
+            set
+            {
+                if (!Program.IsWindows) { Settings.Set("runAtLogin", value ? "true" : "false"); return; }
+                using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+                {
+                    if (value) k.SetValue("DireWolfStudio", "\"" + Assembly.GetExecutingAssembly().Location + "\" --background");
+                    else k.DeleteValue("DireWolfStudio", false);
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- tray icon (Windows)
+    static class Tray
+    {
+        public static void Run(string url)
+        {
+            var ctx = new System.Windows.Forms.ApplicationContext();
+            var icon = new System.Windows.Forms.NotifyIcon();
+            try { icon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location); } catch { icon.Icon = System.Drawing.SystemIcons.Application; }
+            icon.Text = "Dire Wolf Studio";
+            var menu = new System.Windows.Forms.ContextMenuStrip();
+            menu.Items.Add("Open Dire Wolf Studio", null, (s, e) => Ui.Launch(url));
+            menu.Items.Add("Open in my web browser", null, (s, e) => { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { } });
+            menu.Items.Add("Show log file", null, (s, e) => { try { Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true }); } catch { } });
+            menu.Items.Add("Show Dire Wolf's log", null, (s, e) => { try { if (Jobs.DwLogPath != null && File.Exists(Jobs.DwLogPath)) Process.Start(new ProcessStartInfo(Jobs.DwLogPath) { UseShellExecute = true }); } catch { } });
+            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            menu.Items.Add("Start or stop the TNC", null, (s, e) => { try { if (Jobs.TncRunning) Jobs.StopTnc(); else Jobs.StartTnc(); } catch (Exception ex) { Log.Write("Tray TNC toggle: " + ex.Message); } });
+            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            menu.Items.Add("Quit (stops the TNC)", null, (s, e) => ctx.ExitThread());
+            icon.ContextMenuStrip = menu;
+            icon.DoubleClick += (s, e) => Ui.Launch(url);
+            icon.Visible = true;
+
+            var timer = new System.Windows.Forms.Timer { Interval = 1000 };
+            bool told = false;
+            timer.Tick += (s, e) =>
+            {
+                if (Program.ShouldExit()) { Log.Write("Window closed"); ctx.ExitThread(); return; }
+                if (Program.WindowClosed && !told)
+                {
+                    told = true;
+                    try { icon.ShowBalloonTip(6000, "Dire Wolf Studio is still running", Jobs.TncRunning ? "The TNC keeps running. Right-click this icon to open the window or quit." : "Right-click this icon to open the window or quit.", System.Windows.Forms.ToolTipIcon.Info); } catch { }
+                }
+                if (!Program.WindowClosed) told = false;
+            };
+            timer.Start();
+            System.Windows.Forms.Application.Run(ctx);
+            timer.Stop();
+            icon.Visible = false;
+            icon.Dispose();
+        }
+    }
+
+    // ---------------------------------------------------------------- USB sound adapters (cm108 list + friendly names)
+    static class Adapters
+    {
+        static readonly System.Text.RegularExpressions.Regex Row = new System.Text.RegularExpressions.Regex(@"^(\*\*|  )?\s*([0-9a-fA-F]{4})\s+([0-9a-fA-F]{4})\s+(.*?)\s+(\\\\\?\\hid\S*)\s*$");
+
+        public static string Chip(int vid, int pid)
+        {
+            if (vid == 0x0d8c)
+            {
+                if (pid >= 0x08 && pid <= 0x0f) return "C-Media CM108/CM119";
+                switch (pid) { case 0x12: return "C-Media CM108B"; case 0x13: return "C-Media CM119B"; case 0x139: return "C-Media CM108AH"; case 0x13a: return "C-Media CM119A"; case 0x13c: return "C-Media CM108AH"; }
+                return "C-Media";
+            }
+            if (vid == 0x0c76) return "SSS1621/1623";
+            if (vid == 0x1209 && pid == 0x7388) return "AIOC (All-In-One Cable)";
+            if (vid == 0x08bb) return "TI/Burr-Brown USB Audio CODEC";
+            return null;
+        }
+
+        // "\\?\hid#vid_0d8c&pid_0012&mi_03#7&2a5c3d1&0&0000#{...}" -> "7&2A5C3D1&0" (the USB device both share)
+        static string ParentFromHid(string path)
+        {
+            var parts = path.Split(new[] { '#' });
+            if (parts.Length < 3) return null;
+            string inst = parts[2]; int k = inst.LastIndexOf('&');
+            return (k > 0 ? inst.Substring(0, k) : inst).ToUpperInvariant();
+        }
+        static string ParentFromHw(string hw)
+        {
+            int k = hw.LastIndexOf('\\'); if (k < 0) return null;
+            string inst = hw.Substring(k + 1); int a = inst.LastIndexOf('&');
+            return (a > 0 ? inst.Substring(0, a) : inst).ToUpperInvariant();
+        }
+        static bool VidPid(string hw, int vid, int pid)
+        {
+            string u = (hw ?? "").ToUpperInvariant();
+            return u.Contains("VID_" + vid.ToString("X4")) && u.Contains("PID_" + pid.ToString("X4"));
+        }
+
+        public static Dictionary<string, object> List()
+        {
+            var lines = new List<string>(); string error = null;
+            if (Devices.Fake)
+            {
+                lines.Add("** 0d8c 0012  USB PnP Sound Device             \\\\?\\hid#vid_0d8c&pid_0012&mi_03#7&2a5c3d1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}");
+                lines.Add("   046d c52b  USB Receiver                     \\\\?\\hid#vid_046d&pid_c52b&mi_00#8&1f2e3d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}");
+                lines.Add("** 0d8c 013a  USB Audio Device                 \\\\?\\hid#vid_0d8c&pid_013a&mi_03#7&99aa11&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}");
+                lines.Add("   08bb 2901  USB Audio CODEC                  \\\\?\\hid#vid_08bb&pid_2901&mi_03#6&11ab22&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}");
+            }
+            else
+            {
+                try
+                {
+                    string exe = Program.ToolPath(Program.ToolDir, "cm108");
+                    if (!File.Exists(exe)) error = "cm108 isn't in the Dire Wolf folder.";
+                    else
+                    {
+                        var psi = new ProcessStartInfo(exe, "") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Program.ToolDir };
+                        using (var p = Process.Start(psi))
+                        {
+                            var outTask = p.StandardOutput.ReadToEndAsync();
+                            if (!p.WaitForExit(10000)) { try { p.Kill(); } catch { } }
+                            lines.AddRange(outTask.Result.Replace("\r", "").Split(new[] { '\n' }));
+                        }
+                    }
+                }
+                catch (Exception ex) { error = ex.Message; }
+            }
+
+            var dev = Devices.Get();
+            var ins = (List<object>)dev["inputs"]; var outs = (List<object>)dev["outputs"];
+            var adapters = new List<object>();
+            foreach (var line in lines)
+            {
+                var m = Row.Match(line);
+                if (!m.Success) continue;
+                int vid = Convert.ToInt32(m.Groups[2].Value, 16), pid = Convert.ToInt32(m.Groups[3].Value, 16);
+                string product = m.Groups[4].Value.Trim(), path = m.Groups[5].Value;
+                bool good = m.Groups[1].Value == "**";
+                string chip = Chip(vid, pid);
+                bool audioish = good || chip != null || System.Text.RegularExpressions.Regex.IsMatch(product, "audio|sound|codec|pnp|aioc|all-in-one|signalink|radio", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (!audioish) continue;
+                string parent = ParentFromHid(path);
+                Func<object, bool> mine = o =>
+                {
+                    var d = (Dictionary<string, object>)o; object hw; if (!d.TryGetValue("hw", out hw)) return false;
+                    string h = (string)hw; string pp = ParentFromHw(h);
+                    return (parent != null && pp != null && pp == parent) || false;
+                };
+                var mi = ins.Where(mine).ToList(); var mo = outs.Where(mine).ToList();
+                if (mi.Count == 0 && mo.Count == 0)   // no exact match: fall back to the same VID/PID, if that's unique
+                {
+                    Func<object, bool> sameId = o => { var d = (Dictionary<string, object>)o; object hw; return d.TryGetValue("hw", out hw) && VidPid((string)hw, vid, pid); };
+                    var ci = ins.Where(sameId).ToList(); var co = outs.Where(sameId).ToList();
+                    if (ci.Count <= 1 && co.Count <= 1) { mi = ci; mo = co; }
+                }
+                adapters.Add(new Dictionary<string, object> {
+                    { "vid", vid.ToString("x4") }, { "pid", pid.ToString("x4") }, { "product", product }, { "chip", chip ?? product },
+                    { "gpio", good }, { "hid", path }, { "inputs", mi }, { "outputs", mo } });
+            }
+            return new Dictionary<string, object> { { "adapters", adapters }, { "raw", lines }, { "error", error } };
+        }
+    }
+
+    // ---------------------------------------------------------------- live input levels, to tell which sound card the radio is on
+    static class Levels
+    {
+        [StructLayout(LayoutKind.Sequential, Pack = 2)]
+        struct WAVEFORMATEX { public ushort wFormatTag, nChannels; public uint nSamplesPerSec, nAvgBytesPerSec; public ushort nBlockAlign, wBitsPerSample, cbSize; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct WAVEHDR { public IntPtr lpData; public uint dwBufferLength, dwBytesRecorded; public IntPtr dwUser; public uint dwFlags, dwLoops; public IntPtr lpNext, reserved; }
+        [DllImport("winmm.dll")] static extern uint waveInOpen(out IntPtr hwi, UIntPtr uDeviceID, ref WAVEFORMATEX pwfx, IntPtr dwCallback, IntPtr dwInstance, uint fdwOpen);
+        [DllImport("winmm.dll")] static extern uint waveInPrepareHeader(IntPtr hwi, IntPtr pwh, uint cbwh);
+        [DllImport("winmm.dll")] static extern uint waveInUnprepareHeader(IntPtr hwi, IntPtr pwh, uint cbwh);
+        [DllImport("winmm.dll")] static extern uint waveInAddBuffer(IntPtr hwi, IntPtr pwh, uint cbwh);
+        [DllImport("winmm.dll")] static extern uint waveInStart(IntPtr hwi);
+        [DllImport("winmm.dll")] static extern uint waveInReset(IntPtr hwi);
+        [DllImport("winmm.dll")] static extern uint waveInClose(IntPtr hwi);
+        static int fakeTick = 0;
+
+        // Sample every recording device for about a third of a second, all at once.
+        public static Dictionary<string, object> All()
+        {
+            var devs = (List<object>)Devices.Get()["inputs"];
+            var result = new List<object>();
+            if (Devices.Fake)
+            {
+                fakeTick++;
+                var rnd = new Random();
+                foreach (Dictionary<string, object> d in devs)
+                {
+                    var r = new Dictionary<string, object>(d);
+                    int n = Convert.ToInt32(d["num"]);
+                    r["level"] = n == 3 ? ((fakeTick / 3) % 2 == 0 ? 40 + rnd.Next(30) : 3) : rnd.Next(4);
+                    result.Add(r);
+                }
+                return new Dictionary<string, object> { { "inputs", result } };
+            }
+            var threads = new List<Thread>();
+            foreach (Dictionary<string, object> d in devs)
+            {
+                var r = new Dictionary<string, object>(d);
+                result.Add(r);
+                int num = Convert.ToInt32(d["num"]);
+                var t = new Thread(() =>
+                {
+                    string err;
+                    int lvl = Peak(num, out err);
+                    lock (r) { r["level"] = lvl; if (err != null) r["error"] = err; }
+                }) { IsBackground = true };
+                threads.Add(t); t.Start();
+            }
+            foreach (var t in threads) t.Join(2500);
+            return new Dictionary<string, object> { { "inputs", result } };
+        }
+
+        // Peak level 0-100 of a short recording from one device, or -1 if it couldn't be opened.
+        static int Peak(int device, out string error)
+        {
+            error = null;
+            if (!Program.IsWindows) { error = "Windows only"; return -1; }
+            int[][] formats = { new[] { 44100, 1 }, new[] { 48000, 1 }, new[] { 48000, 2 }, new[] { 44100, 2 }, new[] { 22050, 1 } };
+            IntPtr h = IntPtr.Zero; WAVEFORMATEX wf = new WAVEFORMATEX(); uint rc = 1;
+            foreach (var f in formats)
+            {
+                wf = new WAVEFORMATEX { wFormatTag = 1, nChannels = (ushort)f[1], nSamplesPerSec = (uint)f[0], wBitsPerSample = 16, nBlockAlign = (ushort)(2 * f[1]), nAvgBytesPerSec = (uint)(f[0] * 2 * f[1]), cbSize = 0 };
+                rc = waveInOpen(out h, new UIntPtr((uint)device), ref wf, IntPtr.Zero, IntPtr.Zero, 0);
+                if (rc == 0) break;
+            }
+            if (rc != 0) { error = rc == 4 ? "in use by another program" : "couldn't open (code " + rc + ")"; return -1; }
+            int bytes = (int)(wf.nAvgBytesPerSec * 35 / 100); bytes -= bytes % wf.nBlockAlign;
+            IntPtr data = Marshal.AllocHGlobal(bytes);
+            int hdrSize = Marshal.SizeOf(typeof(WAVEHDR));
+            IntPtr hdr = Marshal.AllocHGlobal(hdrSize);
+            int flagsOff = (int)Marshal.OffsetOf(typeof(WAVEHDR), "dwFlags"), recOff = (int)Marshal.OffsetOf(typeof(WAVEHDR), "dwBytesRecorded");
+            try
+            {
+                Marshal.StructureToPtr((object)new WAVEHDR { lpData = data, dwBufferLength = (uint)bytes }, hdr, false);
+                if (waveInPrepareHeader(h, hdr, (uint)hdrSize) != 0) { error = "couldn't prepare"; return -1; }
+                waveInAddBuffer(h, hdr, (uint)hdrSize);
+                waveInStart(h);
+                var until = DateTime.UtcNow.AddMilliseconds(1200);
+                while ((Marshal.ReadInt32(hdr, flagsOff) & 1) == 0 && DateTime.UtcNow < until) Thread.Sleep(20);   // WHDR_DONE
+                waveInReset(h);
+                int got = Math.Min(Marshal.ReadInt32(hdr, recOff), bytes);
+                var buf = new byte[got];
+                Marshal.Copy(data, buf, 0, got);
+                int peak = 0;
+                for (int i = 0; i + 1 < got; i += 2) { int v = Math.Abs((int)BitConverter.ToInt16(buf, i)); if (v > peak) peak = v; }
+                waveInUnprepareHeader(h, hdr, (uint)hdrSize);
+                return Math.Min(100, peak * 100 / 32767);
+            }
+            finally
+            {
+                waveInClose(h);
+                Marshal.FreeHGlobal(hdr);
+                Marshal.FreeHGlobal(data);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- sound cards and COM ports
+    static class Devices
+    {
+        public static bool Fake;
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct WAVEINCAPS
+        {
+            public ushort wMid, wPid; public uint vDriverVersion;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szPname;
+            public uint dwFormats; public ushort wChannels, wReserved1;
+        }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct WAVEOUTCAPS
+        {
+            public ushort wMid, wPid; public uint vDriverVersion;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szPname;
+            public uint dwFormats; public ushort wChannels, wReserved1; public uint dwSupport;
+        }
+        [DllImport("winmm.dll")] static extern uint waveInGetNumDevs();
+        [DllImport("winmm.dll")] static extern uint waveOutGetNumDevs();
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode, EntryPoint = "waveInGetDevCapsW")] static extern uint waveInGetDevCaps(UIntPtr id, ref WAVEINCAPS caps, uint size);
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode, EntryPoint = "waveOutGetDevCapsW")] static extern uint waveOutGetDevCaps(UIntPtr id, ref WAVEOUTCAPS caps, uint size);
+
+        // Same list, numbering and (31 character) names that direwolf.exe sees.
+        public static Dictionary<string, object> Get()
+        {
+            var ins = new List<object>(); var outs = new List<object>(); var ports = new List<object>();
+            if (Fake)
+            {
+                lock (Hardware)
+                {
+                    Hardware["Microphone (2- USB PnP Sound Device)"] = Hardware["Speakers (2- USB PnP Sound Device)"] = "{1}.USB\\VID_0D8C&PID_0012&MI_00\\7&2A5C3D1&0&0000";
+                    Hardware["Microphone (USB Audio CODEC )"] = Hardware["Speakers (USB Audio CODEC )"] = "{1}.USB\\VID_08BB&PID_2901&MI_00\\6&11AB22&0&0000";
+                }
+                bool unplugged = File.Exists("/tmp/fake_unplugged");   // test hook: the PnP adapter is "unplugged"
+                ins.Add(Dev(0, "Microphone Array (Realtek(R) Au", "Microphone Array (Realtek(R) Audio)")); ins.Add(Dev(1, "Microphone (USB Audio CODEC )", "Microphone (USB Audio CODEC )"));
+                ins.Add(Dev(2, "Microphone (C922 Pro Stream Web", "Microphone (C922 Pro Stream Webcam)"));
+                if (!unplugged) ins.Add(Dev(3, "Microphone (2- USB PnP Sound De", "Microphone (2- USB PnP Sound Device)"));
+                outs.Add(Dev(0, "Speakers (Realtek(R) Audio)", "Speakers (Realtek(R) Audio)")); outs.Add(Dev(1, "Speakers (USB Audio CODEC )", "Speakers (USB Audio CODEC )"));
+                outs.Add(Dev(2, "HP 27sv (HD Audio Driver for Di", "HP 27sv (HD Audio Driver for Display Audio)"));
+                if (!unplugged) outs.Add(Dev(3, "Speakers (2- USB PnP Sound Devi", "Speakers (2- USB PnP Sound Device)"));
+                ports.Add(Port("COM3", "Silicon Labs CP210x USB to UART Bridge (COM3)")); ports.Add(Port("COM4", "Silicon Labs Dual CP2105 USB to UART Bridge: Enhanced COM Port (COM4)")); ports.Add(Port("COM5", "Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COM5)"));
+            }
+            else if (Program.IsWindows)
+            {
+                List<string> fullIn = FriendlyNames(1), fullOut = FriendlyNames(0);
+                try
+                {
+                    uint n = waveInGetNumDevs();
+                    for (uint i = 0; i < n; i++)
+                    {
+                        var c = new WAVEINCAPS();
+                        if (waveInGetDevCaps(new UIntPtr(i), ref c, (uint)Marshal.SizeOf(typeof(WAVEINCAPS))) == 0) ins.Add(Dev((int)i, c.szPname, Full(c.szPname, fullIn)));
+                    }
+                    n = waveOutGetNumDevs();
+                    for (uint i = 0; i < n; i++)
+                    {
+                        var c = new WAVEOUTCAPS();
+                        if (waveOutGetDevCaps(new UIntPtr(i), ref c, (uint)Marshal.SizeOf(typeof(WAVEOUTCAPS))) == 0) outs.Add(Dev((int)i, c.szPname, Full(c.szPname, fullOut)));
+                    }
+                }
+                catch (Exception ex) { Log.Write("Sound device list failed: " + ex.Message); }
+                ports = ComPorts();
+            }
+            return new Dictionary<string, object> { { "inputs", ins }, { "outputs", outs }, { "ports", ports } };
+        }
+
+        static Dictionary<string, object> Dev(int n, string name, string full)
+        {
+            string f = string.IsNullOrEmpty(full) ? (name ?? "").TrimEnd() : full, hw;
+            lock (Hardware) Hardware.TryGetValue(f, out hw);
+            var d = new Dictionary<string, object> { { "num", n }, { "name", (name ?? "").TrimEnd() }, { "full", f } };
+            if (hw != null) d["hw"] = hw;
+            return d;
+        }
+
+        // The old wave API cuts names to 31 characters. The full name starts with the same text,
+        // so take the first unused full name that begins with it.
+        static string Full(string shortName, List<string> fulls)
+        {
+            string s = (shortName ?? "").TrimEnd();
+            if (s.Length == 0) return s;
+            for (int i = 0; i < fulls.Count; i++)
+            {
+                if (fulls[i] != null && fulls[i].StartsWith(s, StringComparison.Ordinal))
+                {
+                    string f = fulls[i]; fulls[i] = null; return f;
+                }
+            }
+            return s;
+        }
+
+        // ----- Core Audio (the names shown in Windows Sound settings)
+        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCo { }
+
+        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceEnumerator
+        {
+            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
+        }
+        [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceCollection
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int Item(int index, out IMMDevice device);
+        }
+        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        internal interface IMMDevice
+        {
+            [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, out IntPtr iface);
+            [PreserveSig] int OpenPropertyStore(int stgmAccess, out IPropertyStore properties);
+        }
+        [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        internal interface IPropertyStore
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int GetAt(int index, out PROPERTYKEY key);
+            [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT value);
+        }
+        [StructLayout(LayoutKind.Sequential)] internal struct PROPERTYKEY { public Guid fmtid; public int pid; }
+        [StructLayout(LayoutKind.Explicit, Size = 24)]
+        internal struct PROPVARIANT
+        {
+            [FieldOffset(0)] public ushort vt;
+            [FieldOffset(8)] public IntPtr p;
+            [FieldOffset(16)] public long pad;
+        }
+        [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT pvar);
+
+        public static readonly Dictionary<string, string> Hardware = new Dictionary<string, string>();   // full name -> hardware path
+
+        // dataFlow: 0 = playback (render), 1 = recording (capture). Active devices only.
+        static List<string> FriendlyNames(int dataFlow)
+        {
+            var list = new List<string>();
+            try
+            {
+                var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo();
+                IMMDeviceCollection col;
+                if (en.EnumAudioEndpoints(dataFlow, 1, out col) != 0) return list;
+                int count; col.GetCount(out count);
+                var key = new PROPERTYKEY { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
+                for (int i = 0; i < count; i++)
+                {
+                    IMMDevice dev;
+                    if (col.Item(i, out dev) != 0) continue;
+                    IPropertyStore ps;
+                    if (dev.OpenPropertyStore(0, out ps) != 0) continue;
+                    PROPVARIANT v;
+                    if (ps.GetValue(ref key, out v) == 0)
+                    {
+                        if (v.vt == 31 && v.p != IntPtr.Zero)
+                        {
+                            string name = Marshal.PtrToStringUni(v.p);
+                            list.Add(name);
+                            // {b3f8fa53-...},2 holds the hardware path, e.g. "{1}.USB\VID_0D8C&PID_0012&MI_00\7&2A5C3D1&0&0000"
+                            var ik = new PROPERTYKEY { fmtid = new Guid("b3f8fa53-0004-438e-9003-51a46e139bfc"), pid = 2 };
+                            PROPVARIANT iv;
+                            if (ps.GetValue(ref ik, out iv) == 0)
+                            {
+                                if (iv.vt == 31 && iv.p != IntPtr.Zero) lock (Hardware) Hardware[name] = Marshal.PtrToStringUni(iv.p);
+                                PropVariantClear(ref iv);
+                            }
+                        }
+                        PropVariantClear(ref v);
+                    }
+                    Marshal.ReleaseComObject(ps);
+                    Marshal.ReleaseComObject(dev);
+                }
+                Marshal.ReleaseComObject(col);
+                Marshal.ReleaseComObject(en);
+            }
+            catch (Exception ex) { Log.Write("Full sound device names unavailable: " + ex.Message); }
+            return list;
+        }
+        // Finds the active recording endpoint whose Windows name contains 'name' (Dire Wolf shows names cut to 31 characters).
+        public static void WithCaptureDevice(string name, Action<IMMDevice, string> use, out string fullName)
+        {
+            fullName = null;
+            var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo();
+            IMMDeviceCollection col;
+            if (en.EnumAudioEndpoints(1, 1, out col) != 0) return;
+            int count; col.GetCount(out count);
+            var key = new PROPERTYKEY { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
+            string want = (name ?? "").Trim();
+            for (int i = 0; i < count && fullName == null; i++)
+            {
+                IMMDevice dev;
+                if (col.Item(i, out dev) != 0) continue;
+                IPropertyStore ps;
+                if (dev.OpenPropertyStore(0, out ps) == 0)
+                {
+                    PROPVARIANT v;
+                    if (ps.GetValue(ref key, out v) == 0)
+                    {
+                        string n = v.vt == 31 && v.p != IntPtr.Zero ? Marshal.PtrToStringUni(v.p) : "";
+                        PropVariantClear(ref v);
+                        if (want.Length > 0 && (n.StartsWith(want, StringComparison.OrdinalIgnoreCase) || n.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0)) { fullName = n; use(dev, n); }
+                    }
+                    Marshal.ReleaseComObject(ps);
+                }
+                Marshal.ReleaseComObject(dev);
+            }
+            Marshal.ReleaseComObject(col); Marshal.ReleaseComObject(en);
+        }
+
+        static Dictionary<string, object> Port(string p, string d) { return new Dictionary<string, object> { { "port", p }, { "desc", d } }; }
+
+        static List<object> ComPorts()
+        {
+            var result = new List<object>();
+            var names = new List<string>();
+            try { names.AddRange(System.IO.Ports.SerialPort.GetPortNames()); } catch { }
+            var desc = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            // Friendly names (e.g. "...: Standard COM Port (COM5)") come from WMI; give it a few seconds at most.
+            var t = new Thread(() =>
+            {
+                try
+                {
+                    using (var q = new System.Management.ManagementObjectSearcher("SELECT Name FROM Win32_PnPEntity WHERE Name LIKE '%(COM%'"))
+                        foreach (System.Management.ManagementBaseObject mo in q.Get())
+                        {
+                            string nm = Convert.ToString(mo["Name"]);
+                            int a = nm.LastIndexOf("(COM");
+                            if (a < 0) continue;
+                            int b = nm.IndexOf(')', a);
+                            if (b < 0) continue;
+                            string port = nm.Substring(a + 1, b - a - 1);
+                            lock (desc) desc[port] = nm;
+                        }
+                }
+                catch (Exception ex) { Log.Write("COM port names failed: " + ex.Message); }
+            }) { IsBackground = true };
+            t.Start();
+            t.Join(4000);
+            lock (desc) foreach (var k in desc.Keys) if (!names.Contains(k)) names.Add(k);
+            names = names.Distinct().OrderBy(x => { int v; return int.TryParse(x.Replace("COM", ""), out v) ? v : 999; }).ToList();
+            foreach (var p in names)
+            {
+                string d; lock (desc) desc.TryGetValue(p, out d);
+                result.Add(Port(p, d ?? p));
+            }
+            return result;
+        }
+    }
+
+    // ---------------------------------------------------------------- settings
+    static class Settings
+    {
+        static string FilePath { get { return Path.Combine(Program.AppDataDir, "settings.json"); } }
+        static Dictionary<string, object> Load()
+        {
+            try { return Program.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(FilePath)) ?? new Dictionary<string, object>(); }
+            catch { return new Dictionary<string, object>(); }
+        }
+        public static string Get(string key)
+        {
+            object v; return Load().TryGetValue(key, out v) && v != null ? v.ToString() : null;
+        }
+        static readonly object gate = new object();
+        public static void Set(string key, string value)
+        {
+            lock (gate)
+            {
+                var d = Load(); d[key] = value;
+                try { File.WriteAllText(FilePath, Program.Json.Serialize(d)); } catch { }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- events (SSE fan-out with replay buffer)
+    static class Events
+    {
+        static readonly object gate = new object();
+        static readonly List<KeyValuePair<long, string>> buffer = new List<KeyValuePair<long, string>>();
+        static long seq = 0;
+        const int MaxBuffer = 6000;
+
+        // APRS-IS traffic goes in its own, smaller buffer so it can't push Dire Wolf's output out of the replay.
+        static readonly List<KeyValuePair<long, string>> feed = new List<KeyValuePair<long, string>>();
+        const int MaxFeed = 3000;
+
+        public static void Publish(Dictionary<string, object> ev) { Publish(ev, false); }
+        public static void Publish(Dictionary<string, object> ev, bool isFeed)
+        {
+            lock (gate)
+            {
+                seq++;
+                ev["seq"] = seq;
+                var list = isFeed ? feed : buffer;
+                list.Add(new KeyValuePair<long, string>(seq, Program.Json.Serialize(ev)));
+                int max = isFeed ? MaxFeed : MaxBuffer;
+                if (list.Count > max) list.RemoveRange(0, list.Count - max);
+                Monitor.PulseAll(gate);
+            }
+        }
+
+        // Blocks until events newer than 'since' exist (or timeout). Returns them.
+        public static List<KeyValuePair<long, string>> Wait(long since, int timeoutMs)
+        {
+            lock (gate)
+            {
+                if (!buffer.Any(e => e.Key > since) && !feed.Any(e => e.Key > since)) Monitor.Wait(gate, timeoutMs);
+                return buffer.Where(e => e.Key > since).Concat(feed.Where(e => e.Key > since)).OrderBy(e => e.Key).ToList();
+            }
+        }
+        public static long Current { get { lock (gate) return seq; } }
+    }
+
+
+    // ---------------------------------------------------------------- APRS objects sent by the Studio
+    // Objects are kept in settings.json and sent through Dire Wolf's KISS port: when created or changed,
+    // then on their own schedule while the TNC runs, even with the window closed. Deleting one sends it
+    // once more marked as killed, so other stations remove it.
+    static class ObjectBeacons
+    {
+        public static volatile int KissPort = 0;
+        static readonly object gate = new object();
+        static Timer timer;
+
+        public static void Init() { timer = new Timer(_ => Tick(), null, 30000, 30000); }
+
+        public static List<Dictionary<string, object>> List()
+        {
+            try
+            {
+                string j = Settings.Get("objects");
+                if (string.IsNullOrEmpty(j)) return new List<Dictionary<string, object>>();
+                return Program.Json.Deserialize<List<Dictionary<string, object>>>(j) ?? new List<Dictionary<string, object>>();
+            }
+            catch { return new List<Dictionary<string, object>>(); }
+        }
+        static void SaveList(List<Dictionary<string, object>> l) { Settings.Set("objects", Program.Json.Serialize(l)); }
+        static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        static double D(Dictionary<string, object> o, string k) { double d; double.TryParse(S(o, k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d); return d; }
+
+        public static string CleanName(string n) { n = (n ?? "").Trim(); return n.Length > 9 ? n.Substring(0, 9) : n; }
+
+        // Add or change an object (matched by its old name), then send it.
+        public static Dictionary<string, object> Save(Dictionary<string, object> o)
+        {
+            string name = CleanName(S(o, "name")), old = CleanName(S(o, "oldName"));
+            if (name.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(name, @"^[\x20-\x7E]+$")) throw new Exception("Give the object a name of 1 to 9 letters, numbers or symbols.");
+            double lat = D(o, "lat"), lon = D(o, "lon");
+            if (Math.Abs(lat) > 90 || Math.Abs(lon) > 180) throw new Exception("That position isn't valid.");
+            string sym = S(o, "sym"); if (sym.Length != 2) sym = "/r";
+            string from = S(o, "from").Trim().ToUpperInvariant();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(from, @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("Set your callsign (MYCALL) in Configuration first.");
+            string path = S(o, "path").Trim().ToUpperInvariant().Replace(" ", "");
+            if (path.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(path, @"^[A-Z0-9\-]+(,[A-Z0-9\-]+){0,7}$")) throw new Exception("The path should look like WIDE2-1.");
+            int every = (int)D(o, "every"); if (every < 0) every = 0; if (every > 0 && every < 5) every = 5;
+            string comment = S(o, "comment"); if (comment.Length > 43) comment = comment.Substring(0, 43);
+            var rec = new Dictionary<string, object> {
+                { "name", name }, { "lat", Math.Round(lat, 5) }, { "lon", Math.Round(lon, 5) }, { "sym", sym }, { "comment", comment },
+                { "path", path }, { "every", every }, { "from", from }, { "last", Jobs.Now() },   // being sent now; the timer mustn't send it again
+                { "via", S(o, "via") == "is" || S(o, "via") == "both" ? S(o, "via") : "rf" } };
+            Dictionary<string, object> killed = null;
+            lock (gate)
+            {
+                var l = List();
+                if (l.Any(x => S(x, "name") == name && name != old)) throw new Exception("There's already an object named " + name + ".");
+                int i = l.FindIndex(x => S(x, "name") == (old.Length > 0 ? old : name));
+                if (i >= 0) { if (S(l[i], "name") != name) killed = l[i]; l[i] = rec; } else l.Add(rec);
+                SaveList(l);
+            }
+            if (killed != null) Send(killed, true);       // renamed: remove the old name from other maps
+            Send(rec, false);
+            return rec;
+        }
+
+        public static void Delete(string name)
+        {
+            Dictionary<string, object> o = null;
+            lock (gate)
+            {
+                var l = List();
+                int i = l.FindIndex(x => S(x, "name") == name);
+                if (i < 0) return;
+                o = l[i]; l.RemoveAt(i); SaveList(l);
+            }
+            Send(o, true);
+        }
+
+        public static void TncReady() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); Tick(); }); }
+
+        static void Tick()
+        {
+            bool rf = Jobs.TncRunning && KissPort != 0, inet = AprsIs.Verified && AprsIs.TxEnabled;
+            if (!rf && !inet) return;
+            List<Dictionary<string, object>> due;
+            long now = Jobs.Now();
+            lock (gate) due = List().Where(o => D(o, "every") > 0 && now - (long)D(o, "last") >= D(o, "every") * 60000 - 15000)
+                .Where(o => S(o, "via") == "is" ? inet : S(o, "via") == "both" ? (rf || inet) : rf).ToList();
+            foreach (var o in due) Send(o, false);
+        }
+
+        // "DDMM.mmN/DDDMM.mmW>" style position with the symbol's table and code.
+        public static string Position(Dictionary<string, object> o)
+        {
+            double lat = D(o, "lat"), lon = D(o, "lon");
+            string sym = S(o, "sym");
+            string la = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:00}{1:00.00}{2}", (int)Math.Abs(lat), (Math.Abs(lat) - (int)Math.Abs(lat)) * 60, lat < 0 ? 'S' : 'N');
+            string lo = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:000}{1:00.00}{2}", (int)Math.Abs(lon), (Math.Abs(lon) - (int)Math.Abs(lon)) * 60, lon < 0 ? 'W' : 'E');
+            if (la.Contains("60.00")) la = la.Replace("60.00", "59.99");
+            if (lo.Contains("60.00")) lo = lo.Replace("60.00", "59.99");
+            return la + sym[0] + lo + sym[1];
+        }
+
+        public static string Info(Dictionary<string, object> o, bool kill)
+        {
+            double lat = D(o, "lat"), lon = D(o, "lon");
+            string sym = S(o, "sym");
+            var t = DateTime.UtcNow;
+            string la = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:00}{1:00.00}{2}", (int)Math.Abs(lat), (Math.Abs(lat) - (int)Math.Abs(lat)) * 60, lat < 0 ? 'S' : 'N');
+            string lo = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:000}{1:00.00}{2}", (int)Math.Abs(lon), (Math.Abs(lon) - (int)Math.Abs(lon)) * 60, lon < 0 ? 'W' : 'E');
+            if (la.Contains("60.00")) la = la.Replace("60.00", "59.99");
+            if (lo.Contains("60.00")) lo = lo.Replace("60.00", "59.99");
+            return ";" + S(o, "name").PadRight(9) + (kill ? "_" : "*") + t.ToString("ddHHmm") + "z" + la + sym[0] + lo + sym[1] + S(o, "comment");
+        }
+
+        static void Send(Dictionary<string, object> o, bool kill)
+        {
+            string from = S(o, "from"), path = S(o, "path"), via = S(o, "via");
+            string info = Info(o, kill);
+            bool toIs = via == "is" || via == "both", toRf = via != "is";
+            bool isOk = false;
+            if (toIs)
+            {
+                var err = AprsIs.Send(from, info, (kill ? "removed object " : "object ") + S(o, "name"));
+                if (err != null) Log.Write("Object " + S(o, "name") + " not sent to APRS-IS: " + err); else isOk = true;
+            }
+            if (!toRf)
+            {
+                if (isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); SaveList(l); } }
+                else if (!isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = 0L; SaveList(l); } }
+                Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", isOk }, { "kill", kill }, { "ts", Jobs.Now() } });
+                return;
+            }
+            string text = from + ">APDW18" + (path.Length > 0 ? "," + path : "") + ":" + info;
+            if (!Jobs.TncRunning || KissPort == 0)
+            {
+                Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", false }, { "kill", kill }, { "ts", Jobs.Now() } });
+                if (kill) Log.Write("Object " + S(o, "name") + " deleted while the TNC was stopped; it wasn't sent as killed");
+                else lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = 0L; SaveList(l); } }   // send when the TNC starts
+                return;
+            }
+            try
+            {
+                using (var c = new TcpClient())
+                {
+                    c.Connect(IPAddress.Loopback, KissPort);
+                    var st = c.GetStream();
+                    var frame = Kiss(Ax25(from, "APDW18", path, info));
+                    st.Write(frame, 0, frame.Length); st.Flush();
+                    Thread.Sleep(300);
+                }
+                if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); SaveList(l); } }
+                Log.Write("Sent object " + text);
+                Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", true }, { "kill", kill }, { "ts", Jobs.Now() } });
+            }
+            catch (Exception ex) { Log.Write("Couldn't send object " + S(o, "name") + ": " + ex.Message); }
+        }
+
+        static byte[] Addr(string call, bool last, bool cmd)
+        {
+            string c = call; int ssid = 0;
+            int dash = call.IndexOf('-');
+            if (dash >= 0) { c = call.Substring(0, dash); int.TryParse(call.Substring(dash + 1), out ssid); }
+            var b = new byte[7];
+            c = c.PadRight(6).Substring(0, 6);
+            for (int i = 0; i < 6; i++) b[i] = (byte)(c[i] << 1);
+            b[6] = (byte)(0x60 | ((ssid & 15) << 1) | (last ? 1 : 0) | (cmd ? 0x80 : 0));
+            return b;
+        }
+
+        public static byte[] Ax25(string src, string dst, string path, string info)
+        {
+            var digis = path.Length > 0 ? path.Split(new[] { ',' }) : new string[0];
+            var ms = new MemoryStream();
+            ms.Write(Addr(dst, false, true), 0, 7);
+            ms.Write(Addr(src, digis.Length == 0, false), 0, 7);
+            for (int i = 0; i < digis.Length; i++) ms.Write(Addr(digis[i], i == digis.Length - 1, false), 0, 7);
+            ms.WriteByte(0x03); ms.WriteByte(0xF0);
+            var ib = Encoding.UTF8.GetBytes(info); ms.Write(ib, 0, ib.Length);
+            return ms.ToArray();
+        }
+
+        public static byte[] Kiss(byte[] frame)
+        {
+            var ms = new MemoryStream();
+            ms.WriteByte(0xC0); ms.WriteByte(0x00);
+            foreach (byte x in frame)
+            {
+                if (x == 0xC0) { ms.WriteByte(0xDB); ms.WriteByte(0xDC); }
+                else if (x == 0xDB) { ms.WriteByte(0xDB); ms.WriteByte(0xDD); }
+                else ms.WriteByte(x);
+            }
+            ms.WriteByte(0xC0);
+            return ms.ToArray();
+        }
+    }
+
+
+    // ---------------------------------------------------------------- Position beacon to APRS-IS
+    static class IsBeacon
+    {
+        static Timer timer;
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); }
+        public static Dictionary<string, object> Cfg()
+        {
+            try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
+            catch { return new Dictionary<string, object>(); }
+        }
+        static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        public static string SendNow()
+        {
+            var c = Cfg();
+            double lat, lon;
+            if (!double.TryParse(S(c, "lat"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lat) ||
+                !double.TryParse(S(c, "lon"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lon)) return "set your station's location under Beacon first";
+            string sym = S(c, "sym"); if (sym.Length != 2) sym = "/-";
+            var o = new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", sym }, { "name", "" }, { "comment", S(c, "comment") } };
+            string info = "=" + ObjectBeacons.Position(o) + S(c, "comment");
+            string err = AprsIs.Send(S(c, "call"), info, "position beacon");
+            if (err == null) { c["last"] = Jobs.Now(); Settings.Set("isBeacon", Program.Json.Serialize(c)); }
+            return err;
+        }
+        static void Tick()
+        {
+            var c = Cfg();
+            int every; int.TryParse(S(c, "every"), out every);
+            if (every <= 0 || !AprsIs.TxEnabled || !AprsIs.Verified) return;
+            long last; long.TryParse(S(c, "last"), out last);
+            if (Jobs.Now() - last < every * 60000L - 30000) return;
+            var err = SendNow(); if (err != null) Log.Write("APRS-IS beacon: " + err);
+        }
+    }
+
+    // ---------------------------------------------------------------- APRS-IS receive-only feed for the map
+    static class AprsIs
+    {
+        static readonly object gate = new object();
+        static Thread thread;
+        static volatile bool want;
+        static int gen;
+        static TcpClient client;
+        static Stream stream;                       // open connection, for sending
+        static readonly object sendGate = new object();
+        public static string State = "off";
+        public static string Server = "";
+        public static bool Verified;                // the server accepted our passcode, so it takes our packets
+        public static bool TxEnabled { get { return Settings.Get("isTx") == "true"; } }
+        public static string Pass { get { return (Settings.Get("isPass") ?? "").Trim(); } }
+        static readonly Queue<DateTime> sentTimes = new Queue<DateTime>();
+        static readonly Dictionary<string, DateTime> recent = new Dictionary<string, DateTime>();
+        static string loginCall = "";
+
+        // The APRS-IS passcode: a published hash of the callsign without its SSID.
+        public static int Passcode(string call)
+        {
+            string c = (call ?? "").ToUpperInvariant().Split('-')[0];
+            int h = 0x73e2;
+            for (int i = 0; i < c.Length; i += 2)
+            {
+                h ^= c[i] << 8;
+                if (i + 1 < c.Length) h ^= c[i + 1];
+            }
+            return h & 0x7fff;
+        }
+
+        // Send one packet we originated. src must be our login callsign (any SSID). Returns an error or null.
+        public static string Send(string src, string info, string what)
+        {
+            if (!TxEnabled) return "sending to APRS-IS is turned off";
+            if (!Verified) return State == "connected" ? "APRS-IS didn't accept the passcode" : "not connected to APRS-IS";
+            src = (src ?? "").Trim().ToUpperInvariant();
+            if (src.Split('-')[0] != loginCall.Split('-')[0]) return "packets must come from your own callsign";
+            if (string.IsNullOrEmpty(info) || info.IndexOfAny(new[] { '\r', '\n' }) >= 0 || info.Length > 256) return "that packet isn't valid";
+            string line = src + ">APDW18,TCPIP*:" + info;
+            lock (sendGate)
+            {
+                var now = DateTime.UtcNow;
+                DateTime last;
+                if (recent.TryGetValue(line, out last) && (now - last).TotalSeconds < 20) return null;   // same packet just went out
+                while (sentTimes.Count > 0 && (now - sentTimes.Peek()).TotalSeconds > 60) sentTimes.Dequeue();
+                if (sentTimes.Count >= 20) return "held back: more than 20 packets a minute";
+                try
+                {
+                    var b = Encoding.UTF8.GetBytes(line + "\r\n");
+                    stream.Write(b, 0, b.Length); stream.Flush();
+                }
+                catch (Exception ex) { return "couldn't send: " + ex.Message; }
+                sentTimes.Enqueue(now); recent[line] = now;
+                foreach (var k in recent.Where(x => (now - x.Value).TotalMinutes > 5).Select(x => x.Key).ToList()) recent.Remove(k);
+            }
+            Log.Write("APRS-IS sent (" + what + "): " + line);
+            Events.Publish(new Dictionary<string, object> { { "type", "isTx" }, { "line", line }, { "what", what }, { "ts", Jobs.Now() } });
+            return null;
+        }
+
+        public static void Configure(bool on, string call, double lat, double lon, int km)
+        {
+            string filter = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}|{1:0.####}|{2:0.####}|{3}", call, lat, lon, km);
+            // Reconnect only when something actually changed; settings pages re-send the same details often.
+            if (on && want && filter == Settings.Get("aprsisFilter") && (State == "connected" || State == "connecting") && loginKey == TxEnabled + Pass) return;
+            if (!on && !want) return;
+            Settings.Set("aprsis", on ? "true" : "false");
+            if (on) { Settings.Set("aprsisFilter", filter); Restart(); }
+            else Stop();
+        }
+
+        static string loginKey = "";
+        public static void Reconnect() { if (want) Restart(); }
+        public static void AutoStart() { if (Settings.Get("aprsis") == "true" && !string.IsNullOrEmpty(Settings.Get("aprsisFilter"))) Restart(); }
+
+        static void Stop()
+        {
+            lock (gate) { want = false; gen++; try { if (client != null) client.Close(); } catch { } }
+            SetState("off", "");
+        }
+
+        static void Restart()
+        {
+            int g;
+            lock (gate) { want = true; g = ++gen; try { if (client != null) client.Close(); } catch { } }
+            thread = new Thread(() => Loop(g)) { IsBackground = true, Name = "aprs-is" };
+            thread.Start();
+        }
+
+        static void SetState(string st, string detail)
+        {
+            State = st;
+            Events.Publish(new Dictionary<string, object> { { "type", "isStatus" }, { "state", st }, { "detail", detail }, { "verified", Verified }, { "tx", TxEnabled }, { "ts", Jobs.Now() } }, true);
+        }
+
+        static void Loop(int g)
+        {
+            int wait = 5;
+            while (want && g == gen)
+            {
+                var parts = (Settings.Get("aprsisFilter") ?? "").Split('|');
+                if (parts.Length < 4) return;
+                string call = parts[0].Trim().ToUpperInvariant(); if (call.Length == 0 || call == "N0CALL") call = "N0CALL-S";
+                string filter = "r/" + parts[1] + "/" + parts[2] + "/" + parts[3];
+                try
+                {
+                    SetState("connecting", "rotate.aprs2.net");
+                    var c = new TcpClient();
+                    lock (gate) { if (g != gen) return; client = c; }
+                    string host = "rotate.aprs2.net"; int port = 14580;
+                    var ov = Settings.Get("aprsisServer");   // for testing: host:port
+                    if (!string.IsNullOrEmpty(ov) && ov.Contains(":")) { host = ov.Substring(0, ov.LastIndexOf(':')); int.TryParse(ov.Substring(ov.LastIndexOf(':') + 1), out port); }
+                    var ar = c.BeginConnect(host, port, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(15000)) throw new Exception("timed out connecting");
+                    c.EndConnect(ar);
+                    c.ReceiveTimeout = 90000;   // the server sends a comment line every 20 seconds
+                    var st = c.GetStream();
+                    lock (sendGate) stream = st;
+                    var rd = new StreamReader(st, new UTF8Encoding(false));
+                    string pass = TxEnabled && Pass.Length > 0 && call != "N0CALL-S" ? Pass : "-1";
+                    loginCall = call; loginKey = TxEnabled + Pass; Verified = false;
+                    if (call != "N0CALL-S") filter += " g/" + call.Split('-')[0] + "*";   // messages addressed to you
+                    var login = Encoding.ASCII.GetBytes("user " + call + " pass " + pass + " vers DireWolfStudio " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " filter " + filter + "\r\n");
+                    st.Write(login, 0, login.Length);
+                    string line;
+                    bool loggedIn = false;
+                    while (want && g == gen && (line = rd.ReadLine()) != null)
+                    {
+                        if (line.StartsWith("#"))
+                        {
+                            var m = System.Text.RegularExpressions.Regex.Match(line, @"logresp \S+ \S+, server (\S+)");
+                            if (m.Success)
+                            {
+                                Server = m.Groups[1].Value; loggedIn = true; wait = 5;
+                                Verified = line.Contains(" verified");
+                                SetState("connected", Server);
+                                Log.Write("APRS-IS: receiving from " + Server + " with filter " + filter + (Verified ? " (verified, can send)" : ""));
+                                if (TxEnabled && !Verified) Log.Write("APRS-IS: the server didn't accept the passcode for " + call + ", so nothing can be sent");
+                            }
+                            continue;
+                        }
+                        if (!loggedIn) continue;
+                        long now = Jobs.Now();
+                        IsCache.Add(line, now);
+                        Events.Publish(new Dictionary<string, object> { { "type", "is" }, { "line", line }, { "ts", now } }, true);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (want && g == gen) { Log.Write("APRS-IS: " + ex.Message); SetState("error", ex.Message); }
+                }
+                finally { lock (gate) { try { if (client != null) client.Close(); } catch { } client = null; } lock (sendGate) stream = null; Verified = false; }
+                if (!want || g != gen) break;
+                for (int i = 0; i < wait * 10 && want && g == gen; i++) Thread.Sleep(100);
+                wait = Math.Min(wait * 2, 120);
+            }
+        }
+    }
+
+
+
+    // ---------------------------------------------------------------- OpenStreetMap tiles, cached on disk
+    // Follows the OSM tile usage policy: only tiles the user is looking at are fetched (no prefetching),
+    // each is kept at least 7 days, then revalidated with If-None-Match / If-Modified-Since, and requests
+    // carry an app-specific User-Agent. If the internet is down, the saved copy is used however old.
+    static class Tiles
+    {
+        static string Dir { get { return Path.Combine(Program.AppDataDir, "tiles"); } }
+        static readonly System.Text.RegularExpressions.Regex Rx = new System.Text.RegularExpressions.Regex(@"^/tile/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
+        static readonly TimeSpan MinAge = TimeSpan.FromDays(7);
+        static int prunedOnce;
+        public static string UserAgent { get { return "DireWolfStudio/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " (amateur radio APRS map; Windows app)"; } }
+
+        public static void Serve(string path, Stream s)
+        {
+            var m = Rx.Match(path);
+            int z = m.Success ? int.Parse(m.Groups[1].Value) : -1;
+            if (!m.Success || z > 19) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
+            long x = long.Parse(m.Groups[2].Value), y = long.Parse(m.Groups[3].Value);
+            if (x >= (1L << z) || y >= (1L << z)) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
+            if (Interlocked.Exchange(ref prunedOnce, 1) == 0) ThreadPool.QueueUserWorkItem(_ => Prune());
+
+            string file = Path.Combine(Dir, z.ToString(), x.ToString(), y + ".png"), meta = file + ".meta";
+            byte[] cached = null; string etag = null, lastMod = null; DateTime fetched = DateTime.MinValue; TimeSpan maxAge = TimeSpan.Zero;
+            try
+            {
+                if (File.Exists(file)) cached = File.ReadAllBytes(file);
+                if (File.Exists(meta))
+                    foreach (var l in File.ReadAllLines(meta))
+                    {
+                        int i = l.IndexOf('='); if (i < 0) continue;
+                        string k = l.Substring(0, i), v = l.Substring(i + 1);
+                        if (k == "etag") etag = v; else if (k == "lastmod") lastMod = v;
+                        else if (k == "fetched") DateTime.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out fetched);
+                        else if (k == "maxage") { long sec; if (long.TryParse(v, out sec)) maxAge = TimeSpan.FromSeconds(sec); }
+                    }
+            }
+            catch { cached = null; }
+
+            TimeSpan keep = maxAge > MinAge ? maxAge : MinAge;
+            if (cached != null && DateTime.UtcNow - fetched < keep) { HttpServer.Send(s, 200, "image/png", cached); return; }
+
+            try
+            {
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+                var req = (HttpWebRequest)WebRequest.Create("https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png");
+                req.UserAgent = UserAgent; req.Timeout = 15000; req.ReadWriteTimeout = 15000;
+                if (cached != null && etag != null) req.Headers[HttpRequestHeader.IfNoneMatch] = etag;
+                if (cached != null && lastMod != null) req.Headers[HttpRequestHeader.IfModifiedSince] = lastMod;
+                HttpWebResponse resp;
+                try { resp = (HttpWebResponse)req.GetResponse(); }
+                catch (WebException wex) { resp = wex.Response as HttpWebResponse; if (resp == null) throw; }
+                using (resp)
+                {
+                    long ma = 0;
+                    var cc = resp.Headers["Cache-Control"] ?? "";
+                    var mm = System.Text.RegularExpressions.Regex.Match(cc, @"max-age=(\d+)"); if (mm.Success) long.TryParse(mm.Groups[1].Value, out ma);
+                    if (resp.StatusCode == HttpStatusCode.NotModified && cached != null)
+                    {
+                        WriteMeta(meta, etag, lastMod, ma);
+                        HttpServer.Send(s, 200, "image/png", cached); return;
+                    }
+                    if (resp.StatusCode != HttpStatusCode.OK) throw new WebException("HTTP " + (int)resp.StatusCode);
+                    byte[] data; using (var ms = new MemoryStream()) { resp.GetResponseStream().CopyTo(ms); data = ms.ToArray(); }
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(file));
+                        File.WriteAllBytes(file + ".tmp", data);
+                        if (File.Exists(file)) File.Delete(file);
+                        File.Move(file + ".tmp", file);
+                        WriteMeta(meta, resp.Headers["ETag"], resp.Headers["Last-Modified"], ma);
+                    }
+                    catch { }
+                    HttpServer.Send(s, 200, "image/png", data);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (cached != null) { HttpServer.Send(s, 200, "image/png", cached); return; }   // offline: an old copy beats a blank square
+                HttpServer.Send(s, 502, "text/plain", Encoding.ASCII.GetBytes("tile unavailable: " + ex.Message));
+            }
+        }
+
+        static void WriteMeta(string meta, string etag, string lastMod, long maxAge)
+        {
+            try
+            {
+                var sb = new StringBuilder();
+                sb.Append("fetched=").Append(DateTime.UtcNow.ToString("o")).Append('\n');
+                if (!string.IsNullOrEmpty(etag)) sb.Append("etag=").Append(etag).Append('\n');
+                if (!string.IsNullOrEmpty(lastMod)) sb.Append("lastmod=").Append(lastMod).Append('\n');
+                if (maxAge > 0) sb.Append("maxage=").Append(maxAge).Append('\n');
+                File.WriteAllText(meta, sb.ToString());
+            }
+            catch { }
+        }
+
+        // Tiles nobody has looked at for 90 days are removed.
+        static void Prune()
+        {
+            try
+            {
+                if (!Directory.Exists(Dir)) return;
+                int n = 0;
+                foreach (var f in Directory.GetFiles(Dir, "*.png", SearchOption.AllDirectories))
+                    if (DateTime.UtcNow - File.GetLastAccessTimeUtc(f) > TimeSpan.FromDays(90) && DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(90))
+                    { try { File.Delete(f); File.Delete(f + ".meta"); n++; } catch { } }
+                if (n > 0) Log.Write("Map cache: removed " + n + " tiles not used in 90 days");
+            }
+            catch { }
+        }
+    }
+
+    // ---------------------------------------------------------------- Aircraft registry and roles
+    // US tail numbers come straight from the ICAO address. Owner and model come from the FAA's public
+    // aircraft registry (ReleasableAircraft.zip), downloaded on request and refreshed monthly.
+    static class AcRegistry
+    {
+        static readonly object gate = new object();
+        static Dictionary<string, string[]> byHex;           // hex -> [N-number, owner, model, registrant type]
+        public static string State = "none";                  // none, loading, ready, downloading, error
+        public static string Detail = "";
+        public static int Count;
+        static string FilePath { get { return Path.Combine(Program.AppDataDir, "faa-registry.tsv"); } }
+        public static DateTime FileDate { get { try { return File.Exists(FilePath) ? File.GetLastWriteTimeUtc(FilePath) : DateTime.MinValue; } catch { return DateTime.MinValue; } } }
+
+        const string Letters = "ABCDEFGHJKLMNPQRSTUVWXYZ", Digits = "0123456789";
+        // ICAO address to US N-number (the US block runs A00001 to ADF7C7).
+        public static string NNumber(string hex)
+        {
+            int v; if (!int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out v)) return null;
+            int i = v - 0xA00001; if (i < 0 || v > 0xADF7C7) return null;
+            int suffix = 1 + Letters.Length * (1 + Letters.Length);   // 601
+            int b4 = 1 + Letters.Length + Digits.Length;             // 35
+            int b3 = Digits.Length * b4 + suffix;                    // 951
+            int b2 = Digits.Length * b3 + suffix;                    // 10111
+            int b1 = Digits.Length * b2 + suffix;                    // 101711
+            var sb = new StringBuilder("N");
+            sb.Append(i / b1 + 1); int rem = i % b1;
+            if (rem < suffix) return sb + Suffix(rem);
+            rem -= suffix; sb.Append(rem / b2); rem %= b2;
+            if (rem < suffix) return sb + Suffix(rem);
+            rem -= suffix; sb.Append(rem / b3); rem %= b3;
+            if (rem < suffix) return sb + Suffix(rem);
+            rem -= suffix; sb.Append(rem / b4); rem %= b4;
+            if (rem == 0) return sb.ToString();
+            return sb.ToString() + (Letters + Digits)[rem - 1];
+        }
+        static string Suffix(int off)
+        {
+            if (off == 0) return "";
+            char c0 = Letters[(off - 1) / (Letters.Length + 1)];
+            int r = (off - 1) % (Letters.Length + 1);
+            return r == 0 ? c0.ToString() : c0.ToString() + Letters[r - 1];
+        }
+
+        public static string[] Find(string hex)
+        {
+            lock (gate)
+            {
+                if (byHex == null && State == "none" && File.Exists(FilePath)) { State = "loading"; ThreadPool.QueueUserWorkItem(_ => Load()); }
+                string[] r; return byHex != null && byHex.TryGetValue(hex, out r) ? r : null;
+            }
+        }
+
+        public static void Init()
+        {
+            if (File.Exists(FilePath)) { lock (gate) State = "loading"; ThreadPool.QueueUserWorkItem(_ => { Load(); if ((DateTime.UtcNow - FileDate).TotalDays > 31) Download(); }); }
+        }
+
+        static void Load()
+        {
+            try
+            {
+                var d = new Dictionary<string, string[]>(400000);
+                foreach (var l in File.ReadLines(FilePath))
+                {
+                    var f = l.Split(new[] { '\t' });
+                    if (f.Length >= 5) d[f[0]] = new[] { f[1], f[2], f[3], f[4] };
+                }
+                lock (gate) { byHex = d; Count = d.Count; State = "ready"; Detail = ""; }
+                Log.Write("FAA registry loaded: " + d.Count + " aircraft");
+            }
+            catch (Exception ex) { lock (gate) { State = "error"; Detail = ex.Message; } }
+        }
+
+        public static void Download()
+        {
+            lock (gate) { if (State == "downloading") return; State = "downloading"; Detail = "starting"; }
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string zip = Path.Combine(Program.AppDataDir, "faa-registry.zip");
+                try
+                {
+                    string src = Settings.Get("faaRegistryUrl");
+                    if (string.IsNullOrEmpty(src)) src = "https://registry.faa.gov/database/ReleasableAircraft.zip";
+                    if (src.StartsWith("file:")) File.Copy(src.Substring(5), zip, true);     // for testing
+                    else
+                    {
+                        ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+                        var req = (HttpWebRequest)WebRequest.Create(src);
+                        req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " + Tiles.UserAgent;
+                        req.Timeout = 30000; req.ReadWriteTimeout = 60000;
+                        using (var resp = (HttpWebResponse)req.GetResponse())
+                        using (var rs = resp.GetResponseStream())
+                        using (var fs = File.Create(zip))
+                        {
+                            var buf = new byte[65536]; long total = 0, len = resp.ContentLength; int n; DateTime last = DateTime.MinValue;
+                            while ((n = rs.Read(buf, 0, buf.Length)) > 0)
+                            {
+                                fs.Write(buf, 0, n); total += n;
+                                if ((DateTime.UtcNow - last).TotalMilliseconds > 500) { last = DateTime.UtcNow; lock (gate) Detail = (total / 1048576) + (len > 0 ? " of " + (len / 1048576) : "") + " MB"; }
+                            }
+                        }
+                    }
+                    lock (gate) Detail = "reading";
+                    BuildTsv(zip);
+                    try { File.Delete(zip); } catch { }
+                    Load();
+                }
+                catch (Exception ex)
+                {
+                    lock (gate) { State = byHex != null ? "ready" : "error"; Detail = "Download failed: " + ex.Message; }
+                    Log.Write("FAA registry download failed: " + ex.Message);
+                }
+            });
+        }
+
+        static List<string> Csv(string line)
+        {
+            var r = new List<string>(); var sb = new StringBuilder(); bool q = false;
+            foreach (char c in line)
+            {
+                if (c == '"') q = !q;
+                else if (c == ',' && !q) { r.Add(sb.ToString().Trim()); sb.Length = 0; }
+                else sb.Append(c);
+            }
+            r.Add(sb.ToString().Trim());
+            return r;
+        }
+
+        static void BuildTsv(string zipPath)
+        {
+            var models = new Dictionary<string, string>();
+            using (var z = System.IO.Compression.ZipFile.OpenRead(zipPath))
+            {
+                var acft = z.Entries.FirstOrDefault(e => e.Name.Equals("ACFTREF.txt", StringComparison.OrdinalIgnoreCase));
+                if (acft != null)
+                    using (var rd = new StreamReader(acft.Open(), Encoding.UTF8))
+                    {
+                        var head = Csv(rd.ReadLine().TrimStart('﻿'));
+                        int iCode = head.IndexOf("CODE"), iMfr = head.IndexOf("MFR"), iModel = head.IndexOf("MODEL");
+                        string l;
+                        while ((l = rd.ReadLine()) != null)
+                        {
+                            var f = Csv(l); if (f.Count <= Math.Max(iCode, Math.Max(iMfr, iModel)) || iCode < 0) continue;
+                            models[f[iCode]] = (f[iMfr] + " " + f[iModel]).Trim();
+                        }
+                    }
+                var master = z.Entries.FirstOrDefault(e => e.Name.Equals("MASTER.txt", StringComparison.OrdinalIgnoreCase));
+                if (master == null) throw new Exception("MASTER.txt isn't in the download");
+                string tmp = FilePath + ".tmp"; int count = 0;
+                using (var rd = new StreamReader(master.Open(), Encoding.UTF8))
+                using (var w = new StreamWriter(tmp, false, new UTF8Encoding(false)))
+                {
+                    var head = Csv(rd.ReadLine().TrimStart('﻿'));
+                    int iN = head.IndexOf("N-NUMBER"), iName = head.IndexOf("NAME"), iMdl = head.IndexOf("MFR MDL CODE"), iHex = head.IndexOf("MODE S CODE HEX"), iType = head.IndexOf("TYPE REGISTRANT");
+                    if (iN < 0 || iName < 0 || iHex < 0) throw new Exception("MASTER.txt has unexpected columns");
+                    string l;
+                    while ((l = rd.ReadLine()) != null)
+                    {
+                        var f = Csv(l); if (f.Count <= iHex) continue;
+                        string hex = f[iHex].ToUpperInvariant(); if (hex.Length != 6) continue;
+                        string mdl; models.TryGetValue(iMdl >= 0 ? f[iMdl] : "", out mdl);
+                        w.Write(hex); w.Write('\t'); w.Write("N" + f[iN]); w.Write('\t'); w.Write(f[iName].Replace('\t', ' ')); w.Write('\t');
+                        w.Write((mdl ?? "").Replace('\t', ' ')); w.Write('\t'); w.Write(iType >= 0 ? f[iType] : ""); w.Write('\n');
+                        count++;
+                    }
+                }
+                if (count < 1000 && !Settings.Get("faaRegistryUrl").StartsWith("file:")) throw new Exception("only " + count + " aircraft in the download");
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                File.Move(tmp, FilePath);
+            }
+        }
+
+        // law, fire, med, mil, or "" from overrides, owner and callsign.
+        static readonly System.Text.RegularExpressions.Regex Law = new System.Text.RegularExpressions.Regex(@"\b(SHERIFF|POLICE|STATE PATROL|HIGHWAY PATROL|CUSTOMS|BORDER PROTECTION|PUBLIC SAFETY|LAW ENFORCEMENT|MARSHALS?|FEDERAL BUREAU OF INVESTIGATION|DRUG ENFORCEMENT|CONSTABLE|STATE TROOPERS?)\b");
+        static readonly System.Text.RegularExpressions.Regex Fire = new System.Text.RegularExpressions.Regex(@"\b(FIRE|FIREFIGHTING|FORESTRY|FOREST SERVICE|NATURAL RESOURCES|CAL FIRE|AIR TANKER|TANKER|FIRE PROTECTION|SMOKEJUMPERS?|AERIAL FIRE)\b");
+        static readonly System.Text.RegularExpressions.Regex Med = new System.Text.RegularExpressions.Regex(@"\b(AIRLIFT NORTHWEST|LIFE ?FLIGHT|AIR METHODS|AMBULANCE|MEDEVAC|MED ?FLIGHT|MEDICAL|AIR EVAC|CARE ?FLIGHT|MERCY|PHI HEALTH|HEALTH|HOSPITAL|LIFE ?LINE|LIFESTAR|LIFE ?NET|REACH AIR)\b");
+        static readonly string[] MilCalls = { "RCH", "REACH", "CNV", "NAVY", "PAT", "EVAC", "SPAR", "SAM", "VV", "BOXER", "KNIFE", "TOPCAT", "RRR", "CFC", "ASCOT", "HKY", "IAM", "GAF", "ROF", "CGX" };
+
+        public static string Role(string hex, string n, string owner, string call, string regType)
+        {
+            string ov = Override(n, hex); if (ov != null) return ov;
+            string c = (call ?? "").ToUpperInvariant(), o = (owner ?? "").ToUpperInvariant();
+            if (o.Length > 0 && Law.IsMatch(o)) return "law";
+            if (o.Length > 0 && Med.IsMatch(o)) return "med";
+            if (o.Length > 0 && Fire.IsMatch(o) && !o.Contains("FIRESTONE")) return "fire";
+            if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^(TNKR|TANKER|TKR|AIRATTACK|ATTACK|CALFIRE|CDF)\d*")) return "fire";
+            if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^(LIFEGUARD|LIFE|MEDEVAC|LN\d)")) return "med";
+            int v; int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out v);
+            if (v >= 0xADF7C8 && v <= 0xAFFFFF) return "mil";
+            foreach (var p in MilCalls) if (c.StartsWith(p) && c.Length > p.Length && char.IsDigit(c[p.Length])) return "mil";
+            return "";
+        }
+
+        static string Override(string n, string hex)
+        {
+            string text = Settings.Get("acRoles"); if (string.IsNullOrEmpty(text)) return null;
+            foreach (var raw in text.Split(new[] { '\n' }))
+            {
+                var parts = raw.Trim().Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2) continue;
+                string key = parts[0].ToUpperInvariant(), role = parts[1].ToLowerInvariant();
+                if (role == "medical") role = "med"; if (role == "military") role = "mil"; if (role == "police") role = "law";
+                if ((n != null && key == n.ToUpperInvariant()) || key == hex.ToUpperInvariant() || (n != null && "N" + key == n.ToUpperInvariant()))
+                    return role == "law" || role == "fire" || role == "med" || role == "mil" ? role : "";
+            }
+            return null;
+        }
+    }
+
+    // ---------------------------------------------------------------- Ships (AIS)
+    // From an existing AIS receiver (NMEA !AIVDM lines over TCP, or UDP sent to us), or from AIS-catcher
+    // running on an SDR here (which serves NMEA on TCP port 10110).
+    class Ship
+    {
+        public string Mmsi, Name = "", Call = "", Dest = "";
+        public int Type = -1, Status = -1, Heading = -1;
+        public double Lat = double.NaN, Lon = double.NaN, Sog = -1, Cog = -1;
+        public DateTime Seen; public bool Dirty;
+    }
+
+    static class Ais
+    {
+        static readonly object gate = new object();
+        static readonly Dictionary<string, Ship> ships = new Dictionary<string, Ship>();
+        static readonly Dictionary<string, string[]> parts = new Dictionary<string, string[]>();
+        static volatile bool want; static int gen; static IDisposable sock; static Timer pub;
+        public static string State = "off", Detail = "";
+        public static long Messages;
+
+        public static string Source { get { var v = Settings.Get("aisSource"); return v == "remote" || v == "sdr" ? v : "off"; } }
+        public static string Host { get { return Settings.Get("aisHost") ?? "127.0.0.1"; } }
+        public static int Port { get { int p; return int.TryParse(Settings.Get("aisPort"), out p) && p > 0 ? p : 10110; } }
+        public static string Proto { get { return Settings.Get("aisProto") == "udp" ? "udp" : "tcp"; } }
+        public static bool Show { get { return Settings.Get("aisShow") != "false"; } }
+
+        public static void AutoStart() { if (pub == null) pub = new Timer(_ => Publish(), null, 3000, 3000); Apply(); }
+
+        // Start or stop the connection to match the settings. For the SDR source the decoder serves TCP 10110 here.
+        public static void Apply()
+        {
+            lock (gate) { want = false; gen++; try { if (sock != null) sock.Dispose(); } catch { } sock = null; }
+            if (Source == "off" || !Show) { SetState("off", ""); return; }
+            int g; lock (gate) { want = true; g = gen; }
+            string host = Source == "sdr" ? "127.0.0.1" : Host; int port = Source == "sdr" ? 10110 : Port; string proto = Source == "sdr" ? "tcp" : Proto;
+            new Thread(() => Loop(g, host, port, proto)) { IsBackground = true, Name = "ais" }.Start();
+        }
+
+        static void SetState(string st, string d) { State = st; Detail = d; Events.Publish(new Dictionary<string, object> { { "type", "aisStatus" }, { "state", st }, { "detail", d }, { "ts", Jobs.Now() } }, true); }
+
+        static void Loop(int g, string host, int port, string proto)
+        {
+            int wait = 3;
+            while (want && g == gen)
+            {
+                try
+                {
+                    if (proto == "udp")
+                    {
+                        var u = new UdpClient(new IPEndPoint(IPAddress.Any, port));
+                        lock (gate) { if (g != gen) { u.Close(); return; } sock = u; }
+                        SetState("connected", "listening for UDP on port " + port);
+                        var ep = new IPEndPoint(IPAddress.Any, 0);
+                        while (want && g == gen)
+                        {
+                            var data = u.Receive(ref ep);
+                            foreach (var l in Encoding.ASCII.GetString(data).Split(new[] { '\n' })) Line(l);
+                        }
+                    }
+                    else
+                    {
+                        SetState("connecting", host + ":" + port);
+                        var c = new TcpClient();
+                        lock (gate) { if (g != gen) return; sock = c; }
+                        var ar = c.BeginConnect(host, port, null, null);
+                        if (!ar.AsyncWaitHandle.WaitOne(8000)) throw new Exception("no answer from " + host + ":" + port);
+                        c.EndConnect(ar);
+                        SetState("connected", host + ":" + port);
+                        Log.Write("Ships: connected to " + host + ":" + port);
+                        wait = 3;
+                        var rd = new StreamReader(c.GetStream(), Encoding.ASCII);
+                        string l;
+                        while (want && g == gen && (l = rd.ReadLine()) != null) Line(l);
+                        if (want && g == gen) throw new Exception("the receiver closed the connection");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (want && g == gen)
+                    {
+                        string msg = ex is SocketException && proto == "tcp" ? "nothing is listening on " + host + ":" + port : ex.Message;
+                        if (Source == "sdr" && !Sdr.Running("ais")) msg = "the AIS decoder isn't running";
+                        SetState("error", msg);
+                    }
+                }
+                finally { lock (gate) { try { if (sock != null) sock.Dispose(); } catch { } sock = null; } }
+                if (!want || g != gen) break;
+                for (int i = 0; i < wait * 10 && want && g == gen; i++) Thread.Sleep(100);
+                wait = Math.Min(wait * 2, 30);
+            }
+        }
+
+        // One NMEA line: !AIVDM,count,num,seq,channel,payload,fill*CS (an optional \tag block\ in front is skipped).
+        public static void Line(string line)
+        {
+            string t = line.Trim();
+            if (t.StartsWith("\\")) { int e = t.IndexOf('\\', 1); if (e < 0) return; t = t.Substring(e + 1); }
+            if (t.Length < 15 || t[0] != '!' || !(t.Substring(3, 3) == "VDM" || t.Substring(3, 3) == "VDO")) return;
+            int star = t.IndexOf('*'); if (star > 0) t = t.Substring(0, star);
+            var f = t.Split(new[] { ',' });
+            if (f.Length < 7) return;
+            int count, num, fill; if (!int.TryParse(f[1], out count) || !int.TryParse(f[2], out num)) return;
+            int.TryParse(f[6], out fill);
+            Messages++;
+            if (count == 1) { Decode(f[5], fill); return; }
+            string key = f[3] + "/" + f[4];
+            string[] buf;
+            lock (gate)
+            {
+                if (num == 1 || !parts.TryGetValue(key, out buf) || buf.Length != count) parts[key] = buf = new string[count];
+                if (num < 1 || num > count) return;
+                buf[num - 1] = f[5];
+                if (buf.Any(x => x == null)) return;
+                parts.Remove(key);
+            }
+            Decode(string.Concat(buf), fill);
+        }
+
+        sealed class Bits
+        {
+            readonly byte[] b; public readonly int Len;
+            public Bits(string payload, int fill)
+            {
+                b = new byte[payload.Length];
+                for (int i = 0; i < payload.Length; i++) { int v = payload[i] - 48; if (v > 40) v -= 8; b[i] = (byte)(v & 63); }
+                Len = payload.Length * 6 - fill;
+            }
+            public long U(int start, int len)
+            {
+                long v = 0;
+                for (int i = start; i < start + len; i++) { int bit = i < Len ? (b[i / 6] >> (5 - i % 6)) & 1 : 0; v = (v << 1) | (long)bit; }
+                return v;
+            }
+            public long S(int start, int len) { long v = U(start, len); if ((v & (1L << (len - 1))) != 0) v -= 1L << len; return v; }
+            public string T(int start, int chars)
+            {
+                var sb = new StringBuilder();
+                for (int i = 0; i < chars && start + i * 6 + 6 <= Len; i++) { int v = (int)U(start + i * 6, 6); sb.Append((char)(v < 32 ? v + 64 : v)); }
+                return sb.ToString().Replace("@", "").Trim();
+            }
+        }
+
+        static Ship Get(string mmsi) { Ship s; if (!ships.TryGetValue(mmsi, out s)) ships[mmsi] = s = new Ship { Mmsi = mmsi }; s.Seen = DateTime.UtcNow; return s; }
+
+        public static void Decode(string payload, int fill)
+        {
+            if (payload.Length < 2) return;
+            var b = new Bits(payload, fill);
+            int type = (int)b.U(0, 6);
+            string mmsi = b.U(8, 30).ToString("000000000");
+            lock (gate)
+            {
+                if (type >= 1 && type <= 3 && b.Len >= 137)
+                {
+                    var s = Get(mmsi);
+                    s.Status = (int)b.U(38, 4);
+                    Pos(s, b.S(61, 28) / 600000.0, b.S(89, 27) / 600000.0);
+                    long sog = b.U(50, 10); if (sog != 1023) s.Sog = sog / 10.0;
+                    long cog = b.U(116, 12); if (cog < 3600) s.Cog = cog / 10.0;
+                    long hd = b.U(128, 9); if (hd < 360) s.Heading = (int)hd;
+                    s.Dirty = true;
+                }
+                else if ((type == 18 || type == 19) && b.Len >= 133)
+                {
+                    var s = Get(mmsi);
+                    Pos(s, b.S(57, 28) / 600000.0, b.S(85, 27) / 600000.0);
+                    long sog = b.U(46, 10); if (sog != 1023) s.Sog = sog / 10.0;
+                    long cog = b.U(112, 12); if (cog < 3600) s.Cog = cog / 10.0;
+                    long hd = b.U(124, 9); if (hd < 360) s.Heading = (int)hd;
+                    if (type == 19 && b.Len >= 271) { var n = b.T(143, 20); if (n.Length > 0) s.Name = n; s.Type = (int)b.U(263, 8); }
+                    s.Dirty = true;
+                }
+                else if (type == 5 && b.Len >= 422)
+                {
+                    var s = Get(mmsi);
+                    var c = b.T(70, 7); if (c.Length > 0) s.Call = c;
+                    var n = b.T(112, 20); if (n.Length > 0) s.Name = n;
+                    s.Type = (int)b.U(232, 8);
+                    s.Dest = b.T(302, 20);
+                    s.Dirty = true;
+                }
+                else if (type == 24 && b.Len >= 160)
+                {
+                    var s = Get(mmsi);
+                    if (b.U(38, 2) == 0) { var n = b.T(40, 20); if (n.Length > 0) s.Name = n; }
+                    else { s.Type = (int)b.U(40, 8); var c = b.T(90, 7); if (c.Length > 0) s.Call = c; }
+                    s.Dirty = true;
+                }
+                else if (type == 27 && b.Len >= 96)
+                {
+                    var s = Get(mmsi);
+                    Pos(s, b.S(44, 18) / 600.0, b.S(62, 17) / 600.0);
+                    long sog = b.U(79, 6); if (sog != 63) s.Sog = sog;
+                    long cog = b.U(85, 9); if (cog != 511) s.Cog = cog;
+                    s.Dirty = true;
+                }
+            }
+        }
+        static void Pos(Ship s, double lon, double lat)
+        {
+            if (Math.Abs(lat) > 90 || Math.Abs(lon) > 180 || (lat == 0 && lon == 0)) return;   // 91 / 181 mean "not available"
+            s.Lat = lat; s.Lon = lon;
+        }
+
+        static void Publish()
+        {
+            var list = new List<object>(); var gone = new List<object>();
+            lock (gate)
+            {
+                foreach (var s in ships.Values.ToList())
+                {
+                    if ((DateTime.UtcNow - s.Seen).TotalMinutes > 20) { ships.Remove(s.Mmsi); gone.Add(s.Mmsi); continue; }
+                    if (!s.Dirty || double.IsNaN(s.Lat)) continue;
+                    s.Dirty = false;
+                    list.Add(new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", s.Name }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "status", s.Status },
+                        { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 ? (object)null : s.Heading } });
+                }
+            }
+            if (list.Count > 0 || gone.Count > 0) Events.Publish(new Dictionary<string, object> { { "type", "ais" }, { "ships", list }, { "gone", gone }, { "ts", Jobs.Now() } }, true);
+        }
+
+        public static List<Dictionary<string, object>> DecodeFile(string path)
+        {
+            foreach (var l in File.ReadAllLines(path)) Line(l);
+            lock (gate) return ships.Values.Select(s => new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", s.Name }, { "call", s.Call }, { "type", s.Type }, { "status", s.Status }, { "lat", Math.Round(s.Lat, 6) }, { "lon", Math.Round(s.Lon, 6) }, { "sog", s.Sog }, { "cog", s.Cog }, { "hdg", s.Heading }, { "dest", s.Dest } }).ToList();
+        }
+    }
+
+    // ---------------------------------------------------------------- SDR receivers on this computer
+    // Finds SDR dongles, checks their driver, downloads the decoders from their official releases on first use,
+    // and runs them: dump1090 for aircraft (serves 30002/30003 here) and AIS-catcher for ships (serves 10110).
+    static class Sdr
+    {
+        static readonly object gate = new object();
+        public static string Dir { get { return Path.Combine(Program.AppDataDir, "sdr"); } }
+        static string Api { get { var v = Settings.Get("githubApi"); return string.IsNullOrEmpty(v) ? "https://api.github.com" : v.TrimEnd('/'); } }
+        static readonly Dictionary<string, Process> procs = new Dictionary<string, Process>();
+        static readonly Dictionary<string, Queue<string>> tails = new Dictionary<string, Queue<string>>();
+        public static readonly Dictionary<string, string> ToolState = new Dictionary<string, string>();
+
+        // Known SDR USB IDs. RTL-SDR covers the RTL2832U dongles (RTL-SDR Blog, NooElec, FlightAware Pro Stick ...).
+        static readonly string[][] Known = {
+            new[] { "0BDA", "2838", "rtlsdr", "RTL-SDR" }, new[] { "0BDA", "2832", "rtlsdr", "RTL-SDR" },
+            new[] { "0CCD", "00A9", "rtlsdr", "RTL-SDR (Terratec)" }, new[] { "0CCD", "00B3", "rtlsdr", "RTL-SDR (Terratec)" },
+            new[] { "185B", "0620", "rtlsdr", "RTL-SDR (Compro)" }, new[] { "1F4D", "B803", "rtlsdr", "RTL-SDR (GTek)" },
+            new[] { "1D50", "60A1", "airspy", "Airspy R2 or Mini" }, new[] { "03EB", "800C", "airspyhf", "Airspy HF+" },
+            new[] { "1D50", "6089", "hackrf", "HackRF One" }, new[] { "1D50", "CC15", "hackrf", "HackRF (rad1o)" },
+            new[] { "1DF7", "2500", "sdrplay", "SDRplay RSP1" }, new[] { "1DF7", "3000", "sdrplay", "SDRplay RSP1A" }, new[] { "1DF7", "3010", "sdrplay", "SDRplay RSP2" },
+            new[] { "1DF7", "3020", "sdrplay", "SDRplay RSPduo" }, new[] { "1DF7", "3050", "sdrplay", "SDRplay RSPdx" }, new[] { "1DF7", "3060", "sdrplay", "SDRplay RSP1B" }
+        };
+
+        public static List<Dictionary<string, object>> Devices()
+        {
+            var list = new List<Dictionary<string, object>>();
+            if (DireWolfStudio.Devices.Fake)
+            {
+                list.Add(Dev("rtlsdr", "RTL-SDR", "RTL2838UHIDIR", "0BDA", "2838", "00000001", "WinUSB", @"USB\VID_0BDA&PID_2838\00000001"));
+                if (!File.Exists("/tmp/fake_sdr2_gone")) list.Add(Dev("rtlsdr", "RTL-SDR", "Bulk-In, Interface", "0BDA", "2838", "00001090", Settings.Get("fakeSdrDriver") ?? "RTL2832UUSB", @"USB\VID_0BDA&PID_2838\00001090"));
+                return list;
+            }
+            if (!Program.IsWindows) return list;
+            try
+            {
+                using (var q = new System.Management.ManagementObjectSearcher("SELECT DeviceID, Name, Service, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB\\\\VID_%'"))
+                foreach (System.Management.ManagementObject o in q.Get())
+                {
+                    string id = Convert.ToString(o["DeviceID"]) ?? "";
+                    var m = System.Text.RegularExpressions.Regex.Match(id, @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})(&MI_(\d\d))?\\(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (!m.Success) continue;
+                    var k = Known.FirstOrDefault(x => x[0] == m.Groups[1].Value.ToUpperInvariant() && x[1] == m.Groups[2].Value.ToUpperInvariant());
+                    if (k == null) continue;
+                    string mi = m.Groups[4].Value;
+                    if (mi.Length > 0 && mi != "00") continue;          // only interface 0 matters for the driver
+                    // a composite device lists its parent too; skip the parent when the interface entry exists
+                    string serial = m.Groups[5].Value;
+                    string svc = Convert.ToString(o["Service"]) ?? "";
+                    list.Add(Dev(k[2], k[3], Convert.ToString(o["Name"]) ?? "", k[0], k[1], serial.Contains("&") ? "" : serial, svc, id));
+                }
+            }
+            catch (Exception ex) { Log.Write("SDR scan failed: " + ex.Message); }
+            // when both the composite parent and interface 0 are listed, keep the interface (its driver is the one that counts)
+            var withMi = list.Where(d => ((string)d["id"]).ToUpperInvariant().Contains("&MI_00")).Select(d => ((string)d["vidpid"])).ToList();
+            list = list.Where(d => !(withMi.Contains((string)d["vidpid"]) && !((string)d["id"]).ToUpperInvariant().Contains("&MI_00") && (string)d["kind"] == "rtlsdr" && ((string)d["driver"]).Equals("usbccgp", StringComparison.OrdinalIgnoreCase))).ToList();
+            return list;
+        }
+        static Dictionary<string, object> Dev(string kind, string model, string name, string vid, string pid, string serial, string svc, string id)
+        {
+            bool needsWinUsb = kind == "rtlsdr" || kind == "hackrf" || kind == "airspy" || kind == "airspyhf";
+            bool ok = kind == "sdrplay" ? svc.Length > 0 : svc.Equals("WinUSB", StringComparison.OrdinalIgnoreCase);
+            string note = ok ? "Driver ready" : kind == "sdrplay" ? "Needs SDRplay's API installer" : needsWinUsb ? (svc.Length == 0 ? "No driver installed" : "Has the " + svc + " driver; needs WinUSB") : "";
+            return new Dictionary<string, object> { { "kind", kind }, { "model", model }, { "name", name }, { "vidpid", vid + ":" + pid }, { "serial", serial }, { "driver", svc }, { "ok", ok }, { "note", note }, { "id", id } };
+        }
+
+        // ---- downloading the decoders and Zadig from their GitHub releases
+        static readonly Dictionary<string, string[]> Tools = new Dictionary<string, string[]> {
+            // tool: repo, asset pattern, exe name
+            { "ais", new[] { "jvde-github/AIS-catcher", @"^AIS-catcher\.x64\.zip$", "AIS-catcher.exe" } },
+            { "ais-sdrplay", new[] { "jvde-github/AIS-catcher", @"^AIS-catcher\.SDRPLAY\.x64\.zip$", "AIS-catcher.exe" } },
+            { "adsb", new[] { "gvanem/Dump1090", @"(?i)(x64|win64|64).*\.zip$|\.zip$", "dump1090.exe" } },
+            { "zadig", new[] { "pbatard/libwdi", @"(?i)^zadig-[\d.]+\.exe$", "zadig.exe" } },
+        };
+
+        public static string ExePath(string tool)
+        {
+            string d = Path.Combine(Dir, tool), exe = Tools[tool][2];
+            if (!Directory.Exists(d)) return null;
+            return Directory.GetFiles(d, exe, SearchOption.AllDirectories).FirstOrDefault()
+                ?? (tool == "zadig" ? Directory.GetFiles(d, "*.exe").FirstOrDefault() : null);
+        }
+        public static string Status(string tool) { lock (gate) { string s; return ToolState.TryGetValue(tool, out s) ? s : ExePath(tool) != null ? "ready" : "missing"; } }
+
+        public static void Install(string tool)
+        {
+            lock (gate) { string s; if (ToolState.TryGetValue(tool, out s) && s.StartsWith("downloading")) return; ToolState[tool] = "downloading"; }
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    var t = Tools[tool];
+                    ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+                    var rel = Get(Api + "/repos/" + t[0] + "/releases/latest");
+                    var json = Program.Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(rel));
+                    var assets = ((System.Collections.ArrayList)json["assets"]).Cast<Dictionary<string, object>>().ToList();
+                    var rx = new System.Text.RegularExpressions.Regex(t[1]);
+                    var a = assets.FirstOrDefault(x => rx.IsMatch(Convert.ToString(x["name"])));
+                    if (a == null) throw new Exception("no Windows download found in " + t[0] + "'s latest release");
+                    string name = Convert.ToString(a["name"]), url = Convert.ToString(a["browser_download_url"]);
+                    lock (gate) ToolState[tool] = "downloading " + name;
+                    var data = Get(url);
+                    string d = Path.Combine(Dir, tool);
+                    if (Directory.Exists(d)) Directory.Delete(d, true);
+                    Directory.CreateDirectory(d);
+                    if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string zp = Path.Combine(Dir, tool + ".zip"); File.WriteAllBytes(zp, data);
+                        System.IO.Compression.ZipFile.ExtractToDirectory(zp, d); File.Delete(zp);
+                    }
+                    else File.WriteAllBytes(Path.Combine(d, tool == "zadig" ? "zadig.exe" : name), data);
+                    File.WriteAllText(Path.Combine(d, "SOURCE.txt"), "Downloaded from https://github.com/" + t[0] + " (" + name + ", " + Convert.ToString(json["tag_name"]) + ") on " + DateTime.Now.ToString("yyyy-MM-dd") + ".\r\n");
+                    if (ExePath(tool) == null) throw new Exception(t[2] + " wasn't in " + name);
+                    if (!Program.IsWindows) try { Process.Start("chmod", "-R +x \"" + d + "\"").WaitForExit(); } catch { }   // test machine only
+                    lock (gate) ToolState.Remove(tool);
+                    Log.Write("SDR: installed " + tool + " from " + t[0] + " " + Convert.ToString(json["tag_name"]));
+                }
+                catch (Exception ex) { lock (gate) ToolState[tool] = "error: " + ex.Message; Log.Write("SDR: couldn't download " + tool + ": " + ex.Message); }
+                Events.Publish(new Dictionary<string, object> { { "type", "sdrChanged" }, { "ts", Jobs.Now() } }, true);
+            });
+        }
+        static byte[] Get(string url)
+        {
+            if (url.StartsWith("file:")) return File.ReadAllBytes(url.Substring(5));
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.UserAgent = Tiles.UserAgent; req.Accept = "application/vnd.github+json, */*"; req.Timeout = 30000; req.ReadWriteTimeout = 120000;
+            using (var resp = (HttpWebResponse)req.GetResponse()) using (var ms = new MemoryStream()) { resp.GetResponseStream().CopyTo(ms); return ms.ToArray(); }
+        }
+
+        // Opens Zadig (it asks Windows for administrator permission itself).
+        public static void OpenZadig()
+        {
+            var exe = ExePath("zadig"); if (exe == null) throw new Exception("Zadig isn't downloaded yet.");
+            if (!Program.IsWindows) { Log.Write("Would open " + exe); return; }
+            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
+        }
+
+        // ---- running the decoders
+        public static bool Running(string which) { lock (gate) { Process p; return procs.TryGetValue(which, out p) && !p.HasExited; } }
+        public static string[] Tail(string which) { lock (gate) { Queue<string> q; return tails.TryGetValue(which, out q) ? q.ToArray() : new string[0]; } }
+
+        public static string DefaultArgs(string which, int index)
+        {
+            return which == "adsb" ? "--device " + index + " --net" : "-d:" + index + " -S 10110 -q";
+        }
+
+        public static void Start(string which)
+        {
+            Stop(which);
+            string tool = which == "ais" && Settings.Get("aisSdrKind") == "sdrplay" ? "ais-sdrplay" : which;
+            string exe = ExePath(tool);
+            if (exe == null) throw new Exception("The " + (which == "ais" ? "ship" : "aircraft") + " decoder isn't downloaded yet.");
+            int idx; int.TryParse(Settings.Get(which + "SdrIndex"), out idx);
+            string args = Settings.Get(which + "SdrArgs"); if (string.IsNullOrEmpty(args)) args = DefaultArgs(which, idx);
+            var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(exe) };
+            var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            var q = new Queue<string>();
+            DataReceivedEventHandler h = (s, e) => { if (e.Data == null) return; lock (gate) { q.Enqueue(e.Data); while (q.Count > 40) q.Dequeue(); } };
+            p.OutputDataReceived += h; p.ErrorDataReceived += h;
+            p.Exited += (s, e) =>
+            {
+                int code = -1; try { code = p.ExitCode; } catch { }
+                Log.Write("SDR: " + which + " decoder stopped (exit code " + code + ")");
+                Events.Publish(new Dictionary<string, object> { { "type", "sdrChanged" }, { "ts", Jobs.Now() } }, true);
+            };
+            p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
+            lock (gate) { procs[which] = p; tails[which] = q; }
+            Log.Write("SDR: started " + which + " decoder: " + exe + " " + args);
+            Events.Publish(new Dictionary<string, object> { { "type", "sdrChanged" }, { "ts", Jobs.Now() } }, true);
+        }
+        public static void Stop(string which)
+        {
+            Process p; lock (gate) { procs.TryGetValue(which, out p); procs.Remove(which); }
+            if (p == null) return;
+            try { if (!p.HasExited) { p.Kill(); p.WaitForExit(3000); } } catch { }
+        }
+        public static void StopAll() { Stop("ais"); Stop("adsb"); }
+
+        // At launch, start whichever decoders are set to use an SDR here.
+        public static void AutoStart()
+        {
+            foreach (var w in new[] { "adsb", "ais" })
+            {
+                bool sdr = w == "adsb" ? Settings.Get("adsbSource") == "sdr" : Settings.Get("aisSource") == "sdr";
+                if (sdr) { try { Start(w); } catch (Exception ex) { Log.Write("SDR: " + ex.Message); } }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- APRS-IS cache: the latest position packet per station or object
+    // Saved to disk every minute and at exit, so the map comes back complete after a restart.
+    static class IsCache
+    {
+        static readonly object gate = new object();
+        static readonly Dictionary<string, KeyValuePair<long, string>> latest = new Dictionary<string, KeyValuePair<long, string>>();
+        static string FilePath { get { return Path.Combine(Program.AppDataDir, "aprsis-cache.txt"); } }
+        static Timer timer; static bool dirty;
+        const int MaxEntries = 30000;
+
+        public static void Init()
+        {
+            try
+            {
+                if (File.Exists(FilePath))
+                    foreach (var l in File.ReadAllLines(FilePath))
+                    {
+                        int tab = l.IndexOf('\t'); long ts;
+                        if (tab > 0 && long.TryParse(l.Substring(0, tab), out ts)) { string line = l.Substring(tab + 1); string k = Key(line); if (k != null) latest[k] = new KeyValuePair<long, string>(ts, line); }
+                    }
+            }
+            catch (Exception ex) { Log.Write("APRS-IS cache: " + ex.Message); }
+            timer = new Timer(_ => Save(), null, 60000, 60000);
+        }
+
+        // Station callsign, or "obj:NAME" for objects and items; null for packets without a position.
+        public static string Key(string line)
+        {
+            int c = line.IndexOf(':'), gt = line.IndexOf('>');
+            if (c < 0 || gt < 1 || gt > c || c + 1 >= line.Length) return null;
+            string info = line.Substring(c + 1);
+            char t = info[0];
+            if (t == '}') return Key(info.Substring(1));
+            if (t == ';' && info.Length >= 11) return "obj:" + info.Substring(1, 9).TrimEnd();
+            if (t == ')') { int e = info.IndexOfAny(new[] { '!', '_' }, 1); return e > 1 && e <= 10 ? "obj:" + info.Substring(1, e - 1).Trim() : null; }
+            if ("!=/@`'\x1c\x1d".IndexOf(t) >= 0) return line.Substring(0, gt).TrimEnd('*');
+            return null;
+        }
+
+        public static void Add(string line, long ts)
+        {
+            string k = Key(line); if (k == null) return;
+            lock (gate)
+            {
+                latest[k] = new KeyValuePair<long, string>(ts, line); dirty = true;
+                if (latest.Count > MaxEntries) foreach (var old in latest.OrderBy(x => x.Value.Key).Take(latest.Count - MaxEntries).Select(x => x.Key).ToList()) latest.Remove(old);
+            }
+        }
+
+        public static List<object> Since(long minTs)
+        {
+            lock (gate) return latest.Values.Where(v => v.Key >= minTs).OrderBy(v => v.Key).Select(v => (object)new Dictionary<string, object> { { "ts", v.Key }, { "line", v.Value } }).ToList();
+        }
+
+        public static void Save()
+        {
+            List<KeyValuePair<long, string>> snap;
+            lock (gate) { if (!dirty) return; dirty = false; long cut = Jobs.Now() - 48L * 3600 * 1000; snap = latest.Values.Where(v => v.Key >= cut).ToList(); }
+            try
+            {
+                var sb = new StringBuilder();
+                foreach (var v in snap) sb.Append(v.Key).Append('\t').Append(v.Value.Replace("\r", "").Replace("\n", "")).Append('\n');
+                File.WriteAllText(FilePath + ".tmp", sb.ToString(), new UTF8Encoding(false));
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                File.Move(FilePath + ".tmp", FilePath);
+            }
+            catch { }
+        }
+    }
+
+    // ---------------------------------------------------------------- ADS-B aircraft from a local feeder (dump1090 and similar)
+    // Port 30003 (BaseStation/SBS): decoded positions, one CSV line per message.
+    // Port 30002 (raw): Mode S frames like "*8D4840D6202CC371C32CE0576098;" that we decode ourselves (DF17/18).
+    class Aircraft
+    {
+        public string Hex, Call = "";
+        public double Lat = double.NaN, Lon = double.NaN;
+        public int Alt = int.MinValue, Speed = -1, Track = -1;
+        public DateTime Seen, PosTime;
+        public bool Dirty;
+        public string Role = "", RoleCall; public bool RoleReg;
+        // raw CPR halves: [0] even, [1] odd
+        public int[] CprLat = new int[2], CprLon = new int[2];
+        public DateTime[] CprTime = new DateTime[2];
+    }
+
+    static class Adsb
+    {
+        static readonly object gate = new object();
+        static readonly Dictionary<string, Aircraft> planes = new Dictionary<string, Aircraft>();
+        static volatile bool want;
+        static int gen;
+        static TcpClient client;
+        static Timer pub;
+        public static string State = "off", Detail = "";
+        public static long Messages;
+
+        public static string Source { get { var v = Settings.Get("adsbSource"); return v == "sdr" ? "sdr" : v == "off" ? "off" : "remote"; } }
+        public static string Host { get { return Source == "sdr" ? "127.0.0.1" : Settings.Get("adsbHost") ?? "127.0.0.1"; } }
+        public static int Port { get { if (Source == "sdr") return 30003; int p; return int.TryParse(Settings.Get("adsbPort"), out p) && p > 0 ? p : 30003; } }
+        public static string Mode { get { return Source == "sdr" ? "sbs" : Settings.Get("adsbMode") == "raw" ? "raw" : "sbs"; } }
+        public static bool On { get { return Settings.Get("adsb") == "true"; } }
+
+        public static void Configure(bool on, string host, int port, string mode)
+        {
+            if (!string.IsNullOrEmpty(host)) Settings.Set("adsbHost", host.Trim());
+            if (port > 0) Settings.Set("adsbPort", port.ToString());
+            if (mode == "raw" || mode == "sbs") Settings.Set("adsbMode", mode);
+            if (Source == "off") on = false;
+            Settings.Set("adsb", on ? "true" : "false");
+            if (on) Restart(); else Stop();
+        }
+        public static void Reclassify() { lock (gate) foreach (var a in planes.Values) { a.RoleCall = null; a.Dirty = true; } }
+        public static void AutoStart() { if (pub == null) pub = new Timer(_ => Publish(), null, 2000, 2000); if (On) Restart(); }
+
+        static void Stop()
+        {
+            lock (gate) { want = false; gen++; try { if (client != null) client.Close(); } catch { } planes.Clear(); }
+            SetState("off", "");
+        }
+        static void Restart()
+        {
+            int g; lock (gate) { want = true; g = ++gen; try { if (client != null) client.Close(); } catch { } planes.Clear(); }
+            new Thread(() => Loop(g)) { IsBackground = true, Name = "adsb" }.Start();
+        }
+        static void SetState(string st, string d)
+        {
+            State = st; Detail = d;
+            Events.Publish(new Dictionary<string, object> { { "type", "adsbStatus" }, { "state", st }, { "detail", d }, { "ts", Jobs.Now() } }, true);
+        }
+
+        static void Loop(int g)
+        {
+            int wait = 3;
+            while (want && g == gen)
+            {
+                string host = Host, mode = Mode; int port = Port;
+                try
+                {
+                    SetState("connecting", host + ":" + port);
+                    var c = new TcpClient();
+                    lock (gate) { if (g != gen) return; client = c; }
+                    var ar = c.BeginConnect(host, port, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(8000)) throw new Exception("no answer from " + host + ":" + port);
+                    c.EndConnect(ar);
+                    c.ReceiveTimeout = 120000;
+                    var rd = new StreamReader(c.GetStream(), Encoding.ASCII);
+                    SetState("connected", host + ":" + port + (mode == "raw" ? " (raw)" : ""));
+                    Log.Write("ADS-B: connected to " + host + ":" + port + " (" + mode + ")");
+                    wait = 3;
+                    string line;
+                    while (want && g == gen && (line = rd.ReadLine()) != null)
+                    {
+                        Messages++;
+                        try { if (mode == "raw") Raw(line); else Sbs(line); } catch { }
+                    }
+                    if (want && g == gen) throw new Exception("the feeder closed the connection");
+                }
+                catch (Exception ex)
+                {
+                    if (want && g == gen)
+                    {
+                        string msg = ex is SocketException ? "nothing is listening on " + host + ":" + port : ex.Message;
+                        SetState("error", msg); Log.Write("ADS-B: " + msg);
+                    }
+                }
+                finally { lock (gate) { try { if (client != null) client.Close(); } catch { } client = null; } }
+                if (!want || g != gen) break;
+                for (int i = 0; i < wait * 10 && want && g == gen; i++) Thread.Sleep(100);
+                wait = Math.Min(wait * 2, 60);
+            }
+        }
+
+        static Aircraft Get(string hex)
+        {
+            Aircraft a;
+            if (!planes.TryGetValue(hex, out a)) planes[hex] = a = new Aircraft { Hex = hex };
+            a.Seen = DateTime.UtcNow;
+            return a;
+        }
+
+        public static void Sbs(string line)
+        {
+            var f = line.Split(new[] { ',' });
+            if (f.Length < 16 || f[0] != "MSG" || f[4].Length != 6) return;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            lock (gate)
+            {
+                var a = Get(f[4].ToUpperInvariant());
+                if (f[10].Trim().Length > 0) { a.Call = f[10].Trim(); a.Dirty = true; }
+                int alt; if (int.TryParse(f[11], out alt)) { a.Alt = alt; a.Dirty = true; }
+                double v;
+                if (double.TryParse(f[12], System.Globalization.NumberStyles.Float, inv, out v)) { a.Speed = (int)Math.Round(v); a.Dirty = true; }
+                if (double.TryParse(f[13], System.Globalization.NumberStyles.Float, inv, out v)) { a.Track = (int)Math.Round(v) % 360; a.Dirty = true; }
+                double la, lo;
+                if (double.TryParse(f[14], System.Globalization.NumberStyles.Float, inv, out la) && double.TryParse(f[15], System.Globalization.NumberStyles.Float, inv, out lo) && (la != 0 || lo != 0))
+                { a.Lat = la; a.Lon = lo; a.PosTime = DateTime.UtcNow; a.Dirty = true; }
+            }
+        }
+
+        // ---- raw Mode S
+        static readonly string Chars = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ##### ###############0123456789######";
+
+        public static bool CrcOk(byte[] m)
+        {
+            // CRC-24 over all 112 bits with generator 0xFFF409 (plus the leading 1); a good frame leaves 0.
+            uint gen = 0x1FFF409; ulong reg = 0;
+            int bits = m.Length * 8;
+            for (int i = 0; i < bits; i++)
+            {
+                reg = (reg << 1) | (ulong)((m[i / 8] >> (7 - i % 8)) & 1);
+                if ((reg & 0x1000000) != 0) reg ^= gen;
+            }
+            return (reg & 0xFFFFFF) == 0;
+        }
+
+        public static void Raw(string line)
+        {
+            string t = line.Trim();
+            if (t.StartsWith("@") && t.Length > 13) t = t.Substring(13);       // "@" + 12-digit timestamp (mlat format)
+            else if (t.StartsWith("*")) t = t.Substring(1);
+            else return;
+            t = t.TrimEnd(';');
+            if (t.Length != 28) return;                                          // only 112-bit extended squitters carry ADS-B
+            var m = new byte[14];
+            for (int i = 0; i < 14; i++) m[i] = Convert.ToByte(t.Substring(i * 2, 2), 16);
+            int df = m[0] >> 3;
+            if (df != 17 && !(df == 18 && (m[0] & 7) == 0)) return;
+            if (!CrcOk(m)) return;
+            string hex = t.Substring(2, 6).ToUpperInvariant();
+            ulong me = 0; for (int i = 4; i < 11; i++) me = (me << 8) | m[i];
+            Func<int, int, int> bitsOf = (a, b) => (int)((me >> (56 - b)) & ((1UL << (b - a + 1)) - 1));
+            int tc = bitsOf(1, 5);
+            lock (gate)
+            {
+                var ac = Get(hex);
+                if (tc >= 1 && tc <= 4)
+                {
+                    var sb = new StringBuilder();
+                    for (int i = 0; i < 8; i++) sb.Append(Chars[bitsOf(9 + i * 6, 14 + i * 6)]);
+                    string call = sb.ToString().Replace("#", "").Trim();
+                    if (call.Length > 0) { ac.Call = call; ac.Dirty = true; }
+                }
+                else if ((tc >= 9 && tc <= 18) || (tc >= 20 && tc <= 22))
+                {
+                    int a12 = bitsOf(9, 20);
+                    if (tc <= 18 && (a12 & 0x10) != 0) { int n = ((a12 & 0xFE0) >> 1) | (a12 & 0xF); ac.Alt = n * 25 - 1000; ac.Dirty = true; }
+                    int odd = bitsOf(22, 22);
+                    ac.CprLat[odd] = bitsOf(23, 39); ac.CprLon[odd] = bitsOf(40, 56); ac.CprTime[odd] = DateTime.UtcNow;
+                    double la, lo;
+                    bool haveRef = !double.IsNaN(ac.Lat) && (DateTime.UtcNow - ac.PosTime).TotalSeconds < 30;
+                    if (haveRef && CprLocal(ac.Lat, ac.Lon, odd, ac.CprLat[odd] / 131072.0, ac.CprLon[odd] / 131072.0, out la, out lo) && Dist(la, lo, ac.Lat, ac.Lon) < 30)
+                    { ac.Lat = la; ac.Lon = lo; ac.PosTime = DateTime.UtcNow; ac.Dirty = true; }
+                    else if (Math.Abs((ac.CprTime[0] - ac.CprTime[1]).TotalSeconds) < 10 && ac.CprTime[0] != DateTime.MinValue && ac.CprTime[1] != DateTime.MinValue
+                             && CprGlobal(ac.CprLat[0] / 131072.0, ac.CprLon[0] / 131072.0, ac.CprLat[1] / 131072.0, ac.CprLon[1] / 131072.0, odd, out la, out lo))
+                    { ac.Lat = la; ac.Lon = lo; ac.PosTime = DateTime.UtcNow; ac.Dirty = true; }
+                }
+                else if (tc == 19)
+                {
+                    int st = bitsOf(6, 8);
+                    if (st == 1 || st == 2)
+                    {
+                        int dew = bitsOf(14, 14), vew = bitsOf(15, 24) - 1, dns = bitsOf(25, 25), vns = bitsOf(26, 35) - 1;
+                        if (vew >= 0 && vns >= 0)
+                        {
+                            int k = st == 2 ? 4 : 1;
+                            double ve = (dew == 1 ? -vew : vew) * k, vn = (dns == 1 ? -vns : vns) * k;
+                            ac.Speed = (int)Math.Round(Math.Sqrt(ve * ve + vn * vn));
+                            ac.Track = (int)Math.Round((Math.Atan2(ve, vn) * 180 / Math.PI + 360) % 360) % 360;
+                            ac.Dirty = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        static double Mod(double a, double b) { double r = a % b; return r < 0 ? r + b : r; }
+        public static int NL(double lat)
+        {
+            if (Math.Abs(lat) < 1e-9) return 59;
+            if (Math.Abs(Math.Abs(lat) - 87) < 1e-9) return 2;
+            if (Math.Abs(lat) > 87) return 1;
+            double a = 1 - Math.Cos(Math.PI / 30);
+            double b = Math.Pow(Math.Cos(Math.PI / 180 * Math.Abs(lat)), 2);
+            return (int)Math.Floor(2 * Math.PI / Math.Acos(1 - a / b));
+        }
+        public static bool CprGlobal(double latE, double lonE, double latO, double lonO, int newest, out double lat, out double lon)
+        {
+            lat = lon = 0;
+            double dE = 360.0 / 60, dO = 360.0 / 59;
+            double j = Math.Floor(59 * latE - 60 * latO + 0.5);
+            double rE = dE * (Mod(j, 60) + latE), rO = dO * (Mod(j, 59) + latO);
+            if (rE >= 270) rE -= 360; if (rO >= 270) rO -= 360;
+            if (NL(rE) != NL(rO)) return false;
+            lat = newest == 0 ? rE : rO;
+            int nl = NL(lat);
+            int ni = Math.Max(nl - newest, 1);
+            double m = Math.Floor(lonE * (nl - 1) - lonO * nl + 0.5);
+            lon = 360.0 / ni * (Mod(m, ni) + (newest == 0 ? lonE : lonO));
+            if (lon >= 180) lon -= 360;
+            return Math.Abs(lat) <= 90;
+        }
+        public static bool CprLocal(double refLat, double refLon, int odd, double cLat, double cLon, out double lat, out double lon)
+        {
+            double dLat = 360.0 / (60 - odd);
+            double j = Math.Floor(refLat / dLat) + Math.Floor(0.5 + Mod(refLat, dLat) / dLat - cLat);
+            lat = dLat * (j + cLat);
+            int ni = Math.Max(NL(lat) - odd, 1);
+            double dLon = 360.0 / ni;
+            double m = Math.Floor(refLon / dLon) + Math.Floor(0.5 + Mod(refLon, dLon) / dLon - cLon);
+            lon = dLon * (m + cLon);
+            if (lon >= 180) lon -= 360;
+            return Math.Abs(lat) <= 90;
+        }
+        static double Dist(double a, double b, double c, double d)
+        {
+            double r = Math.PI / 180, x = Math.Sin((c - a) * r / 2), y = Math.Sin((d - b) * r / 2);
+            return 2 * 6371 * Math.Asin(Math.Sqrt(x * x + Math.Cos(a * r) * Math.Cos(c * r) * y * y));
+        }
+
+        // Every 2 seconds, send the aircraft that changed and forget ones not heard for a minute.
+        static void Publish()
+        {
+            var list = new List<object>(); var gone = new List<object>();
+            lock (gate)
+            {
+                foreach (var a in planes.Values.ToList())
+                {
+                    if ((DateTime.UtcNow - a.Seen).TotalSeconds > 60) { planes.Remove(a.Hex); gone.Add(a.Hex); continue; }
+                    if (!a.Dirty || double.IsNaN(a.Lat)) continue;
+                    a.Dirty = false;
+                    var reg = AcRegistry.Find(a.Hex);
+                    string n = reg != null ? reg[0] : AcRegistry.NNumber(a.Hex);
+                    if (a.RoleCall != a.Call || a.RoleReg != (reg != null)) { a.Role = AcRegistry.Role(a.Hex, n, reg != null ? reg[1] : null, a.Call, reg != null ? reg[3] : null); a.RoleCall = a.Call; a.RoleReg = reg != null; }
+                    list.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
+                        { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role },
+                        { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track } });
+                }
+            }
+            if (list.Count > 0 || gone.Count > 0)
+                Events.Publish(new Dictionary<string, object> { { "type", "adsb" }, { "planes", list }, { "gone", gone }, { "ts", Jobs.Now() } }, true);
+        }
+
+        // For testing the decoder: one frame per line in a file.
+        public static List<Dictionary<string, object>> DecodeFile(string path, string mode)
+        {
+            foreach (var l in File.ReadAllLines(path)) { if (mode == "raw") Raw(l); else Sbs(l); Thread.Sleep(5); }
+            lock (gate) return planes.Values.Select(a => new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt }, { "spd", a.Speed }, { "trk", a.Track } }).ToList();
+        }
+    }
+
+    // ---------------------------------------------------------------- Windows recording level of a sound device
+    static class RecLevel
+    {
+        [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioEndpointVolume
+        {
+            [PreserveSig] int RegisterControlChangeNotify(IntPtr p);
+            [PreserveSig] int UnregisterControlChangeNotify(IntPtr p);
+            [PreserveSig] int GetChannelCount(out uint n);
+            [PreserveSig] int SetMasterVolumeLevel(float db, ref Guid ctx);
+            [PreserveSig] int SetMasterVolumeLevelScalar(float v, ref Guid ctx);
+            [PreserveSig] int GetMasterVolumeLevel(out float db);
+            [PreserveSig] int GetMasterVolumeLevelScalar(out float v);
+            [PreserveSig] int SetChannelVolumeLevel(uint ch, float db, ref Guid ctx);
+            [PreserveSig] int SetChannelVolumeLevelScalar(uint ch, float v, ref Guid ctx);
+            [PreserveSig] int GetChannelVolumeLevel(uint ch, out float db);
+            [PreserveSig] int GetChannelVolumeLevelScalar(uint ch, out float v);
+            [PreserveSig] int SetMute(bool mute, ref Guid ctx);
+            [PreserveSig] int GetMute(out bool mute);
+            [PreserveSig] int GetVolumeStepInfo(out uint step, out uint count);
+            [PreserveSig] int VolumeStepUp(ref Guid ctx);
+            [PreserveSig] int VolumeStepDown(ref Guid ctx);
+            [PreserveSig] int QueryHardwareSupport(out uint mask);
+            [PreserveSig] int GetVolumeRange(out float min, out float max, out float inc);
+        }
+        static double fakeDb = 6;
+
+        // name: the (possibly shortened) device name Dire Wolf shows; matched against the full Windows names.
+        // delta: change in dB (0 to just read). Returns the level before and after.
+        public static Dictionary<string, object> Change(string name, double delta)
+        {
+            if (Devices.Fake)
+            {
+                double before = fakeDb; fakeDb = Math.Max(-10, Math.Min(30, fakeDb + delta));
+                return Result("Microphone (" + name + ")", before, fakeDb, -10, 30, (float)((fakeDb + 10) / 40));
+            }
+            IAudioEndpointVolume vol = null; string full;
+            Devices.WithCaptureDevice(name, (dev, fn) =>
+            {
+                var iid = typeof(IAudioEndpointVolume).GUID; IntPtr p;
+                if (dev.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out p) == 0) { vol = (IAudioEndpointVolume)Marshal.GetObjectForIUnknown(p); Marshal.Release(p); }
+            }, out full);
+            if (vol == null) throw new Exception("Couldn't find the recording device \"" + name + "\" in Windows.");
+            try
+            {
+                float db, min, max, inc, sc; Guid ctx = Guid.Empty;
+                vol.GetMasterVolumeLevel(out db); vol.GetVolumeRange(out min, out max, out inc);
+                double before = db;
+                if (delta != 0)
+                {
+                    float target = (float)Math.Max(min, Math.Min(max, db + delta));
+                    int hr = vol.SetMasterVolumeLevel(target, ref ctx);
+                    if (hr != 0) throw new Exception("Windows didn't accept the new recording level (0x" + hr.ToString("X") + ").");
+                    vol.GetMasterVolumeLevel(out db);
+                    Log.Write(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Recording level of {0}: {1:0.0} dB -> {2:0.0} dB", full, before, db));
+                }
+                vol.GetMasterVolumeLevelScalar(out sc);
+                return Result(full, before, db, min, max, sc);
+            }
+            finally { Marshal.ReleaseComObject(vol); }
+        }
+        static Dictionary<string, object> Result(string name, double before, double db, double min, double max, float scalar)
+        {
+            return new Dictionary<string, object> { { "name", name }, { "before", Math.Round(before, 1) }, { "db", Math.Round(db, 1) }, { "min", Math.Round(min, 1) }, { "max", Math.Round(max, 1) }, { "percent", (int)Math.Round(scalar * 100) } };
+        }
+    }
+
+    // ---------------------------------------------------------------- process jobs
+    class Job
+    {
+        public bool IsCalibration;
+        public bool StopRequested;      // we asked it to stop, so an exit isn't a crash
+        public bool AutoRestarted;
+        public List<string> Args;
+        public readonly Queue<string> Tail = new Queue<string>();
+        public int Id;
+        public string Tool;
+        public Process Proc;           // when run with pipes
+        public Pty Pty;                // when run in a pseudo console (Dire Wolf on Windows)
+        public int Pid { get { return Pty != null ? Pty.Pid : Proc.Id; } }
+        public bool HasExited { get { return Pty != null ? Pty.HasExited : Proc.HasExited; } }
+        public bool WaitForExit(int ms) { return Pty != null ? Pty.WaitForExit(ms) : Proc.WaitForExit(ms); }
+        public void Kill() { if (Pty != null) Pty.Kill(); else Proc.Kill(); }
+        public DateTime Started;
+    }
+
+    static class Jobs
+    {
+        static int nextId = 1;
+        static readonly Dictionary<int, Job> jobs = new Dictionary<int, Job>();
+
+        // Dire Wolf quits for good when the sound card goes quiet for 2 seconds ("Terminating after
+        // audio device 0 input failure"). That happens when a USB interface drops out for a moment,
+        // often while transmitting. Other programs ride through it, so we restart Dire Wolf for the user.
+        static int restartGen;          // bumped by any manual start or stop, cancelling a pending restart
+        static int quickFails;          // restarts in a row that died again within 20 seconds
+        public static volatile bool ShuttingDown;
+        public static bool AutoRestart { get { return Settings.Get("autoRestart") != "false"; } }
+        static readonly int[] RestartDelays = { 3, 5, 10, 15, 30, 60 };
+        public static string DwLogPath;
+        static readonly object dwGate = new object();
+
+        static void ScheduleRestart(Job old, int code)
+        {
+            bool quick = (DateTime.Now - old.Started).TotalSeconds < 20;
+            quickFails = quick ? quickFails + 1 : 0;
+            string last; lock (old.Tail) last = string.Join(" | ", old.Tail.Skip(Math.Max(0, old.Tail.Count - 3)).ToArray());
+            if (quickFails >= RestartDelays.Length)
+            {
+                Log.Write("Gave up restarting Dire Wolf after " + quickFails + " quick failures");
+                Events.Publish(new Dictionary<string, object> { { "type", "restartGaveUp" }, { "job", old.Id }, { "tool", "direwolf" }, { "ts", Now() }, { "last", last } });
+                quickFails = 0;
+                return;
+            }
+            int delay = RestartDelays[quickFails];
+            int gen = restartGen;
+            Log.Write("Dire Wolf stopped on its own (exit code " + code + "). Last words: " + last + ". Restarting in " + delay + " s.");
+            Events.Publish(new Dictionary<string, object> { { "type", "restart" }, { "job", old.Id }, { "tool", "direwolf" }, { "ts", Now() }, { "in", delay }, { "attempt", quickFails + 1 }, { "last", last } });
+            var args = old.Args;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Thread.Sleep(delay * 1000);
+                if (gen != restartGen || ShuttingDown || TncRunning) return;
+                try { Start("direwolf", args, null, false, null, true); }
+                catch (Exception ex) { Log.Write("Automatic restart failed: " + ex.Message); }
+            });
+        }
+
+        static void DwLog(string text)
+        {
+            if (DwLogPath == null) return;
+            try { lock (dwGate) File.AppendAllText(DwLogPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "  " + text + Environment.NewLine); } catch { }
+        }
+
+        public static Job Start(string tool, List<string> args, string stdin, bool keepStdin, string cwd)
+        {
+            return Start(tool, args, stdin, keepStdin, cwd, false);
+        }
+
+        public static Job Start(string tool, List<string> args, string stdin, bool keepStdin, string cwd, bool auto)
+        {
+            if (!Program.Tools.Contains(tool)) throw new Exception("Unknown tool: " + tool);
+            string exe = Program.ToolPath(Program.ToolDir, tool);
+            if (!File.Exists(exe)) throw new Exception(Path.GetFileName(exe) + " was not found in " + Program.ToolDir);
+
+            CatPtt cat = null;
+            if (tool == "direwolf")
+            {
+                cat = CatPtt.ForConfig(ConfPath(args, cwd));
+                if (cat != null) { args = new List<string>(args); args.Add("-do"); }   // Dire Wolf prints "PTT 0 = 1/0" for us to act on
+            }
+            var psi = new ProcessStartInfo(exe, BuildArgs(args))
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                RedirectStandardInput = true,
+                CreateNoWindow = true,
+                WorkingDirectory = string.IsNullOrEmpty(cwd) ? Program.ToolDir : Program.ResolvePath(cwd),
+                StandardOutputEncoding = new UTF8Encoding(false),
+                StandardErrorEncoding = new UTF8Encoding(false),
+            };
+            if (tool == "direwolf" && !args.Any(a => a.StartsWith("-x")))
+                Settings.Set("lastStart", Program.Json.Serialize(args.Where(a => a != "-do").ToList()));
+            var job = new Job { Tool = tool, Started = DateTime.Now, IsCalibration = tool == "direwolf" && args.Any(a => a.StartsWith("-x")),
+                                AutoRestarted = auto, Args = args.Where(a => a != "-do").ToList() };
+            if (tool == "direwolf" && !auto) { restartGen++; quickFails = 0; }
+            lock (jobs) { job.Id = nextId++; jobs[job.Id] = job; }
+
+            Action<string> onOut = text =>
+            {
+                if (cat != null) cat.OnLine(text);      // key or unkey first, then report
+                Line(job, "out", text);
+            };
+            int finished = 0;
+            Action<int> finish = code =>
+            {
+                if (Interlocked.Exchange(ref finished, 1) == 1) return;
+                Log.Write("Stopped " + tool + " (job " + job.Id + ", exit code " + code + ")");
+                if (tool == "direwolf") DwLog("--- Dire Wolf stopped (exit code " + code + (job.StopRequested ? ", asked to stop" : "") + ")");
+                Events.Publish(new Dictionary<string, object> { { "type", "exit" }, { "job", job.Id }, { "tool", tool }, { "code", code }, { "ts", Now() } });
+                lock (jobs) jobs.Remove(job.Id);
+                if (tool == "direwolf" && !job.IsCalibration && code != 0 && !job.StopRequested && !ShuttingDown && AutoRestart)
+                    ScheduleRestart(job, code);
+            };
+
+            Events.Publish(new Dictionary<string, object> {
+                { "type", "start" }, { "job", job.Id }, { "tool", tool }, { "ts", Now() }, { "auto", auto },
+                { "cmd", Path.GetFileName(exe) + " " + psi.Arguments }
+            });
+            if (cat != null)
+            {
+                string err = cat.Open();
+                if (err != null) Line(job, "out", "Dire Wolf Studio: couldn't open " + cat.Port + " for CAT push to talk: " + err);
+                else Line(job, "out", "Dire Wolf Studio: CAT push to talk (" + cat.Describe + ") on " + cat.Port + " at " + cat.Baud + " baud.");
+            }
+
+            if (tool == "direwolf" && Program.IsWindows && Settings.Get("usePty") != "false")
+            {
+                try
+                {
+                    job.Pty = Pty.Start(exe, psi.Arguments, psi.WorkingDirectory, onOut, code => { if (cat != null) cat.Close(); finish(code); });
+                    Log.Write("Started " + tool + " (job " + job.Id + ", pid " + job.Pid + ", pseudo console): " + psi.Arguments + (auto ? " [automatic restart]" : ""));
+                    DwLog("--- Started direwolf " + psi.Arguments + (auto ? " (automatic restart)" : ""));
+                    if (!string.IsNullOrEmpty(stdin)) { try { job.Pty.Write(stdin.Replace("\r\n", "\n").Replace("\n", "\r")); } catch { } }
+                    return job;
+                }
+                catch (Exception ex) { Log.Write("Pseudo console unavailable (" + ex.Message + "), using pipes"); job.Pty = null; }
+            }
+
+            var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            job.Proc = p;
+            p.OutputDataReceived += (s, e) => { if (e.Data != null) onOut(e.Data); };
+            p.ErrorDataReceived += (s, e) => { if (e.Data != null) Line(job, "err", e.Data); };
+            p.Exited += (s, e) =>
+            {
+                if (cat != null) cat.Close();
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    // Give the output a moment to drain, but never wait on it indefinitely.
+                    try { p.WaitForExit(3000); } catch { }
+                    Thread.Sleep(300);
+                    int code = -1; try { code = p.ExitCode; } catch { }
+                    finish(code);
+                });
+            };
+            p.Start();
+            Log.Write("Started " + tool + " (job " + job.Id + ", pid " + p.Id + "): " + psi.Arguments + (auto ? " [automatic restart]" : ""));
+            if (tool == "direwolf") DwLog("--- Started direwolf " + psi.Arguments + (auto ? " (automatic restart)" : ""));
+            p.BeginOutputReadLine();
+            p.BeginErrorReadLine();
+
+            if (!string.IsNullOrEmpty(stdin))
+            {
+                try { p.StandardInput.Write(stdin.Replace("\r\n", "\n").Replace("\n", Program.IsWindows ? "\r\n" : "\n")); p.StandardInput.Flush(); } catch { }
+            }
+            if (!keepStdin) { try { p.StandardInput.Close(); } catch { } }
+            return job;
+        }
+
+        public static long Now() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; }
+
+        static void Line(Job job, string stream, string text)
+        {
+            if (job.Tool == "direwolf")
+            {
+                DwLog(text);
+                if (!job.IsCalibration)
+                {
+                    var km = System.Text.RegularExpressions.Regex.Match(text, @"Ready to accept KISS TCP client.* on port (\d+)");
+                    if (km.Success) { ObjectBeacons.KissPort = int.Parse(km.Groups[1].Value); ObjectBeacons.TncReady(); }
+                }
+                if (text.Trim().Length > 0) lock (job.Tail) { job.Tail.Enqueue(text); while (job.Tail.Count > 20) job.Tail.Dequeue(); }
+            }
+            Events.Publish(new Dictionary<string, object> { { "type", "line" }, { "job", job.Id }, { "tool", job.Tool }, { "s", stream }, { "text", text }, { "ts", Now() } });
+        }
+
+        static string ConfPath(List<string> args, string cwd)
+        {
+            int i = args.IndexOf("-c");
+            string name = i >= 0 && i + 1 < args.Count ? args[i + 1] : "direwolf.conf";
+            string dir = string.IsNullOrEmpty(cwd) ? Program.ToolDir : Program.ResolvePath(cwd);
+            return Path.IsPathRooted(name) ? name : Path.Combine(dir, name);
+        }
+
+        public static void Input(int id, string text)
+        {
+            Job j; lock (jobs) jobs.TryGetValue(id, out j);
+            if (j == null) throw new Exception("That program is no longer running.");
+            if (j.Pty != null) { j.Pty.Write(text + "\r"); return; }
+            j.Proc.StandardInput.Write(text + (Program.IsWindows ? "\r\n" : "\n"));
+            j.Proc.StandardInput.Flush();
+        }
+
+        public static void Stop(int id)
+        {
+            Job j; lock (jobs) jobs.TryGetValue(id, out j);
+            if (j == null) return;
+            if (j.Tool == "direwolf") restartGen++;
+            StopProcess(j);
+        }
+
+        // Ask the program to quit the way Ctrl+C would, so Dire Wolf releases PTT and closes its
+        // ports cleanly. Ending it outright could leave a USB sound adapter's PTT pin keyed.
+        static void StopProcess(Job j)
+        {
+            j.StopRequested = true;
+            try
+            {
+                if (j.HasExited) return;
+                if (j.Pty != null) { j.Pty.CtrlC(); if (j.WaitForExit(4000)) return; }
+                else if (Program.IsWindows && Console2.SendCtrlC(j.Pid) && j.WaitForExit(4000)) return;
+                else if (!Program.IsWindows) { try { Process.Start("kill", "-INT " + j.Pid); if (j.WaitForExit(4000)) return; } catch { } }
+                Log.Write("Stopping " + j.Tool + " the hard way");
+                j.Kill();
+            }
+            catch { }
+        }
+
+        public static bool TncRunning { get { lock (jobs) return jobs.Values.Any(x => x.Tool == "direwolf" && !x.IsCalibration); } }
+
+        public static void StartTnc()
+        {
+            if (TncRunning) return;
+            var args = new List<string>();
+            string saved = Settings.Get("lastStart");
+            try { if (saved != null) foreach (var o in Program.Json.Deserialize<List<object>>(saved)) args.Add(Convert.ToString(o)); } catch { }
+            if (args.Count == 0) args.AddRange(new[] { "-t", "0", "-c", "direwolf.conf", "-a", "30" });
+            Start("direwolf", args, null, false, null);
+        }
+
+        public static void StopTnc()
+        {
+            restartGen++;
+            List<Job> all; lock (jobs) all = jobs.Values.Where(x => x.Tool == "direwolf" && !x.IsCalibration).ToList();
+            foreach (var j in all) StopProcess(j);
+        }
+
+        public static List<Dictionary<string, object>> List()
+        {
+            lock (jobs) return jobs.Values.Select(j => new Dictionary<string, object> {
+                { "job", j.Id }, { "tool", j.Tool }, { "started", j.Started.ToString("o") } }).ToList();
+        }
+
+        public static void KillAll()
+        {
+            ShuttingDown = true;
+            try { Sdr.StopAll(); } catch { }
+            try { IsCache.Save(); } catch { }
+            List<Job> all; lock (jobs) all = jobs.Values.ToList();
+            foreach (var j in all.Where(x => x.Tool == "direwolf")) StopProcess(j);   // release PTT first
+            foreach (var j in all) { j.StopRequested = true; try { if (!j.HasExited) j.Kill(); } catch { } }
+        }
+
+        // Quote arguments using the rules the Microsoft C runtime uses to split a command line.
+        public static string BuildArgs(List<string> args)
+        {
+            var sb = new StringBuilder();
+            foreach (var a in args ?? new List<string>())
+            {
+                if (sb.Length > 0) sb.Append(' ');
+                if (a.Length > 0 && a.IndexOfAny(new[] { ' ', '\t', '"', '\n' }) < 0) { sb.Append(a); continue; }
+                sb.Append('"');
+                int bs = 0;
+                foreach (char c in a)
+                {
+                    if (c == '\\') { bs++; continue; }
+                    if (c == '"') { sb.Append('\\', bs * 2 + 1); sb.Append('"'); bs = 0; continue; }
+                    sb.Append('\\', bs); bs = 0; sb.Append(c);
+                }
+                sb.Append('\\', bs * 2);
+                sb.Append('"');
+            }
+            return sb.ToString();
+        }
+    }
+
+    // ---------------------------------------------------------------- UI window
+    static class Ui
+    {
+        public static void Launch(string url) { Launch(url, null); }
+        public static void Launch(string url, string kind)
+        {
+            if (!Program.IsWindows) { Log.Write("Would open window: " + url); return; }
+            string profile = Path.Combine(Program.AppDataDir, "WebView");
+            string common = "--app=\"" + url + "\" --user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check " +
+                            (kind == "map" ? "--window-size=1280,860 " : "--window-size=1440,920 ") + "--disable-features=Translate,msEdgeSidebarV2 --disable-sync";
+            foreach (var exe in BrowserCandidates())
+            {
+                if (!File.Exists(exe)) continue;
+                try
+                {
+                    // ShellExecute so the browser doesn't inherit our handles (such as the listening socket).
+                    Process.Start(new ProcessStartInfo(exe, common) { UseShellExecute = true });
+                    Log.Write("Opened window with " + exe);
+                    return;
+                }
+                catch (Exception ex) { Log.Write("Could not start " + exe + ": " + ex.Message); }
+            }
+            Log.Write("No Edge or Chrome found; opening the default browser");
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception ex) { Log.Write("Default browser failed: " + ex.Message); }
+        }
+
+        static IEnumerable<string> BrowserCandidates()
+        {
+            string pf86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? @"C:\Program Files (x86)";
+            string pf = Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            yield return Path.Combine(pf86, @"Microsoft\Edge\Application\msedge.exe");
+            yield return Path.Combine(pf, @"Microsoft\Edge\Application\msedge.exe");
+            yield return Path.Combine(local, @"Microsoft\Edge\Application\msedge.exe");
+            yield return Path.Combine(pf, @"Google\Chrome\Application\chrome.exe");
+            yield return Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe");
+            yield return Path.Combine(local, @"Google\Chrome\Application\chrome.exe");
+            yield return Path.Combine(pf, @"BraveSoftware\Brave-Browser\Application\brave.exe");
+        }
+
+        // Native Windows file / folder pickers (must run on an STA thread).
+        public static string Pick(string kind, string filter, string initial, string title)
+        {
+            if (!Program.IsWindows) return null;
+            string result = null;
+            var t = new Thread(() =>
+            {
+                try
+                {
+                    var owner = new System.Windows.Forms.Form { TopMost = true, ShowInTaskbar = false, Width = 0, Height = 0, StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen };
+                    owner.Show(); owner.Activate();
+                    if (kind == "folder")
+                    {
+                        bool done = false;
+                        try { result = FolderPicker.Show(owner.Handle, initial, title ?? "Choose a folder"); done = true; } catch { }
+                        if (!done)
+                        using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = title ?? "Choose a folder", ShowNewFolderButton = true })
+                        {
+                            if (!string.IsNullOrEmpty(initial) && Directory.Exists(initial)) d.SelectedPath = initial;
+                            if (d.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK) result = d.SelectedPath;
+                        }
+                    }
+                    else
+                    {
+                        System.Windows.Forms.FileDialog d = kind == "save"
+                            ? (System.Windows.Forms.FileDialog)new System.Windows.Forms.SaveFileDialog { OverwritePrompt = true }
+                            : new System.Windows.Forms.OpenFileDialog { CheckFileExists = true };
+                        using (d)
+                        {
+                            d.Filter = string.IsNullOrEmpty(filter) ? "All files (*.*)|*.*" : filter;
+                            if (!string.IsNullOrEmpty(title)) d.Title = title;
+                            if (!string.IsNullOrEmpty(initial))
+                            {
+                                string full = Program.ResolvePath(initial);
+                                if (Directory.Exists(full)) d.InitialDirectory = full;
+                                else { try { d.InitialDirectory = Path.GetDirectoryName(full); d.FileName = Path.GetFileName(full); } catch { } }
+                            }
+                            else d.InitialDirectory = Program.ToolDir;
+                            if (d.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK) result = d.FileName;
+                        }
+                    }
+                    owner.Close();
+                }
+                catch { }
+            });
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
+            t.Join();
+            return result;
+        }
+    }
+
+    // ---------------------------------------------------------------- modern Windows folder picker (IFileOpenDialog)
+    static class FolderPicker
+    {
+        [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")] class FileOpenDialogCo { }
+
+        [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IFileOpenDialog
+        {
+            [PreserveSig] int Show(IntPtr parent);
+            void SetFileTypes(uint cFileTypes, IntPtr rgFilterSpec);
+            void SetFileTypeIndex(uint iFileType);
+            void GetFileTypeIndex(out uint piFileType);
+            void Advise(IntPtr pfde, out uint pdwCookie);
+            void Unadvise(uint dwCookie);
+            void SetOptions(uint fos);
+            void GetOptions(out uint pfos);
+            void SetDefaultFolder(IShellItem psi);
+            void SetFolder(IShellItem psi);
+            void GetFolder(out IShellItem ppsi);
+            void GetCurrentSelection(out IShellItem ppsi);
+            void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+            void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string pszName);
+            void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string pszTitle);
+            void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string pszText);
+            void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string pszLabel);
+            void GetResult(out IShellItem ppsi);
+        }
+
+        [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IShellItem
+        {
+            void BindToHandler(IntPtr pbc, ref Guid bhid, ref Guid riid, out IntPtr ppv);
+            void GetParent(out IShellItem ppsi);
+            void GetDisplayName(uint sigdnName, [MarshalAs(UnmanagedType.LPWStr)] out string ppszName);
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+        static extern void SHCreateItemFromParsingName(string pszPath, IntPtr pbc, [In, MarshalAs(UnmanagedType.LPStruct)] Guid riid, out IShellItem ppv);
+
+        public static string Show(IntPtr owner, string initial, string title)
+        {
+            var dlg = (IFileOpenDialog)new FileOpenDialogCo();
+            try
+            {
+                uint opts; dlg.GetOptions(out opts);
+                dlg.SetOptions(opts | 0x20 /*PICKFOLDERS*/ | 0x40 /*FORCEFILESYSTEM*/);
+                dlg.SetTitle(title);
+                if (!string.IsNullOrEmpty(initial))
+                {
+                    string full = Program.ResolvePath(initial);
+                    if (Directory.Exists(full))
+                    {
+                        try { IShellItem f; SHCreateItemFromParsingName(full, IntPtr.Zero, new Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), out f); dlg.SetFolder(f); } catch { }
+                    }
+                }
+                int hr = dlg.Show(owner);
+                if (hr != 0) return null; // cancelled
+                IShellItem item; dlg.GetResult(out item);
+                string path; item.GetDisplayName(0x80058000 /*SIGDN_FILESYSPATH*/, out path);
+                return path;
+            }
+            finally { Marshal.ReleaseComObject(dlg); }
+        }
+    }
+
+    // ---------------------------------------------------------------- minimal HTTP server (loopback only)
+    class HttpServer
+    {
+        TcpListener listener;
+
+        public int Start(int port)
+        {
+            if (port == 0)
+            {
+                // Prefer a fixed port so the address is predictable; fall back to any free one.
+                for (int p = 8740; p < 8750 && listener == null; p++)
+                {
+                    try { var l = new TcpListener(IPAddress.Loopback, p); l.Start(); listener = l; }
+                    catch (Exception ex) { Log.Write("Port " + p + " unavailable: " + ex.Message); }
+                }
+            }
+            if (listener == null) { listener = new TcpListener(IPAddress.Loopback, port); listener.Start(); }
+            int actual = ((IPEndPoint)listener.LocalEndpoint).Port;
+            new Thread(AcceptLoop) { IsBackground = true }.Start();
+            return actual;
+        }
+
+        void AcceptLoop()
+        {
+            while (true)
+            {
+                TcpClient c;
+                try { c = listener.AcceptTcpClient(); }
+                catch (Exception ex) { Log.Write("Accept failed: " + ex.Message); Thread.Sleep(200); continue; }
+                new Thread(() => Handle(c)) { IsBackground = true }.Start();
+            }
+        }
+
+        class Request
+        {
+            public string Method, Path, Query;
+            public Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, string> Q = new Dictionary<string, string>();
+            public string Body;
+        }
+
+        static string ReadLine(Stream s)
+        {
+            var sb = new StringBuilder();
+            int b;
+            while ((b = s.ReadByte()) >= 0)
+            {
+                if (b == '\n') break;
+                if (b != '\r') sb.Append((char)b);
+                if (sb.Length > 16384) throw new Exception("header too long");
+            }
+            if (b < 0 && sb.Length == 0) return null;
+            return sb.ToString();
+        }
+
+        void Handle(TcpClient client)
+        {
+            using (client)
+            {
+                try
+                {
+                    client.NoDelay = true;
+                    var stream = client.GetStream();
+                    string first = ReadLine(stream);
+                    if (string.IsNullOrEmpty(first)) return;
+                    var parts = first.Split(new[] { ' ' });
+                    if (parts.Length < 2) return;
+                    var req = new Request { Method = parts[0] };
+                    string target = parts[1];
+                    int qi = target.IndexOf('?');
+                    req.Path = qi >= 0 ? target.Substring(0, qi) : target;
+                    req.Query = qi >= 0 ? target.Substring(qi + 1) : "";
+                    foreach (var kv in req.Query.Split(new[] { '&' }))
+                    {
+                        if (kv.Length == 0) continue;
+                        int e = kv.IndexOf('=');
+                        string k = Uri.UnescapeDataString(e >= 0 ? kv.Substring(0, e) : kv);
+                        string v = e >= 0 ? Uri.UnescapeDataString(kv.Substring(e + 1).Replace('+', ' ')) : "";
+                        req.Q[k] = v;
+                    }
+                    string line;
+                    while (!string.IsNullOrEmpty(line = ReadLine(stream)))
+                    {
+                        int c = line.IndexOf(':');
+                        if (c > 0) req.Headers[line.Substring(0, c).Trim()] = line.Substring(c + 1).Trim();
+                    }
+                    string cl;
+                    if (req.Headers.TryGetValue("Content-Length", out cl))
+                    {
+                        int len = int.Parse(cl);
+                        if (len > 64 * 1024 * 1024) throw new Exception("body too large");
+                        var buf = new byte[len];
+                        int read = 0;
+                        while (read < len) { int n = stream.Read(buf, read, len - read); if (n <= 0) break; read += n; }
+                        req.Body = Encoding.UTF8.GetString(buf, 0, read);
+                    }
+                    Route(req, stream);
+                }
+                catch (Exception ex) { if (!(ex is IOException)) Log.Write("Request error: " + ex.Message); }
+            }
+        }
+
+        internal static void Send(Stream s, int code, string type, byte[] body, string extra = "")
+        {
+            string status = code == 200 ? "OK" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : code == 400 ? "Bad Request" : "Error";
+            string head = "HTTP/1.1 " + code + " " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + body.Length +
+                          "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n" + extra + "\r\n";
+            var h = Encoding.ASCII.GetBytes(head);
+            s.Write(h, 0, h.Length);
+            s.Write(body, 0, body.Length);
+            s.Flush();
+        }
+
+        static void SendJson(Stream s, object o, int code = 200)
+        {
+            Send(s, code, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Program.Json.Serialize(o)));
+        }
+
+        bool Authorized(Request r)
+        {
+            // The UI is only reachable on 127.0.0.1, and every call must carry the per-launch token,
+            // so other web pages open in a browser can't drive the tools.
+            string host;
+            if (r.Headers.TryGetValue("Host", out host))
+            {
+                string h = host.Split(new[] { ':' })[0];
+                if (h != "127.0.0.1" && h != "localhost") return false;
+            }
+            string t;
+            if (r.Headers.TryGetValue("X-Token", out t) && t == Program.Token) return true;
+            if (r.Q.TryGetValue("t", out t) && t == Program.Token) return true;
+            return false;
+        }
+
+        void Route(Request r, Stream s)
+        {
+            if (!Authorized(r))
+            {
+                Log.Write("Refused request " + r.Method + " " + r.Path + " (missing key or wrong host)");
+                Send(s, 403, "text/plain", Encoding.UTF8.GetBytes("Dire Wolf Studio: open this app from its shortcut."));
+                return;
+            }
+            try
+            {
+                if (r.Path.StartsWith("/tile/")) { Tiles.Serve(r.Path, s); return; }
+                switch (r.Path)
+                {
+                    case "/": Log.Write("Window loaded the page"); ServeIndex(s); return;
+                    case "/api/ping": SendJson(s, Ok()); return;
+                    case "/mc.js": ServeResource(s, "markercluster.js", "application/javascript"); return;
+                    case "/mc.css": ServeResource(s, "markercluster.css", "text/css"); return;
+                    case "/api/iscache":
+                        {
+                            long mins = 120; if (r.Q.ContainsKey("minutes")) long.TryParse(r.Q["minutes"], out mins);
+                            SendJson(s, new Dictionary<string, object> { { "items", IsCache.Since(mins <= 0 ? 0 : Jobs.Now() - mins * 60000) } }); return;
+                        }
+                    case "/sym0.png": ServeResource(s, "sym0.png", "image/png"); return;
+                    case "/sym1.png": ServeResource(s, "sym1.png", "image/png"); return;
+                    case "/sym2.png": ServeResource(s, "sym2.png", "image/png"); return;
+                    case "/api/reclevel":
+                        {
+                            var b = r.Method == "POST" ? Body(r) : new Dictionary<string, object>();
+                            string nm = r.Method == "POST" ? Str(b, "name") : (r.Q.ContainsKey("name") ? r.Q["name"] : "");
+                            double delta = 0; if (b.ContainsKey("delta")) delta = Convert.ToDouble(b["delta"], System.Globalization.CultureInfo.InvariantCulture);
+                            SendJson(s, RecLevel.Change(nm, Math.Max(-12, Math.Min(12, delta)))); return;
+                        }
+                    case "/api/objects":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                if (b.ContainsKey("delete")) ObjectBeacons.Delete(Str(b, "delete"));
+                                else ObjectBeacons.Save(b);
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "objects", ObjectBeacons.List() }, { "tnc", Jobs.TncRunning && ObjectBeacons.KissPort > 0 } }); return;
+                        }
+                    case "/api/acreg":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                if (Bool(b, "download")) AcRegistry.Download();
+                                if (b.ContainsKey("roles")) { Settings.Set("acRoles", Str(b, "roles") ?? ""); Adsb.Reclassify(); }
+                            }
+                            var fd = AcRegistry.FileDate;
+                            SendJson(s, new Dictionary<string, object> { { "state", AcRegistry.State }, { "detail", AcRegistry.Detail }, { "count", AcRegistry.Count },
+                                { "date", fd == DateTime.MinValue ? "" : fd.ToString("yyyy-MM-dd") }, { "roles", Settings.Get("acRoles") ?? "" } }); return;
+                        }
+                    case "/api/popout":
+                        {
+                            Ui.Launch("http://127.0.0.1:" + Program.Port + "/?t=" + Program.Token + "&view=map", "map");
+                            SendJson(s, Ok()); return;
+                        }
+                    case "/api/ais":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                if (b.ContainsKey("testFile") && Devices.Fake) { SendJson(s, Ais.DecodeFile(Str(b, "testFile"))); return; }
+                                foreach (var k in new[] { "aisSource", "aisHost", "aisProto", "aisShow" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k));
+                                if (b.ContainsKey("aisPort")) Settings.Set("aisPort", Int(b, "aisPort").ToString());
+                                Ais.Apply();
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "source", Ais.Source }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail } }); return;
+                        }
+                    case "/api/sdr":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                string act = Str(b, "action") ?? "";
+                                if (act == "install") Sdr.Install(Str(b, "tool"));
+                                else if (act == "zadig") Sdr.OpenZadig();
+                                else if (act == "start") Sdr.Start(Str(b, "which"));
+                                else if (act == "stop") Sdr.Stop(Str(b, "which"));
+                                else if (act == "set")
+                                {
+                                    string w = Str(b, "which");
+                                    if (w != "ais" && w != "adsb") throw new Exception("unknown decoder");
+                                    if (b.ContainsKey("index")) Settings.Set(w + "SdrIndex", Int(b, "index").ToString());
+                                    if (b.ContainsKey("args")) Settings.Set(w + "SdrArgs", Str(b, "args") ?? "");
+                                    if (b.ContainsKey("kind") && w == "ais") Settings.Set("aisSdrKind", Str(b, "kind") ?? "");
+                                }
+                            }
+                            int ai, di; int.TryParse(Settings.Get("aisSdrIndex"), out ai); int.TryParse(Settings.Get("adsbSdrIndex"), out di);
+                            SendJson(s, new Dictionary<string, object> {
+                                { "devices", Sdr.Devices() },
+                                { "tools", new Dictionary<string, object> { { "ais", Sdr.Status(Settings.Get("aisSdrKind") == "sdrplay" ? "ais-sdrplay" : "ais") }, { "adsb", Sdr.Status("adsb") }, { "zadig", Sdr.Status("zadig") } } },
+                                { "running", new Dictionary<string, object> { { "ais", Sdr.Running("ais") }, { "adsb", Sdr.Running("adsb") } } },
+                                { "index", new Dictionary<string, object> { { "ais", ai }, { "adsb", di } } },
+                                { "args", new Dictionary<string, object> { { "ais", Settings.Get("aisSdrArgs") ?? "" }, { "adsb", Settings.Get("adsbSdrArgs") ?? "" } } },
+                                { "defaults", new Dictionary<string, object> { { "ais", Sdr.DefaultArgs("ais", ai) }, { "adsb", Sdr.DefaultArgs("adsb", di) } } },
+                                { "tail", new Dictionary<string, object> { { "ais", Sdr.Tail("ais") }, { "adsb", Sdr.Tail("adsb") } } } }); return;
+                        }
+                    case "/api/adsb":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                if (b.ContainsKey("testFile") && Devices.Fake) { SendJson(s, Adsb.DecodeFile(Str(b, "testFile"), Str(b, "mode") ?? "raw")); return; }
+                                if (b.ContainsKey("source")) Settings.Set("adsbSource", Str(b, "source"));
+                                Adsb.Configure(Bool(b, "on"), Str(b, "host"), b.ContainsKey("port") ? Int(b, "port") : 0, Str(b, "mode"));
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "on", Adsb.On }, { "source", Adsb.Source }, { "host", Settings.Get("adsbHost") ?? "127.0.0.1" }, { "port", Settings.Get("adsbPort") ?? "30003" }, { "mode", Settings.Get("adsbMode") == "raw" ? "raw" : "sbs" }, { "state", Adsb.State }, { "detail", Adsb.Detail } }); return;
+                        }
+                    case "/api/istx":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                if (b.ContainsKey("gen")) { SendJson(s, new Dictionary<string, object> { { "pass", AprsIs.Passcode(Str(b, "gen")) } }); return; }
+                                if (b.ContainsKey("send"))
+                                {
+                                    var err = AprsIs.Send(Str(b, "src"), Str(b, "send"), Str(b, "what") ?? "packet");
+                                    if (err != null) throw new Exception("Not sent to APRS-IS: " + err + ".");
+                                    SendJson(s, Ok()); return;
+                                }
+                                if (b.ContainsKey("beaconNow")) { var err = IsBeacon.SendNow(); if (err != null) throw new Exception("Not sent: " + err + "."); SendJson(s, Ok()); return; }
+                                bool changed = false;
+                                if (b.ContainsKey("tx")) { string v = Bool(b, "tx") ? "true" : "false"; if (v != Settings.Get("isTx")) { Settings.Set("isTx", v); changed = true; } }
+                                if (b.ContainsKey("pass")) { string v = (Str(b, "pass") ?? "").Trim(); if (v.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(v, @"^-?\d{1,5}$")) throw new Exception("The passcode is a number, up to 5 digits."); if (v != (Settings.Get("isPass") ?? "")) { Settings.Set("isPass", v); changed = true; } }
+                                if (b.ContainsKey("beacon")) Settings.Set("isBeacon", Program.Json.Serialize(b["beacon"]));
+                                if (changed) AprsIs.Reconnect();
+                            }
+                            var bc = IsBeacon.Cfg(); object every; bc.TryGetValue("every", out every);
+                            SendJson(s, new Dictionary<string, object> { { "tx", AprsIs.TxEnabled }, { "hasPass", AprsIs.Pass.Length > 0 }, { "verified", AprsIs.Verified }, { "state", AprsIs.State }, { "server", AprsIs.Server }, { "beaconEvery", every ?? 0 } }); return;
+                        }
+                    case "/api/aprsis":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                AprsIs.Configure(Bool(b, "on"), Str(b, "call") ?? "", Convert.ToDouble(b.ContainsKey("lat") ? b["lat"] : 0, System.Globalization.CultureInfo.InvariantCulture),
+                                    Convert.ToDouble(b.ContainsKey("lon") ? b["lon"] : 0, System.Globalization.CultureInfo.InvariantCulture), Math.Max(5, Math.Min(20000, Int(b, "km"))));
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "state", AprsIs.State }, { "server", AprsIs.Server } }); return;
+                        }
+                    case "/api/devices": SendJson(s, Devices.Get()); return;
+                    case "/api/levels": SendJson(s, Levels.All()); return;
+                    case "/api/adapters": SendJson(s, Adapters.List()); return;
+                    case "/api/settings": AppSettings(r, s); return;
+                    case "/api/geocode": Geocode(r, s); return;
+                    case "/api/gps": { int bd = 0; if (r.Q.ContainsKey("baud")) int.TryParse(r.Q["baud"], out bd); SendJson(s, Gps.Read(r.Q.ContainsKey("source") ? r.Q["source"] : "windows", bd)); return; }
+                    case "/leaflet.js": ServeResource(s, "leaflet.js", "text/javascript; charset=utf-8"); return;
+                    case "/leaflet.css": ServeResource(s, "leaflet.css", "text/css; charset=utf-8"); return;
+                    case "/icon.png": ServeResource(s, "icon.png", "image/png"); return;
+                    case "/api/events": Sse(r, s); return;
+                    case "/api/info": SendJson(s, Info()); return;
+                    case "/api/run": Run(r, s); return;
+                    case "/api/input": { var b = Body(r); Jobs.Input(Int(b, "job"), Str(b, "text") ?? ""); SendJson(s, Ok()); return; }
+                    case "/api/stop": { var b = Body(r); Jobs.Stop(Int(b, "job")); SendJson(s, Ok()); return; }
+                    case "/api/jobs": SendJson(s, Jobs.List()); return;
+                    case "/api/read": ReadFile(r, s); return;
+                    case "/api/write": WriteFile(r, s); return;
+                    case "/api/list": ListDir(r, s); return;
+                    case "/api/pick": Pick(r, s); return;
+                    case "/api/open": OpenThing(r, s); return;
+                    case "/api/tooldir": SetToolDir(r, s); return;
+                    case "/api/mkdir": { var b = Body(r); string p = Program.ResolvePath(Str(b, "path")); Directory.CreateDirectory(p); SendJson(s, new Dictionary<string, object> { { "ok", true }, { "path", p } }); return; }
+                }
+                Send(s, 404, "text/plain", Encoding.UTF8.GetBytes("not found"));
+            }
+            catch (Exception ex)
+            {
+                Log.Write("API " + r.Path + ": " + ex.Message);
+                SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400);
+            }
+        }
+
+        static Dictionary<string, object> Ok() { return new Dictionary<string, object> { { "ok", true } }; }
+        static Dictionary<string, object> Body(Request r)
+        {
+            return string.IsNullOrEmpty(r.Body) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(r.Body);
+        }
+        static string Str(Dictionary<string, object> b, string k) { object v; return b.TryGetValue(k, out v) && v != null ? v.ToString() : null; }
+        static int Int(Dictionary<string, object> b, string k) { return Convert.ToInt32(b[k]); }
+        static bool Bool(Dictionary<string, object> b, string k) { object v; return b.TryGetValue(k, out v) && v is bool && (bool)v; }
+
+        static byte[] Resource(string name)
+        {
+            var asm = Assembly.GetExecutingAssembly();
+            string res = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith(name));
+            if (res == null) return null;
+            using (var st = asm.GetManifestResourceStream(res))
+            using (var ms = new MemoryStream()) { st.CopyTo(ms); return ms.ToArray(); }
+        }
+
+        void ServeIndex(Stream s)
+        {
+            // Allow a side-loaded ui.html (next to the exe) to override the built-in one, for easy tweaking.
+            string side = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui.html");
+            string html = File.Exists(side) ? File.ReadAllText(side) : Encoding.UTF8.GetString(Resource("ui.html"));
+            html = html.Replace("__TOKEN__", Program.Token);
+            Send(s, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html),
+                 "Content-Security-Policy: default-src 'self' 'unsafe-inline' data:; connect-src 'self'; img-src 'self' data: https://tile.openstreetmap.org\r\n");
+        }
+
+        void ServeResource(Stream s, string name, string type)
+        {
+            var b = Resource(name);
+            if (b == null) { Send(s, 404, "text/plain", new byte[0]); return; }
+            Send(s, 200, type, b);
+        }
+
+        void Sse(Request r, Stream s)
+        {
+            long since = 0;
+            string v;
+            if (r.Q.TryGetValue("since", out v)) long.TryParse(v, out since);
+            if (r.Headers.TryGetValue("Last-Event-ID", out v)) { long le; if (long.TryParse(v, out le)) since = Math.Max(since, le); }
+            var head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: keep-alive\r\n\r\n");
+            s.Write(head, 0, head.Length);
+            s.Flush();
+            Program.ClientConnected();
+            try
+            {
+                var hello = Encoding.UTF8.GetBytes("retry: 1000\n\n");
+                s.Write(hello, 0, hello.Length); s.Flush();
+                while (true)
+                {
+                    var evs = Events.Wait(since, 15000);
+                    var sb = new StringBuilder();
+                    if (evs.Count == 0) sb.Append(": ping\n\n");
+                    foreach (var e in evs) { sb.Append("id: ").Append(e.Key).Append("\ndata: ").Append(e.Value).Append("\n\n"); since = e.Key; }
+                    var b = Encoding.UTF8.GetBytes(sb.ToString());
+                    s.Write(b, 0, b.Length);
+                    s.Flush();
+                }
+            }
+            catch { }
+            finally { Program.ClientDisconnected(); }
+        }
+
+        object Info()
+        {
+            var tools = new Dictionary<string, object>();
+            foreach (var t in Program.Tools) tools[t] = Program.HasTool(Program.ToolDir, t);
+            var confs = new List<string>();
+            var docs = new List<string>();
+            try { confs = Directory.GetFiles(Program.ToolDir, "*.conf").Select(Path.GetFileName).OrderBy(x => x).ToList(); } catch { }
+            try { docs = Directory.GetFiles(Path.Combine(Program.ToolDir, "doc")).Select(Path.GetFileName).OrderBy(x => x).ToList(); } catch { }
+            return new Dictionary<string, object> {
+                { "toolDir", Program.ToolDir }, { "tools", tools }, { "confs", confs }, { "docs", docs },
+                { "studioVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) },
+                { "windows", Program.IsWindows }, { "seq", Events.Current }, { "jobs", Jobs.List() },
+                { "home", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) },
+                { "sep", Path.DirectorySeparatorChar.ToString() }
+            };
+        }
+
+        void Run(Request r, Stream s)
+        {
+            var b = Body(r);
+            var args = new List<string>();
+            object a;
+            if (b.TryGetValue("args", out a) && a is System.Collections.ArrayList)
+                foreach (var x in (System.Collections.ArrayList)a) args.Add(Convert.ToString(x));
+            var job = Jobs.Start(Str(b, "tool"), args, Str(b, "stdin"), Bool(b, "keepStdin"), Str(b, "cwd"));
+            SendJson(s, new Dictionary<string, object> { { "job", job.Id } });
+        }
+
+        void ReadFile(Request r, Stream s)
+        {
+            string p = Program.ResolvePath(r.Q["path"]);
+            if (!File.Exists(p)) { SendJson(s, new Dictionary<string, object> { { "exists", false }, { "path", p } }); return; }
+            var fi = new FileInfo(p);
+            if (fi.Length > 32 * 1024 * 1024) throw new Exception("File is too large to open here.");
+            SendJson(s, new Dictionary<string, object> { { "exists", true }, { "path", p }, { "text", File.ReadAllText(p) } });
+        }
+
+        void WriteFile(Request r, Stream s)
+        {
+            var b = Body(r);
+            string p = Program.ResolvePath(Str(b, "path"));
+            string text = Str(b, "text") ?? "";
+            if (Bool(b, "backup") && File.Exists(p))
+            {
+                try { File.Copy(p, p + ".bak", true); } catch { }
+            }
+            try
+            {
+                string dir = Path.GetDirectoryName(p);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                if (Program.IsWindows && !Bool(b, "lf")) text = text.Replace("\r\n", "\n").Replace("\n", "\r\n");
+                File.WriteAllText(p, text, new UTF8Encoding(false));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                throw new Exception("Windows would not let me save " + p + ". If Dire Wolf is under Program Files, move the folder somewhere like Documents.");
+            }
+            SendJson(s, new Dictionary<string, object> { { "ok", true }, { "path", p } });
+        }
+
+        void ListDir(Request r, Stream s)
+        {
+            string p = Program.ResolvePath(r.Q.ContainsKey("path") ? r.Q["path"] : "");
+            string pattern = r.Q.ContainsKey("pattern") ? r.Q["pattern"] : "*";
+            var files = new List<object>();
+            if (Directory.Exists(p))
+                foreach (var f in Directory.GetFiles(p, pattern).OrderByDescending(File.GetLastWriteTime))
+                {
+                    var fi = new FileInfo(f);
+                    files.Add(new Dictionary<string, object> { { "name", fi.Name }, { "path", fi.FullName }, { "size", fi.Length }, { "modified", fi.LastWriteTime.ToString("yyyy-MM-dd HH:mm") } });
+                }
+            SendJson(s, new Dictionary<string, object> { { "path", p }, { "exists", Directory.Exists(p) }, { "files", files } });
+        }
+
+        void Pick(Request r, Stream s)
+        {
+            var b = Body(r);
+            if (!Program.IsWindows) { SendJson(s, new Dictionary<string, object> { { "unsupported", true } }); return; }
+            string path = Ui.Pick(Str(b, "kind") ?? "open", Str(b, "filter"), Str(b, "initial"), Str(b, "title"));
+            SendJson(s, new Dictionary<string, object> { { "path", path } });
+        }
+
+        void OpenThing(Request r, Stream s)
+        {
+            var b = Body(r);
+            string target = Str(b, "target") ?? "";
+            if (target.StartsWith("http://") || target.StartsWith("https://"))
+            {
+                if (Program.IsWindows)
+                {
+                    try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); Log.Write("Opened " + target); }
+                    catch (Exception ex) { Log.Write("Couldn't open " + target + ": " + ex.Message); throw new Exception("Windows couldn't open the web page: " + ex.Message); }
+                }
+            }
+            else
+            {
+                string p = Program.ResolvePath(target);
+                if (!File.Exists(p) && !Directory.Exists(p)) throw new Exception("Not found: " + p);
+                if (Program.IsWindows)
+                {
+                    if (Bool(b, "reveal") && File.Exists(p)) Process.Start("explorer.exe", "/select,\"" + p + "\"");
+                    else Process.Start(new ProcessStartInfo(p) { UseShellExecute = true });
+                }
+            }
+            SendJson(s, Ok());
+        }
+
+        void AppSettings(Request r, Stream s)
+        {
+            if (r.Method == "POST")
+            {
+                var b = Body(r);
+                foreach (var kv in b)
+                {
+                    bool on = kv.Value is bool && (bool)kv.Value;
+                    if (kv.Key == "runAtLogin") Startup.Enabled = on;
+                    else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart") Settings.Set(kv.Key, on ? "true" : "false");
+                    else if (kv.Key == "units" || kv.Key == "msgState") Settings.Set(kv.Key, Convert.ToString(kv.Value));
+                }
+            }
+            SendJson(s, new Dictionary<string, object> {
+                { "keepRunning", Settings.Get("keepRunning") == "true" }, { "autoStart", Settings.Get("autoStart") == "true" },
+                { "autoRestart", Jobs.AutoRestart }, { "dwLog", Jobs.DwLogPath ?? "" },
+                { "runAtLogin", Startup.Enabled }, { "background", Program.Background }, { "units", Settings.Get("units") ?? "mi" },
+                { "msgState", Settings.Get("msgState") ?? "" }
+            });
+        }
+
+        // Address or place lookup through OpenStreetMap's Nominatim service (needs internet).
+        void Geocode(Request r, Stream s)
+        {
+            string q = r.Q.ContainsKey("q") ? r.Q["q"] : "";
+            if (q.Trim().Length < 3) throw new Exception("Type at least a few characters of the address or place.");
+            try
+            {
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2
+                using (var wc = new WebClient())
+                {
+                    wc.Encoding = Encoding.UTF8;
+                    wc.Headers[HttpRequestHeader.UserAgent] = Tiles.UserAgent;
+                    string json = wc.DownloadString("https://nominatim.openstreetmap.org/search?format=json&limit=5&q=" + Uri.EscapeDataString(q));
+                    Send(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
+                }
+            }
+            catch (WebException ex) { throw new Exception("Address lookup needs an internet connection (" + ex.Message + ")."); }
+        }
+
+        void SetToolDir(Request r, Stream s)
+        {
+            var b = Body(r);
+            string p = Str(b, "path");
+            if (string.IsNullOrEmpty(p) || !Program.HasTool(p, "direwolf"))
+                throw new Exception("direwolf" + (Program.IsWindows ? ".exe" : "") + " is not in that folder.");
+            Program.ToolDir = p.TrimEnd('\\', '/');
+            Settings.Set("toolDir", Program.ToolDir);
+            SendJson(s, Info());
+        }
+    }
+}

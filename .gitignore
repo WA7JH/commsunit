@@ -1,0 +1,8 @@
+build/
+out/
+pkg/
+dist/
+*.zip
+*.log
+*.exe
+!src/**

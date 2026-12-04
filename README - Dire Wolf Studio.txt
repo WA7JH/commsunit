@@ -1,0 +1,304 @@
+DIRE WOLF STUDIO 1.17
+Imagined by WA7JH · Built by Claude
+A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
+====================================================================
+
+GETTING STARTED
+1. Unzip somewhere you can write to, such as Documents or C:\Radio.
+   Avoid Program Files. Windows blocks saving the configuration there.
+2. Put DireWolfStudio.exe in the same folder as direwolf.exe and double-click it.
+3. The first time, Windows SmartScreen may say "Windows protected your PC"
+   because the program isn't code-signed. Click "More info", then "Run anyway".
+4. If the configuration still has the placeholder callsign N0CALL, a short
+   setup guide opens: callsign, radio and connection, location, and a
+   receive and transmit test. Run it again any time from Configuration.
+
+Requirements: Windows 10 or 11. Uses the .NET Framework and Microsoft Edge
+that come with Windows, so there's nothing to install.
+
+WHAT EACH SECTION DOES
+Station          Start and stop the TNC, traffic, receive level meter, counts,
+                 console. Problems Dire Wolf reports (sound card, COM port,
+                 ports in use, config lines, hamlib) appear as plain-English
+                 cards with a button to the fix. App behavior settings live here.
+Messages         APRS messages to and from your callsign as conversations.
+                 Incoming messages are acknowledged automatically and sent
+                 messages are retried until acknowledged, while the app is open.
+Map              Heard stations and your own position on an OpenStreetMap map
+                 (needs internet for the map itself).
+Heard stations   Every station decoded, with distance and direction from you.
+Send             Send a message, status, position or raw packet.
+KISS terminal    kissutil: talk to any KISS TNC over TCP or a COM port.
+Connect apps     The host and port settings for APRSIS32, YAAC, PinPoint,
+                 Winlink Express, Xastir, UI-View32, Outpost and others.
+Configuration    Pick your radio and how it connects; sound card and push to
+                 talk fill in, with a checklist and the radio settings to
+                 change. Test transmit sends one short packet with your
+                 callsign. Your position can come from a fixed location
+                 (typed, grid square, address, or read once from a GPS) or,
+                 for mobile stations, live from a GPS receiver.
+Decode packets, Test signals, Touch tone, Coordinates, Track export,
+Command line, Documentation: the other Dire Wolf tools.
+
+GPS AND LOCATION
+- "Read position" works with Windows location (a built-in GPS, or Windows'
+  Wi-Fi positioning) or a GPS receiver on a COM port, such as a USB GPS puck.
+  It's offered in first-time setup, the beacon settings and Coordinates.
+- Windows location must be allowed for desktop apps: Windows Settings >
+  Privacy & security > Location, turn on Location services and "Let desktop
+  apps access your location".
+- For a mobile station, set "Your position comes from" to a GPS receiver.
+  Dire Wolf then reads the GPS on its COM port (GPSNMEA) and sends tracker
+  beacons (TBEACON), with SmartBeaconing or on a fixed schedule. Dire Wolf
+  needs the COM port to itself while the TNC runs. Windows location can't
+  feed Dire Wolf's live beacons; that needs a GPS on a COM port.
+
+APP BEHAVIOR (Station page)
+- When the window closes: stop the TNC and quit, or keep running in the tray.
+- Start the TNC when Dire Wolf Studio opens.
+- Start in the tray when you sign in to Windows, with the TNC running.
+Right-click the tray icon to open the window, start or stop the TNC, view the
+log, or quit. Automatic starts use the options you last started the TNC with.
+
+GOOD TO KNOW
+- Stopping the TNC sends Dire Wolf a Ctrl+C so it releases push to talk
+  cleanly before it exits.
+- The Windows build of Dire Wolf doesn't include hamlib, so PTT RIG lines
+  won't work. Radios with a USB port are keyed through their COM port (RTS),
+  or with CAT commands sent by Dire Wolf Studio (see below).
+
+FINDING THE RIGHT SOUND CARD
+- "Find my sound card" (Configuration) has two ways to tell which sound
+  device is the radio: unplug it and plug it back in (the app picks the device
+  that appears), or listen (live levels for every recording device; the one
+  that jumps when the squelch opens is the radio).
+- Sound card lists put likely radio sound cards first. Picking the receive
+  device also picks its matching transmit device.
+- "USB sound adapters on this computer" (under Adjust sound card and push to
+  talk by hand) replaces the old USB audio & PTT page. It maps cm108's list to
+  the names Windows shows, says which adapters have a PTT pin, and can use an
+  adapter for sound and PTT or test its PTT pin. With more than one PTT-capable
+  adapter, the exact adapter is written to the PTT line so Dire Wolf doesn't
+  have to guess.
+
+CAT PUSH TO TALK
+- For radios and cables that can only be keyed with CAT commands, such as
+  Digirig's AnyTone AT-D578 "with CAT" (UART) cable, Dire Wolf Studio sends
+  the radio's own transmit and receive commands. Dire Wolf runs with "-d o"
+  and reports each transmit; the Studio keys the radio on the COM port.
+- Supported: AnyTone AT-D578 hand-mic protocol (115200 baud, with the
+  once-a-second keepalive), Icom CI-V (with the radio's address), Yaesu
+  (TX1;/TX0;) and Kenwood/Elecraft (TX;/RX;). Commands follow Hamlib.
+- Choose "Digirig with a CAT-control cable" under Radio and interface, or
+  "Radio CAT command" as the push-to-talk method when adjusting by hand.
+- The setting is saved as a comment line in direwolf.conf
+  (# Dire Wolf Studio CAT PTT: ...). Dire Wolf Studio must be running while
+  you operate; the tray is fine. When Dire Wolf stops, the Studio always
+  sends the receive command so the radio isn't left transmitting.
+
+TEST TRANSMIT
+- Keys the radio until you press the button again (with test tones, or
+  silent push to talk only). Pauses the TNC while transmitting. Stops by
+  itself after 5 minutes. Dire Wolf's tone mode runs about a minute at a
+  time, so the radio may unkey for under a second once a minute.
+- The Studio only listens on this computer (127.0.0.1), and every request
+  needs a random key created at launch.
+- Address lookup uses OpenStreetMap's Nominatim service and the map uses
+  OpenStreetMap tiles; both need an internet connection.
+- Settings and the log are in %LOCALAPPDATA%\DireWolfStudio.
+- Includes Leaflet 1.9.4 (BSD 2-Clause license, see LEAFLET-LICENSE.txt).
+
+IF DIRE WOLF STOPS BY ITSELF
+- Dire Wolf quits ("Terminating after audio device 0 input failure") if
+  the sound card goes silent for 2 seconds, which happens when a USB
+  interface drops out for a moment. It doesn't try again on its own.
+- The Studio restarts it after a few seconds and says so on the Station
+  page. If it keeps stopping right after each restart, the Studio stops
+  trying and asks you to check the radio or interface. Turn this off under
+  App behavior ("Restart the TNC automatically...").
+- If it happens when the radio transmits, RF is getting into the USB or
+  audio cable. Put clip-on ferrites on the USB cable at both ends and on
+  the radio cable, keep the antenna and coax away from the computer, try
+  lower power, and plug the interface directly into the computer.
+- Everything Dire Wolf prints is saved to direwolf.log in
+  %LOCALAPPDATA%\DireWolfStudio (App behavior > Show Dire Wolf's log, or the
+  tray menu).
+
+LIVE OUTPUT FROM DIRE WOLF
+- Dire Wolf doesn't flush its output, so when another program reads it
+  through a pipe, Windows holds it back in 4 KB chunks. The level meter,
+  received packets and CAT push to talk would all lag. The Studio runs Dire
+  Wolf in a hidden pseudo console (Windows 10 version 1809 or later) so its
+  output arrives immediately. On older Windows it falls back to a pipe.
+
+MAP
+- Stations and objects show with their APRS symbols (the aprs.fi symbol set
+  by Heikki Hannikainen, OH7LZB; see APRS-SYMBOLS-COPYRIGHT.md).
+- Objects and items appear under their own names, not as the station that
+  sent them. Removed (killed) objects fade out.
+- Show: Heard on the radio, From APRS-IS (internet), or Both. APRS-IS is a
+  receive-only connection to rotate.aprs2.net for the area around your
+  station's location, so it needs that location set under Beacon.
+- Moving stations leave a trail. Click a station and choose Follow to
+  highlight its track; "Keep it centered" keeps the map on it (dragging the
+  map turns that off). The map's choices are remembered.
+
+OBJECTS
+- Add object, then click the map. Objects are sent with your callsign
+  through the TNC, then repeated on the schedule you pick while the TNC runs,
+  even with the window closed. Drag one to move it. Deleting sends it once
+  more as removed so other maps drop it (do this with the TNC running).
+
+RECEIVE LEVEL
+- The meter's verdict goes by the typical level of recent packets.
+- "Adjust the Windows recording level for me" nudges the recording level of
+  the radio's sound device toward 50 after every 8 packets, at most 6 dB at a
+  time. The - and + buttons change it by 3 dB.
+
+AIRCRAFT (ADS-B)
+- Tick Aircraft above the map. Set the receiver on the Configuration page: address
+  (127.0.0.1 if it runs on this computer), port, and format. Decoded
+  positions (BaseStation, usually port 30003) is the default; Raw messages
+  (usually port 30002) has the Studio decode the ADS-B frames itself.
+- Aircraft not heard for a minute drop off. Click one and choose Follow to
+  draw its track.
+
+MAP IT
+- Stations and objects with a position have a Map it button on the Heard
+  stations page, in the Station traffic list, and in My objects.
+- On the Coordinates page, Show on map drops a pin on the Studio's map. The
+  grid converter also takes Maidenhead grid squares, like CN87tn.
+
+APRS-IS AREA
+- Pick from 15 to 1,000 miles, or Custom distance to type your own.
+
+MAP TILES ARE SAVED
+- Map pieces you look at are saved in %LOCALAPPDATA%\DireWolfStudio\tiles and
+  reused for at least 7 days, then checked with OpenStreetMap for changes. If
+  the internet is down, saved pieces are shown however old. Areas you haven't
+  viewed aren't downloaded ahead of time (OpenStreetMap doesn't allow that).
+  Pieces not used for 90 days are deleted.
+
+STATIONS AND MESSAGES
+- Clicking a callsign anywhere opens it on the map. The map popup has Send
+  message (opens Messages with that station) and a link to aprs.fi.
+
+OBJECT SYMBOLS
+- Add object shows every APRS symbol from both tables, with a search box. For
+  alternate-table symbols you can add an overlay letter or number.
+
+MAP VIEW
+- Names shows or hides the labels on everything (aircraft altitude too).
+- Dark map shows the same map pieces with dark colors.
+- Size sets how big symbols are. Zoom scaling makes them shrink as you zoom
+  out (all the way left keeps one size).
+- Focus (in a station's, object's or aircraft's popup) hides everything else.
+  Show everything brings it back.
+- Pop out opens the map in its own window. Full screen fills the screen
+  (Esc to exit).
+
+AIRCRAFT COLORS AND TAIL NUMBERS
+- Airlines show in their own colors, military aircraft grey, private aircraft
+  white. Law enforcement flashes red and blue, firefighting red and amber,
+  medical blue and white. See "Aircraft colors" under the map.
+- US tail numbers are worked out from the aircraft's address. Owners and
+  models come from the FAA registry: Configuration > Aircraft (ADS-B) >
+  Download FAA registry (about 60 MB, refreshed monthly). Add your own tags
+  there (for example "N123AB law") when an aircraft isn't recognized.
+- The port follows the format (30003 decoded, 30002 raw). Choose "Use a
+  different port" if your receiver uses another one.
+
+SYMBOLS
+- Every symbol picker (Station, Beacon, setup, Add object) shows the full
+  APRS symbol set with search and overlays.
+
+AIRCRAFT AND SHIPS: RECEIVER OR SDR
+- Configuration > Aircraft (ADS-B) and Ships (AIS) each start with one
+  choice: "I already have a receiver or feeder" (connect over the network, as
+  before), "Use an SDR plugged into this computer", or Off. Existing feeder
+  settings carry over unchanged.
+- With an SDR, the Studio downloads the decoder from its official GitHub
+  release the first time (dump1090 from gvanem/Dump1090 for aircraft,
+  AIS-catcher from jvde-github/AIS-catcher for ships) into
+  %LOCALAPPDATA%\DireWolfStudio\sdr, then runs it. Other programs on your
+  network can use the data on this computer's ports 30003/30002 (aircraft)
+  and 10110 (ships).
+- Each SDR covers one band, so aircraft (1090 MHz) and ships (162 MHz) need
+  one SDR each, with suitable antennas.
+- SDR receivers on this computer lists RTL-SDR, Airspy, HackRF and SDRplay
+  devices and whether their driver is ready. RTL-SDR and HackRF need the
+  WinUSB driver: Install driver downloads Zadig (the standard tool) and walks
+  you through it. SDRplay needs SDRplay's own driver installer.
+- Ships show by type: Washington State Ferries green and white, law
+  enforcement and Coast Guard flash red and blue, search and rescue orange
+  and white, medical blue and white, military grey. See "Ship colors" under
+  the map.
+
+MAP CONTROLS
+- Hide controls (on the map toolbar) gives the map more room. Show controls
+  (top right of the map) brings them back.
+
+INFO WINDOWS AND AIRCRAFT FILTER
+- Clicking anything on the map opens an info window that follows the map's
+  Dark map setting. Aircraft show their airline under the callsign.
+- "Aircraft colors and filter" under the map lists the airlines and kinds of
+  aircraft on the map with counts. Untick one to hide it, choose "only" to
+  show just that one, or Show all. Your choice is remembered.
+
+APRS-IS IN THE BACKGROUND AND SAVED
+- While there's an internet connection and your station location is set,
+  the Studio keeps collecting APRS-IS for the map even when it shows only
+  the radio, so switching to APRS-IS or Both shows everything at once. Turn
+  this off under App behavior if you're on a metered connection.
+- The latest position of each APRS-IS station and object is saved in
+  %LOCALAPPDATA%\DireWolfStudio\aprsis-cache.txt (every minute and at exit)
+  and comes back after a restart, even offline.
+
+CROWDED MAPS AND OLD STATIONS
+- Group crowded symbols combines nearby stations and objects into numbered
+  circles when zoomed out. Click one to zoom in. Aircraft, ships and your own
+  objects aren't grouped.
+- Remove after: stations and objects fade at half this time and disappear
+  after it (default 2 hours, or Never). Your own objects always stay.
+
+HIDING A STATION ON THE MAP
+- Heard stations: every station has Hide on map next to its callsign. It
+  hides the station and all the objects it sends. Station and object info
+  windows on the map have the same button. A note above the map lists hidden
+  stations with a show link; hidden stations stay hidden after a restart.
+
+AIRCRAFT LIGHTS
+- Aircraft lights (map controls) shows flashing white wingtip strobes
+  alternating with a red anti-collision beacon, at 40 cycles per minute (the
+  FAA minimum for anticollision lights). Navigation lights adds steady
+  red (left) and green (right) wingtip lights. Both are remembered. If Windows
+  is set to reduce animations, the lights show steadily instead of flashing.
+
+LAW ENFORCEMENT, FIRE AND MEDICAL STAND OUT
+- These aircraft (and law enforcement, search and rescue and medical ships)
+  are drawn half again as large, on top of everything else, with pulsing
+  rings in their colors and no wingtip strobes. They keep their labels even
+  with Names turned off.
+
+YOUR STATION ON THE MAP
+- Your station's dot follows the Size and Zoom scaling sliders like every
+  other symbol. My label shows or hides your callsign (MYCALL from
+  Configuration) next to it; the dot stays either way.
+
+SENDING TO APRS-IS (INTERNET)
+- Configuration > Sending to APRS-IS: tick Transmit to APRS-IS, enter your
+  APRS-IS passcode (or Generate from my callsign; for your own licensed
+  callsign only) and Save. The status shows when APRS-IS has verified it.
+- Position beacon over the internet: Off, same schedule as your radio beacon,
+  or every 10 to 60 minutes. Send beacon now sends one right away. If Dire
+  Wolf's IGate already sends a beacon to APRS-IS (sendto=IG), the Studio
+  won't send a second one.
+- Objects: each object has Send by Radio, Internet or Both. Internet objects
+  repeat on schedule even with the radio and TNC off.
+- Messages: each conversation has Send by radio, internet or both. Messages
+  that arrive over the internet are acknowledged over the internet, and the
+  reply goes back the same way unless you choose otherwise.
+- Safeguards: nothing is sent until Transmit is on and the passcode is
+  verified; at most 20 packets a minute; the same packet at most once every
+  20 seconds; every packet sent shows on the Station page as "Sent to
+  APRS-IS" and in studio.log.
