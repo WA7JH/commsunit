@@ -1,4 +1,4 @@
-DIRE WOLF STUDIO 1.24
+DIRE WOLF STUDIO 1.25
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
@@ -469,3 +469,27 @@ INTERNET STATUS AND OFFLINE USE
   APRS-IS stations show from what was saved. A message going by internet
   goes by radio instead if the TNC is running, otherwise it waits and goes
   out when the internet is back (up to 30 minutes).
+
+SHIP NAMES
+- Ships broadcast their names separately from their positions, about every
+  6 minutes. Until a ship's name arrives, the map shows its MMSI number.
+- The Studio remembers every ship name, call sign, type and size it decodes
+  (ships-known.tsv in the Studio's data folder), so ships heard before are
+  named right away, even after a restart. Ships not heard for 90 days are
+  forgotten.
+
+SENDING SHIPS TO APRS
+- In a ship's window on the map, Send to APRS sends it as an APRS object
+  (named by the ship's name, or its MMSI until the name is known; ship or
+  sailboat symbol; course and speed), by radio, internet or both. It's
+  removed from other maps when the ship hasn't been heard for 10 minutes or
+  you stop it. Ships at anchor or tied up are updated every 10 minutes at
+  most.
+- Configuration, Aircraft and ships, Send aircraft and ships to APRS: choose
+  what to send automatically: law, fire, medical and Coast Guard aircraft;
+  Coast Guard, law enforcement and search-and-rescue vessels; Washington
+  State Ferries. At most 10 aircraft and ships at once.
+
+UAT AND TIS-B
+- The 978 UAT and TIS-B markers moved off the map labels into the aircraft
+  window, next to its title.

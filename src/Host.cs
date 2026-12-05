@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.24.0.0")]
+[assembly: AssemblyVersion("1.25.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.24.0.0")]
+[assembly: AssemblyFileVersion("1.25.0.0")]
 
 namespace DireWolfStudio
 {
@@ -2019,13 +2019,14 @@ namespace DireWolfStudio
         {
             string n = (a.Call ?? "").Trim().ToUpperInvariant();
             if (n.Length == 0) n = (a.N ?? "").ToUpperInvariant();
-            if (n.Length == 0) n = a.Hex.TrimStart('~');
+            if (n.Length == 0) n = a.Hex.Replace("S:", "").TrimStart('~');
             n = System.Text.RegularExpressions.Regex.Replace(n, @"[^A-Z0-9\-]", "");
             return n.Length > 9 ? n.Substring(0, 9) : n;
         }
         static bool Heli(Adsb.Snap a)
         {
             string m = (a.Model ?? "").ToUpperInvariant(), c = (a.Call ?? "").ToUpperInvariant();
+            if (a.Ship) return false;
             if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^C6[05]\d\d$")) return true;   // Coast Guard MH-60 / MH-65
             return System.Text.RegularExpressions.Regex.IsMatch(m, @"HELI|ROBINSON|\bR[2-6][246]\b|EC1[2-4]|EC135|EC145|AS3[35]|AS-3[35]|BELL|\bS-?76|\bS-?70|AW1[0-9]|A109|A119|MD ?[59]00|MD369|BK ?117|\bH1[2-6]5|UH-?60|MH-?6|HH-?6|SCHWEIZER|ENSTROM");
         }
@@ -2036,17 +2037,17 @@ namespace DireWolfStudio
             string ext = (a.Trk >= 0 && a.Spd >= 0 ? (a.Trk == 0 ? 360 : a.Trk).ToString("000") + "/" + Math.Min(a.Spd, 999).ToString("000") : "");
             string alt = a.Alt != int.MinValue ? "/A=" + Math.Max(0, a.Alt).ToString("000000") : "";
             string what = (a.Role == "cg" ? "Coast Guard " : "") + (a.Model != null ? a.Model.Trim() + " " : "");
-            string comment = ext + alt + " " + (what + "via ADS-B").Trim();
+            string comment = ext + alt + " " + (a.Ship ? (a.Role == "cg" ? "Coast Guard " : a.Role == "wsf" ? "WA State Ferry " : "") + "MMSI " + a.N + " via AIS" : (what + "via ADS-B").Trim());
             if (comment.Length > 43) comment = comment.Substring(0, 43);
-            return new Dictionary<string, object> { { "name", S(e, "name") }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "sym", Heli(a) ? "/X" : "/^" },
+            return new Dictionary<string, object> { { "name", S(e, "name") }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "sym", a.Ship ? (a.Sail ? "/Y" : "/s") : Heli(a) ? "/X" : "/^" },
                 { "comment", comment.Trim() }, { "from", S(e, "from") }, { "path", S(e, "path") }, { "via", S(e, "via") }, { "ac", "1" } };
         }
 
         public static Dictionary<string, object> Start(string hex, string via, long every, string from, string path)
         {
             hex = (hex ?? "").Trim().ToUpperInvariant();
-            var a = Adsb.All().FirstOrDefault(x => x.Hex == hex);
-            if (a == null) throw new Exception("That aircraft has no recent position.");
+            var a = All().FirstOrDefault(x => x.Hex == hex);
+            if (a == null) throw new Exception(hex.StartsWith("S:") ? "That ship has no recent position." : "That aircraft has no recent position.");
             from = From(from); path = Path(path); via = Via(via);
             Dictionary<string, object> e;
             lock (gate)
@@ -2080,9 +2081,17 @@ namespace DireWolfStudio
             Kill(e, "stopped");
         }
         static HashSet<string> SkipList() { return new HashSet<string>((Settings.Get("acSendSkip") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)); }
-        public static void SetAuto(bool on, string via, long every, string from, string path)
+        static List<Adsb.Snap> All() { var l = Adsb.All(); l.AddRange(Ais.Snaps()); return l; }
+        static bool AutoRole(Adsb.Snap a, bool ships, bool wsf)
         {
-            var d = new Dictionary<string, object> { { "on", on }, { "via", Via(via) }, { "every", Every(every) }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) } };
+            if (!a.Ship) return a.Role == "law" || a.Role == "fire" || a.Role == "med" || a.Role == "cg";
+            return (ships && (a.Role == "cg" || a.Role == "law" || a.Role == "sar")) || (wsf && a.Role == "wsf");
+        }
+        public static void SetAuto(bool on, string via, long every, string from, string path) { SetAuto(on, via, every, from, path, true, false, false); }
+        public static void SetAuto(bool on, string via, long every, string from, string path, bool planes, bool ships, bool wsf)
+        {
+            on = on && (planes || ships || wsf);
+            var d = new Dictionary<string, object> { { "on", on }, { "via", Via(via) }, { "every", Every(every) }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) }, { "planes", planes }, { "ships", ships }, { "wsf", wsf } };
             Settings.Set("acSendAuto", Program.Json.Serialize(d));
             if (!on)
             {
@@ -2107,8 +2116,9 @@ namespace DireWolfStudio
             if (Interlocked.Exchange(ref busy, 1) == 1) return;
             try
             {
-                var planes = Adsb.All().ToDictionary(x => x.Hex);
+                var planes = All().ToDictionary(x => x.Hex);
                 var auto = Auto(); bool autoOn = S(auto, "on") == "True" || S(auto, "on") == "true";
+                bool aPlanes = S(auto, "planes") != "False" && S(auto, "planes") != "false", aShips = S(auto, "ships") == "True" || S(auto, "ships") == "true", aWsf = S(auto, "wsf") == "True" || S(auto, "wsf") == "true";
                 var toKill = new List<Tuple<Dictionary<string, object>, string>>(); var toSend = new List<Tuple<Dictionary<string, object>, Adsb.Snap>>();
                 lock (gate)
                 {
@@ -2116,7 +2126,7 @@ namespace DireWolfStudio
                     if (autoOn)
                     {
                         var skip = SkipList();
-                        foreach (var a in planes.Values.Where(x => (x.Role == "law" || x.Role == "fire" || x.Role == "med" || x.Role == "cg") && x.Age < 60 && !skip.Contains(x.Hex)))
+                        foreach (var a in planes.Values.Where(x => ((!x.Ship && aPlanes) || x.Ship) && AutoRole(x, aShips, aWsf) && x.Age < (x.Ship ? 600 : 60) && !skip.Contains(x.Hex)))
                         {
                             if (l.Any(x => S(x, "hex") == a.Hex) || l.Count >= MaxAtOnce) continue;
                             l.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "name", NameFor(a) }, { "via", Via(S(auto, "via")) }, { "every", Every(L(auto, "every")) },
@@ -2128,9 +2138,11 @@ namespace DireWolfStudio
                     {
                         Adsb.Snap a; planes.TryGetValue(S(e, "hex"), out a);
                         bool isAuto = Convert.ToBoolean(e.ContainsKey("auto") ? e["auto"] : false);
-                        string why = a == null || a.Age > 180 ? "no position for 3 minutes" : isAuto && !(a.Role == "law" || a.Role == "fire" || a.Role == "med" || a.Role == "cg") ? "no longer tagged" : null;
+                        bool isShip = S(e, "hex").StartsWith("S:");
+                        string why = a == null || a.Age > (isShip ? 600 : 180) ? (isShip ? "not heard for 10 minutes" : "no position for 3 minutes") : isAuto && !AutoRole(a, aShips, aWsf) ? "no longer tagged" : null;
                         if (why != null) { l.Remove(e); toKill.Add(Tuple.Create(e, why)); changed = true; continue; }
-                        if (Jobs.Now() - L(e, "last") >= L(e, "every") * 60000 - 5000) toSend.Add(Tuple.Create(e, a));
+                        long every = L(e, "every"); if (isShip && a.Spd >= 0 && a.Spd < 1) every = Math.Max(every, 10);   // at anchor or tied up: every 10 minutes is plenty
+                        if (Jobs.Now() - L(e, "last") >= every * 60000 - 5000) toSend.Add(Tuple.Create(e, a));
                     }
                     if (changed) SaveList(l);
                 }
@@ -3112,7 +3124,68 @@ namespace DireWolfStudio
             }
         }
 
-        static Ship Get(string mmsi) { Ship s; if (!ships.TryGetValue(mmsi, out s)) ships[mmsi] = s = new Ship { Mmsi = mmsi }; s.Seen = DateTime.UtcNow; return s; }
+        static Ship Get(string mmsi)
+        {
+            Ship s;
+            if (!ships.TryGetValue(mmsi, out s))
+            {
+                ships[mmsi] = s = new Ship { Mmsi = mmsi };
+                string[] k; if (Known().TryGetValue(mmsi, out k)) { s.Name = k[0]; s.Call = k[1]; int t; if (int.TryParse(k[2], out t)) s.Type = t; int l; if (int.TryParse(k[3], out l)) s.Length = l; }
+            }
+            s.Seen = DateTime.UtcNow; return s;
+        }
+
+        // Ship name memory: name, call sign, type and length by MMSI, so ships heard before are named right away.
+        // Kept in ships-known.tsv; ships not heard for 90 days are dropped.
+        static Dictionary<string, string[]> known; static bool knownDirty; static DateTime knownSaved;
+        static string KnownPath { get { return Path.Combine(Program.AppDataDir, "ships-known.tsv"); } }
+        static Dictionary<string, string[]> Known()
+        {
+            if (known != null) return known;
+            known = new Dictionary<string, string[]>();
+            try
+            {
+                if (File.Exists(KnownPath))
+                    foreach (var l in File.ReadAllLines(KnownPath))
+                    {
+                        var f = l.Split('\t'); if (f.Length < 5) continue;
+                        DateTime seen; if (!DateTime.TryParse(f[5 < f.Length ? 5 : 4], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out seen) || (DateTime.UtcNow - seen).TotalDays > 90) { knownDirty = true; continue; }
+                        known[f[0]] = new[] { f[1], f[2], f[3], f[4], f.Length > 5 ? f[5] : DateTime.UtcNow.ToString("o") };
+                    }
+            }
+            catch (Exception ex) { Log.Write("Ship name memory: " + ex.Message); }
+            return known;
+        }
+        static void Remember(Ship s)
+        {
+            if (s.Name.Length == 0) return;
+            var k = Known(); string[] old; k.TryGetValue(s.Mmsi, out old);
+            var rec = new[] { s.Name.Replace("\t", " "), s.Call.Replace("\t", " "), s.Type.ToString(), s.Length.ToString(), DateTime.UtcNow.ToString("yyyy-MM-dd") };
+            if (old == null || old[0] != rec[0] || old[1] != rec[1] || old[2] != rec[2] || old[3] != rec[3] || old[4] != rec[4]) { k[s.Mmsi] = rec; knownDirty = true; }
+        }
+        static void SaveKnown()
+        {
+            if (!knownDirty || (DateTime.UtcNow - knownSaved).TotalSeconds < 60) return;
+            knownSaved = DateTime.UtcNow; knownDirty = false;
+            try { var lines = Known().Select(x => x.Key + "\t" + string.Join("\t", x.Value)).ToArray(); File.WriteAllLines(KnownPath + ".tmp", lines); if (File.Exists(KnownPath)) File.Delete(KnownPath); File.Move(KnownPath + ".tmp", KnownPath); }
+            catch (Exception ex) { Log.Write("Ship name memory: " + ex.Message); }
+        }
+        public static int KnownCount { get { lock (gate) return Known().Count; } }
+        public static List<Adsb.Snap> Snaps()
+        {
+            var r = new List<Adsb.Snap>();
+            lock (gate)
+                foreach (var s in ships.Values)
+                {
+                    if (double.IsNaN(s.Lat)) continue;
+                    string n = s.Name.ToUpperInvariant().Replace("M/V ", "").Replace("MV ", ""), role =
+                        System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}") ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : s.Type >= 60 && s.Type < 70 && Wsf.Contains(n) ? "wsf" : "";
+                    r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = s.Name, N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.Seen).TotalSeconds,
+                        Alt = int.MinValue, Spd = s.Sog < 0 ? -1 : (int)Math.Round(s.Sog), Trk = s.Cog < 0 ? -1 : (int)Math.Round(s.Cog), Ship = true, Sail = s.Type == 36 || s.Status == 8 });
+                }
+            return r;
+        }
+        static readonly string[] Wsf = { "CATHLAMET", "CHELAN", "CHETZEMOKA", "CHIMACUM", "ISSAQUAH", "KALEETAN", "KENNEWICK", "KITSAP", "KITTITAS", "PUYALLUP", "SALISH", "SAMISH", "SEALTH", "SPOKANE", "SUQUAMISH", "TACOMA", "TILLIKUM", "TOKITAE", "WALLA WALLA", "WENATCHEE", "YAKIMA" };
 
         public static void Decode(string payload, int fill)
         {
@@ -3140,6 +3213,7 @@ namespace DireWolfStudio
                     long cog = b.U(112, 12); if (cog < 3600) s.Cog = cog / 10.0;
                     long hd = b.U(124, 9); if (hd < 360) s.Heading = (int)hd;
                     if (type == 19 && b.Len >= 271) { var n = b.T(143, 20); if (n.Length > 0) s.Name = n; s.Type = (int)b.U(263, 8); if (b.Len >= 289) Dim(s, b.U(271, 9), b.U(280, 9)); }
+                    if (type == 19) Remember(s);
                     s.Dirty = true;
                 }
                 else if (type == 5 && b.Len >= 422)
@@ -3150,14 +3224,14 @@ namespace DireWolfStudio
                     s.Type = (int)b.U(232, 8);
                     s.Dest = b.T(302, 20);
                     Dim(s, b.U(240, 9), b.U(249, 9));
-                    s.Dirty = true;
+                    Remember(s); s.Dirty = true;
                 }
                 else if (type == 24 && b.Len >= 160)
                 {
                     var s = Get(mmsi);
                     if (b.U(38, 2) == 0) { var n = b.T(40, 20); if (n.Length > 0) s.Name = n; }
                     else { s.Type = (int)b.U(40, 8); var c = b.T(90, 7); if (c.Length > 0) s.Call = c; Dim(s, b.U(132, 9), b.U(141, 9)); }
-                    s.Dirty = true;
+                    Remember(s); s.Dirty = true;
                 }
                 else if (type == 27 && b.Len >= 96)
                 {
@@ -3193,6 +3267,7 @@ namespace DireWolfStudio
                 }
             }
             if (list.Count > 0 || gone.Count > 0) Events.Publish(new Dictionary<string, object> { { "type", "ais" }, { "ships", list }, { "gone", gone }, { "ts", Jobs.Now() } }, true);
+            lock (gate) SaveKnown();
         }
 
         public static List<Dictionary<string, object>> DecodeFile(string path)
@@ -3972,7 +4047,7 @@ namespace DireWolfStudio
             }
         }
 
-        public class Snap { public string Hex, Call, N, Model, Role; public double Lat, Lon, Age; public int Alt, Spd, Trk; }
+        public class Snap { public string Hex, Call, N, Model, Role; public double Lat, Lon, Age; public int Alt, Spd, Trk; public bool Ship, Sail; }
         public static List<Snap> All()
         {
             var r = new List<Snap>();
@@ -4742,7 +4817,7 @@ namespace DireWolfStudio
                                 Func<string, long> num = k => b.ContainsKey(k) && b[k] != null ? Convert.ToInt64(b[k]) : 0;
                                 if (act == "start") AcBeacons.Start(Str(b, "hex"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"));
                                 else if (act == "stop") AcBeacons.Stop(Str(b, "hex"));
-                                else if (act == "auto") AcBeacons.SetAuto(Bool(b, "on"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"));
+                                else if (act == "auto") AcBeacons.SetAuto(Bool(b, "on"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"), !b.ContainsKey("planes") || Bool(b, "planes"), Bool(b, "ships"), Bool(b, "wsf"));
                             }
                             SendJson(s, new Dictionary<string, object> { { "list", AcBeacons.List() }, { "auto", AcBeacons.Auto() }, { "max", AcBeacons.MaxAtOnce }, { "killsPending", KillQueue.Pending() } }); return;
                         }
