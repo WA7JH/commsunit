@@ -272,6 +272,14 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .aprs.obj .lab{font-style:italic}
 .aprs.dead{opacity:.35}
 .aprs.ac .lab{background:rgba(20,30,38,.75);color:#F5D48A;font-weight:500}
+.aprs .lab .band{display:inline-block;margin-left:5px;padding:0 4px;border-radius:3px;background:#62C6D3;color:#0E1B22;font:700 .78em/1.35 var(--display);letter-spacing:.02em;vertical-align:1px}
+.aprs .lab .band.rb{background:#B9C3C9}
+#mapBox.nolabels .aprs.hasband .lab{display:block;background:none;padding:0}
+#mapBox.nolabels .aprs.hasband:not(.keeplab) .lab .nm{display:none}
+#mapBox.nolabels .aprs.hasband .lab .band{margin-left:0}
+.feedrow{display:grid;grid-template-columns:minmax(190px,1.2fr) 2fr auto auto;gap:8px;align-items:center;margin:6px 0}
+.feedrow .state{grid-column:1/-1;margin:-2px 0 4px;font-size:12.5px}
+@media (max-width:760px){.feedrow{grid-template-columns:1fr}}
 .acico{display:block;width:24px;height:24px}
 .aprs.followed .sym{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
 #mapBox.placing{cursor:crosshair}
@@ -928,6 +936,10 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
       <div class="field"><button class="btn" id="acSave">Connect</button></div>
     </div>
     <div class="state" id="acState" style="margin-top:8px"></div>
+    <h3 style="margin:16px 0 4px;font-size:14px">More aircraft sources</h3>
+    <p class="hint" style="margin:0 0 6px">Use these at the same time as the source above, for example a 978 MHz UAT receiver (dump978-fa or skyaware978) next to your 1090 MHz feeder. A plane heard by more than one source shows once. <b>Decoded aircraft list</b> is the aircraft.json file that dump1090-fa, dump978-fa, readsb and tar1090 publish, such as <span class="mono">http://192.168.1.20/skyaware978/data/aircraft.json</span>; the Studio reads it about once a second.</p>
+    <div id="acFeeds"></div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="acFeedAdd">Add a source</button><button class="btn sm primary" id="acFeedSave">Save sources</button></div>
     <h3 style="margin:16px 0 4px;font-size:14px">Tail numbers and owners</h3>
     <p class="hint" style="margin:0 0 8px">US tail numbers are worked out from each aircraft's address. Owner and model come from the FAA's public aircraft registry, a free download of about 60 MB that refreshes monthly. Law enforcement aircraft flash red and blue, firefighting red and amber, and medical blue and white, going by the owner's name and the callsign.</p>
     <div class="row" style="gap:10px"><button class="btn sm" id="acRegGet">Download FAA registry</button><span class="small muted" id="acRegState"></span></div>
@@ -1295,6 +1307,7 @@ function connectEvents(){
     if (ev.type === 'object'){ OBJ.load(); return; }
     if (ev.type === 'isTx'){ isTxPacket(ev); return; }
     if (ev.type === 'adsb'){ ADSB.onEvent(ev); return; }
+    if (ev.type === 'adsbFeeds'){ if (ADSB.cfg) ADSB.cfg.feeds = ev.feeds; ADSB.feedStatus(ev.feeds); return; }
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
     if (ev.type === 'sdrChanged'){ SDRUI.load(); return; }
@@ -3052,7 +3065,7 @@ const MAP = {
         + `<g class="lt bc" ${an}><circle class="halo" cx="12" cy="11.6" r="3.6" fill="#ff2a2a" opacity=".35"/><circle cx="12" cy="11.6" r="1.6" fill="#ff2a2a"/></g>`;
       const svg = `<svg class="acico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${e.course||0}deg)"><path d="M12 2c.8 0 1.3.7 1.3 1.6V9l7.7 4.4v2l-7.7-2.3v4.8l2.3 1.7V21L12 20.1 8.4 21v-1.4l2.3-1.7v-4.8L3 15.4v-2L10.7 9V3.6C10.7 2.7 11.2 2 12 2z" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1"/>${special ? '' : lights}</svg>`;
       const ring = special ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
-      return L.divIcon({className:'aprs ac'+(special?' keeplab':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab(esc(e.label)+(e.alt!=null?' '+fmtAlt(e.alt):''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+      return L.divIcon({className:'aprs ac'+(special?' keeplab':'')+((e.bands||[]).includes('uat')||e.rb?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+(e.alt!=null?' '+fmtAlt(e.alt):'')+'</span>'+((e.bands||[]).includes('uat') ? '<span class="band" title="Heard on 978 MHz UAT">UAT</span>' : e.rb ? '<span class="band rb" title="Only heard through a ground station rebroadcast (TIS-B or ADS-R)">TIS-B</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
     const cls = 'aprs' + (e.obj?' obj':'') + (e.dead?' dead':'') + (!e.rf?' is':'') + (this.follow===e.key?' followed':'') + (e.stale?' stale':'');
     const z = this.sz();
@@ -3104,6 +3117,7 @@ const MAP = {
       const spd = e.speed!=null ? (UNITS==='km' ? Math.round(e.speed*1.852)+' km/h' : Math.round(e.speed*1.151)+' mph') + ` <span class="pp-u">${e.speed} kn</span>` : '';
       const rows = row('Altitude', e.alt!=null ? fmtAlt(e.alt) + (e.alt>=18000 ? ` <span class="pp-u">${e.alt.toLocaleString()} ft</span>` : '') : '')
         + row('Speed', spd) + row('Heading', e.course!=null ? e.course+'° '+compass(e.course) : '') + row('Distance', dist)
+        + row('Heard on', (e.bands||[]).length ? e.bands.map(b => b==='uat' ? '978 MHz UAT' : '1090 MHz').join(' and ') : e.rb ? 'Ground rebroadcast (TIS-B / ADS-R)' : '')
         + row('Airline', al && role ? esc(al) : '')
         + row('Tail', e.n && e.n!==e.label ? esc(e.n) : '') + row('Aircraft', e.model ? esc(titleCase(e.model)) : '')
         + row('Owner', e.owner && sub !== esc(titleCase(e.owner)) ? esc(titleCase(e.owner)) : '') + row('ICAO', esc(e.hex));
@@ -3278,6 +3292,56 @@ const ADSB = {
     $('#acPortSel').value = +this.cfg.port === stdPort() ? 'std' : 'custom'; acPortUi(); acRegLoad();
     $$('[name=acSrc]').forEach(r => r.checked = r.value === (this.cfg.source || 'remote')); srcVis();
     $('#mapAc').checked = this.cfg.on; this.status(this.cfg);
+    this.feeds = (this.cfg.feeds || []).map(f => Object.assign({}, f)); this.renderFeeds(); this.feedStatus(this.cfg.feeds || []);
+  },
+  feeds:[],
+  feedAddr(f){ return f.type==='json' ? (f.url||'') : f.host ? f.host + (f.port ? ':'+f.port : '') : ''; },
+  renderFeeds(){
+    const types = [['json','Decoded aircraft list (aircraft.json over HTTP)'],['sbs','Decoded positions (BaseStation)'],['raw','Raw messages']];
+    $('#acFeeds').innerHTML = this.feeds.length ? this.feeds.map((f, i) => `<div class="feedrow" data-i="${i}">
+      <select aria-label="Source type" data-k="type">${types.map(([v,t]) => `<option value="${v}"${f.type===v?' selected':''}>${t}</option>`).join('')}</select>
+      <input class="mono" data-k="addr" aria-label="Address" value="${esc(this.feedAddr(f))}" placeholder="${f.type==='json' ? 'http://192.168.1.20/skyaware978/data/aircraft.json' : f.type==='raw' ? '192.168.1.20:30002' : '192.168.1.20:30003'}">
+      <label class="check small" title="Tick for a 978 MHz UAT receiver, so its aircraft get a UAT tag"><input type="checkbox" data-k="uat"${f.uat?' checked':''}> 978 MHz UAT</label>
+      <button class="btn sm ghost" data-feeddel="${i}">Remove</button>
+      <div class="state" data-feedst="${esc(f.id||'')}"></div></div>`).join('') : '<p class="small muted" style="margin:0">None yet.</p>';
+    $$('#acFeeds .feedrow').forEach(row => {
+      const f = this.feeds[+row.dataset.i];
+      row.querySelector('[data-k=type]').onchange = e => { this.readFeeds(); f.type = e.target.value; this.renderFeeds(); };
+      row.querySelector('[data-k=addr]').oninput = e => { if (f.type==='json' && /978/.test(e.target.value) && !f.uatTouched) { f.uat = true; row.querySelector('[data-k=uat]').checked = true; } };
+      row.querySelector('[data-k=uat]').onchange = e => { f.uat = e.target.checked; f.uatTouched = true; };
+      row.querySelector('[data-feeddel]').onclick = () => { this.readFeeds(); this.feeds.splice(+row.dataset.i, 1); this.renderFeeds(); };
+    });
+  },
+  readFeeds(){
+    $$('#acFeeds .feedrow').forEach(row => {
+      const f = this.feeds[+row.dataset.i], a = row.querySelector('[data-k=addr]').value.trim();
+      f.type = row.querySelector('[data-k=type]').value; f.uat = row.querySelector('[data-k=uat]').checked;
+      if (f.type === 'json') { f.url = a; f.host = ''; f.port = 0; }
+      else { const m = a.replace(/^[a-z]+:\/\//i,'').match(/^(.+?)(?::(\d+))?$/); f.url = ''; f.host = m ? m[1] : ''; f.port = m && m[2] ? +m[2] : 0; }
+    });
+    return this.feeds;
+  },
+  feedStatus(list){
+    (list||[]).forEach(f => {
+      const el = document.querySelector(`[data-feedst="${CSS.escape(f.id)}"]`); if (!el) return;
+      el.className = 'state' + (f.state==='connected' ? ' ok' : f.state==='error' ? ' bad' : '');
+      el.textContent = f.state==='connected' ? `Receiving: ${f.count} aircraft with positions${f.uat ? ' on 978 MHz' : ''}.`
+        : f.state==='connecting' ? 'Connecting…' : f.state==='error' ? 'Can\'t read it: '+f.detail+'. Trying again.' : 'Off. Tick Aircraft on the Map page to start.';
+    });
+  },
+  async saveFeeds(){
+    const feeds = this.readFeeds().filter(f => (f.type==='json' ? f.url : f.host));
+    const bad = feeds.find(f => f.type==='json' && !/^https?:\/\//i.test(f.url) && /^[a-z]+:/i.test(f.url));
+    if (bad) { toast('An aircraft list address starts with http:// or https://.', true); return; }
+    const src = ($$('[name=acSrc]').find(r => r.checked) || {}).value || 'remote';
+    const on = feeds.length > 0 || (src !== 'off' && $('#mapAc').checked);
+    const port = $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort();
+    try {
+      this.cfg = await api('/api/adsb', {on, source:src, host:$('#acHost').value.trim() || '127.0.0.1', port, mode:$('#acMode').value, feeds:feeds.map(f => ({id:f.id||'', type:f.type, url:f.url, host:f.host, port:f.port, uat:!!f.uat, on:true}))});
+      this.feeds = (this.cfg.feeds||[]).map(f => Object.assign({}, f)); this.renderFeeds(); this.feedStatus(this.cfg.feeds); this.status(this.cfg);
+      $('#mapAc').checked = this.cfg.on; MAP.applyView(); MAP.redrawAll();
+      toast(feeds.length ? 'Saved. Reading ' + feeds.length + ' extra source' + (feeds.length>1?'s':'') + '.' : 'Saved.');
+    } catch(e){ toast(e.message, true); }
   },
   async save(on){
     const port = $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort();
@@ -3299,7 +3363,7 @@ const ADSB = {
       const key = 'ac:'+a.hex;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ac:true, hex:a.hex, track:[]};
-      Object.assign(e, {label:a.call || a.n || a.hex, lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:ev.ts || Date.now(), n:a.n, owner:a.owner, model:a.model, role:a.role||''});
+      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:ev.ts || Date.now(), n:a.n, owner:a.owner, model:a.model, role:a.role||'', bands:a.bands||[], rb:!!a.rb});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.05) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);
@@ -3307,7 +3371,9 @@ const ADSB = {
     });
   }
 };
-$('#mapAc').onchange = () => { if ($('#mapAc').checked && ADSB.cfg && ADSB.cfg.source === 'off') { toast('Choose where aircraft come from on the Configuration page first.'); $('#mapAc').checked = false; return; } ADSB.save($('#mapAc').checked); MAP.applyView(); MAP.redrawAll(); };
+$('#acFeedAdd').onclick = () => { ADSB.readFeeds(); ADSB.feeds.push({type:'json', url:'', uat:false}); ADSB.renderFeeds(); const r = $$('#acFeeds .feedrow').at(-1); r && r.querySelector('[data-k=addr]').focus(); };
+$('#acFeedSave').onclick = () => ADSB.saveFeeds();
+$('#mapAc').onchange = () => { if ($('#mapAc').checked && ADSB.cfg && ADSB.cfg.source === 'off' && !(ADSB.cfg.feeds||[]).length) { toast('Choose where aircraft come from on the Configuration page first.'); $('#mapAc').checked = false; return; } ADSB.save($('#mapAc').checked); MAP.applyView(); MAP.redrawAll(); };
 $('#acSave').onclick = () => { $('#mapAc').checked = true; $$('[name=acSrc]').forEach(r => r.checked = r.value==='remote'); srcVis(); ADSB.save(true); };
 $('#acMode').onchange = () => acPortUi();
 

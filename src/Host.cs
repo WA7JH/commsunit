@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.18.0.0")]
+[assembly: AssemblyVersion("1.19.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.18.0.0")]
+[assembly: AssemblyFileVersion("1.19.0.0")]
 
 namespace DireWolfStudio
 {
@@ -2519,6 +2519,10 @@ namespace DireWolfStudio
         public DateTime Seen, PosTime;
         public bool Dirty;
         public string Role = "", RoleCall; public bool RoleReg;
+        public DateTime[] BandTime = new DateTime[2];   // [0] 1090 MHz, [1] 978 MHz UAT
+        public string FieldSrc = ""; public DateTime FieldTime; // which source last set callsign/altitude/speed, so two sources don't fight
+        public DateTime DirectTime;                     // last heard from the aircraft itself (not a TIS-B / ADS-R rebroadcast)
+        public bool Rebroadcast;                        // only known from ground rebroadcasts
         // raw CPR halves: [0] even, [1] odd
         public int[] CprLat = new int[2], CprLon = new int[2];
         public DateTime[] CprTime = new DateTime[2];
@@ -2546,7 +2550,7 @@ namespace DireWolfStudio
             if (!string.IsNullOrEmpty(host)) Settings.Set("adsbHost", host.Trim());
             if (port > 0) Settings.Set("adsbPort", port.ToString());
             if (mode == "raw" || mode == "sbs") Settings.Set("adsbMode", mode);
-            if (Source == "off") on = false;
+            if (Source == "off" && !Feeds.Any()) on = false;
             Settings.Set("adsb", on ? "true" : "false");
             if (on) Restart(); else Stop();
         }
@@ -2557,11 +2561,13 @@ namespace DireWolfStudio
         {
             lock (gate) { want = false; gen++; try { if (client != null) client.Close(); } catch { } planes.Clear(); }
             SetState("off", "");
+            Feeds.StopAll();
         }
         static void Restart()
         {
-            int g; lock (gate) { want = true; g = ++gen; try { if (client != null) client.Close(); } catch { } planes.Clear(); }
-            new Thread(() => Loop(g)) { IsBackground = true, Name = "adsb" }.Start();
+            int g; lock (gate) { want = Source != "off"; g = ++gen; try { if (client != null) client.Close(); } catch { } planes.Clear(); }
+            if (Source != "off") new Thread(() => Loop(g)) { IsBackground = true, Name = "adsb" }.Start(); else SetState("off", "");
+            Feeds.StartAll();
         }
         static void SetState(string st, string d)
         {
@@ -2611,6 +2617,15 @@ namespace DireWolfStudio
             }
         }
 
+        static void Heard(Aircraft a, int band, bool direct) { Heard(a, band, direct, "tcp" + band); }
+        static void Heard(Aircraft a, int band, bool direct, string src)
+        {
+            var now = DateTime.UtcNow;
+            if (src.StartsWith("tcp")) { a.FieldSrc = src; a.FieldTime = now; }
+            if ((now - a.BandTime[band]).TotalSeconds > 60) a.Dirty = true;   // a band newly heard changes the tag
+            a.BandTime[band] = now;
+            if (direct) { if (a.Rebroadcast) a.Dirty = true; a.DirectTime = now; a.Rebroadcast = false; }
+        }
         static Aircraft Get(string hex)
         {
             Aircraft a;
@@ -2619,7 +2634,8 @@ namespace DireWolfStudio
             return a;
         }
 
-        public static void Sbs(string line)
+        public static void Sbs(string line) { Sbs(line, 0); }
+        public static void Sbs(string line, int band)
         {
             var f = line.Split(new[] { ',' });
             if (f.Length < 16 || f[0] != "MSG" || f[4].Length != 6) return;
@@ -2627,6 +2643,7 @@ namespace DireWolfStudio
             lock (gate)
             {
                 var a = Get(f[4].ToUpperInvariant());
+                Heard(a, band, true);
                 if (f[10].Trim().Length > 0) { a.Call = f[10].Trim(); a.Dirty = true; }
                 int alt; if (int.TryParse(f[11], out alt)) { a.Alt = alt; a.Dirty = true; }
                 double v;
@@ -2654,7 +2671,8 @@ namespace DireWolfStudio
             return (reg & 0xFFFFFF) == 0;
         }
 
-        public static void Raw(string line)
+        public static void Raw(string line) { Raw(line, 0); }
+        public static void Raw(string line, int band)
         {
             string t = line.Trim();
             if (t.StartsWith("@") && t.Length > 13) t = t.Substring(13);       // "@" + 12-digit timestamp (mlat format)
@@ -2674,6 +2692,7 @@ namespace DireWolfStudio
             lock (gate)
             {
                 var ac = Get(hex);
+                Heard(ac, band, true);
                 if (tc >= 1 && tc <= 4)
                 {
                     var sb = new StringBuilder();
@@ -2758,6 +2777,229 @@ namespace DireWolfStudio
             return 2 * 6371 * Math.Asin(Math.Sqrt(x * x + Math.Cos(a * r) * Math.Cos(c * r) * y * y));
         }
 
+        // One aircraft.json (dump1090-fa, dump978-fa / skyaware978, readsb, tar1090). band 1 = 978 MHz UAT.
+        // Returns how many aircraft with a recent position it held.
+        public static int Json(string text, int band) { return Json(text, band, "json" + band); }
+        public static int Json(string text, int band, string src)
+        {
+            var root = Program.Json.DeserializeObject(text) as Dictionary<string, object>;
+            if (root == null) throw new Exception("not an aircraft.json file");
+            object lo; var list = root.TryGetValue("aircraft", out lo) ? lo as object[] : null;
+            if (list == null) throw new Exception("no aircraft list in the reply");
+            var now = DateTime.UtcNow; int count = 0;
+            Func<Dictionary<string, object>, string, double> num = (d, k) => { object v; if (d.TryGetValue(k, out v) && v != null && !(v is string)) { try { return Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); } catch { } } return double.NaN; };
+            lock (gate)
+            {
+                foreach (var o in list)
+                {
+                    var d = o as Dictionary<string, object>; if (d == null) continue;
+                    object hv; if (!d.TryGetValue("hex", out hv) || hv == null) continue;
+                    string hex = hv.ToString().Trim().ToUpperInvariant();
+                    if (hex.Length < 6 || hex.Length > 7) continue;
+                    double seen = num(d, "seen"); if (double.IsNaN(seen)) seen = 0;
+                    if (seen > 60) continue;
+                    object tv; string type = d.TryGetValue("type", out tv) && tv != null ? tv.ToString() : "";
+                    if (type == "uat") band = 1;
+                    bool rebroadcast = type.StartsWith("tisb") || type.StartsWith("adsr");
+                    Aircraft a; bool known = planes.TryGetValue(hex, out a);
+                    // A rebroadcast copy of an aircraft we are hearing directly would only add a second, older track.
+                    if (rebroadcast && known && (now - a.DirectTime).TotalSeconds < 30) continue;
+                    if (!known) { a = planes[hex] = new Aircraft { Hex = hex }; }
+                    var heardAt = now.AddSeconds(-seen);
+                    if (heardAt > a.Seen) a.Seen = heardAt;
+                    if (rebroadcast) { if (!a.Rebroadcast && (now - a.DirectTime).TotalSeconds >= 30) { a.Rebroadcast = true; a.Dirty = true; } }   // the ground station's band says nothing about the aircraft's own
+                    else Heard(a, band, true, src);
+                    // Callsign, altitude, speed and track come from one source at a time: keep the one already in use unless it has gone quiet.
+                    if (a.FieldSrc != src && (now - a.FieldTime).TotalSeconds < 5) { PosOnly(a, d, num, now, seen, ref count); continue; }
+                    a.FieldSrc = src; a.FieldTime = heardAt;
+                    object fv; if (d.TryGetValue("flight", out fv) && fv != null) { var c = fv.ToString().Trim(); if (c.Length > 0 && c != a.Call) { a.Call = c; a.Dirty = true; } }
+                    object ab; double alt = num(d, "alt_baro");
+                    if (double.IsNaN(alt) && d.TryGetValue("alt_baro", out ab) && "ground".Equals(ab)) alt = 0;
+                    if (double.IsNaN(alt)) alt = num(d, "alt_geom");
+                    if (double.IsNaN(alt)) alt = num(d, "altitude");
+                    if (!double.IsNaN(alt) && (int)alt != a.Alt) { a.Alt = (int)alt; a.Dirty = true; }
+                    double gs = num(d, "gs"); if (double.IsNaN(gs)) gs = num(d, "speed");
+                    if (!double.IsNaN(gs) && (int)Math.Round(gs) != a.Speed) { a.Speed = (int)Math.Round(gs); a.Dirty = true; }
+                    double trk = num(d, "track"); if (double.IsNaN(trk)) trk = num(d, "true_heading");
+                    if (!double.IsNaN(trk) && (int)Math.Round(trk) % 360 != a.Track) { a.Track = (int)Math.Round(trk) % 360; a.Dirty = true; }
+                    PosOnly(a, d, num, now, seen, ref count);
+                }
+            }
+            return count;
+        }
+        // The freshest position wins, whichever source it came from.
+        static void PosOnly(Aircraft a, Dictionary<string, object> d, Func<Dictionary<string, object>, string, double> num, DateTime now, double seen, ref int count)
+        {
+            double la = num(d, "lat"), ln = num(d, "lon");
+            if (double.IsNaN(la) || double.IsNaN(ln) || (la == 0 && ln == 0)) return;
+            double sp = num(d, "seen_pos"); if (double.IsNaN(sp)) sp = seen;
+            if (sp > 60) return;
+            var posAt = now.AddSeconds(-sp);
+            if (posAt > a.PosTime) { if (la != a.Lat || ln != a.Lon) a.Dirty = true; a.Lat = la; a.Lon = ln; a.PosTime = posAt; }
+            count++;
+        }
+
+        // Additional aircraft sources, all merged into the same list by ICAO address.
+        public class Feed
+        {
+            public string Id = "", Type = "json", Url = "", Host = "", State = "off", Detail = "";
+            public int Port, Count; public bool Uat, Enabled = true; public DateTime LastOk;
+            public int Gen;
+            public Dictionary<string, object> ToJson(bool withState)
+            {
+                var d = new Dictionary<string, object> { { "id", Id }, { "type", Type }, { "url", Url }, { "host", Host }, { "port", Port }, { "uat", Uat }, { "on", Enabled } };
+                if (withState) { d["state"] = State; d["detail"] = Detail; d["count"] = Count; d["ago"] = LastOk == DateTime.MinValue ? (object)null : (int)(DateTime.UtcNow - LastOk).TotalSeconds; }
+                return d;
+            }
+        }
+        public static class Feeds
+        {
+            static readonly object fg = new object();
+            static List<Feed> list;
+            static int runGen;
+            static List<Feed> Load()
+            {
+                if (list != null) return list;
+                list = new List<Feed>();
+                try
+                {
+                    var arr = Program.Json.DeserializeObject(Settings.Get("adsbFeeds") ?? "[]") as object[];
+                    if (arr != null) foreach (var o in arr) { var f = Parse(o as Dictionary<string, object>); if (f != null) list.Add(f); }
+                }
+                catch { }
+                return list;
+            }
+            static Feed Parse(Dictionary<string, object> d)
+            {
+                if (d == null) return null;
+                Func<string, string> str = k => { object v; return d.TryGetValue(k, out v) && v != null ? v.ToString().Trim() : ""; };
+                var f = new Feed { Id = str("id"), Type = str("type") == "sbs" || str("type") == "raw" ? str("type") : "json", Url = str("url"), Host = str("host"), Uat = str("uat") == "True" || str("uat") == "true", Enabled = str("on") != "False" && str("on") != "false" };
+                int p; int.TryParse(str("port"), out p); f.Port = p;
+                if (f.Id == "") f.Id = Guid.NewGuid().ToString("N").Substring(0, 8);
+                if (f.Type == "json")
+                {
+                    if (f.Url == "") return null;
+                    if (!f.Url.Contains("://")) f.Url = "http://" + f.Url;
+                    var u = f.Url.ToLowerInvariant();
+                    if (!u.StartsWith("http://") && !u.StartsWith("https://") && !(u.StartsWith("file:") && Devices.Fake)) throw new Exception("An aircraft list address must start with http:// or https://.");
+                }
+                else
+                {
+                    var h = f.Host;
+                    int c = h.LastIndexOf(':'); if (c > 0 && f.Port == 0 && int.TryParse(h.Substring(c + 1), out p)) { f.Host = h.Substring(0, c); f.Port = p; }
+                    if (f.Host == "") return null;
+                    if (f.Port <= 0 || f.Port > 65535) f.Port = f.Type == "raw" ? 30002 : 30003;
+                }
+                return f;
+            }
+            public static bool Any() { lock (fg) return Load().Any(f => f.Enabled); }
+            public static List<object> Snapshot(bool withState) { lock (fg) return Load().Select(f => (object)f.ToJson(withState)).ToList(); }
+            public static void Set(object[] arr)
+            {
+                var fresh = new List<Feed>();
+                foreach (var o in arr ?? new object[0]) { var f = Parse(o as Dictionary<string, object>); if (f != null) fresh.Add(f); }
+                if (fresh.Count > 8) throw new Exception("At most 8 extra aircraft sources.");
+                StopAll();
+                lock (fg) list = fresh;
+                Settings.Set("adsbFeeds", Program.Json.Serialize(fresh.Select(f => f.ToJson(false)).ToList()));
+                Log.Write("ADS-B: " + fresh.Count + " extra source(s): " + string.Join(", ", fresh.Select(f => f.Type == "json" ? f.Url + (f.Uat ? " (UAT)" : "") : f.Host + ":" + f.Port + " (" + f.Type + ")")));
+            }
+            public static void StopAll() { lock (fg) { runGen++; foreach (var f in Load()) { f.State = "off"; f.Detail = ""; f.Count = 0; } } Changed(); }
+            public static void StartAll()
+            {
+                List<Feed> run; int g;
+                lock (fg) { g = ++runGen; run = Load().Where(f => f.Enabled).ToList(); foreach (var f in run) f.Gen = g; }
+                foreach (var f in run) { var ff = f; new Thread(() => { if (ff.Type == "json") PollLoop(ff, g); else TcpLoop(ff, g); }) { IsBackground = true, Name = "adsb-feed" }.Start(); }
+                Changed();
+            }
+            static bool Alive(int g) { return runGen == g; }
+            static void St(Feed f, string st, string d) { bool ch = f.State != st || f.Detail != d; f.State = st; f.Detail = d; if (ch) Changed(); }
+            public static void Changed() { Events.Publish(new Dictionary<string, object> { { "type", "adsbFeeds" }, { "feeds", Snapshot(true) }, { "ts", Jobs.Now() } }, true); }
+
+            static void PollLoop(Feed f, int g)
+            {
+                int band = f.Uat ? 1 : 0, fails = 0;
+                St(f, "connecting", f.Url);
+                while (Alive(g))
+                {
+                    var t0 = DateTime.UtcNow;
+                    try
+                    {
+                        string text;
+                        if (f.Url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) text = File.ReadAllText(new Uri(f.Url).LocalPath);
+                        else
+                        {
+                            var rq = (HttpWebRequest)WebRequest.Create(f.Url);
+                            rq.Timeout = 5000; rq.ReadWriteTimeout = 5000; rq.UserAgent = "DireWolfStudio";
+                            rq.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+                            if (IsLocal(rq.RequestUri.Host)) rq.Proxy = null;   // a feeder on your own network: no proxy
+                            using (var rs = (HttpWebResponse)rq.GetResponse()) using (var rd = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) text = rd.ReadToEnd();
+                        }
+                        if (!Alive(g)) break;
+                        int n = Adsb.Json(text, band, "json:" + f.Id);
+                        f.Count = n; f.LastOk = DateTime.UtcNow; fails = 0;
+                        if (f.State != "connected") Log.Write("ADS-B: reading " + f.Url);
+                        St(f, "connected", f.Url);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!Alive(g)) break;
+                        fails++;
+                        var we = ex as WebException; var hr = we != null ? we.Response as HttpWebResponse : null;
+                        string msg = hr != null ? "the receiver answered " + (int)hr.StatusCode + " " + hr.StatusDescription + " (check the address)" : we != null && we.Status == WebExceptionStatus.Timeout ? "no answer from " + f.Url : ex.Message;
+                        if (fails == 1 || fails % 30 == 0) Log.Write("ADS-B: " + f.Url + ": " + msg);
+                        St(f, "error", msg);
+                    }
+                    int wait = fails == 0 ? 1000 : Math.Min(1000 * fails, 15000);
+                    int spent = (int)(DateTime.UtcNow - t0).TotalMilliseconds;
+                    for (int i = 0; i < Math.Max(wait - spent, 100) / 100 && Alive(g); i++) Thread.Sleep(100);
+                }
+            }
+            static bool IsLocal(string host)
+            {
+                IPAddress ip;
+                if (host == "localhost" || host.EndsWith(".local") || host.EndsWith(".lan") || !host.Contains(".")) return true;
+                if (!IPAddress.TryParse(host, out ip)) return false;
+                var b = ip.GetAddressBytes();
+                return IPAddress.IsLoopback(ip) || b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] < 32) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+            }
+            static void TcpLoop(Feed f, int g)
+            {
+                int wait = 3, band = f.Uat ? 1 : 0;
+                while (Alive(g))
+                {
+                    TcpClient c = null;
+                    try
+                    {
+                        St(f, "connecting", f.Host + ":" + f.Port);
+                        c = new TcpClient();
+                        var ar = c.BeginConnect(f.Host, f.Port, null, null);
+                        if (!ar.AsyncWaitHandle.WaitOne(8000)) throw new Exception("no answer from " + f.Host + ":" + f.Port);
+                        c.EndConnect(ar); c.ReceiveTimeout = 120000;
+                        var rd = new StreamReader(c.GetStream(), Encoding.ASCII);
+                        St(f, "connected", f.Host + ":" + f.Port); Log.Write("ADS-B: connected to " + f.Host + ":" + f.Port + " (" + f.Type + ")");
+                        wait = 3; string line; var tick = DateTime.UtcNow; var seen = new HashSet<string>();
+                        while (Alive(g) && (line = rd.ReadLine()) != null)
+                        {
+                            Messages++;
+                            try { if (f.Type == "raw") Raw(line, band); else Sbs(line, band); } catch { }
+                            f.LastOk = DateTime.UtcNow;
+                            if (f.Type == "sbs") { var p = line.Split(','); if (p.Length > 4) seen.Add(p[4]); }
+                            if ((DateTime.UtcNow - tick).TotalSeconds >= 5) { f.Count = seen.Count; seen.Clear(); tick = DateTime.UtcNow; }
+                        }
+                        if (Alive(g)) throw new Exception("the feeder closed the connection");
+                    }
+                    catch (Exception ex)
+                    {
+                        if (Alive(g)) { string msg = ex is SocketException ? "nothing is listening on " + f.Host + ":" + f.Port : ex.Message; St(f, "error", msg); Log.Write("ADS-B: " + msg); }
+                    }
+                    finally { try { if (c != null) c.Close(); } catch { } }
+                    for (int i = 0; i < wait * 10 && Alive(g); i++) Thread.Sleep(100);
+                    wait = Math.Min(wait * 2, 60);
+                }
+            }
+        }
+
         // Every 2 seconds, send the aircraft that changed and forget ones not heard for a minute.
         static void Publish()
         {
@@ -2769,22 +3011,33 @@ namespace DireWolfStudio
                     if ((DateTime.UtcNow - a.Seen).TotalSeconds > 60) { planes.Remove(a.Hex); gone.Add(a.Hex); continue; }
                     if (!a.Dirty || double.IsNaN(a.Lat)) continue;
                     a.Dirty = false;
-                    var reg = AcRegistry.Find(a.Hex);
-                    string n = reg != null ? reg[0] : AcRegistry.NNumber(a.Hex);
+                    bool icao = a.Hex.Length == 6;   // "~ABC123" = a non-ICAO (TIS-B) address: no registry entry
+                    var reg = icao ? AcRegistry.Find(a.Hex) : null;
+                    string n = reg != null ? reg[0] : icao ? AcRegistry.NNumber(a.Hex) : null;
                     if (a.RoleCall != a.Call || a.RoleReg != (reg != null)) { a.Role = AcRegistry.Role(a.Hex, n, reg != null ? reg[1] : null, a.Call, reg != null ? reg[3] : null); a.RoleCall = a.Call; a.RoleReg = reg != null; }
                     list.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
                         { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role },
-                        { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track } });
+                        { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track },
+                        { "bands", Bands(a) }, { "rb", a.Rebroadcast } });
                 }
             }
             if (list.Count > 0 || gone.Count > 0)
                 Events.Publish(new Dictionary<string, object> { { "type", "adsb" }, { "planes", list }, { "gone", gone }, { "ts", Jobs.Now() } }, true);
+            if (Feeds.Any() && On) Feeds.Changed();   // refresh the per-source counts on the Configuration page
+        }
+        static List<object> Bands(Aircraft a)
+        {
+            var r = new List<object>(); var now = DateTime.UtcNow;
+            if ((now - a.BandTime[0]).TotalSeconds < 60) r.Add("1090");
+            if ((now - a.BandTime[1]).TotalSeconds < 60) r.Add("uat");
+            return r;
         }
 
         // For testing the decoder: one frame per line in a file.
         public static List<Dictionary<string, object>> DecodeFile(string path, string mode)
         {
-            foreach (var l in File.ReadAllLines(path)) { if (mode == "raw") Raw(l); else Sbs(l); Thread.Sleep(5); }
+            if (mode == "json") Json(File.ReadAllText(path), 1);
+            else foreach (var l in File.ReadAllLines(path)) { if (mode == "raw") Raw(l); else Sbs(l); Thread.Sleep(5); }
             lock (gate) return planes.Values.Select(a => new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt }, { "spd", a.Speed }, { "trk", a.Track } }).ToList();
         }
     }
@@ -3544,9 +3797,10 @@ namespace DireWolfStudio
                                 var b = Body(r);
                                 if (b.ContainsKey("testFile") && Devices.Fake) { SendJson(s, Adsb.DecodeFile(Str(b, "testFile"), Str(b, "mode") ?? "raw")); return; }
                                 if (b.ContainsKey("source")) Settings.Set("adsbSource", Str(b, "source"));
+                                if (b.ContainsKey("feeds")) { var fl = b["feeds"] as System.Collections.IEnumerable; Adsb.Feeds.Set(fl == null ? new object[0] : fl.Cast<object>().ToArray()); }
                                 Adsb.Configure(Bool(b, "on"), Str(b, "host"), b.ContainsKey("port") ? Int(b, "port") : 0, Str(b, "mode"));
                             }
-                            SendJson(s, new Dictionary<string, object> { { "on", Adsb.On }, { "source", Adsb.Source }, { "host", Settings.Get("adsbHost") ?? "127.0.0.1" }, { "port", Settings.Get("adsbPort") ?? "30003" }, { "mode", Settings.Get("adsbMode") == "raw" ? "raw" : "sbs" }, { "state", Adsb.State }, { "detail", Adsb.Detail } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "on", Adsb.On }, { "source", Adsb.Source }, { "host", Settings.Get("adsbHost") ?? "127.0.0.1" }, { "port", Settings.Get("adsbPort") ?? "30003" }, { "mode", Settings.Get("adsbMode") == "raw" ? "raw" : "sbs" }, { "state", Adsb.State }, { "detail", Adsb.Detail }, { "feeds", Adsb.Feeds.Snapshot(true) } }); return;
                         }
                     case "/api/istx":
                         {

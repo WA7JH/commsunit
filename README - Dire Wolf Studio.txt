@@ -1,4 +1,4 @@
-DIRE WOLF STUDIO 1.18
+DIRE WOLF STUDIO 1.19
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
@@ -312,3 +312,23 @@ SHIP LIGHTS
   anchor light; ships 50 m or longer (when AIS reports their size) show two,
   fore and aft. Moored ships show none.
 - A ship's length now appears in its map window when AIS reports it.
+
+MORE THAN ONE AIRCRAFT SOURCE (978 MHz UAT)
+- Configuration page, Aircraft, More aircraft sources: add up to 8 sources
+  used at the same time as the main one. Types:
+  - Decoded aircraft list (aircraft.json over HTTP): the standard file that
+    dump1090-fa, dump978-fa/skyaware978, readsb and tar1090 publish, for
+    example http://192.168.1.20/skyaware978/data/aircraft.json. Read about
+    once a second.
+  - Decoded positions (BaseStation, port 30003) or Raw messages (30002).
+- Tick 978 MHz UAT for a UAT receiver (ticked for you when the address
+  contains 978). Its aircraft get a small UAT tag on the map, and the
+  aircraft window shows which band each plane was heard on.
+- A plane heard by more than one source shows once (matched by its ICAO
+  address). The freshest position wins; callsign and altitude come from one
+  source at a time so they don't jump between feeds.
+- Ground rebroadcasts (TIS-B and ADS-R) of a plane you already hear directly
+  are ignored. Traffic known only from a rebroadcast shows with a grey
+  TIS-B tag.
+- Each source shows its own status (receiving, how many aircraft, or what is
+  wrong). Press Save sources after changes.
