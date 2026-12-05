@@ -1,4 +1,4 @@
-DIRE WOLF STUDIO 1.21
+DIRE WOLF STUDIO 1.22
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
@@ -375,3 +375,46 @@ EMERGENCY SQUAWKS
   but doesn't sound, so you don't hear it twice.
 - Works with all aircraft sources: BaseStation (30003), raw messages (30002)
   and aircraft.json from 1090 and 978.
+
+APRS SERVICES
+- Messages, APRS services: simple forms for the common APRS message
+  services. Each form shows exactly what it sends ("Sends to ...") and the
+  answer arrives in that service's conversation.
+  - Ask a station: position now (?APRSP), who it hears directly (?APRSD),
+    its path (?APRST), resend its objects (?APRSO), what it answers
+    (?APRS?), its software (?VER). Also from the Ask button in a station's
+    map window or a conversation.
+  - Text a phone (SMSGTE, US and Canada), with a phone book.
+  - Email through Winlink APRSLink (WLNK-1): list, read, reply, delete and
+    send. Longer text goes in parts, each after the last is acknowledged.
+  - ANSRVR groups: join, send, leave, list. Groups you join here are
+    renewed every 11 hours so your membership doesn't lapse.
+  - Who is a callsign (WHO-IS), Where is a station (WHERE, with distance
+    alerts), Airport weather (WXBOT, translated into plain English),
+    Nearest voice node (AVRS), Nearby places (QRU, shown on the map).
+- These services live on the internet side of APRS: they default to
+  sending by internet when Transmit to APRS-IS is on. By radio they need an
+  IGate that passes messages both ways.
+
+ANSWERING QUERIES
+- On by default: when another station sends ?APRSP, ?APRST/?PING?, ?APRS?
+  or ?VER to your callsign, the Studio answers the way it came (radio with
+  the TNC running, internet with Transmit to APRS-IS on), at most once per
+  station and question every 5 minutes. Turn it off under Configuration,
+  Answering queries. Works with the window closed.
+
+HOSTING GROUPS
+- Run your own group from this station: Messages, APRS services, Host
+  groups (or Group settings in a group's conversation). KITSAPDEM is set up
+  as a starter: open to anyone, radio and internet.
+- Stations send to the group name: J or CI to join, U or CO to leave, L or
+  ? for the member list, anything else goes to every member. Messages go out
+  from your callsign labeled [KITSAPDEM], with acknowledgements and retries.
+  A member who simply replies to your callsign is treated as group traffic.
+- Each group: name (up to 9 letters and numbers), welcome line, open or
+  only your list of callsigns, radio/internet/both, hours before quiet
+  members are dropped (12), most members (20), paused. Up to 6 messages per
+  member per 10 minutes.
+- The group shows as a conversation with its member list; type to message
+  everyone, and remove a member with the x by their name.
+- Works while the Studio runs, even with the window closed.

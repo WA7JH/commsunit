@@ -247,6 +247,25 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .msgwrap{display:grid;grid-template-columns:280px 1fr;gap:16px;height:calc(100vh - 160px);min-height:420px}
 .convs{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);overflow:auto;display:flex;flex-direction:column}
 .conv{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 14px;cursor:pointer}
+.conv .tag{font:500 11px var(--body);color:var(--muted);margin-left:4px}
+.conv .svcname{display:block;font:500 11.5px var(--body);color:var(--muted)}
+.svcwrap{display:grid;grid-template-columns:230px 1fr;min-height:360px}
+.svcnav{border-right:1px solid var(--line);padding:8px 0;max-height:62vh;overflow:auto}
+.svccat{font:600 11.5px var(--body);color:var(--muted);padding:10px 16px 4px}
+.svcitem{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:7px 16px;cursor:pointer;font:500 13.5px var(--body);border-left:3px solid transparent}
+.svcitem:hover{background:var(--raised)}.svcitem.on{background:var(--raised);border-left-color:var(--acc,#F0B03C)}
+.svcitem:focus-visible{outline:2px solid var(--acc,#F0B03C);outline-offset:-2px}
+.svcform{max-height:62vh;overflow:auto}
+.svcsends{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--raised);font-size:12.5px;line-height:1.6;word-break:break-word}
+.svcsends:empty{display:none}
+.grpmem{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:8px;border-radius:8px;background:var(--raised);font-size:12.5px;align-self:stretch}
+.grpmem .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 8px;border-radius:12px;background:var(--chassis);border:1px solid var(--line)}
+.grpmem .chip small{color:var(--muted)}
+.grpmem .x{background:none;border:0;color:var(--muted);cursor:pointer;padding:0 4px;font-size:11px}.grpmem .x:hover{color:var(--bad,#E5484D)}
+.sysline{align-self:center;font-size:12px;color:var(--muted);padding:2px 0}
+.bub .who{font-weight:700;margin-right:2px}
+.bub .dec{display:block;margin-top:4px;color:var(--muted);font-size:12px}
+@media (max-width:720px){.svcwrap{grid-template-columns:1fr}.svcnav{border-right:0;border-bottom:1px solid var(--line);max-height:180px}}
 .conv:hover{background:var(--raised)}
 .conv.on{background:var(--raised);box-shadow:inset 3px 0 0 var(--amber)}
 .conv b{font-family:var(--display);font-size:15px;font-weight:600;display:flex;gap:8px;align-items:center}
@@ -578,7 +597,7 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
   <div id="msgOff" class="note warn" style="display:none">The TNC isn't running. Start it from Station to send and receive messages.</div>
   <div class="msgwrap">
     <div class="convs">
-      <div style="padding:10px;border-bottom:1px solid var(--line)"><div class="inline"><input id="msgNewTo" placeholder="Callsign, e.g. N7ABC-9"><button class="btn sm primary" id="msgNew">New</button></div></div>
+      <div style="padding:10px;border-bottom:1px solid var(--line)"><div class="inline"><input id="msgNewTo" placeholder="Callsign, e.g. N7ABC-9"><button class="btn sm primary" id="msgNew">New</button></div><button class="btn sm" id="svcOpen" style="width:100%;margin-top:8px">APRS services…</button></div>
       <div id="convList"></div>
     </div>
     <div class="thread">
@@ -935,6 +954,11 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
     <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" id="isTxSave">Save</button><span class="state" id="isTxState"></span></div>
     <p class="hint" style="margin-top:8px">Safeguards: at most 20 packets a minute, the same packet at most once every 20 seconds, and every packet sent is shown on the Station page and written to the log.</p>
   </div>
+  <div class="panel" id="aaPanel">
+    <h2>Answering queries</h2>
+    <label class="check"><input type="checkbox" id="aaOn" checked> Answer queries sent to my callsign automatically</label>
+    <p class="hint" style="margin:8px 0 0">When another station sends ?APRSP (your position now), ?APRST or ?PING? (the path its query took), ?APRS? (what you answer) or ?VER, the Studio answers the way the query came: by radio when the TNC is running, by internet when Transmit to APRS-IS is on. The same question from the same station is answered at most once every 5 minutes. Works while the Studio runs, even with the window closed.</p>
+  </div>
   <div class="panel" id="acPanel" >
     <h2>Aircraft (ADS-B)</h2>
     <p class="hint" style="margin-top:-4px">Shows aircraft from an ADS-B receiver on your network, such as dump1090, readsb or a FlightAware or FlightRadar24 feeder. This is a Dire Wolf Studio setting, not part of the Dire Wolf file, and it applies right away. Turn aircraft on and off with the Aircraft box on the Map page.</p>
@@ -1221,6 +1245,20 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
   </div>
 </div>
 
+<div class="overlay" id="svcDlg" role="dialog" aria-modal="true" aria-labelledby="svcTitle" style="z-index:30">
+  <div class="wizard" style="width:min(900px,100%)">
+    <header><div><h1 id="svcTitle" style="font-size:19px">APRS services</h1><div class="small muted">Pick what you want; the Studio writes the message and the answer arrives in Messages.</div></div><button class="btn ghost sm" id="svcClose" style="margin-left:auto">Close</button></header>
+    <div class="svcwrap"><nav class="svcnav" id="svcNav" aria-label="Services"></nav><div class="wbody svcform" id="svcForm"></div></div>
+    <footer><span class="small muted">Services count toward the transmit limits, like any message.</span><span style="margin-left:auto"></span><button class="btn primary" id="svcSend">Send</button></footer>
+  </div>
+</div>
+<div class="overlay" id="grpDlg" role="dialog" aria-modal="true" aria-labelledby="grpTitle" style="z-index:30">
+  <div class="wizard" style="width:min(860px,100%)">
+    <header><div><h1 id="grpTitle" style="font-size:19px">Groups you host</h1><div class="small muted">Stations message the group name; the Studio relays to every member. Works while the Studio runs, even with the window closed.</div></div><button class="btn ghost sm" id="grpClose" style="margin-left:auto">Cancel</button></header>
+    <div class="svcwrap"><nav class="svcnav" id="grpList" aria-label="Groups"></nav><div class="wbody svcform" id="grpEdit"></div></div>
+    <footer><span class="state" id="grpState"></span><span style="margin-left:auto"></span><button class="btn primary" id="grpSave">Save groups</button></footer>
+  </div>
+</div>
 <div class="overlay" id="acsDlg" role="dialog" aria-modal="true" aria-labelledby="acsTitle" style="z-index:30">
   <div class="wizard" style="width:min(520px,100%)">
     <header><div><h1 id="acsTitle" style="font-size:19px">Send aircraft to APRS</h1><div class="small muted" id="acsWhat"></div></div><button class="btn ghost sm" id="acsClose" style="margin-left:auto">Cancel</button></header>
@@ -1356,6 +1394,8 @@ function connectEvents(){
     if (ev.type === 'isTx'){ isTxPacket(ev); return; }
     if (ev.type === 'adsb'){ ADSB.onEvent(ev); return; }
     if (ev.type === 'acSend'){ ACS.set(ev.list); return; }
+    if (ev.type === 'groups'){ GRP.set(ev.state); return; }
+    if (ev.type === 'autoAnswer'){ toast('Answered '+({'?APRSP':'a position request','?APRST':'a path query','?APRS?':'a query list request','?VER':'a version query'}[ev.q]||ev.q)+' from '+ev.from+' ('+(ev.via==='rf'?'radio':'internet')+').'); return; }
     if (ev.type === 'adsbFeeds'){ if (ADSB.cfg) ADSB.cfg.feeds = ev.feeds; ADSB.feedStatus(ev.feeds); return; }
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
@@ -2923,11 +2963,13 @@ const MSG = {
   load(){ try { const o = JSON.parse(localStorage.getItem('dws.msgs')||'{}'); this.convs = o.convs||{}; this.nextNo = o.nextNo||1; } catch(e){} this.badge(); },
   save(){ try { const keep = {}; Object.values(this.convs).forEach(c => { c.items = c.items.slice(-200); keep[c.call] = c; }); localStorage.setItem('dws.msgs', JSON.stringify({convs:keep, nextNo:this.nextNo})); } catch(e){} },
   conv(call){ return this.convs[call] || (this.convs[call] = {call, items:[], unread:0}); },
-  badge(){ const n = Object.values(this.convs).reduce((a,c) => a+(c.unread||0), 0); $('#msgBadge').textContent = n; $('#msgBadge').classList.toggle('show', n>0); },
+  badge(){ const n = Object.values(this.convs).reduce((a,c) => a+(c.unread||0), 0) + (() => { try { return (GRP.st.groups||[]).reduce((a,g) => a + GRP.unread(g.name), 0); } catch(e){ return 0; } })(); $('#msgBadge').textContent = n; $('#msgBadge').classList.toggle('show', n>0); },
   onPacket(p){
     const info = p.info || ''; if (info[0] !== ':' || info[10] !== ':') return;
     const to = info.slice(1,10).trim().toUpperCase(), body = info.slice(11), from = p.src.toUpperCase();
     if (!MY.call || to !== MY.call || p.dir==='tx' || from === MY.call) return;
+    if (!/^(ack|rej)/i.test(body) && GRP.isReply(from)) return;   // a member answering a group relay: the Studio handles it as group traffic
+    const isQuery = /^\?(APRSP|APRST|PING\??|APRS\?|VER|APRSV|ABOUT)\b/i.test(body) && GRP.st.autoAnswer;
     const c = this.conv(from);
     let m;
     if ((m = /^(ack|rej)([A-Za-z0-9]{1,5})/i.exec(body))) {
@@ -2938,7 +2980,7 @@ const MSG = {
     m = /^(.*?)\{([A-Za-z0-9]{1,5})(\}.*)?$/.exec(body);
     const text = (m ? m[1] : body).trim(), no = m ? m[2] : '';
     const fresh = Date.now() - p.ts < 60000;
-    if (no && fresh) {   // acknowledge every fresh copy, at most every 10 seconds
+    if (no && fresh && !isQuery) {   // acknowledge every fresh copy, at most every 10 seconds (queries: the Studio acknowledges)
       const k = from+'|'+no;
       if (!this.lastAck[k] || Date.now()-this.lastAck[k] > 10000) {
         this.lastAck[k] = Date.now(); const ack = `:${from.padEnd(9,' ')}:ack${no}`;
@@ -2948,7 +2990,8 @@ const MSG = {
     }
     const dup = c.items.some(x => x.dir==='in' && (no ? x.no===no && Math.abs(x.ts-p.ts) < 6*3600e3 : x.text===text && Math.abs(x.ts-p.ts) < 600e3));
     if (dup) return;
-    c.items.push({dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs});
+    c.items.push(isQuery ? {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs, note:'Answered automatically'} : {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs});
+    if (isQuery) { if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1; this.save(); this.badge(); this.render(); return; }
     if (p.viaIs && !c.via && ISTX.ready()) c.via = 'is';   // reply the way it came
     if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1;
     this.save(); this.badge(); this.render();
@@ -2965,6 +3008,15 @@ const MSG = {
     const it = {dir:'out', text, no, ts:Date.now(), status:'sending', tries:0, last:0};
     this.conv(to).items.push(it); this.cur = to; this.save(); this.render();
     await this.transmit(to, it);
+  },
+  // Several messages in order, each after the previous one is acknowledged (for multi-part services).
+  async sendChain(to, texts){
+    for (const t of texts) {
+      await this.send(to, t); const it = this.conv(to).items.at(-1);
+      const end = Date.now() + 6*60e3;
+      while (it.status !== 'ok' && it.status !== 'fail' && Date.now() < end) await new Promise(r => setTimeout(r, 1000));
+      if (it.status !== 'ok') { toast('Stopped: part of the message to '+to+' wasn\'t delivered.', true); return; }
+    }
   },
   async transmit(to, it){
     it.tries++; it.last = Date.now();
@@ -2988,16 +3040,18 @@ const MSG = {
     if (!$('section[data-page="messages"]').classList.contains('on')) return;
     $('#msgOff').style.display = TNC.running || ISTX.ready() ? 'none' : '';
     const list = Object.values(this.convs).filter(c => c.items.length).sort((a,b) => (b.items.at(-1)?.ts||0) - (a.items.at(-1)?.ts||0));
-    $('#convList').innerHTML = list.map(c => { const last = c.items.at(-1); return `<button class="conv${c.call===this.cur?' on':''}" data-conv="${esc(c.call)}"><b>${esc(c.call)}${c.unread?`<i class="badge">${c.unread}</i>`:''}</b><span>${last.dir==='out'?'You: ':''}${esc(last.text)}</span></button>`; }).join('') || '<p class="hint" style="padding:14px">No messages yet.</p>';
+    $('#convList').innerHTML = GRP.convItems() + (list.map(c => { const last = c.items.at(-1); return `<button class="conv${c.call===this.cur?' on':''}" data-conv="${esc(c.call)}"><b>${esc(c.call)}${c.unread?`<i class="badge">${c.unread}</i>`:''}</b>${SVC_NAMES[c.call]?`<span class="svcname">${esc(SVC_NAMES[c.call])}</span>`:''}<span>${last.dir==='out'?'You: ':''}${esc(last.text)}</span></button>`; }).join('') || '<p class="hint" style="padding:14px">No messages yet. Services (above) can text a phone, look up a callsign, get airport weather and more.</p>');
+    $('#thrText').placeholder = 'Message (up to 67 characters)'; $('#thrDelete').textContent = 'Delete conversation';
+    if (this.cur && this.cur.startsWith('grp:')) { GRP.renderThread(this.cur.slice(4)); return; }
     const c = this.cur && this.convs[this.cur];
     $('#thrText').disabled = $('#thrSend').disabled = !c;
     $('#thrVia').style.display = c ? '' : 'none'; if (c) $('#thrVia').value = this.via(c.call);
     $('#thrDelete').style.display = c ? '' : 'none';
     if (!c) { $('#thrCall').textContent = 'No conversation selected'; $('#thrInfo').textContent = MY.call ? 'Your callsign: '+MY.call : 'Set your callsign in Configuration'; return; }
     c.unread = 0; this.badge(); this.save();
-    $('#thrCall').textContent = c.call; $('#thrInfo').innerHTML = `<button class="copy" data-call="${esc(c.call)}">aprs.fi</button>`;
+    $('#thrCall').textContent = c.call; $('#thrInfo').innerHTML = SVC_NAMES[c.call] ? esc(SVC_NAMES[c.call]) : `<button class="copy" data-call="${esc(c.call)}">aprs.fi</button> <button class="copy" data-ask="${esc(c.call)}">Ask…</button>`;
     const st = it => it.dir!=='out' ? '' : it.status==='ok' ? '<small class="ok">Delivered</small>' : it.status==='fail' ? `<small class="bad">Not delivered${it.note?': '+esc(it.note):''}</small>` : `<small>${it.tries>1?'Trying again ('+it.tries+' of 4)':'Sent, waiting for acknowledgement'}</small>`;
-    $('#bubbles').innerHTML = c.items.map(it => `<div class="bub${it.dir==='out'?' me':''}">${esc(it.text)}<small>${it.viaIs?'Internet · ':''}${new Date(it.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</small>${st(it)}</div>`).join('');
+    $('#bubbles').innerHTML = c.items.map(it => `<div class="bub${it.dir==='out'?' me':''}">${esc(it.text)}${it.dir==='in' && c.call==='WXBOT' && metarPlain(it.text) ? `<span class="dec">${esc(metarPlain(it.text))}</span>` : ''}${it.note && it.dir==='in' ? `<span class="dec">${esc(it.note)}</span>` : ''}<small>${it.viaIs?'Internet · ':''}${new Date(it.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</small>${st(it)}</div>`).join('');
     $('#bubbles').scrollTop = 1e9;
   }
 };
@@ -3005,10 +3059,228 @@ MSG.load(); setInterval(() => MSG.tick(), 5000);
 document.addEventListener('click', e => { const b = e.target.closest('[data-conv]'); if (b) { MSG.cur = b.dataset.conv; MSG.render(); $('#thrText').focus(); } });
 $('#msgNew').onclick = () => { const c = $('#msgNewTo').value.trim().toUpperCase(); if (!/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(c)) { toast('That doesn\'t look like a callsign.', true); return; } MSG.conv(c); MSG.cur = c; $('#msgNewTo').value=''; MSG.render(); $('#thrText').focus(); };
 $('#msgNewTo').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); $('#msgNew').click(); } };
-const thrSend = () => { const t = $('#thrText').value.trim(); if (!t || !MSG.cur) return; MSG.send(MSG.cur, t); $('#thrText').value=''; };
+const thrSend = () => { const t = $('#thrText').value.trim(); if (!t || !MSG.cur) return; if (MSG.cur.startsWith('grp:')) GRP.post(MSG.cur.slice(4), t); else MSG.send(MSG.cur, t); $('#thrText').value=''; };
 $('#thrSend').onclick = thrSend; $('#thrText').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); thrSend(); } };
 $('#thrVia').onchange = () => { if (!MSG.cur) return; MSG.conv(MSG.cur).via = $('#thrVia').value; MSG.save(); if ($('#thrVia').value !== 'rf' && !ISTX.ready()) toast('Turn on Transmit to APRS-IS in Configuration to send by internet.', true); };
-$('#thrDelete').onclick = () => { if (!MSG.cur || !confirm('Delete the conversation with '+MSG.cur+'?')) return; delete MSG.convs[MSG.cur]; MSG.cur = null; MSG.save(); MSG.render(); };
+$('#thrDelete').onclick = () => { if (MSG.cur && MSG.cur.startsWith('grp:')) { GRP.manage(MSG.cur.slice(4)); return; } if (!MSG.cur || !confirm('Delete the conversation with '+MSG.cur+'?')) return; delete MSG.convs[MSG.cur]; MSG.cur = null; MSG.save(); MSG.render(); };
+
+/* ================================================ APRS SERVICES */
+// Friendly forms for the common APRS message services. Each builds the exact message, sends it with the normal
+// messaging (acknowledgements and retries), and the answer arrives in that service's conversation.
+const SVC_NAMES = {'SMSGTE':'Text messages to phones', 'WLNK-1':'Winlink email (APRSLink)', 'ANSRVR':'Groups (ANSRVR)', 'WHO-IS':'Callsign lookup', 'WHERE':'Where is a station', 'WXBOT':'Airport weather', 'AVRS':'Voice node finder', 'QRU':'Nearby places'};
+const QRU_CATS = [['INFO','What groups are near me?'],['HOSP','Hospitals'],['POLI','Police'],['FIRE','Fire stations'],['AMBU','Ambulance'],['FUEL','Fuel'],['FOOD','Food'],['AIRP','Airports'],['HELI','Helipads'],['RP2M','2 m repeaters'],['RP70','70 cm repeaters'],['RP6M','6 m repeaters'],['ECHO','EchoLink nodes'],['CLUB','Radio clubs'],['SHOP','Radio shops'],['CIVD','Civil defense'],['VETE','Veterinarians']];
+const SVC = {
+  cur:null, preset:{},
+  phones(){ try { return JSON.parse(localStorage.getItem('dws.phones')||'[]'); } catch(e){ return []; } },
+  savePhones(l){ try { localStorage.setItem('dws.phones', JSON.stringify(l)); } catch(e){} },
+  defs:[
+    {id:'ask', cat:'Ask a station', name:'Ask a station', inet:false,
+     blurb:'Ask another station something. Not every station answers every question; most APRS software answers position and path.',
+     fields:[{k:'call', label:'Station', ph:'N7ABC-9', up:true}, {k:'q', label:'Ask', opts:[['APRSP','Send your position now'],['APRSD','Who do you hear directly?'],['APRST','What path reaches you? (path to the internet)'],['APRSO','Resend your objects'],['APRS?','What can you answer?'],['VER','What software are you running?']]}],
+     build:v => { if (!/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(v.call)) return 'Enter the station\'s callsign.'; return {to:v.call, texts:['?'+v.q]}; }},
+    {id:'sms', cat:'Text and email', name:'Text a phone', inet:true, to:'SMSGTE',
+     blurb:'Sends a text message to a phone in the US or Canada through the SMSGTE gateway. Replies from the phone come back to you.',
+     fields:[{k:'contact', label:'Phone book', opts:() => [['','Type a number below']].concat(SVC.phones().map((p,i) => [String(i), p.name+' ('+p.number+')']))}, {k:'number', label:'Phone number', ph:'3605551234'}, {k:'savename', label:'Save to phone book as (optional)', ph:'Jamie cell'}, {k:'text', label:'Message', ph:'On my way, ETA 20 min', long:true}],
+     build:v => { const pb = SVC.phones(); const num = (v.contact!=='' && pb[+v.contact] ? pb[+v.contact].number : v.number).replace(/[^\d]/g,'');
+       if (num.length < 10) return 'Enter a 10-digit phone number, or pick one from the phone book.'; if (!v.text) return 'Type the message.';
+       const t = '@'+num+' '+v.text; if (t.length > 67) return 'That\'s '+(t.length-67)+' characters too long. The number and message share 67 characters.';
+       return {to:'SMSGTE', texts:[t], after:() => { if (v.savename && !pb.some(p => p.number===num)) { pb.push({name:v.savename, number:num}); SVC.savePhones(pb); } }}; }},
+    {id:'email', cat:'Text and email', name:'Email (Winlink)', inet:true, to:'WLNK-1',
+     blurb:'Winlink\'s APRSLink: check, read and send short emails with your Winlink account (your callsign). Long messages are sent in parts, one after another.',
+     fields:[{k:'act', label:'What to do', opts:[['L','List my newest messages'],['R','Read a message'],['Y','Reply to a message'],['K','Delete a message'],['SP','Send a new email'],['H','Help']]},
+             {k:'n', label:'Message number', ph:'1', when:v => 'RYK'.includes(v.act) && v.act.length===1},
+             {k:'addr', label:'To (email address or callsign)', ph:'name@example.com', when:v => v.act==='SP'}, {k:'subj', label:'Subject', ph:'Status', when:v => v.act==='SP'},
+             {k:'body', label:'Text', long:true, ph:'Up to a few short lines', when:v => v.act==='SP' || v.act==='Y'}],
+     build:v => {
+       if ('RYK'.includes(v.act) && v.act.length===1 && !/^\d+$/.test(v.n)) return 'Enter the message number from the list.';
+       const chunks = s => (s.match(/.{1,67}(\s|$)|\S+?(\s|$)/g)||[]).map(x => x.trim()).filter(Boolean);
+       if (v.act==='SP') { if (!v.addr) return 'Enter who it\'s to.'; if (!v.body) return 'Type the message.'; return {to:'WLNK-1', texts:[('SP '+v.addr+' '+(v.subj||'')).trim().slice(0,67)].concat(chunks(v.body)).concat(['/EX'])}; }
+       if (v.act==='Y') { if (!v.body) return 'Type your reply.'; return {to:'WLNK-1', texts:['Y'+v.n].concat(chunks(v.body)).concat(['/EX'])}; }
+       return {to:'WLNK-1', texts:[v.act.length===1 && 'RK'.includes(v.act) ? v.act+v.n : v.act]}; }},
+    {id:'ans', cat:'Groups', name:'Join a group (ANSRVR)', inet:true, to:'ANSRVR',
+     blurb:'ANSRVR is the worldwide APRS group server. Join a group to get its messages; send to everyone in it. While you\'re in a group the Studio renews your membership for you, so it doesn\'t lapse after 12 hours.',
+     fields:[{k:'act', label:'What to do', opts:[['J','Join a group'],['CQ','Send to a group'],['U','Leave a group'],['L','Which groups am I in?'],['?','List all groups'],['D','Describe a group']]},
+             {k:'g', label:'Group name', ph:'APRSIS32', up:true, when:v => !['L','?'].includes(v.act)}, {k:'text', label:'Message', long:true, when:v => v.act==='CQ'}],
+     build:v => { if (!['L','?'].includes(v.act) && !v.g) return 'Enter the group name.'; if (v.act==='CQ' && !v.text) return 'Type the message.';
+       const t = v.act==='CQ' ? 'CQ '+v.g+' '+v.text : ['L','?'].includes(v.act) ? v.act : v.act+' '+v.g; if (t.length > 67) return 'That\'s '+(t.length-67)+' characters too long.';
+       return {to:'ANSRVR', texts:[t], after:() => SVC.ansTrack(v.act, v.g)}; }},
+    {id:'host', cat:'Groups', name:'Host groups', inet:false, blurb:'Run your own group from this station, like KITSAPDEM.', open:() => { SVC.close(); GRP.manage(); }},
+    {id:'whois', cat:'Lookups', name:'Who is a callsign', inet:true, to:'WHO-IS',
+     blurb:'Looks up a callsign: name, license class and country.', fields:[{k:'call', label:'Callsign', ph:'WA7JH', up:true}],
+     build:v => v.call ? {to:'WHO-IS', texts:[v.call]} : 'Enter a callsign.'},
+    {id:'where', cat:'Lookups', name:'Where is a station', inet:true, to:'WHERE',
+     blurb:'Distance, bearing and when a station was last heard, or an alert when it comes within (or goes beyond) a distance of you. Alerts happen once.',
+     fields:[{k:'call', label:'Station', ph:'N7ABC-9', up:true}, {k:'mode', label:'What', opts:[['where','Where is it?'],['in','Alert me when it comes within…'],['out','Alert me when it goes beyond…'],['cancel','Cancel an alert']]},
+             {k:'mi', label:'Distance (miles)', ph:'10', when:v => v.mode==='in' || v.mode==='out'}],
+     build:v => { if (!v.call) return 'Enter the station.'; if ((v.mode==='in'||v.mode==='out') && !(+v.mi > 0)) return 'Enter a distance in miles.';
+       const km = Math.max(1, Math.round(+v.mi * 1.609));
+       return {to:'WHERE', texts:[v.mode==='where' ? v.call : v.mode==='cancel' ? 'cancel '+v.call : 'alert '+v.call+(v.mode==='in'?' < ':' > ')+km+' km']}; }},
+    {id:'wx', cat:'Lookups', name:'Airport weather', inet:true, to:'WXBOT',
+     blurb:'Current conditions at an airport (METAR). The Studio translates the answer into plain English under the message.', fields:[{k:'icao', label:'Airport code (4 letters)', ph:'KPWT', up:true}],
+     build:v => /^[A-Z0-9]{4}$/.test(v.icao) ? {to:'WXBOT', texts:[v.icao]} : 'Enter a 4-letter airport code, like KPWT (Bremerton) or KSEA.'},
+    {id:'avrs', cat:'Lookups', name:'Nearest voice node', inet:true, to:'AVRS',
+     blurb:'Finds the nearest EchoLink, IRLP or AllStar node, using the position you\'ve sent to APRS-IS. Or asks another station to meet you there.',
+     fields:[{k:'mode', label:'What', opts:[['me','Nearest node to me'],['them','Nearest node to another station'],['meet','Ask a station to meet me on voice']]}, {k:'call', label:'Station', ph:'N7ABC-9', up:true, when:v => v.mode!=='me'}],
+     build:v => { if (v.mode!=='me' && !v.call) return 'Enter the station.'; return {to:'AVRS', texts:[v.mode==='me' ? '?' : v.mode==='them' ? '? '+v.call : v.call]}; }},
+    {id:'qru', cat:'Lookups', name:'Nearby places', inet:true, to:'QRU',
+     blurb:'Hospitals, police, fuel, repeaters and more near your position. The places arrive as objects and show on the map (choose "From APRS-IS" or "Both" on the Map page).',
+     fields:[{k:'cat', label:'Looking for', opts:QRU_CATS}, {k:'r', label:'Radius (the server\'s units, usually km)', ph:'50'}],
+     build:v => ({to:'QRU', texts:[(v.cat + (+v.r > 0 ? ' '+Math.round(+v.r) : '')).trim()]})}
+  ],
+  open(id, preset){
+    this.preset = preset || {};
+    $('#svcNav').innerHTML = [...new Set(this.defs.map(d => d.cat))].map(c => `<div class="svccat">${esc(c)}</div>` + this.defs.filter(d => d.cat===c).map(d => `<button class="svcitem" data-svc="${d.id}">${esc(d.name)}</button>`).join('')).join('');
+    $('#svcDlg').classList.add('show');
+    this.pick(id || this.cur || 'ask');
+  },
+  close(){ $('#svcDlg').classList.remove('show'); },
+  vals(){ const v = {}; $$('#svcForm [data-k]').forEach(el => { v[el.dataset.k] = el.dataset.up ? el.value.trim().toUpperCase() : el.value.trim(); }); return v; },
+  pick(id){
+    const d = this.defs.find(x => x.id===id); if (!d) return;
+    if (d.open) { d.open(); return; }
+    this.cur = id; $$('#svcNav .svcitem').forEach(b => b.classList.toggle('on', b.dataset.svc===id));
+    const v0 = Object.assign({}, this.preset); this.preset = {};
+    const field = f => { const opts = typeof f.opts === 'function' ? f.opts() : f.opts;
+      return `<div class="field${f.long?' wide':''}" data-f="${f.k}"><label class="l" for="svc_${f.k}">${esc(f.label)}</label>` + (opts ? `<select id="svc_${f.k}" data-k="${f.k}">${opts.map(([val,t]) => `<option value="${esc(val)}"${v0[f.k]===val?' selected':''}>${esc(t)}</option>`).join('')}</select>`
+        : `<input id="svc_${f.k}" data-k="${f.k}"${f.up?' data-up="1" style="text-transform:uppercase"':''} placeholder="${esc(f.ph||'')}" value="${esc(v0[f.k]||'')}" maxlength="${f.long?200:60}">`) + '</div>'; };
+    const viaDef = d.inet ? (ISTX.ready() ? 'is' : 'rf') : (v0.call && TNC.heard[v0.call] ? 'rf' : ISTX.ready() && !TNC.running ? 'is' : 'rf');
+    $('#svcForm').innerHTML = `<h2 style="margin:0 0 4px;font-size:17px">${esc(d.name)}</h2><p class="hint" style="margin:0 0 12px">${esc(d.blurb)}</p><div class="fields">${d.fields.map(field).join('')}
+      <div class="field"><label class="l" for="svc_via">Send by</label><select id="svc_via"><option value="is"${viaDef==='is'?' selected':''}>Internet (APRS-IS)</option><option value="rf"${viaDef==='rf'?' selected':''}>Radio</option><option value="both">Both</option></select></div></div>
+      <p class="small muted" id="svcViaNote" style="margin:6px 0 0"></p><div class="svcsends" id="svcSends"></div><div class="state" id="svcState"></div>`;
+    $$('#svcForm [data-k], #svc_via').forEach(el => { el.addEventListener('input', () => this.preview()); el.addEventListener('change', () => this.preview()); });
+    this.preview();
+    const first = $('#svcForm input'); if (first && !first.value) setTimeout(() => first.focus(), 30);
+  },
+  preview(){
+    const d = this.defs.find(x => x.id===this.cur); if (!d) return; const v = this.vals();
+    d.fields.forEach(f => { const el = document.querySelector(`#svcForm [data-f="${f.k}"]`); if (el) el.style.display = !f.when || f.when(v) ? '' : 'none'; });
+    const via = $('#svc_via').value;
+    $('#svcViaNote').textContent = d.inet && via==='rf' ? 'This service lives on the internet side of APRS. By radio it only works if a nearby IGate passes messages both ways.' : via!=='rf' && !ISTX.ready() ? 'Internet sending isn\'t set up: turn on Transmit to APRS-IS in Configuration.' : via!=='is' && !TNC.running ? 'The TNC isn\'t running; start it from Station to send by radio.' : '';
+    const r = d.build(v);
+    $('#svcSends').innerHTML = typeof r === 'string' ? '' : `Sends to <b class="mono">${esc(r.to)}</b>: ${r.texts.map(t => `<span class="mono">${esc(t)}</span>`).join(' → ')}`;
+    $('#svcState').className = 'state'; $('#svcState').textContent = typeof r === 'string' && Object.values(v).some(x => x) ? r : '';
+  },
+  async send(){
+    const d = this.defs.find(x => x.id===this.cur); if (!d) return;
+    const r = d.build(this.vals()); if (typeof r === 'string') { $('#svcState').className = 'state bad'; $('#svcState').textContent = r; return; }
+    const via = $('#svc_via').value;
+    if (via==='is' && !ISTX.ready()) { $('#svcState').className = 'state bad'; $('#svcState').textContent = 'Turn on Transmit to APRS-IS in Configuration first, or choose Radio.'; return; }
+    if (via==='rf' && !TNC.running) { $('#svcState').className = 'state bad'; $('#svcState').textContent = 'Start the TNC first, or choose Internet.'; return; }
+    MSG.conv(r.to).via = via; MSG.save();
+    this.close(); go('messages'); MSG.cur = r.to; MSG.render();
+    if (r.after) try { r.after(); } catch(e){}
+    if (r.texts.length === 1) await MSG.send(r.to, r.texts[0]); else MSG.sendChain(r.to, r.texts);
+  },
+  // ANSRVR memberships lapse after 12 hours: renew the ones you joined here every 11 hours.
+  ansTrack(act, g){ let j = {}; try { j = JSON.parse(localStorage.getItem('dws.ans')||'{}'); } catch(e){}
+    if (act==='J' || act==='CQ') j[g] = Date.now(); if (act==='U') delete j[g]; try { localStorage.setItem('dws.ans', JSON.stringify(j)); } catch(e){} },
+  ansRenew(){ let j = {}; try { j = JSON.parse(localStorage.getItem('dws.ans')||'{}'); } catch(e){ return; }
+    Object.entries(j).forEach(([g, t]) => { if (Date.now() - t > 11*3600e3 && (TNC.running || ISTX.ready())) { j[g] = Date.now(); try { localStorage.setItem('dws.ans', JSON.stringify(j)); } catch(e){} MSG.send('ANSRVR', 'J '+g); } }); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-svc]'); if (b) { e.preventDefault(); SVC.pick(b.dataset.svc); } });
+document.addEventListener('click', e => { const b = e.target.closest('[data-ask]'); if (b) { e.preventDefault(); MAP.map && MAP.map.closePopup(); SVC.open('ask', {call:b.dataset.ask}); } });
+$('#svcOpen').onclick = () => SVC.open();
+$('#svcClose').onclick = () => SVC.close();
+$('#svcSend').onclick = () => SVC.send();
+$('#svcDlg').addEventListener('keydown', e => { if (e.key==='Escape') SVC.close(); if (e.key==='Enter' && e.target.tagName==='INPUT') { e.preventDefault(); SVC.send(); } });
+setInterval(() => SVC.ansRenew(), 10*60e3);
+
+// Airport weather (METAR) in plain English.
+function metarPlain(t){
+  const m = String(t).toUpperCase().split(/\s+/), out = [];
+  for (const w of m) {
+    let x;
+    if ((x = /^(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?KT$/.exec(w))) out.push(+x[2] === 0 ? 'Calm wind' : 'Wind '+(x[1]==='VRB' ? 'variable' : x[1]+'° '+compass(+x[1]))+' at '+(+x[2])+' kn'+(x[4] ? ', gusting '+(+x[4]) : ''));
+    else if ((x = /^(M?)(\d+)?\s*(\d\/\d)?SM$/.exec(w)) || (x = /^(M?)(\d+(?:\/\d+)?)SM$/.exec(w))) out.push('Visibility '+(x[1]?'under ':'')+w.replace('SM','').replace(/^M/,'')+' mi');
+    else if ((x = /^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?$/.exec(w))) out.push({FEW:'Few clouds',SCT:'Scattered clouds',BKN:'Broken clouds',OVC:'Overcast',VV:'Sky obscured, vertical visibility'}[x[1]]+' at '+(+x[2]*100).toLocaleString()+' ft'+(x[3]==='CB'?' (thunderstorm clouds)':''));
+    else if (w==='CLR' || w==='SKC') out.push('Clear skies');
+    else if ((x = /^(M?\d{2})\/(M?\d{2})?$/.exec(w))) { const c = s => (s[0]==='M'?-1:1)*+s.replace('M',''); const tc = c(x[1]); out.push('Temperature '+tc+'°C ('+Math.round(tc*9/5+32)+'°F)'+(x[2] ? ', dew point '+c(x[2])+'°C' : '')); }
+    else if ((x = /^A(\d{4})$/.exec(w))) out.push('Altimeter '+(+x[1]/100).toFixed(2)+' inHg');
+    else if ((x = /^Q(\d{4})$/.exec(w))) out.push('Pressure '+(+x[1])+' hPa');
+    else if ((x = /^([-+]|VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|SQ|FC|SS|DS)+$/.exec(w))) {
+      const W = {DZ:'drizzle',RA:'rain',SN:'snow',SG:'snow grains',PL:'ice pellets',GR:'hail',GS:'small hail',UP:'precipitation',BR:'mist',FG:'fog',FU:'smoke',VA:'volcanic ash',DU:'dust',SA:'sand',HZ:'haze',SQ:'squalls',FC:'funnel cloud',SS:'sandstorm',DS:'duststorm'};
+      const D = {MI:'shallow ',BC:'patches of ',PR:'partial ',DR:'drifting ',BL:'blowing ',SH:'showers of ',TS:'thunderstorm with ',FZ:'freezing '};
+      const pre = x[1]==='-' ? 'Light ' : x[1]==='+' ? 'Heavy ' : x[1]==='VC' ? 'Nearby ' : '';
+      const ph = (w.replace(/^([-+]|VC)/,'').replace(/^(MI|BC|PR|DR|BL|SH|TS|FZ)/,'').match(/../g)||[]).map(c => W[c]).filter(Boolean).join(' and ');
+      out.push((pre + (D[x[2]]||'') + ph).replace(/^./, c => c.toUpperCase()));
+    }
+  }
+  return out.join(' · ');
+}
+
+/* ================================================ GROUPS YOU HOST */
+const GRP = {
+  st:{groups:[], members:{}, log:{}, replyWindow:[], autoAnswer:true}, editing:null, seen:{},
+  async load(){ try { this.seen = JSON.parse(localStorage.getItem('dws.grpSeen')||'{}'); } catch(e){} try { this.set(await api('/api/groups')); } catch(e){} },
+  set(st){
+    const before = this.st; this.st = st || this.st;
+    $('#aaOn').checked = !!this.st.autoAnswer;
+    // a toast for new group messages when you aren't looking at that group
+    (this.st.groups||[]).forEach(g => { const l = (this.st.log||{})[g.name]||[], o = ((before.log||{})[g.name]||[]); const last = l.at(-1);
+      if (last && o.length && last.ts > (o.at(-1)||{}).ts && last.kind==='in' && MSG.cur !== 'grp:'+g.name) toast('['+g.name+'] '+last.from+': '+last.text); });
+    MSG.badge(); MSG.render(); if ($('#grpDlg').classList.contains('show')) this.renderManage();
+  },
+  members(name){ return Object.entries((this.st.members||{})[name]||{}).map(([call, m]) => Object.assign({call}, m)).sort((a,b) => a.call.localeCompare(b.call)); },
+  isReply(call){ return (this.st.replyWindow||[]).includes(call) && (this.st.groups||[]).some(g => !g.paused && ((this.st.members||{})[g.name]||{})[call]); },
+  unread(name){ const s = this.seen[name]||0; return ((this.st.log||{})[name]||[]).filter(x => x.kind==='in' && x.ts > s).length; },
+  markSeen(name){ const l = (this.st.log||{})[name]||[]; this.seen[name] = l.length ? l.at(-1).ts : Date.now(); try { localStorage.setItem('dws.grpSeen', JSON.stringify(this.seen)); } catch(e){} },
+  convItems(){
+    return (this.st.groups||[]).map(g => { const l = (this.st.log||{})[g.name]||[], last = l.at(-1), n = this.members(g.name).length, u = this.unread(g.name);
+      return `<button class="conv grp${MSG.cur==='grp:'+g.name?' on':''}" data-conv="grp:${esc(g.name)}"><b>${esc(g.name)} <span class="tag">${g.paused ? 'paused' : 'group · '+n+' member'+(n===1?'':'s')}</span>${u?`<i class="badge">${u}</i>`:''}</b><span>${last ? esc((last.kind==='sys' ? last.from+' '+last.text : (last.kind==='me' ? 'You: ' : last.from+': ') + last.text)) : 'Hosted by you. No messages yet.'}</span></button>`; }).join('');
+  },
+  renderThread(name){
+    const g = (this.st.groups||[]).find(x => x.name===name); if (!g) { MSG.cur = null; MSG.render(); return; }
+    this.markSeen(name); MSG.badge();
+    const mem = this.members(name), ago = ts => { const m = Math.round((Date.now()-ts)/60000); return m < 1 ? 'just now' : m < 60 ? m+' min ago' : Math.round(m/60)+' h ago'; };
+    $('#thrCall').textContent = name; $('#thrInfo').textContent = 'Group you host · members message '+name+' · '+(g.paused ? 'paused' : (g.open ? 'open to anyone' : 'closed'));
+    $('#thrVia').style.display = 'none'; $('#thrDelete').style.display = ''; $('#thrDelete').textContent = 'Group settings';
+    $('#thrText').disabled = $('#thrSend').disabled = !!g.paused; $('#thrText').placeholder = 'Message to everyone in '+name;
+    const l = (this.st.log||{})[name]||[];
+    $('#bubbles').innerHTML = `<div class="grpmem"><b>${mem.length} member${mem.length===1?'':'s'}</b>${mem.map(m => `<span class="chip" title="Joined ${new Date(m.joined).toLocaleString()}">${esc(m.call)} <small>${m.via==='is'?'internet':'radio'} · ${ago(m.last)}</small><button class="x" data-grprm="${esc(name)}|${esc(m.call)}" aria-label="Remove ${esc(m.call)}">✕</button></span>`).join('') || '<span class="small muted">Nobody yet. Stations join by sending CI or J to '+esc(name)+'.</span>'}</div>`
+      + (l.length ? l.map(x => x.kind==='sys' ? `<div class="sysline">${esc(x.from)} ${esc(x.text)} · ${new Date(x.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>`
+        : `<div class="bub${x.kind==='me'?' me':''}">${x.kind==='me' ? '' : `<b class="who">${esc(x.from)}</b> `}${esc(x.text)}<small>${new Date(x.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</small></div>`).join('') : '<div class="empty">Messages to '+esc(name)+' show here and go out to every member, from your callsign labeled ['+esc(name)+'].</div>');
+    $('#bubbles').scrollTop = 1e9;
+  },
+  async post(name, text){ try { this.set(await api('/api/groups', {action:'post', name, text})); } catch(e){ toast(e.message, true); } },
+  async remove(name, call){ if (!confirm('Remove '+call+' from '+name+'? They\'ll get a message saying so.')) return; try { this.set(await api('/api/groups', {action:'remove', name, call})); } catch(e){ toast(e.message, true); } },
+  // ---- settings dialog
+  manage(name){ this.draft = JSON.parse(JSON.stringify(this.st.groups||[])).map(g => Object.assign(g, {was:g.name})); this.editing = name || (this.draft[0]||{}).name || null; $('#grpDlg').classList.add('show'); this.renderManage(); },
+  renderManage(){
+    const d = this.draft||[];
+    $('#grpList').innerHTML = d.map((g,i) => `<button class="svcitem${i===this.idx()?' on':''}" data-grpedit="${i}">${esc(g.name||'(new group)')}${g.paused?' <small class="muted">paused</small>':''}</button>`).join('') + '<button class="btn sm" id="grpAdd" style="margin:10px">Add a group</button>';
+    $('#grpAdd').onclick = () => { this.read(); d.push({name:'', welcome:'', open:true, allow:'', via:'both', hours:12, max:20, paused:false, was:''}); this.editing = d.length-1; this.renderManage(); setTimeout(() => $('#gName').focus(), 30); };
+    const g = d[this.idx()];
+    $('#grpEdit').innerHTML = !g ? '<p class="hint">No groups. Add one to host it from this station.</p>' : `<div class="fields">
+      <div class="field"><label class="l" for="gName">Group name</label><input id="gName" maxlength="9" style="text-transform:uppercase" value="${esc(g.name)}" placeholder="KITSAPDEM"><span class="hint">Up to 9 letters and numbers. Members send their messages to this name.</span></div>
+      <div class="field"><label class="l" for="gVia">Send by</label><select id="gVia"><option value="both">Radio and internet</option><option value="rf">Radio only</option><option value="is">Internet only</option></select></div>
+      <div class="field wide"><label class="l" for="gWelcome">Welcome line</label><input id="gWelcome" maxlength="67" value="${esc(g.welcome)}" placeholder="${esc((g.name||'GROUP')+': CI or J joins, CO or U leaves, other text goes to all.')}"><span class="hint">Sent to each station that joins. Up to 67 characters.</span></div>
+      <div class="field"><label class="l" for="gOpen">Who can join</label><select id="gOpen"><option value="1">Anyone</option><option value="0">Only callsigns on my list</option></select></div>
+      <div class="field" id="gAllowF"><label class="l" for="gAllow">My list</label><textarea id="gAllow" rows="3" class="mono" placeholder="KF7ABC N7XYZ">${esc(g.allow||'')}</textarea><span class="hint">Callsigns, separated by spaces or lines. A callsign without SSID allows all of its SSIDs.</span></div>
+      <div class="field"><label class="l" for="gHours">Drop members after (hours quiet)</label><input id="gHours" type="number" min="1" max="72" value="${esc(g.hours)}"></div>
+      <div class="field"><label class="l" for="gMax">Most members</label><input id="gMax" type="number" min="1" max="50" value="${esc(g.max)}"></div>
+      <label class="check"><input type="checkbox" id="gPaused"${g.paused?' checked':''}> Paused (ignore messages to this group)</label></div>
+      <p class="hint" style="margin-top:12px">Members send: <span class="mono">J</span> or <span class="mono">CI</span> to join, <span class="mono">U</span> or <span class="mono">CO</span> to leave, <span class="mono">L</span> or <span class="mono">?</span> for the member list, and anything else to message everyone. Each message goes out from your callsign, labeled [${esc(g.name||'NAME')}], with acknowledgements and retries. Up to 6 messages per member per 10 minutes.</p>
+      <div class="row" style="margin-top:10px"><button class="btn sm ghost" id="gDelete">Delete this group</button></div>`;
+    if (g) { $('#gVia').value = g.via||'both'; $('#gOpen').value = g.open===false ? '0' : '1'; const vis = () => { $('#gAllowF').style.display = $('#gOpen').value==='0' ? '' : 'none'; }; vis(); $('#gOpen').onchange = vis;
+      $('#gDelete').onclick = () => { if (!confirm('Delete the group '+(g.name||'')+'? Its members won\'t get any more messages.')) return; d.splice(this.idx(), 1); this.editing = 0; this.renderManage(); }; }
+  },
+  idx(){ const d = this.draft||[]; if (typeof this.editing === 'number') return Math.min(this.editing, d.length-1); const i = d.findIndex(g => g.name===this.editing); return i < 0 ? 0 : i; },
+  read(){ const d = this.draft||[], g = d[this.idx()]; if (!g || !$('#gName')) return;
+    Object.assign(g, {name:$('#gName').value.trim().toUpperCase(), via:$('#gVia').value, welcome:$('#gWelcome').value.trim(), open:$('#gOpen').value==='1', allow:$('#gAllow').value.trim().toUpperCase(), hours:+$('#gHours').value||12, max:+$('#gMax').value||20, paused:$('#gPaused').checked}); },
+  async saveManage(){
+    this.read();
+    try { this.set(await api('/api/groups', {action:'save', groups:this.draft})); $('#grpDlg').classList.remove('show'); toast('Groups saved.'); }
+    catch(e){ $('#grpState').className = 'state bad'; $('#grpState').textContent = e.message; }
+  }
+};
+document.addEventListener('click', e => {
+  const r = e.target.closest('[data-grprm]'); if (r) { e.preventDefault(); const [n, c] = r.dataset.grprm.split('|'); GRP.remove(n, c); return; }
+  const ed = e.target.closest('[data-grpedit]'); if (ed) { e.preventDefault(); GRP.read(); GRP.editing = +ed.dataset.grpedit; GRP.renderManage(); }
+});
+$('#grpSave').onclick = () => GRP.saveManage();
+$('#grpClose').onclick = () => $('#grpDlg').classList.remove('show');
+$('#grpDlg').addEventListener('keydown', e => { if (e.key==='Escape') $('#grpDlg').classList.remove('show'); });
+$('#aaOn').onchange = async () => { try { GRP.set(await api('/api/groups', {action:'autoAnswer', on:$('#aaOn').checked})); toast($('#aaOn').checked ? 'Queries to your callsign will be answered automatically.' : 'Automatic answers are off.'); } catch(e){ toast(e.message, true); } };
 
 /* ================================================ MAP */
 const MAP = {
@@ -3184,7 +3456,7 @@ const MAP = {
     const sub = e.obj ? (e.dead ? 'Removed object' : e.kind || 'Object') : e.kind ? esc(e.kind) : '';
     return card(symHtml(e.symT||'/', e.symC||'/', 26), esc(e.label), sub, null, rows,
       (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + src + ', ' + fmtTime(e.last),
-      common + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
+      common + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
   },
   setFollow(key){
     if (key !== this.follow && !this.ents[key]) return;
@@ -4471,7 +4743,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - Dire Wolf Studio'; setTimeout(() => go('map'), 0); }
   connectEvents();
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); ISTX.load();
+  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); ISTX.load();
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');
   let done = false; try { done = localStorage.getItem('dws.setupDone') === '1'; } catch(e){}

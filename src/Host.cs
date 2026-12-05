@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.21.0.0")]
+[assembly: AssemblyVersion("1.22.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.21.0.0")]
+[assembly: AssemblyFileVersion("1.22.0.0")]
 
 namespace DireWolfStudio
 {
@@ -142,7 +142,7 @@ namespace DireWolfStudio
             Port = server.Start(fixedPort);
             string url = "http://127.0.0.1:" + Port + "/?t=" + Token;
             Log.Write("Listening on 127.0.0.1:" + Port);
-            ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init();
+            ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init(); MsgHost.Init();
             IsCache.Init();
             IsBeacon.Init();
             AprsIs.AutoStart();
@@ -1306,6 +1306,420 @@ namespace DireWolfStudio
     }
 
 
+    // ---------------------------------------------------------------- Your station: callsign and position (for answering queries)
+    static class Station
+    {
+        static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        static string Conf() { try { var p = Path.Combine(Program.ToolDir ?? "", "direwolf.conf"); return File.Exists(p) ? File.ReadAllText(p) : ""; } catch { return ""; } }
+        public static string Call()
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(Conf(), @"^\s*MYCALL\s+(\S+)", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            string c = m.Success ? m.Groups[1].Value.ToUpperInvariant() : S(IsBeacon.Cfg(), "call").ToUpperInvariant();
+            return System.Text.RegularExpressions.Regex.IsMatch(c, @"^[A-Z0-9]{1,6}(-\d{1,2})?$") && !c.StartsWith("N0CALL") ? c : null;
+        }
+        // Position as an object record for ObjectBeacons.Position, or null if none is set.
+        public static Dictionary<string, object> Pos()
+        {
+            var c = IsBeacon.Cfg(); double lat, lon; var inv = System.Globalization.CultureInfo.InvariantCulture; var f = System.Globalization.NumberStyles.Float;
+            string sym = S(c, "sym"); if (sym.Length != 2) sym = "/-";
+            if (!(double.TryParse(S(c, "lat"), f, inv, out lat) && double.TryParse(S(c, "lon"), f, inv, out lon)))
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(Conf(), @"^# Dire Wolf Studio location: (\S+) (\S+)", System.Text.RegularExpressions.RegexOptions.Multiline);
+                if (!m.Success || !double.TryParse(m.Groups[1].Value, f, inv, out lat) || !double.TryParse(m.Groups[2].Value, f, inv, out lon)) return null;
+            }
+            return new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", sym }, { "comment", S(c, "comment") } };
+        }
+    }
+
+    // ---------------------------------------------------------------- Messages the Studio handles itself, even with the window closed:
+    // answers to queries sent to your callsign, and the groups you host. Sees every message heard by radio (Dire Wolf's output)
+    // and from APRS-IS, acknowledges them, and sends its own messages from an outbox with retries.
+    static class MsgHost
+    {
+        static readonly object gate = new object();
+        static Timer timer;
+        public const string Path = "WIDE1-1,WIDE2-1";
+        public static void Init() { timer = new Timer(_ => Tick(), null, 1000, 1000); }
+        public static bool RfReady { get { return Jobs.TncRunning && ObjectBeacons.KissPort != 0; } }
+        public static bool IsReady { get { return AprsIs.Verified && AprsIs.TxEnabled; } }
+        public static bool AutoAnswer { get { return Settings.Get("autoAnswer") != "false"; } }
+
+        static readonly System.Text.RegularExpressions.Regex Hdr = new System.Text.RegularExpressions.Regex(@"^\[\d+(\.\d+)?\]\s+(?:\d\d:\d\d:\d\d\s+)?([A-Z0-9\-]+)\*?>([^:]+):(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly System.Text.RegularExpressions.Regex IsHdr = new System.Text.RegularExpressions.Regex(@"^([A-Z0-9\-]+)>([^:]+):(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        public static void OnRf(string line) { try { var m = Hdr.Match(line.Trim()); if (m.Success) Handle(m.Groups[2].Value, m.Groups[3].Value, Unescape(m.Groups[4].Value), "rf"); } catch (Exception ex) { Log.Write("Message handling: " + ex.Message); } }
+        public static void OnIs(string line) { try { if (line.StartsWith("#")) return; var m = IsHdr.Match(line.Trim()); if (m.Success) Handle(m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, "is"); } catch (Exception ex) { Log.Write("Message handling: " + ex.Message); } }
+        static string Unescape(string s) { return System.Text.RegularExpressions.Regex.Replace(s, @"<0x([0-9a-fA-F]{2})>", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString()).TrimEnd('\r', '\n'); }
+
+        static readonly Dictionary<string, DateTime> seen = new Dictionary<string, DateTime>(), acked = new Dictionary<string, DateTime>();
+        static void Handle(string src, string dstPath, string info, string via)
+        {
+            src = src.ToUpperInvariant();
+            if (info.StartsWith("}"))   // third-party (internet message gated to radio): handle the inner packet
+            {
+                var m = IsHdr.Match(info.Substring(1));
+                if (m.Success) Handle(m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, via);
+                return;
+            }
+            if (info.Length < 11 || info[0] != ':' || info[10] != ':') return;
+            string me = Station.Call(); if (me == null) return;
+            if (src == me) return;
+            string to = info.Substring(1, 9).Trim().ToUpperInvariant(), body = info.Substring(11);
+            var am = System.Text.RegularExpressions.Regex.Match(body, @"^(ack|rej)([A-Za-z0-9]{1,5})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (am.Success) { if (to == me) Outbox.Acked(src, am.Groups[2].Value); return; }
+            var nm = System.Text.RegularExpressions.Regex.Match(body, @"^(.*?)\{([A-Za-z0-9]{1,5})(\}.*)?$");
+            string text = (nm.Success ? nm.Groups[1].Value : body).Trim(), no = nm.Success ? nm.Groups[2].Value : "";
+
+            bool query = to == me && System.Text.RegularExpressions.Regex.IsMatch(text, @"^\?(APRSP|APRST|PING\??|APRS\?|VER|APRSV|ABOUT)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase) && AutoAnswer;
+            string grp = Groups.Find(to);
+            bool memberReply = grp == null && to == me && !query && Groups.MemberReplyGroup(src) != null;
+            if (memberReply) grp = Groups.MemberReplyGroup(src);
+            if (!query && grp == null) return;
+
+            // Acknowledge each copy (at most every 10 s), but act only once per message.
+            if (no.Length > 0) { string k = src + "|" + to + "|" + no; bool send; lock (gate) { DateTime t; send = !acked.TryGetValue(k, out t) || (DateTime.UtcNow - t).TotalSeconds > 10; if (send) acked[k] = DateTime.UtcNow; } if (send) SendNow(me, src, "ack" + no, via, true); }
+            string key = src + "|" + to + "|" + (no.Length > 0 ? no : text);
+            lock (gate)
+            {
+                DateTime t; if (seen.TryGetValue(key, out t) && (DateTime.UtcNow - t).TotalMinutes < 30) return;
+                seen[key] = DateTime.UtcNow;
+                foreach (var k in seen.Where(x => (DateTime.UtcNow - x.Value).TotalMinutes > 60).Select(x => x.Key).ToList()) seen.Remove(k);
+                foreach (var k in acked.Where(x => (DateTime.UtcNow - x.Value).TotalMinutes > 60).Select(x => x.Key).ToList()) acked.Remove(k);
+            }
+            if (query) Answer(me, src, dstPath, text, via);
+            else Groups.Incoming(grp, src, text, via, memberReply);
+        }
+
+        // ---- answering ?APRSP, ?APRST / ?PING?, ?APRS?, ?VER
+        static readonly Dictionary<string, DateTime> answered = new Dictionary<string, DateTime>();
+        static void Answer(string me, string src, string dstPath, string text, string via)
+        {
+            if (via == "rf" ? !RfReady : !IsReady) return;
+            string q = text.ToUpperInvariant().Split(' ')[0];
+            if (q == "?PING" || q == "?PING?") q = "?APRST"; if (q == "?APRSV" || q == "?ABOUT") q = "?VER";
+            lock (gate) { DateTime t; string k = src + q; if (answered.TryGetValue(k, out t) && (DateTime.UtcNow - t).TotalMinutes < 5) { Log.Write("Query " + q + " from " + src + " ignored: answered less than 5 minutes ago"); return; } answered[k] = DateTime.UtcNow; }
+            string reply = null;
+            if (q == "?APRSP")
+            {
+                var pos = Station.Pos();
+                if (pos == null) reply = "No position is set for this station.";
+                else
+                {
+                    string info = "=" + ObjectBeacons.Position(pos) + Convert.ToString(pos["comment"]);
+                    if (via == "rf") ObjectBeacons.SendPacket(me, Path, info); else AprsIs.Send(me, info, "position (answering " + src + ")");
+                }
+            }
+            else if (q == "?APRST") reply = src + ">" + dstPath;
+            else if (q == "?APRS?") reply = "?APRSP ?APRST ?PING? ?VER";
+            else if (q == "?VER") reply = "Dire Wolf Studio " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " with Dire Wolf";
+            if (reply != null) SendNow(me, src, reply.Length > 67 ? reply.Substring(0, 67) : reply, via, false);
+            Log.Write("Answered " + q + " from " + src + " by " + (via == "rf" ? "radio" : "internet"));
+            Events.Publish(new Dictionary<string, object> { { "type", "autoAnswer" }, { "from", src }, { "q", q }, { "via", via }, { "ts", Jobs.Now() } });
+        }
+
+        // ---- sending
+        static readonly Queue<DateTime> rfTimes = new Queue<DateTime>();
+        public static bool SendNow(string from, string to, string text, string via, bool isAck)
+        {
+            string info = ":" + to.PadRight(9) + ":" + text;
+            if (via == "is") return AprsIs.Send(from, info, (isAck ? "ack to " : "message to ") + to) == null;
+            lock (rfTimes)
+            {
+                while (rfTimes.Count > 0 && (DateTime.UtcNow - rfTimes.Peek()).TotalSeconds > 60) rfTimes.Dequeue();
+                if (rfTimes.Count >= 20 && !isAck) return false;   // radio: at most 20 of our messages a minute
+                rfTimes.Enqueue(DateTime.UtcNow);
+            }
+            return ObjectBeacons.SendPacket(from, Path, info);
+        }
+
+        // Messages that want an acknowledgement: resent after 30, 60 and 120 s, one transmission per second at most.
+        public static class Outbox
+        {
+            class Item { public string From, To, Text, No, Via; public int Tries; public DateTime Next, Added = DateTime.UtcNow; }
+            static readonly List<Item> items = new List<Item>();
+            static int seq = new Random().Next(0, 1296);
+            static readonly int[] Waits = { 30, 60, 120 };
+            public static void Add(string from, string to, string text, string via)
+            {
+                lock (items)
+                {
+                    if (items.Count > 400) { Log.Write("Group outbox full; message to " + to + " dropped"); return; }
+                    seq = (seq + 1) % 1296;
+                    string no = "G" + B36(seq);
+                    items.Add(new Item { From = from, To = to, Text = text.Length > 67 ? text.Substring(0, 67) : text, No = no, Via = via, Next = DateTime.UtcNow });
+                }
+            }
+            static string B36(int v) { const string d = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"; return "" + d[v / 36 % 36] + d[v % 36]; }
+            public static void Cancel(string to) { lock (items) items.RemoveAll(x => x.To == to); }
+            public static void Acked(string from, string no) { lock (items) items.RemoveAll(x => x.To == from && x.No.Equals(no, StringComparison.OrdinalIgnoreCase)); }
+            public static int Count { get { lock (items) return items.Count; } }
+            public static void Tick()
+            {
+                Item it;
+                lock (items)
+                {
+                    int stale = items.RemoveAll(x => (DateTime.UtcNow - x.Added).TotalMinutes > 30);   // e.g. waiting for a radio that never came back
+                    if (stale > 0) Log.Write("Dropped " + stale + " group message(s) that couldn't be sent within 30 minutes");
+                    it = items.Where(x => x.Next <= DateTime.UtcNow && (x.Via == "rf" ? RfReady : IsReady)).OrderBy(x => x.Next).FirstOrDefault();
+                    if (it == null) return;
+                    if (it.Tries >= 4) { items.Remove(it); Log.Write("Message to " + it.To + " not acknowledged after 4 tries: " + it.Text); return; }
+                    it.Tries++; it.Next = DateTime.UtcNow.AddSeconds(Waits[Math.Min(it.Tries - 1, 2)]);
+                }
+                if (!SendNow(it.From, it.To, it.Text + "{" + it.No, it.Via, false)) lock (items) { it.Tries--; it.Next = DateTime.UtcNow.AddSeconds(5); }
+            }
+        }
+
+        static int busy;
+        static void Tick()
+        {
+            if (Interlocked.Exchange(ref busy, 1) == 1) return;
+            try { Outbox.Tick(); Groups.Expire(); } catch (Exception ex) { Log.Write("Message outbox: " + ex.Message); }
+            finally { Interlocked.Exchange(ref busy, 0); }
+        }
+    }
+
+    // ---------------------------------------------------------------- Groups you host (like a small ANSRVR on your own station)
+    // Members message the group name (up to 9 characters): J or CI joins, U or CO leaves, L or ? lists members,
+    // anything else goes to every member. Relayed messages come from your callsign, labelled [NAME].
+    static class Groups
+    {
+        static readonly object gate = new object();
+        static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        static double D(Dictionary<string, object> o, string k, double def) { double v; return double.TryParse(S(o, k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : def; }
+        static bool B(Dictionary<string, object> o, string k, bool def) { var s = S(o, k).ToLowerInvariant(); return s == "true" ? true : s == "false" ? false : def; }
+        public static readonly string[] Reserved = { "ANSRVR", "CQSRVR", "WXBOT", "WHO-IS", "WHO-15", "WHERE", "WHERE-IS", "SMSGTE", "WLNK-1", "QRU", "AVRS", "EMAIL", "EMAIL-2", "FIND", "BLN", "NWS", "CQ", "QST", "ALL", "APRS", "ID", "BEACON" };
+
+        public static List<Dictionary<string, object>> Cfg()
+        {
+            var j = Settings.Get("groups");
+            if (j == null)   // first run: the starter group
+                return new List<Dictionary<string, object>> { new Dictionary<string, object> { { "name", "KITSAPDEM" }, { "welcome", "KITSAPDEM: CI or J joins, CO or U leaves, other text goes to all." },
+                    { "open", true }, { "allow", "" }, { "via", "both" }, { "hours", 12 }, { "max", 20 }, { "paused", false } } };
+            try { return Program.Json.Deserialize<List<Dictionary<string, object>>>(j) ?? new List<Dictionary<string, object>>(); } catch { return new List<Dictionary<string, object>>(); }
+        }
+        public static IEnumerable<string> Names() { return Cfg().Where(g => !B(g, "paused", false)).Select(g => S(g, "name")).Where(n => n.Length > 0); }
+        public static string Find(string to) { return Names().FirstOrDefault(n => n == to); }
+        static Dictionary<string, object> Get(string name) { return Cfg().FirstOrDefault(g => S(g, "name") == name); }
+
+        // members[group][call] = {via, last, joined}
+        static Dictionary<string, Dictionary<string, Dictionary<string, object>>> Mem()
+        {
+            try { return Program.Json.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, object>>>>(Settings.Get("groupMembers") ?? "{}") ?? new Dictionary<string, Dictionary<string, Dictionary<string, object>>>(); }
+            catch { return new Dictionary<string, Dictionary<string, Dictionary<string, object>>>(); }
+        }
+        static void SaveMem(Dictionary<string, Dictionary<string, Dictionary<string, object>>> m) { Settings.Set("groupMembers", Program.Json.Serialize(m)); }
+
+        static string LogPath { get { return System.IO.Path.Combine(Program.AppDataDir, "groups-log.json"); } }
+        static Dictionary<string, List<Dictionary<string, object>>> log;
+        static Dictionary<string, List<Dictionary<string, object>>> Log2()
+        {
+            if (log != null) return log;
+            try { log = File.Exists(LogPath) ? Program.Json.Deserialize<Dictionary<string, List<Dictionary<string, object>>>>(File.ReadAllText(LogPath)) : null; } catch { }
+            return log ?? (log = new Dictionary<string, List<Dictionary<string, object>>>());
+        }
+        static void AddLog(string grp, string from, string text, string kind)
+        {
+            var l = Log2(); List<Dictionary<string, object>> list;
+            if (!l.TryGetValue(grp, out list)) l[grp] = list = new List<Dictionary<string, object>>();
+            list.Add(new Dictionary<string, object> { { "ts", Jobs.Now() }, { "from", from }, { "text", text }, { "kind", kind } });
+            if (list.Count > 300) list.RemoveRange(0, list.Count - 300);
+            try { File.WriteAllText(LogPath, Program.Json.Serialize(l)); } catch { }
+        }
+
+        static readonly Dictionary<string, Tuple<string, DateTime>> lastRelay = new Dictionary<string, Tuple<string, DateTime>>();
+        // A member replying to your callsign (instead of the group name) within 30 minutes of a relay from one group.
+        public static string MemberReplyGroup(string call)
+        {
+            lock (gate)
+            {
+                Tuple<string, DateTime> t;
+                if (!lastRelay.TryGetValue(call, out t) || (DateTime.UtcNow - t.Item2).TotalMinutes > 30) return null;
+                if (Find(t.Item1) == null) return null;
+                var m = Mem(); Dictionary<string, Dictionary<string, object>> g;
+                return m.TryGetValue(t.Item1, out g) && g.ContainsKey(call) ? t.Item1 : null;
+            }
+        }
+
+        static string ChanFor(Dictionary<string, object> g, string memberVia)
+        {
+            string gv = S(g, "via"); if (gv != "rf" && gv != "is") gv = "both";
+            return gv == "both" ? (memberVia == "is" ? "is" : "rf") : gv;
+        }
+        static void Reply(Dictionary<string, object> g, string to, string memberVia, string text)
+        {
+            string me = Station.Call(); if (me == null) return;
+            MsgHost.Outbox.Add(me, to, text, ChanFor(g, memberVia));
+        }
+
+        public static void Incoming(string grp, string src, string text, string via, bool viaReply)
+        {
+            Dictionary<string, object> g = Get(grp); if (g == null) return;
+            string me = Station.Call(); if (me == null) return;
+            string t = text.Trim(), u = t.ToUpperInvariant();
+            if (u.StartsWith("CQ " + grp + " ")) { t = t.Substring(4 + grp.Length).Trim(); u = t.ToUpperInvariant(); }
+            else if (u.StartsWith("CQ ")) { t = t.Substring(3).Trim(); u = t.ToUpperInvariant(); }
+            string cmd = u.Split(' ')[0];
+            if (u.Split(' ').Length == 2 && u.Split(' ')[1] == grp) u = cmd;   // "J KITSAPDEM"
+            lock (gate)
+            {
+                var m = Mem(); Dictionary<string, Dictionary<string, object>> mem;
+                if (!m.TryGetValue(grp, out mem)) m[grp] = mem = new Dictionary<string, Dictionary<string, object>>();
+                bool isMember = mem.ContainsKey(src);
+                if (isMember) { mem[src]["last"] = Jobs.Now(); mem[src]["via"] = via; }
+                if (u == "J" || u == "CI" || u == "JOIN" || u == "CHECKIN" || u == "CHECK IN")
+                {
+                    if (isMember) { Reply(g, src, via, "You're already in " + grp + " (" + mem.Count + " member" + (mem.Count == 1 ? "" : "s") + ")."); SaveMem(m); Changed(); return; }
+                    string why = CanJoin(g, src, mem.Count);
+                    if (why != null) { Reply(g, src, via, why); AddLog(grp, src, "asked to join: " + why, "sys"); Changed(); return; }
+                    mem[src] = new Dictionary<string, object> { { "via", via }, { "last", Jobs.Now() }, { "joined", Jobs.Now() } }; SaveMem(m);
+                    Reply(g, src, via, S(g, "welcome").Length > 0 ? S(g, "welcome") : "Joined " + grp + ".");
+                    AddLog(grp, src, "joined (" + (via == "rf" ? "radio" : "internet") + ")", "sys"); Changed(); return;
+                }
+                if (u == "U" || u == "CO" || u == "LEAVE" || u == "CHECKOUT" || u == "CHECK OUT")
+                {
+                    if (isMember) { mem.Remove(src); SaveMem(m); AddLog(grp, src, "left", "sys"); MsgHost.Outbox.Cancel(src); }
+                    Reply(g, src, via, "You've left " + grp + ". 73!"); Changed(); return;
+                }
+                if (u == "L" || u == "?" || u == "LIST" || u == "WHO")
+                {
+                    string list = grp + " (" + mem.Count + "): " + string.Join(" ", mem.Keys.OrderBy(x => x));
+                    for (int i = 0; i < list.Length && i < 67 * 3; i += 67) Reply(g, src, via, list.Substring(i, Math.Min(67, list.Length - i)));
+                    SaveMem(m); Changed(); return;
+                }
+                if (t.Length == 0) return;
+                if (!isMember)
+                {
+                    string why = CanJoin(g, src, mem.Count);
+                    if (why != null) { Reply(g, src, via, why); AddLog(grp, src, "message refused: " + why, "sys"); Changed(); return; }
+                    mem[src] = new Dictionary<string, object> { { "via", via }, { "last", Jobs.Now() }, { "joined", Jobs.Now() } };
+                    Reply(g, src, via, S(g, "welcome").Length > 0 ? S(g, "welcome") : "Joined " + grp + ".");
+                    AddLog(grp, src, "joined by sending a message", "sys");
+                }
+                SaveMem(m);
+                // Flood guard: at most 6 posts per member in 10 minutes.
+                string fk = grp + "|" + src; Queue<DateTime> q; if (!posts.TryGetValue(fk, out q)) posts[fk] = q = new Queue<DateTime>();
+                while (q.Count > 0 && (DateTime.UtcNow - q.Peek()).TotalMinutes > 10) q.Dequeue();
+                if (q.Count >= 6) { if (q.Count == 6) Reply(g, src, via, "Slow down: " + grp + " takes 6 messages per 10 minutes."); q.Enqueue(DateTime.UtcNow); AddLog(grp, src, t + "  (held back: too many)", "sys"); Changed(); return; }
+                q.Enqueue(DateTime.UtcNow);
+                Relay(g, grp, src, t, mem);
+            }
+        }
+        static readonly Dictionary<string, Queue<DateTime>> posts = new Dictionary<string, Queue<DateTime>>();
+        static string CanJoin(Dictionary<string, object> g, string call, int count)
+        {
+            if (!B(g, "open", true))
+            {
+                var allow = S(g, "allow").ToUpperInvariant().Split(new[] { ' ', ',', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (!allow.Any(a => a == call || a == call.Split('-')[0])) return "Sorry, " + S(g, "name") + " is a closed group.";
+            }
+            if (count >= (int)D(g, "max", 20)) return "Sorry, " + S(g, "name") + " is full.";
+            return null;
+        }
+        static void Relay(Dictionary<string, object> g, string grp, string src, string text, Dictionary<string, Dictionary<string, object>> mem)
+        {
+            string me = Station.Call(); if (me == null) return;
+            string line = "[" + grp + "] " + (src == me ? "" : src + ": ") + text;
+            int n = 0;
+            foreach (var kv in mem.Where(x => x.Key != src))
+            {
+                MsgHost.Outbox.Add(me, kv.Key, line, ChanFor(g, S(kv.Value, "via")));
+                lastRelay[kv.Key] = Tuple.Create(grp, DateTime.UtcNow); n++;
+            }
+            AddLog(grp, src, text, src == me ? "me" : "in");
+            Log.Write("Group " + grp + ": " + src + " → " + n + " member(s): " + text);
+            Changed();
+        }
+
+        // ---- from the window
+        public static void Post(string grp, string text)
+        {
+            string me = Station.Call(); if (me == null) throw new Exception("Set your callsign (MYCALL) in Configuration first.");
+            var g = Get(grp); if (g == null) throw new Exception("There's no group named " + grp + ".");
+            text = (text ?? "").Replace("{", "").Replace("|", "").Replace("~", "").Trim(); if (text.Length == 0) return;
+            lock (gate) { var m = Mem(); Dictionary<string, Dictionary<string, object>> mem; if (!m.TryGetValue(grp, out mem)) mem = new Dictionary<string, Dictionary<string, object>>(); Relay(g, grp, me, text, mem); }
+        }
+        public static void Remove(string grp, string call)
+        {
+            lock (gate)
+            {
+                var m = Mem(); Dictionary<string, Dictionary<string, object>> mem;
+                if (!m.TryGetValue(grp, out mem) || !mem.ContainsKey(call)) return;
+                var g = Get(grp); string via = S(mem[call], "via");
+                mem.Remove(call); SaveMem(m); AddLog(grp, call, "removed by you", "sys"); MsgHost.Outbox.Cancel(call);
+                if (g != null) Reply(g, call, via, "You've been removed from " + grp + ".");
+            }
+            Changed();
+        }
+        public static void Save(List<Dictionary<string, object>> list)
+        {
+            string me = (Station.Call() ?? "").Split('-')[0];
+            var clean = new List<Dictionary<string, object>>(); var names = new HashSet<string>();
+            foreach (var g in list ?? new List<Dictionary<string, object>>())
+            {
+                string name = S(g, "name").Trim().ToUpperInvariant();
+                if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"^[A-Z0-9]{1,9}$")) throw new Exception("Group names are 1 to 9 letters and numbers (\"" + name + "\" isn't).");
+                if (Reserved.Contains(name)) throw new Exception(name + " is already an APRS service. Choose another group name.");
+                if (System.Text.RegularExpressions.Regex.IsMatch(name, @"^[A-Z]{1,2}\d[A-Z]{1,4}$") || name == me) throw new Exception(name + " looks like a callsign. Choose a name that isn't one.");
+                if (!names.Add(name)) throw new Exception("Two groups are named " + name + ".");
+                string via = S(g, "via"); if (via != "rf" && via != "is") via = "both";
+                string welcome = S(g, "welcome").Replace("{", "").Replace("|", "").Replace("~", "").Trim(); if (welcome.Length > 67) welcome = welcome.Substring(0, 67);
+                clean.Add(new Dictionary<string, object> { { "name", name }, { "welcome", welcome }, { "open", B(g, "open", true) }, { "allow", S(g, "allow").ToUpperInvariant() },
+                    { "via", via }, { "hours", Math.Max(1, Math.Min(72, D(g, "hours", 12))) }, { "max", Math.Max(1, Math.Min(50, (int)D(g, "max", 20))) }, { "paused", B(g, "paused", false) }, { "was", S(g, "was").ToUpperInvariant() } });
+            }
+            string before = string.Join(" ", Names().OrderBy(x => x));
+            lock (gate)
+            {
+                var m = Mem();
+                foreach (var g in clean)   // renamed: move the members and tell them
+                {
+                    string was = S(g, "was"); g.Remove("was");
+                    if (was.Length > 0 && was != S(g, "name") && m.ContainsKey(was))
+                    {
+                        var mem = m[was]; m.Remove(was); m[S(g, "name")] = mem;
+                        foreach (var kv in mem) Reply(g, kv.Key, S(kv.Value, "via"), was + " is now called " + S(g, "name") + ". Send messages to " + S(g, "name") + ".");
+                        var l = Log2(); if (l.ContainsKey(was)) { l[S(g, "name")] = l[was]; l.Remove(was); }
+                    }
+                }
+                foreach (var k in m.Keys.Where(k => !clean.Any(g => S(g, "name") == k)).ToList()) m.Remove(k);
+                SaveMem(m);
+                Settings.Set("groups", Program.Json.Serialize(clean));
+            }
+            if (string.Join(" ", Names().OrderBy(x => x)) != before) AprsIs.Reconnect();   // the internet feed asks for messages to the group names
+            Log.Write("Groups saved: " + string.Join(", ", clean.Select(g => S(g, "name") + (B(g, "paused", false) ? " (paused)" : ""))));
+            Changed();
+        }
+        static DateTime lastExpire;
+        public static void Expire()
+        {
+            if ((DateTime.UtcNow - lastExpire).TotalSeconds < 60) return; lastExpire = DateTime.UtcNow;
+            bool ch = false;
+            lock (gate)
+            {
+                var m = Mem(); var cfg = Cfg();
+                foreach (var g in cfg)
+                {
+                    Dictionary<string, Dictionary<string, object>> mem; if (!m.TryGetValue(S(g, "name"), out mem)) continue;
+                    long cutoff = Jobs.Now() - (long)(D(g, "hours", 12) * 3600000);
+                    foreach (var k in mem.Where(x => (long)D(x.Value, "last", 0) < cutoff).Select(x => x.Key).ToList()) { mem.Remove(k); AddLog(S(g, "name"), k, "dropped after " + D(g, "hours", 12) + " hours quiet", "sys"); ch = true; }
+                }
+                if (ch) SaveMem(m);
+            }
+            if (ch) Changed();
+        }
+        public static Dictionary<string, object> State()
+        {
+            lock (gate)
+            {
+                var m = Mem(); var l = Log2();
+                return new Dictionary<string, object> { { "groups", Cfg() }, { "members", m },
+                    { "log", Cfg().ToDictionary(g => S(g, "name"), g => { List<Dictionary<string, object>> x; return l.TryGetValue(S(g, "name"), out x) ? (object)x.Skip(Math.Max(0, x.Count - 150)).ToList() : new List<object>(); }) },
+                    { "replyWindow", lastRelay.Where(x => (DateTime.UtcNow - x.Value.Item2).TotalMinutes < 30).Select(x => x.Key).ToList() },
+                    { "autoAnswer", MsgHost.AutoAnswer }, { "me", Station.Call() }, { "outbox", MsgHost.Outbox.Count } };
+            }
+        }
+        static void Changed() { ThreadPool.QueueUserWorkItem(_ => { try { Events.Publish(new Dictionary<string, object> { { "type", "groups" }, { "state", State() }, { "ts", Jobs.Now() } }); } catch { } }); }
+    }
+
     // ---------------------------------------------------------------- Aircraft sent to APRS as objects
     // Chosen aircraft (or, optionally, every law, fire, medical and Coast Guard aircraft) are sent as APRS objects
     // named by callsign or tail number, with course, speed and altitude. When an aircraft hasn't had a position
@@ -1633,6 +2047,23 @@ namespace DireWolfStudio
             KillQueue.Add(o);
         }
         public static bool SendKill(Dictionary<string, object> o) { return Send(o, true); }
+        // Any packet by radio through Dire Wolf's KISS port.
+        public static bool SendPacket(string from, string path, string info)
+        {
+            if (!Jobs.TncRunning || KissPort == 0) return false;
+            try
+            {
+                using (var c = new TcpClient())
+                {
+                    c.Connect(IPAddress.Loopback, KissPort);
+                    var st = c.GetStream(); var frame = Kiss(Ax25(from, "APDW18", path, info));
+                    st.Write(frame, 0, frame.Length); st.Flush(); Thread.Sleep(200);
+                }
+                Log.Write("Sent " + from + ">APDW18" + (path.Length > 0 ? "," + path : "") + ":" + info);
+                return true;
+            }
+            catch (Exception ex) { Log.Write("Couldn't send by radio: " + ex.Message); return false; }
+        }
         public static bool SendRaw(Dictionary<string, object> o) { return Send(o, false); }
 
         public static void TncReady() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); Tick(); }); }
@@ -1915,6 +2346,7 @@ namespace DireWolfStudio
                     string pass = TxEnabled && Pass.Length > 0 && call != "N0CALL-S" ? Pass : "-1";
                     loginCall = call; loginKey = TxEnabled + Pass; Verified = false;
                     if (call != "N0CALL-S") filter += " g/" + call.Split('-')[0] + "*";   // messages addressed to you
+                    foreach (var gn in Groups.Names()) filter += " g/" + gn;                  // and to the groups you host
                     var login = Encoding.ASCII.GetBytes("user " + call + " pass " + pass + " vers DireWolfStudio " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " filter " + filter + "\r\n");
                     st.Write(login, 0, login.Length);
                     string line;
@@ -1938,6 +2370,7 @@ namespace DireWolfStudio
                         long now = Jobs.Now();
                         IsCache.Add(line, now);
                         Events.Publish(new Dictionary<string, object> { { "type", "is" }, { "line", line }, { "ts", now } }, true);
+                        if (line.Contains("::")) MsgHost.OnIs(line);
                     }
                 }
                 catch (Exception ex)
@@ -3590,6 +4023,7 @@ namespace DireWolfStudio
                     if (km.Success) { ObjectBeacons.KissPort = int.Parse(km.Groups[1].Value); ObjectBeacons.TncReady(); }
                 }
                 if (text.Trim().Length > 0) lock (job.Tail) { job.Tail.Enqueue(text); while (job.Tail.Count > 20) job.Tail.Dequeue(); }
+                if (!job.IsCalibration && text.Length > 0 && text[0] == '[') { var t = text; ThreadPool.QueueUserWorkItem(_ => MsgHost.OnRf(t)); }
             }
             Events.Publish(new Dictionary<string, object> { { "type", "line" }, { "job", job.Id }, { "tool", job.Tool }, { "s", stream }, { "text", text }, { "ts", Now() } });
         }
@@ -4016,6 +4450,18 @@ namespace DireWolfStudio
                             string nm = r.Method == "POST" ? Str(b, "name") : (r.Q.ContainsKey("name") ? r.Q["name"] : "");
                             double delta = 0; if (b.ContainsKey("delta")) delta = Convert.ToDouble(b["delta"], System.Globalization.CultureInfo.InvariantCulture);
                             SendJson(s, RecLevel.Change(nm, Math.Max(-12, Math.Min(12, delta)))); return;
+                        }
+                    case "/api/groups":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string act = Str(b, "action") ?? "";
+                                if (act == "save") { var l = b["groups"] as System.Collections.IEnumerable; Groups.Save(l == null ? new List<Dictionary<string, object>>() : l.Cast<object>().Select(x => x as Dictionary<string, object>).Where(x => x != null).ToList()); }
+                                else if (act == "post") Groups.Post(Str(b, "name"), Str(b, "text"));
+                                else if (act == "remove") Groups.Remove(Str(b, "name"), Str(b, "call"));
+                                else if (act == "autoAnswer") Settings.Set("autoAnswer", Bool(b, "on") ? "true" : "false");
+                            }
+                            SendJson(s, Groups.State()); return;
                         }
                     case "/api/acsend":
                         {
