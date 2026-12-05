@@ -39,6 +39,7 @@ a{color:var(--cyan)}
 .brand b{font-family:var(--display);font-size:17px;font-weight:600;line-height:1.1;display:block}
 .brand span{font-size:11.5px;color:var(--faint);display:block}
 .brand .credit{font-size:10.5px;margin-top:2px;opacity:.85}
+.brand .ver{display:block;color:var(--muted);text-decoration:none;opacity:.75;margin-top:3px}.brand .ver:hover,.brand .ver:focus-visible{opacity:1;text-decoration:underline}
 .navgroup{font-size:12px;color:var(--faint);padding:14px 10px 4px}
 .nav{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:var(--r-sm);padding:7px 10px;text-align:left;color:var(--muted);cursor:pointer}
 .nav svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -263,6 +264,25 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .grpmem .chip small{color:var(--muted)}
 .grpmem .x{background:none;border:0;color:var(--muted);cursor:pointer;padding:0 4px;font-size:11px}.grpmem .x:hover{color:var(--bad,#E5484D)}
 .groupsbody{max-height:70vh;overflow:auto}
+.netchip{background:none;cursor:pointer;padding:3px 7px;font:inherit;color:var(--muted);opacity:.6}
+.netchip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6}
+.netchip span:empty{display:none}
+.netchip.off{opacity:1;color:#F5B94B;border-color:rgba(245,185,75,.55)}
+.netchip:focus-visible{outline:2px solid var(--acc,#F0B03C);outline-offset:2px;opacity:1}
+.netst{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;background:var(--raised);color:var(--muted)}
+.netst.ok{background:rgba(46,160,90,.18);color:#5FD08A}.netst.down{background:rgba(245,185,75,.18);color:#F5B94B}
+.cfgwrap{display:grid;grid-template-columns:210px 1fr;gap:16px;align-items:start}
+.cfgnav{position:sticky;top:0;display:flex;flex-direction:column;gap:2px;padding:8px 0;border:1px solid var(--line);border-radius:10px;background:var(--chassis)}
+.cfgnav input{margin:4px 10px 8px;width:auto}
+.cfgitem{display:block;text-align:left;background:none;border:0;border-left:3px solid transparent;color:inherit;padding:8px 12px;cursor:pointer}
+.cfgitem b{display:block;font-size:13.5px}.cfgitem span{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.cfgitem:hover{background:var(--raised)}.cfgitem.on{background:var(--raised);border-left-color:var(--acc,#F0B03C)}
+.cfgitem:focus-visible{outline:2px solid var(--acc,#F0B03C);outline-offset:-2px}
+.cfghit{outline:2px solid var(--acc,#F0B03C);outline-offset:3px;border-radius:4px}
+@media (max-width:900px){.cfgwrap{grid-template-columns:1fr}.cfgnav{position:static;flex-direction:row;flex-wrap:wrap}.cfgnav input{flex-basis:100%}}
+.mapwx #mapWxTime.stale{color:#F5B94B}
+.wxalert{border-color:#E11D48;color:#FFB4C1}
+.aprs .lab .wxl{display:block;font-weight:500;opacity:.9;font-size:.92em}
 input[style*="uppercase"]::placeholder{text-transform:none}
 .groupsbody section{padding:4px 0 16px;border-bottom:1px solid var(--line);margin-bottom:12px}.groupsbody section:last-child{border-bottom:0}
 .groupsbody h2{font-size:15px;margin:0 0 8px}.groupsbody h3{font-size:13px;margin:14px 0 6px;color:var(--muted);font-weight:600}
@@ -453,7 +473,7 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
 <body>
 
 <aside class="rail" aria-label="Sections">
-  <div class="brand"><img src="/icon.png?t=__TOKEN__" alt=""><div><b>Dire Wolf Studio</b><span>Software TNC console</span><span class="credit">Imagined by WA7JH<br>Built by Claude</span></div></div>
+  <div class="brand"><img src="/icon.png?t=__TOKEN__" alt=""><div><b>Dire Wolf Studio</b><span>Software TNC console</span><span class="credit">Imagined by WA7JH<br>Built by Claude</span><a href="#" class="credit ver" id="verLine" title="About and what changed"></a></div></div>
 
   <div class="navgroup">Operate</div>
   <button class="nav on" data-go="station"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Station</span><i class="dot" id="dotTnc"></i></button>
@@ -474,6 +494,7 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
   <button class="nav" data-go="coords"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Coordinates</span></button>
   <button class="nav" data-go="gpx"><svg viewBox="0 0 24 24"><path d="M3 18l5-6 4 3 5-8 4 5"/><circle cx="3" cy="18" r="1"/></svg><span>Track export</span></button>
   <button class="nav" data-go="cmd"><svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 17h7"/></svg><span>Command line</span><i class="dot" id="dotCmd"></i></button>
+  <button class="nav" data-go="net"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z"/></svg><span>Internet</span></button>
   <button class="nav" data-go="docs"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Documentation</span></button>
 
   <div class="foot">
@@ -488,6 +509,7 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
     <div><h1 id="pageTitle">Station</h1><div class="sub" id="pageSub"></div></div>
     <div class="right" id="topChips">
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
+      <button class="chip netchip" id="chipNet" title="Internet: working. Click for details."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z"/></svg><span></span></button>
       <span class="chip" id="chipTnc"><i></i><span>TNC stopped</span></span>
     </div>
   </header>
@@ -626,6 +648,15 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
     <label class="check small" title="Ships from AIS. Set it up on the Configuration page."><input type="checkbox" id="mapShips"> Ships</label>
     <button class="btn sm primary" id="mapAddObj" style="margin-left:auto">Add object</button>
   </div>
+  <div class="mapview small mapwx">
+    <label class="check small" title="NWS weather radar (US), updating every 5 minutes"><input type="checkbox" id="mapWx"> Weather radar</label>
+    <label class="small">Radar <input type="range" id="mapWxOp" min="20" max="100" step="5" value="70" aria-label="Radar strength"></label>
+    <button class="btn sm" id="mapWxPlay" aria-pressed="false" title="Loop the last 50 minutes">▶ Play</button>
+    <span class="small muted" id="mapWxTime"></span>
+    <label class="check small" title="National Weather Service warnings, outlined on the map"><input type="checkbox" id="mapWxWarn"> Warnings</label>
+    <label class="check small" title="Temperature and wind next to APRS weather stations"><input type="checkbox" id="mapWxLab"> Weather labels</label>
+    <button class="btn sm wxalert" id="mapWxAlert" style="display:none"></button>
+  </div>
   <div class="mapview small">
     <label class="check small"><input type="checkbox" id="mapNames" checked> Names</label>
     <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
@@ -636,6 +667,8 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
     <label class="check small" title="Combine crowded stations and objects into numbered groups when zoomed out"><input type="checkbox" id="mapCluster" checked> Group crowded symbols</label>
     <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
     <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
+    <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>
+    <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
     <span style="margin-left:auto"></span>
     <button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button>
     <button class="btn sm" id="mapFull" title="Fill the screen with the map. Press Esc to exit.">Full screen</button>
@@ -1173,6 +1206,15 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
 </section>
 
 <!-- ======================================================= DOCS -->
+<section data-page="net" data-title="Internet" data-sub="What the Studio gets from the internet, and what's saved for when it's down">
+  <div class="note tip" id="netSummary"></div>
+  <div class="panel"><h2>Internet services</h2>
+    <table class="tbl"><thead><tr><th>Service</th><th>Status</th><th>Last worked</th><th>Saved for offline</th></tr></thead><tbody id="netRows"></tbody></table>
+    <p class="hint" style="margin-top:8px">The Studio watches the connections it already makes. Only when everything has been quiet for 2 minutes does it try one small connection a minute to see whether the internet is back. Map tiles are saved as you view them and kept at least 7 days; OpenStreetMap doesn't allow downloading areas ahead of time.</p></div>
+  <div class="panel"><h2>Local network</h2>
+    <table class="tbl"><tbody id="netLocal"></tbody></table>
+    <p class="hint" style="margin-top:8px">Feeders on your own network (dump1090, dump978, AIS-catcher) and radio don't need the internet.</p></div>
+</section>
 <section data-page="docs" data-title="Documentation" data-sub="Guides that came with Dire Wolf">
   <div class="doclist" id="docList"></div>
   <div class="panel" style="margin-top:16px">
@@ -1406,6 +1448,7 @@ function connectEvents(){
     if (ev.type === 'adsb'){ ADSB.onEvent(ev); return; }
     if (ev.type === 'acSend'){ ACS.set(ev.list); return; }
     if (ev.type === 'groups'){ GRP.set(ev.state); return; }
+    if (ev.type === 'net'){ NET.set(ev.online); if (ev.online) MSG.tick(); return; }
     if (ev.type === 'autoAnswer'){ toast('Answered '+({'?APRSP':'a position request','?APRST':'a path query','?APRS?':'a query list request','?VER':'a version query'}[ev.q]||ev.q)+' from '+ev.from+' ('+(ev.via==='rf'?'radio':'internet')+').'); return; }
     if (ev.type === 'adsbFeeds'){ if (ADSB.cfg) ADSB.cfg.feeds = ev.feeds; ADSB.feedStatus(ev.feeds); return; }
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
@@ -1462,6 +1505,8 @@ function go(page){
   try { localStorage.setItem('dws.page', page); } catch(e){}
   if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); }
   if (page==='gpx') gxRefresh();
+  if (page==='net') NET.load();
+  if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);
   if (page==='heard') renderHeard();
   if (page==='map') MAP.show();
   if (page==='messages') MSG.render();
@@ -2725,7 +2770,7 @@ $('#changeDir').onclick = async () => {
 };
 
 async function refreshInfo(){ INFO = await api('/api/info'); applyInfo(); }
-function applyInfo(){ try { $('#aboutVer').textContent = INFO.studioVersion || ''; } catch(e){}
+function applyInfo(){ try { $('#aboutVer').textContent = INFO.studioVersion || ''; $('#verLine').textContent = 'Version ' + (INFO.studioVersion || '?') + ' · ' + (INFO.direwolfVersion ? 'Dire Wolf ' + INFO.direwolfVersion : 'Dire Wolf not found'); if (INFO.online === false) NET.set(false); } catch(e){}
   $('#toolDirLabel').textContent = INFO.toolDir;
   const cur = $('#optConf').value;
   $('#optConf').innerHTML = INFO.confs.map(c=>`<option>${esc(c)}</option>`).join('') || '<option value="">direwolf.conf (not found)</option>';
@@ -3020,12 +3065,14 @@ const MSG = {
     if (fresh) toast('Message from '+from+': '+text);
   },
   via(to){ const c = this.convs[to]; if (c && c.via) return c.via; const lastIn = c && [...c.items].reverse().find(x => x.dir==='in'); return lastIn && lastIn.viaIs && ISTX.ready() ? 'is' : 'rf'; },
+  st_txOn(){ return !!(ISTX.st && ISTX.st.tx); },
   async send(to, text){
     to = to.toUpperCase().trim(); text = text.replace(/[|~{]/g,'').slice(0,67);
     if (!MY.call) { toast('Set your callsign in Configuration first.', true); return; }
     const via = this.via(to);
     if (via === 'rf' && !TNC.running) { toast('Start the TNC first, or choose Send by internet.', true); return; }
-    if (via !== 'rf' && !ISTX.ready()) { toast('Turn on Transmit to APRS-IS in Configuration first.', true); if (via === 'is') return; }
+    const queueForNet = via !== 'rf' && !NET.online && this.st_txOn();   // set up for the internet, but it's down: queue it
+    if (via !== 'rf' && !ISTX.ready() && !queueForNet) { toast('Turn on Transmit to APRS-IS in Configuration first.', true); if (via === 'is') return; }
     const no = String(this.nextNo++ % 1000 || this.nextNo++);
     const it = {dir:'out', text, no, ts:Date.now(), status:'sending', tries:0, last:0};
     this.conv(to).items.push(it); this.cur = to; this.save(); this.render();
@@ -3049,7 +3096,12 @@ const MSG = {
   },
   async transmit(to, it){
     it.tries++; it.last = Date.now();
-    const via = this.via(to), info = `:${to.padEnd(9,' ')}:${it.text}{${it.no}`; let sent = 0, err = '';
+    let via = this.via(to); const info = `:${to.padEnd(9,' ')}:${it.text}{${it.no}`; let sent = 0, err = '';
+    if (via === 'is' && !NET.online) {   // internet down: by radio if we can, otherwise wait for it (up to 30 minutes)
+      if (TNC.running) { via = 'rf'; it.note = 'Internet down: sent by radio'; }
+      else { it.tries--; it.status = 'wait'; it.note = 'Waiting for the internet'; it.waitSince = it.waitSince || Date.now(); this.save(); this.render(); return; }
+    }
+    if (via === 'both' && !NET.online) via = 'rf';
     if (via !== 'is' && TNC.running) { try { await sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${info}`); sent++; } catch(e){ err = e.message; } }
     if (via !== 'rf') { try { await api('/api/istx', {src:MY.call, send:info, what:'message to '+to}); sent++; } catch(e){ err = e.message; } }
     if (!sent) { it.status = 'fail'; it.note = err || 'Nothing to send it with'; }
@@ -3059,7 +3111,8 @@ const MSG = {
     const waits = [30e3, 60e3, 120e3];
     Object.values(this.convs).forEach(c => c.items.forEach(it => {
       if (it.dir!=='out' || it.status==='ok' || it.status==='fail') return;
-      if (Date.now()-it.last < waits[Math.min(it.tries-1, 2)]) return;
+      if (it.status === 'wait') { if (Date.now() - it.waitSince > 30*60e3) { it.status = 'fail'; it.note = 'The internet didn\'t come back within 30 minutes'; this.save(); this.render(); return; } if (NET.online || TNC.running) { it.status = 'retry'; it.note = ''; this.transmit(c.call, it); } return; }
+      if (Date.now()-it.last < waits[Math.min(Math.max(it.tries,1)-1, 2)]) return;
       const v = this.via(c.call);
       if (it.tries >= 4 || (v === 'rf' && !TNC.running)) { it.status = 'fail'; it.note = it.tries >= 4 ? 'No acknowledgement after 4 tries' : 'TNC stopped'; this.save(); this.render(); return; }
       it.status = 'retry'; this.transmit(c.call, it);
@@ -3082,7 +3135,7 @@ const MSG = {
     const isG = c.call.startsWith('ans:'), gName = c.call.slice(4), gSrv = (GROUPS.mine()[gName]||{}).server;
     if (isG) { $('#thrText').placeholder = gSrv ? 'Message to everyone in '+gName+' (through '+gSrv+')' : 'You\'ve left this group'; $('#thrText').disabled = $('#thrSend').disabled = !gSrv; }
     $('#thrCall').textContent = isG ? gName : c.call; $('#thrInfo').innerHTML = isG ? esc('Group · '+(gSrv ? 'through '+gSrv+' · ' : 'left · ')+'messages from its members show here') : SVC_NAMES[c.call] ? esc(SVC_NAMES[c.call]) : `<button class="copy" data-call="${esc(c.call)}">aprs.fi</button> <button class="copy" data-ask="${esc(c.call)}">Ask…</button>`;
-    const st = it => it.dir!=='out' ? '' : it.status==='ok' ? '<small class="ok">Delivered</small>' : it.status==='fail' ? `<small class="bad">Not delivered${it.note?': '+esc(it.note):''}</small>` : `<small>${it.tries>1?'Trying again ('+it.tries+' of 4)':'Sent, waiting for acknowledgement'}</small>`;
+    const st = it => it.dir!=='out' ? '' : it.status==='ok' ? '<small class="ok">Delivered</small>' : it.status==='fail' ? `<small class="bad">Not delivered${it.note?': '+esc(it.note):''}</small>` : it.status==='wait' ? '<small>Waiting for the internet (goes out when it\'s back)</small>' : `<small>${it.note ? esc(it.note)+' · ' : ''}${it.tries>1?'Trying again ('+it.tries+' of 4)':'Sent, waiting for acknowledgement'}</small>`;
     $('#bubbles').innerHTML = (isG && !c.items.length ? '<div class="empty">Messages from '+esc(gName)+' show here. Type below to send to everyone in it.</div>' : '') + c.items.map(it => `<div class="bub${it.dir==='out'?' me':''}">${it.from ? `<b class="who">${esc(it.from)}</b> ` : ''}${esc(isG && it.groupText ? it.groupText : it.text)}${it.dir==='in' && c.call==='WXBOT' && metarPlain(it.text) ? `<span class="dec">${esc(metarPlain(it.text))}</span>` : ''}${it.note && it.dir==='in' ? `<span class="dec">${esc(it.note)}</span>` : ''}<small>${it.viaIs?'Internet · ':''}${new Date(it.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</small>${st(it)}</div>`).join('');
     $('#bubbles').scrollTop = 1e9;
   }
@@ -3399,6 +3452,197 @@ $('#groupsClose').onclick = () => GROUPS.close();
 $('#groupsDlg').addEventListener('keydown', e => { if (e.key==='Escape') GROUPS.close(); });
 setInterval(() => GROUPS.render(), 30e3);
 
+/* ================================================ WEATHER ON THE MAP */
+// Live NWS radar (refreshes every 5 minutes, saved for offline), a Play button that loops the last 50 minutes,
+// NWS warnings outlined on the map, warnings at your station, and temperature/wind labels on APRS weather stations.
+const WX = {
+  live:null, frames:[], timer:null, playing:false, stamp:0, valid:null, alertsLayer:null, atStation:[], playLoops:0,
+  url(layer){ return '/wx/'+layer+'/{z}/{x}/{y}.png?t='+TOKEN+'&v='+this.stamp; },
+  opts(){ return {maxNativeZoom:11, maxZoom:18, opacity:(+$('#mapWxOp').value||70)/100, zIndex:350, attribution:'Radar and warnings: National Weather Service (radar via Iowa Environmental Mesonet)'}; },
+  on(){ return $('#mapWx').checked; },
+  apply(){
+    if (!MAP.map) return;
+    if (this.on()) {
+      if (!this.live) { this.stamp = Math.floor(Date.now()/300e3); this.live = L.tileLayer(this.url('nexrad-n0q-900913'), this.opts()).addTo(MAP.map); this.info(); }
+      this.live.setOpacity((+$('#mapWxOp').value||70)/100);
+      clearInterval(this.timer); this.timer = setInterval(() => this.refresh(), 60e3);
+    } else { this.stop(); if (this.live) { MAP.map.removeLayer(this.live); this.live = null; } clearInterval(this.timer); this.timer = null; $('#mapWxTime').textContent = ''; }
+    $('#mapWxPlay').disabled = !this.on(); $('#mapWxOp').disabled = !this.on();
+    this.alerts();
+  },
+  // Every minute: a new 5-minute stamp means fresh tiles.
+  refresh(){
+    const st = Math.floor(Date.now()/300e3);
+    if (st !== this.stamp) { this.stamp = st; if (this.live && !this.playing) this.live.setUrl(this.url('nexrad-n0q-900913')); this.info(); }
+    else this.info(true);
+    if (Date.now() - (this.alertsAt||0) > 300e3) this.alerts();
+  },
+  async info(quiet){
+    try { const r = await api('/api/wx/radar'); this.valid = r.valid ? new Date(r.valid) : null; this.offline = !r.online; } catch(e){}
+    if (!this.playing) this.showTime(this.valid);
+  },
+  showTime(t, extra, looping){
+    const old = !looping && t && Date.now() - t > 20*60e3;
+    const off = !looping && (this.offline || old);
+    $('#mapWxTime').textContent = t ? 'Radar ' + t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) + (extra||'') + (off ? ' (saved, offline)' : '') : (this.on() ? 'Radar: waiting…' : '');
+    $('#mapWxTime').classList.toggle('stale', !!off);
+  },
+  play(){
+    if (this.playing) { this.stop(); return; }
+    if (!this.on() || !MAP.map) return;
+    const mins = [50,45,40,35,30,25,20,15,10,5,0];
+    this.frames = mins.map(m => ({m, layer:L.tileLayer(this.url(m ? 'nexrad-n0q-900913-m'+String(m).padStart(2,'0')+'m' : 'nexrad-n0q-900913'), Object.assign(this.opts(), {opacity:0})).addTo(MAP.map)}));
+    this.playing = true; this.playLoops = 0; $('#mapWxPlay').textContent = '■ Stop'; $('#mapWxPlay').setAttribute('aria-pressed','true');
+    if (this.live) this.live.setOpacity(0);
+    let i = 0;
+    this.playTimer = setInterval(() => {
+      const op = (+$('#mapWxOp').value||70)/100;
+      this.frames.forEach((f, j) => f.layer.setOpacity(j === i ? op : 0));
+      const t = this.valid ? new Date(this.valid - mins[i]*60e3) : null;
+      this.showTime(t, mins[i] ? ' (' + mins[i] + ' min ago)' : ' (now)', true);
+      i = (i + 1) % this.frames.length;
+      if (i === 0 && ++this.playLoops >= 5) this.stop();
+    }, 600);
+  },
+  stop(){
+    if (!this.playing) return;
+    clearInterval(this.playTimer); this.playing = false;
+    this.frames.forEach(f => MAP.map.removeLayer(f.layer)); this.frames = [];
+    $('#mapWxPlay').textContent = '▶ Play'; $('#mapWxPlay').setAttribute('aria-pressed','false');
+    if (this.live) { this.live.setUrl(this.url('nexrad-n0q-900913')); this.live.setOpacity((+$('#mapWxOp').value||70)/100); }
+    this.showTime(this.valid);
+  },
+  color(ev){ ev = ev||'';
+    return /Tornado/i.test(ev) ? '#E11D48' : /Severe Thunderstorm/i.test(ev) ? '#F97316' : /Flash Flood/i.test(ev) ? '#16A34A' : /Flood/i.test(ev) ? '#22C55E' : /Blizzard|Winter|Ice|Snow|Freez/i.test(ev) ? '#7C3AED'
+      : /Wind|Gale|Storm Warning|Hurricane|Tropical/i.test(ev) ? '#B45309' : /Fire|Red Flag/i.test(ev) ? '#DC2626' : /Special Marine|Marine/i.test(ev) ? '#0EA5E9' : /Heat/i.test(ev) ? '#DB2777' : '#CA8A04'; },
+  async alerts(){
+    if (!MAP.map) return;
+    if (!$('#mapWxWarn').checked) { if (this.alertsLayer) { MAP.map.removeLayer(this.alertsLayer); this.alertsLayer = null; } this.atStation = []; this.badge(); return; }
+    this.alertsAt = Date.now();
+    const b = MAP.map.getBounds(), q = `s=${b.getSouth().toFixed(3)}&w=${b.getWest().toFixed(3)}&n=${b.getNorth().toFixed(3)}&e=${b.getEast().toFixed(3)}` + (MY.lat!=null ? `&lat=${MY.lat.toFixed(3)}&lon=${MY.lon.toFixed(3)}` : '');
+    let r; try { r = await api('/api/wx/alerts?'+q); } catch(e){ return; }
+    if (!$('#mapWxWarn').checked) return;
+    if (this.alertsLayer) MAP.map.removeLayer(this.alertsLayer);
+    const pop = a => `<div class="pp"><div class="pp-h"><div><div class="pp-t">${esc(a.event)}</div><div class="pp-s">Until ${a.expires ? new Date(a.expires).toLocaleString([], {weekday:'short', hour:'2-digit', minute:'2-digit'}) : '?'}</div></div></div><div class="pp-x">${esc(a.headline||'')}</div><p class="pp-x" style="white-space:pre-wrap;max-height:180px;overflow:auto">${esc(a.desc||'')}</p>${a.instr ? `<p class="pp-x"><b>What to do:</b> ${esc(a.instr)}</p>` : ''}<div class="pp-m">${esc(a.area||'')} · National Weather Service</div></div>`;
+    this.alertsLayer = L.geoJSON({type:'FeatureCollection', features:(r.alerts||[]).filter(a => a.geometry).map(a => ({type:'Feature', geometry:a.geometry, properties:a}))}, {
+      style:f => ({color:this.color(f.properties.event), weight:2, opacity:.95, fillOpacity:.12, dashArray:/Watch/i.test(f.properties.event) ? '6 4' : null}),
+      onEachFeature:(f, l) => l.bindPopup(pop(f.properties), {maxWidth:360})
+    }).addTo(MAP.map);
+    this.atStation = r.atStation || []; this.badge(pop);
+  },
+  badge(pop){
+    const n = this.atStation.length, el = $('#mapWxAlert');
+    el.style.display = n ? '' : 'none';
+    el.textContent = n === 1 ? this.atStation[0].event + ' at your station' : n + ' alerts at your station';
+    el.onclick = () => { if (!MAP.map || MY.lat==null) return; L.popup({maxWidth:380}).setLatLng([MY.lat, MY.lon]).setContent(this.atStation.map(a => pop ? pop(a) : esc(a.event)).join('<hr style="border:0;border-top:1px solid var(--line);margin:8px 0">')).openOn(MAP.map); };
+  }
+};
+// Weather reports from APRS weather stations: "c/s g t r p P h b" fields (wind in mph, temperature °F, pressure tenths of mb).
+function aprsWx(s){
+  if (!s) return null; const w = {}; let m;
+  if ((m = /^(\d{3}|\.{3}|\s{3})\/(\d{3}|\.{3}|\s{3})/.exec(s))) { if (/\d/.test(m[1])) w.dir = +m[1]; if (/\d/.test(m[2])) w.spd = +m[2]; s = s.slice(7); }
+  else if ((m = /^c(\d{3}|\.{3})s(\d{3}|\.{3})/.exec(s))) { if (/\d/.test(m[1])) w.dir = +m[1]; if (/\d/.test(m[2])) w.spd = +m[2]; s = s.slice(8); }
+  if ((m = /g(\d{3})/.exec(s))) w.gust = +m[1];
+  if ((m = /t(-?\d{2,3})/.exec(s))) w.tf = +m[1];
+  if ((m = /h(\d{2})/.exec(s))) w.hum = +m[1] || 100;
+  if ((m = /b(\d{5})/.exec(s))) w.mb = +m[1] / 10;
+  return w.tf != null || w.spd != null ? w : null;
+}
+function wxLabel(w){
+  if (!w) return '';
+  const km = UNITS === 'km', t = w.tf != null ? (km ? Math.round((w.tf-32)*5/9)+'°C' : w.tf+'°F') : '';
+  const wind = w.spd != null ? (w.spd === 0 ? 'calm' : (w.dir != null ? compass(w.dir)+' ' : '') + (km ? Math.round(w.spd*1.609)+' km/h' : w.spd+' mph') + (w.gust ? ' g'+(km ? Math.round(w.gust*1.609) : w.gust) : '')) : '';
+  return [t, wind].filter(Boolean).join(' · ');
+}
+
+/* ================================================ INTERNET STATUS */
+const NET = {
+  online:true, st:null,
+  set(on){ this.online = on; const c = $('#chipNet'); c.classList.toggle('off', !on); c.querySelector('span').textContent = on ? '' : 'Offline · using saved data'; c.title = on ? 'Internet: working. Click for details.' : 'The internet isn\'t reachable. Radio, maps you\'ve viewed and saved data still work. Click for details.'; if ($('section[data-page="net"]').classList.contains('on')) this.load(); },
+  async load(){ try { this.st = await api('/api/net'); this.set(this.st.online); this.render(); } catch(e){} },
+  render(){
+    const st = this.st; if (!st) return;
+    const word = {ok:'Working', idle:'Not used yet', down:'Not reachable', unused:'Off'}, ago = t => { if (!t) return ''; const m = Math.round((Date.now()-t)/60000); return m < 1 ? 'just now' : m < 60 ? m+' min ago' : m < 2880 ? Math.round(m/60)+' h ago' : Math.round(m/1440)+' days ago'; };
+    $('#netSummary').innerHTML = st.online ? '<b>Internet is working.</b> Everything below that uses it is available.' : `<b>The internet isn't reachable</b> (since ${new Date(st.since).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}). Radio works as normal; saved maps, radar, warnings and APRS-IS stations are shown with their age, and messages for the internet wait until it's back.`;
+    $('#netRows').innerHTML = st.services.map(r => `<tr><td><b>${esc(r.label)}</b>${r.detail ? `<div class="small muted">${esc(r.detail)}</div>` : ''}</td><td><span class="netst ${r.state}">${word[r.state]||r.state}</span>${r.state==='down' && r.err ? `<div class="small muted">${esc(r.err)}</div>` : ''}</td><td class="small">${r.ok ? 'Worked '+ago(r.ok) : '—'}</td><td class="small">${esc(r.saved||'')}</td></tr>`).join('');
+    $('#netLocal').innerHTML = st.local.map(r => `<tr><td><b>${esc(r.label)}</b></td><td><span class="netst ${r.state}">${word[r.state]||r.state}</span></td><td class="small muted" colspan="2">${esc(r.detail||'')}</td></tr>`).join('');
+  }
+};
+setInterval(() => { if ($('section[data-page="net"]').classList.contains('on')) NET.load(); }, 15e3);
+$('#chipNet').onclick = () => go('net');
+
+/* ================================================ CONFIGURATION MENU */
+// Groups the Configuration sections behind a menu on the left, one group at a time, with a status line under each.
+const CFM = {
+  groups:[
+    {id:'station', name:'Station', h:['Station','Client ports']},
+    {id:'radio', name:'Radio', h:['Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
+    {id:'aprs', name:'APRS', h:['Position and beacon','Digipeater','Internet gateway']},
+    {id:'internet', name:'Internet', h:['Sending to APRS-IS','Answering queries']},
+    {id:'air', name:'Aircraft and ships', h:['Aircraft (ADS-B)','Ships (AIS)','SDR receivers']}
+  ],
+  cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel'],
+  init(){
+    if (this.ready) return; this.ready = true;
+    $$('#cfForm .panel').forEach(p => { const h = p.querySelector('h2'); if (!h) return; const t = h.textContent.trim();
+      const g = this.groups.find(g => g.h.some(x => t.startsWith(x))); if (g) { p.dataset.cfg = g.id; (this.panels[g.id] = this.panels[g.id] || []).push(p); } });
+    const wrap = document.createElement('div'); wrap.className = 'cfgwrap'; const nav = document.createElement('nav'); nav.className = 'cfgnav'; nav.id = 'cfgNav'; nav.setAttribute('aria-label', 'Configuration sections');
+    const form = $('#cfForm'); form.parentNode.insertBefore(wrap, form); wrap.appendChild(nav); wrap.appendChild(form);
+    nav.innerHTML = `<input id="cfgFind" placeholder="Find a setting" aria-label="Find a setting">` + this.groups.map(g => `<button class="cfgitem" data-cfg="${g.id}"><b>${g.name}</b><span id="cfgSt_${g.id}"></span></button>`).join('') + '<div class="small muted" id="cfgFindNote" style="padding:4px 12px"></div>';
+    nav.addEventListener('click', e => { const b = e.target.closest('.cfgitem'); if (b) this.show(b.dataset.cfg); });
+    $('#cfgFind').addEventListener('input', () => this.find($('#cfgFind').value));
+    $('#cfgFind').addEventListener('keydown', e => { if (e.key === 'Enter') this.find($('#cfgFind').value, true); });
+    this.selfSaved.forEach(id => { const p = document.getElementById(id); if (!p) return;
+      p.addEventListener('input', e => { if (e.target.matches('input,select,textarea')) this.dirty.add(id); });
+      p.addEventListener('change', e => { if (e.target.matches('input[type=checkbox]') && e.target.closest('label.check')) return; if (e.target.matches('input,select,textarea')) this.dirty.add(id); });
+      p.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => this.dirty.delete(id), 50); });
+    });
+    let last = 'station'; try { last = localStorage.getItem('dws.cfgGroup') || 'station'; } catch(e){}
+    this.show(this.groups.some(g => g.id===last) ? last : 'station', true);
+  },
+  show(id, quiet){
+    if (this.cur && this.cur !== id && !quiet) {
+      const open = [...this.dirty].filter(pid => (this.panels[this.cur]||[]).some(p => p.id === pid));
+      if (open.length && !confirm('You changed settings in ' + open.map(pid => document.getElementById(pid).querySelector('h2').firstChild.textContent.trim()).join(' and ') + ' without saving them. Leave this section and discard those changes?')) return false;
+      open.forEach(pid => this.dirty.delete(pid));
+    }
+    this.cur = id; try { localStorage.setItem('dws.cfgGroup', id); } catch(e){}
+    $$('#cfForm .panel').forEach(p => { if (p.dataset.cfg) p.style.display = p.dataset.cfg === id ? '' : 'none'; });
+    $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length) d.style.display = ps.some(p => p.dataset.cfg === id) ? '' : 'none'; });   // the "by hand" fold-out belongs to Radio
+    $$('#cfForm > .grid').forEach(g => { const ps = [...g.children].filter(c => c.classList.contains('panel')); if (ps.length) g.style.display = ps.some(p => p.style.display !== 'none') ? '' : 'none'; });
+    $$('#cfgNav .cfgitem').forEach(b => b.classList.toggle('on', b.dataset.cfg === id));
+    this.status(); return true;
+  },
+  // Open the group holding an element (used by links elsewhere that point at a setting).
+  reveal(el){ const p = el && el.closest && el.closest('#cfForm .panel'); if (p && p.dataset.cfg && p.dataset.cfg !== this.cur) this.show(p.dataset.cfg, true); const d = el && el.closest && el.closest('#cfForm details'); if (d && !d.open) d.open = true; },
+  find(q, go2){
+    q = (q||'').trim().toLowerCase(); $('#cfgFindNote').textContent = '';
+    if (q.length < 2) return;
+    const els = $$('#cfForm h2, #cfForm label, #cfForm .l, #cfForm .hint, #cfForm h3');
+    const hit = els.find(el => el.closest('.panel[data-cfg]') && el.textContent.toLowerCase().includes(q));
+    if (!hit) { $('#cfgFindNote').textContent = 'No setting matches.'; return; }
+    this.reveal(hit); $('#cfgFindNote').textContent = 'In ' + this.groups.find(g => g.id === this.cur).name;
+    if (go2 || q.length >= 3) { hit.scrollIntoView({block:'center'}); hit.classList.add('cfghit'); setTimeout(() => hit.classList.remove('cfghit'), 1600); }
+  },
+  status(){
+    const t = (typeof CF !== 'undefined' && CF.text) || '', has = re => re.test(t);
+    const ptt = /^\s*PTT\s+(.+)$/mi.exec(t), cat = /^# Dire Wolf Studio CAT PTT/m.test(t), pb = /^\s*PBEACON\b.*every=(\d+)/mi.exec(t);
+    const st = {
+      station:MY.call || 'No callsign set yet',
+      radio:cat ? 'PTT by CAT command' : ptt ? 'PTT: ' + ptt[1].trim().slice(0, 28) : 'No push to talk set',
+      aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
+      internet:'Sending to APRS-IS: ' + (typeof ISTX !== 'undefined' && ISTX.ready() ? 'on' : 'off') + ' · answers ' + ((typeof GRP !== 'undefined' && GRP.st.autoAnswer) ? 'on' : 'off'),
+      air:(() => { try { const n = (ADSB.cfg && ADSB.cfg.on ? 1 : 0) + ((ADSB.cfg && ADSB.cfg.feeds) || []).length; return (n ? n + ' aircraft source' + (n===1?'':'s') : 'No aircraft') + ' · ' + (SHIPS.cfg && SHIPS.cfg.on ? 'ships on' : 'ships off'); } catch(e){ return ''; } })()
+    };
+    this.groups.forEach(g => { const el = document.getElementById('cfgSt_'+g.id); if (el) el.textContent = st[g.id] || ''; });
+  }
+};
+// Links elsewhere that scroll to a setting open its group first.
+(() => { const of = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function(...a){ try { if (CFM.ready && this.closest && this.closest('#cfForm')) CFM.reveal(this); } catch(e){} return of.apply(this, a); }; })();
+(() => { const orig = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function(...a){ try { if (CFM.ready && this.closest && this.closest('#cfForm')) CFM.reveal(this); } catch(e){} return orig.apply(this, a); }; })();
+
+$('#verLine').onclick = e => { e.preventDefault(); go('docs'); };
+
 /* ================================================ MAP */
 const MAP = {
   map:null, ents:{}, marks:{}, lines:{}, me:null, loading:null, follow:null, placing:false, objs:[],
@@ -3445,6 +3689,9 @@ const MAP = {
       this.applyView();
       this.makeCluster();
       const tiles = L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
+      this.base = tiles; tiles.setOpacity((+$('#mapFade').value||100)/100);
+      this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => WX.alerts(), 800); });
+      setTimeout(() => WX.apply(), 0);
       let errs = 0; tiles.on('tileerror', () => { if (++errs === 3) this.note('Map tiles aren\'t loading. Check the internet connection. Stations still plot on a blank map.'); });
       this.map.on('click', e => { if (this.placing) { this.placing = false; $('#mapBox').classList.remove('placing'); this.note(''); OBJ.open(null, e.latlng.lat, e.latlng.lng); } });
       this.map.on('zoomend', () => { if (+$('#mapScale').value > 0) { clearTimeout(this.zt); this.zt = setTimeout(() => this.redrawAll(), 60); } });
@@ -3474,7 +3721,7 @@ const MAP = {
     if (!e) e = this.ents[key] = {key, label:d.label, track:[], rf:false, is:false};
     e[from] = true;
     Object.assign(e, {label:d.label, lat:d.lat, lon:d.lon, symT:d.symT||e.symT, symC:d.symC||e.symC, comment:d.comment!=null?d.comment:e.comment,
-      kind:d.kind||e.kind, by:d.by||e.by, obj:!!d.obj, dead:!!d.kill, last:d.ts||Date.now(), level:d.level!=null?d.level:e.level, speed:d.speed, course:d.course});
+      kind:d.kind||e.kind, by:d.by||e.by, obj:!!d.obj, dead:!!d.kill, last:d.ts||Date.now(), level:d.level!=null?d.level:e.level, speed:d.speed, course:d.course, wx:d.wx||e.wx});
     const t = e.track, p = t[t.length-1];
     if (!p || distKm(p[0], p[1], d.lat, d.lon) > 0.02) { t.push([d.lat, d.lon, e.last]); if (t.length > 1000) t.shift(); }
     if (!this.map) return;
@@ -3507,7 +3754,7 @@ const MAP = {
     }
     const cls = 'aprs' + (e.obj?' obj':'') + (e.dead?' dead':'') + (!e.rf?' is':'') + (this.follow===e.key?' followed':'') + (e.stale?' stale':'');
     const z = this.sz();
-    return L.divIcon({className:cls, html:symHtml(e.symT||'/', e.symC||'/', z)+this.lab(esc(e.label), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+    return L.divIcon({className:cls + (e.wx && $('#mapWxLab').checked ? ' keeplab' : ''), html:symHtml(e.symT||'/', e.symC||'/', z)+this.lab(esc(e.label) + (e.wx && $('#mapWxLab').checked ? `<span class="wxl">${esc(wxLabel(e.wx))}</span>` : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
   },
   draw(e){
     if (!this.map) return;
@@ -3592,7 +3839,8 @@ const MAP = {
   },
   // Your own station: a dot that follows the Size and Zoom scaling sliders; its label can be hidden.
   mine(){
-    if (!this.map || MY.lat==null) return;
+    if (!this.map) return;
+    if (MY.lat==null || !$('#mapMe').checked) { if (this.me) { this.map.removeLayer(this.me); this.me = null; } return; }
     const z = this.sz(), d = Math.max(10, Math.round(z * 0.75)), bw = Math.max(2, Math.round(d / 7));
     const html = `<span class="medot" style="width:${d}px;height:${d}px;border-width:${bw}px"></span>` + ($('#mapMyLabel').checked ? this.lab(esc(MY.call || 'My station'), z) : '');
     const icon = L.divIcon({className:'aprs me', html, iconSize:[z,z], iconAnchor:[z/2,z/2]});
@@ -3627,11 +3875,13 @@ const MAP = {
   },
   // From a packet heard on the radio (after finishPacket) or a line from APRS-IS.
   feed(ap, from, extra){
+    if (ap && ap.wx && ap.lat==null && !ap.obj && this.ents[ap.src]) { this.ents[ap.src].wx = ap.wx; this.draw(this.ents[ap.src]); return; }
     if (!ap || ap.lat==null) return;
     if (ap.obj) this.upd('obj:'+ap.obj, Object.assign({label:ap.obj, obj:true, by:ap.src, kill:ap.kill, kind:ap.item?'Item':'Object'}, ap, extra), from);
     else this.upd(ap.src, Object.assign({label:ap.src}, ap, extra), from);
   },
   onPacket(p){
+    if (p.dir!=='tx' && p.ap && p.ap.wx && p.ap.lat==null) { this.feed(p.ap, 'rf'); return; }
     if (p.dir==='tx' || !p.ap || p.ap.lat==null) return;
     this.feed(p.ap, 'rf', {ts:p.ts, level:p.level, kind:p.kind && !p.ap.obj ? p.kind : undefined});
   }
@@ -3647,7 +3897,7 @@ $('#mapAddObj').onclick = () => {
   $('#mapBox').classList.toggle('placing', MAP.placing);
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
-function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value})); } catch(e){} }
+function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, wxlab:$('#mapWxLab').checked})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -3666,6 +3916,8 @@ function loadMapPrefs(){
   if (p.stale != null) $('#mapStale').value = p.stale;
   if (p.dark != null) $('#mapDark').checked = !!p.dark;
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
+  if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me;
+  if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
   if (p.navlights != null) $('#mapNavLights').checked = !!p.navlights;
   if (p.size) $('#mapSize').value = p.size;
@@ -3825,6 +4077,13 @@ $('#acMode').onchange = () => acPortUi();
 ['#mapNames','#mapDark','#mapLights','#mapNavLights'].forEach(id => $(id).addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); }));
 ['#mapSize','#mapScale'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(MAP.st); MAP.st = setTimeout(() => { saveMapPrefs(); MAP.redrawAll(); }, 80); }));
 $('#mapMyLabel').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
+$('#mapMe').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
+$('#mapFade').addEventListener('input', () => { if (MAP.base) MAP.base.setOpacity(+$('#mapFade').value/100); saveMapPrefs(); });
+$('#mapWx').addEventListener('change', () => { saveMapPrefs(); WX.apply(); });
+$('#mapWxOp').addEventListener('input', () => { saveMapPrefs(); if (WX.live && !WX.playing) WX.live.setOpacity(+$('#mapWxOp').value/100); });
+$('#mapWxWarn').addEventListener('change', () => { saveMapPrefs(); WX.alerts(); });
+$('#mapWxLab').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
+$('#mapWxPlay').onclick = () => WX.play();
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };
 $('#mapFull').onclick = () => {
   const sec = $('section[data-page="map"]');
@@ -4489,8 +4748,10 @@ function aprsParse(raw){
       if (m) { r.obj = m[1].trim(); r.item = true; r.kill = m[2] === '_'; pos = aprsPos(info.slice(m[0].length)); }
     }
     else if ((t === '`' || t === "'" || t === '\x1c' || t === '\x1d') && info.length >= 9) { pos = micE(dst, info); }
+    if (t === '_' && info.length > 9) { r.wx = aprsWx(info.slice(9)); return r; }   // weather report without a position
     if (!pos) return r;
     Object.assign(r, pos);
+    if (r.symC === '_') { const w = aprsWx(r.comment); if (w) r.wx = w; }
     return r;
   } catch(e){ return null; }
 }

@@ -1,4 +1,4 @@
-DIRE WOLF STUDIO 1.23
+DIRE WOLF STUDIO 1.24
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
@@ -432,3 +432,40 @@ GROUPS PAGE
 - Each group you join gets its own conversation: messages relayed from the
   group show there with the sender's callsign, and typing there sends to
   everyone in the group (CQ GROUP text through its server).
+
+VERSION LINE
+- Under the logo: the Studio's version and the Dire Wolf version in your
+  folder (read from Dire Wolf itself, so it stays right after an upgrade).
+  Click it for the About section.
+
+CONFIGURATION MENU
+- The Configuration page has a menu on the left: Station, Radio, APRS,
+  Internet, and Aircraft and ships. Each shows a status line (your callsign,
+  push to talk, beacon/digi/IGate, APRS-IS sending, aircraft sources).
+- Find a setting: type a word such as "PTT" or "passcode" to jump to it.
+- The page reopens on the group you used last. Leaving a group with unsaved
+  changes in its own Save sections asks first. Links elsewhere that point to
+  a setting open the right group.
+
+MAP: BACKGROUND, MY STATION, WEATHER
+- Map slider: fades the map background (20-100%) so stations, aircraft and
+  ships stand out.
+- My station: shows or hides your own dot (and its label).
+- Weather radar: live NWS radar (US), updating itself every 5 minutes, with
+  its own strength slider and the radar's time. Play loops the last 50
+  minutes, then returns to live.
+- Warnings: active National Weather Service warnings outlined on the map;
+  click one for details. Warnings covering your own station (including
+  county-wide ones) show as a red button above the map.
+- Weather labels: temperature and wind next to APRS weather stations.
+
+INTERNET STATUS AND OFFLINE USE
+- A small globe at the top right stays gray while the internet works. When
+  it's unreachable it turns amber and reads "Offline - using saved data".
+  Click it (or Tools, Internet) for each service's status, when it last
+  worked, and what's saved: map tiles, radar, warnings, APRS-IS stations and
+  objects, the FAA registry. Local feeders are listed separately.
+- Offline, everything on radio works as usual; the map, radar, warnings and
+  APRS-IS stations show from what was saved. A message going by internet
+  goes by radio instead if the TNC is running, otherwise it waits and goes
+  out when the internet is back (up to 30 minutes).

@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.23.0.0")]
+[assembly: AssemblyVersion("1.24.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.23.0.0")]
+[assembly: AssemblyFileVersion("1.24.0.0")]
 
 namespace DireWolfStudio
 {
@@ -142,7 +142,7 @@ namespace DireWolfStudio
             Port = server.Start(fixedPort);
             string url = "http://127.0.0.1:" + Port + "/?t=" + Token;
             Log.Write("Listening on 127.0.0.1:" + Port);
-            ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init(); MsgHost.Init();
+            ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init(); MsgHost.Init(); Net.Init();
             IsCache.Init();
             IsBeacon.Init();
             AprsIs.AutoStart();
@@ -1306,6 +1306,262 @@ namespace DireWolfStudio
     }
 
 
+    // ---------------------------------------------------------------- Internet status
+    // Watches the connections the Studio already makes (APRS-IS, map tiles, weather, downloads) and, only when
+    // everything has been quiet for 2 minutes, tries one connection a minute to the map server to see if we're online.
+    static class Net
+    {
+        static readonly object gate = new object();
+        class Svc { public DateTime Ok, Fail; public string Err = ""; }
+        static readonly Dictionary<string, Svc> svcs = new Dictionary<string, Svc>();
+        static Timer timer;
+        static bool online = true; static DateTime since = DateTime.UtcNow;
+        public static void Init() { timer = new Timer(_ => Probe(), null, 15000, 60000); }
+        static Svc Get(string n) { Svc s; if (!svcs.TryGetValue(n, out s)) svcs[n] = s = new Svc(); return s; }
+        public static void Ok(string name) { lock (gate) Get(name).Ok = DateTime.UtcNow; SetOnline(true); }
+        public static void Fail(string name, string err) { lock (gate) { var s = Get(name); s.Fail = DateTime.UtcNow; s.Err = err ?? ""; } }
+        public static bool Online { get { return online; } }
+        static DateTime LastAnyOk() { lock (gate) return svcs.Values.Select(s => s.Ok).DefaultIfEmpty(DateTime.MinValue).Max(); }
+        static void SetOnline(bool on)
+        {
+            bool changed; lock (gate) { changed = online != on; if (changed) { online = on; since = DateTime.UtcNow; } }
+            if (!changed) return;
+            Log.Write(on ? "Internet is back" : "Internet unreachable: using saved data");
+            Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", on }, { "ts", Jobs.Now() } });
+        }
+        static int probing;
+        static void Probe()
+        {
+            if ((DateTime.UtcNow - LastAnyOk()).TotalSeconds < 120) return;
+            if (Interlocked.Exchange(ref probing, 1) == 1) return;
+            try
+            {
+                using (var c = new TcpClient())
+                {
+                    var ar = c.BeginConnect(Settings.Get("netProbeHost") ?? "tile.openstreetmap.org", 443, null, null);
+                    if (ar.AsyncWaitHandle.WaitOne(6000) && c.Connected) { c.EndConnect(ar); Ok("probe"); }
+                    else throw new Exception("no answer");
+                }
+            }
+            catch (Exception ex) { Fail("probe", ex.Message); SetOnline(false); }
+            finally { Interlocked.Exchange(ref probing, 0); }
+        }
+        static object Row(string name, string label, string state, string detail, string saved)
+        {
+            Svc s; lock (gate) svcs.TryGetValue(name, out s);
+            return new Dictionary<string, object> { { "name", name }, { "label", label }, { "state", state }, { "detail", detail ?? "" }, { "saved", saved ?? "" },
+                { "ok", s == null || s.Ok == DateTime.MinValue ? (object)null : Jobs.Epoch(s.Ok) }, { "fail", s == null || s.Fail == DateTime.MinValue ? (object)null : Jobs.Epoch(s.Fail) }, { "err", s == null ? "" : s.Err } };
+        }
+        static string Svc2(string name, bool used)
+        {
+            if (!used) return "unused";
+            Svc s; lock (gate) svcs.TryGetValue(name, out s);
+            if (s == null || (s.Ok == DateTime.MinValue && s.Fail == DateTime.MinValue)) return online ? "idle" : "down";
+            if (s.Fail > s.Ok) return "down";
+            return "ok";
+        }
+        static string Age(DateTime t) { if (t == DateTime.MinValue) return ""; var m = (DateTime.UtcNow - t).TotalMinutes; return m < 1 ? "just now" : m < 60 ? (int)m + " min ago" : m < 2880 ? (int)(m / 60) + " h ago" : (int)(m / 1440) + " days ago"; }
+        static DateTime tileStatAt; static string tileStat = "";
+        static string TileStat()
+        {
+            if ((DateTime.UtcNow - tileStatAt).TotalSeconds < 60) return tileStat;
+            tileStatAt = DateTime.UtcNow;
+            try { var d = new DirectoryInfo(Path.Combine(Program.AppDataDir, "tiles")); if (!d.Exists) return tileStat = "none yet"; var f = d.GetFiles("*.png", SearchOption.AllDirectories); tileStat = f.Length.ToString("N0") + " saved, " + (f.Sum(x => x.Length) / 1048576.0).ToString("0.#") + " MB"; }
+            catch { tileStat = ""; }
+            return tileStat;
+        }
+        public static Dictionary<string, object> Status()
+        {
+            var rows = new List<object>();
+            bool isOn = Settings.Get("aprsis") == "true";
+            rows.Add(Row("aprsis", "APRS-IS (stations, objects, messages by internet)", !isOn ? "unused" : AprsIs.State == "connected" ? "ok" : AprsIs.State == "connecting" ? "idle" : "down",
+                isOn ? (AprsIs.State == "connected" ? "Connected to " + AprsIs.Server + (AprsIs.Verified ? ", can send" : ", receive only") : AprsIs.Detail) : "Turned off",
+                File.Exists(Path.Combine(Program.AppDataDir, "aprsis-cache.txt")) ? File.ReadAllLines(Path.Combine(Program.AppDataDir, "aprsis-cache.txt")).Length + " stations and objects, saved " + Age(File.GetLastWriteTimeUtc(Path.Combine(Program.AppDataDir, "aprsis-cache.txt"))) : ""));
+            rows.Add(Row("tiles", "Map tiles (OpenStreetMap)", Svc2("tiles", true), "", TileStat()));
+            rows.Add(Row("radar", "Weather radar (NWS, through Iowa Environmental Mesonet)", Svc2("radar", Weather.RadarUsed), Weather.RadarUsed ? "" : "Weather is off on the map", Weather.RadarSaved()));
+            rows.Add(Row("alerts", "Weather warnings (National Weather Service)", Svc2("alerts", Weather.AlertsUsed), Weather.AlertsUsed ? "" : "Warnings are off on the map", Weather.AlertsSaved()));
+            var faa = Path.Combine(Program.AppDataDir, "faa-registry.tsv");
+            rows.Add(Row("faa", "FAA aircraft registry", Svc2("faa", AcRegistry.State == "downloading" || File.Exists(faa)), AcRegistry.State == "downloading" ? "Downloading" : "Checked monthly", File.Exists(faa) ? "Saved " + Age(File.GetLastWriteTimeUtc(faa)) + ", " + (new FileInfo(faa).Length / 1048576.0).ToString("0") + " MB" : ""));
+            rows.Add(Row("github", "GitHub (SDR decoder downloads)", Svc2("github", svcs.ContainsKey("github")), "Only when you install SDR tools", ""));
+            var local = new List<object>();
+            local.Add(new Dictionary<string, object> { { "label", "Aircraft (main source)" }, { "state", Adsb.State == "connected" ? "ok" : Adsb.State == "off" ? "unused" : Adsb.State == "connecting" ? "idle" : "down" }, { "detail", Adsb.Detail ?? "" } });
+            foreach (var f in Adsb.Feeds.Snapshot(true).Cast<Dictionary<string, object>>())
+                local.Add(new Dictionary<string, object> { { "label", "Aircraft: " + (Convert.ToString(f["type"]) == "json" ? Convert.ToString(f["url"]) : Convert.ToString(f["host"]) + ":" + Convert.ToString(f["port"])) }, { "state", Convert.ToString(f["state"]) == "connected" ? "ok" : Convert.ToString(f["state"]) == "off" ? "unused" : Convert.ToString(f["state"]) == "connecting" ? "idle" : "down" }, { "detail", Convert.ToString(f["detail"]) } });
+            local.Add(new Dictionary<string, object> { { "label", "Ships (AIS)" }, { "state", Ais.State == "connected" ? "ok" : Ais.State == "off" ? "unused" : Ais.State == "connecting" ? "idle" : "down" }, { "detail", Ais.Detail ?? "" } });
+            return new Dictionary<string, object> { { "online", online }, { "since", Jobs.Epoch(since) }, { "services", rows }, { "local", local } };
+        }
+    }
+
+    // ---------------------------------------------------------------- Weather: radar tiles and NWS warnings, kept for offline use
+    static class Weather
+    {
+        static string Dir { get { return Path.Combine(Program.AppDataDir, "weather"); } }
+        static readonly System.Text.RegularExpressions.Regex Rx = new System.Text.RegularExpressions.Regex(@"^/wx/(nexrad-n0q-900913(?:-m(?:05|10|15|20|25|30|35|40|45|50)m)?)/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
+        public static DateTime RadarAt, AlertsAt; public static bool RadarUsedFlag, AlertsUsedFlag;
+        public static bool RadarUsed { get { return RadarUsedFlag || (DateTime.UtcNow - RadarAt).TotalMinutes < 30; } }
+        public static bool AlertsUsed { get { return AlertsUsedFlag || (DateTime.UtcNow - AlertsAt).TotalMinutes < 30; } }
+        static string Base { get { var v = Settings.Get("wxRadarBase"); return string.IsNullOrEmpty(v) ? "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/" : v; } }
+        static string NwsBase { get { var v = Settings.Get("wxNwsBase"); return string.IsNullOrEmpty(v) ? "https://api.weather.gov" : v.TrimEnd('/'); } }
+        static string Ua { get { return "DireWolfStudio/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " (github.com/WA7JH/direwolf-studio)"; } }
+        static byte[] Http(string url, string accept)
+        {
+            if (url.StartsWith("file:")) return File.ReadAllBytes(new Uri(url).LocalPath);
+            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+            var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = Ua; rq.Timeout = 15000; rq.ReadWriteTimeout = 15000;
+            if (rq.RequestUri.IsLoopback) rq.Proxy = null;
+            rq.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate; if (accept != null) rq.Accept = accept;
+            using (var rs = (HttpWebResponse)rq.GetResponse()) using (var ms = new MemoryStream()) { rs.GetResponseStream().CopyTo(ms); return ms.ToArray(); }
+        }
+        // A radar tile: fresh if fetched in the last 4 minutes, otherwise fetched again; when that fails, the saved copy (any age).
+        public static void Tile(string path, Stream s)
+        {
+            var m = Rx.Match(path);
+            if (!m.Success || int.Parse(m.Groups[2].Value) > 12) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
+            RadarAt = DateTime.UtcNow;
+            string layer = m.Groups[1].Value, file = Path.Combine(Dir, "radar", layer, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value + ".png");
+            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; } } catch { }
+            try
+            {
+                var data = Http(Base + layer + "/" + m.Groups[2].Value + "/" + m.Groups[3].Value + "/" + m.Groups[4].Value + ".png", null);
+                Net.Ok("radar");
+                try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch { }
+                HttpServer.Send(s, 200, "image/png", data);
+            }
+            catch (Exception ex)
+            {
+                Net.Fail("radar", ex.Message);
+                if (File.Exists(file)) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; }
+                HttpServer.Send(s, 502, "text/plain", Encoding.ASCII.GetBytes("radar unavailable"));
+            }
+        }
+        // When the current radar picture was made (from IEM's metadata), saved for offline.
+        static DateTime radarValidAt; static string radarValid;
+        public static Dictionary<string, object> RadarInfo()
+        {
+            RadarUsedFlag = true;
+            if ((DateTime.UtcNow - radarValidAt).TotalMinutes >= 2 || radarValid == null)
+            {
+                try
+                {
+                    var j = Encoding.UTF8.GetString(Http(Settings.Get("wxRadarMeta") ?? "https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json", "application/json"));
+                    var d = Program.Json.DeserializeObject(j) as Dictionary<string, object>; var meta = d != null && d.ContainsKey("meta") ? d["meta"] as Dictionary<string, object> : null;
+                    if (meta != null && meta.ContainsKey("valid")) { radarValid = Convert.ToString(meta["valid"]); radarValidAt = DateTime.UtcNow; Net.Ok("radar"); try { Directory.CreateDirectory(Dir); File.WriteAllText(Path.Combine(Dir, "radar-valid.txt"), radarValid); } catch { } }
+                }
+                catch (Exception ex) { Net.Fail("radar", ex.Message); radarValidAt = DateTime.UtcNow.AddMinutes(-1); try { if (radarValid == null && File.Exists(Path.Combine(Dir, "radar-valid.txt"))) radarValid = File.ReadAllText(Path.Combine(Dir, "radar-valid.txt")).Trim(); } catch { } }
+            }
+            return new Dictionary<string, object> { { "valid", radarValid }, { "online", Net.Online } };
+        }
+        public static string RadarSaved()
+        {
+            try { var f = Path.Combine(Dir, "radar-valid.txt"); if (!File.Exists(f)) return ""; DateTime v; return DateTime.TryParse(File.ReadAllText(f).Trim(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out v) ? "Last picture " + v.ToLocalTime().ToString("HH:mm") : ""; }
+            catch { return ""; }
+        }
+        // ---- NWS warnings: all active alerts (fetched at most every 5 minutes), filtered to the map view; plus the ones at your station.
+        static readonly object ag = new object();
+        static List<Dictionary<string, object>> alerts; static DateTime alertsFetched;
+        static string AlertFile { get { return Path.Combine(Dir, "alerts.json"); } }
+        public static string AlertsSaved() { lock (ag) return alerts == null ? "" : alerts.Count(Live) + " active, saved " + (alertsFetched == DateTime.MinValue ? "" : alertsFetched.ToLocalTime().ToString("HH:mm")); }
+        static string S(Dictionary<string, object> o, string k) { object v; return o != null && o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        static bool Live(Dictionary<string, object> f)
+        {
+            var p = f["properties"] as Dictionary<string, object>; DateTime t;
+            string end = S(p, "ends").Length > 0 ? S(p, "ends") : S(p, "expires");
+            return !DateTime.TryParse(end, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out t) || t > DateTime.UtcNow;
+        }
+        static void Refresh()
+        {
+            lock (ag)
+            {
+                if (alerts != null && (DateTime.UtcNow - alertsFetched).TotalMinutes < 5) return;
+                if (alerts == null) try { if (File.Exists(AlertFile)) { alerts = Parse(File.ReadAllText(AlertFile)); alertsFetched = File.GetLastWriteTimeUtc(AlertFile); if ((DateTime.UtcNow - alertsFetched).TotalMinutes < 5) return; } } catch { }
+            }
+            try
+            {
+                var text = Encoding.UTF8.GetString(Http(NwsBase + "/alerts/active?status=actual", "application/geo+json"));
+                var list = Parse(text); Net.Ok("alerts");
+                lock (ag) { alerts = list; alertsFetched = DateTime.UtcNow; }
+                try { Directory.CreateDirectory(Dir); File.WriteAllText(AlertFile, text); } catch { }
+            }
+            catch (Exception ex) { Net.Fail("alerts", ex.Message); lock (ag) { alertsFetched = DateTime.UtcNow.AddMinutes(-4); if (alerts == null) alerts = new List<Dictionary<string, object>>(); } }
+        }
+        static List<Dictionary<string, object>> Parse(string text)
+        {
+            var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 400 };
+            var d = ser.DeserializeObject(text) as Dictionary<string, object>;
+            var f = d != null && d.ContainsKey("features") ? d["features"] as object[] : null;
+            return f == null ? new List<Dictionary<string, object>>() : f.OfType<Dictionary<string, object>>().ToList();
+        }
+        static void Box(object coords, ref double s, ref double w, ref double n, ref double e)
+        {
+            var a = coords as object[]; if (a == null) return;
+            if (a.Length >= 2 && !(a[0] is object[])) { double lon = Convert.ToDouble(a[0]), lat = Convert.ToDouble(a[1]); s = Math.Min(s, lat); n = Math.Max(n, lat); w = Math.Min(w, lon); e = Math.Max(e, lon); return; }
+            foreach (var x in a) Box(x, ref s, ref w, ref n, ref e);
+        }
+        static Dictionary<string, object> Slim(Dictionary<string, object> f)
+        {
+            var p = f["properties"] as Dictionary<string, object>;
+            Func<string, int, string> cut = (k, max) => { var v = S(p, k); return v.Length > max ? v.Substring(0, max) + "…" : v; };
+            return new Dictionary<string, object> { { "id", S(f, "id") }, { "event", S(p, "event") }, { "headline", cut("headline", 300) }, { "severity", S(p, "severity") }, { "area", cut("areaDesc", 300) },
+                { "expires", S(p, "ends").Length > 0 ? S(p, "ends") : S(p, "expires") }, { "desc", cut("description", 900) }, { "instr", cut("instruction", 500) }, { "geometry", f.ContainsKey("geometry") ? f["geometry"] : null } };
+        }
+        public static Dictionary<string, object> Alerts(double s0, double w0, double n0, double e0, double? lat, double? lon)
+        {
+            AlertsUsedFlag = true; AlertsAt = DateTime.UtcNow;
+            Refresh();
+            List<Dictionary<string, object>> all; DateTime at; lock (ag) { all = alerts ?? new List<Dictionary<string, object>>(); at = alertsFetched; }
+            var inView = new List<object>();
+            foreach (var f in all.Where(Live))
+            {
+                var g = f.ContainsKey("geometry") ? f["geometry"] as Dictionary<string, object> : null; if (g == null || !g.ContainsKey("coordinates")) continue;
+                double s = 90, w = 180, n = -90, e = -180; Box(g["coordinates"], ref s, ref w, ref n, ref e);
+                if (n < s0 || s > n0 || e < w0 || w > e0) continue;
+                inView.Add(Slim(f)); if (inView.Count >= 150) break;
+            }
+            return new Dictionary<string, object> { { "alerts", inView }, { "atStation", lat.HasValue ? AtPoint(lat.Value, lon.Value) : new List<object>() }, { "fetched", at == DateTime.MinValue ? (object)null : Jobs.Epoch(at) }, { "online", Net.Online } };
+        }
+        // Alerts covering your station, including county/zone-wide ones without an outline (asked separately, every 5 minutes).
+        static List<object> atPt = new List<object>(); static DateTime atPtAt; static string atPtKey = "";
+        static List<object> AtPoint(double lat, double lon)
+        {
+            string key = lat.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "," + lon.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            if (key == atPtKey && (DateTime.UtcNow - atPtAt).TotalMinutes < 5) return atPt.Cast<Dictionary<string, object>>().Where(x => { DateTime t; return !DateTime.TryParse(S(x, "expires"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out t) || t > DateTime.UtcNow; }).Cast<object>().ToList();
+            try
+            {
+                var list = Parse(Encoding.UTF8.GetString(Http(NwsBase + "/alerts/active?status=actual&point=" + key, "application/geo+json")));
+                atPt = list.Where(Live).Select(f => { var x = Slim(f); x.Remove("geometry"); return (object)x; }).ToList(); atPtAt = DateTime.UtcNow; atPtKey = key; Net.Ok("alerts");
+            }
+            catch (Exception ex) { Net.Fail("alerts", ex.Message); atPtAt = DateTime.UtcNow.AddMinutes(-4); }
+            return atPt;
+        }
+    }
+
+    // ---------------------------------------------------------------- Dire Wolf's version, from its banner (cached per file date)
+    static class DwVersion
+    {
+        static string cachedFor, cached;
+        public static string Get()
+        {
+            try
+            {
+                string exe = Path.Combine(Program.ToolDir ?? "", Program.IsWindows ? "direwolf.exe" : "direwolf");
+                if (!File.Exists(exe)) return null;
+                string key = exe + "|" + File.GetLastWriteTimeUtc(exe).Ticks;
+                if (key == cachedFor) return cached;
+                var psi = new ProcessStartInfo(exe, "-h") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Program.ToolDir };
+                using (var p = Process.Start(psi))
+                {
+                    var outTask = p.StandardOutput.ReadToEndAsync(); var errTask = p.StandardError.ReadToEndAsync();
+                    if (!p.WaitForExit(4000)) { try { p.Kill(); } catch { } }
+                    string text = (outTask.Wait(1000) ? outTask.Result : "") + (errTask.Wait(500) ? errTask.Result : "");
+                    var m = System.Text.RegularExpressions.Regex.Match(text, @"Dire Wolf (?:DEVELOPMENT )?version (\d+\.\d+(?:\.\d+)?[A-Za-z]?)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    cached = m.Success ? m.Groups[1].Value : null; cachedFor = key;
+                }
+                return cached;
+            }
+            catch { return null; }
+        }
+    }
+
     // ---------------------------------------------------------------- Your station: callsign and position (for answering queries)
     static class Station
     {
@@ -2232,7 +2488,7 @@ namespace DireWolfStudio
         static TcpClient client;
         static Stream stream;                       // open connection, for sending
         static readonly object sendGate = new object();
-        public static string State = "off";
+        public static string State = "off", Detail = "";
         public static string Server = "";
         public static bool Verified;                // the server accepted our passcode, so it takes our packets
         public static bool TxEnabled { get { return Settings.Get("isTx") == "true"; } }
@@ -2315,7 +2571,7 @@ namespace DireWolfStudio
 
         static void SetState(string st, string detail)
         {
-            State = st;
+            State = st; Detail = detail ?? "";
             Events.Publish(new Dictionary<string, object> { { "type", "isStatus" }, { "state", st }, { "detail", detail }, { "verified", Verified }, { "tx", TxEnabled }, { "ts", Jobs.Now() } }, true);
         }
 
@@ -2358,7 +2614,7 @@ namespace DireWolfStudio
                             var m = System.Text.RegularExpressions.Regex.Match(line, @"logresp \S+ \S+, server (\S+)");
                             if (m.Success)
                             {
-                                Server = m.Groups[1].Value; loggedIn = true; wait = 5;
+                                Server = m.Groups[1].Value; loggedIn = true; wait = 5; Net.Ok("aprsis");
                                 Verified = line.Contains(" verified");
                                 SetState("connected", Server);
                                 Log.Write("APRS-IS: receiving from " + Server + " with filter " + filter + (Verified ? " (verified, can send)" : ""));
@@ -2375,7 +2631,7 @@ namespace DireWolfStudio
                 }
                 catch (Exception ex)
                 {
-                    if (want && g == gen) { Log.Write("APRS-IS: " + ex.Message); SetState("error", ex.Message); }
+                    if (want && g == gen) { Log.Write("APRS-IS: " + ex.Message); SetState("error", ex.Message); Net.Fail("aprsis", ex.Message); }
                 }
                 finally { lock (gate) { try { if (client != null) client.Close(); } catch { } client = null; } lock (sendGate) stream = null; Verified = false; }
                 if (!want || g != gen) break;
@@ -2443,6 +2699,7 @@ namespace DireWolfStudio
                     long ma = 0;
                     var cc = resp.Headers["Cache-Control"] ?? "";
                     var mm = System.Text.RegularExpressions.Regex.Match(cc, @"max-age=(\d+)"); if (mm.Success) long.TryParse(mm.Groups[1].Value, out ma);
+                    Net.Ok("tiles");
                     if (resp.StatusCode == HttpStatusCode.NotModified && cached != null)
                     {
                         WriteMeta(meta, etag, lastMod, ma);
@@ -2464,6 +2721,7 @@ namespace DireWolfStudio
             }
             catch (Exception ex)
             {
+                Net.Fail("tiles", ex.Message);
                 if (cached != null) { HttpServer.Send(s, 200, "image/png", cached); return; }   // offline: an old copy beats a blank square
                 HttpServer.Send(s, 502, "text/plain", Encoding.ASCII.GetBytes("tile unavailable: " + ex.Message));
             }
@@ -2602,6 +2860,7 @@ namespace DireWolfStudio
                         }
                     }
                     lock (gate) Detail = "reading";
+                    Net.Ok("faa");
                     BuildTsv(zip);
                     try { File.Delete(zip); } catch { }
                     Load();
@@ -2609,7 +2868,7 @@ namespace DireWolfStudio
                 catch (Exception ex)
                 {
                     lock (gate) { State = byHex != null ? "ready" : "error"; Detail = "Download failed: " + ex.Message; }
-                    Log.Write("FAA registry download failed: " + ex.Message);
+                    Log.Write("FAA registry download failed: " + ex.Message); Net.Fail("faa", ex.Message);
                 }
             });
         }
@@ -3057,9 +3316,9 @@ namespace DireWolfStudio
                     if (ExePath(tool) == null) throw new Exception(t[2] + " wasn't in " + name);
                     if (!Program.IsWindows) try { Process.Start("chmod", "-R +x \"" + d + "\"").WaitForExit(); } catch { }   // test machine only
                     lock (gate) ToolState.Remove(tool);
-                    Log.Write("SDR: installed " + tool + " from " + t[0] + " " + Convert.ToString(json["tag_name"]));
+                    Log.Write("SDR: installed " + tool + " from " + t[0] + " " + Convert.ToString(json["tag_name"])); Net.Ok("github");
                 }
-                catch (Exception ex) { lock (gate) ToolState[tool] = "error: " + ex.Message; Log.Write("SDR: couldn't download " + tool + ": " + ex.Message); }
+                catch (Exception ex) { lock (gate) ToolState[tool] = "error: " + ex.Message; Log.Write("SDR: couldn't download " + tool + ": " + ex.Message); Net.Fail("github", ex.Message); }
                 Events.Publish(new Dictionary<string, object> { { "type", "sdrChanged" }, { "ts", Jobs.Now() } }, true);
             });
         }
@@ -4011,6 +4270,7 @@ namespace DireWolfStudio
         }
 
         public static long Now() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; }
+        public static long Epoch(DateTime utc) { return (long)(utc - new DateTime(1970, 1, 1)).TotalMilliseconds; }
 
         static void Line(Job job, string stream, string text)
         {
@@ -4430,6 +4690,7 @@ namespace DireWolfStudio
             try
             {
                 if (r.Path.StartsWith("/tile/")) { Tiles.Serve(r.Path, s); return; }
+                if (r.Path.StartsWith("/wx/")) { Weather.Tile(r.Path, s); return; }
                 switch (r.Path)
                 {
                     case "/": Log.Write("Window loaded the page"); ServeIndex(s); return;
@@ -4450,6 +4711,15 @@ namespace DireWolfStudio
                             string nm = r.Method == "POST" ? Str(b, "name") : (r.Q.ContainsKey("name") ? r.Q["name"] : "");
                             double delta = 0; if (b.ContainsKey("delta")) delta = Convert.ToDouble(b["delta"], System.Globalization.CultureInfo.InvariantCulture);
                             SendJson(s, RecLevel.Change(nm, Math.Max(-12, Math.Min(12, delta)))); return;
+                        }
+                    case "/api/net": SendJson(s, Net.Status()); return;
+                    case "/api/wx/radar": SendJson(s, Weather.RadarInfo()); return;
+                    case "/api/wx/alerts":
+                        {
+                            Func<string, double> q = k => { double v; string t; return r.Q.TryGetValue(k, out t) && double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : double.NaN; };
+                            double s0 = q("s"), w0 = q("w"), n0 = q("n"), e0 = q("e"), la = q("lat"), lo = q("lon");
+                            if (double.IsNaN(s0) || double.IsNaN(w0) || double.IsNaN(n0) || double.IsNaN(e0)) { s0 = -90; w0 = -180; n0 = 90; e0 = 180; }
+                            SendJson(s, Weather.Alerts(s0, w0, n0, e0, double.IsNaN(la) || double.IsNaN(lo) ? (double?)null : la, double.IsNaN(lo) ? (double?)null : lo)); return;
                         }
                     case "/api/groups":
                         {
@@ -4694,7 +4964,7 @@ namespace DireWolfStudio
             try { docs = Directory.GetFiles(Path.Combine(Program.ToolDir, "doc")).Select(Path.GetFileName).OrderBy(x => x).ToList(); } catch { }
             return new Dictionary<string, object> {
                 { "toolDir", Program.ToolDir }, { "tools", tools }, { "confs", confs }, { "docs", docs },
-                { "studioVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) },
+                { "studioVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "direwolfVersion", DwVersion.Get() }, { "online", Net.Online },
                 { "windows", Program.IsWindows }, { "seq", Events.Current }, { "jobs", Jobs.List() },
                 { "home", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) },
                 { "sep", Path.DirectorySeparatorChar.ToString() }
