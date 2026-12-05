@@ -25,7 +25,7 @@ Requires Windows 10 or 11 (.NET Framework 4.x and Microsoft Edge are built in).
 - **Windows:** `powershell -ExecutionPolicy Bypass -File build.ps1` (needs Visual Studio or the free Build Tools).
 - **Linux/Mono:** `./build.sh` (needs `mono-devel`).
 
-Every push builds automatically on GitHub Actions. Pushing a tag such as `v1.17.0` publishes a release.
+Every push builds automatically on GitHub Actions. When a push to `main` carries a new version number, the build publishes it as a release (tag `v<version>`).
 
 The program is a single C# file (`src/Host.cs`) that serves a local web page (`src/ui.html`) shown in an Edge app window.
 
