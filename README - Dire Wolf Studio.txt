@@ -514,3 +514,22 @@ BUOYS AND LIGHTS
   All lights (Light List): every lighted aid in view, including the many
   that don't send AIS (zoom in to 10 or closer).
 - Not for navigation. Always use official charts and the Light List.
+
+What's new in 1.27.0
+--------------------
+- Ships have their own "Send ships to APRS" settings in the Ships (AIS)
+  section: automatic sending (Coast Guard/law/SAR vessels, Washington State
+  Ferries), Send by, Update and Path. Your earlier choices are carried over.
+- Smart updates: aircraft and ships sent to APRS go out early (never more
+  than once a minute) when an aircraft turns more than 20 degrees, climbs or
+  descends 1,000 ft, or changes speed a lot, and when a ship turns or changes
+  speed. Course and speed are in every packet.
+- Parked aircraft and ships at anchor or tied up slow down: 2, 4, 8, 16, then
+  every 30 minutes (or your own rate if slower).
+- Your own objects decay too: after you create or change one it's sent now,
+  then after 2, 4, 8 and 16 minutes, settling at the rate you chose.
+- No more doubles: when someone else's APRS object is an aircraft or ship
+  you're receiving directly, only your own (fresher) one is shown. The
+  window says "Also on APRS as ... from ...". If your own track drops, the
+  APRS object comes back.
+- Map: Light brightness slider for buoy and light glows.

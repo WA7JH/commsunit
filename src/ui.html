@@ -662,6 +662,7 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
     <button class="btn sm wxalert" id="mapWxAlert" style="display:none"></button>
     <label class="check small" title="Buoys, beacons and lights sent by AIS"><input type="checkbox" id="mapAton" checked> Buoys and lights</label>
     <label class="check small" title="Lights flash their published pattern"><input type="checkbox" id="mapAtonFlash" checked> Light flashing</label>
+    <label class="small" title="How bright and large the buoy and light glows are">Light brightness <input type="range" id="mapLightBr" min="15" max="100" step="5" value="70" aria-label="Light brightness"></label>
     <label class="check small" title="Every lighted aid in the Coast Guard Light List, including ones that don't send AIS (zoom in to see them)"><input type="checkbox" id="mapLL"> All lights (Light List)</label>
     <span class="small muted" id="mapLLNote"></span>
   </div>
@@ -1038,14 +1039,9 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
       <label class="check"><input type="checkbox" id="emgSkip7600"> No sound for 7600 (radio failure)</label>
       <button class="btn sm" id="emgTest">Test alarm</button>
     </div>
-    <h3 style="margin:16px 0 4px;font-size:14px">Send aircraft and ships to APRS</h3>
-    <p class="hint" style="margin:0 0 8px">Any aircraft or ship can be sent to APRS as an object from its window on the map (Send to APRS). You can also send some automatically. At most 10 aircraft and ships are sent at once, and each counts toward the usual transmit limits. Ships at anchor or tied up are updated every 10 minutes at most.</p>
-    <label class="check"><input type="checkbox" id="acsAuto"> Automatically send:</label>
-    <div class="row" style="gap:16px;margin:6px 0 0 26px;flex-wrap:wrap">
-      <label class="check small"><input type="checkbox" id="acsAutoPlanes" checked> Law, fire, medical and Coast Guard aircraft</label>
-      <label class="check small"><input type="checkbox" id="acsAutoShips"> Coast Guard, law enforcement and search-and-rescue vessels</label>
-      <label class="check small"><input type="checkbox" id="acsAutoWsf"> Washington State Ferries</label>
-    </div>
+    <h3 style="margin:16px 0 4px;font-size:14px">Send aircraft to APRS</h3>
+    <p class="hint" style="margin:0 0 8px">Any aircraft can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the aircraft turns, climbs, descends or changes speed; parked aircraft slow down to every 30 minutes. At most 10 aircraft and ships are sent at once, and each counts toward the usual transmit limits.</p>
+    <label class="check"><input type="checkbox" id="acsAuto"> Automatically send law enforcement, firefighting, medical and Coast Guard aircraft</label>
     <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
       <div class="field"><label class="l" for="acsAutoVia">Send by</label><select id="acsAutoVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
       <div class="field"><label class="l" for="acsAutoEvery">Update</label><select id="acsAutoEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
@@ -1069,6 +1065,19 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
       <div class="field"><button class="btn" id="shSave">Connect</button></div>
     </div>
     <div class="state" id="shState" style="margin-top:8px"></div>
+    <h3 style="margin:16px 0 4px;font-size:14px">Send ships to APRS</h3>
+    <p class="hint" style="margin:0 0 8px">Any ship can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the ship turns or changes speed; ships at anchor or tied up slow down to every 30 minutes. Ships count toward the same 10-at-once limit as aircraft.</p>
+    <label class="check"><input type="checkbox" id="shsAuto"> Automatically send:</label>
+    <div class="row" style="gap:16px;margin:6px 0 0 26px;flex-wrap:wrap">
+      <label class="check small"><input type="checkbox" id="shsShips" checked> Coast Guard, law enforcement and search-and-rescue vessels</label>
+      <label class="check small"><input type="checkbox" id="shsWsf"> Washington State Ferries</label>
+    </div>
+    <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
+      <div class="field"><label class="l" for="shsVia">Send by</label><select id="shsVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
+      <div class="field"><label class="l" for="shsEvery">Update</label><select id="shsEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
+      <div class="field"><label class="l" for="shsPath">Path</label><input id="shsPath" class="mono" value="WIDE2-1"></div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="shsSave">Save</button></div>
   </div>
   <div class="panel" id="sdrPanel">
     <h2>SDR receivers on this computer</h2>
@@ -3763,8 +3772,8 @@ const LAMPS = {
       let c = null;
       if (!flash || this.reduced) c = l.ch.seq.find(x => x[1]) ? l.ch.seq.find(x => x[1])[1] : null;
       else { let t = (now + l.off) % l.ch.period; for (const [ms, col] of l.ch.seq) { if (t < ms) { c = col; break; } t -= ms; } }
-      const v = c || '';
-      if (el._c !== v) { el._c = v; el.style.opacity = c ? (flash && !this.reduced ? 1 : .55) : 0; if (c) { el.style.background = c; el.style.boxShadow = '0 0 8px 3px ' + c; } }
+      const br = (+(($('#mapLightBr')||{}).value) || 70) / 100, v = (c || '') + br;
+      if (el._c !== v) { el._c = v; el.style.opacity = c ? (flash && !this.reduced ? 0.35 + 0.65*br : 0.2 + 0.45*br) : 0; if (c) { el.style.background = c; el.style.boxShadow = `0 0 ${Math.round(2 + 12*br)}px ${Math.round(6*br)}px ${c}`; el.style.transform = `translateX(-50%) scale(${(0.7 + 0.6*br).toFixed(2)})`; } }
     }
     if (!this.list.size) { clearInterval(this.timer); this.timer = null; }
   }
@@ -3908,7 +3917,22 @@ const MAP = {
     if (isNew && !wasShown && this.marks[key] && $('#mapFollow').checked && $('section[data-page="map"]').classList.contains('on') && !this.follow) this.fitSoon();
   },
   fitSoon(){ clearTimeout(this.fitT); this.fitT = setTimeout(() => this.fit(), 400); },
-  visible(e){ if (this.focusKey && e.key !== this.focusKey) return false; if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
+  // An APRS object with the same name as an aircraft or ship we receive directly, close to it, is the same thing:
+  // show only our own (fresher, more detailed) one. Rebuilt at most once a second.
+  directIdx(){
+    if (this._di && Date.now() - this._di.t < 1000) return this._di.m;
+    const m = new Map(), norm = x => String(x||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0, 9);
+    Object.values(this.ents).forEach(x => { if (!(x.ac || x.ship) || x.lat==null || Date.now() - x.last > 180e3) return;
+      (x.ac ? [x.label, x.n, x.hex] : [x.label, x.name, x.call, x.mmsi]).forEach(n => { n = norm(n); if (n) m.set(n, x); }); });
+    this._di = {t:Date.now(), m}; return m;
+  },
+  directOf(e){
+    if (!e.obj || e.lat==null) return null;
+    const d = this.directIdx().get(String(e.label||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0, 9));
+    return d && distKm(d.lat, d.lon, e.lat, e.lon) < (d.ac ? 40 : 8) ? d : null;
+  },
+  visible(e){ if (this.focusKey && e.key !== this.focusKey) return false;
+    if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false; if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
   icon(e){
     if (e.aton) {
       const r = ATON.icon(e, this.sz());
@@ -3995,6 +4019,7 @@ const MAP = {
         + row('Squawk', e.sq ? esc(e.sq) + (SQ_MEAN[e.sq] ? ` <span class="pp-u">${SQ_MEAN[e.sq]}</span>` : '') : '')
         + row('Tail', e.n && e.n!==e.label ? esc(e.n) : '') + row('Aircraft', e.model ? esc(titleCase(e.model)) : '')
         + row('Owner', e.owner && sub !== esc(titleCase(e.owner)) ? esc(titleCase(e.owner)) : '') + row('ICAO', esc(e.hex.replace(/^~/,'')))
+        + row('Also on APRS as', (() => { const o = Object.values(this.ents).filter(x => x.obj && this.directOf(x) === e).map(x => esc(x.label) + (x.by && x.by !== MY.call ? ' <span class="pp-u">from ' + esc(x.by) + '</span>' : '')); return o.join(', '); })())
         + row('To APRS', tx ? `As <b>${esc(tx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[tx.via]||'radio'}, every ${tx.every} min${tx.auto?' (automatic)':''}${tx.err ? ` <span class="pp-u">waiting: ${esc(tx.err)}</span>` : tx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(tx.lastSent)}</span>` : ''}` : '');
       const hlOn = e.role === 'hl';
       const bandTag = (e.bands||[]).includes('uat') ? ' <span class="pp-band" title="Heard on 978 MHz UAT">978 UAT</span>' : e.rb ? ' <span class="pp-band rb" title="Only heard through a ground station rebroadcast">TIS-B</span>' : '';
@@ -4086,7 +4111,7 @@ $('#mapAddObj').onclick = () => {
   $('#mapBox').classList.toggle('placing', MAP.placing);
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
-function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, ll:$('#mapLL').checked})); } catch(e){} }
+function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, ll:$('#mapLL').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -4107,7 +4132,7 @@ function loadMapPrefs(){
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
   if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me;
   if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
-  if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.ll != null) $('#mapLL').checked = !!p.ll;
+  if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.ll != null) $('#mapLL').checked = !!p.ll; if (p.lbr != null) $('#mapLightBr').value = p.lbr;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
   if (p.navlights != null) $('#mapNavLights').checked = !!p.navlights;
   if (p.size) $('#mapSize').value = p.size;
@@ -4276,6 +4301,7 @@ $('#mapWxLab').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(
 $('#mapWxPlay').onclick = () => WX.play();
 $('#mapAton').addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); });
 $('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
+$('#mapLightBr').addEventListener('input', () => { saveMapPrefs(); LAMPS.tick(); });
 $('#mapLL').addEventListener('change', () => { saveMapPrefs(); ATON.loadLL(); });
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };
 $('#mapFull').onclick = () => {
@@ -4405,7 +4431,7 @@ const ACS = {
   async load(){
     try { const r = await api('/api/acsend'); this.set(r.list); const a = r.auto || {};
       $('#acsAuto').checked = !!a.on; if (a.via) $('#acsAutoVia').value = a.via;
-      $('#acsAutoPlanes').checked = a.planes !== false; $('#acsAutoShips').checked = !!a.ships; $('#acsAutoWsf').checked = !!a.wsf; if (a.every) $('#acsAutoEvery').value = String(a.every); if (a.path != null) $('#acsAutoPath').value = a.path;
+      const sa = r.shipAuto || {}; $('#shsAuto').checked = !!sa.on; if (sa.via) $('#shsVia').value = sa.via; if (sa.every) $('#shsEvery').value = String(sa.every); if (sa.path != null) $('#shsPath').value = sa.path; $('#shsShips').checked = sa.ships !== false; $('#shsWsf').checked = !!sa.wsf; if (a.every) $('#acsAutoEvery').value = String(a.every); if (a.path != null) $('#acsAutoPath').value = a.path;
     } catch(e){}
   },
   open(hex){
@@ -4426,8 +4452,12 @@ const ACS = {
 $('#acsClose').onclick = () => ACS.close();
 $('#acsStart').onclick = () => ACS.start();
 $('#acsDlg').addEventListener('keydown', e => { if (e.key === 'Escape') ACS.close(); });
+$('#shsSave').onclick = async () => {
+  try { const r = await api('/api/acsend', {action:'autoShips', on:$('#shsAuto').checked, via:$('#shsVia').value, every:+$('#shsEvery').value, path:$('#shsPath').value, from:MY.call||'', ships:$('#shsShips').checked, wsf:$('#shsWsf').checked}); ACS.set(r.list); toast($('#shsAuto').checked ? 'Saved. Those ships will be sent automatically.' : 'Saved. Automatic ship sending is off.'); }
+  catch(e){ toast(e.message, true); }
+};
 $('#acsAutoSave').onclick = async () => {
-  try { const r = await api('/api/acsend', {action:'auto', on:$('#acsAuto').checked, via:$('#acsAutoVia').value, every:+$('#acsAutoEvery').value, path:$('#acsAutoPath').value, from:MY.call||'', planes:$('#acsAutoPlanes').checked, ships:$('#acsAutoShips').checked, wsf:$('#acsAutoWsf').checked}); ACS.set(r.list); toast($('#acsAuto').checked ? 'Saved. Tagged aircraft will be sent automatically.' : 'Saved. Automatic sending is off.'); }
+  try { const r = await api('/api/acsend', {action:'auto', on:$('#acsAuto').checked, via:$('#acsAutoVia').value, every:+$('#acsAutoEvery').value, path:$('#acsAutoPath').value, from:MY.call||'', planes:true}); ACS.set(r.list); toast($('#acsAuto').checked ? 'Saved. Tagged aircraft will be sent automatically.' : 'Saved. Automatic sending is off.'); }
   catch(e){ toast(e.message, true); }
 };
 document.addEventListener('click', async ev => {
@@ -4756,6 +4786,8 @@ function staleSweep(){
   });
 }
 setInterval(staleSweep, 60000);
+// Re-check APRS objects against the aircraft and ships we hear directly: hide copies, bring them back when our own track drops.
+setInterval(() => { try { Object.values(MAP.ents).forEach(e => { if (!e.obj) return; const h = !!MAP.directOf(e); if (h !== !!e._dup) { e._dup = h; MAP.draw(e); } }); } catch(err){} }, 5000);
 $('#mapStale').onchange = () => { saveMapPrefs(); staleSweep(); };
 $('#mapCluster').onchange = () => { saveMapPrefs(); MAP.makeCluster(); };
 

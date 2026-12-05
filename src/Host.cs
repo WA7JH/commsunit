@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.26.0.0")]
+[assembly: AssemblyVersion("1.27.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.26.0.0")]
+[assembly: AssemblyFileVersion("1.27.0.0")]
 
 namespace DireWolfStudio
 {
@@ -2134,6 +2134,41 @@ namespace DireWolfStudio
             try { return Program.Json.Deserialize<Dictionary<string, object>>(Settings.Get("acSendAuto") ?? "{}") ?? new Dictionary<string, object>(); }
             catch { return new Dictionary<string, object>(); }
         }
+        // Ships have their own automatic settings (before 1.27 they were part of the aircraft ones: carried over once).
+        public static Dictionary<string, object> ShipAuto()
+        {
+            try
+            {
+                var j = Settings.Get("shSendAuto");
+                if (j == null)
+                {
+                    var a = Auto(); bool sh = S(a, "ships") == "True" || S(a, "ships") == "true", w = S(a, "wsf") == "True" || S(a, "wsf") == "true";
+                    var d = new Dictionary<string, object> { { "on", (sh || w) && (S(a, "on") == "True" || S(a, "on") == "true") }, { "via", Via(S(a, "via")) }, { "every", Every(L(a, "every")) }, { "from", S(a, "from") }, { "path", S(a, "path") }, { "ships", sh }, { "wsf", w } };
+                    Settings.Set("shSendAuto", Program.Json.Serialize(d)); return d;
+                }
+                return Program.Json.Deserialize<Dictionary<string, object>>(j) ?? new Dictionary<string, object>();
+            }
+            catch { return new Dictionary<string, object>(); }
+        }
+        public static void SetShipAuto(bool on, string via, long every, string from, string path, bool ships, bool wsf)
+        {
+            on = on && (ships || wsf);
+            Settings.Set("shSendAuto", Program.Json.Serialize(new Dictionary<string, object> { { "on", on }, { "via", Via(via) }, { "every", Every(every) }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) }, { "ships", ships }, { "wsf", wsf } }));
+            List<Dictionary<string, object>> gone;
+            lock (gate) { var l = List(); gone = l.Where(x => Convert.ToBoolean(x.ContainsKey("auto") ? x["auto"] : false) && S(x, "hex").StartsWith("S:") && (!on || (S(x, "role") == "wsf" ? !wsf : !ships))).ToList(); l.RemoveAll(gone.Contains); SaveList(l); }
+            foreach (var e in gone) Kill(e, "automatic sending changed");
+            ThreadPool.QueueUserWorkItem(_ => Tick());
+        }
+        static double AngleDiff(double a, double b) { double d = Math.Abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+        // Smart updates: a turn, a climb or descent, or a big speed change sends an update early (never more than once a minute).
+        static bool Changed(Dictionary<string, object> e, Adsb.Snap a)
+        {
+            if (!e.ContainsKey("sTrk") || a.Trk < 0) return false;
+            double trk = L(e, "sTrk"), spd = L(e, "sSpd"), alt = L(e, "sAlt");
+            if (a.Ship) return (a.Spd >= 2 && AngleDiff(a.Trk, trk) > 20) || Math.Abs(a.Spd - spd) >= Math.Max(3, spd * 0.3);
+            return (a.Spd >= 30 && AngleDiff(a.Trk, trk) > 20) || (a.Alt != int.MinValue && Math.Abs(a.Alt - alt) >= 1000) || Math.Abs(a.Spd - spd) >= Math.Max(30, spd * 0.2);
+        }
+        static bool Parked(Adsb.Snap a) { return a.Ship ? a.Spd >= 0 && a.Spd < 1 : a.Spd >= 0 && a.Spd < 5; }
         static void Changed(List<Dictionary<string, object>> l) { Events.Publish(new Dictionary<string, object> { { "type", "acSend" }, { "list", l }, { "ts", Jobs.Now() } }, true); }
 
         static string Via(string v) { return v == "is" || v == "both" ? v : "rf"; }
@@ -2226,12 +2261,13 @@ namespace DireWolfStudio
         public static void SetAuto(bool on, string via, long every, string from, string path, bool planes, bool ships, bool wsf)
         {
             on = on && (planes || ships || wsf);
-            var d = new Dictionary<string, object> { { "on", on }, { "via", Via(via) }, { "every", Every(every) }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) }, { "planes", planes }, { "ships", ships }, { "wsf", wsf } };
+            ShipAuto();   // carry any old ship choices over first
+            var d = new Dictionary<string, object> { { "on", on && planes }, { "via", Via(via) }, { "every", Every(every) }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) }, { "planes", true } };
             Settings.Set("acSendAuto", Program.Json.Serialize(d));
-            if (!on)
+            if (!(on && planes))
             {
                 List<Dictionary<string, object>> gone;
-                lock (gate) { var l = List(); gone = l.Where(x => Convert.ToBoolean(x.ContainsKey("auto") ? x["auto"] : false)).ToList(); l.RemoveAll(gone.Contains); SaveList(l); }
+                lock (gate) { var l = List(); gone = l.Where(x => Convert.ToBoolean(x.ContainsKey("auto") ? x["auto"] : false) && !S(x, "hex").StartsWith("S:")).ToList(); l.RemoveAll(gone.Contains); SaveList(l); }
                 foreach (var e in gone) Kill(e, "automatic sending turned off");
             }
             Settings.Set("acSendSkip", "");
@@ -2253,19 +2289,21 @@ namespace DireWolfStudio
             {
                 var planes = All().ToDictionary(x => x.Hex);
                 var auto = Auto(); bool autoOn = S(auto, "on") == "True" || S(auto, "on") == "true";
-                bool aPlanes = S(auto, "planes") != "False" && S(auto, "planes") != "false", aShips = S(auto, "ships") == "True" || S(auto, "ships") == "true", aWsf = S(auto, "wsf") == "True" || S(auto, "wsf") == "true";
+                var sauto = ShipAuto(); bool shipOn = S(sauto, "on") == "True" || S(sauto, "on") == "true";
+                bool aShips = shipOn && (S(sauto, "ships") == "True" || S(sauto, "ships") == "true"), aWsf = shipOn && (S(sauto, "wsf") == "True" || S(sauto, "wsf") == "true");
                 var toKill = new List<Tuple<Dictionary<string, object>, string>>(); var toSend = new List<Tuple<Dictionary<string, object>, Adsb.Snap>>();
                 lock (gate)
                 {
                     var l = List(); bool changed = false;
-                    if (autoOn)
+                    if (autoOn || shipOn)
                     {
                         var skip = SkipList();
-                        foreach (var a in planes.Values.Where(x => ((!x.Ship && aPlanes) || x.Ship) && AutoRole(x, aShips, aWsf) && x.Age < (x.Ship ? 600 : 60) && !skip.Contains(x.Hex)))
+                        foreach (var a in planes.Values.Where(x => (x.Ship ? shipOn : autoOn) && AutoRole(x, aShips, aWsf) && x.Age < (x.Ship ? 600 : 60) && !skip.Contains(x.Hex)))
                         {
                             if (l.Any(x => S(x, "hex") == a.Hex) || l.Count >= MaxAtOnce) continue;
-                            l.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "name", NameFor(a) }, { "via", Via(S(auto, "via")) }, { "every", Every(L(auto, "every")) },
-                                { "from", S(auto, "from") }, { "path", S(auto, "path") }, { "auto", true }, { "last", 0L } });
+                            var c = a.Ship ? sauto : auto;
+                            l.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "name", NameFor(a) }, { "via", Via(S(c, "via")) }, { "every", Every(L(c, "every")) },
+                                { "from", S(c, "from") }, { "path", S(c, "path") }, { "auto", true }, { "last", 0L }, { "role", a.Role ?? "" } });
                             changed = true;
                         }
                     }
@@ -2274,10 +2312,13 @@ namespace DireWolfStudio
                         Adsb.Snap a; planes.TryGetValue(S(e, "hex"), out a);
                         bool isAuto = Convert.ToBoolean(e.ContainsKey("auto") ? e["auto"] : false);
                         bool isShip = S(e, "hex").StartsWith("S:");
-                        string why = a == null || a.Age > (isShip ? 600 : 180) ? (isShip ? "not heard for 10 minutes" : "no position for 3 minutes") : isAuto && !AutoRole(a, aShips, aWsf) ? "no longer tagged" : null;
+                        string why = a == null || a.Age > (isShip ? 600 : 180) ? (isShip ? "not heard for 10 minutes" : "no position for 3 minutes") : isAuto && ((isShip && !shipOn) || (!isShip && !autoOn) || !AutoRole(a, aShips, aWsf)) ? "no longer tagged" : null;
                         if (why != null) { l.Remove(e); toKill.Add(Tuple.Create(e, why)); changed = true; continue; }
-                        long every = L(e, "every"); if (isShip && a.Spd >= 0 && a.Spd < 1) every = Math.Max(every, 10);   // at anchor or tied up: every 10 minutes is plenty
-                        if (Jobs.Now() - L(e, "last") >= every * 60000 - 5000) toSend.Add(Tuple.Create(e, a));
+                        double every = L(e, "every"), since = Jobs.Now() - L(e, "last");
+                        // Parked aircraft and ships at anchor slow down: 2, 4, 8, 16 then 30 minutes (or your rate if slower).
+                        if (Parked(a)) every = Math.Min(30, Math.Max(every, Math.Pow(2, Math.Max(1, Math.Min(5, L(e, "still") + 1)))));
+                        bool timer = since >= every * 60000 - 5000, smart = since >= 60000 && Changed(e, a);
+                        if (timer || smart) { e["why"] = smart && !timer ? "change" : "timer"; toSend.Add(Tuple.Create(e, a)); }
                     }
                     if (changed) SaveList(l);
                 }
@@ -2290,7 +2331,13 @@ namespace DireWolfStudio
                     {
                         var l = List(); var e = l.FirstOrDefault(x => S(x, "hex") == S(t.Item1, "hex")); if (e == null) continue;
                         e["last"] = ok ? Jobs.Now() : Jobs.Now() - L(e, "every") * 60000 + 30000;   // not sent (TNC off / APRS-IS not ready): try again in 30 s
-                        if (ok) { e["sent"] = true; e["lat"] = rec["lat"]; e["lon"] = rec["lon"]; e["sym"] = rec["sym"]; e["lastSent"] = Jobs.Now(); }
+                        if (ok)
+                        {
+                            e["sent"] = true; e["lat"] = rec["lat"]; e["lon"] = rec["lon"]; e["sym"] = rec["sym"]; e["lastSent"] = Jobs.Now();
+                            var a = t.Item2; e["sTrk"] = a.Trk; e["sSpd"] = a.Spd; e["sAlt"] = a.Alt == int.MinValue ? 0 : a.Alt;
+                            e["still"] = Parked(a) ? L(e, "still") + 1 : 0;
+                            if (S(t.Item1, "why") == "change") Log.Write("Sent " + S(e, "name") + " early: it turned, climbed or changed speed");
+                        }
                         e["err"] = ok ? "" : (S(e, "via") == "is" ? "APRS-IS transmit isn't ready" : "the TNC isn't running");
                         SaveList(l);
                     }
@@ -2386,7 +2433,7 @@ namespace DireWolfStudio
         static readonly object gate = new object();
         static Timer timer;
 
-        public static void Init() { timer = new Timer(_ => Tick(), null, 30000, 30000); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 15000, 15000); }
 
         public static List<Dictionary<string, object>> List()
         {
@@ -2420,7 +2467,7 @@ namespace DireWolfStudio
             string comment = S(o, "comment"); if (comment.Length > 43) comment = comment.Substring(0, 43);
             var rec = new Dictionary<string, object> {
                 { "name", name }, { "lat", Math.Round(lat, 5) }, { "lon", Math.Round(lon, 5) }, { "sym", sym }, { "comment", comment },
-                { "path", path }, { "every", every }, { "from", from }, { "last", Jobs.Now() },   // being sent now; the timer mustn't send it again
+                { "path", path }, { "every", every }, { "from", from }, { "last", Jobs.Now() }, { "step", 0 },   // being sent now; the timer mustn't send it again
                 { "via", S(o, "via") == "is" || S(o, "via") == "both" ? S(o, "via") : "rf" } };
             Dictionary<string, object> killed = null;
             KillQueue.Cancel(name);
@@ -2477,7 +2524,9 @@ namespace DireWolfStudio
             if (!rf && !inet) return;
             List<Dictionary<string, object>> due;
             long now = Jobs.Now();
-            lock (gate) due = List().Where(o => D(o, "every") > 0 && now - (long)D(o, "last") >= D(o, "every") * 60000 - 15000)
+            // Decay: after a change the object goes out again after 2, 4, 8, 16 minutes..., settling at its own rate.
+            Func<Dictionary<string, object>, double> gap = o => Math.Min(D(o, "every"), Math.Pow(2, Math.Max(1, Math.Min(5, D(o, "step")))));
+            lock (gate) due = List().Where(o => D(o, "every") > 0 && now - (long)D(o, "last") >= gap(o) * 60000 - 15000)
                 .Where(o => S(o, "via") == "is" ? inet : S(o, "via") == "both" ? (rf || inet) : rf).ToList();
             foreach (var o in due) Send(o, false);
         }
@@ -2519,7 +2568,7 @@ namespace DireWolfStudio
             }
             if (!toRf)
             {
-                if (isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); SaveList(l); } }
+                if (isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); x["step"] = D(x, "step") + 1; SaveList(l); } }
                 else if (!isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = 0L; SaveList(l); } }
                 if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", isOk }, { "kill", kill }, { "ts", Jobs.Now() } });
                 return isOk;
@@ -2542,7 +2591,7 @@ namespace DireWolfStudio
                     st.Write(frame, 0, frame.Length); st.Flush();
                     Thread.Sleep(300);
                 }
-                if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); SaveList(l); } }
+                if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); x["step"] = D(x, "step") + 1; SaveList(l); } }
                 Log.Write("Sent object " + text);
                 if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", true }, { "kill", kill }, { "ts", Jobs.Now() } });
                 return true;
@@ -4992,9 +5041,10 @@ namespace DireWolfStudio
                                 Func<string, long> num = k => b.ContainsKey(k) && b[k] != null ? Convert.ToInt64(b[k]) : 0;
                                 if (act == "start") AcBeacons.Start(Str(b, "hex"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"));
                                 else if (act == "stop") AcBeacons.Stop(Str(b, "hex"));
+                                else if (act == "autoShips") AcBeacons.SetShipAuto(Bool(b, "on"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"), Bool(b, "ships"), Bool(b, "wsf"));
                                 else if (act == "auto") AcBeacons.SetAuto(Bool(b, "on"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"), !b.ContainsKey("planes") || Bool(b, "planes"), Bool(b, "ships"), Bool(b, "wsf"));
                             }
-                            SendJson(s, new Dictionary<string, object> { { "list", AcBeacons.List() }, { "auto", AcBeacons.Auto() }, { "max", AcBeacons.MaxAtOnce }, { "killsPending", KillQueue.Pending() } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "list", AcBeacons.List() }, { "auto", AcBeacons.Auto() }, { "shipAuto", AcBeacons.ShipAuto() }, { "max", AcBeacons.MaxAtOnce }, { "killsPending", KillQueue.Pending() } }); return;
                         }
                     case "/api/objects":
                         {
