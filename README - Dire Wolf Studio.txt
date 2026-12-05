@@ -1,4 +1,4 @@
-DIRE WOLF STUDIO 1.25
+DIRE WOLF STUDIO 1.26
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
@@ -493,3 +493,24 @@ SENDING SHIPS TO APRS
 UAT AND TIS-B
 - The 978 UAT and TIS-B markers moved off the map labels into the aircraft
   window, next to its title.
+
+BUOYS AND LIGHTS
+- Buoys and lights on the map: aids to navigation sent by AIS (AIS message
+  21, as decoded by AIS-catcher) appear with US buoy colors and shapes: port
+  hand green, starboard hand red ("red right returning"), preferred channel
+  banded, cardinal, isolated danger, safe water, special (yellow), lights.
+  Virtual aids (AIS only, no physical buoy) are drawn dashed and have no
+  light. An aid reporting itself off position gets a red "!" and a warning in
+  its window.
+- Lights flash their published pattern from the Coast Guard Light List, for
+  example Fl G 4s (green flash every 4 seconds), Q R (quick red), Iso W 6s,
+  Mo (A) W 8s. Aids not in the Light List use the standard pattern for their
+  type. Each aid's window describes the light in plain words, with its Light
+  List number, range and height.
+- Light List: the Studio downloads the district around your station
+  (District 13 for Washington and Oregon) and refreshes it weekly when
+  online; it's saved for offline use. Its status is on the Internet page.
+- Map switches: Buoys and lights, Light flashing (off = steady glow), and
+  All lights (Light List): every lighted aid in view, including the many
+  that don't send AIS (zoom in to 10 or closer).
+- Not for navigation. Always use official charts and the Light List.

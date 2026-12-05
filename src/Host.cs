@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.25.0.0")]
+[assembly: AssemblyVersion("1.26.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.25.0.0")]
+[assembly: AssemblyFileVersion("1.26.0.0")]
 
 namespace DireWolfStudio
 {
@@ -142,7 +142,7 @@ namespace DireWolfStudio
             Port = server.Start(fixedPort);
             string url = "http://127.0.0.1:" + Port + "/?t=" + Token;
             Log.Write("Listening on 127.0.0.1:" + Port);
-            ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init(); MsgHost.Init(); Net.Init();
+            ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init(); MsgHost.Init(); Net.Init(); LightList.Init();
             IsCache.Init();
             IsBeacon.Init();
             AprsIs.AutoStart();
@@ -1382,6 +1382,7 @@ namespace DireWolfStudio
             rows.Add(Row("alerts", "Weather warnings (National Weather Service)", Svc2("alerts", Weather.AlertsUsed), Weather.AlertsUsed ? "" : "Warnings are off on the map", Weather.AlertsSaved()));
             var faa = Path.Combine(Program.AppDataDir, "faa-registry.tsv");
             rows.Add(Row("faa", "FAA aircraft registry", Svc2("faa", AcRegistry.State == "downloading" || File.Exists(faa)), AcRegistry.State == "downloading" ? "Downloading" : "Checked monthly", File.Exists(faa) ? "Saved " + Age(File.GetLastWriteTimeUtc(faa)) + ", " + (new FileInfo(faa).Length / 1048576.0).ToString("0") + " MB" : ""));
+            rows.Add(Row("lightlist", "Coast Guard Light List (buoys and lights)", Svc2("lightlist", LightList.Count > 0 || LightList.State == "downloading"), LightList.State == "downloading" ? "Downloading " + LightList.Detail : LightList.Districts.Length > 0 ? "District " + LightList.Districts + ", checked weekly" : "", LightList.Count > 0 ? LightList.Count.ToString("N0") + " aids, saved " + Age(LightList.Fetched) : ""));
             rows.Add(Row("github", "GitHub (SDR decoder downloads)", Svc2("github", svcs.ContainsKey("github")), "Only when you install SDR tools", ""));
             var local = new List<object>();
             local.Add(new Dictionary<string, object> { { "label", "Aircraft (main source)" }, { "state", Adsb.State == "connected" ? "ok" : Adsb.State == "off" ? "unused" : Adsb.State == "connecting" ? "idle" : "down" }, { "detail", Adsb.Detail ?? "" } });
@@ -1560,6 +1561,140 @@ namespace DireWolfStudio
             }
             catch { return null; }
         }
+    }
+
+    // ---------------------------------------------------------------- Coast Guard Light List (aids to navigation with their light characteristics)
+    // Downloaded as GeoJSON by Coast Guard district (only the districts near your station), refreshed weekly when
+    // online, and kept compact in lightlist.json for offline use.
+    static class LightList
+    {
+        static readonly object gate = new object();
+        public class Aid { public string Name, Char, Color, Llnr, Type, Struct; public double Lat, Lon, Range, Height; }
+        static List<Aid> aids; public static DateTime Fetched; public static string State = "none", Detail = "", Districts = "";
+        static string FilePath { get { return Path.Combine(Program.AppDataDir, "lightlist.json"); } }
+        static string Base { get { var v = Settings.Get("lightListBase"); return string.IsNullOrEmpty(v) ? "https://navcen.uscg.gov/sites/default/files/msi/" : v; } }
+        static readonly Dictionary<string, int> Parts = new Dictionary<string, int> { { "01", 10 }, { "05", 9 }, { "07", 15 }, { "08", 10 }, { "09", 5 }, { "11", 2 }, { "13", 3 }, { "14", 1 }, { "17", 2 } };
+        // Which districts cover a position (rough boxes; neighbours included near the edges).
+        static List<string> DistrictsFor(double lat, double lon)
+        {
+            var o = Settings.Get("lightListDistricts"); if (!string.IsNullOrEmpty(o)) return o.Split(',').Select(x => x.Trim().PadLeft(2, '0')).Where(Parts.ContainsKey).ToList();
+            var d = new List<string>();
+            if (lat > 51 && lon < -129) d.Add("17");
+            else if (lat < 30 && lon < -150) d.Add("14");
+            else if (lon < -116 && lat >= 41.5) d.Add("13");
+            else if (lon < -114 && lat < 42.5) d.Add("11");
+            else if (lon < -104 && lat >= 40) d.Add("13");
+            else if (lat > 40.5 && lon > -93 && lon < -75 && lat < 49.5 && !(lon > -80 && lat < 42)) d.Add("09");
+            else if (lon > -82 && lat >= 40.5) d.Add("01");
+            else if (lon > -82 && lat >= 33.5) d.Add("05");
+            else if (lon > -87.6 && lat < 33.5) d.Add("07");
+            else d.Add("08");
+            if (d[0] == "13" && lat < 42.5) d.Add("11"); if (d[0] == "11" && lat > 41) d.Add("13");
+            return d;
+        }
+        static string S(Dictionary<string, object> p, string k) { object v; return p != null && p.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture).Trim() : ""; }
+        static double D(Dictionary<string, object> p, string k) { double v; return double.TryParse(S(p, k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : 0; }
+        static List<Aid> Load()
+        {
+            if (aids != null) return aids;
+            aids = new List<Aid>();
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+                    var d = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(FilePath));
+                    Districts = S(d, "districts"); DateTime.TryParse(S(d, "fetched"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out Fetched);
+                    foreach (var o in (d["aids"] as System.Collections.ArrayList ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>())
+                        aids.Add(new Aid { Name = S(o, "n"), Char = S(o, "c"), Color = S(o, "col"), Llnr = S(o, "l"), Type = S(o, "t"), Struct = S(o, "s"), Lat = D(o, "la"), Lon = D(o, "lo"), Range = D(o, "r"), Height = D(o, "h") });
+                    State = "ready"; Detail = aids.Count + " aids";
+                }
+            }
+            catch (Exception ex) { Log.Write("Light List: couldn't read the saved copy: " + ex.Message); }
+            return aids;
+        }
+        public static void Init()
+        {
+            ThreadPool.QueueUserWorkItem(_ => { lock (gate) Load(); MaybeRefresh(); });
+            new Timer(_ => MaybeRefresh(), null, 3600000, 3600000);
+        }
+        static int busy;
+        static void MaybeRefresh()
+        {
+            var pos = Station.Pos(); if (pos == null) return;
+            var want = DistrictsFor(Convert.ToDouble(pos["lat"]), Convert.ToDouble(pos["lon"]));
+            string key = string.Join(",", want);
+            if (key == Districts && (DateTime.UtcNow - Fetched).TotalDays < 7) return;
+            Refresh(want);
+        }
+        public static void Refresh(List<string> want = null)
+        {
+            if (Interlocked.Exchange(ref busy, 1) == 1) return;
+            try
+            {
+                if (want == null) { var pos = Station.Pos(); if (pos == null) { Detail = "Set your station's position first"; return; } want = DistrictsFor(Convert.ToDouble(pos["lat"]), Convert.ToDouble(pos["lon"])); }
+                State = "downloading"; Detail = "District " + string.Join(", ", want);
+                var list = new List<Aid>();
+                var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 200 };
+                foreach (var d in want)
+                    for (int i = 1; i <= Parts[d]; i++)
+                    {
+                        string url = Base + "lightListD" + d + "_" + i + ".geojson", text;
+                        if (url.StartsWith("file:")) text = File.ReadAllText(new Uri(url).LocalPath);
+                        else
+                        {
+                            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+                            var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = Tiles.UserAgent; rq.Timeout = 60000; rq.ReadWriteTimeout = 60000;
+                            rq.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate; if (rq.RequestUri.IsLoopback) rq.Proxy = null;
+                            using (var rs = (HttpWebResponse)rq.GetResponse()) using (var rd = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) text = rd.ReadToEnd();
+                        }
+                        var fc = ser.DeserializeObject(text) as Dictionary<string, object>;
+                        foreach (var f in ((fc != null && fc.ContainsKey("features") ? fc["features"] as object[] : null) ?? new object[0]).OfType<Dictionary<string, object>>())
+                        {
+                            var p = f.ContainsKey("properties") ? f["properties"] as Dictionary<string, object> : null; if (p == null) continue;
+                            if (S(p, "INACTIVE").ToUpperInvariant() == "TRUE" || S(p, "INACTIVE") == "1" || S(p, "INACTIVE").ToUpperInvariant() == "Y") continue;
+                            double la = D(p, "DECIMAL_LATITUDE"), lo = D(p, "DECIMAL_LONGITUDE");
+                            if (la == 0 && lo == 0) { var g = f.ContainsKey("geometry") ? f["geometry"] as Dictionary<string, object> : null; var c = g != null && g.ContainsKey("coordinates") ? g["coordinates"] as object[] : null; if (c != null && c.Length >= 2) { lo = Convert.ToDouble(c[0]); la = Convert.ToDouble(c[1]); } }
+                            if (la == 0 && lo == 0) continue;
+                            list.Add(new Aid { Name = S(p, "NAME"), Char = S(p, "LIGHT_CHAR"), Color = S(p, "COLOR"), Llnr = S(p, "LIGHT_LIST_NUMBER"), Type = S(p, "AID_TYPE"), Struct = S(p, "STRUCTURE_REMARK"), Lat = la, Lon = lo, Range = D(p, "LIGHT_NOM_RANGE"), Height = D(p, "LIGHT_FOCAL_PLANE") });
+                        }
+                    }
+                Net.Ok("lightlist");
+                lock (gate) { aids = list; Fetched = DateTime.UtcNow; Districts = string.Join(",", want); }
+                try
+                {
+                    var ser2 = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+                    File.WriteAllText(FilePath + ".tmp", ser2.Serialize(new Dictionary<string, object> { { "districts", Districts }, { "fetched", Fetched.ToString("o") },
+                        { "aids", list.Select(a => new Dictionary<string, object> { { "n", a.Name }, { "c", a.Char }, { "col", a.Color }, { "l", a.Llnr }, { "t", a.Type }, { "s", a.Struct }, { "la", Math.Round(a.Lat, 6) }, { "lo", Math.Round(a.Lon, 6) }, { "r", a.Range }, { "h", a.Height } }).ToList() } }));
+                    if (File.Exists(FilePath)) File.Delete(FilePath); File.Move(FilePath + ".tmp", FilePath);
+                }
+                catch (Exception ex) { Log.Write("Light List: couldn't save: " + ex.Message); }
+                State = "ready"; Detail = list.Count + " aids"; Log.Write("Light List: " + list.Count + " aids from district " + Districts);
+                Events.Publish(new Dictionary<string, object> { { "type", "lightList" }, { "count", list.Count }, { "ts", Jobs.Now() } });
+            }
+            catch (Exception ex) { Net.Fail("lightlist", ex.Message); lock (gate) State = aids != null && aids.Count > 0 ? "ready" : "error"; Detail = "Download failed: " + ex.Message; Log.Write("Light List download failed: " + ex.Message); }
+            finally { Interlocked.Exchange(ref busy, 0); }
+        }
+        static Dictionary<string, object> J(Aid a) { return new Dictionary<string, object> { { "name", a.Name }, { "char", a.Char }, { "color", a.Color }, { "llnr", a.Llnr }, { "type", a.Type }, { "struct", a.Struct }, { "lat", a.Lat }, { "lon", a.Lon }, { "range", a.Range }, { "height", a.Height } }; }
+        public static Dictionary<string, object> InBox(double s, double w, double n, double e, bool lightedOnly)
+        {
+            List<Aid> l; lock (gate) l = Load();
+            var r = l.Where(a => a.Lat >= s && a.Lat <= n && a.Lon >= w && a.Lon <= e && (!lightedOnly || a.Char.Length > 0)).Take(900).Select(a => (object)J(a)).ToList();
+            return new Dictionary<string, object> { { "aids", r }, { "state", State }, { "detail", Detail }, { "fetched", Fetched == DateTime.MinValue ? (object)null : Jobs.Epoch(Fetched) }, { "districts", Districts } };
+        }
+        // The Light List entry for an AIS aid: nearest within 120 m, or within 1 km whose name shares the aid's number/words.
+        public static Dictionary<string, object> Match(double lat, double lon, string name)
+        {
+            List<Aid> l; lock (gate) l = Load(); if (l.Count == 0) return null;
+            Func<Aid, double> dist = a => { double dy = (a.Lat - lat) * 111320, dx = (a.Lon - lon) * 111320 * Math.Cos(lat * Math.PI / 180); return Math.Sqrt(dx * dx + dy * dy); };
+            var near = l.Where(a => Math.Abs(a.Lat - lat) < 0.01 && Math.Abs(a.Lon - lon) < 0.015).Select(a => new { a, d = dist(a) }).Where(x => x.d < 1000).OrderBy(x => x.d).ToList();
+            if (near.Count == 0) return null;
+            if (near[0].d < 120) return J(near[0].a);
+            var words = new HashSet<string>(System.Text.RegularExpressions.Regex.Split((name ?? "").ToUpperInvariant(), @"[^A-Z0-9]+").Where(w => w.Length > 0 && w != "LT" && w != "LIGHTED" && w != "BUOY" && w != "LIGHT"));
+            var byName = near.FirstOrDefault(x => System.Text.RegularExpressions.Regex.Split(x.a.Name.ToUpperInvariant(), @"[^A-Z0-9]+").Count(w => words.Contains(w)) >= 2);
+            return byName != null ? J(byName.a) : null;
+        }
+        public static int Count { get { lock (gate) return Load().Count; } }
     }
 
     // ---------------------------------------------------------------- Your station: callsign and position (for answering queries)
@@ -2997,6 +3132,9 @@ namespace DireWolfStudio
     {
         static readonly object gate = new object();
         static readonly Dictionary<string, Ship> ships = new Dictionary<string, Ship>();
+        // Aids to navigation (AIS message 21): buoys, beacons, lights; virtual ones exist only in AIS.
+        class Aton { public string Mmsi, Name = ""; public int Type; public double Lat = double.NaN, Lon = double.NaN; public bool Virt, Off, Dirty; public DateTime Seen; public Dictionary<string, object> Ll; public bool LlTried; }
+        static readonly Dictionary<string, Aton> atons = new Dictionary<string, Aton>();
         static readonly Dictionary<string, string[]> parts = new Dictionary<string, string[]>();
         static volatile bool want; static int gen; static IDisposable sock; static Timer pub;
         public static string State = "off", Detail = "";
@@ -3233,6 +3371,18 @@ namespace DireWolfStudio
                     else { s.Type = (int)b.U(40, 8); var c = b.T(90, 7); if (c.Length > 0) s.Call = c; Dim(s, b.U(132, 9), b.U(141, 9)); }
                     Remember(s); s.Dirty = true;
                 }
+                else if (type == 21 && b.Len >= 272)
+                {
+                    Aton a; if (!atons.TryGetValue(mmsi, out a)) atons[mmsi] = a = new Aton { Mmsi = mmsi };
+                    a.Seen = DateTime.UtcNow; a.Type = (int)b.U(38, 5);
+                    string n = b.T(43, 20); if (b.Len > 272) n += b.T(272, (b.Len - 272) / 6); n = n.Trim();
+                    if (n.Length > 0 && n != a.Name) { a.Name = n; a.LlTried = false; }
+                    double lon = b.S(164, 28) / 600000.0, lat = b.S(192, 27) / 600000.0;
+                    if (Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180 && !(lat == 0 && lon == 0)) { if (lat != a.Lat || lon != a.Lon) a.LlTried = false; a.Lat = lat; a.Lon = lon; }
+                    a.Off = b.U(259, 1) == 1 && b.U(253, 6) < 60;   // the off-position flag only counts when the time stamp is valid
+                    a.Virt = b.U(269, 1) == 1;
+                    a.Dirty = true;
+                }
                 else if (type == 27 && b.Len >= 96)
                 {
                     var s = Get(mmsi);
@@ -3267,7 +3417,25 @@ namespace DireWolfStudio
                 }
             }
             if (list.Count > 0 || gone.Count > 0) Events.Publish(new Dictionary<string, object> { { "type", "ais" }, { "ships", list }, { "gone", gone }, { "ts", Jobs.Now() } }, true);
-            lock (gate) SaveKnown();
+            var al = new List<object>(); var ag = new List<object>(); var match = new List<Aton>();
+            lock (gate)
+            {
+                SaveKnown();
+                foreach (var a in atons.Values.ToList())
+                {
+                    if ((DateTime.UtcNow - a.Seen).TotalMinutes > 60) { atons.Remove(a.Mmsi); ag.Add(a.Mmsi); continue; }
+                    if (!a.Dirty || double.IsNaN(a.Lat)) continue;
+                    if (!a.LlTried) match.Add(a);
+                }
+            }
+            foreach (var a in match) { a.Ll = LightList.Match(a.Lat, a.Lon, a.Name); a.LlTried = true; }
+            lock (gate)
+                foreach (var a in atons.Values.Where(x => x.Dirty && !double.IsNaN(x.Lat)))
+                {
+                    a.Dirty = false;
+                    al.Add(new Dictionary<string, object> { { "mmsi", a.Mmsi }, { "name", a.Name }, { "atype", a.Type }, { "lat", Math.Round(a.Lat, 6) }, { "lon", Math.Round(a.Lon, 6) }, { "virt", a.Virt }, { "off", a.Off }, { "ll", a.Ll } });
+                }
+            if (al.Count > 0 || ag.Count > 0) Events.Publish(new Dictionary<string, object> { { "type", "aton" }, { "atons", al }, { "gone", ag }, { "ts", Jobs.Now() } }, true);
         }
 
         public static List<Dictionary<string, object>> DecodeFile(string path)
@@ -4788,6 +4956,13 @@ namespace DireWolfStudio
                             SendJson(s, RecLevel.Change(nm, Math.Max(-12, Math.Min(12, delta)))); return;
                         }
                     case "/api/net": SendJson(s, Net.Status()); return;
+                    case "/api/lights":
+                        {
+                            if (r.Method == "POST") { ThreadPool.QueueUserWorkItem(_ => LightList.Refresh()); }
+                            Func<string, double> q = k => { double v; string t; return r.Q.TryGetValue(k, out t) && double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : double.NaN; };
+                            double s0 = q("s"), w0 = q("w"), n0 = q("n"), e0 = q("e"); if (double.IsNaN(s0)) { s0 = 0; w0 = 0; n0 = 0; e0 = 0; }
+                            SendJson(s, LightList.InBox(s0, w0, n0, e0, !r.Q.ContainsKey("all"))); return;
+                        }
                     case "/api/wx/radar": SendJson(s, Weather.RadarInfo()); return;
                     case "/api/wx/alerts":
                         {

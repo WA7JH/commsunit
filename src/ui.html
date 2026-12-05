@@ -283,6 +283,9 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .mapwx #mapWxTime.stale{color:#F5B94B}
 .wxalert{border-color:#E11D48;color:#FFB4C1}
 .aprs .lab .wxl{display:block;font-weight:500;opacity:.9;font-size:.92em}
+.aprs.aton .lamp{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;opacity:0;pointer-events:none}
+.aprs.aton .offpos{position:absolute;right:-4px;top:-4px;width:13px;height:13px;border-radius:50%;background:#D91C1C;color:#fff;font:700 10px/13px var(--body);text-align:center}
+.aprs.aton.ll{opacity:.9}
 input[style*="uppercase"]::placeholder{text-transform:none}
 .groupsbody section{padding:4px 0 16px;border-bottom:1px solid var(--line);margin-bottom:12px}.groupsbody section:last-child{border-bottom:0}
 .groupsbody h2{font-size:15px;margin:0 0 8px}.groupsbody h3{font-size:13px;margin:14px 0 6px;color:var(--muted);font-weight:600}
@@ -657,6 +660,10 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
     <label class="check small" title="National Weather Service warnings, outlined on the map"><input type="checkbox" id="mapWxWarn"> Warnings</label>
     <label class="check small" title="Temperature and wind next to APRS weather stations"><input type="checkbox" id="mapWxLab"> Weather labels</label>
     <button class="btn sm wxalert" id="mapWxAlert" style="display:none"></button>
+    <label class="check small" title="Buoys, beacons and lights sent by AIS"><input type="checkbox" id="mapAton" checked> Buoys and lights</label>
+    <label class="check small" title="Lights flash their published pattern"><input type="checkbox" id="mapAtonFlash" checked> Light flashing</label>
+    <label class="check small" title="Every lighted aid in the Coast Guard Light List, including ones that don't send AIS (zoom in to see them)"><input type="checkbox" id="mapLL"> All lights (Light List)</label>
+    <span class="small muted" id="mapLLNote"></span>
   </div>
   <div class="mapview small">
     <label class="check small"><input type="checkbox" id="mapNames" checked> Names</label>
@@ -1458,6 +1465,8 @@ function connectEvents(){
     if (ev.type === 'autoAnswer'){ toast('Answered '+({'?APRSP':'a position request','?APRST':'a path query','?APRS?':'a query list request','?VER':'a version query'}[ev.q]||ev.q)+' from '+ev.from+' ('+(ev.via==='rf'?'radio':'internet')+').'); return; }
     if (ev.type === 'adsbFeeds'){ if (ADSB.cfg) ADSB.cfg.feeds = ev.feeds; ADSB.feedStatus(ev.feeds); return; }
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
+    if (ev.type === 'aton'){ ATON.onEvent(ev); return; }
+    if (ev.type === 'lightList'){ ATON.loadLL(); return; }
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
     if (ev.type === 'sdrChanged'){ SDRUI.load(); return; }
     if (ev.type === 'adsbStatus'){ ADSB.status(ev); return; }
@@ -3649,6 +3658,168 @@ const CFM = {
 
 $('#verLine').onclick = e => { e.preventDefault(); go('docs'); };
 
+/* ================================================ BUOYS AND LIGHTS */
+// AIS aids to navigation (message 21) plus, optionally, every lighted aid in the Coast Guard Light List.
+// Lights flash their published characteristic (e.g. "Fl G 4s"); without one, the standard IALA rhythm for the mark type.
+const ATON_TYPES = {0:'Aid to navigation',1:'Reference point',2:'RACON',3:'Offshore structure',4:'Spare',5:'Light',6:'Sector light',7:'Leading light, front',8:'Leading light, rear',
+  9:'North cardinal beacon',10:'East cardinal beacon',11:'South cardinal beacon',12:'West cardinal beacon',13:'Port hand beacon',14:'Starboard hand beacon',15:'Preferred channel beacon (port)',16:'Preferred channel beacon (starboard)',
+  17:'Isolated danger beacon',18:'Safe water beacon',19:'Special mark beacon',20:'North cardinal buoy',21:'East cardinal buoy',22:'South cardinal buoy',23:'West cardinal buoy',24:'Port hand buoy',25:'Starboard hand buoy',
+  26:'Preferred channel buoy (port)',27:'Preferred channel buoy (starboard)',28:'Isolated danger buoy',29:'Safe water buoy',30:'Special mark buoy',31:'Light vessel / platform'};
+// US waters (IALA Region B): port hand marks green, starboard hand red ("red right returning").
+function atonStyle(t){
+  if ([24,13].includes(t)) return {kind:'can', fill:'#1E9E54', def:'Fl G 4s'};
+  if ([25,14].includes(t)) return {kind:'nun', fill:'#D6333B', def:'Fl R 4s'};
+  if ([26,15].includes(t)) return {kind:'can', fill:'#1E9E54', band:'#D6333B', def:'Fl (2+1) G 6s'};
+  if ([27,16].includes(t)) return {kind:'nun', fill:'#D6333B', band:'#1E9E54', def:'Fl (2+1) R 6s'};
+  if ([20,9].includes(t)) return {kind:'pillar', fill:'#141414', band:'#F2C511', top:'NN', def:'VQ W'};
+  if ([21,10].includes(t)) return {kind:'pillar', fill:'#141414', band:'#F2C511', top:'EE', def:'VQ (3) W 5s'};
+  if ([22,11].includes(t)) return {kind:'pillar', fill:'#F2C511', band:'#141414', top:'SS', def:'VQ (6) + LFl W 10s'};
+  if ([23,12].includes(t)) return {kind:'pillar', fill:'#F2C511', band:'#141414', top:'WW', def:'VQ (9) W 10s'};
+  if ([28,17].includes(t)) return {kind:'pillar', fill:'#141414', band:'#D6333B', def:'Fl (2) W 5s'};
+  if ([29,18].includes(t)) return {kind:'sphere', fill:'#D6333B', band:'#FFFFFF', def:'Mo (A) W 8s'};
+  if ([30,19].includes(t)) return {kind:'pillar', fill:'#F2C511', def:'Fl Y 4s'};
+  if ([5,6,7,8].includes(t)) return {kind:'light', fill:'#E9EDF0', def:'Fl W 4s'};
+  if (t === 31) return {kind:'light', fill:'#D6333B', def:'Fl W 10s'};
+  if (t === 2) return {kind:'racon', fill:'#7C8B96', def:''};
+  return {kind:'dot', fill:'#7C8B96', def:''};
+}
+// Light List aid type/color to a style (aids that don't send AIS).
+function llStyle(a){
+  const c = (a.color||'').toUpperCase(), t = (a.type||'').toUpperCase(), ch = (a.char||'').toUpperCase();
+  const col = /\bG\b/.test(ch) || /GREEN/.test(c) ? 'G' : /\bR\b/.test(ch) || /RED/.test(c) ? 'R' : /\bY\b/.test(ch) || /YELLOW/.test(c) ? 'Y' : 'W';
+  if (/BUOY/.test(t) || /BUOY/.test((a.name||'').toUpperCase())) return col === 'G' ? {kind:'can', fill:'#1E9E54'} : col === 'R' ? {kind:'nun', fill:'#D6333B'} : col === 'Y' ? {kind:'pillar', fill:'#F2C511'} : {kind:'sphere', fill:'#D6333B', band:'#FFFFFF'};
+  return {kind:'light', fill:col === 'G' ? '#1E9E54' : col === 'R' ? '#D6333B' : '#E9EDF0'};
+}
+const LIGHTCOL = {W:'#FFF6D8', R:'#FF3B3B', G:'#2BDC5A', Y:'#FFD84A', Bu:'#4DA3FF'};
+// Reads a published light characteristic such as "Fl (2+1) G 6s", "Q R", "VQ (6) + LFl W 10s", "Mo (A) W 8s".
+function lightParse(s){
+  s = (s||'').replace(/\(\s*/g,'(').replace(/\s*\)/g,')').trim(); if (!s) return null;
+  const k = /^(Al\.?\s*)?(LFl|FFl|IVQ|IQ|UQ|VQ|Q|Fl|Iso|Oc|Mo|F|Al)(?![a-z])/i.exec(s); if (!k) return null;
+  const rest = s.slice(k[0].length), grp = (/^\s*\(([^)]*)\)/.exec(rest) || [])[1] || '', plus = ((/\+\s*(LFl|Fl)\b/i.exec(rest) || [])[1] || '').toUpperCase();
+  const per = (/(\d+(?:\.\d+)?)\s*s\b/i.exec(rest) || [])[1];
+  const cols = (rest.replace(/\([^)]*\)/g,' ').replace(/\+\s*(LFl|Fl)\b/ig,' ').match(/\b(W|R|G|Y|Bu)\b/g) || []).map(c => c === 'Bu' ? 'Bu' : c.toUpperCase());
+  return {alt:!!k[1] || /^Al$/i.test(k[2]), kind:k[2].toUpperCase(), grp, plus, per:per ? +per*1000 : 0, cols:cols.length ? cols : ['W']};
+}
+// -> {seq:[[ms, colour|null], ...], period}
+function lightChar(str){
+  const p = lightParse(str); if (!p) return null;
+  const seq = []; let ci = 0;
+  const col = () => LIGHTCOL[p.cols[p.alt ? (ci++ % p.cols.length) : 0]];
+  const on = ms => seq.push([ms, col()]), off = ms => seq.push([ms, null]);
+  const fill = per => { const used = seq.reduce((a, x) => a + x[0], 0); if (per > used) off(per - used); return Math.max(per, used); };
+  let period;
+  if (p.kind === 'F') { on(1000); period = 1000; }
+  else if (p.kind === 'ISO') { period = p.per || 4000; on(period/2); off(period/2); }
+  else if (p.kind === 'OC') { period = p.per || 4000; const n = +p.grp || 1, dark = Math.min(1000, period/(n*3)); for (let i = 0; i < n; i++) { off(dark); if (i < n-1) on(dark); } on(period - seq.reduce((a,x) => a+x[0], 0)); }
+  else if (p.kind === 'MO') {
+    const M = {A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..'};
+    (M[(p.grp||'A').trim().toUpperCase()] || '.-').split('').forEach((d, i) => { if (i) off(400); on(d === '.' ? 400 : 1200); });
+    period = fill(p.per || 8000);
+  }
+  else if (['Q','VQ','UQ','IQ','IVQ'].includes(p.kind)) {
+    const cyc = p.kind === 'VQ' || p.kind === 'IVQ' ? 500 : p.kind === 'UQ' ? 250 : 1000, f = cyc * 0.35, n = +p.grp || 0;
+    if (!n && !p.per && !p.kind.startsWith('I')) { on(f); off(cyc - f); period = cyc; }
+    else { const cnt = n || Math.max(3, Math.round(((p.per || 10000) * 0.6) / cyc)); for (let i = 0; i < cnt; i++) { on(f); off(cyc - f); } if (p.plus === 'LFL') { on(2000); off(500); } period = fill(p.per || (cnt*cyc + 3000)); }
+  }
+  else {   // Fl, LFl, FFl, Al
+    const fl = p.kind === 'LFL' ? 2000 : 500;
+    const groups = p.grp.includes('+') ? p.grp.split('+').map(x => +x || 1) : [+p.grp || 1];
+    groups.forEach((n, gi) => { if (gi) off(1500); for (let i = 0; i < n; i++) { if (i) off(700); on(fl); } });
+    if (p.alt && p.cols.length > 1 && !p.grp) { const half = (p.per || 2000) / 2; off(Math.max(300, half - fl)); on(fl); }
+    period = fill(p.per || 4000);
+  }
+  return {seq, period, cols:p.cols, text:lightText(str)};
+}
+function lightText(str){
+  const p = lightParse(str); if (!p) return str;
+  const CN = {W:'white',R:'red',G:'green',Y:'yellow',Bu:'blue'}, cs = p.cols.map(c => CN[c]);
+  const colTxt = cs.length > 1 ? cs.slice(0,-1).join(', ') + ' and ' + cs.at(-1) : cs[0];
+  const base = {F:'Steady', FL:'Flashing', LFL:'Long flashing', Q:'Quick flashing', VQ:'Very quick flashing', UQ:'Ultra quick flashing', IQ:'Interrupted quick flashing', IVQ:'Interrupted very quick flashing', ISO:'Equal on and off', OC:'Occulting (mostly on, briefly dark)', MO:'Morse code "' + p.grp + '"', FFL:'Steady with brighter flashes', AL:'Alternating'}[p.kind];
+  const groupTxt = p.grp && p.kind !== 'MO' ? (p.grp.includes('+') ? ', groups of ' + p.grp.replace('+', ' then ') : ', groups of ' + p.grp) : '';
+  return ((p.alt && p.kind !== 'AL' ? 'Alternating ' : '') + base + ' ' + colTxt + groupTxt + (p.plus ? ' plus a long flash' : '') + (p.per ? ', every ' + (p.per/1000) + ' seconds' : '')).replace(/^./, c => c.toUpperCase());
+}
+function atonSvg(st, z, virt){
+  const dash = virt ? ' stroke-dasharray="2.5 2"' : '', stroke = virt ? '#E4ECF0' : '#10161B', f = virt ? 'none' : st.fill;
+  const band = st.band && !virt ? st.band : null;
+  let body;
+  if (st.kind === 'can') body = `<rect x="7" y="7" width="10" height="11" rx="1" fill="${f}" stroke="${stroke}" stroke-width="1.3"${dash}/>` + (band ? `<rect x="7.6" y="11" width="8.8" height="3" fill="${band}"/>` : '');
+  else if (st.kind === 'nun') body = `<path d="M12 5L17.5 18H6.5Z" fill="${f}" stroke="${stroke}" stroke-width="1.3" stroke-linejoin="round"${dash}/>` + (band ? `<rect x="9" y="12" width="6" height="2.6" fill="${band}"/>` : '');
+  else if (st.kind === 'pillar') body = `<path d="M9 18L10.5 7h3L15 18Z" fill="${f}" stroke="${stroke}" stroke-width="1.2"${dash}/>` + (band ? `<rect x="9.8" y="11" width="4.4" height="3" fill="${band}"/>` : '') + (st.top ? {NN:'<path d="M10 5l2-3 2 3zM10 8l2-3 2 3z" fill="#141414"/>', SS:'<path d="M10 2l2 3 2-3zM10 5l2 3 2-3z" fill="#141414"/>', EE:'<path d="M10 4.5l2-3 2 3zM10 4.5l2 3 2-3z" fill="#141414"/>', WW:'<path d="M10 1.5l2 3 2-3zM10 7.5l2-3 2 3z" fill="#141414"/>'}[st.top] || '' : '');
+  else if (st.kind === 'sphere') body = `<circle cx="12" cy="13" r="5" fill="${f}" stroke="${stroke}" stroke-width="1.3"${dash}/>` + (band && !virt ? '<path d="M10.2 8.4v9.2M13.8 8.4v9.2" stroke="#fff" stroke-width="1.4"/>' : '');
+  else if (st.kind === 'light') body = `<path d="M10 19h4l-.8-9h-2.4z" fill="${f === 'none' ? 'none' : '#E9EDF0'}" stroke="${stroke}" stroke-width="1.2"${dash}/><path d="M9 19h6" stroke="${stroke}" stroke-width="1.4"/>`;
+  else if (st.kind === 'racon') body = `<circle cx="12" cy="12" r="5" fill="none" stroke="#C66BFF" stroke-width="1.6"${dash}/><circle cx="12" cy="12" r="1.5" fill="#C66BFF"/>`;
+  else body = `<circle cx="12" cy="12" r="3.5" fill="${f}" stroke="${stroke}" stroke-width="1.2"${dash}/>`;
+  return `<svg viewBox="0 0 24 24" style="width:${z}px;height:${z}px">${body}</svg>`;
+}
+// One clock drives every visible light (about 10 times a second), so hundreds of lights cost very little.
+const LAMPS = {
+  list:new Map(), timer:null, reduced:window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  add(el, ch, id){ if (!el || !ch) return; let h = 0; for (const c of String(id)) h = (h*31 + c.charCodeAt(0)) | 0; this.list.set(el, {ch, off:Math.abs(h) % ch.period}); this.start(); },
+  start(){ if (!this.timer) this.timer = setInterval(() => this.tick(), 100); },
+  tick(){
+    const flash = $('#mapAtonFlash') && $('#mapAtonFlash').checked, now = Date.now();
+    for (const [el, l] of this.list) {
+      if (!el.isConnected) { this.list.delete(el); continue; }
+      let c = null;
+      if (!flash || this.reduced) c = l.ch.seq.find(x => x[1]) ? l.ch.seq.find(x => x[1])[1] : null;
+      else { let t = (now + l.off) % l.ch.period; for (const [ms, col] of l.ch.seq) { if (t < ms) { c = col; break; } t -= ms; } }
+      const v = c || '';
+      if (el._c !== v) { el._c = v; el.style.opacity = c ? (flash && !this.reduced ? 1 : .55) : 0; if (c) { el.style.background = c; el.style.boxShadow = '0 0 8px 3px ' + c; } }
+    }
+    if (!this.list.size) { clearInterval(this.timer); this.timer = null; }
+  }
+};
+const ATON = {
+  on(){ return $('#mapAton').checked; },
+  onEvent(ev){
+    (ev.gone||[]).forEach(m => MAP.drop('at:'+m));
+    (ev.atons||[]).forEach(a => {
+      const key = 'at:'+a.mmsi; let e = MAP.ents[key]; const isNew = !e;
+      if (!e) e = MAP.ents[key] = {key, aton:true, track:[], rf:false, is:false};
+      Object.assign(e, {label:a.name || 'Aid '+a.mmsi, name:a.name, mmsi:a.mmsi, atype:a.atype, lat:a.lat, lon:a.lon, virt:!!a.virt, off:!!a.off, ll:a.ll || null, last:ev.ts || Date.now()});
+      if (MAP.map) MAP.draw(e);
+    });
+  },
+  icon(e, z){
+    const st = atonStyle(e.atype), zz = Math.max(14, Math.round(z * 0.85));
+    const ch = !e.virt ? lightChar((e.ll && e.ll.char) || st.def) : null;
+    const lamp = ch ? `<span class="lamp" style="width:${Math.max(5, Math.round(zz/4))}px;height:${Math.max(5, Math.round(zz/4))}px;top:${Math.round(zz*0.08)}px"></span>` : '';
+    const off = e.off ? `<span class="offpos" title="Reported off position">!</span>` : '';
+    return {html:atonSvg(st, zz, e.virt) + lamp + off + MAP.lab(esc(e.label), zz), z:zz, ch};
+  },
+  popup(e, row, card, common, dist){
+    const st = atonStyle(e.atype), ll = e.ll, ch = !e.virt ? (ll && ll.char ? ll.char : st.def) : '';
+    const rows = row('Type', esc(ATON_TYPES[e.atype] || 'Aid to navigation') + (e.virt ? ' <span class="pp-u">virtual: no physical aid, AIS only</span>' : ''))
+      + row('Light', ch ? esc(lightText(ch)) + ` <span class="pp-u">${esc(ch)}${ll && ll.char ? '' : ', standard for this type'}</span>` : e.virt ? 'None (virtual aid)' : '')
+      + row('Light List', ll ? esc(ll.llnr) + (ll.name && ll.name.toUpperCase() !== (e.name||'').toUpperCase() ? ` <span class="pp-u">${esc(ll.name)}</span>` : '') : '')
+      + row('Range', ll && ll.range ? ll.range + ' nm' : '') + row('Height', ll && ll.height ? ll.height + ' ft' : '') + row('Structure', ll && ll.struct ? esc(ll.struct) : '')
+      + row('Distance', dist) + row('MMSI', esc(e.mmsi));
+    const badge = e.off ? ['Off position', 'emg'] : e.virt ? ['Virtual', 'hl'] : null;
+    return card(atonSvg(st, 26, e.virt), esc(e.label), 'Aid to navigation (AIS)', badge, rows, 'Updated '+fmtTime(e.last), common);
+  },
+  // Every lighted aid in the Light List in view (zoomed in to 10 or closer), for lights that don't send AIS.
+  layer:null, llAt:0,
+  async loadLL(){
+    if (!MAP.map) return;
+    if (!$('#mapLL').checked || MAP.map.getZoom() < 10) { if (this.layer) { MAP.map.removeLayer(this.layer); this.layer = null; } $('#mapLLNote').textContent = $('#mapLL').checked && MAP.map.getZoom() < 10 ? 'Zoom in to see Light List lights' : ''; return; }
+    const b = MAP.map.getBounds().pad(0.2);
+    let r; try { r = await api(`/api/lights?s=${b.getSouth().toFixed(4)}&w=${b.getWest().toFixed(4)}&n=${b.getNorth().toFixed(4)}&e=${b.getEast().toFixed(4)}`); } catch(e){ return; }
+    if (this.layer) MAP.map.removeLayer(this.layer);
+    this.layer = L.layerGroup().addTo(MAP.map);
+    const ais = new Set(Object.values(MAP.ents).filter(e => e.aton && e.ll).map(e => e.ll.llnr));
+    const z = Math.max(12, Math.round(MAP.sz() * 0.7));
+    (r.aids||[]).filter(a => !ais.has(a.llnr)).forEach(a => {
+      const st = llStyle(a), ch = lightChar(a.char);
+      const html = atonSvg(st, z, false) + (ch ? `<span class="lamp" style="width:${Math.max(4, Math.round(z/4))}px;height:${Math.max(4, Math.round(z/4))}px;top:${Math.round(z*0.08)}px"></span>` : '');
+      const m = L.marker([a.lat, a.lon], {icon:L.divIcon({className:'aprs aton ll', html, iconSize:[z,z], iconAnchor:[z/2,z/2]}), keyboard:false, title:a.name}).addTo(this.layer);
+      m.bindPopup(() => `<div class="pp"><div class="pp-h"><div><div class="pp-t">${esc(a.name)}</div><div class="pp-s">Coast Guard Light List ${esc(a.llnr)}</div></div></div><dl class="pp-g">${a.char ? `<dt>Light</dt><dd>${esc(lightText(a.char))} <span class="pp-u">${esc(a.char)}</span></dd>` : ''}${a.range ? `<dt>Range</dt><dd>${a.range} nm</dd>` : ''}${a.height ? `<dt>Height</dt><dd>${a.height} ft</dd>` : ''}${a.struct ? `<dt>Structure</dt><dd>${esc(a.struct)}</dd>` : ''}</dl><div class="pp-m">Doesn't send AIS · Light List data from the U.S. Coast Guard</div></div>`, {maxWidth:340});
+      m.on('add', () => { const el = m.getElement(); if (el && ch) LAMPS.add(el.querySelector('.lamp'), ch, 'll'+a.llnr); });
+      const el = m.getElement(); if (el && ch) LAMPS.add(el.querySelector('.lamp'), ch, 'll'+a.llnr);
+    });
+    $('#mapLLNote').textContent = r.state === 'downloading' ? 'Downloading the Light List…' : !(r.aids||[]).length && r.state !== 'ready' ? 'Light List not downloaded yet' : '';
+  }
+};
+
 /* ================================================ MAP */
 const MAP = {
   map:null, ents:{}, marks:{}, lines:{}, me:null, loading:null, follow:null, placing:false, objs:[],
@@ -3696,7 +3867,7 @@ const MAP = {
       this.makeCluster();
       const tiles = L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
       this.base = tiles; tiles.setOpacity((+$('#mapFade').value||100)/100);
-      this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => WX.alerts(), 800); });
+      this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); ATON.loadLL(); }, 800); });
       setTimeout(() => WX.apply(), 0);
       let errs = 0; tiles.on('tileerror', () => { if (++errs === 3) this.note('Map tiles aren\'t loading. Check the internet connection. Stations still plot on a blank map.'); });
       this.map.on('click', e => { if (this.placing) { this.placing = false; $('#mapBox').classList.remove('placing'); this.note(''); OBJ.open(null, e.latlng.lat, e.latlng.lng); } });
@@ -3737,8 +3908,13 @@ const MAP = {
     if (isNew && !wasShown && this.marks[key] && $('#mapFollow').checked && $('section[data-page="map"]').classList.contains('on') && !this.follow) this.fitSoon();
   },
   fitSoon(){ clearTimeout(this.fitT); this.fitT = setTimeout(() => this.fit(), 400); },
-  visible(e){ if (this.focusKey && e.key !== this.focusKey) return false; if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
+  visible(e){ if (this.focusKey && e.key !== this.focusKey) return false; if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
   icon(e){
+    if (e.aton) {
+      const r = ATON.icon(e, this.sz());
+      const ic = L.divIcon({className:'aprs aton'+(this.follow===e.key?' followed':''), html:r.html, iconSize:[r.z,r.z], iconAnchor:[r.z/2,r.z/2], popupAnchor:[0,-r.z/2+2]});
+      ic._lamp = r.ch; return ic;
+    }
     if (e.ship) {
       const c = shipColor(e), special = !!c.role, z = special ? Math.round(this.sz() * 1.5) : this.sz(), dir = e.hdg!=null ? e.hdg : e.cog!=null ? e.cog : 0, still = !(e.sog > 0.5);
       const shape = still ? '<circle cx="12" cy="12" r="5.5"/>' : '<path d="M12 2.5l5 7v11.2l-5-2.2-5 2.2V9.5z"/>';
@@ -3767,8 +3943,10 @@ const MAP = {
     if (!this.map) return;
     let m = this.marks[e.key];
     if (!this.visible(e) || e.lat==null) { if (m) this.unmark(e.key); this.drawTrack(e); return; }
-    if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:this.icon(e), riseOnHover:true}); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => m.setPopupContent(this.popup(this.ents[e.key]))); }
-    else { m.setLatLng([e.lat,e.lon]); m.setIcon(this.icon(e)); }
+    const ic = this.icon(e);
+    if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:ic, riseOnHover:true}); m._lamp = ic._lamp; if (e.aton) m.on('add', () => { const el = m.getElement(); if (el && m._lamp) LAMPS.add(el.querySelector('.lamp'), m._lamp, e.key); }); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => m.setPopupContent(this.popup(this.ents[e.key]))); }
+    else { m.setLatLng([e.lat,e.lon]); m._lamp = ic._lamp; m.setIcon(ic); }
+    if (e.aton && ic._lamp) { const el = m.getElement(); if (el) LAMPS.add(el.querySelector('.lamp'), ic._lamp, e.key); }
     const top = (e.ac && AC_SPECIAL.includes(acColor(e).role)) || (e.ship && !!shipColor(e).role);
     m.setZIndexOffset(e.ac && acEmerg(e) ? 4000 : top ? 2000 : 0);
     this.drawTrack(e);
@@ -3792,6 +3970,7 @@ const MAP = {
     const card = (icon, title, sub, badge, rows, muted, actions) =>
       `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
       + (rows ? `<dl class="pp-g">${rows}</dl>` : '') + (muted ? `<div class="pp-m">${muted}</div>` : '') + `<div class="pp-a">${actions}</div></div>`;
+    if (e.aton) return ATON.popup(e, row, card, common, dist);
     if (e.ship) {
       const c = shipColor(e);
       const icon = `<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2.5l5 7v11.2l-5-2.2-5 2.2V9.5z" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.3"/></svg>`;
@@ -3907,7 +4086,7 @@ $('#mapAddObj').onclick = () => {
   $('#mapBox').classList.toggle('placing', MAP.placing);
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
-function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, wxlab:$('#mapWxLab').checked})); } catch(e){} }
+function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, ll:$('#mapLL').checked})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -3928,6 +4107,7 @@ function loadMapPrefs(){
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
   if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me;
   if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
+  if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.ll != null) $('#mapLL').checked = !!p.ll;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
   if (p.navlights != null) $('#mapNavLights').checked = !!p.navlights;
   if (p.size) $('#mapSize').value = p.size;
@@ -4094,6 +4274,9 @@ $('#mapWxOp').addEventListener('input', () => { saveMapPrefs(); if (WX.live && !
 $('#mapWxWarn').addEventListener('change', () => { saveMapPrefs(); WX.alerts(); });
 $('#mapWxLab').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
 $('#mapWxPlay').onclick = () => WX.play();
+$('#mapAton').addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); });
+$('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
+$('#mapLL').addEventListener('change', () => { saveMapPrefs(); ATON.loadLL(); });
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };
 $('#mapFull').onclick = () => {
   const sec = $('section[data-page="map"]');
@@ -4567,7 +4750,7 @@ function staleSweep(){
   const mins = +$('#mapStale').value; if (!mins) { Object.values(MAP.ents).forEach(e => { if (e.stale) { e.stale = false; MAP.draw(e); } }); return; }
   const now = Date.now(), gone = now - mins*60000, fade = now - mins*30000;
   Object.values(MAP.ents).forEach(e => {
-    if (e.ac || e.ship) return;
+    if (e.ac || e.ship || e.aton) return;
     if (e.last < gone) { MAP.unmark(e.key); const l = MAP.lines[e.key]; if (l) { l.remove(); delete MAP.lines[e.key]; } delete MAP.ents[e.key]; if (MAP.follow===e.key) MAP.setFollow(e.key); return; }
     const st = e.last < fade; if (st !== !!e.stale) { e.stale = st; MAP.draw(e); }
   });
