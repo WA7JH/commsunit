@@ -1,4 +1,4 @@
-DIRE WOLF STUDIO 1.20
+DIRE WOLF STUDIO 1.21
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
@@ -360,3 +360,18 @@ COAST GUARD AND HIGHLIGHT
 - Highlight: the Highlight button in an aircraft's window (or "highlight" in
   Your own tags) makes it flash yellow while keeping its normal colour.
 - New tags for Your own tags: cg (Coast Guard) and highlight.
+
+EMERGENCY SQUAWKS
+- Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700
+  (emergency), or broadcasting an ADS-B emergency status, flash red on the
+  map above everything else, with the code next to their name. Emergencies
+  are never hidden by the aircraft filter.
+- A red banner at the top of the Studio lists them with distance and
+  bearing (click the name to go to it) and sounds a repeating two-tone
+  alarm. Silence alarm stops the sound for those aircraft; they keep
+  flashing until their code changes. A new emergency sounds again.
+- Configuration, Aircraft, Emergency squawks: sound on or off, volume, no
+  sound for 7600, and Test alarm. The pop-out map window shows the banner
+  but doesn't sound, so you don't hear it twice.
+- Works with all aircraft sources: BaseStation (30003), raw messages (30002)
+  and aircraft.json from 1090 and 978.

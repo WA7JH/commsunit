@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.20.0.0")]
+[assembly: AssemblyVersion("1.21.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.20.0.0")]
+[assembly: AssemblyFileVersion("1.21.0.0")]
 
 namespace DireWolfStudio
 {
@@ -2780,7 +2780,8 @@ namespace DireWolfStudio
         public bool Dirty;
         public string Role = "", RoleCall; public bool RoleReg;
         public DateTime[] BandTime = new DateTime[2];   // [0] 1090 MHz, [1] 978 MHz UAT
-        public string FieldSrc = ""; public DateTime FieldTime; // which source last set callsign/altitude/speed, so two sources don't fight
+        public string FieldSrc = ""; public DateTime FieldTime;
+        public string Squawk = "", Emerg = "";              // Mode A code, and the ADS-B emergency state (general, unlawful, nordo, lifeguard, minfuel, downed) // which source last set callsign/altitude/speed, so two sources don't fight
         public DateTime DirectTime;                     // last heard from the aircraft itself (not a TIS-B / ADS-R rebroadcast)
         public bool Rebroadcast;                        // only known from ground rebroadcasts
         // raw CPR halves: [0] even, [1] odd
@@ -2912,6 +2913,8 @@ namespace DireWolfStudio
                 double la, lo;
                 if (double.TryParse(f[14], System.Globalization.NumberStyles.Float, inv, out la) && double.TryParse(f[15], System.Globalization.NumberStyles.Float, inv, out lo) && (la != 0 || lo != 0))
                 { a.Lat = la; a.Lon = lo; a.PosTime = DateTime.UtcNow; a.Dirty = true; }
+                if (f.Length > 17) { var sq = f[17].Trim(); if (System.Text.RegularExpressions.Regex.IsMatch(sq, @"^[0-7]{4}$") && sq != a.Squawk) { a.Squawk = sq; a.Dirty = true; } }
+                if (f.Length > 19 && f[1] == "6") { var em = f[19].Trim(); string e2 = em == "-1" || em == "1" ? "general" : em == "0" ? "" : a.Emerg; if (e2 != a.Emerg) { a.Emerg = e2; a.Dirty = true; } }
             }
         }
 
@@ -2973,6 +2976,16 @@ namespace DireWolfStudio
                     else if (Math.Abs((ac.CprTime[0] - ac.CprTime[1]).TotalSeconds) < 10 && ac.CprTime[0] != DateTime.MinValue && ac.CprTime[1] != DateTime.MinValue
                              && CprGlobal(ac.CprLat[0] / 131072.0, ac.CprLon[0] / 131072.0, ac.CprLat[1] / 131072.0, ac.CprLon[1] / 131072.0, odd, out la, out lo))
                     { ac.Lat = la; ac.Lon = lo; ac.PosTime = DateTime.UtcNow; ac.Dirty = true; }
+                }
+                else if (tc == 28 && bitsOf(6, 8) == 1)
+                {
+                    // Emergency / priority status with the Mode A code (13-bit identity, order C1 A1 C2 A2 C4 A4 X B1 D1 B2 D2 B4 D4).
+                    int st = bitsOf(9, 11), id = bitsOf(12, 24);
+                    Func<int, int> bit = i => (id >> (12 - i)) & 1;
+                    int A = bit(1) | bit(3) << 1 | bit(5) << 2, B = bit(7) | bit(9) << 1 | bit(11) << 2, C = bit(0) | bit(2) << 1 | bit(4) << 2, D = bit(8) | bit(10) << 1 | bit(12) << 2;
+                    string sq = "" + A + B + C + D;
+                    string em = new[] { "", "general", "lifeguard", "minfuel", "nordo", "unlawful", "downed", "" }[st];
+                    if (sq != ac.Squawk || em != ac.Emerg) { ac.Squawk = sq; ac.Emerg = em; ac.Dirty = true; }
                 }
                 else if (tc == 19)
                 {
@@ -3069,9 +3082,16 @@ namespace DireWolfStudio
                     if (heardAt > a.Seen) a.Seen = heardAt;
                     if (rebroadcast) { if (!a.Rebroadcast && (now - a.DirectTime).TotalSeconds >= 30) { a.Rebroadcast = true; a.Dirty = true; } }   // the ground station's band says nothing about the aircraft's own
                     else Heard(a, band, true, src);
+                    // An emergency is taken from any source; ordinary squawk changes follow the field-source rule below.
+                    object sqv; string jsq = d.TryGetValue("squawk", out sqv) && sqv != null ? sqv.ToString().Trim() : "";
+                    object emv; string jem = d.TryGetValue("emergency", out emv) && emv != null ? emv.ToString().Trim().ToLowerInvariant() : null;
+                    if (jem == "none" || jem == "reserved") jem = "";
+                    bool urgent = jsq == "7500" || jsq == "7600" || jsq == "7700" || !string.IsNullOrEmpty(jem);
+                    if (urgent) { if (jsq.Length == 4 && jsq != a.Squawk) { a.Squawk = jsq; a.Dirty = true; } if (jem != null && jem != a.Emerg) { a.Emerg = jem; a.Dirty = true; } }
                     // Callsign, altitude, speed and track come from one source at a time: keep the one already in use unless it has gone quiet.
                     if (a.FieldSrc != src && (now - a.FieldTime).TotalSeconds < 5) { PosOnly(a, d, num, now, seen, ref count); continue; }
                     a.FieldSrc = src; a.FieldTime = heardAt;
+                    if (!urgent) { if (System.Text.RegularExpressions.Regex.IsMatch(jsq, @"^[0-7]{4}$") && jsq != a.Squawk) { a.Squawk = jsq; a.Dirty = true; } if (jem != null && jem != a.Emerg) { a.Emerg = jem; a.Dirty = true; } }
                     object fv; if (d.TryGetValue("flight", out fv) && fv != null) { var c = fv.ToString().Trim(); if (c.Length > 0 && c != a.Call) { a.Call = c; a.Dirty = true; } }
                     object ab; double alt = num(d, "alt_baro");
                     if (double.IsNaN(alt) && d.TryGetValue("alt_baro", out ab) && "ground".Equals(ab)) alt = 0;
@@ -3293,7 +3313,7 @@ namespace DireWolfStudio
                     list.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
                         { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role },
                         { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track },
-                        { "bands", Bands(a) }, { "rb", a.Rebroadcast } });
+                        { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg } });
                 }
             }
             if (list.Count > 0 || gone.Count > 0)
@@ -3313,7 +3333,7 @@ namespace DireWolfStudio
         {
             if (mode == "json") Json(File.ReadAllText(path), 1);
             else foreach (var l in File.ReadAllLines(path)) { if (mode == "raw") Raw(l); else Sbs(l); Thread.Sleep(5); }
-            lock (gate) return planes.Values.Select(a => new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt }, { "spd", a.Speed }, { "trk", a.Track } }).ToList();
+            lock (gate) return planes.Values.Select(a => new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt }, { "spd", a.Speed }, { "trk", a.Track }, { "sq", a.Squawk }, { "em", a.Emerg } }).ToList();
         }
     }
 
@@ -3683,7 +3703,7 @@ namespace DireWolfStudio
             if (!Program.IsWindows) { Log.Write("Would open window: " + url); return; }
             string profile = Path.Combine(Program.AppDataDir, "WebView");
             string common = "--app=\"" + url + "\" --user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check " +
-                            (kind == "map" ? "--window-size=1280,860 " : "--window-size=1440,920 ") + "--disable-features=Translate,msEdgeSidebarV2 --disable-sync";
+                            (kind == "map" ? "--window-size=1280,860 " : "--window-size=1440,920 ") + "--disable-features=Translate,msEdgeSidebarV2 --disable-sync --autoplay-policy=no-user-gesture-required";   // the emergency squawk alarm must sound without a click first
             foreach (var exe in BrowserCandidates())
             {
                 if (!File.Exists(exe)) continue;

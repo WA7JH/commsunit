@@ -275,6 +275,18 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .aprs .lab .band{display:inline-block;margin-left:5px;padding:0 4px;border-radius:3px;background:#62C6D3;color:#0E1B22;font:700 .78em/1.35 var(--display);letter-spacing:.02em;vertical-align:1px}
 .aprs .lab .band.rb{background:#B9C3C9}
 .aprs .lab .band.tx{background:#0B6E99;color:#fff}
+.aprs .lab .band.sq{background:#D91C1C;color:#fff}
+.emgbar{position:fixed;left:0;right:0;top:0;z-index:3500;display:none;background:#B3121B;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35);font:600 14px var(--body, system-ui, sans-serif)}
+.emgbar.on{display:block}
+.emgbar .row1{display:flex;align-items:center;gap:12px;padding:8px 14px;flex-wrap:wrap}
+.emgbar .lamp{flex:none;width:14px;height:14px;border-radius:50%;background:#FF4D4D;box-shadow:0 0 0 3px rgba(255,255,255,.25);animation:emg-lamp .9s steps(2,jump-none) infinite}
+.emgbar.quiet .lamp{animation:none;background:#FFB4B4}
+@keyframes emg-lamp{0%{background:#FF4D4D}100%{background:#5A0A0E}}
+@media (prefers-reduced-motion: reduce){.emgbar .lamp{animation:none}}
+.emgbar .who{display:flex;gap:14px;flex-wrap:wrap;flex:1;min-width:0}
+.emgbar .who a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.emgbar button{background:#fff;color:#8A0E15;border:0;border-radius:6px;padding:6px 14px;font:700 13px var(--body, system-ui, sans-serif);cursor:pointer;letter-spacing:.02em}
+.emgbar button:focus-visible{outline:3px solid #FFD54A;outline-offset:2px}
 #mapBox.nolabels .aprs.hasband .lab{display:block;background:none;padding:0}
 #mapBox.nolabels .aprs.hasband:not(.keeplab) .lab .nm{display:none}
 #mapBox.nolabels .aprs.hasband .lab .band{margin-left:0}
@@ -338,13 +350,14 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
 @media (prefers-reduced-motion: reduce){#mapBox.aclights .acico .st,#mapBox.aclights .acico .bc{animation:none;opacity:1}#mapBox.aclights .acico .halo{display:none}}
 .rolering{position:absolute;left:50%;top:50%;border-radius:50%;border:3.5px solid;transform:translate(-50%,-50%) scale(.6);pointer-events:none;animation:ring-law 1.6s ease-out infinite}
 .rolering.r2{animation-delay:-.8s}
-.rolering.fire{animation-name:ring-fire}.rolering.med{animation-name:ring-med}.rolering.sar,.rolering.cg{animation-name:ring-sar}.rolering.hl{animation-name:ring-hl}
+.rolering.fire{animation-name:ring-fire}.rolering.med{animation-name:ring-med}.rolering.sar,.rolering.cg{animation-name:ring-sar}.rolering.hl{animation-name:ring-hl}.rolering.emg{animation-name:ring-emg;animation-duration:.9s;border-width:4px}
 @keyframes ring-law{0%{transform:translate(-50%,-50%) scale(.6);opacity:1;border-color:#E5484D}50%{border-color:#3B82F6}100%{transform:translate(-50%,-50%) scale(1.5);opacity:.25;border-color:#E5484D}}
 @keyframes ring-fire{0%{transform:translate(-50%,-50%) scale(.6);opacity:1;border-color:#E5484D}50%{border-color:#F5A623}100%{transform:translate(-50%,-50%) scale(1.5);opacity:.25;border-color:#E5484D}}
 @keyframes ring-med{0%{transform:translate(-50%,-50%) scale(.6);opacity:1;border-color:#3B82F6}50%{border-color:#FFFFFF}100%{transform:translate(-50%,-50%) scale(1.5);opacity:.25;border-color:#3B82F6}}
 @keyframes ring-sar{0%{transform:translate(-50%,-50%) scale(.6);opacity:1;border-color:#F97316}50%{border-color:#FFFFFF}100%{transform:translate(-50%,-50%) scale(1.5);opacity:.25;border-color:#F97316}}
+@keyframes ring-emg{0%{transform:translate(-50%,-50%) scale(.6);opacity:1;border-color:#FF2D2D}50%{border-color:#FFB4B4}100%{transform:translate(-50%,-50%) scale(1.6);opacity:.3;border-color:#FF2D2D}}
 @keyframes ring-hl{0%{transform:translate(-50%,-50%) scale(.6);opacity:1;border-color:#FACC15}50%{border-color:#FDE047}100%{transform:translate(-50%,-50%) scale(1.5);opacity:.2;border-color:#FACC15}}
-@media (prefers-reduced-motion: reduce){.rolering{animation:none;transform:translate(-50%,-50%) scale(1);opacity:.85;border-color:#E5484D}.rolering.med{border-color:#3B82F6}.rolering.sar,.rolering.cg{border-color:#F97316}.rolering.hl{border-color:#FACC15}}
+@media (prefers-reduced-motion: reduce){.rolering{animation:none;transform:translate(-50%,-50%) scale(1);opacity:.85;border-color:#E5484D}.rolering.med{border-color:#3B82F6}.rolering.sar,.rolering.cg{border-color:#F97316}.rolering.hl{border-color:#FACC15}.rolering.emg{border-color:#FF2D2D}}
 #mapBox.nolabels .keeplab .lab{display:block}
 .aprs.me .medot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#62C6D3;border:3px solid #E4ECF0;box-sizing:border-box}
 #mapBox.nolabels .aprs.me .lab{display:none}
@@ -360,7 +373,7 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
 .pp-t{font:700 15px/1.25 var(--display, system-ui);letter-spacing:.01em;overflow-wrap:anywhere}
 .pp-s{color:var(--pp-mute);font-size:12.5px;margin-top:1px}
 .pp-badge{display:inline-block;font:600 10.5px/1 var(--display, system-ui);padding:3px 6px;border-radius:999px;vertical-align:2px;color:#fff;background:#6A7780}
-.pp-badge.law{background:linear-gradient(90deg,#D9363E,#2F6FE0)}.pp-badge.fire{background:linear-gradient(90deg,#D9363E,#E8901A)}.pp-badge.med{background:#2F6FE0}.pp-badge.sar{background:#E66A12}.pp-badge.cg{background:linear-gradient(90deg,#E66A12 55%,#fff 55%);color:#3A1A05}.pp-badge.hl{background:#EAB308;color:#2A2000}.pp-badge.aprs{background:#0B6E99}.pp-badge.mil{background:#6E7880}
+.pp-badge.law{background:linear-gradient(90deg,#D9363E,#2F6FE0)}.pp-badge.fire{background:linear-gradient(90deg,#D9363E,#E8901A)}.pp-badge.med{background:#2F6FE0}.pp-badge.sar{background:#E66A12}.pp-badge.cg{background:linear-gradient(90deg,#E66A12 55%,#fff 55%);color:#3A1A05}.pp-badge.hl{background:#EAB308;color:#2A2000}.pp-badge.emg{background:#D91C1C;color:#fff}.pp-badge.aprs{background:#0B6E99}.pp-badge.mil{background:#6E7880}
 .pp-g{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--pp-line)}
 .pp-g dt{color:var(--pp-mute);font-size:12px;padding-top:1px}
 .pp-g dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
@@ -947,6 +960,14 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
     <div class="row" style="gap:10px"><button class="btn sm" id="acRegGet">Download FAA registry</button><span class="small muted" id="acRegState"></span></div>
     <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you.</span></div>
     <div class="row" style="margin-top:6px"><button class="btn sm" id="acRolesSave">Save tags</button></div>
+    <h3 style="margin:16px 0 4px;font-size:14px">Emergency squawks</h3>
+    <p class="hint" style="margin:0 0 8px">Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700 (emergency), or broadcasting an ADS-B emergency, flash red on the map and raise a red banner at the top of the Studio with an alarm. Silence stops the sound for that aircraft; it keeps flashing until the code changes.</p>
+    <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
+      <label class="check"><input type="checkbox" id="emgSound" checked> Sound the alarm</label>
+      <label class="small" style="display:flex;align-items:center;gap:8px">Volume <input type="range" id="emgVol" min="0.05" max="1" step="0.05" value="0.6" style="width:140px"></label>
+      <label class="check"><input type="checkbox" id="emgSkip7600"> No sound for 7600 (radio failure)</label>
+      <button class="btn sm" id="emgTest">Test alarm</button>
+    </div>
     <h3 style="margin:16px 0 4px;font-size:14px">Send aircraft to APRS</h3>
     <p class="hint" style="margin:0 0 8px">Any aircraft can be sent to APRS as an object from its window on the map (Send to APRS). You can also send law enforcement, firefighting, medical and Coast Guard aircraft automatically. At most 10 aircraft are sent at once, and each counts toward the usual transmit limits.</p>
     <label class="check"><input type="checkbox" id="acsAuto"> Automatically send law, fire, medical and Coast Guard aircraft</label>
@@ -1149,6 +1170,7 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
 
   </div>
 </main>
+<div class="emgbar" id="emgBar" role="alert" aria-live="assertive"><div class="row1"><span class="lamp" aria-hidden="true"></span><div class="who" id="emgWho"></div><button id="emgSilence">Silence alarm</button></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <div class="overlay" id="finder" role="dialog" aria-modal="true" aria-labelledby="finderTitle" style="z-index:30">
@@ -3092,7 +3114,7 @@ const MAP = {
         + `<g class="lt bc" ${an}><circle class="halo" cx="12" cy="11.6" r="3.6" fill="#ff2a2a" opacity=".35"/><circle cx="12" cy="11.6" r="1.6" fill="#ff2a2a"/></g>`;
       const svg = `<svg class="acico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${e.course||0}deg)"><path d="M12 2c.8 0 1.3.7 1.3 1.6V9l7.7 4.4v2l-7.7-2.3v4.8l2.3 1.7V21L12 20.1 8.4 21v-1.4l2.3-1.7v-4.8L3 15.4v-2L10.7 9V3.6C10.7 2.7 11.2 2 12 2z" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1"/>${special ? '' : lights}</svg>`;
       const ring = special ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
-      return L.divIcon({className:'aprs ac'+(special?' keeplab':'')+((e.bands||[]).includes('uat')||e.rb||ACS.get(e.hex)?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+(e.alt!=null?' '+fmtAlt(e.alt):'')+'</span>'+((e.bands||[]).includes('uat') ? '<span class="band" title="Heard on 978 MHz UAT">UAT</span>' : e.rb ? '<span class="band rb" title="Only heard through a ground station rebroadcast (TIS-B or ADS-R)">TIS-B</span>' : '')+(ACS.get(e.hex) ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+      return L.divIcon({className:'aprs ac'+(special?' keeplab':'')+((e.bands||[]).includes('uat')||e.rb||ACS.get(e.hex)?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+(e.alt!=null?' '+fmtAlt(e.alt):'')+'</span>'+(acEmerg(e) ? `<span class="band sq" title="${esc(acEmerg(e).text)}">${esc(acEmerg(e).code || 'EMERG')}</span>` : '')+((e.bands||[]).includes('uat') ? '<span class="band" title="Heard on 978 MHz UAT">UAT</span>' : e.rb ? '<span class="band rb" title="Only heard through a ground station rebroadcast (TIS-B or ADS-R)">TIS-B</span>' : '')+(ACS.get(e.hex) ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
     const cls = 'aprs' + (e.obj?' obj':'') + (e.dead?' dead':'') + (!e.rf?' is':'') + (this.follow===e.key?' followed':'') + (e.stale?' stale':'');
     const z = this.sz();
@@ -3105,7 +3127,7 @@ const MAP = {
     if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:this.icon(e), riseOnHover:true}); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => m.setPopupContent(this.popup(this.ents[e.key]))); }
     else { m.setLatLng([e.lat,e.lon]); m.setIcon(this.icon(e)); }
     const top = (e.ac && AC_SPECIAL.includes(acColor(e).role)) || (e.ship && !!shipColor(e).role);
-    m.setZIndexOffset(top ? 2000 : 0);
+    m.setZIndexOffset(e.ac && acEmerg(e) ? 4000 : top ? 2000 : 0);
     this.drawTrack(e);
     if (this.follow === e.key && $('#mapCenter').checked) this.map.panTo([e.lat,e.lon]);
   },
@@ -3138,7 +3160,7 @@ const MAP = {
         rows, 'Updated '+fmtTime(e.last), common + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
     if (e.ac) {
-      const c = acColor(e), al = acAirline(e), role = {law:'Law enforcement', fire:'Firefighting', med:'Medical', mil:'Military', cg:'Coast Guard', hl:'Highlighted'}[e.role] || '', tx = ACS.get(e.hex);
+      const c = acColor(e), al = acAirline(e), em = acEmerg(e), role = em ? (em.code ? em.code + ' ' : '') + em.text : {law:'Law enforcement', fire:'Firefighting', med:'Medical', mil:'Military', cg:'Coast Guard', hl:'Highlighted'}[e.role] || '', tx = ACS.get(e.hex);
       const icon = `<svg viewBox="0 0 24 24" width="26" height="26" style="transform:rotate(${e.course||0}deg)"><path d="M12 2c.8 0 1.3.7 1.3 1.6V9l7.7 4.4v2l-7.7-2.3v4.8l2.3 1.7V21L12 20.1 8.4 21v-1.4l2.3-1.7v-4.8L3 15.4v-2L10.7 9V3.6C10.7 2.7 11.2 2 12 2z" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1"/></svg>`;
       const sub = al || (e.owner ? esc(titleCase(e.owner)) : /^N\d/.test(e.label||'') ? 'Private aircraft' : '');
       const spd = e.speed!=null ? (UNITS==='km' ? Math.round(e.speed*1.852)+' km/h' : Math.round(e.speed*1.151)+' mph') + ` <span class="pp-u">${e.speed} kn</span>` : '';
@@ -3146,11 +3168,12 @@ const MAP = {
         + row('Speed', spd) + row('Heading', e.course!=null ? e.course+'° '+compass(e.course) : '') + row('Distance', dist)
         + row('Heard on', (e.bands||[]).length ? e.bands.map(b => b==='uat' ? '978 MHz UAT' : '1090 MHz').join(' and ') : e.rb ? 'Ground rebroadcast (TIS-B / ADS-R)' : '')
         + row('Airline', al && role ? esc(al) : '')
+        + row('Squawk', e.sq ? esc(e.sq) + (SQ_MEAN[e.sq] ? ` <span class="pp-u">${SQ_MEAN[e.sq]}</span>` : '') : '')
         + row('Tail', e.n && e.n!==e.label ? esc(e.n) : '') + row('Aircraft', e.model ? esc(titleCase(e.model)) : '')
         + row('Owner', e.owner && sub !== esc(titleCase(e.owner)) ? esc(titleCase(e.owner)) : '') + row('ICAO', esc(e.hex.replace(/^~/,'')))
         + row('To APRS', tx ? `As <b>${esc(tx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[tx.via]||'radio'}, every ${tx.every} min${tx.auto?' (automatic)':''}${tx.err ? ` <span class="pp-u">waiting: ${esc(tx.err)}</span>` : tx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(tx.lastSent)}</span>` : ''}` : '');
       const hlOn = e.role === 'hl';
-      return card(icon, esc(e.label), sub, role ? [role, e.role] : null, rows, 'Updated '+fmtTime(e.last),
+      return card(icon, esc(e.label), sub, role ? [role, em ? 'emg' : e.role] : null, rows, 'Updated '+fmtTime(e.last),
         common + btn(`data-acsend="${esc(e.hex)}"`, tx ? 'Stop sending to APRS' : 'Send to APRS') + (e.hex.length===6 ? btn(`data-achl="${esc(e.hex)}"`, hlOn ? 'Remove highlight' : 'Highlight') : '')
         + btn(`data-url="https://globe.adsbexchange.com/?icao=${esc(e.hex.replace(/^~/,'').toLowerCase())}"`, 'ADS-B Exchange'));
     }
@@ -3389,11 +3412,12 @@ const ADSB = {
   onEvent(ev){
     clearTimeout(this.kt); this.kt = setTimeout(() => ACF.render(), 800);
     (ev.gone||[]).forEach(h => this.drop('ac:'+h));
+    clearTimeout(this.et); this.et = setTimeout(() => EMG.check(), 300);
     (ev.planes||[]).forEach(a => {
       const key = 'ac:'+a.hex;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ac:true, hex:a.hex, track:[]};
-      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:ev.ts || Date.now(), n:a.n, owner:a.owner, model:a.model, role:a.role||'', bands:a.bands||[], rb:!!a.rb});
+      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:ev.ts || Date.now(), n:a.n, owner:a.owner, model:a.model, role:a.role||'', bands:a.bands||[], rb:!!a.rb, sq:a.sq||'', em:a.em||''});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.05) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);
@@ -3434,8 +3458,17 @@ const AIRLINES = {
 };
 const ROLECOL = {law:'#E5484D', fire:'#E5484D', med:'#3B82F6', mil:'#8A9399'};
 function acAirline(e){ const m = /^([A-Z]{3})\d/.exec(e.label||''); return m && AIRLINES[m[1]] ? AIRLINES[m[1]][0] : ''; }
-const AC_SPECIAL = ['law','fire','med','cg','hl'];
+const AC_SPECIAL = ['emg','law','fire','med','cg','hl'];
+const SQ_MEAN = {'7500':'Hijack','7600':'Radio failure','7700':'Emergency'};
+const EM_MEAN = {general:['7700','Emergency'], unlawful:['7500','Hijack'], nordo:['7600','Radio failure'], lifeguard:['','Medical emergency'], minfuel:['','Minimum fuel'], downed:['','Downed aircraft']};
+// The emergency an aircraft is declaring, as {code, text}, or null.
+function acEmerg(e){
+  if (!e || !e.ac) return null;
+  if (SQ_MEAN[e.sq]) return {code:e.sq, text:SQ_MEAN[e.sq]};
+  const m = EM_MEAN[e.em]; return m ? {code:m[0], text:m[1]} : null;
+}
 function acColor(e){
+  if (acEmerg(e)) return {role:'emg', fill:'#FF2D2D', stroke:'#FFFFFF'};
   if (e.role === 'hl') return Object.assign(acColor(Object.assign({}, e, {role:''})), {role:'hl'});   // highlight keeps its normal colour, rings go yellow
   if (e.role === 'cg') return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
   if (e.role === 'law' || e.role === 'fire' || e.role === 'med') return {role:e.role, fill:ROLECOL[e.role], stroke:'#10161B'};
@@ -3449,13 +3482,72 @@ function acColor(e){
 
 /* ---- aircraft filter: categories and airlines currently on the map */
 function titleCase(t){ return String(t).split(/(\s+)/).map(w => /\d/.test(w) || /^(LLC|INC|CO|II|III|USA|US|FAA|DNR|WA)$/.test(w) ? w : w.toLowerCase().replace(/(^|[-'(\/])([a-z])/g, (m, a, b) => a + b.toUpperCase())).join(''); }
-const ACCAT = {hl:['Highlighted (yours)','#FACC15'], cg:['Coast Guard','linear-gradient(90deg,#F97316 55%,#fff 55%)'], law:['Law enforcement','linear-gradient(90deg,#E5484D 50%,#3B82F6 50%)'], fire:['Firefighting','linear-gradient(90deg,#E5484D 50%,#F5A623 50%)'], med:['Medical','linear-gradient(90deg,#3B82F6 50%,#fff 50%)'], mil:['Military','#8A9399'], private:['Private (N-number)','#E4ECF0'], other:['Other or unknown','#F0B03C']};
+const ACCAT = {emg:['Emergency squawk','#FF2D2D'], hl:['Highlighted (yours)','#FACC15'], cg:['Coast Guard','linear-gradient(90deg,#F97316 55%,#fff 55%)'], law:['Law enforcement','linear-gradient(90deg,#E5484D 50%,#3B82F6 50%)'], fire:['Firefighting','linear-gradient(90deg,#E5484D 50%,#F5A623 50%)'], med:['Medical','linear-gradient(90deg,#3B82F6 50%,#fff 50%)'], mil:['Military','#8A9399'], private:['Private (N-number)','#E4ECF0'], other:['Other or unknown','#F0B03C']};
 function acCat(e){
+  if (acEmerg(e)) return 'emg';
   if (['law','fire','med','mil','cg','hl'].includes(e.role)) return e.role;
   const m = /^([A-Z]{3})\d/.exec(e.label||''); if (m && AIRLINES[m[1]]) return m[1];
   if (/^N\d/.test(e.label||'') || (e.n && !(e.label||'').match(/^[A-Z]{3}\d/))) return 'private';
   return 'other';
 }
+/* ---- emergency squawk alarm */
+// Our own two-tone alert, made with Web Audio (not a recording): a high-low pair repeated, like a master warning.
+const EMG = {
+  silenced:new Set(), active:[], ctx:null, timer:null, testing:false,
+  prefs(){ try { return Object.assign({sound:true, vol:0.6, skip7600:false}, JSON.parse(localStorage.getItem('dws.emg')||'{}')); } catch(e){ return {sound:true, vol:0.6, skip7600:false}; } },
+  savePrefs(){ try { localStorage.setItem('dws.emg', JSON.stringify({sound:$('#emgSound').checked, vol:+$('#emgVol').value, skip7600:$('#emgSkip7600').checked})); } catch(e){} this.check(); },
+  loadPrefs(){ const p = this.prefs(); $('#emgSound').checked = p.sound; $('#emgVol').value = p.vol; $('#emgSkip7600').checked = p.skip7600; },
+  key(e){ const m = acEmerg(e); return e.hex + ':' + (m.code || m.text); },
+  check(){
+    const list = Object.values(MAP.ents).filter(e => e.ac && acEmerg(e));
+    const keys = new Set(list.map(e => this.key(e)));
+    [...this.silenced].forEach(k => { if (!keys.has(k)) this.silenced.delete(k); });   // code changed or aircraft gone: forget the silence
+    this.active = list;
+    const p = this.prefs();
+    const loud = list.filter(e => !this.silenced.has(this.key(e)) && !(p.skip7600 && acEmerg(e).code === '7600'));
+    const bar = $('#emgBar');
+    if (!list.length) { bar.classList.remove('on'); document.body.style.paddingTop = ''; this.sound(false); return; }
+    $('#emgWho').innerHTML = list.map(e => { const m = acEmerg(e);
+      const d = MY.lat!=null && e.lat!=null ? ' · ' + fmtDist(distKm(MY.lat,MY.lon,e.lat,e.lon)) + ' ' + compass(bearing(MY.lat,MY.lon,e.lat,e.lon)) : '';
+      return `<span>${m.code ? 'SQUAWK ' + esc(m.code) : 'EMERGENCY'} · ${esc(m.text)} · <a href="#" data-emgshow="${esc(e.key)}">${esc(e.label)}</a>${e.alt!=null ? ' · ' + fmtAlt(e.alt) : ''}${d}</span>`; }).join('');
+    bar.classList.add('on'); bar.classList.toggle('quiet', !loud.length);
+    $('#emgSilence').style.display = loud.length ? '' : 'none';
+    document.body.style.paddingTop = bar.offsetHeight + 'px';
+    this.sound(loud.length > 0 && p.sound && !document.body.classList.contains('mapOnly'));
+  },
+  silence(){ this.active.forEach(e => this.silenced.add(this.key(e))); this.check(); },
+  audio(){
+    if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ return null; } }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    return this.ctx;
+  },
+  // One burst: three high-low pairs of square-ish tones, about 1.3 s.
+  burst(){
+    const ctx = this.audio(); if (!ctx) return;
+    const vol = Math.max(0.02, Math.min(1, this.prefs().vol)) * 0.35, t0 = ctx.currentTime + 0.02;
+    const out = ctx.createGain(); out.gain.value = vol; out.connect(ctx.destination);
+    for (let i = 0; i < 6; i++) {
+      const t = t0 + i * 0.2, f = i % 2 ? 760 : 1020;
+      const o = ctx.createOscillator(), g = ctx.createGain(), o2 = ctx.createOscillator();
+      o.type = 'square'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.01); g.gain.setValueAtTime(1, t + 0.16); g.gain.linearRampToValueAtTime(0, t + 0.18);
+      const g2 = ctx.createGain(); g2.gain.value = 0.25; o2.connect(g2); g2.connect(g);
+      o.connect(g); g.connect(out); o.start(t); o2.start(t); o.stop(t + 0.19); o2.stop(t + 0.19);
+    }
+  },
+  sound(on){
+    if (on && !this.timer) { this.burst(); this.timer = setInterval(() => this.burst(), 2600); }
+    else if (!on && this.timer && !this.testing) { clearInterval(this.timer); this.timer = null; }
+  },
+  test(){ this.testing = true; this.burst(); setTimeout(() => { this.testing = false; }, 1500); }
+};
+$('#emgSilence').onclick = () => EMG.silence();
+['#emgSound','#emgVol','#emgSkip7600'].forEach(id => $(id).addEventListener('change', () => EMG.savePrefs()));
+$('#emgTest').onclick = () => EMG.test();
+document.addEventListener('pointerdown', () => { if (EMG.ctx && EMG.ctx.state === 'suspended') EMG.ctx.resume().catch(() => {}); }, {passive:true});
+document.addEventListener('click', ev => { const a = ev.target.closest('[data-emgshow]'); if (!a) return; ev.preventDefault(); go('map'); const k = a.dataset.emgshow, e = MAP.ents[k]; if (e && MAP.map) { MAP.map.setView([e.lat, e.lon], Math.max(MAP.map.getZoom(), 10)); setTimeout(() => MAP.marks[k] && MAP.marks[k].openPopup(), 300); } });
+EMG.loadPrefs();
+
 /* ---- aircraft sent to APRS as objects */
 const ACS = {
   list:[], hex:null,
@@ -3517,7 +3609,7 @@ const ACF = {
   hidden:new Set(), only:null,
   load(){ try { const p = JSON.parse(localStorage.getItem('dws.acFilter')||'{}'); this.hidden = new Set(p.hidden||[]); this.only = p.only||null; } catch(e){} },
   save(){ try { localStorage.setItem('dws.acFilter', JSON.stringify({hidden:[...this.hidden], only:this.only})); } catch(e){} },
-  shows(e){ const c = acCat(e); return this.only ? c === this.only : !this.hidden.has(c); },
+  shows(e){ if (acEmerg(e)) return true; const c = acCat(e); return this.only ? c === this.only : !this.hidden.has(c); },   // an emergency is never filtered out
   render(){
     const counts = {};
     Object.values(MAP.ents).forEach(e => { if (e.ac) { const c = acCat(e); counts[c] = (counts[c]||0) + 1; } });
