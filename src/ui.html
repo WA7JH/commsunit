@@ -262,6 +262,11 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .grpmem .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 8px;border-radius:12px;background:var(--chassis);border:1px solid var(--line)}
 .grpmem .chip small{color:var(--muted)}
 .grpmem .x{background:none;border:0;color:var(--muted);cursor:pointer;padding:0 4px;font-size:11px}.grpmem .x:hover{color:var(--bad,#E5484D)}
+.groupsbody{max-height:70vh;overflow:auto}
+input[style*="uppercase"]::placeholder{text-transform:none}
+.groupsbody section{padding:4px 0 16px;border-bottom:1px solid var(--line);margin-bottom:12px}.groupsbody section:last-child{border-bottom:0}
+.groupsbody h2{font-size:15px;margin:0 0 8px}.groupsbody h3{font-size:13px;margin:14px 0 6px;color:var(--muted);font-weight:600}
+.grow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}.grow b{min-width:96px}.grow .small{flex:1;min-width:0}
 .sysline{align-self:center;font-size:12px;color:var(--muted);padding:2px 0}
 .bub .who{font-weight:700;margin-right:2px}
 .bub .dec{display:block;margin-top:4px;color:var(--muted);font-size:12px}
@@ -597,7 +602,7 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
   <div id="msgOff" class="note warn" style="display:none">The TNC isn't running. Start it from Station to send and receive messages.</div>
   <div class="msgwrap">
     <div class="convs">
-      <div style="padding:10px;border-bottom:1px solid var(--line)"><div class="inline"><input id="msgNewTo" placeholder="Callsign, e.g. N7ABC-9"><button class="btn sm primary" id="msgNew">New</button></div><button class="btn sm" id="svcOpen" style="width:100%;margin-top:8px">APRS services…</button></div>
+      <div style="padding:10px;border-bottom:1px solid var(--line)"><div class="inline"><input id="msgNewTo" placeholder="Callsign, e.g. N7ABC-9"><button class="btn sm primary" id="msgNew">New</button></div><div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" id="svcOpen" style="flex:1">APRS services…</button><button class="btn sm" id="groupsOpen" style="flex:1">Groups</button></div></div>
       <div id="convList"></div>
     </div>
     <div class="thread">
@@ -1250,6 +1255,12 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
     <header><div><h1 id="svcTitle" style="font-size:19px">APRS services</h1><div class="small muted">Pick what you want; the Studio writes the message and the answer arrives in Messages.</div></div><button class="btn ghost sm" id="svcClose" style="margin-left:auto">Close</button></header>
     <div class="svcwrap"><nav class="svcnav" id="svcNav" aria-label="Services"></nav><div class="wbody svcform" id="svcForm"></div></div>
     <footer><span class="small muted">Services count toward the transmit limits, like any message.</span><span style="margin-left:auto"></span><button class="btn primary" id="svcSend">Send</button></footer>
+  </div>
+</div>
+<div class="overlay" id="groupsDlg" role="dialog" aria-modal="true" aria-labelledby="groupsTitle" style="z-index:30">
+  <div class="wizard" style="width:min(820px,100%)">
+    <header><div><h1 id="groupsTitle" style="font-size:19px">Groups</h1><div class="small muted">Join APRS groups to message everyone in them, or host your own from this station.</div></div><button class="btn ghost sm" id="groupsClose" style="margin-left:auto">Close</button></header>
+    <div class="wbody groupsbody" id="groupsBody"></div>
   </div>
 </div>
 <div class="overlay" id="grpDlg" role="dialog" aria-modal="true" aria-labelledby="grpTitle" style="z-index:30">
@@ -2988,6 +2999,17 @@ const MSG = {
         else sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${ack}`).catch(()=>{});
       }
     }
+    if (fresh && (from === 'ANSRVR' || from === 'CQSRVR')) GROUPS.onReply(from, text);
+    const gm = GROUPS.groupOf(text);
+    if (gm) {   // a message from a group you joined: into that group's chat
+      const gc = this.conv('ans:'+gm.group);
+      if (!gc.items.some(x => x.dir==='in' && x.from===from && x.text===gm.text && Math.abs(x.ts-p.ts) < 600e3)) {
+        gc.items.push({dir:'in', from, text:gm.text, ts:p.ts, viaIs:!!p.viaIs});
+        if (!(this.cur==='ans:'+gm.group && $('section[data-page="messages"]').classList.contains('on'))) gc.unread = (gc.unread||0)+1;
+        this.save(); this.badge(); this.render(); if (fresh) toast('['+gm.group+'] '+from+': '+gm.text);
+      }
+      return;
+    }
     const dup = c.items.some(x => x.dir==='in' && (no ? x.no===no && Math.abs(x.ts-p.ts) < 6*3600e3 : x.text===text && Math.abs(x.ts-p.ts) < 600e3));
     if (dup) return;
     c.items.push(isQuery ? {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs, note:'Answered automatically'} : {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs});
@@ -3008,6 +3030,13 @@ const MSG = {
     const it = {dir:'out', text, no, ts:Date.now(), status:'sending', tries:0, last:0};
     this.conv(to).items.push(it); this.cur = to; this.save(); this.render();
     await this.transmit(to, it);
+  },
+  // To everyone in a group you joined: "CQ GROUP text" through its server; shown in the group's chat too.
+  async sendGroup(g, text){
+    const srv = (GROUPS.mine()[g]||{}).server; if (!srv) return;
+    const t = ('CQ '+g+' '+text).slice(0, 67); this.conv(srv).via = GROUPS.via();
+    const keep = this.cur; await this.send(srv, t); const it = this.conv(srv).items.at(-1);
+    const gc = this.conv('ans:'+g); gc.items.push(it); it.groupText = text; this.cur = keep; this.save(); this.render();
   },
   // Several messages in order, each after the previous one is acknowledged (for multi-part services).
   async sendChain(to, texts){
@@ -3039,9 +3068,10 @@ const MSG = {
   render(){
     if (!$('section[data-page="messages"]').classList.contains('on')) return;
     $('#msgOff').style.display = TNC.running || ISTX.ready() ? 'none' : '';
-    const list = Object.values(this.convs).filter(c => c.items.length).sort((a,b) => (b.items.at(-1)?.ts||0) - (a.items.at(-1)?.ts||0));
-    $('#convList').innerHTML = GRP.convItems() + (list.map(c => { const last = c.items.at(-1); return `<button class="conv${c.call===this.cur?' on':''}" data-conv="${esc(c.call)}"><b>${esc(c.call)}${c.unread?`<i class="badge">${c.unread}</i>`:''}</b>${SVC_NAMES[c.call]?`<span class="svcname">${esc(SVC_NAMES[c.call])}</span>`:''}<span>${last.dir==='out'?'You: ':''}${esc(last.text)}</span></button>`; }).join('') || '<p class="hint" style="padding:14px">No messages yet. Services (above) can text a phone, look up a callsign, get airport weather and more.</p>');
-    $('#thrText').placeholder = 'Message (up to 67 characters)'; $('#thrDelete').textContent = 'Delete conversation';
+    const list = Object.values(this.convs).filter(c => c.items.length || (c.call.startsWith('ans:') && GROUPS.mine()[c.call.slice(4)])).sort((a,b) => (b.items.at(-1)?.ts||0) - (a.items.at(-1)?.ts||0));
+    const noLast = {text:'No messages yet', dir:''};
+    $('#convList').innerHTML = GRP.convItems() + (list.map(c => { const last = c.items.at(-1) || noLast; const isG = c.call.startsWith('ans:'); return `<button class="conv${c.call===this.cur?' on':''}" data-conv="${esc(c.call)}"><b>${esc(isG ? c.call.slice(4) : c.call)}${isG ? ` <span class="tag">group · ${esc((GROUPS.mine()[c.call.slice(4)]||{}).server||'left')}</span>` : ''}${c.unread?`<i class="badge">${c.unread}</i>`:''}</b>${SVC_NAMES[c.call]?`<span class="svcname">${esc(SVC_NAMES[c.call])}</span>`:''}<span>${last.dir==='out'?'You: ':last.from?esc(last.from)+': ':''}${esc(last.text)}</span></button>`; }).join('') || '<p class="hint" style="padding:14px">No messages yet. Services (above) can text a phone, look up a callsign, get airport weather and more.</p>');
+    $('#thrText').placeholder = 'Message (up to 67 characters)'; $('#thrDelete').textContent = 'Delete conversation'; $('#thrText').disabled = $('#thrSend').disabled = false; $('#thrVia').style.display = '';
     if (this.cur && this.cur.startsWith('grp:')) { GRP.renderThread(this.cur.slice(4)); return; }
     const c = this.cur && this.convs[this.cur];
     $('#thrText').disabled = $('#thrSend').disabled = !c;
@@ -3049,9 +3079,11 @@ const MSG = {
     $('#thrDelete').style.display = c ? '' : 'none';
     if (!c) { $('#thrCall').textContent = 'No conversation selected'; $('#thrInfo').textContent = MY.call ? 'Your callsign: '+MY.call : 'Set your callsign in Configuration'; return; }
     c.unread = 0; this.badge(); this.save();
-    $('#thrCall').textContent = c.call; $('#thrInfo').innerHTML = SVC_NAMES[c.call] ? esc(SVC_NAMES[c.call]) : `<button class="copy" data-call="${esc(c.call)}">aprs.fi</button> <button class="copy" data-ask="${esc(c.call)}">Ask…</button>`;
+    const isG = c.call.startsWith('ans:'), gName = c.call.slice(4), gSrv = (GROUPS.mine()[gName]||{}).server;
+    if (isG) { $('#thrText').placeholder = gSrv ? 'Message to everyone in '+gName+' (through '+gSrv+')' : 'You\'ve left this group'; $('#thrText').disabled = $('#thrSend').disabled = !gSrv; }
+    $('#thrCall').textContent = isG ? gName : c.call; $('#thrInfo').innerHTML = isG ? esc('Group · '+(gSrv ? 'through '+gSrv+' · ' : 'left · ')+'messages from its members show here') : SVC_NAMES[c.call] ? esc(SVC_NAMES[c.call]) : `<button class="copy" data-call="${esc(c.call)}">aprs.fi</button> <button class="copy" data-ask="${esc(c.call)}">Ask…</button>`;
     const st = it => it.dir!=='out' ? '' : it.status==='ok' ? '<small class="ok">Delivered</small>' : it.status==='fail' ? `<small class="bad">Not delivered${it.note?': '+esc(it.note):''}</small>` : `<small>${it.tries>1?'Trying again ('+it.tries+' of 4)':'Sent, waiting for acknowledgement'}</small>`;
-    $('#bubbles').innerHTML = c.items.map(it => `<div class="bub${it.dir==='out'?' me':''}">${esc(it.text)}${it.dir==='in' && c.call==='WXBOT' && metarPlain(it.text) ? `<span class="dec">${esc(metarPlain(it.text))}</span>` : ''}${it.note && it.dir==='in' ? `<span class="dec">${esc(it.note)}</span>` : ''}<small>${it.viaIs?'Internet · ':''}${new Date(it.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</small>${st(it)}</div>`).join('');
+    $('#bubbles').innerHTML = (isG && !c.items.length ? '<div class="empty">Messages from '+esc(gName)+' show here. Type below to send to everyone in it.</div>' : '') + c.items.map(it => `<div class="bub${it.dir==='out'?' me':''}">${it.from ? `<b class="who">${esc(it.from)}</b> ` : ''}${esc(isG && it.groupText ? it.groupText : it.text)}${it.dir==='in' && c.call==='WXBOT' && metarPlain(it.text) ? `<span class="dec">${esc(metarPlain(it.text))}</span>` : ''}${it.note && it.dir==='in' ? `<span class="dec">${esc(it.note)}</span>` : ''}<small>${it.viaIs?'Internet · ':''}${new Date(it.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</small>${st(it)}</div>`).join('');
     $('#bubbles').scrollTop = 1e9;
   }
 };
@@ -3059,7 +3091,7 @@ MSG.load(); setInterval(() => MSG.tick(), 5000);
 document.addEventListener('click', e => { const b = e.target.closest('[data-conv]'); if (b) { MSG.cur = b.dataset.conv; MSG.render(); $('#thrText').focus(); } });
 $('#msgNew').onclick = () => { const c = $('#msgNewTo').value.trim().toUpperCase(); if (!/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(c)) { toast('That doesn\'t look like a callsign.', true); return; } MSG.conv(c); MSG.cur = c; $('#msgNewTo').value=''; MSG.render(); $('#thrText').focus(); };
 $('#msgNewTo').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); $('#msgNew').click(); } };
-const thrSend = () => { const t = $('#thrText').value.trim(); if (!t || !MSG.cur) return; if (MSG.cur.startsWith('grp:')) GRP.post(MSG.cur.slice(4), t); else MSG.send(MSG.cur, t); $('#thrText').value=''; };
+const thrSend = () => { const t = $('#thrText').value.trim(); if (!t || !MSG.cur) return; if (MSG.cur.startsWith('grp:')) GRP.post(MSG.cur.slice(4), t); else if (MSG.cur.startsWith('ans:')) MSG.sendGroup(MSG.cur.slice(4), t); else MSG.send(MSG.cur, t); $('#thrText').value=''; };
 $('#thrSend').onclick = thrSend; $('#thrText').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); thrSend(); } };
 $('#thrVia').onchange = () => { if (!MSG.cur) return; MSG.conv(MSG.cur).via = $('#thrVia').value; MSG.save(); if ($('#thrVia').value !== 'rf' && !ISTX.ready()) toast('Turn on Transmit to APRS-IS in Configuration to send by internet.', true); };
 $('#thrDelete').onclick = () => { if (MSG.cur && MSG.cur.startsWith('grp:')) { GRP.manage(MSG.cur.slice(4)); return; } if (!MSG.cur || !confirm('Delete the conversation with '+MSG.cur+'?')) return; delete MSG.convs[MSG.cur]; MSG.cur = null; MSG.save(); MSG.render(); };
@@ -3097,7 +3129,8 @@ const SVC = {
        if (v.act==='SP') { if (!v.addr) return 'Enter who it\'s to.'; if (!v.body) return 'Type the message.'; return {to:'WLNK-1', texts:[('SP '+v.addr+' '+(v.subj||'')).trim().slice(0,67)].concat(chunks(v.body)).concat(['/EX'])}; }
        if (v.act==='Y') { if (!v.body) return 'Type your reply.'; return {to:'WLNK-1', texts:['Y'+v.n].concat(chunks(v.body)).concat(['/EX'])}; }
        return {to:'WLNK-1', texts:[v.act.length===1 && 'RK'.includes(v.act) ? v.act+v.n : v.act]}; }},
-    {id:'ans', cat:'Groups', name:'Join a group (ANSRVR)', inet:true, to:'ANSRVR',
+    {id:'groups', cat:'Groups', name:'Find and join groups', blurb:'', open:() => { SVC.close(); GROUPS.open(); }},
+    {id:'ans', cat:'Groups', name:'ANSRVR commands', inet:true, to:'ANSRVR',
      blurb:'ANSRVR is the worldwide APRS group server. Join a group to get its messages; send to everyone in it. While you\'re in a group the Studio renews your membership for you, so it doesn\'t lapse after 12 hours.',
      fields:[{k:'act', label:'What to do', opts:[['J','Join a group'],['CQ','Send to a group'],['U','Leave a group'],['L','Which groups am I in?'],['?','List all groups'],['D','Describe a group']]},
              {k:'g', label:'Group name', ph:'APRSIS32', up:true, when:v => !['L','?'].includes(v.act)}, {k:'text', label:'Message', long:true, when:v => v.act==='CQ'}],
@@ -3172,10 +3205,9 @@ const SVC = {
     if (r.texts.length === 1) await MSG.send(r.to, r.texts[0]); else MSG.sendChain(r.to, r.texts);
   },
   // ANSRVR memberships lapse after 12 hours: renew the ones you joined here every 11 hours.
-  ansTrack(act, g){ let j = {}; try { j = JSON.parse(localStorage.getItem('dws.ans')||'{}'); } catch(e){}
-    if (act==='J' || act==='CQ') j[g] = Date.now(); if (act==='U') delete j[g]; try { localStorage.setItem('dws.ans', JSON.stringify(j)); } catch(e){} },
-  ansRenew(){ let j = {}; try { j = JSON.parse(localStorage.getItem('dws.ans')||'{}'); } catch(e){ return; }
-    Object.entries(j).forEach(([g, t]) => { if (Date.now() - t > 11*3600e3 && (TNC.running || ISTX.ready())) { j[g] = Date.now(); try { localStorage.setItem('dws.ans', JSON.stringify(j)); } catch(e){} MSG.send('ANSRVR', 'J '+g); } }); }
+  ansTrack(act, g){ const j = GROUPS.mine(); if (act==='J' || act==='CQ') j[g] = {server:'ANSRVR', last:Date.now()}; if (act==='U') delete j[g]; GROUPS.saveMine(j); },
+  ansRenew(){ const j = GROUPS.mine();
+    Object.entries(j).forEach(([g, x]) => { if (Date.now() - x.last > 11*3600e3 && (TNC.running || ISTX.ready())) { x.last = Date.now(); GROUPS.saveMine(j); GROUPS.ask(x.server, 'J '+g); } }); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-svc]'); if (b) { e.preventDefault(); SVC.pick(b.dataset.svc); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-ask]'); if (b) { e.preventDefault(); MAP.map && MAP.map.closePopup(); SVC.open('ask', {call:b.dataset.ask}); } });
@@ -3281,6 +3313,91 @@ $('#grpSave').onclick = () => GRP.saveManage();
 $('#grpClose').onclick = () => $('#grpDlg').classList.remove('show');
 $('#grpDlg').addEventListener('keydown', e => { if (e.key==='Escape') $('#grpDlg').classList.remove('show'); });
 $('#aaOn').onchange = async () => { try { GRP.set(await api('/api/groups', {action:'autoAnswer', on:$('#aaOn').checked})); toast($('#aaOn').checked ? 'Queries to your callsign will be answered automatically.' : 'Automatic answers are off.'); } catch(e){ toast(e.message, true); } };
+/* ================================================ GROUPS PAGE (find, join, chat; and the groups you host) */
+// ANSRVR (worldwide, persistent) has turned off its full group list, so "Find a group" combines CQSRVR's active
+// groups (it still answers "?": "NAME with N members"), a directory of well-known groups, and "Check a group".
+const GROUPS = {
+  known:[['SKYWARN','Severe weather spotters'],['SATERN','Salvation Army Team Emergency Radio Network'],['AMSAT','Amateur satellite operators'],['JOTA','Jamboree on the Air (Scouts)'],['SCOUTS','Scouting radio'],['SCR','School Club Roundup'],['FD','ARRL Field Day']],
+  cq:null, cqAsked:0, checks:{}, lAnswer:'', lAsked:0,
+  mine(){ let j = {}; try { j = JSON.parse(localStorage.getItem('dws.ans')||'{}'); } catch(e){}
+    Object.keys(j).forEach(k => { if (typeof j[k] === 'number') j[k] = {server:'ANSRVR', last:j[k]}; }); return j; },
+  saveMine(j){ try { localStorage.setItem('dws.ans', JSON.stringify(j)); } catch(e){} },
+  dir(){ let d = []; try { d = JSON.parse(localStorage.getItem('dws.grpDir')||'[]'); } catch(e){} return this.known.concat(d.map(x => [x[0], x[1]||'Added by you', true])); },
+  via(){ return ISTX.ready() ? 'is' : 'rf'; },
+  can(){ if (ISTX.ready() || TNC.running) return true; toast('Turn on Transmit to APRS-IS in Configuration (or start the TNC) to reach the group servers.', true); return false; },
+  ask(server, text){ MSG.conv(server).via = this.via(); MSG.save(); return MSG.send(server, text); },
+  open(){ $('#groupsDlg').classList.add('show'); this.render(); },
+  close(){ $('#groupsDlg').classList.remove('show'); },
+  join(name, server){ if (!this.can()) return; name = name.toUpperCase(); const j = this.mine(); j[name] = {server:server||'ANSRVR', last:Date.now()}; this.saveMine(j); this.ask(server||'ANSRVR', 'J '+name); MSG.conv('ans:'+name); MSG.save(); toast('Joining '+name+'. The answer shows in the '+(server||'ANSRVR')+' conversation; group messages get their own chat.'); this.render(); MSG.render(); },
+  leave(name){ const j = this.mine(), g = j[name]; if (!g) return; if (!confirm('Leave '+name+'?')) return; if (this.can()) this.ask(g.server, 'U '+name); delete j[name]; this.saveMine(j); this.render(); MSG.render(); },
+  refreshCq(){ if (!this.can()) return; this.cq = null; this.cqAsked = Date.now(); this.ask('CQSRVR', '?'); this.render(); },
+  check(name){ name = (name||'').trim().toUpperCase(); if (!/^[A-Z0-9-]{1,9}$/.test(name)) { toast('Group names are up to 9 letters and numbers.', true); return; } if (!this.can()) return; this.checks[name] = {asked:Date.now(), answer:null}; this.ask('ANSRVR', '? '+name); this.render(); },
+  checkMine(){ if (!this.can()) return; this.lAnswer = ''; this.lAsked = Date.now(); this.ask('ANSRVR', 'L'); this.render(); },
+  addDir(name, desc){ name = (name||'').trim().toUpperCase(); if (!/^[A-Z0-9-]{1,9}$/.test(name)) { toast('Group names are up to 9 letters and numbers.', true); return; }
+    let d = []; try { d = JSON.parse(localStorage.getItem('dws.grpDir')||'[]'); } catch(e){} if (!d.some(x => x[0]===name) && !this.known.some(x => x[0]===name)) d.push([name, (desc||'').trim()]);
+    try { localStorage.setItem('dws.grpDir', JSON.stringify(d)); } catch(e){} this.render(); },
+  rmDir(name){ let d = []; try { d = JSON.parse(localStorage.getItem('dws.grpDir')||'[]'); } catch(e){} d = d.filter(x => x[0]!==name); try { localStorage.setItem('dws.grpDir', JSON.stringify(d)); } catch(e){} this.render(); },
+  // Answers from the servers, seen by MSG.onPacket.
+  onReply(from, text){
+    if (from === 'CQSRVR' && this.cqAsked && Date.now() - this.cqAsked < 120e3) {
+      if (/no active groups/i.test(text)) this.cq = this.cq || [];
+      else { let m, re = /([A-Z0-9-]{1,9})\s+with\s+(\d+)\s+members?/gi; this.cq = this.cq || []; while ((m = re.exec(text))) if (!this.cq.some(x => x[0]===m[1].toUpperCase())) this.cq.push([m[1].toUpperCase(), +m[2]]); }
+      this.render();
+    }
+    if (from === 'ANSRVR') {
+      Object.entries(this.checks).forEach(([n, c]) => { if (!c.answer && Date.now() - c.asked < 120e3 && new RegExp('\\b'+n.replace(/-/g,'\\-')+'\\b','i').test(text)) { c.answer = text; } });
+      if (this.lAsked && Date.now() - this.lAsked < 120e3 && !Object.values(this.checks).some(c => c.answer === text)) this.lAnswer = (this.lAnswer ? this.lAnswer + ' ' : '') + text;
+      this.render();
+    }
+  },
+  // A message relayed to you from a group you joined: "CQ GROUP text" (CQSRVR) or "N:GROUP text" (ANSRVR).
+  groupOf(text){ const m = /^(?:CQ\s+|N:\s*)([A-Z0-9-]{1,9})\s+([\s\S]+)$/i.exec(text||''); if (!m) return null; const g = m[1].toUpperCase(); return this.mine()[g] ? {group:g, text:m[2].trim()} : null; },
+  ago(t){ const m = Math.round((Date.now()-t)/60000); return m < 1 ? 'just now' : m < 60 ? m+' min ago' : m < 2880 ? Math.round(m/60)+' h ago' : Math.round(m/1440)+' days ago'; },
+  render(){
+    if (!$('#groupsDlg').classList.contains('show')) return;
+    const mine = this.mine(), joinBtn = (n, s) => mine[n] ? `<span class="small muted">Joined</span>` : `<button class="btn sm" data-gjoin="${esc(n)}" data-gsrv="${s}">Join</button>`;
+    const cq = this.cq === null ? (this.cqAsked && Date.now()-this.cqAsked < 120e3 ? '<p class="small muted">Asking CQSRVR…</p>' : '<p class="small muted">Not checked yet.</p>')
+      : this.cq.length ? this.cq.map(([n, c]) => `<div class="grow"><b>${esc(n)}</b><span class="small muted">${c} member${c===1?'':'s'} · CQSRVR</span>${joinBtn(n,'CQSRVR')}</div>`).join('') : '<p class="small muted">None right now. CQSRVR groups are mostly for short events like Field Day.</p>';
+    const host = (GRP.st.groups||[]);
+    $('#groupsBody').innerHTML = `
+      <section><h2>My groups</h2>
+        ${Object.keys(mine).length ? Object.entries(mine).sort().map(([n, g]) => `<div class="grow"><b>${esc(n)}</b><span class="small muted">${esc(g.server)} · renewed ${this.ago(g.last)}</span><button class="btn sm" data-gchat="${esc(n)}">Open chat</button><button class="btn sm ghost" data-gleave="${esc(n)}">Leave</button></div>`).join('') : '<p class="small muted">You haven\'t joined any groups from this Studio. Find one below.</p>'}
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm ghost" id="gCheckMine">Check with ANSRVR</button><span class="small muted">${this.lAsked && !this.lAnswer && Date.now()-this.lAsked < 120e3 ? 'Asking…' : this.lAnswer ? 'ANSRVR says: '+esc(this.lAnswer) : 'Asks ANSRVR which groups it has you in.'}</span></div>
+        <p class="hint" style="margin:6px 0 0">Memberships lapse after 12 hours on the servers; the Studio renews yours every 11 hours while it's running.</p></section>
+      <section><h2>Find a group</h2>
+        <h3>Check a group</h3>
+        <div class="inline" style="max-width:420px"><input id="gCheckName" placeholder="Group name, e.g. SKYWARN" style="text-transform:uppercase" maxlength="9"><button class="btn sm" id="gCheck">Check</button></div>
+        ${Object.entries(this.checks).reverse().slice(0,4).map(([n, c]) => `<div class="grow"><b>${esc(n)}</b><span class="small muted">${c.answer ? 'ANSRVR: '+esc(c.answer) : Date.now()-c.asked < 120e3 ? 'Asking ANSRVR…' : 'No answer'}</span>${joinBtn(n,'ANSRVR')}</div>`).join('')}
+        <h3>Event groups on CQSRVR</h3>${cq}
+        <button class="btn sm ghost" id="gCq" style="margin-top:4px">Check CQSRVR now</button>
+        <h3>Well-known groups</h3>
+        ${this.dir().map(([n, d, own]) => `<div class="grow"><b>${esc(n)}</b><span class="small muted">${esc(d)} · ANSRVR</span>${own ? `<button class="btn sm ghost" data-gdirrm="${esc(n)}" aria-label="Remove ${esc(n)} from the list">Remove</button>` : ''}<button class="btn sm ghost" data-gcheck="${esc(n)}">Check</button>${joinBtn(n,'ANSRVR')}</div>`).join('')}
+        <div class="inline" style="max-width:560px;margin-top:8px"><input id="gDirName" placeholder="Add a group to this list" style="text-transform:uppercase" maxlength="9"><input id="gDirDesc" placeholder="What it's for (optional)"><button class="btn sm" id="gDirAdd">Add</button></div>
+        <p class="hint" style="margin:6px 0 0">ANSRVR has turned off its full list of groups, so this list is a starting point. Groups are only active while people are in them.</p></section>
+      <section><h2>Groups you host</h2>
+        ${host.length ? host.map(g => { const n = GRP.members(g.name).length; return `<div class="grow"><b>${esc(g.name)}</b><span class="small muted">${g.paused ? 'paused' : n+' member'+(n===1?'':'s')+' · '+(g.open?'open':'closed')} · stations message ${esc(g.name)}</span><button class="btn sm" data-ghost="${esc(g.name)}">Open chat</button><button class="btn sm ghost" data-ghostset="${esc(g.name)}">Settings</button></div>`; }).join('') : '<p class="small muted">None.</p>'}
+        <button class="btn sm ghost" id="gHostNew" style="margin-top:6px">Host a new group</button></section>`;
+    $('#gCheck').onclick = () => this.check($('#gCheckName').value); $('#gCheckName').onkeydown = e => { if (e.key==='Enter') this.check($('#gCheckName').value); };
+    $('#gCq').onclick = () => this.refreshCq(); $('#gCheckMine').onclick = () => this.checkMine();
+    $('#gDirAdd').onclick = () => this.addDir($('#gDirName').value, $('#gDirDesc').value);
+    $('#gHostNew').onclick = () => { this.close(); GRP.manage(); setTimeout(() => $('#grpAdd') && $('#grpAdd').click(), 50); };
+  }
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-gjoin],[data-gleave],[data-gchat],[data-gcheck],[data-gdirrm],[data-ghost],[data-ghostset]'); if (!t || !t.closest('#groupsDlg')) return;
+  e.preventDefault(); const d = t.dataset;
+  if (d.gjoin) GROUPS.join(d.gjoin, d.gsrv);
+  else if (d.gleave) GROUPS.leave(d.gleave);
+  else if (d.gcheck) GROUPS.check(d.gcheck);
+  else if (d.gdirrm) GROUPS.rmDir(d.gdirrm);
+  else if (d.gchat) { GROUPS.close(); go('messages'); MSG.conv('ans:'+d.gchat); MSG.cur = 'ans:'+d.gchat; MSG.render(); }
+  else if (d.ghost) { GROUPS.close(); go('messages'); MSG.cur = 'grp:'+d.ghost; MSG.render(); }
+  else if (d.ghostset) { GROUPS.close(); GRP.manage(d.ghostset); }
+});
+$('#groupsOpen').onclick = () => GROUPS.open();
+$('#groupsClose').onclick = () => GROUPS.close();
+$('#groupsDlg').addEventListener('keydown', e => { if (e.key==='Escape') GROUPS.close(); });
+setInterval(() => GROUPS.render(), 30e3);
 
 /* ================================================ MAP */
 const MAP = {

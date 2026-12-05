@@ -1,4 +1,4 @@
-DIRE WOLF STUDIO 1.22
+DIRE WOLF STUDIO 1.23
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
@@ -418,3 +418,17 @@ HOSTING GROUPS
 - The group shows as a conversation with its member list; type to message
   everyone, and remove a member with the x by their name.
 - Works while the Studio runs, even with the window closed.
+
+GROUPS PAGE
+- Messages, Groups (or APRS services, Find and join groups):
+  - My groups: the groups you've joined, with Open chat and Leave, and when
+    each was last renewed (every 11 hours, automatically). Check with
+    ANSRVR asks which groups it has you in.
+  - Find a group: Check a group (asks ANSRVR how many members a group has),
+    Event groups on CQSRVR (its list of active groups), and a list of
+    well-known groups you can add to. Join buttons throughout. ANSRVR has
+    turned off its full group list, so there's no complete directory.
+  - Groups you host: KITSAPDEM and any others, with Open chat and Settings.
+- Each group you join gets its own conversation: messages relayed from the
+  group show there with the sender's callsign, and typing there sends to
+  everyone in the group (CQ GROUP text through its server).
