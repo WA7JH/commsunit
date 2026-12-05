@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.19.0.0")]
+[assembly: AssemblyVersion("1.20.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.19.0.0")]
+[assembly: AssemblyFileVersion("1.20.0.0")]
 
 namespace DireWolfStudio
 {
@@ -142,7 +142,7 @@ namespace DireWolfStudio
             Port = server.Start(fixedPort);
             string url = "http://127.0.0.1:" + Port + "/?t=" + Token;
             Log.Write("Listening on 127.0.0.1:" + Port);
-            ObjectBeacons.Init();
+            ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init();
             IsCache.Init();
             IsBeacon.Init();
             AprsIs.AutoStart();
@@ -1306,10 +1306,263 @@ namespace DireWolfStudio
     }
 
 
+    // ---------------------------------------------------------------- Aircraft sent to APRS as objects
+    // Chosen aircraft (or, optionally, every law, fire, medical and Coast Guard aircraft) are sent as APRS objects
+    // named by callsign or tail number, with course, speed and altitude. When an aircraft hasn't had a position
+    // for 3 minutes, or you stop it, its object is killed (through KillQueue).
+    static class AcBeacons
+    {
+        static readonly object gate = new object();
+        static Timer timer;
+        public const int MaxAtOnce = 10;
+        public static void Init() { timer = new Timer(_ => Tick(), null, 10000, 10000); }
+        static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        static long L(Dictionary<string, object> o, string k) { double v; double.TryParse(S(o, k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v); return (long)v; }
+        public static List<Dictionary<string, object>> List()
+        {
+            try { return Program.Json.Deserialize<List<Dictionary<string, object>>>(Settings.Get("acSend") ?? "[]") ?? new List<Dictionary<string, object>>(); }
+            catch { return new List<Dictionary<string, object>>(); }
+        }
+        static void SaveList(List<Dictionary<string, object>> l) { Settings.Set("acSend", Program.Json.Serialize(l)); Changed(l); }
+        public static Dictionary<string, object> Auto()
+        {
+            try { return Program.Json.Deserialize<Dictionary<string, object>>(Settings.Get("acSendAuto") ?? "{}") ?? new Dictionary<string, object>(); }
+            catch { return new Dictionary<string, object>(); }
+        }
+        static void Changed(List<Dictionary<string, object>> l) { Events.Publish(new Dictionary<string, object> { { "type", "acSend" }, { "list", l }, { "ts", Jobs.Now() } }, true); }
+
+        static string Via(string v) { return v == "is" || v == "both" ? v : "rf"; }
+        static int Every(long m) { return m < 1 ? 2 : m > 30 ? 30 : (int)m; }
+        static string From(string f)
+        {
+            f = (f ?? "").Trim().ToUpperInvariant();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(f, @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("Set your callsign (MYCALL) in Configuration first.");
+            return f;
+        }
+        static string Path(string p)
+        {
+            p = (p ?? "").Trim().ToUpperInvariant().Replace(" ", "");
+            if (p.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(p, @"^[A-Z0-9\-]+(,[A-Z0-9\-]+){0,7}$")) throw new Exception("The path should look like WIDE2-1.");
+            return p;
+        }
+        public static string NameFor(Adsb.Snap a)
+        {
+            string n = (a.Call ?? "").Trim().ToUpperInvariant();
+            if (n.Length == 0) n = (a.N ?? "").ToUpperInvariant();
+            if (n.Length == 0) n = a.Hex.TrimStart('~');
+            n = System.Text.RegularExpressions.Regex.Replace(n, @"[^A-Z0-9\-]", "");
+            return n.Length > 9 ? n.Substring(0, 9) : n;
+        }
+        static bool Heli(Adsb.Snap a)
+        {
+            string m = (a.Model ?? "").ToUpperInvariant(), c = (a.Call ?? "").ToUpperInvariant();
+            if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^C6[05]\d\d$")) return true;   // Coast Guard MH-60 / MH-65
+            return System.Text.RegularExpressions.Regex.IsMatch(m, @"HELI|ROBINSON|\bR[2-6][246]\b|EC1[2-4]|EC135|EC145|AS3[35]|AS-3[35]|BELL|\bS-?76|\bS-?70|AW1[0-9]|A109|A119|MD ?[59]00|MD369|BK ?117|\bH1[2-6]5|UH-?60|MH-?6|HH-?6|SCHWEIZER|ENSTROM");
+        }
+        // The object record that ObjectBeacons sends.
+        static Dictionary<string, object> Rec(Dictionary<string, object> e, Adsb.Snap a)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string ext = (a.Trk >= 0 && a.Spd >= 0 ? (a.Trk == 0 ? 360 : a.Trk).ToString("000") + "/" + Math.Min(a.Spd, 999).ToString("000") : "");
+            string alt = a.Alt != int.MinValue ? "/A=" + Math.Max(0, a.Alt).ToString("000000") : "";
+            string what = (a.Role == "cg" ? "Coast Guard " : "") + (a.Model != null ? a.Model.Trim() + " " : "");
+            string comment = ext + alt + " " + (what + "via ADS-B").Trim();
+            if (comment.Length > 43) comment = comment.Substring(0, 43);
+            return new Dictionary<string, object> { { "name", S(e, "name") }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "sym", Heli(a) ? "/X" : "/^" },
+                { "comment", comment.Trim() }, { "from", S(e, "from") }, { "path", S(e, "path") }, { "via", S(e, "via") }, { "ac", "1" } };
+        }
+
+        public static Dictionary<string, object> Start(string hex, string via, long every, string from, string path)
+        {
+            hex = (hex ?? "").Trim().ToUpperInvariant();
+            var a = Adsb.All().FirstOrDefault(x => x.Hex == hex);
+            if (a == null) throw new Exception("That aircraft has no recent position.");
+            from = From(from); path = Path(path); via = Via(via);
+            Dictionary<string, object> e;
+            lock (gate)
+            {
+                var l = List();
+                e = l.FirstOrDefault(x => S(x, "hex") == hex);
+                if (e == null)
+                {
+                    if (l.Count >= MaxAtOnce) throw new Exception("At most " + MaxAtOnce + " aircraft can be sent to APRS at once. Stop one first.");
+                    e = new Dictionary<string, object> { { "hex", hex }, { "name", NameFor(a) } }; l.Add(e);
+                }
+                e["via"] = via; e["every"] = Every(every); e["from"] = from; e["path"] = path; e["auto"] = false; e["last"] = 0L;
+                KillQueue.Cancel(S(e, "name"));
+                SaveList(l);
+            }
+            Log.Write("Sending aircraft " + hex + " to APRS as object " + S(e, "name") + " by " + via + " every " + S(e, "every") + " min");
+            ThreadPool.QueueUserWorkItem(_ => Tick());
+            return e;
+        }
+        public static void Stop(string hex)
+        {
+            Dictionary<string, object> e = null;
+            lock (gate)
+            {
+                var l = List(); e = l.FirstOrDefault(x => S(x, "hex") == (hex ?? "").ToUpperInvariant());
+                if (e == null) return;
+                l.Remove(e);
+                if (Convert.ToBoolean(e.ContainsKey("auto") ? e["auto"] : false)) { var skip = SkipList(); skip.Add(S(e, "hex")); Settings.Set("acSendSkip", string.Join(",", skip)); }
+                SaveList(l);
+            }
+            Kill(e, "stopped");
+        }
+        static HashSet<string> SkipList() { return new HashSet<string>((Settings.Get("acSendSkip") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)); }
+        public static void SetAuto(bool on, string via, long every, string from, string path)
+        {
+            var d = new Dictionary<string, object> { { "on", on }, { "via", Via(via) }, { "every", Every(every) }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) } };
+            Settings.Set("acSendAuto", Program.Json.Serialize(d));
+            if (!on)
+            {
+                List<Dictionary<string, object>> gone;
+                lock (gate) { var l = List(); gone = l.Where(x => Convert.ToBoolean(x.ContainsKey("auto") ? x["auto"] : false)).ToList(); l.RemoveAll(gone.Contains); SaveList(l); }
+                foreach (var e in gone) Kill(e, "automatic sending turned off");
+            }
+            Settings.Set("acSendSkip", "");
+            ThreadPool.QueueUserWorkItem(_ => Tick());
+        }
+        static void Kill(Dictionary<string, object> e, string why)
+        {
+            var rec = new Dictionary<string, object> { { "name", S(e, "name") }, { "lat", e.ContainsKey("lat") ? e["lat"] : 0 }, { "lon", e.ContainsKey("lon") ? e["lon"] : 0 },
+                { "sym", e.ContainsKey("sym") ? e["sym"] : "/^" }, { "comment", "" }, { "from", S(e, "from") }, { "path", S(e, "path") }, { "via", S(e, "via") }, { "ac", "1" } };
+            if (S(e, "sent") == "True" || S(e, "sent") == "true") KillQueue.Add(rec);
+            Log.Write("Stopped sending aircraft " + S(e, "hex") + " (" + S(e, "name") + ") to APRS: " + why);
+        }
+
+        static int busy;
+        static void Tick()
+        {
+            if (Interlocked.Exchange(ref busy, 1) == 1) return;
+            try
+            {
+                var planes = Adsb.All().ToDictionary(x => x.Hex);
+                var auto = Auto(); bool autoOn = S(auto, "on") == "True" || S(auto, "on") == "true";
+                var toKill = new List<Tuple<Dictionary<string, object>, string>>(); var toSend = new List<Tuple<Dictionary<string, object>, Adsb.Snap>>();
+                lock (gate)
+                {
+                    var l = List(); bool changed = false;
+                    if (autoOn)
+                    {
+                        var skip = SkipList();
+                        foreach (var a in planes.Values.Where(x => (x.Role == "law" || x.Role == "fire" || x.Role == "med" || x.Role == "cg") && x.Age < 60 && !skip.Contains(x.Hex)))
+                        {
+                            if (l.Any(x => S(x, "hex") == a.Hex) || l.Count >= MaxAtOnce) continue;
+                            l.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "name", NameFor(a) }, { "via", Via(S(auto, "via")) }, { "every", Every(L(auto, "every")) },
+                                { "from", S(auto, "from") }, { "path", S(auto, "path") }, { "auto", true }, { "last", 0L } });
+                            changed = true;
+                        }
+                    }
+                    foreach (var e in l.ToList())
+                    {
+                        Adsb.Snap a; planes.TryGetValue(S(e, "hex"), out a);
+                        bool isAuto = Convert.ToBoolean(e.ContainsKey("auto") ? e["auto"] : false);
+                        string why = a == null || a.Age > 180 ? "no position for 3 minutes" : isAuto && !(a.Role == "law" || a.Role == "fire" || a.Role == "med" || a.Role == "cg") ? "no longer tagged" : null;
+                        if (why != null) { l.Remove(e); toKill.Add(Tuple.Create(e, why)); changed = true; continue; }
+                        if (Jobs.Now() - L(e, "last") >= L(e, "every") * 60000 - 5000) toSend.Add(Tuple.Create(e, a));
+                    }
+                    if (changed) SaveList(l);
+                }
+                foreach (var k in toKill) Kill(k.Item1, k.Item2);
+                foreach (var t in toSend)
+                {
+                    var rec = Rec(t.Item1, t.Item2);
+                    bool ok = ObjectBeacons.SendRaw(rec);
+                    lock (gate)
+                    {
+                        var l = List(); var e = l.FirstOrDefault(x => S(x, "hex") == S(t.Item1, "hex")); if (e == null) continue;
+                        e["last"] = ok ? Jobs.Now() : Jobs.Now() - L(e, "every") * 60000 + 30000;   // not sent (TNC off / APRS-IS not ready): try again in 30 s
+                        if (ok) { e["sent"] = true; e["lat"] = rec["lat"]; e["lon"] = rec["lon"]; e["sym"] = rec["sym"]; e["lastSent"] = Jobs.Now(); }
+                        e["err"] = ok ? "" : (S(e, "via") == "is" ? "APRS-IS transmit isn't ready" : "the TNC isn't running");
+                        SaveList(l);
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("Aircraft to APRS: " + ex.Message); }
+            finally { Interlocked.Exchange(ref busy, 0); }
+        }
+    }
+
+    // ---------------------------------------------------------------- Kill packets, repeated so other stations really remove the object
+    // Each removed object is sent as killed three times: right away, after about 1 minute and after about 5 minutes,
+    // separately for radio and internet. A radio kill waits while the TNC is stopped (kept in settings across restarts).
+    static class KillQueue
+    {
+        static readonly object gate = new object();
+        static Timer timer;
+        static readonly int[] Steps = { 0, 60, 300 };   // seconds after the removal
+        public static void Init() { timer = new Timer(_ => Tick(), null, 5000, 10000); }
+        static List<Dictionary<string, object>> Load()
+        {
+            try { return Program.Json.Deserialize<List<Dictionary<string, object>>>(Settings.Get("killQueue") ?? "[]") ?? new List<Dictionary<string, object>>(); }
+            catch { return new List<Dictionary<string, object>>(); }
+        }
+        static void Save(List<Dictionary<string, object>> l) { Settings.Set("killQueue", Program.Json.Serialize(l)); }
+        static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        static long L(Dictionary<string, object> o, string k) { long v; long.TryParse(S(o, k), out v); return v; }
+
+        // Queue the kills for an object record (name, lat, lon, sym, from, path, via).
+        public static void Add(Dictionary<string, object> rec)
+        {
+            string via = S(rec, "via"); long now = Jobs.Now();
+            lock (gate)
+            {
+                var l = Load();
+                l.RemoveAll(x => S(x, "name") == S(rec, "name"));
+                foreach (var ch in via == "both" ? new[] { "rf", "is" } : new[] { via == "is" ? "is" : "rf" })
+                {
+                    var e = new Dictionary<string, object>(rec); e["via"] = ch; e["step"] = 0; e["due"] = now; e["queued"] = now;
+                    l.Add(e);
+                }
+                Save(l);
+            }
+            ThreadPool.QueueUserWorkItem(_ => { for (int i = 0; i < 40 && busy == 1; i++) Thread.Sleep(250); Tick(); });   // the first kill right away, even if a round is running
+        }
+        // A new object with the same name cancels kills still waiting for the old one.
+        public static void Cancel(string name) { lock (gate) { var l = Load(); if (l.RemoveAll(x => S(x, "name") == name) > 0) Save(l); } }
+        public static int Pending() { lock (gate) return Load().Count; }
+
+        static int busy;
+        static void Tick()
+        {
+            if (Interlocked.Exchange(ref busy, 1) == 1) return;
+            try
+            {
+                List<Dictionary<string, object>> due; long now = Jobs.Now();
+                bool rf = Jobs.TncRunning && ObjectBeacons.KissPort != 0, inet = AprsIs.Verified && AprsIs.TxEnabled;
+                lock (gate)
+                {
+                    var l = Load();
+                    int before = l.Count;
+                    l.RemoveAll(x => now - L(x, "queued") > 3L * 24 * 3600 * 1000);   // give up after 3 days
+                    if (l.Count != before) Save(l);
+                    due = l.Where(x => L(x, "due") <= now && (S(x, "via") == "is" ? inet : rf)).ToList();
+                }
+                foreach (var e in due)
+                {
+                    bool ok = ObjectBeacons.SendKill(e);
+                    lock (gate)
+                    {
+                        var l = Load();
+                        var x = l.FirstOrDefault(y => S(y, "name") == S(e, "name") && S(y, "via") == S(e, "via"));
+                        if (x == null) continue;
+                        if (!ok) continue;                                   // try again on the next tick
+                        int step = (int)L(x, "step") + 1;
+                        if (step >= Steps.Length) l.Remove(x);
+                        else { x["step"] = step; x["due"] = Jobs.Now() + (Steps[step] - Steps[step - 1]) * 1000L; }
+                        Save(l);
+                    }
+                }
+            }
+            finally { Interlocked.Exchange(ref busy, 0); }
+        }
+    }
+
     // ---------------------------------------------------------------- APRS objects sent by the Studio
     // Objects are kept in settings.json and sent through Dire Wolf's KISS port: when created or changed,
     // then on their own schedule while the TNC runs, even with the window closed. Deleting one sends it
-    // once more marked as killed, so other stations remove it.
+    // marked as killed (repeated by KillQueue), so other stations remove it.
     static class ObjectBeacons
     {
         public static volatile int KissPort = 0;
@@ -1353,6 +1606,7 @@ namespace DireWolfStudio
                 { "path", path }, { "every", every }, { "from", from }, { "last", Jobs.Now() },   // being sent now; the timer mustn't send it again
                 { "via", S(o, "via") == "is" || S(o, "via") == "both" ? S(o, "via") : "rf" } };
             Dictionary<string, object> killed = null;
+            KillQueue.Cancel(name);
             lock (gate)
             {
                 var l = List();
@@ -1361,7 +1615,7 @@ namespace DireWolfStudio
                 if (i >= 0) { if (S(l[i], "name") != name) killed = l[i]; l[i] = rec; } else l.Add(rec);
                 SaveList(l);
             }
-            if (killed != null) Send(killed, true);       // renamed: remove the old name from other maps
+            if (killed != null) KillQueue.Add(killed);    // renamed: remove the old name from other maps
             Send(rec, false);
             return rec;
         }
@@ -1376,8 +1630,10 @@ namespace DireWolfStudio
                 if (i < 0) return;
                 o = l[i]; l.RemoveAt(i); SaveList(l);
             }
-            Send(o, true);
+            KillQueue.Add(o);
         }
+        public static bool SendKill(Dictionary<string, object> o) { return Send(o, true); }
+        public static bool SendRaw(Dictionary<string, object> o) { return Send(o, false); }
 
         public static void TncReady() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); Tick(); }); }
 
@@ -1416,7 +1672,7 @@ namespace DireWolfStudio
             return ";" + S(o, "name").PadRight(9) + (kill ? "_" : "*") + t.ToString("ddHHmm") + "z" + la + sym[0] + lo + sym[1] + S(o, "comment");
         }
 
-        static void Send(Dictionary<string, object> o, bool kill)
+        static bool Send(Dictionary<string, object> o, bool kill)
         {
             string from = S(o, "from"), path = S(o, "path"), via = S(o, "via");
             string info = Info(o, kill);
@@ -1431,16 +1687,16 @@ namespace DireWolfStudio
             {
                 if (isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); SaveList(l); } }
                 else if (!isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = 0L; SaveList(l); } }
-                Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", isOk }, { "kill", kill }, { "ts", Jobs.Now() } });
-                return;
+                if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", isOk }, { "kill", kill }, { "ts", Jobs.Now() } });
+                return isOk;
             }
             string text = from + ">APDW18" + (path.Length > 0 ? "," + path : "") + ":" + info;
             if (!Jobs.TncRunning || KissPort == 0)
             {
                 Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", false }, { "kill", kill }, { "ts", Jobs.Now() } });
-                if (kill) Log.Write("Object " + S(o, "name") + " deleted while the TNC was stopped; it wasn't sent as killed");
+                if (kill) Log.Write("Object " + S(o, "name") + " removed while the TNC is stopped; the kill will be sent when it starts");
                 else lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = 0L; SaveList(l); } }   // send when the TNC starts
-                return;
+                return false;
             }
             try
             {
@@ -1454,9 +1710,10 @@ namespace DireWolfStudio
                 }
                 if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); SaveList(l); } }
                 Log.Write("Sent object " + text);
-                Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", true }, { "kill", kill }, { "ts", Jobs.Now() } });
+                if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", true }, { "kill", kill }, { "ts", Jobs.Now() } });
+                return true;
             }
-            catch (Exception ex) { Log.Write("Couldn't send object " + S(o, "name") + ": " + ex.Message); }
+            catch (Exception ex) { Log.Write("Couldn't send object " + S(o, "name") + ": " + ex.Message); return false; }
         }
 
         static byte[] Addr(string call, bool last, bool cmd)
@@ -1991,6 +2248,8 @@ namespace DireWolfStudio
         {
             string ov = Override(n, hex); if (ov != null) return ov;
             string c = (call ?? "").ToUpperInvariant(), o = (owner ?? "").ToUpperInvariant();
+            // US Coast Guard: flight ID "C" + 4-digit side number (C6051, C2004), or CG / COASTGUARD prefixes.
+            if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^(C\d{4}|CG\d{3,4}|COASTGUARD\d*|COAST GUARD.*)$") || o.Contains("COAST GUARD")) return "cg";
             if (o.Length > 0 && Law.IsMatch(o)) return "law";
             if (o.Length > 0 && Med.IsMatch(o)) return "med";
             if (o.Length > 0 && Fire.IsMatch(o) && !o.Contains("FIRESTONE")) return "fire";
@@ -2011,8 +2270,9 @@ namespace DireWolfStudio
                 if (parts.Length < 2) continue;
                 string key = parts[0].ToUpperInvariant(), role = parts[1].ToLowerInvariant();
                 if (role == "medical") role = "med"; if (role == "military") role = "mil"; if (role == "police") role = "law";
+                if (role == "coastguard" || role == "uscg" || role == "coast") role = "cg"; if (role == "highlight" || role == "hi") role = "hl";
                 if ((n != null && key == n.ToUpperInvariant()) || key == hex.ToUpperInvariant() || (n != null && "N" + key == n.ToUpperInvariant()))
-                    return role == "law" || role == "fire" || role == "med" || role == "mil" ? role : "";
+                    return role == "law" || role == "fire" || role == "med" || role == "mil" || role == "cg" || role == "hl" ? role : "";
             }
             return null;
         }
@@ -3000,6 +3260,21 @@ namespace DireWolfStudio
             }
         }
 
+        public class Snap { public string Hex, Call, N, Model, Role; public double Lat, Lon, Age; public int Alt, Spd, Trk; }
+        public static List<Snap> All()
+        {
+            var r = new List<Snap>();
+            lock (gate)
+                foreach (var a in planes.Values)
+                {
+                    if (double.IsNaN(a.Lat)) continue;
+                    var reg = a.Hex.Length == 6 ? AcRegistry.Find(a.Hex) : null;
+                    r.Add(new Snap { Hex = a.Hex, Call = a.Call, N = reg != null ? reg[0] : a.Hex.Length == 6 ? AcRegistry.NNumber(a.Hex) : null, Model = reg != null ? reg[2] : null, Role = a.Role,
+                        Lat = a.Lat, Lon = a.Lon, Age = (DateTime.UtcNow - a.PosTime).TotalSeconds, Alt = a.Alt, Spd = a.Speed, Trk = a.Track });
+                }
+            return r;
+        }
+
         // Every 2 seconds, send the aircraft that changed and forget ones not heard for a minute.
         static void Publish()
         {
@@ -3721,6 +3996,19 @@ namespace DireWolfStudio
                             string nm = r.Method == "POST" ? Str(b, "name") : (r.Q.ContainsKey("name") ? r.Q["name"] : "");
                             double delta = 0; if (b.ContainsKey("delta")) delta = Convert.ToDouble(b["delta"], System.Globalization.CultureInfo.InvariantCulture);
                             SendJson(s, RecLevel.Change(nm, Math.Max(-12, Math.Min(12, delta)))); return;
+                        }
+                    case "/api/acsend":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                string act = Str(b, "action") ?? "";
+                                Func<string, long> num = k => b.ContainsKey(k) && b[k] != null ? Convert.ToInt64(b[k]) : 0;
+                                if (act == "start") AcBeacons.Start(Str(b, "hex"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"));
+                                else if (act == "stop") AcBeacons.Stop(Str(b, "hex"));
+                                else if (act == "auto") AcBeacons.SetAuto(Bool(b, "on"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"));
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "list", AcBeacons.List() }, { "auto", AcBeacons.Auto() }, { "max", AcBeacons.MaxAtOnce }, { "killsPending", KillQueue.Pending() } }); return;
                         }
                     case "/api/objects":
                         {

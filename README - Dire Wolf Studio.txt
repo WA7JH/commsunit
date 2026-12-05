@@ -1,4 +1,4 @@
-DIRE WOLF STUDIO 1.19
+DIRE WOLF STUDIO 1.20
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
@@ -332,3 +332,31 @@ MORE THAN ONE AIRCRAFT SOURCE (978 MHz UAT)
   TIS-B tag.
 - Each source shows its own status (receiving, how many aircraft, or what is
   wrong). Press Save sources after changes.
+
+SENDING AIRCRAFT TO APRS
+- In an aircraft's window on the map, Send to APRS sends it as an APRS
+  object (named by its callsign or tail number) with course, speed and
+  altitude: by radio, internet or both, every 1 to 10 minutes. Helicopters
+  use the helicopter symbol when the model is known. Aircraft being sent
+  show a blue APRS tag on the map.
+- Stop sending to APRS removes it from other stations' maps. It is also
+  removed automatically when the aircraft has had no position for 3 minutes.
+- Configuration, Aircraft: optionally send every law enforcement,
+  firefighting, medical and Coast Guard aircraft automatically.
+- At most 10 aircraft at once; every packet counts toward the usual
+  transmit limits.
+
+RELIABLE OBJECT REMOVAL
+- Deleting or renaming an object (or stopping an aircraft) sends the removal
+  ("killed" object) three times: right away, after about 1 minute and after
+  about 5 minutes, by the same route the object used.
+- If the TNC is stopped, radio removals wait and go out when it starts, even
+  if the Studio was closed in between.
+
+COAST GUARD AND HIGHLIGHT
+- Coast Guard aircraft (flight IDs like C6051 or C2004) flash orange and
+  white, and Coast Guard ships now use the same orange and white. Other law
+  enforcement vessels stay red and blue.
+- Highlight: the Highlight button in an aircraft's window (or "highlight" in
+  Your own tags) makes it flash yellow while keeping its normal colour.
+- New tags for Your own tags: cg (Coast Guard) and highlight.
