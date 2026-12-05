@@ -584,7 +584,7 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
     <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
     <label class="check small"><input type="checkbox" id="mapDark"> Dark map</label>
     <label class="check small" title="Flashing wingtip strobes and red anti-collision beacon on aircraft"><input type="checkbox" id="mapLights" checked> Aircraft lights</label>
-    <label class="check small" title="Steady red (left) and green (right) wingtip lights"><input type="checkbox" id="mapNavLights"> Navigation lights</label>
+    <label class="check small" title="Aircraft: steady red and green wingtip lights. Ships: running lights under way, anchor lights when stopped"><input type="checkbox" id="mapNavLights"> Navigation lights</label>
     <label class="small">Size <input type="range" id="mapSize" min="14" max="48" step="1" value="24" aria-label="Symbol size"></label>
     <label class="check small" title="Combine crowded stations and objects into numbered groups when zoomed out"><input type="checkbox" id="mapCluster" checked> Group crowded symbols</label>
     <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
@@ -3038,7 +3038,8 @@ const MAP = {
     if (e.ship) {
       const c = shipColor(e), special = !!c.role, z = special ? Math.round(this.sz() * 1.5) : this.sz(), dir = e.hdg!=null ? e.hdg : e.cog!=null ? e.cog : 0, still = !(e.sog > 0.5);
       const shape = still ? '<circle cx="12" cy="12" r="5.5"/>' : '<path d="M12 2.5l5 7v11.2l-5-2.2-5 2.2V9.5z"/>';
-      const svg = `<svg class="acico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${still?0:dir}deg)"><g fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.3">${shape.replace('/>', ` fill="${c.fill}"/>`)}</g></svg>`;
+      const lights = shipLights(e, still), rot = still ? (lights.twin && e.hdg!=null ? e.hdg : 0) : dir;
+      const svg = `<svg class="acico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)"><g fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.3">${shape.replace('/>', ` fill="${c.fill}"/>`)}</g>${lights.svg}</svg>`;
       const ring = special ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
       return L.divIcon({className:'aprs ship'+(special?' keeplab':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab(esc(e.label), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
@@ -3092,7 +3093,7 @@ const MAP = {
       const moving = e.sog > 0.5;
       const rows = row('Status', e.status!=null && NAVSTAT[e.status] ? esc(NAVSTAT[e.status][0].toUpperCase()+NAVSTAT[e.status].slice(1)) : '')
         + row('Speed', e.sog!=null ? e.sog.toFixed(1)+' kn' : '') + row('Course', moving && e.cog!=null ? Math.round(e.cog)+'° '+compass(e.cog) : '')
-        + row('Destination', e.dest ? esc(e.dest) : '') + row('Distance', dist) + row('Callsign', e.call ? esc(e.call) : '') + row('MMSI', esc(e.mmsi));
+        + row('Destination', e.dest ? esc(e.dest) : '') + row('Length', e.len ? e.len+' m' : '') + row('Distance', dist) + row('Callsign', e.call ? esc(e.call) : '') + row('MMSI', esc(e.mmsi));
       return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), esc(shipTypeName(e)), c.role ? [{law:'Law enforcement',sar:'Search and rescue',med:'Medical'}[c.role], c.role] : null,
         rows, 'Updated '+fmtTime(e.last), common + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
@@ -3478,7 +3479,18 @@ function shipColor(e){
   return {role:'', fill:c, stroke:dark};
 }
 $('#shKey').innerHTML = [['Washington State Ferries','linear-gradient(90deg,#00843D 60%,#fff 60%)'],['Law enforcement or Coast Guard (flashes)','linear-gradient(90deg,#E5484D 50%,#3B82F6 50%)'],['Search and rescue (flashes)','linear-gradient(90deg,#F97316 50%,#fff 50%)'],['Medical (flashes)','linear-gradient(90deg,#3B82F6 50%,#fff 50%)'],['Military','#8A9399'],['Passenger','#7C3AED'],['Cargo','#8D6E63'],['Tanker','#B91C1C'],['Fishing','#0EA5E9'],['Tug or towing','#F59E0B'],['Sailing or pleasure','#EC4899'],['High speed','#14B8A6'],['Pilot','#FACC15'],['Other or unknown','#CBD5E1']]
-  .map(([n,c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('') + '<span>A circle means stopped or moored.</span>';
+  .map(([n,c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('') + '<span>A circle means stopped or moored.</span><span>With Navigation lights on: red, green and white running lights under way; a white anchor light (two on ships 50 m or longer) at anchor or stopped; none when moored.</span>';
+// Ship lights (COLREGs): under way = masthead (white, forward), sidelights (red port, green starboard) and a white sternlight.
+// At anchor = an all-round white light, two (fore and aft) when 50 m or longer. Moored = none. All steady.
+function shipLights(e, still){
+  const lt = (x, y, col, r) => `<circle class="halo" cx="${x}" cy="${y}" r="${r*2.2}" fill="${col}" opacity=".3"/><circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="#10161B" stroke-width=".4"/>`;
+  if (e.status === 5) return {svg:'', twin:false};                       // moored: no navigation lights
+  if (still || e.status === 1) {
+    const twin = (e.len||0) >= 50;
+    return {twin, svg:`<g class="lt nv">${twin ? lt(12, 7.6, '#fff', 1.35) + lt(12, 16.4, '#fff', 1.15) : lt(12, 12, '#fff', 1.5)}</g>`};
+  }
+  return {twin:false, svg:`<g class="lt nv">${lt(12, 7.2, '#fff', 1.15)}${lt(7.9, 12.4, '#ff3b3b', 1.15)}${lt(16.1, 12.4, '#2bdc5a', 1.15)}${lt(12, 18.6, '#fff', 1)}</g>`};
+}
 const SHIPS = {
   cfg:null,
   drop(key){ MAP.unmark(key); const l = MAP.lines[key]; if (l) { l.remove(); delete MAP.lines[key]; } delete MAP.ents[key]; if (MAP.follow===key) MAP.setFollow(key); },
@@ -3488,7 +3500,7 @@ const SHIPS = {
       const key = 'sh:'+a.mmsi;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ship:true, mmsi:a.mmsi, track:[]};
-      Object.assign(e, {label:a.name || a.call || a.mmsi, name:a.name, call:a.call, dest:a.dest, type:a.type, status:a.status, lat:a.lat, lon:a.lon, sog:a.sog, cog:a.cog, hdg:a.hdg, last:ev.ts || Date.now()});
+      Object.assign(e, {label:a.name || a.call || a.mmsi, name:a.name, call:a.call, dest:a.dest, type:a.type, status:a.status, len:a.len || e.len, lat:a.lat, lon:a.lon, sog:a.sog, cog:a.cog, hdg:a.hdg, last:ev.ts || Date.now()});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.03) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);

@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.17.0.0")]
+[assembly: AssemblyVersion("1.18.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.17.0.0")]
+[assembly: AssemblyFileVersion("1.18.0.0")]
 
 namespace DireWolfStudio
 {
@@ -2024,7 +2024,7 @@ namespace DireWolfStudio
     class Ship
     {
         public string Mmsi, Name = "", Call = "", Dest = "";
-        public int Type = -1, Status = -1, Heading = -1;
+        public int Type = -1, Status = -1, Heading = -1, Length = 0;
         public double Lat = double.NaN, Lon = double.NaN, Sog = -1, Cog = -1;
         public DateTime Seen; public bool Dirty;
     }
@@ -2187,7 +2187,7 @@ namespace DireWolfStudio
                     long sog = b.U(46, 10); if (sog != 1023) s.Sog = sog / 10.0;
                     long cog = b.U(112, 12); if (cog < 3600) s.Cog = cog / 10.0;
                     long hd = b.U(124, 9); if (hd < 360) s.Heading = (int)hd;
-                    if (type == 19 && b.Len >= 271) { var n = b.T(143, 20); if (n.Length > 0) s.Name = n; s.Type = (int)b.U(263, 8); }
+                    if (type == 19 && b.Len >= 271) { var n = b.T(143, 20); if (n.Length > 0) s.Name = n; s.Type = (int)b.U(263, 8); if (b.Len >= 289) Dim(s, b.U(271, 9), b.U(280, 9)); }
                     s.Dirty = true;
                 }
                 else if (type == 5 && b.Len >= 422)
@@ -2197,18 +2197,20 @@ namespace DireWolfStudio
                     var n = b.T(112, 20); if (n.Length > 0) s.Name = n;
                     s.Type = (int)b.U(232, 8);
                     s.Dest = b.T(302, 20);
+                    Dim(s, b.U(240, 9), b.U(249, 9));
                     s.Dirty = true;
                 }
                 else if (type == 24 && b.Len >= 160)
                 {
                     var s = Get(mmsi);
                     if (b.U(38, 2) == 0) { var n = b.T(40, 20); if (n.Length > 0) s.Name = n; }
-                    else { s.Type = (int)b.U(40, 8); var c = b.T(90, 7); if (c.Length > 0) s.Call = c; }
+                    else { s.Type = (int)b.U(40, 8); var c = b.T(90, 7); if (c.Length > 0) s.Call = c; Dim(s, b.U(132, 9), b.U(141, 9)); }
                     s.Dirty = true;
                 }
                 else if (type == 27 && b.Len >= 96)
                 {
                     var s = Get(mmsi);
+                    s.Status = (int)b.U(40, 4);
                     Pos(s, b.S(44, 18) / 600.0, b.S(62, 17) / 600.0);
                     long sog = b.U(79, 6); if (sog != 63) s.Sog = sog;
                     long cog = b.U(85, 9); if (cog != 511) s.Cog = cog;
@@ -2216,6 +2218,8 @@ namespace DireWolfStudio
                 }
             }
         }
+        // Overall length in metres = distance from the GPS antenna to the bow plus to the stern (0 means not reported).
+        static void Dim(Ship s, long bow, long stern) { if (bow > 0 && stern > 0) s.Length = (int)(bow + stern); }
         static void Pos(Ship s, double lon, double lat)
         {
             if (Math.Abs(lat) > 90 || Math.Abs(lon) > 180 || (lat == 0 && lon == 0)) return;   // 91 / 181 mean "not available"
@@ -2233,7 +2237,7 @@ namespace DireWolfStudio
                     if (!s.Dirty || double.IsNaN(s.Lat)) continue;
                     s.Dirty = false;
                     list.Add(new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", s.Name }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "status", s.Status },
-                        { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 ? (object)null : s.Heading } });
+                        { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 ? (object)null : s.Heading }, { "len", s.Length > 0 ? (object)s.Length : null } });
                 }
             }
             if (list.Count > 0 || gone.Count > 0) Events.Publish(new Dictionary<string, object> { { "type", "ais" }, { "ships", list }, { "gone", gone }, { "ts", Jobs.Now() } }, true);
@@ -2242,7 +2246,7 @@ namespace DireWolfStudio
         public static List<Dictionary<string, object>> DecodeFile(string path)
         {
             foreach (var l in File.ReadAllLines(path)) Line(l);
-            lock (gate) return ships.Values.Select(s => new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", s.Name }, { "call", s.Call }, { "type", s.Type }, { "status", s.Status }, { "lat", Math.Round(s.Lat, 6) }, { "lon", Math.Round(s.Lon, 6) }, { "sog", s.Sog }, { "cog", s.Cog }, { "hdg", s.Heading }, { "dest", s.Dest } }).ToList();
+            lock (gate) return ships.Values.Select(s => new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", s.Name }, { "call", s.Call }, { "type", s.Type }, { "status", s.Status }, { "lat", Math.Round(s.Lat, 6) }, { "lon", Math.Round(s.Lon, 6) }, { "sog", s.Sog }, { "cog", s.Cog }, { "hdg", s.Heading }, { "dest", s.Dest }, { "len", s.Length } }).ToList();
         }
     }
 

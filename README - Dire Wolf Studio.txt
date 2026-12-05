@@ -1,4 +1,4 @@
-DIRE WOLF STUDIO 1.17
+DIRE WOLF STUDIO 1.18
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
@@ -302,3 +302,13 @@ SENDING TO APRS-IS (INTERNET)
   verified; at most 20 packets a minute; the same packet at most once every
   20 seconds; every packet sent shows on the Station page as "Sent to
   APRS-IS" and in studio.log.
+
+SHIP LIGHTS
+- With Navigation lights on (Map page), ships show steady running lights
+  like the real thing: a white masthead light forward, red on the port side,
+  green on the starboard side and a white sternlight. They turn with the
+  ship's heading.
+- Ships at anchor, or stopped (under half a knot), show a white all-round
+  anchor light; ships 50 m or longer (when AIS reports their size) show two,
+  fore and aft. Moored ships show none.
+- A ship's length now appears in its map window when AIS reports it.
