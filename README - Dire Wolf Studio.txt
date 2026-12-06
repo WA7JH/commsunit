@@ -576,3 +576,13 @@ What's new in 1.30.0
   or hide it with the List button (with the map controls, or on the map
   itself). It remembers where you left it, and it follows the map's
   filters.
+
+What's new in 1.31.0
+--------------------
+- Track lines only when you ask: the map no longer draws a line behind
+  every moving station. Open a station's (or aircraft's or ship's) window
+  and press Show track; press Hide track to turn it off. Studio keeps
+  collecting positions either way, so a track shows the recent path as soon
+  as you turn it on. Tracked stations are remembered after a restart.
+- The station you Follow still shows its track, in yellow.
+- Clear all tracks (APRS section of the map controls) turns them all off.

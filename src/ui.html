@@ -694,6 +694,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <select id="mapIsKm" class="sm" aria-label="APRS-IS area" title="How far around your station to show APRS-IS traffic"></select>
       <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
       <button class="btn sm" id="mapFit">Show all</button>
+      <button class="btn sm" id="mapClearTracks" disabled title="Turn off every track you've turned on">Clear all tracks</button>
       <label class="check small"><input type="checkbox" id="mapFollow" checked> Zoom to new stations</label>
       <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
       <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
@@ -4119,12 +4120,21 @@ const MAP = {
     this.drawTrack(e);
     if (this.follow === e.key && $('#mapCenter').checked) this.map.panTo([e.lat,e.lon]);
   },
+  tracked:(() => { try { return new Set(JSON.parse(localStorage.getItem('dws.tracked') || '[]')); } catch(e){ return new Set(); } })(),
+  saveTracked(){ try { localStorage.setItem('dws.tracked', JSON.stringify([...this.tracked])); } catch(e){} $('#mapClearTracks').disabled = !this.tracked.size; },
+  toggleTrack(key){
+    if (this.tracked.has(key)) this.tracked.delete(key); else this.tracked.add(key);
+    this.saveTracked(); const e = this.ents[key]; if (e) this.drawTrack(e);
+    return this.tracked.has(key);
+  },
+  clearTracks(){ const keys = [...this.tracked]; this.tracked.clear(); this.saveTracked(); keys.forEach(k => { const e = this.ents[k]; if (e) this.drawTrack(e); }); },
   drawTrack(e){
     let ln = this.lines[e.key];
-    const show = this.visible(e) && e.track.length > 1 && (this.follow === e.key || (!e.obj && !e.ac && !e.ship && e.track.length > 2));
+    // Lines only for what you've asked to track, plus the one you're following.
+    const show = this.visible(e) && e.track.length > 1 && (this.follow === e.key || this.tracked.has(e.key));
     if (!show) { if (ln) { ln.remove(); delete this.lines[e.key]; } return; }
     const pts = e.track.map(p => [p[0], p[1]]), hi = this.follow === e.key;
-    const style = hi ? {color:'#F0B03C', weight:4, opacity:.95} : {color:'#62C6D3', weight:2, opacity:.55};
+    const style = hi ? {color:'#F0B03C', weight:4, opacity:.95} : {color:'#62C6D3', weight:2.5, opacity:.85};
     if (!ln) ln = this.lines[e.key] = L.polyline(pts, style).addTo(this.map); else { ln.setLatLngs(pts); ln.setStyle(style); }
   },
   redrawAll(){ Object.values(this.ents).forEach(e => this.draw(e)); this.drawObjs(); this.mine(); },
@@ -4133,7 +4143,8 @@ const MAP = {
     const dist = MY.lat!=null && e.lat!=null ? fmtDist(distKm(MY.lat,MY.lon,e.lat,e.lon))+' '+compass(bearing(MY.lat,MY.lon,e.lat,e.lon)) : '';
     const row = (k, v) => v!=null && v!=='' ? `<dt>${k}</dt><dd>${v}</dd>` : '';
     const btn = (attr, text) => `<a href="#" class="pp-b" ${attr}>${text}</a>`;
-    const common = btn(`data-follow="${esc(e.key)}"`, this.follow===e.key?'Stop following':'Follow') + btn(`data-focus="${esc(e.key)}"`, this.focusKey===e.key?'Show all':'Focus');
+    const common = btn(`data-follow="${esc(e.key)}"`, this.follow===e.key?'Stop following':'Follow') + btn(`data-focus="${esc(e.key)}"`, this.focusKey===e.key?'Show all':'Focus')
+      + btn(`data-track="${esc(e.key)}" role="button" aria-pressed="${this.tracked.has(e.key)}"`, this.tracked.has(e.key)?'Hide track':'Show track');
     const card = (icon, title, sub, badge, rows, muted, actions) =>
       `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
       + (rows ? `<dl class="pp-g">${rows}</dl>` : '') + (muted ? `<div class="pp-m">${muted}</div>` : '') + `<div class="pp-a">${actions}</div></div>`;
@@ -4247,6 +4258,9 @@ const MAP = {
 $('#mapFit').onclick = () => MAP.fit();
 $('#mapTrackStop').onclick = () => MAP.setFollow(MAP.follow);
 document.addEventListener('click', e => { const a = e.target.closest('[data-follow]'); if (a) { e.preventDefault(); MAP.setFollow(a.dataset.follow); } });
+document.addEventListener('click', e => { const a = e.target.closest('[data-track]'); if (a) { e.preventDefault(); const on = MAP.toggleTrack(a.dataset.track); a.textContent = on ? 'Hide track' : 'Show track'; a.setAttribute('aria-pressed', on); } });
+$('#mapClearTracks').disabled = !MAP.tracked.size;
+$('#mapClearTracks').onclick = () => { const n = MAP.tracked.size; MAP.clearTracks(); toast(n === 1 ? 'Track cleared.' : `${n} tracks cleared.`); };
 document.addEventListener('click', e => { const a = e.target.closest('[data-focus]'); if (a) { e.preventDefault(); MAP.setFocus(a.dataset.focus); } });
 $('#mapFocusOff').onclick = () => MAP.setFocus(MAP.focusKey);
 $('#mapAddObj').onclick = () => {
