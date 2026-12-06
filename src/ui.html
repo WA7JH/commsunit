@@ -360,10 +360,10 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 @keyframes ac-law{0%,100%{fill:#E5484D}50%{fill:#3B82F6}}
 @keyframes ac-fire{0%,100%{fill:#E5484D}50%{fill:#F5A623}}
 @keyframes ac-med{0%,100%{fill:#3B82F6}50%{fill:#FFFFFF}}
-.acico.law path{animation:ac-law 1.2s ease-in-out infinite}
-.acico.fire path{animation:ac-fire 1.2s ease-in-out infinite}
-.acico.med path{animation:ac-med 1.2s ease-in-out infinite}
-@media (prefers-reduced-motion: reduce){.acico.law path,.acico.fire path,.acico.med path{animation:none}}
+.acico.law > path{animation:ac-law 1.2s ease-in-out infinite}
+.acico.fire > path{animation:ac-fire 1.2s ease-in-out infinite}
+.acico.med > path{animation:ac-med 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.acico.law > path,.acico.fire > path,.acico.med > path{animation:none}}
 section[data-page="map"]:fullscreen{background:var(--chassis);padding:14px;overflow:auto}
 section[data-page="map"]:fullscreen #mapBox{height:calc(100vh - 150px)}
 body.mapOnly aside.rail,body.mapOnly header.top{display:none}
@@ -382,8 +382,8 @@ body.mapOnly #mapPop,body.mapOnly #objPanel{display:none}
 .sdrdev .meta{flex:1;color:var(--ink2);font-size:13px}
 .sdrlog{max-height:120px;overflow:auto;font:12px var(--mono);background:var(--well);padding:6px 8px;border-radius:var(--r-sm);margin-top:8px;white-space:pre-wrap;display:none}
 @keyframes sh-sar{0%,100%{fill:#F97316}50%{fill:#FFFFFF}}
-.acico.sar path{animation:sh-sar 1.2s ease-in-out infinite}
-@media (prefers-reduced-motion: reduce){.acico.sar path{animation:none}}
+.acico.sar > path{animation:sh-sar 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.acico.sar > path{animation:none}}
 section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .mapview,section[data-page="map"].ctlhidden #mapNote{display:none}
 .mapctl-btn{background:var(--raised);color:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:5px 10px;font:600 12.5px var(--display);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 #mapBox{--pp-bg:#FFFFFF;--pp-ink:#18222A;--pp-mute:#6A7780;--pp-line:#E5EAED;--pp-btn:#F0F3F5;--pp-btnh:#E2E8EC;--pp-acc:#0B6E99}
@@ -394,6 +394,9 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 #mapBox .leaflet-popup-close-button{color:var(--pp-mute);top:8px;right:8px;width:22px;height:22px;font-size:18px;line-height:20px;border-radius:6px}
 #mapBox .leaflet-popup-close-button:hover{color:var(--pp-ink);background:var(--pp-btn)}
 .acico{overflow:visible}
+.acico .rotor .blade{transform-origin:12px 8.6px;transform-box:view-box;animation:rotor-spin .5s linear infinite}
+@keyframes rotor-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.acico .rotor .blade{animation:none}}
 .acico .lt{display:none}
 #mapBox.aclights .acico .st,#mapBox.aclights .acico .bc{display:inline;opacity:0}
 #mapBox.acnav .acico .nv{display:inline}
@@ -3945,10 +3948,12 @@ const MAP = {
       const c = acColor(e), special = AC_SPECIAL.includes(c.role);
       const z = special ? Math.round(this.sz() * 1.5) : this.sz();
       const ph = -(parseInt(String(e.hex||'0').slice(-3), 16) % 1500) + 'ms', an = `style="animation-delay:${ph}"`;
-      const lights = `<circle class="lt nv" cx="3.2" cy="14.4" r="1.1" fill="#ff3b3b"/><circle class="lt nv" cx="20.8" cy="14.4" r="1.1" fill="#2bdc5a"/>`
-        + `<g class="lt st" ${an}><circle class="halo" cx="3.2" cy="14.4" r="4" fill="#fff" opacity=".35"/><circle class="halo" cx="20.8" cy="14.4" r="4" fill="#fff" opacity=".35"/><circle cx="3.2" cy="14.4" r="1.7" fill="#fff"/><circle cx="20.8" cy="14.4" r="1.7" fill="#fff"/></g>`
-        + `<g class="lt bc" ${an}><circle class="halo" cx="12" cy="11.6" r="3.6" fill="#ff2a2a" opacity=".35"/><circle cx="12" cy="11.6" r="1.6" fill="#ff2a2a"/></g>`;
-      const svg = `<svg class="acico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${e.course||0}deg)"><path d="M12 2c.8 0 1.3.7 1.3 1.6V9l7.7 4.4v2l-7.7-2.3v4.8l2.3 1.7V21L12 20.1 8.4 21v-1.4l2.3-1.7v-4.8L3 15.4v-2L10.7 9V3.6C10.7 2.7 11.2 2 12 2z" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1"/>${special ? '' : lights}</svg>`;
+      const sh = AC_SHAPES[e.kind] || AC_SHAPES.large, lp = sh.lights;
+      const lights = !lp ? '' : `<circle class="lt nv" cx="${lp.nav[0][0]}" cy="${lp.nav[0][1]}" r="1.1" fill="#ff3b3b"/><circle class="lt nv" cx="${lp.nav[1][0]}" cy="${lp.nav[1][1]}" r="1.1" fill="#2bdc5a"/>`
+        + `<g class="lt st" ${an}>${lp.st.map(([x,y]) => `<circle class="halo" cx="${x}" cy="${y}" r="4" fill="#fff" opacity=".35"/><circle cx="${x}" cy="${y}" r="1.7" fill="#fff"/>`).join('')}</g>`
+        + `<g class="lt bc" ${an}><circle class="halo" cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="3.6" fill="#ff2a2a" opacity=".35"/><circle cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="1.6" fill="#ff2a2a"/></g>`;
+      const rotor = sh.rotor ? `<g class="rotor"><circle cx="12" cy="8.6" r="10.4" fill="none" stroke="${c.fill}" stroke-opacity=".45" stroke-width=".7"/><path class="blade" d="M1.8 8.05h20.4v1.1H1.8zM11.45 -1.6h1.1v20.4h-1.1z" fill="${c.fill}" fill-opacity=".7"/></g>` : '';
+      const svg = `<svg class="acico ${c.role} k-${e.kind||'large'}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${sh.turn ? (e.course||0) : 0}deg)">${rotor}<path d="${sh.d}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1"/>${special ? '' : lights}</svg>`;
       const ring = special ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
       return L.divIcon({className:'aprs ac'+(special?' keeplab':'')+(acEmerg(e)||ACS.get(e.hex)?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+(e.alt!=null?' '+fmtAlt(e.alt):'')+'</span>'+(acEmerg(e) ? `<span class="band sq" title="${esc(acEmerg(e).text)}">${esc(acEmerg(e).code || 'EMERG')}</span>` : '')+(ACS.get(e.hex) ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
@@ -4011,6 +4016,7 @@ const MAP = {
         + row('Airline', al && role ? esc(al) : '')
         + row('Squawk', e.sq ? esc(e.sq) + (SQ_MEAN[e.sq] ? ` <span class="pp-u">${SQ_MEAN[e.sq]}</span>` : '') : '')
         + row('Tail', e.n && e.n!==e.label ? esc(e.n) : '') + row('Aircraft', e.model ? esc(titleCase(e.model)) : '')
+        + row('Type', AC_KIND_NAMES[e.kind] ? AC_KIND_NAMES[e.kind] + (e.cat ? ` <span class="pp-u">ADS-B category ${esc(e.cat)}</span>` : '') : '')
         + row('Owner', e.owner && sub !== esc(titleCase(e.owner)) ? esc(titleCase(e.owner)) : '') + row('ICAO', esc(e.hex.replace(/^~/,'')))
         + row('Also on APRS as', (() => { const o = Object.values(this.ents).filter(x => x.obj && this.directOf(x) === e).map(x => esc(x.label) + (x.by && x.by !== MY.call ? ' <span class="pp-u">from ' + esc(x.by) + '</span>' : '')); return o.join(', '); })())
         + row('To APRS', tx ? `As <b>${esc(tx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[tx.via]||'radio'}, every ${tx.every} min${tx.auto?' (automatic)':''}${tx.err ? ` <span class="pp-u">waiting: ${esc(tx.err)}</span>` : tx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(tx.lastSent)}</span>` : ''}` : '');
@@ -4266,7 +4272,7 @@ const ADSB = {
       const key = 'ac:'+a.hex;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ac:true, hex:a.hex, track:[]};
-      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:ev.ts || Date.now(), n:a.n, owner:a.owner, model:a.model, role:a.role||'', bands:a.bands||[], rb:!!a.rb, sq:a.sq||'', em:a.em||''});
+      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:ev.ts || Date.now(), n:a.n, owner:a.owner, model:a.model, role:a.role||'', bands:a.bands||[], rb:!!a.rb, sq:a.sq||'', em:a.em||'', kind:a.kind||'', cat:a.cat||''});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.05) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);
@@ -4341,6 +4347,18 @@ function acColor(e){
 
 /* ---- aircraft filter: categories and airlines currently on the map */
 function titleCase(t){ return String(t).split(/(\s+)/).map(w => /\d/.test(w) || /^(LLC|INC|CO|II|III|USA|US|FAA|DNR|WA)$/.test(w) ? w : w.toLowerCase().replace(/(^|[-'(\/])([a-z])/g, (m, a, b) => a + b.toUpperCase())).join(''); }
+// Aircraft shapes (24x24, nose up). Light positions: nav [red, green], strobes, beacon.
+const AC_SHAPES = {
+  large:{turn:true, d:'M12 2c.8 0 1.3.7 1.3 1.6V9l7.7 4.4v2l-7.7-2.3v4.8l2.3 1.7V21L12 20.1 8.4 21v-1.4l2.3-1.7v-4.8L3 15.4v-2L10.7 9V3.6C10.7 2.7 11.2 2 12 2z',
+    lights:{nav:[[3.2,14.4],[20.8,14.4]], st:[[3.2,14.4],[20.8,14.4]], bc:[12,11.6]}},
+  small:{turn:true, d:'M12 1.5c.6 0 1 .5 1 1.2V7.5h9.5V10H13v7.6h3.5v2H13V21h-2v-1.4H7.5v-2H11V10H1.5V7.5H11V2.7c0-.7.4-1.2 1-1.2z',
+    lights:{nav:[[2,8.75],[22,8.75]], st:[[2,8.75],[22,8.75]], bc:[12,12.5]}},
+  heli:{turn:true, rotor:true, d:'M12 2.8c2.9 0 4.6 2.4 4.6 5.6 0 3-1.6 5.3-3.6 6.1V19h2.6v1.8H13v1.4h-2v-1.4H8.4V19H11v-4.5c-2-.8-3.6-3.1-3.6-6.1 0-3.2 1.7-5.6 4.6-5.6z',
+    lights:{nav:[[7.6,9.2],[16.4,9.2]], st:[[12,21.6]], bc:[12,16]}},
+  glider:{turn:true, d:'M12 2c.5 0 .8.4.8 1V8l10.7.6v1.2l-10.7.8v8.8h2.9v1.4h-2.9v.7h-1.6v-.7H8.3v-1.4h2.9v-8.8L.5 9.8V8.6L11.2 8V3c0-.6.3-1 .8-1z', lights:null},
+  balloon:{turn:false, d:'M12 1.5a7.5 7.5 0 0 1 5.6 12.5l-4 4.5h-3.2l-4-4.5A7.5 7.5 0 0 1 12 1.5zM10.4 19.3h3.2v2.7h-3.2z', lights:null}
+};
+const AC_KIND_NAMES = {heli:'Helicopter', small:'Small airplane', large:'Airplane', glider:'Glider', balloon:'Balloon'};
 const ACCAT = {emg:['Emergency squawk','#FF2D2D'], hl:['Highlighted (yours)','#FACC15'], cg:['Coast Guard','linear-gradient(90deg,#F97316 55%,#fff 55%)'], law:['Law enforcement','linear-gradient(90deg,#E5484D 50%,#3B82F6 50%)'], fire:['Firefighting','linear-gradient(90deg,#E5484D 50%,#F5A623 50%)'], med:['Medical','linear-gradient(90deg,#3B82F6 50%,#fff 50%)'], mil:['Military','#8A9399'], private:['Private (N-number)','#E4ECF0'], other:['Other or unknown','#F0B03C']};
 function acCat(e){
   if (acEmerg(e)) return 'emg';
@@ -4582,7 +4600,10 @@ function shipTypeName(e){
   if (t>=60&&t<70) return 'Passenger'; if (t>=70&&t<80) return 'Cargo'; if (t>=80&&t<90) return 'Tanker'; if (t>=20&&t<30) return 'Wing in ground'; return 'Other';
 }
 // "WSF KALEETAN", "M/V KALEETAN" or just "KALEETAN" (passenger type, or type not known yet).
+// The fleet by MMSI (WSDOT VesselWatch, December 2026).
+const WSF_MMSI = new Set(['366709770','366772750','367649320','366710820','367480010','368027230','367608860','366772780','366709780','366772760','366749710','366772990','367712660','366772960','366773070','366773040','367463060','366772980','366759130','366773090','367479990']);
 function isWsf(e){
+  if (WSF_MMSI.has(String(e.mmsi||''))) return true;
   if (e.type!=null && e.type>0 && (e.type<60 || e.type>=70)) return false;
   let n = (e.name||'').toUpperCase().trim().replace(/\s+/g,' '); const tagged = /^WSF\b/.test(n);
   n = n.replace(/^((WSF|M\/?V)\b[ .\/-]*)+/,'').trim();

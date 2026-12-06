@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.28.0.0")]
+[assembly: AssemblyVersion("1.29.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.28.0.0")]
+[assembly: AssemblyFileVersion("1.29.0.0")]
 
 namespace DireWolfStudio
 {
@@ -2193,13 +2193,8 @@ namespace DireWolfStudio
             n = System.Text.RegularExpressions.Regex.Replace(n, @"[^A-Z0-9\-]", "");
             return n.Length > 9 ? n.Substring(0, 9) : n;
         }
-        static bool Heli(Adsb.Snap a)
-        {
-            string m = (a.Model ?? "").ToUpperInvariant(), c = (a.Call ?? "").ToUpperInvariant();
-            if (a.Ship) return false;
-            if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^C6[05]\d\d$")) return true;   // Coast Guard MH-60 / MH-65
-            return System.Text.RegularExpressions.Regex.IsMatch(m, @"HELI|ROBINSON|\bR[2-6][246]\b|EC1[2-4]|EC135|EC145|AS3[35]|AS-3[35]|BELL|\bS-?76|\bS-?70|AW1[0-9]|A109|A119|MD ?[59]00|MD369|BK ?117|\bH1[2-6]5|UH-?60|MH-?6|HH-?6|SCHWEIZER|ENSTROM");
-        }
+        // APRS symbols: helicopter, small aircraft, glider, balloon, large aircraft.
+        static string Sym(string kind) { return kind == "heli" ? "/X" : kind == "small" ? "/'" : kind == "glider" ? "/g" : kind == "balloon" ? "/O" : "/^"; }
         // The object record that ObjectBeacons sends.
         static Dictionary<string, object> Rec(Dictionary<string, object> e, Adsb.Snap a)
         {
@@ -2209,7 +2204,7 @@ namespace DireWolfStudio
             string what = (a.Role == "cg" ? "Coast Guard " : "") + (a.Model != null ? a.Model.Trim() + " " : "");
             string comment = ext + alt + " " + (a.Ship ? (a.Role == "cg" ? "Coast Guard " : a.Role == "wsf" ? "WA State Ferry " : "") + "MMSI " + a.N + " via AIS" : (what + "via ADS-B").Trim());
             if (comment.Length > 43) comment = comment.Substring(0, 43);
-            return new Dictionary<string, object> { { "name", S(e, "name") }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "sym", a.Ship ? (a.Sail ? "/Y" : "/s") : Heli(a) ? "/X" : "/^" },
+            return new Dictionary<string, object> { { "name", S(e, "name") }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "sym", a.Ship ? (a.Sail ? "/Y" : "/s") : Sym(a.Kind) },
                 { "comment", comment.Trim() }, { "from", S(e, "from") }, { "path", S(e, "path") }, { "via", S(e, "via") }, { "ac", "1" } };
         }
 
@@ -2959,6 +2954,7 @@ namespace DireWolfStudio
     static class AcRegistry
     {
         static readonly object gate = new object();
+        static bool NeedsKinds;
         static Dictionary<string, string[]> byHex;           // hex -> [N-number, owner, model, registrant type]
         public static string State = "none";                  // none, loading, ready, downloading, error
         public static string Detail = "";
@@ -3007,20 +3003,23 @@ namespace DireWolfStudio
 
         public static void Init()
         {
-            if (File.Exists(FilePath)) { lock (gate) State = "loading"; ThreadPool.QueueUserWorkItem(_ => { Load(); if ((DateTime.UtcNow - FileDate).TotalDays > 31) Download(); }); }
+            if (File.Exists(FilePath)) { lock (gate) State = "loading"; ThreadPool.QueueUserWorkItem(_ => { Load(); if ((DateTime.UtcNow - FileDate).TotalDays > 31 || NeedsKinds) Download(); }); }
         }
 
         static void Load()
         {
             try
             {
-                var d = new Dictionary<string, string[]>(400000);
+                var d = new Dictionary<string, string[]>(400000); bool oldFormat = false;
                 foreach (var l in File.ReadLines(FilePath))
                 {
                     var f = l.Split(new[] { '\t' });
-                    if (f.Length >= 5) d[f[0]] = new[] { f[1], f[2], f[3], f[4] };
+                    if (f.Length >= 5) d[f[0]] = new[] { f[1], f[2], f[3], f[4], f.Length >= 6 ? f[5] : "" };
+                    else continue;
+                    if (f.Length < 6) oldFormat = true;
                 }
                 lock (gate) { byHex = d; Count = d.Count; State = "ready"; Detail = ""; }
+                NeedsKinds = oldFormat;   // saved before 1.29: download again once to learn which aircraft are helicopters, gliders and balloons
                 Log.Write("FAA registry loaded: " + d.Count + " aircraft");
             }
             catch (Exception ex) { lock (gate) { State = "error"; Detail = ex.Message; } }
@@ -3082,9 +3081,21 @@ namespace DireWolfStudio
             return r;
         }
 
+        // FAA aircraft type (1 glider, 2 balloon, 3 blimp, 4/5 fixed wing, 6 rotorcraft, 7 weight-shift, 8 powered parachute, 9 gyroplane)
+        // and weight class (CLASS 1 up to 12,499 lb).
+        static string KindFromFaa(string type, string weight)
+        {
+            type = (type ?? "").Trim().ToUpperInvariant(); weight = (weight ?? "").Trim().ToUpperInvariant();
+            if (type == "6" || type == "9") return "heli";
+            if (type == "1") return "glider";
+            if (type == "2" || type == "3") return "balloon";
+            if (type == "7" || type == "8") return "small";
+            if (type == "4" || type == "5" || type == "H") return weight.EndsWith("1") || weight.EndsWith("4") ? "small" : weight.Length > 0 ? "large" : "";
+            return "";
+        }
         static void BuildTsv(string zipPath)
         {
-            var models = new Dictionary<string, string>();
+            var models = new Dictionary<string, string>(); var kinds = new Dictionary<string, string>();
             using (var z = System.IO.Compression.ZipFile.OpenRead(zipPath))
             {
                 var acft = z.Entries.FirstOrDefault(e => e.Name.Equals("ACFTREF.txt", StringComparison.OrdinalIgnoreCase));
@@ -3092,12 +3103,13 @@ namespace DireWolfStudio
                     using (var rd = new StreamReader(acft.Open(), Encoding.UTF8))
                     {
                         var head = Csv(rd.ReadLine().TrimStart('﻿'));
-                        int iCode = head.IndexOf("CODE"), iMfr = head.IndexOf("MFR"), iModel = head.IndexOf("MODEL");
+                        int iCode = head.IndexOf("CODE"), iMfr = head.IndexOf("MFR"), iModel = head.IndexOf("MODEL"), iTyp = head.IndexOf("TYPE-ACFT"), iWt = head.IndexOf("AC-WEIGHT");
                         string l;
                         while ((l = rd.ReadLine()) != null)
                         {
                             var f = Csv(l); if (f.Count <= Math.Max(iCode, Math.Max(iMfr, iModel)) || iCode < 0) continue;
                             models[f[iCode]] = (f[iMfr] + " " + f[iModel]).Trim();
+                            kinds[f[iCode]] = KindFromFaa(iTyp >= 0 && iTyp < f.Count ? f[iTyp] : "", iWt >= 0 && iWt < f.Count ? f[iWt] : "");
                         }
                     }
                 var master = z.Entries.FirstOrDefault(e => e.Name.Equals("MASTER.txt", StringComparison.OrdinalIgnoreCase));
@@ -3107,7 +3119,7 @@ namespace DireWolfStudio
                 using (var w = new StreamWriter(tmp, false, new UTF8Encoding(false)))
                 {
                     var head = Csv(rd.ReadLine().TrimStart('﻿'));
-                    int iN = head.IndexOf("N-NUMBER"), iName = head.IndexOf("NAME"), iMdl = head.IndexOf("MFR MDL CODE"), iHex = head.IndexOf("MODE S CODE HEX"), iType = head.IndexOf("TYPE REGISTRANT");
+                    int iN = head.IndexOf("N-NUMBER"), iName = head.IndexOf("NAME"), iMdl = head.IndexOf("MFR MDL CODE"), iHex = head.IndexOf("MODE S CODE HEX"), iType = head.IndexOf("TYPE REGISTRANT"), iAcft = head.IndexOf("TYPE AIRCRAFT");
                     if (iN < 0 || iName < 0 || iHex < 0) throw new Exception("MASTER.txt has unexpected columns");
                     string l;
                     while ((l = rd.ReadLine()) != null)
@@ -3116,7 +3128,8 @@ namespace DireWolfStudio
                         string hex = f[iHex].ToUpperInvariant(); if (hex.Length != 6) continue;
                         string mdl; models.TryGetValue(iMdl >= 0 ? f[iMdl] : "", out mdl);
                         w.Write(hex); w.Write('\t'); w.Write("N" + f[iN]); w.Write('\t'); w.Write(f[iName].Replace('\t', ' ')); w.Write('\t');
-                        w.Write((mdl ?? "").Replace('\t', ' ')); w.Write('\t'); w.Write(iType >= 0 ? f[iType] : ""); w.Write('\n');
+                        string kind; if (!kinds.TryGetValue(iMdl >= 0 ? f[iMdl] : "", out kind) || kind == "") kind = KindFromFaa(iAcft >= 0 && iAcft < f.Count ? f[iAcft] : "", "");
+                        w.Write((mdl ?? "").Replace('\t', ' ')); w.Write('\t'); w.Write(iType >= 0 ? f[iType] : ""); w.Write('\t'); w.Write(kind ?? ""); w.Write('\n');
                         count++;
                     }
                 }
@@ -3366,7 +3379,7 @@ namespace DireWolfStudio
                 {
                     if (double.IsNaN(s.Lat)) continue;
                     string n = s.Name.ToUpperInvariant().Trim(), role =
-                        System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}") ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : IsWsf(n, s.Type) ? "wsf" : "";
+                        System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}") ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : WsfMmsi.Contains(s.Mmsi) || IsWsf(n, s.Type) ? "wsf" : "";
                     r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = s.Name, N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.Seen).TotalSeconds,
                         Alt = int.MinValue, Spd = s.Sog < 0 ? -1 : (int)Math.Round(s.Sog), Trk = s.Cog < 0 ? -1 : (int)Math.Round(s.Cog), Ship = true, Sail = s.Type == 36 || s.Status == 8 });
                 }
@@ -3381,6 +3394,9 @@ namespace DireWolfStudio
             n = System.Text.RegularExpressions.Regex.Replace(n, @"^((WSF|M/?V)\b[ ./-]*)+", "").Trim();
             return Wsf.Contains(n) || (tagged && n.Length > 0);
         }
+        // The fleet by MMSI, from WSDOT's VesselWatch (December 2026): known from the first position, whatever the name says.
+        public static readonly HashSet<string> WsfMmsi = new HashSet<string> { "366709770", "366772750", "367649320", "366710820", "367480010", "368027230", "367608860",
+            "366772780", "366709780", "366772760", "366749710", "366772990", "367712660", "366772960", "366773070", "366773040", "367463060", "366772980", "366759130", "366773090", "367479990" };
         static readonly string[] Wsf = { "CATHLAMET", "CHELAN", "CHETZEMOKA", "CHIMACUM", "ISSAQUAH", "KALEETAN", "KENNEWICK", "KITSAP", "KITTITAS", "PUYALLUP", "SALISH", "SAMISH", "SEALTH", "SPOKANE", "SUQUAMISH", "TACOMA", "TILLIKUM", "TOKITAE", "WALLA WALLA", "WENATCHEE", "YAKIMA" };
 
         public static void Decode(string payload, int fill)
@@ -3774,6 +3790,7 @@ namespace DireWolfStudio
         public string Role = "", RoleCall; public bool RoleReg;
         public DateTime[] BandTime = new DateTime[2];   // [0] 1090 MHz, [1] 978 MHz UAT
         public string FieldSrc = ""; public DateTime FieldTime;
+        public string Cat = "";                         // ADS-B emitter category: A1 light ... A7 rotorcraft, B1 glider, B2 balloon...
         public string Squawk = "", Emerg = "";              // Mode A code, and the ADS-B emergency state (general, unlawful, nordo, lifeguard, minfuel, downed) // which source last set callsign/altitude/speed, so two sources don't fight
         public DateTime DirectTime;                     // last heard from the aircraft itself (not a TIS-B / ADS-R rebroadcast)
         public bool Rebroadcast;                        // only known from ground rebroadcasts
@@ -3955,6 +3972,8 @@ namespace DireWolfStudio
                     for (int i = 0; i < 8; i++) sb.Append(Chars[bitsOf(9 + i * 6, 14 + i * 6)]);
                     string call = sb.ToString().Replace("#", "").Trim();
                     if (call.Length > 0) { ac.Call = call; ac.Dirty = true; }
+                    int ca = bitsOf(6, 8);   // emitter category: type code 4 = set A, 3 = B, 2 = C
+                    if (ca > 0 && tc >= 2) { string cat = (tc == 4 ? "A" : tc == 3 ? "B" : "C") + ca; if (cat != ac.Cat) { ac.Cat = cat; ac.Dirty = true; } }
                 }
                 else if ((tc >= 9 && tc <= 18) || (tc >= 20 && tc <= 22))
                 {
@@ -4081,6 +4100,7 @@ namespace DireWolfStudio
                     if (jem == "none" || jem == "reserved") jem = "";
                     bool urgent = jsq == "7500" || jsq == "7600" || jsq == "7700" || !string.IsNullOrEmpty(jem);
                     if (urgent) { if (jsq.Length == 4 && jsq != a.Squawk) { a.Squawk = jsq; a.Dirty = true; } if (jem != null && jem != a.Emerg) { a.Emerg = jem; a.Dirty = true; } }
+                    object catv; if (d.TryGetValue("category", out catv) && catv != null) { var cat = catv.ToString().Trim().ToUpperInvariant(); if (System.Text.RegularExpressions.Regex.IsMatch(cat, @"^[A-D][1-7]$") && cat != a.Cat) { a.Cat = cat; a.Dirty = true; } }
                     // Callsign, altitude, speed and track come from one source at a time: keep the one already in use unless it has gone quiet.
                     if (a.FieldSrc != src && (now - a.FieldTime).TotalSeconds < 5) { PosOnly(a, d, num, now, seen, ref count); continue; }
                     a.FieldSrc = src; a.FieldTime = heardAt;
@@ -4273,7 +4293,24 @@ namespace DireWolfStudio
             }
         }
 
-        public class Snap { public string Hex, Call, N, Model, Role; public double Lat, Lon, Age; public int Alt, Spd, Trk; public bool Ship, Sail; }
+        // What kind of aircraft: heli, small, large, glider, balloon, or "" if unknown.
+        // Its own ADS-B category first, then the FAA registry, then the model name.
+        public static string KindOf(string cat, string[] reg, string call)
+        {
+            cat = cat ?? ""; string rk = reg != null && reg.Length > 4 ? reg[4] : "";
+            if (cat == "A7") return "heli";
+            if (cat == "B1") return "glider";
+            if (cat == "B2") return "balloon";
+            if (rk == "heli" || rk == "glider" || rk == "balloon") return rk;
+            if (cat == "A1" || cat == "B4" || cat == "B6") return "small";
+            if (cat.Length == 2 && cat[0] == 'A' && cat[1] >= '2' && cat[1] <= '6') return "large";
+            if (rk == "small" || rk == "large") return rk;
+            string m = reg != null ? (reg[2] ?? "").ToUpperInvariant() : "", c = (call ?? "").ToUpperInvariant();
+            if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^C6[05]\d\d$")) return "heli";   // Coast Guard MH-60 / MH-65
+            if (System.Text.RegularExpressions.Regex.IsMatch(m, @"HELI|ROBINSON|\bR[2-6][246]\b|EC1[2-4]|EC135|EC145|AS3[35]|AS-3[35]|BELL|\bS-?76|\bS-?70|AW1[0-9]|A109|A119|MD ?[59]00|MD369|BK ?117|\bH1[2-6]5|UH-?60|MH-?6|HH-?6|SCHWEIZER|ENSTROM")) return "heli";
+            return "";
+        }
+        public class Snap { public string Kind; public string Hex, Call, N, Model, Role; public double Lat, Lon, Age; public int Alt, Spd, Trk; public bool Ship, Sail; }
         public static List<Snap> All()
         {
             var r = new List<Snap>();
@@ -4282,7 +4319,7 @@ namespace DireWolfStudio
                 {
                     if (double.IsNaN(a.Lat)) continue;
                     var reg = a.Hex.Length == 6 ? AcRegistry.Find(a.Hex) : null;
-                    r.Add(new Snap { Hex = a.Hex, Call = a.Call, N = reg != null ? reg[0] : a.Hex.Length == 6 ? AcRegistry.NNumber(a.Hex) : null, Model = reg != null ? reg[2] : null, Role = a.Role,
+                    r.Add(new Snap { Kind = KindOf(a.Cat, reg, a.Call), Hex = a.Hex, Call = a.Call, N = reg != null ? reg[0] : a.Hex.Length == 6 ? AcRegistry.NNumber(a.Hex) : null, Model = reg != null ? reg[2] : null, Role = a.Role,
                         Lat = a.Lat, Lon = a.Lon, Age = (DateTime.UtcNow - a.PosTime).TotalSeconds, Alt = a.Alt, Spd = a.Speed, Trk = a.Track });
                 }
             return r;
@@ -4306,7 +4343,7 @@ namespace DireWolfStudio
                     list.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
                         { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role },
                         { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track },
-                        { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg } });
+                        { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg }, { "kind", KindOf(a.Cat, reg, a.Call) }, { "cat", a.Cat } });
                 }
             }
             if (list.Count > 0 || gone.Count > 0)
@@ -4326,7 +4363,7 @@ namespace DireWolfStudio
         {
             if (mode == "json") Json(File.ReadAllText(path), 1);
             else foreach (var l in File.ReadAllLines(path)) { if (mode == "raw") Raw(l); else Sbs(l); Thread.Sleep(5); }
-            lock (gate) return planes.Values.Select(a => new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt }, { "spd", a.Speed }, { "trk", a.Track }, { "sq", a.Squawk }, { "em", a.Emerg } }).ToList();
+            lock (gate) return planes.Values.Select(a => new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt }, { "spd", a.Speed }, { "trk", a.Track }, { "sq", a.Squawk }, { "em", a.Emerg }, { "cat", a.Cat }, { "kind", KindOf(a.Cat, a.Hex.Length == 6 ? AcRegistry.Find(a.Hex) : null, a.Call) } }).ToList();
         }
     }
 

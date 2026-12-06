@@ -544,3 +544,20 @@ What's new in 1.28.0
 - Washington State Ferries that broadcast their name with "WSF" in front
   (for example "WSF KALEETAN") are now recognized: green and white on the
   map, and included in automatic ferry sending.
+
+What's new in 1.29.0
+--------------------
+- Washington State Ferries are recognized by MMSI (the whole fleet, from
+  WSDOT's VesselWatch), so they're green and white from their first
+  position, whatever name they broadcast. Name matching stays as a backup.
+- Aircraft are shown as what they are: helicopter (with a turning rotor),
+  small airplane, airplane, glider or balloon. Studio uses the aircraft's
+  own ADS-B category first, then the FAA registry, then the model name.
+  The aircraft window shows the type.
+- Aircraft sent to APRS use the matching symbol: helicopter, small
+  aircraft, large aircraft, glider or balloon.
+- The FAA registry now keeps each aircraft's type. A registry saved by an
+  earlier version is downloaded again once to get it.
+- Tip: SBS (port 30003) doesn't carry the aircraft category. If your
+  receiver publishes aircraft.json for 1090 MHz too (dump1090-fa:
+  http://<pi>/skyaware/data/aircraft.json), use that as a source to get it.
