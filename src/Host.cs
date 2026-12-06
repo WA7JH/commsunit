@@ -3365,12 +3365,21 @@ namespace DireWolfStudio
                 foreach (var s in ships.Values)
                 {
                     if (double.IsNaN(s.Lat)) continue;
-                    string n = s.Name.ToUpperInvariant().Replace("M/V ", "").Replace("MV ", ""), role =
-                        System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}") ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : s.Type >= 60 && s.Type < 70 && Wsf.Contains(n) ? "wsf" : "";
+                    string n = s.Name.ToUpperInvariant().Trim(), role =
+                        System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}") ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : IsWsf(n, s.Type) ? "wsf" : "";
                     r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = s.Name, N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.Seen).TotalSeconds,
                         Alt = int.MinValue, Spd = s.Sog < 0 ? -1 : (int)Math.Round(s.Sog), Trk = s.Cog < 0 ? -1 : (int)Math.Round(s.Cog), Ship = true, Sail = s.Type == 36 || s.Status == 8 });
                 }
             return r;
+        }
+        // A Washington State Ferry: "WSF KALEETAN", "M/V KALEETAN" or just "KALEETAN" (passenger type, or type not known yet).
+        public static bool IsWsf(string name, int type)
+        {
+            if (type > 0 && (type < 60 || type >= 70)) return false;
+            string n = System.Text.RegularExpressions.Regex.Replace((name ?? "").ToUpperInvariant().Trim(), @"\s+", " ");
+            bool tagged = System.Text.RegularExpressions.Regex.IsMatch(n, @"^WSF\b");
+            n = System.Text.RegularExpressions.Regex.Replace(n, @"^((WSF|M/?V)\b[ ./-]*)+", "").Trim();
+            return Wsf.Contains(n) || (tagged && n.Length > 0);
         }
         static readonly string[] Wsf = { "CATHLAMET", "CHELAN", "CHETZEMOKA", "CHIMACUM", "ISSAQUAH", "KALEETAN", "KENNEWICK", "KITSAP", "KITTITAS", "PUYALLUP", "SALISH", "SAMISH", "SEALTH", "SPOKANE", "SUQUAMISH", "TACOMA", "TILLIKUM", "TOKITAE", "WALLA WALLA", "WENATCHEE", "YAKIMA" };
 

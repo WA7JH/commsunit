@@ -541,3 +541,6 @@ What's new in 1.28.0
 - The "All lights (Light List)" map layer is gone. Studio still downloads
   the Coast Guard Light List and uses it to give AIS buoys their published
   flash patterns.
+- Washington State Ferries that broadcast their name with "WSF" in front
+  (for example "WSF KALEETAN") are now recognized: green and white on the
+  map, and included in automatic ferry sending.

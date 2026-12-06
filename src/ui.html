@@ -4581,7 +4581,13 @@ function shipTypeName(e){
   if (t>=40&&t<50) return 'High speed craft'; if (t===50) return 'Pilot'; if (t===51) return 'Search and rescue'; if (t===52) return 'Tug'; if (t===53) return 'Port tender'; if (t===54) return 'Anti-pollution'; if (t===55) return 'Law enforcement'; if (t===58) return 'Medical transport';
   if (t>=60&&t<70) return 'Passenger'; if (t>=70&&t<80) return 'Cargo'; if (t>=80&&t<90) return 'Tanker'; if (t>=20&&t<30) return 'Wing in ground'; return 'Other';
 }
-function isWsf(e){ const n = (e.name||'').toUpperCase().replace(/^M\/?V\s+/,''); return WSF.includes(n) && (e.type==null || e.type<0 || (e.type>=60 && e.type<70)); }
+// "WSF KALEETAN", "M/V KALEETAN" or just "KALEETAN" (passenger type, or type not known yet).
+function isWsf(e){
+  if (e.type!=null && e.type>0 && (e.type<60 || e.type>=70)) return false;
+  let n = (e.name||'').toUpperCase().trim().replace(/\s+/g,' '); const tagged = /^WSF\b/.test(n);
+  n = n.replace(/^((WSF|M\/?V)\b[ .\/-]*)+/,'').trim();
+  return WSF.includes(n) || (tagged && n.length > 0);
+}
 function shipColor(e){
   const t = e.type, n = (e.name||'').toUpperCase(), dark = '#10161B';
   if (/^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
