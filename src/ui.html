@@ -348,6 +348,13 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 #mapBox.dark{background:#1a1f24}
 .mapview{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:10px}
 .mapview input[type=range]{width:110px;vertical-align:middle}
+.mapctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:10px}
+.mapsec-aprs #mapAddObj{margin-left:auto}
+.mapctl .mapsec{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;gap:8px 14px;align-content:flex-start}
+.mapsec h4{flex:0 0 100%;margin:0;font:600 12.5px/1.2 var(--body);color:var(--muted)}
+.mapsec-aprs{grid-column:1/-1}
+.mapsec-btns{display:flex;gap:6px;flex-wrap:wrap}
+.mapsec select.sm{width:auto;padding:4px 28px 4px 8px;font-size:13px;height:auto}
 .ackey{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink2);padding:8px 0 2px}
 .ackey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 @keyframes ac-law{0%,100%{fill:#E5484D}50%{fill:#3B82F6}}
@@ -377,7 +384,7 @@ body.mapOnly #mapPop,body.mapOnly #objPanel{display:none}
 @keyframes sh-sar{0%,100%{fill:#F97316}50%{fill:#FFFFFF}}
 .acico.sar path{animation:sh-sar 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){.acico.sar path{animation:none}}
-section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .mapview,section[data-page="map"].ctlhidden #mapNote{display:none}
+section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .mapview,section[data-page="map"].ctlhidden #mapNote{display:none}
 .mapctl-btn{background:var(--raised);color:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:5px 10px;font:600 12.5px var(--display);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 #mapBox{--pp-bg:#FFFFFF;--pp-ink:#18222A;--pp-mute:#6A7780;--pp-line:#E5EAED;--pp-btn:#F0F3F5;--pp-btnh:#E2E8EC;--pp-acc:#0B6E99}
 #mapBox.dark{--pp-bg:#1C252C;--pp-ink:#E6EDF1;--pp-mute:#93A2AC;--pp-line:#2C3840;--pp-btn:#27323A;--pp-btnh:#323F48;--pp-acc:#62C6D3}
@@ -641,47 +648,53 @@ section[data-page="map"].ctlhidden .mapbar,section[data-page="map"].ctlhidden .m
 
 <!-- ======================================================= MAP -->
 <section data-page="map" data-title="Map" data-sub="Stations and objects with a position, and your own">
-  <div class="row mapbar" style="margin-bottom:10px">
-    <button class="btn sm" id="mapFit">Show all</button>
-    <label class="small muted" for="mapSrc">Show</label>
-    <select id="mapSrc" class="sm"><option value="rf">Heard on the radio</option><option value="is">From APRS-IS (internet)</option><option value="both">Both</option></select>
-    <select id="mapIsKm" class="sm" aria-label="APRS-IS area" title="How far around your station to show APRS-IS traffic"></select>
-    <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
-    <label class="check small"><input type="checkbox" id="mapFollow" checked> Zoom to new stations</label>
-    <label class="check small" title="Aircraft from your ADS-B receiver or SDR. Set it up on the Configuration page."><input type="checkbox" id="mapAc"> Aircraft</label>
-    <label class="check small" title="Ships from AIS. Set it up on the Configuration page."><input type="checkbox" id="mapShips"> Ships</label>
-    <button class="btn sm primary" id="mapAddObj" style="margin-left:auto">Add object</button>
-  </div>
-  <div class="mapview small mapwx">
-    <label class="check small" title="NWS weather radar (US), updating every 5 minutes"><input type="checkbox" id="mapWx"> Weather radar</label>
-    <label class="small">Radar <input type="range" id="mapWxOp" min="20" max="100" step="5" value="70" aria-label="Radar strength"></label>
-    <button class="btn sm" id="mapWxPlay" aria-pressed="false" title="Loop the last 50 minutes">▶ Play</button>
-    <span class="small muted" id="mapWxTime"></span>
-    <label class="check small" title="National Weather Service warnings, outlined on the map"><input type="checkbox" id="mapWxWarn"> Warnings</label>
-    <label class="check small" title="Temperature and wind next to APRS weather stations"><input type="checkbox" id="mapWxLab"> Weather labels</label>
-    <button class="btn sm wxalert" id="mapWxAlert" style="display:none"></button>
-    <label class="check small" title="Buoys, beacons and lights sent by AIS"><input type="checkbox" id="mapAton" checked> Buoys and lights</label>
-    <label class="check small" title="Lights flash their published pattern"><input type="checkbox" id="mapAtonFlash" checked> Light flashing</label>
-    <label class="small" title="How bright and large the buoy and light glows are">Light brightness <input type="range" id="mapLightBr" min="15" max="100" step="5" value="70" aria-label="Light brightness"></label>
-    <label class="check small" title="Every lighted aid in the Coast Guard Light List, including ones that don't send AIS (zoom in to see them)"><input type="checkbox" id="mapLL"> All lights (Light List)</label>
-    <span class="small muted" id="mapLLNote"></span>
-  </div>
-  <div class="mapview small">
-    <label class="check small"><input type="checkbox" id="mapNames" checked> Names</label>
-    <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
-    <label class="check small"><input type="checkbox" id="mapDark"> Dark map</label>
-    <label class="check small" title="Flashing wingtip strobes and red anti-collision beacon on aircraft"><input type="checkbox" id="mapLights" checked> Aircraft lights</label>
-    <label class="check small" title="Aircraft: steady red and green wingtip lights. Ships: running lights under way, anchor lights when stopped"><input type="checkbox" id="mapNavLights"> Navigation lights</label>
-    <label class="small">Size <input type="range" id="mapSize" min="14" max="48" step="1" value="24" aria-label="Symbol size"></label>
-    <label class="check small" title="Combine crowded stations and objects into numbered groups when zoomed out"><input type="checkbox" id="mapCluster" checked> Group crowded symbols</label>
-    <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
-    <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
-    <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>
-    <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
-    <span style="margin-left:auto"></span>
-    <button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button>
-    <button class="btn sm" id="mapFull" title="Fill the screen with the map. Press Esc to exit.">Full screen</button>
-    <button class="btn sm ghost" id="mapHideCtl" title="Hide these controls to make room for the map">Hide controls</button>
+  <div class="mapctl">
+    <div class="mapview mapsec mapsec-aprs small" role="group" aria-labelledby="msAprs">
+      <h4 id="msAprs">APRS</h4>
+      <label class="small muted" for="mapSrc">Show</label>
+      <select id="mapSrc" class="sm"><option value="rf">Heard on the radio</option><option value="is">From APRS-IS (internet)</option><option value="both">Both</option></select>
+      <select id="mapIsKm" class="sm" aria-label="APRS-IS area" title="How far around your station to show APRS-IS traffic"></select>
+      <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
+      <button class="btn sm" id="mapFit">Show all</button>
+      <label class="check small"><input type="checkbox" id="mapFollow" checked> Zoom to new stations</label>
+      <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
+      <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
+      <label class="check small" title="Combine crowded stations and objects into numbered groups when zoomed out"><input type="checkbox" id="mapCluster" checked> Group crowded symbols</label>
+      <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
+      <button class="btn sm primary" id="mapAddObj">Add object</button>
+    </div>
+    <div class="mapview mapsec small" role="group" aria-labelledby="msAir">
+      <h4 id="msAir">Aircraft</h4>
+      <label class="check small" title="Aircraft from your ADS-B receiver or SDR. Set it up on the Configuration page."><input type="checkbox" id="mapAc"> Aircraft</label>
+      <label class="check small" title="Flashing wingtip strobes and red anti-collision beacon on aircraft"><input type="checkbox" id="mapLights" checked> Aircraft lights</label>
+    </div>
+    <div class="mapview mapsec small" role="group" aria-labelledby="msSea">
+      <h4 id="msSea">Marine</h4>
+      <label class="check small" title="Ships from AIS. Set it up on the Configuration page."><input type="checkbox" id="mapShips"> Ships</label>
+      <label class="check small" title="Aircraft: steady red and green wingtip lights. Ships: running lights under way, anchor lights when stopped"><input type="checkbox" id="mapNavLights"> Navigation lights</label>
+      <label class="check small" title="Buoys, beacons and lights sent by AIS"><input type="checkbox" id="mapAton" checked> Buoys and lights</label>
+      <label class="check small" title="Lights flash their published pattern"><input type="checkbox" id="mapAtonFlash" checked> Light flashing</label>
+      <label class="small" title="How bright and large the buoy and light glows are">Light brightness <input type="range" id="mapLightBr" min="15" max="100" step="5" value="70" aria-label="Light brightness"></label>
+    </div>
+    <div class="mapview mapsec mapwx small" role="group" aria-labelledby="msWx">
+      <h4 id="msWx">Weather</h4>
+      <label class="check small" title="NWS weather radar (US), updating every 5 minutes"><input type="checkbox" id="mapWx"> Weather radar</label>
+      <label class="small">Radar <input type="range" id="mapWxOp" min="20" max="100" step="5" value="70" aria-label="Radar strength"></label>
+      <button class="btn sm" id="mapWxPlay" aria-pressed="false" title="Loop the last 50 minutes">▶ Play</button>
+      <span class="small muted" id="mapWxTime"></span>
+      <label class="check small" title="National Weather Service warnings, outlined on the map"><input type="checkbox" id="mapWxWarn"> Warnings</label>
+      <label class="check small" title="Temperature and wind next to APRS weather stations"><input type="checkbox" id="mapWxLab"> Weather labels</label>
+      <button class="btn sm wxalert" id="mapWxAlert" style="display:none"></button>
+    </div>
+    <div class="mapview mapsec small" role="group" aria-labelledby="msMap">
+      <h4 id="msMap">Map</h4>
+      <label class="check small"><input type="checkbox" id="mapNames" checked> Names</label>
+      <label class="small">Size <input type="range" id="mapSize" min="14" max="48" step="1" value="24" aria-label="Symbol size"></label>
+      <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
+      <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>
+      <label class="check small"><input type="checkbox" id="mapDark"> Dark map</label>
+      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapFull" title="Fill the screen with the map. Press Esc to exit.">Full screen</button> <button class="btn sm ghost" id="mapHideCtl" title="Hide these controls to make room for the map">Hide controls</button></span>
+    </div>
   </div>
   <div class="row small" id="mapFocusBar" style="display:none;margin-bottom:8px;gap:12px">
     <span>Showing only <b id="mapFocusName"></b></span>
@@ -1475,7 +1488,6 @@ function connectEvents(){
     if (ev.type === 'adsbFeeds'){ if (ADSB.cfg) ADSB.cfg.feeds = ev.feeds; ADSB.feedStatus(ev.feeds); return; }
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
     if (ev.type === 'aton'){ ATON.onEvent(ev); return; }
-    if (ev.type === 'lightList'){ ATON.loadLL(); return; }
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
     if (ev.type === 'sdrChanged'){ SDRUI.load(); return; }
     if (ev.type === 'adsbStatus'){ ADSB.status(ev); return; }
@@ -3763,7 +3775,9 @@ function atonSvg(st, z, virt){
 // One clock drives every visible light (about 10 times a second), so hundreds of lights cost very little.
 const LAMPS = {
   list:new Map(), timer:null, reduced:window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches,
-  add(el, ch, id){ if (!el || !ch) return; let h = 0; for (const c of String(id)) h = (h*31 + c.charCodeAt(0)) | 0; this.list.set(el, {ch, off:Math.abs(h) % ch.period}); this.start(); },
+  // Each light gets its own random place in its cycle (real buoys aren't synchronized), picked once and kept.
+  phase:new Map(),
+  add(el, ch, id){ if (!el || !ch) return; let f = this.phase.get(id); if (f == null) { f = Math.random(); this.phase.set(id, f); } this.list.set(el, {ch, off:Math.floor(f * ch.period)}); this.start(); },
   start(){ if (!this.timer) this.timer = setInterval(() => this.tick(), 100); },
   tick(){
     const flash = $('#mapAtonFlash') && $('#mapAtonFlash').checked, now = Date.now();
@@ -3805,27 +3819,6 @@ const ATON = {
       + row('Distance', dist) + row('MMSI', esc(e.mmsi));
     const badge = e.off ? ['Off position', 'emg'] : e.virt ? ['Virtual', 'hl'] : null;
     return card(atonSvg(st, 26, e.virt), esc(e.label), 'Aid to navigation (AIS)', badge, rows, 'Updated '+fmtTime(e.last), common);
-  },
-  // Every lighted aid in the Light List in view (zoomed in to 10 or closer), for lights that don't send AIS.
-  layer:null, llAt:0,
-  async loadLL(){
-    if (!MAP.map) return;
-    if (!$('#mapLL').checked || MAP.map.getZoom() < 10) { if (this.layer) { MAP.map.removeLayer(this.layer); this.layer = null; } $('#mapLLNote').textContent = $('#mapLL').checked && MAP.map.getZoom() < 10 ? 'Zoom in to see Light List lights' : ''; return; }
-    const b = MAP.map.getBounds().pad(0.2);
-    let r; try { r = await api(`/api/lights?s=${b.getSouth().toFixed(4)}&w=${b.getWest().toFixed(4)}&n=${b.getNorth().toFixed(4)}&e=${b.getEast().toFixed(4)}`); } catch(e){ return; }
-    if (this.layer) MAP.map.removeLayer(this.layer);
-    this.layer = L.layerGroup().addTo(MAP.map);
-    const ais = new Set(Object.values(MAP.ents).filter(e => e.aton && e.ll).map(e => e.ll.llnr));
-    const z = Math.max(12, Math.round(MAP.sz() * 0.7));
-    (r.aids||[]).filter(a => !ais.has(a.llnr)).forEach(a => {
-      const st = llStyle(a), ch = lightChar(a.char);
-      const html = atonSvg(st, z, false) + (ch ? `<span class="lamp" style="width:${Math.max(4, Math.round(z/4))}px;height:${Math.max(4, Math.round(z/4))}px;top:${Math.round(z*0.08)}px"></span>` : '');
-      const m = L.marker([a.lat, a.lon], {icon:L.divIcon({className:'aprs aton ll', html, iconSize:[z,z], iconAnchor:[z/2,z/2]}), keyboard:false, title:a.name}).addTo(this.layer);
-      m.bindPopup(() => `<div class="pp"><div class="pp-h"><div><div class="pp-t">${esc(a.name)}</div><div class="pp-s">Coast Guard Light List ${esc(a.llnr)}</div></div></div><dl class="pp-g">${a.char ? `<dt>Light</dt><dd>${esc(lightText(a.char))} <span class="pp-u">${esc(a.char)}</span></dd>` : ''}${a.range ? `<dt>Range</dt><dd>${a.range} nm</dd>` : ''}${a.height ? `<dt>Height</dt><dd>${a.height} ft</dd>` : ''}${a.struct ? `<dt>Structure</dt><dd>${esc(a.struct)}</dd>` : ''}</dl><div class="pp-m">Doesn't send AIS · Light List data from the U.S. Coast Guard</div></div>`, {maxWidth:340});
-      m.on('add', () => { const el = m.getElement(); if (el && ch) LAMPS.add(el.querySelector('.lamp'), ch, 'll'+a.llnr); });
-      const el = m.getElement(); if (el && ch) LAMPS.add(el.querySelector('.lamp'), ch, 'll'+a.llnr);
-    });
-    $('#mapLLNote').textContent = r.state === 'downloading' ? 'Downloading the Light List…' : !(r.aids||[]).length && r.state !== 'ready' ? 'Light List not downloaded yet' : '';
   }
 };
 
@@ -3876,7 +3869,7 @@ const MAP = {
       this.makeCluster();
       const tiles = L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
       this.base = tiles; tiles.setOpacity((+$('#mapFade').value||100)/100);
-      this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); ATON.loadLL(); }, 800); });
+      this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); }, 800); });
       setTimeout(() => WX.apply(), 0);
       let errs = 0; tiles.on('tileerror', () => { if (++errs === 3) this.note('Map tiles aren\'t loading. Check the internet connection. Stations still plot on a blank map.'); });
       this.map.on('click', e => { if (this.placing) { this.placing = false; $('#mapBox').classList.remove('placing'); this.note(''); OBJ.open(null, e.latlng.lat, e.latlng.lng); } });
@@ -4111,7 +4104,7 @@ $('#mapAddObj').onclick = () => {
   $('#mapBox').classList.toggle('placing', MAP.placing);
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
-function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, ll:$('#mapLL').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
+function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -4132,7 +4125,7 @@ function loadMapPrefs(){
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
   if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me;
   if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
-  if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.ll != null) $('#mapLL').checked = !!p.ll; if (p.lbr != null) $('#mapLightBr').value = p.lbr;
+  if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.lbr != null) $('#mapLightBr').value = p.lbr;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
   if (p.navlights != null) $('#mapNavLights').checked = !!p.navlights;
   if (p.size) $('#mapSize').value = p.size;
@@ -4302,7 +4295,6 @@ $('#mapWxPlay').onclick = () => WX.play();
 $('#mapAton').addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); });
 $('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
 $('#mapLightBr').addEventListener('input', () => { saveMapPrefs(); LAMPS.tick(); });
-$('#mapLL').addEventListener('change', () => { saveMapPrefs(); ATON.loadLL(); });
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };
 $('#mapFull').onclick = () => {
   const sec = $('section[data-page="map"]');

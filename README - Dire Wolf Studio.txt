@@ -510,9 +510,7 @@ BUOYS AND LIGHTS
 - Light List: the Studio downloads the district around your station
   (District 13 for Washington and Oregon) and refreshes it weekly when
   online; it's saved for offline use. Its status is on the Internet page.
-- Map switches: Buoys and lights, Light flashing (off = steady glow), and
-  All lights (Light List): every lighted aid in view, including the many
-  that don't send AIS (zoom in to 10 or closer).
+- Map switches: Buoys and lights, and Light flashing (off = steady glow).
 - Not for navigation. Always use official charts and the Light List.
 
 What's new in 1.27.0
@@ -533,3 +531,13 @@ What's new in 1.27.0
   window says "Also on APRS as ... from ...". If your own track drops, the
   APRS object comes back.
 - Map: Light brightness slider for buoy and light glows.
+
+What's new in 1.28.0
+--------------------
+- The Map page controls are in sections: APRS, Aircraft, Marine, Weather and
+  Map (names, size, zoom scaling, background, dark map, pop out, full screen).
+- Buoys and lights flash out of step with each other, like the real ones.
+  Each keeps its published pattern, color and timing.
+- The "All lights (Light List)" map layer is gone. Studio still downloads
+  the Coast Guard Light List and uses it to give AIS buoys their published
+  flash patterns.
