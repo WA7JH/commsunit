@@ -586,3 +586,8 @@ What's new in 1.31.0
   as you turn it on. Tracked stations are remembered after a restart.
 - The station you Follow still shows its track, in yellow.
 - Clear all tracks (APRS section of the map controls) turns them all off.
+- Removed objects disappear from your own map: when Studio stops sending an
+  object (an aircraft or ship that went out of range, or one you deleted),
+  it now removes it from its own map as soon as the kill goes out. A
+  removed object received from another station is hidden too, and comes
+  back if that station reports it again.

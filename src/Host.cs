@@ -2401,6 +2401,8 @@ namespace DireWolfStudio
                 foreach (var e in due)
                 {
                     bool ok = ObjectBeacons.SendKill(e);
+                    // Our own map doesn't hear our own transmissions: tell it the object is gone.
+                    if (ok) Events.Publish(new Dictionary<string, object> { { "type", "objKill" }, { "name", S(e, "name") }, { "ts", Jobs.Now() } });
                     lock (gate)
                     {
                         var l = Load();
