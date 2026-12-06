@@ -358,7 +358,7 @@ COAST GUARD AND HIGHLIGHT
   white, and Coast Guard ships now use the same orange and white. Other law
   enforcement vessels stay red and blue.
 - Highlight: the Highlight button in an aircraft's window (or "highlight" in
-  Your own tags) makes it flash yellow while keeping its normal colour.
+  Your own tags) makes it flash yellow while keeping its normal color.
 - New tags for Your own tags: cg (Coast Guard) and highlight.
 
 EMERGENCY SQUAWKS

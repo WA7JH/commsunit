@@ -3759,7 +3759,7 @@ function lightParse(s){
   const cols = (rest.replace(/\([^)]*\)/g,' ').replace(/\+\s*(LFl|Fl)\b/ig,' ').match(/\b(W|R|G|Y|Bu)\b/g) || []).map(c => c === 'Bu' ? 'Bu' : c.toUpperCase());
   return {alt:!!k[1] || /^Al$/i.test(k[2]), kind:k[2].toUpperCase(), grp, plus, per:per ? +per*1000 : 0, cols:cols.length ? cols : ['W']};
 }
-// -> {seq:[[ms, colour|null], ...], period}
+// -> {seq:[[ms, color|null], ...], period}
 function lightChar(str){
   const p = lightParse(str); if (!p) return null;
   const seq = []; let ci = 0;
@@ -4479,7 +4479,7 @@ function acEmerg(e){
 }
 function acColor(e){
   if (acEmerg(e)) return {role:'emg', fill:'#FF2D2D', stroke:'#FFFFFF'};
-  if (e.role === 'hl') return Object.assign(acColor(Object.assign({}, e, {role:''})), {role:'hl'});   // highlight keeps its normal colour, rings go yellow
+  if (e.role === 'hl') return Object.assign(acColor(Object.assign({}, e, {role:''})), {role:'hl'});   // highlight keeps its normal color, rings go yellow
   if (e.role === 'cg') return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
   if (e.role === 'law' || e.role === 'fire' || e.role === 'med') return {role:e.role, fill:ROLECOL[e.role], stroke:'#10161B'};
   if (e.role === 'mil') return {role:'', fill:'#8A9399', stroke:'#10161B'};

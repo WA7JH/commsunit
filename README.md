@@ -11,7 +11,7 @@ Dire Wolf Studio runs Dire Wolf for you and adds a full station console around i
 - **Objects:** create and beacon your own APRS objects over RF, APRS-IS or both.
 - **Messaging:** APRS messages with acknowledgements over RF or APRS-IS.
 - **APRS-IS:** receive by radius, cached between sessions, and verified transmit with your passcode.
-- **Aircraft (ADS-B):** from a local feeder (SBS 30003 or raw 30002) or a USB SDR, with airline colours, FAA registry lookup and law/fire/medical/military highlighting.
+- **Aircraft (ADS-B):** from a local feeder (SBS 30003 or raw 30002) or a USB SDR, with airline colors, FAA registry lookup and law/fire/medical/military highlighting.
 - **Ships (AIS):** from AIS-catcher or any NMEA feed, or a USB SDR.
 
 ## Download
