@@ -455,6 +455,41 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .objrow:first-child{border-top:0}
 .objrow .nm{font-weight:600;min-width:90px}
 .objrow .meta{flex:1;color:var(--ink2);font-size:13px}
+/* Weather color key */
+.wxkey{background:rgba(20,28,34,.88);color:#E8EEF2;border-radius:8px;padding:8px 10px;font:12px/1.35 var(--body);box-shadow:0 2px 10px rgba(0,0,0,.35);width:290px}
+.wxkey h5{margin:0 0 5px;font:600 12px/1.2 var(--body)}
+.wxkey .bar{display:flex;height:10px;border-radius:3px;overflow:hidden}
+.wxkey .bar span{flex:1}
+.wxkey .ticks,.wxkey .words{display:grid;grid-template-columns:repeat(14,1fr);margin-top:2px}
+.wxkey .ticks{font-size:10.5px;color:#A9B6BF}
+.wxkey .ticks span,.wxkey .words span{grid-column:span 3;border-left:1px solid rgba(255,255,255,.35);padding-left:3px;white-space:nowrap}
+.wxkey .ticks span:last-child,.wxkey .words span:last-child{grid-column:span 2}
+.wxkey .words{font-size:11px;margin-top:0}
+.wxkey .words span{border-left-color:transparent}
+.wxkey .wl{display:flex;align-items:center;gap:7px;margin-top:3px}
+.wxkey .wl i{width:16px;height:0;border-top:3px solid;flex:none}
+.wxkey .wl i.dash{border-top-style:dashed}
+.wxkey .wsep{margin-top:8px}
+section[data-page="map"].ctlhidden .wxkey{display:none}
+/* Movable list window on the map */
+.maplist{position:absolute;z-index:800;top:12px;right:12px;width:280px;height:420px;min-width:220px;min-height:160px;max-width:90%;max-height:calc(100% - 24px);
+  display:flex;flex-direction:column;background:var(--panel,#1E2930);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.4);resize:both;overflow:hidden;font-size:13px}
+.maplist[hidden]{display:none}
+.maplist .mlh{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;cursor:move;user-select:none;border-bottom:1px solid var(--line);touch-action:none}
+.maplist .mlh b{flex:1;font-weight:600}
+.maplist .mlh button{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
+.maplist .mlh button:hover,.maplist .mlh button:focus-visible{color:var(--ink);background:var(--well)}
+.maplist .mlq{margin:8px;padding:6px 9px;border-radius:7px;border:1px solid var(--line);background:var(--well);color:var(--ink);font:inherit}
+.maplist .mlb{flex:1;overflow:auto;padding:0 4px 8px}
+.maplist details{margin:2px 0}
+.maplist summary{cursor:pointer;padding:5px 8px;font-weight:600;color:var(--muted);border-radius:6px;list-style-position:inside}
+.maplist summary:hover{background:var(--well)}
+.maplist summary .n{font-weight:400;margin-left:4px}
+.maplist .mlr{display:flex;width:100%;align-items:baseline;gap:8px;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:4px 8px 4px 22px;border-radius:6px;cursor:pointer}
+.maplist .mlr:hover,.maplist .mlr:focus-visible{background:var(--well)}
+.maplist .mlr .c{font-family:var(--mono);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.maplist .mlr .m{color:var(--muted);font-size:12px;white-space:nowrap}
+.maplist .mle{padding:3px 8px 6px 22px;color:var(--muted);font-size:12px}
 #mapBox{height:calc(100vh - 210px);min-height:420px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--well)}
 .leaflet-container{font:13px var(--body)}
 .leaflet-tooltip.mapLbl{background:rgba(27,38,46,.88);color:#E4ECF0;border:0;box-shadow:none;font:600 11.5px var(--display);padding:1px 6px}
@@ -696,7 +731,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
       <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
       <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>
       <label class="check small"><input type="checkbox" id="mapDark"> Dark map</label>
-      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapFull" title="Fill the screen with the map. Press Esc to exit.">Full screen</button> <button class="btn sm ghost" id="mapHideCtl" title="Hide these controls to make room for the map">Hide controls</button></span>
+      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapFull" title="Fill the screen with the map. Press Esc to exit.">Full screen</button> <button class="btn sm" id="mapListBtn" aria-pressed="false" title="Show or hide the list of stations, aircraft and ships on the map">List</button> <button class="btn sm ghost" id="mapHideCtl" title="Hide these controls to make room for the map">Hide controls</button></span>
     </div>
   </div>
   <div class="row small" id="mapFocusBar" style="display:none;margin-bottom:8px;gap:12px">
@@ -3507,7 +3542,7 @@ const WX = {
       clearInterval(this.timer); this.timer = setInterval(() => this.refresh(), 60e3);
     } else { this.stop(); if (this.live) { MAP.map.removeLayer(this.live); this.live = null; } clearInterval(this.timer); this.timer = null; $('#mapWxTime').textContent = ''; }
     $('#mapWxPlay').disabled = !this.on(); $('#mapWxOp').disabled = !this.on();
-    this.alerts();
+    this.alerts(); WXKEY.update();
   },
   // Every minute: a new 5-minute stamp means fresh tiles.
   refresh(){
@@ -3556,7 +3591,7 @@ const WX = {
       : /Wind|Gale|Storm Warning|Hurricane|Tropical/i.test(ev) ? '#B45309' : /Fire|Red Flag/i.test(ev) ? '#DC2626' : /Special Marine|Marine/i.test(ev) ? '#0EA5E9' : /Heat/i.test(ev) ? '#DB2777' : '#CA8A04'; },
   async alerts(){
     if (!MAP.map) return;
-    if (!$('#mapWxWarn').checked) { if (this.alertsLayer) { MAP.map.removeLayer(this.alertsLayer); this.alertsLayer = null; } this.atStation = []; this.badge(); return; }
+    if (!$('#mapWxWarn').checked) { if (this.alertsLayer) { MAP.map.removeLayer(this.alertsLayer); this.alertsLayer = null; } this.atStation = []; this.badge(); WXKEY.update(); return; }
     this.alertsAt = Date.now();
     const b = MAP.map.getBounds(), q = `s=${b.getSouth().toFixed(3)}&w=${b.getWest().toFixed(3)}&n=${b.getNorth().toFixed(3)}&e=${b.getEast().toFixed(3)}` + (MY.lat!=null ? `&lat=${MY.lat.toFixed(3)}&lon=${MY.lon.toFixed(3)}` : '');
     let r; try { r = await api('/api/wx/alerts?'+q); } catch(e){ return; }
@@ -3567,7 +3602,7 @@ const WX = {
       style:f => ({color:this.color(f.properties.event), weight:2, opacity:.95, fillOpacity:.12, dashArray:/Watch/i.test(f.properties.event) ? '6 4' : null}),
       onEachFeature:(f, l) => l.bindPopup(pop(f.properties), {maxWidth:360})
     }).addTo(MAP.map);
-    this.atStation = r.atStation || []; this.badge(pop);
+    this.atStation = r.atStation || []; this.badge(pop); WXKEY.update();
   },
   badge(pop){
     const n = this.atStation.length, el = $('#mapWxAlert');
@@ -3825,6 +3860,116 @@ const ATON = {
   }
 };
 
+/* ================================================ WEATHER COLOR KEY */
+// Radar reflectivity colors (NWS scale, as on the radar tiles) and the outline colors of the warnings in view.
+const WXKEY = {
+  ctl:null,
+  bands:[['#04E9E7',5],['#019FF4',10],['#0300F4',15],['#02FD02',20],['#01C501',25],['#008E00',30],['#FDF802',35],['#E5BC00',40],['#FD9500',45],['#FD0000',50],['#D40000',55],['#BC0000',60],['#F800FD',65],['#9854C6',70]],
+  update(){
+    if (!MAP.map) return;
+    const radar = WX.on(), warns = [];
+    if ($('#mapWxWarn').checked && WX.alertsLayer) {
+      const seen = new Map(); WX.alertsLayer.eachLayer(l => { const ev = l.feature && l.feature.properties.event; if (ev && !seen.has(ev)) seen.set(ev, WX.color(ev)); });
+      [...seen].sort((a, b) => a[0].localeCompare(b[0])).forEach(x => warns.push(x));
+    }
+    if (!radar && !warns.length) { if (this.ctl) { this.ctl.remove(); this.ctl = null; } return; }
+    if (!this.ctl) {
+      this.ctl = L.control({position:'bottomright'});
+      this.ctl.onAdd = () => { const d = L.DomUtil.create('div', 'wxkey'); d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Weather color key'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
+      this.ctl.addTo(MAP.map);
+    }
+    let h = '';
+    if (radar) h += `<h5>Radar</h5><div class="bar" aria-hidden="true">${this.bands.map(([c, z]) => `<span style="background:${c}" title="${z} dBZ"></span>`).join('')}</div>`
+      + `<div class="ticks" aria-hidden="true"><span>5</span><span>20</span><span>35</span><span>50</span><span>65+ dBZ</span></div>`
+      + `<div class="words"><span>Very light</span><span>Light</span><span>Moderate</span><span>Heavy</span><span>Hail</span></div>`;
+    if (warns.length) h += `<h5${radar ? ' class="wsep"' : ''}>Warnings in view</h5>` + warns.map(([ev, c]) => `<div class="wl"><i class="${/Watch/i.test(ev) ? 'dash' : ''}" style="border-color:${c}"></i>${esc(ev)}</div>`).join('');
+    this.ctl.getContainer().innerHTML = h;
+  }
+};
+
+/* ================================================ MAP LIST WINDOW */
+// A movable, resizable window listing what's on the map: stations by callsign, aircraft by tail number, ships by name or MMSI.
+const MLIST = {
+  el:null, sig:'', prefs:{show:false, open:{st:true, ac:true, sh:true}},
+  load(){ try { Object.assign(this.prefs, JSON.parse(localStorage.getItem('dws.mapList') || '{}')); } catch(e){} },
+  save(){ try { const el = this.el; if (el) Object.assign(this.prefs, {x:el.offsetLeft, y:el.offsetTop, w:el.offsetWidth, h:el.offsetHeight}); localStorage.setItem('dws.mapList', JSON.stringify(this.prefs)); } catch(e){} },
+  init(){
+    if (this.el || !MAP.map) return; this.load();
+    const box = $('#mapBox'), el = this.el = document.createElement('div');
+    el.className = 'maplist'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Stations, aircraft and ships on the map');
+    el.innerHTML = `<div class="mlh" title="Drag to move"><b>On the map</b><button type="button" class="mlx" aria-label="Hide the list" title="Hide">×</button></div>
+      <input class="mlq" type="search" placeholder="Find a callsign, tail number, name or MMSI" aria-label="Find on the map">
+      <div class="mlb"></div>`;
+    box.appendChild(el); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
+    const p = this.prefs; if (p.w) { el.style.width = p.w + 'px'; el.style.height = p.h + 'px'; }
+    if (p.x != null) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.right = 'auto'; }
+    // Drag by the title bar
+    const hd = el.querySelector('.mlh');
+    hd.addEventListener('pointerdown', ev => {
+      if (ev.target.closest('button')) return;
+      const sx = ev.clientX, sy = ev.clientY, ox = el.offsetLeft, oy = el.offsetTop; hd.setPointerCapture(ev.pointerId);
+      const mv = e2 => { this.place(ox + e2.clientX - sx, oy + e2.clientY - sy); };
+      const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); this.save(); };
+      hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); ev.preventDefault();
+    });
+    el.querySelector('.mlx').onclick = () => this.show(false);
+    el.querySelector('.mlq').addEventListener('input', () => { this.sig = ''; this.render(); });
+    el.querySelector('.mlb').addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (b) this.go(b.dataset.k); });
+    el.querySelector('.mlb').addEventListener('toggle', ev => { const d = ev.target; if (d.dataset && d.dataset.g) { this.prefs.open[d.dataset.g] = d.open; this.save(); } }, true);
+    new ResizeObserver(() => { clearTimeout(this.rt); this.rt = setTimeout(() => this.save(), 300); }).observe(el);
+    window.addEventListener('resize', () => { if (!el.hidden) this.place(el.offsetLeft, el.offsetTop); });
+    // A List button on the map itself, so it's reachable with the controls hidden or in full screen
+    const ctl = L.control({position:'topleft'});
+    ctl.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" title="Show or hide the list" aria-label="Show or hide the list" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">List</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); this.show(el.hidden); }; return d; };
+    ctl.addTo(MAP.map);
+    setInterval(() => { if (!el.hidden) this.render(); }, 2000);
+    this.show(!!p.show, true);
+  },
+  place(x, y){ const el = this.el, box = $('#mapBox'); x = Math.max(0, Math.min(x, box.clientWidth - el.offsetWidth)); y = Math.max(0, Math.min(y, box.clientHeight - el.offsetHeight));
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; },
+  show(on, quiet){
+    if (!this.el) return; this.el.hidden = !on; this.prefs.show = !!on; $('#mapListBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) { this.sig = ''; this.render(); if (this.el.style.left) this.place(this.el.offsetLeft, this.el.offsetTop); if (!quiet) this.el.querySelector('.mlq').focus(); }
+    if (!quiet) this.save();
+  },
+  ago(t){ const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'now' : s < 3600 ? Math.round(s/60) + ' min' : s < 86400 ? Math.round(s/3600) + ' h' : Math.round(s/86400) + ' d'; },
+  rows(){
+    const st = [], ac = [], sh = [];
+    Object.values(MAP.ents).forEach(e => {
+      if (e.lat == null || e.dead || e.aton || !MAP.visible(e)) return;
+      if (e.ac) {
+        const name = e.n || e.label || e.call || e.hex, other = [e.label, e.call, e.hex].find(x => x && x !== name) || '';
+        ac.push({k:e.key, name, find:[e.n, e.label, e.call, e.hex].join(' '), meta:(e.alt != null && e.alt !== '' ? Number(e.alt).toLocaleString() + ' ft' : '') , sub:other});
+      } else if (e.ship) {
+        const name = e.name || String(e.mmsi || e.label);
+        sh.push({k:e.key, name, find:[e.name, e.mmsi, e.call, e.label].join(' '), meta:e.sog == null ? '' : e.sog < 0.5 ? 'at anchor' : (Math.round(e.sog*10)/10) + ' kn', sub:e.name ? String(e.mmsi||'') : ''});
+      } else if (!e.obj) {
+        st.push({k:e.key, name:e.label, find:e.label, meta:this.ago(e.last) + ' · ' + (e.rf && e.is ? 'radio + internet' : e.rf ? 'radio' : 'internet'), sub:''});
+      }
+    });
+    const by = (a, b) => a.name.localeCompare(b.name, undefined, {numeric:true});
+    return {st:st.sort(by), ac:ac.sort(by), sh:sh.sort(by)};
+  },
+  render(){
+    if (!this.el || this.el.hidden) return;
+    const q = this.el.querySelector('.mlq').value.trim().toUpperCase(), r = this.rows();
+    const f = l => q ? l.filter(x => String(x.find).toUpperCase().includes(q)) : l;
+    const groups = [['st', 'Stations', f(r.st), 'No stations'], ['ac', 'Aircraft', f(r.ac), $('#mapAc').checked ? 'No aircraft' : 'Aircraft are turned off'], ['sh', 'Ships', f(r.sh), $('#mapShips').checked ? 'No ships' : 'Ships are turned off']];
+    const html = groups.map(([g, t, l, none]) => `<details data-g="${g}"${this.prefs.open[g] !== false ? ' open' : ''}><summary>${t}<span class="n">(${l.length})</span></summary>`
+      + (l.length ? l.map(x => `<button type="button" class="mlr" data-k="${esc(x.k)}" title="Show on the map"><span class="c">${esc(x.name)}${x.sub ? ` <span class="m">${esc(x.sub)}</span>` : ''}</span><span class="m">${esc(x.meta)}</span></button>`).join('') : `<div class="mle">${q ? 'No matches' : none}</div>`)
+      + '</details>').join('');
+    if (html === this.sig) return;
+    const b = this.el.querySelector('.mlb'), top = b.scrollTop, foc = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
+    this.sig = html; b.innerHTML = html; b.scrollTop = top;
+    if (foc) { const n = b.querySelector(`[data-k="${CSS.escape(foc)}"]`); if (n) n.focus(); }
+  },
+  go(k){
+    const e = MAP.ents[k], m = MAP.marks[k]; if (!e || e.lat == null) return;
+    MAP.map.setView([e.lat, e.lon], Math.max(MAP.map.getZoom(), 12));
+    if (m) setTimeout(() => MAP.reveal(m, () => m.openPopup()), 250);
+  }
+};
+
 /* ================================================ MAP */
 const MAP = {
   map:null, ents:{}, marks:{}, lines:{}, me:null, loading:null, follow:null, placing:false, objs:[],
@@ -3873,7 +4018,7 @@ const MAP = {
       const tiles = L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
       this.base = tiles; tiles.setOpacity((+$('#mapFade').value||100)/100);
       this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); }, 800); });
-      setTimeout(() => WX.apply(), 0);
+      setTimeout(() => { WX.apply(); try { MLIST.init(); } catch(err){} }, 0);
       let errs = 0; tiles.on('tileerror', () => { if (++errs === 3) this.note('Map tiles aren\'t loading. Check the internet connection. Stations still plot on a blank map.'); });
       this.map.on('click', e => { if (this.placing) { this.placing = false; $('#mapBox').classList.remove('placing'); this.note(''); OBJ.open(null, e.latlng.lat, e.latlng.lng); } });
       this.map.on('zoomend', () => { if (+$('#mapScale').value > 0) { clearTimeout(this.zt); this.zt = setTimeout(() => this.redrawAll(), 60); } });
@@ -4587,6 +4732,7 @@ $('#acRolesSave').onclick = async () => { try { await api('/api/acreg', {roles:$
 /* ---- hide or show the map controls */
 function setCtlHidden(h){ MAP.ctlHidden = h; saveMapPrefs(); MAP.applyView(); }
 $('#mapHideCtl').onclick = () => setCtlHidden(true);
+$('#mapListBtn').onclick = () => { MLIST.init(); MLIST.show(MLIST.el.hidden); };
 
 /* ---- ships (AIS) */
 const WSF = ['CATHLAMET','CHELAN','CHETZEMOKA','CHIMACUM','ISSAQUAH','KALEETAN','KENNEWICK','KITSAP','KITTITAS','PUYALLUP','SALISH','SAMISH','SEALTH','SPOKANE','SUQUAMISH','TACOMA','TILLIKUM','TOKITAE','WALLA WALLA','WENATCHEE','YAKIMA'];

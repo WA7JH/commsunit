@@ -561,3 +561,18 @@ What's new in 1.29.0
 - Tip: SBS (port 30003) doesn't carry the aircraft category. If your
   receiver publishes aircraft.json for 1090 MHz too (dump1090-fa:
   http://<pi>/skyaware/data/aircraft.json), use that as a source to get it.
+
+What's new in 1.30.0
+--------------------
+- Weather color key: with Weather radar on, a key in the lower right of the
+  map shows what the radar colors mean, from very light (blue) through
+  light, moderate and heavy to hail (magenta), with dBZ values. With
+  Warnings on, it also lists the warning types in view and their outline
+  colors (dashed = watch). It hides with the map controls.
+- List window on the map: stations by callsign (objects left out), aircraft
+  by tail number, and ships by name (or MMSI until the name arrives), in
+  groups you can open and close, with a search box. Click a row to find it
+  on the map. Drag it by its title bar, resize it from the corner, and show
+  or hide it with the List button (with the map controls, or on the map
+  itself). It remembers where you left it, and it follows the map's
+  filters.
