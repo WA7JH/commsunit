@@ -639,3 +639,24 @@ What's new in 1.33.0
   red), Search and rescue, and Ferry (green and white). Tagged aircraft and
   ships are listed first, emergencies at the very top. Search finds tags too
   ("coast", "ferry", "emergency").
+
+What's new in 1.34.0
+--------------------
+- Aircraft are drawn as their real type: airliner, wide-body, four-engine
+  jet, regional jet (engines on the tail, like the E145), business jet,
+  turboprop (Q400, ATR, C-27J), four-engine turboprop (C-130), light twin,
+  high-wing and low-wing singles, military jet, helicopter, the Coast Guard's
+  MH-65 Dolphin and MH-60 Jayhawk, tandem-rotor helicopter (Chinook),
+  tiltrotor (Osprey), drone, glider and balloon. Rotors spin; tandem and
+  tiltrotor pairs turn opposite ways.
+- Where the type comes from: your feeder's own type code (readsb or tar1090
+  aircraft lists) first, then a one-time online lookup per aircraft
+  (hexdb.io, saved in aircraft-types.tsv so it works offline afterwards),
+  then the FAA registry and the aircraft's ADS-B category. Coast Guard
+  callsigns C65xx and C60xx are Dolphins and Jayhawks even before a lookup.
+  The aircraft window's Type row shows the type code and model. Turn the
+  lookup off in Configuration > Aircraft and ships if you like.
+- Highlight ships: a Highlight button in each ship's window gives it the
+  same yellow rings and "Highlighted" list tag as aircraft. Configuration >
+  Aircraft and ships > Ships has "Your own tags" for ships, by MMSI or name:
+  highlight, cg, law, sar or ferry.
