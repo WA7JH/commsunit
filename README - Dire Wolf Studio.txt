@@ -710,3 +710,29 @@ What's new in 1.36.0
   lights button in a vehicle's popup turns it on or off by hand.
 - The MH-60 Jayhawk / Black Hawk body is slimmer, like the other
   helicopters.
+
+What's new in 1.37.0
+--------------------
+- The map's APRS controls are a panel like the others instead of a full-width
+  bar. On a wide window all five panels (APRS, Aircraft, Marine, Weather,
+  Map) sit in one row.
+- Ships are drawn from above by type: container/cargo, tanker, passenger,
+  tug, fishing, sailing, pleasure craft, high-speed craft, pilot, search and
+  rescue, law enforcement, Coast Guard cutter, military, dredger and other.
+  Stopped ships keep their last heading instead of turning into a circle.
+- Washington State Ferries are double-ended, with one stack (Jumbo Mark II,
+  Jumbo, Kwa-di Tabil, Evergreen State) or two (Issaquah, Super, Olympic).
+  At night the bridge at the front shows red and green sidelights and the
+  bridge at the back a white light; at anchor, white lights at both ends.
+- Marine navigation lights are bigger and brighter, with the standard rules:
+  masthead, sidelights and sternlight under way (no masthead under sail;
+  towing adds a second masthead and a yellow towing light), white anchor
+  lights at anchor, none when moored.
+- Your own ship names: Configuration has a Ship names box (one ship per line,
+  MMSI then name), and a ship showing only its MMSI has a Name this ship
+  button. A name the ship sends over AIS still wins; yours never expire.
+- Presentation mode has a Simulation: a ten-minute scene around your station
+  that shows the map's features on cue (aircraft lights, helicopters,
+  ferries, light bars, the school bus, night lights and more). Pick Real,
+  Day or Night; Night shows every light. It loops, works offline and
+  transmits nothing.

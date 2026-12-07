@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.36.0.0")]
+[assembly: AssemblyVersion("1.37.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.36.0.0")]
+[assembly: AssemblyFileVersion("1.37.0.0")]
 
 namespace DireWolfStudio
 {
@@ -1479,6 +1479,14 @@ namespace DireWolfStudio
         // ---- playing
         public static bool Playing; static string playName; static double speed = 1; static int playGen; static bool wasTnc; static List<long> playSnaps = new List<long>(); static string playDir;
         static long playLen; static DateTime playStart;   // playStart: when offset 0 of this loop "began", in real time scaled by speed
+        static bool simOn; static string simTod = "real";
+        public static void PlaySim(double spd, string tod, bool emergency)
+        {
+            var pos = Station.Pos(); if (pos == null) throw new Exception("Set your station's location first (Configuration), so the simulation has somewhere to happen.");
+            if (Recording) throw new Exception("Stop recording first.");
+            var evs = Sim.Build(Convert.ToDouble(pos["lat"]), Convert.ToDouble(pos["lon"]), emergency);
+            Start("simulation", null, Sim.Length, new List<long>(), evs, spd, true, tod == "day" || tod == "night" ? tod : "real");
+        }
         public static void Play(string name, double spd)
         {
             string dir = Folder(name);
@@ -1488,15 +1496,19 @@ namespace DireWolfStudio
             foreach (var l in File.ReadLines(Path.Combine(dir, "events.jsonl")))
                 try { var d = Program.Json.Deserialize<Dictionary<string, object>>(l); evs.Add(new KeyValuePair<long, Dictionary<string, object>>(Convert.ToInt64(d["t"]), (Dictionary<string, object>)d["e"])); } catch { }
             if (Recording) throw new Exception("Stop recording first.");
+            Start(name, dir, len, Convert.ToBoolean(meta["radar"]) ? ((System.Collections.IEnumerable)meta["snaps"]).Cast<object>().Select(Convert.ToInt64).ToList() : new List<long>(), evs, spd, false, "real");
+        }
+        static void Start(string name, string dir, long len, List<long> snapsIn, List<KeyValuePair<long, Dictionary<string, object>>> evs, double spd, bool sim, string tod)
+        {
             int g;
             lock (gate)
             {
                 g = ++playGen;
                 if (!Playing) wasTnc = Jobs.TncRunning;
-                Playing = true; playName = name; playDir = dir; speed = spd == 2 || spd == 4 ? spd : 1; playLen = len;
-                playSnaps = Convert.ToBoolean(meta["radar"]) ? ((System.Collections.IEnumerable)meta["snaps"]).Cast<object>().Select(Convert.ToInt64).ToList() : new List<long>();
+                Playing = true; playName = name; playDir = dir; speed = spd == 2 || spd == 4 ? spd : 1; playLen = len; simOn = sim; simTod = tod;
+                playSnaps = snapsIn;
             }
-            Log.Write("Presentation mode: replaying " + name + " at " + speed + "x; nothing will be transmitted");
+            Log.Write("Presentation mode: " + (sim ? "running the simulation" : "replaying " + name) + " at " + speed + "x; nothing will be transmitted");
             if (Jobs.TncRunning) Jobs.StopTnc();      // no beacons, digipeating, igate or anything else on the air
             AprsIs.Reconnect();                        // parks the APRS-IS connection while replaying
             Changed();
@@ -1581,11 +1593,144 @@ namespace DireWolfStudio
             {
                 var d = new Dictionary<string, object> { { "recording", Recording }, { "playing", Playing } };
                 if (Recording) { d["elapsed"] = (long)(DateTime.UtcNow - recStart).TotalMilliseconds; d["minutes"] = recMinutes; d["events"] = recEvents; d["radar"] = recRadar; d["snaps"] = snaps.Count; try { d["bytes"] = new DirectoryInfo(recDir).GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); } catch { } }
-                if (Playing) { d["name"] = playName; d["speed"] = speed; d["offset"] = (long)Offset(); d["length"] = playLen; d["radar"] = playSnaps.Count > 0; }
+                if (Playing) { d["sim"] = simOn; d["tod"] = simTod; d["name"] = playName; d["speed"] = speed; d["offset"] = (long)Offset(); d["length"] = playLen; d["radar"] = playSnaps.Count > 0; }
                 return d;
             }
         }
         static void Changed() { Events.Publish(new Dictionary<string, object> { { "type", "demo" }, { "state", Status() }, { "ts", Jobs.Now() } }); }
+    }
+
+    // ---------------------------------------------------------------- Presentation mode simulation: a scripted scene around your
+    // station that shows the map's features on cue. Played through the same path as a recording, so nothing is transmitted.
+    static class Sim
+    {
+        const int LoopMs = 600000;
+        static double lat0, lon0;
+        static double[] At(double xKm, double yKm) { return new[] { lat0 + yKm / 111.32, lon0 + xKm / (111.32 * Math.Cos(lat0 * Math.PI / 180)) }; }
+        // Position along a straight run from (x0,y0) heading hdg at kt knots for t seconds.
+        static double[] Run(double x0, double y0, double hdg, double kt, double t) { double km = kt * 1.852 * t / 3600, r = hdg * Math.PI / 180; return At(x0 + km * Math.Sin(r), y0 + km * Math.Cos(r)); }
+        // Back and forth between two points: returns position and heading.
+        static double[] Shuttle(double x0, double y0, double x1, double y1, double kt, double t, double dwell)
+        {
+            double dx = x1 - x0, dy = y1 - y0, dist = Math.Sqrt(dx * dx + dy * dy), leg = dist / (kt * 1.852 / 3600), cyc = 2 * (leg + dwell), u = t % cyc;
+            double hdg = (Math.Atan2(dx, dy) * 180 / Math.PI + 360) % 360, f; bool back = false, still = false;
+            if (u < leg) f = u / leg; else if (u < leg + dwell) { f = 1; still = true; } else if (u < 2 * leg + dwell) { f = 1 - (u - leg - dwell) / leg; back = true; } else { f = 0; still = true; back = true; }
+            var p = At(x0 + dx * f, y0 + dy * f);
+            return new[] { p[0], p[1], back ? (hdg + 180) % 360 : hdg, still ? 0 : kt };
+        }
+        static string Lat(double v) { var h = v >= 0 ? 'N' : 'S'; v = Math.Abs(v); int d = (int)v; return d.ToString("00") + ((v - d) * 60).ToString("00.00", System.Globalization.CultureInfo.InvariantCulture) + h; }
+        static string Lon(double v) { var h = v >= 0 ? 'E' : 'W'; v = Math.Abs(v); int d = (int)v; return d.ToString("000") + ((v - d) * 60).ToString("00.00", System.Globalization.CultureInfo.InvariantCulture) + h; }
+        static void Add(List<KeyValuePair<long, Dictionary<string, object>>> evs, long t, Dictionary<string, object> e) { evs.Add(new KeyValuePair<long, Dictionary<string, object>>(t, e)); }
+        static void Packet(List<KeyValuePair<long, Dictionary<string, object>>> evs, long t, string src, string info, int level)
+        {
+            Add(evs, t, new Dictionary<string, object> { { "type", "line" }, { "tool", "direwolf" }, { "s", "out" }, { "text", src + " audio level = " + level + "(12/9)   ___||||||___" } });
+            Add(evs, t + 5, new Dictionary<string, object> { { "type", "line" }, { "tool", "direwolf" }, { "s", "out" }, { "text", "[0.4] " + src + ">APDW16,WIDE1-1:" + info } });
+        }
+        static string Pos(double[] p, char table, char sym, double hdg, double kt, string comment)
+        {
+            return "!" + Lat(p[0]) + table + Lon(p[1]) + sym + (kt > 0 ? ((int)Math.Round(hdg) % 360).ToString("000") + "/" + ((int)Math.Round(kt)).ToString("000") : "") + comment;
+        }
+        public static List<KeyValuePair<long, Dictionary<string, object>>> Build(double lat, double lon, bool emergency)
+        {
+            lat0 = lat; lon0 = lon;
+            var evs = new List<KeyValuePair<long, Dictionary<string, object>>>();
+            var rnd = new Random(7);
+            // ---- aircraft, every 2 s
+            for (int ms = 0; ms < LoopMs; ms += 2000)
+            {
+                double t = ms / 1000.0; var planes = new List<object>();
+                Func<string, string, string, string, double[], double, int, int, int, string, int, string, bool, string, Dictionary<string, object>> P =
+                    (hex, call, type, desc, pos, trk, kt, alt, vr, fam, bl, role, gnd, sq) => new Dictionary<string, object> {
+                        { "hex", hex }, { "call", call }, { "lat", Math.Round(pos[0], 5) }, { "lon", Math.Round(pos[1], 5) }, { "n", null }, { "owner", null }, { "model", null }, { "role", role },
+                        { "alt", alt }, { "spd", kt }, { "trk", (int)Math.Round(trk) % 360 }, { "bands", new[] { "1090" } }, { "rb", false }, { "sq", sq }, { "em", "" },
+                        { "kind", fam == "small" || fam == "smalllo" ? "small" : fam.StartsWith("h") || fam == "v22" ? "heli" : "large" }, { "fam", fam }, { "bl", bl }, { "vr", vr }, { "gnd", gnd },
+                        { "t", type }, { "tdesc", desc }, { "cat", fam.StartsWith("h") ? "A7" : "A3" } };
+                // departure: climbs through 10,000 ft (landing lights go off)
+                int a1 = (int)Math.Min(1200 + 2400 * t / 60, 17000);
+                planes.Add(P("A1B2C1", "ASA123", "B739", "BOEING 737-900", Run(4, -14, 340, 230, t), 340, 230, a1, a1 < 17000 ? 2400 : 0, "narrow", 0, "", false, "1200"));
+                // arrival: descends to final (brightest lights and wig-wag)
+                int a2 = (int)Math.Max(9500 - 950 * t / 60, 800);
+                planes.Add(P("A1B2C2", "SWA456", "B738", "BOEING 737-800", Run(22, 44, 205, 190, t), 205, 190, a2, a2 > 800 ? -950 : 0, "narrow", 0, "", false, "3412"));
+                // taxiing airliner: taxi light
+                planes.Add(P("A1B2C3", "UAL789", "A320", "AIRBUS A-320", Run(9, -9, (t % 240) < 120 ? 90 : 270, 14, t % 120), (t % 240) < 120 ? 90 : 270, 14, 0, 0, "narrow", 0, "", true, "2201"));
+                // Coast Guard MH-65 hovering low over the water
+                double c = t / 40; planes.Add(P("ADF7C8", "C6541", "AS65", "AEROSPATIALE AS-365", At(-3 + 0.6 * Math.Cos(c), 4 + 0.6 * Math.Sin(c)), (c * 180 / Math.PI + 180) % 360, 25, 300, 0, "h65", 4, "cg", false, "1277"));
+                // MH-60 Jayhawk
+                planes.Add(P("ADF7D1", "C6025", "H60", "SIKORSKY MH-60", Run(-20, 30, 150, 120, t), 150, 120, 1500, 0, "h60", 4, "cg", false, "1277"));
+                // medevac helicopter, low and slow: landing light on
+                planes.Add(P("A2B3C4", "LIFE1", "EC35", "EUROCOPTER EC-135", Run(-12, -16, 40, 55, t), 40, 55, 800, -100, "h65", 4, "med", false, "4401"));
+                // Robinson R44: two blades
+                planes.Add(P("A2B3C5", "N44RH", "R44", "ROBINSON R-44", Run(14, 6, 290, 95, t), 290, 95, 1100, 0, "heli", 2, "", false, "1200"));
+                // Chinook and Osprey
+                planes.Add(P("AE1234", "PAT22", "H47", "BOEING CH-47", Run(-30, -20, 60, 130, t), 60, 130, 2500, 0, "h47", 3, "mil", false, "4012"));
+                planes.Add(P("AE5678", "VM22", "V22", "BELL-BOEING V-22", Run(30, -24, 320, 210, t), 320, 210, 3500, 0, "v22", 0, "mil", false, "4013"));
+                // Cessna 172, highlighted
+                planes.Add(P("A3C4D5", "N172SP", "C172", "CESSNA 172", Run(-8, 18, 120, 105, t), 120, 105, 3500, 0, "small", 0, "hl", false, emergency && t > 420 && t < 500 ? "7700" : "1200"));
+                Add(evs, ms, new Dictionary<string, object> { { "type", "adsb" }, { "planes", planes }, { "gone", new object[0] } });
+            }
+            // ---- ships, every 4 s; one only gets its name after 2 minutes
+            for (int ms = 0; ms < LoopMs; ms += 4000)
+            {
+                double t = ms / 1000.0; var ships = new List<object>();
+                Func<string, string, int, int, double[], double, double, int, Dictionary<string, object>> S = (mmsi, name, type, status, pos, cog, sog, len) => new Dictionary<string, object> {
+                    { "mmsi", mmsi }, { "name", name }, { "own", false }, { "call", "" }, { "dest", "" }, { "type", type }, { "status", status }, { "lat", Math.Round(pos[0], 5) }, { "lon", Math.Round(pos[1], 5) },
+                    { "sog", sog }, { "cog", Math.Round(cog % 360, 1) }, { "hdg", null }, { "len", len } };
+                var f1 = Shuttle(-6, -2, 6, 3, 17, t, 60); ships.Add(S("366772980", "WENATCHEE", 60, 0, f1, f1[2], f1[3], 140));
+                var f2 = Shuttle(-9, 8, -2, 12, 15, t + 90, 50); ships.Add(S("366773070", "KITSAP", 60, 0, f2, f2[2], f2[3], 100));
+                ships.Add(S("366999101", "USCG ACTIVE", 35, 0, Run(-4, -12, 20, 12, t), 20, 12, 64));
+                ships.Add(S("477999102", "EVER SIMULATED", 71, 0, Run(2, -30, 0, 14, t), 0, 14, 300));
+                ships.Add(S("538999103", "PACIFIC TANKER", 80, 1, At(-1.5, 6), 160, 0, 220));
+                ships.Add(S("366999104", "SEA TUG", 31, 0, Run(5, 10, 200, 6, t), 200, 6, 30));
+                ships.Add(S("366999105", "BLUE HERON", 36, 8, Run(-6, 1, 70, 5, t), 70, 5, 12));
+                ships.Add(S("366999106", "LUCKY CATCH", 30, 7, Run(1, 14, 250, 3, t), 250, 3, 18));
+                ships.Add(S("366999107", t >= 120 ? "PACIFIC STAR" : "", t >= 120 ? 70 : 0, 0, Run(-2, 20, 180, 11, t), 180, 11, 190));
+                Add(evs, ms + 500, new Dictionary<string, object> { { "type", "ais" }, { "ships", ships }, { "gone", new object[0] } });
+            }
+            // ---- buoys with flash patterns
+            Func<string, string, double[], string, string, Dictionary<string, object>> B = (mmsi, name, pos, ch, col) => new Dictionary<string, object> {
+                { "mmsi", mmsi }, { "name", name }, { "atype", 22 }, { "lat", Math.Round(pos[0], 6) }, { "lon", Math.Round(pos[1], 6) }, { "virt", false }, { "off", false },
+                { "ll", new Dictionary<string, object> { { "name", name }, { "char", ch }, { "color", col }, { "llnr", "" }, { "type", "Lighted buoy" }, { "struct", "" }, { "lat", pos[0] }, { "lon", pos[1] }, { "range", 4.0 }, { "height", 0.0 } } } };
+            for (int ms = 0; ms < LoopMs; ms += 120000)
+                Add(evs, ms + 800, new Dictionary<string, object> { { "type", "aton" }, { "gone", new object[0] }, { "atons", new List<object> {
+                    B("993669901", "CHANNEL LIGHTED BUOY 3", At(-1, 0.5), "Fl G 4s", "G"), B("993669902", "CHANNEL LIGHTED BUOY 4", At(0.8, 1.2), "Fl R 2.5s", "R"),
+                    B("993669903", "SHOAL LIGHTED BUOY 6", At(-3.5, 9), "Q R", "R"), B("993669904", "ENTRANCE LIGHT 1", At(-5, -4), "Fl W 6s", "W") } } });
+            // ---- APRS on the radio
+            for (int ms = 0; ms < LoopMs; ms += 15000)
+            {
+                double t = ms / 1000.0; int lv = 30 + rnd.Next(30);
+                string pc = t >= 180 && t < 420 ? "Responding code 3" : "Patrol, sim county";
+                Packet(evs, ms + 1000, "KCSO-12", Pos(Run(-10, 2, 75, 30, t), '/', 'P', 75, 30, pc), lv);
+                Packet(evs, ms + 2000, "MEDIC31", Pos(Run(6, -10, 315, 35, t), '/', 'a', 315, 35, "En route to hospital"), lv + 3);
+                Packet(evs, ms + 3000, "ENG41", Pos(Run(12, 10, 230, 28, t), '/', 'f', 230, 28, "Responding"), lv - 4);
+                // school bus: slowing with ambers, stopped with reds and the stop arm, then on its way
+                double[] bus; double bk; string bc;
+                if (t < 150) { bus = Run(-4, -6, 10, 22, t); bk = 22; bc = "Route 7"; }
+                else if (t < 210) { bus = Run(-4, -6, 10, 22, 150); bus = Run((bus[1] - lon0) * 111.32 * Math.Cos(lat0 * Math.PI / 180), (bus[0] - lat0) * 111.32, 10, 8, t - 150); bk = 8; bc = "Loading students"; }
+                else if (t < 300) { var b0 = Run(-4, -6, 10, 22, 150); bus = Run((b0[1] - lon0) * 111.32 * Math.Cos(lat0 * Math.PI / 180), (b0[0] - lat0) * 111.32, 10, 8, 60); bk = 0; bc = "Loading students"; }
+                else { var b0 = Run(-4, -6, 10, 22, 150); var b1 = Run((b0[1] - lon0) * 111.32 * Math.Cos(lat0 * Math.PI / 180), (b0[0] - lat0) * 111.32, 10, 8, 60); bus = Run((b1[1] - lon0) * 111.32 * Math.Cos(lat0 * Math.PI / 180), (b1[0] - lat0) * 111.32, 10, 22, t - 300); bk = 22; bc = "Route 7"; }
+                Packet(evs, ms + 4000, "BUS-7", Pos(bus, '/', 'U', 10, bk, bc), lv);
+                Packet(evs, ms + 5000, "W7SIM-9", Pos(Run(-14, -3, 95, 40, t), '/', '>', 95, 40, "Mobile"), lv + 1);
+                Packet(evs, ms + 6000, "K7MOTO-7", Pos(Run(3, 15, 160, 45, t), '/', '<', 160, 45, "Out for a ride"), lv - 2);
+                Packet(evs, ms + 7000, "N7BIKE-12", Pos(Run(-2, -3, 200, 10, t), '/', 'b', 200, 10, "Bike to work"), lv + 2);
+                Packet(evs, ms + 8000, "AMTK-501", Pos(Run(16, -25, 5, 50, t), '/', '=', 5, 50, "Cascades"), lv - 1);
+                Packet(evs, ms + 9000, "DOT-5", Pos(At(8, 3), '\\', 'j', 0, 0, "Road work, right lane closed"), lv);
+            }
+            for (int ms = 0; ms < LoopMs; ms += 120000)
+            {
+                Packet(evs, ms + 9500, "W7HOME", Pos(At(-5, 6), '/', '-', 0, 0, "Home station"), 45);
+                Packet(evs, ms + 10000, "KD7ABC", Pos(At(4, -5), '/', 'y', 0, 0, "Yagi at home"), 40);
+                Packet(evs, ms + 10500, "SIMEOC", Pos(At(2, 4), '/', 'o', 0, 0, "Emergency operations center"), 50);
+                Packet(evs, ms + 11000, "SIMHOS", Pos(At(-7, -8), '/', 'h', 0, 0, "Hospital net station"), 42);
+                Packet(evs, ms + 11500, "W7WX", "!" + Lat(At(6, 9)[0]) + "/" + Lon(At(6, 9)[1]) + "_270/005g012t046r000p002P002h86b10142Sim weather", 48);
+                string ts = DateTime.UtcNow.ToString("ddHHmm") + "z", np = At(-3, -2)[0].ToString(), fb = At(5, -1)[0].ToString();
+                Packet(evs, ms + 12000, "W7HOME", ";NET-CTRL *" + ts + Lat(At(-3, -2)[0]) + "/" + Lon(At(-3, -2)[1]) + "NSim net, 146.52", 45);
+                Packet(evs, ms + 12500, "W7HOME", ";FOODBANK " + (ms >= 360000 ? "_" : "*") + ts + Lat(At(5, -1)[0]) + "/" + Lon(At(5, -1)[1]) + "aFood bank shelter", 45);
+            }
+            Packet(evs, 400000, "W7HOME", ";FOODBANK _" + DateTime.UtcNow.ToString("ddHHmm") + "z" + Lat(At(5, -1)[0]) + "/" + Lon(At(5, -1)[1]) + "aClosed", 45);
+            evs.Sort((a, b) => a.Key.CompareTo(b.Key));
+            return evs;
+        }
+        public static long Length { get { return LoopMs; } }
     }
 
     // ---------------------------------------------------------------- Dire Wolf config helpers for working offline and presentation mode
@@ -3730,6 +3875,34 @@ namespace DireWolfStudio
             s.Seen = DateTime.UtcNow; return s;
         }
 
+        // Your own ship names (Configuration, or the Name this ship button): "MMSI name" per line. Used until the
+        // ship sends its own name over AIS, and never expire.
+        static Dictionary<string, string> userNames; static string userNamesText;
+        public static string UserName(string mmsi)
+        {
+            string text = Settings.Get("shNames") ?? "";
+            if (userNames == null || text != userNamesText)
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var raw in text.Split('\n'))
+                {
+                    var l = raw.Trim(); var m = System.Text.RegularExpressions.Regex.Match(l, @"^(\d{9})[\s,;:=-]+(.+)$");
+                    if (m.Success) d[m.Groups[1].Value] = m.Groups[2].Value.Trim().ToUpperInvariant();
+                }
+                userNames = d; userNamesText = text;
+            }
+            string n; return userNames.TryGetValue(mmsi ?? "", out n) ? n : "";
+        }
+        static string NameOf(Ship s) { return s.Name.Length > 0 ? s.Name : UserName(s.Mmsi); }
+        public static void SetUserName(string mmsi, string name)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(mmsi ?? "", @"^\d{9}$")) return;
+            name = (name ?? "").Replace("\t", " ").Replace("\n", " ").Trim().ToUpperInvariant();
+            var lines = (Settings.Get("shNames") ?? "").Split('\n').Select(x => x.TrimEnd('\r')).Where(x => x.Trim().Length > 0 && !x.Trim().StartsWith(mmsi)).ToList();
+            if (name.Length > 0) lines.Add(mmsi + " " + name);
+            Settings.Set("shNames", string.Join("\n", lines)); Renamed();
+        }
+        public static void Renamed() { lock (gate) foreach (var x in ships.Values) x.Dirty = true; }
         // Ship name memory: name, call sign, type and length by MMSI, so ships heard before are named right away.
         // Kept in ships-known.tsv; ships not heard for 90 days are dropped.
         static Dictionary<string, string[]> known; static bool knownDirty; static DateTime knownSaved;
@@ -3773,9 +3946,9 @@ namespace DireWolfStudio
                 foreach (var s in ships.Values)
                 {
                     if (double.IsNaN(s.Lat)) continue;
-                    string n = s.Name.ToUpperInvariant().Trim(), role = ShipTag(s.Mmsi, n) ??
+                    string n = NameOf(s).ToUpperInvariant().Trim(), role = ShipTag(s.Mmsi, n) ??
                         (System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}") ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : WsfMmsi.Contains(s.Mmsi) || IsWsf(n, s.Type) ? "wsf" : "");
-                    r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = s.Name, N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.Seen).TotalSeconds,
+                    r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = NameOf(s), N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.Seen).TotalSeconds,
                         Alt = int.MinValue, Spd = s.Sog < 0 ? -1 : (int)Math.Round(s.Sog), Trk = s.Cog < 0 ? -1 : (int)Math.Round(s.Cog), Ship = true, Sail = s.Type == 36 || s.Status == 8 });
                 }
             return r;
@@ -3912,7 +4085,7 @@ namespace DireWolfStudio
                     if ((DateTime.UtcNow - s.Seen).TotalMinutes > 20) { ships.Remove(s.Mmsi); gone.Add(s.Mmsi); continue; }
                     if (!s.Dirty || double.IsNaN(s.Lat)) continue;
                     s.Dirty = false;
-                    list.Add(new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", s.Name }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "status", s.Status },
+                    list.Add(new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", NameOf(s) }, { "own", s.Name.Length == 0 && UserName(s.Mmsi).Length > 0 }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "status", s.Status },
                         { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 ? (object)null : s.Heading }, { "len", s.Length > 0 ? (object)s.Length : null } });
                 }
             }
@@ -3941,7 +4114,7 @@ namespace DireWolfStudio
         public static List<Dictionary<string, object>> DecodeFile(string path)
         {
             foreach (var l in File.ReadAllLines(path)) Line(l);
-            lock (gate) return ships.Values.Select(s => new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", s.Name }, { "call", s.Call }, { "type", s.Type }, { "status", s.Status }, { "lat", Math.Round(s.Lat, 6) }, { "lon", Math.Round(s.Lon, 6) }, { "sog", s.Sog }, { "cog", s.Cog }, { "hdg", s.Heading }, { "dest", s.Dest }, { "len", s.Length } }).ToList();
+            lock (gate) return ships.Values.Select(s => new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", NameOf(s) }, { "call", s.Call }, { "type", s.Type }, { "status", s.Status }, { "lat", Math.Round(s.Lat, 6) }, { "lon", Math.Round(s.Lon, 6) }, { "sog", s.Sog }, { "cog", s.Cog }, { "hdg", s.Heading }, { "dest", s.Dest }, { "len", s.Length } }).ToList();
         }
     }
 
@@ -5736,6 +5909,7 @@ namespace DireWolfStudio
                             var b = Body(r); string a = Str(b, "action");
                             if (a == "record") Demo.StartRecording((int)Convert.ToDouble(b.ContainsKey("minutes") ? b["minutes"] : 30), Bool(b, "radar"));
                             else if (a == "stop") Demo.StopRecording();
+                            else if (a == "sim") Demo.PlaySim(b.ContainsKey("speed") ? Convert.ToDouble(b["speed"]) : 1, Str(b, "tod"), Bool(b, "emergency"));
                             else if (a == "play") Demo.Play(Str(b, "name"), b.ContainsKey("speed") ? Convert.ToDouble(b["speed"]) : 1);
                             else if (a == "speed") Demo.SetSpeed(Convert.ToDouble(b["speed"]));
                             else if (a == "exit") Demo.StopPlaying();
@@ -5827,12 +6001,14 @@ namespace DireWolfStudio
                                 var b = Body(r);
                                 if (b.ContainsKey("testFile") && Devices.Fake) { SendJson(s, Ais.DecodeFile(Str(b, "testFile"))); return; }
                                 if (b.ContainsKey("tagMmsi")) { Ais.SetShipTag(Str(b, "tagMmsi"), Ais.NormRole(Str(b, "tagRole"))); SendJson(s, new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" } }); return; }
+                                if (b.ContainsKey("nameMmsi")) { Ais.SetUserName(Str(b, "nameMmsi"), Str(b, "name")); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
+                                if (b.ContainsKey("shNames")) { Settings.Set("shNames", Str(b, "shNames") ?? ""); Ais.Renamed(); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
                                 if (b.ContainsKey("shRoles")) { Settings.Set("shRoles", Str(b, "shRoles") ?? ""); SendJson(s, new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" } }); return; }
                                 foreach (var k in new[] { "aisSource", "aisHost", "aisProto", "aisShow" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k));
                                 if (b.ContainsKey("aisPort")) Settings.Set("aisPort", Int(b, "aisPort").ToString());
                                 Ais.Apply();
                             }
-                            SendJson(s, new Dictionary<string, object> { { "source", Ais.Source }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "source", Ais.Source }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" } }); return;
                         }
                     case "/api/sdr":
                         {
