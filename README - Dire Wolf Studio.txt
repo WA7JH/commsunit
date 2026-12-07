@@ -794,3 +794,11 @@ What's new in 1.41.0
 - Ships tagged Coast Guard or search and rescue flash their hull orange and
   white, law enforcement red and blue, instead of rings; ships you highlight
   keep yellow rings.
+
+What's new in 1.42.0
+--------------------
+- A weather alert at your station now shows on the map itself, top left,
+  so it's there with the controls hidden, in full screen and in the pop-out
+  map. With more than one alert it shows the most serious first (warning,
+  then watch, then advisory) and how many more there are.
+- Repeater towers flash out of step with each other instead of all at once.

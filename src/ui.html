@@ -316,6 +316,7 @@ body.demo #cfText{filter:blur(6px);pointer-events:none}
 @media (max-width:900px){.cfgwrap{grid-template-columns:1fr}.cfgnav{position:static;flex-direction:row;flex-wrap:wrap}.cfgnav input{flex-basis:100%}}
 .mapwx #mapWxTime.stale{color:#F5B94B}
 .wxalert{border-color:#E11D48;color:#FFB4C1}
+.wxalert-ctl .wxalert{background:rgba(16,22,27,.92);box-shadow:0 2px 8px rgba(0,0,0,.4);font-weight:600;max-width:340px;white-space:normal;text-align:left}
 .aprs .lab .wxl{display:block;font-weight:500;opacity:.9;font-size:.92em}
 .aprs.aton .lamp{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;opacity:0;pointer-events:none}
 .aprs.aton .offpos{position:absolute;right:-4px;top:-4px;width:13px;height:13px;border-radius:50%;background:#D91C1C;color:#fff;font:700 10px/13px var(--body);text-align:center}
@@ -3757,8 +3758,12 @@ const WX = {
   },
   badge(pop){
     const n = this.atStation.length, el = $('#mapWxAlert');
+    // On the map itself (top left, under List), so it shows with the controls hidden and in full screen.
+    if (MAP.map && !this.alertCtl) { const C = L.Control.extend({onAdd(){ const d = L.DomUtil.create('div', 'wxalert-ctl'); d.appendChild(el); L.DomEvent.disableClickPropagation(d); return d; }}); this.alertCtl = new C({position:'topleft'}).addTo(MAP.map); }
     el.style.display = n ? '' : 'none';
-    el.textContent = n === 1 ? this.atStation[0].event + ' at your station' : n + ' alerts at your station';
+    const rank = ev => /warning/i.test(ev) ? 0 : /watch/i.test(ev) ? 1 : /advisory/i.test(ev) ? 2 : 3;
+    const top = this.atStation.slice().sort((a, b) => rank(a.event) - rank(b.event))[0];
+    el.textContent = !n ? '' : top.event + ' at your station' + (n > 1 ? ' +' + (n - 1) + ' more' : '');
     el.onclick = () => { if (!MAP.map || MY.lat==null) return; L.popup({maxWidth:380}).setLatLng([MY.lat, MY.lon]).setContent(this.atStation.map(a => pop ? pop(a) : esc(a.event)).join('<hr style="border:0;border-top:1px solid var(--line);margin:8px 0">')).openOn(MAP.map); };
   }
 };
@@ -4936,7 +4941,13 @@ const VEH = {"car":{"n":"Car","b":"<rect x=\"8.3\" y=\"4\" width=\"7.4\" height=
 const TOWER = {"body":"<path d=\"M12 2.2L15.6 21.6H8.4z\" fill=\"none\" stroke=\"#C9D5DC\" stroke-width=\".9\" stroke-linejoin=\"round\"/><path d=\"M11.443298969072165 5.2H12.556701030927835\" stroke=\"#C9D5DC\" stroke-width=\".6\"/><path d=\"M11.443298969072165 5.2L13.18762886597938 8.6M12.556701030927835 5.2L10.81237113402062 8.6\" stroke=\"#C9D5DC\" stroke-width=\".4\" opacity=\".8\"/><path d=\"M10.81237113402062 8.6H13.18762886597938\" stroke=\"#C9D5DC\" stroke-width=\".6\"/><path d=\"M10.81237113402062 8.6L13.818556701030928 12M13.18762886597938 8.6L10.181443298969072 12\" stroke=\"#C9D5DC\" stroke-width=\".4\" opacity=\".8\"/><path d=\"M10.181443298969072 12H13.818556701030928\" stroke=\"#C9D5DC\" stroke-width=\".6\"/><path d=\"M10.181443298969072 12L14.449484536082474 15.4M13.818556701030928 12L9.550515463917526 15.4\" stroke=\"#C9D5DC\" stroke-width=\".4\" opacity=\".8\"/><path d=\"M9.550515463917526 15.4H14.449484536082474\" stroke=\"#C9D5DC\" stroke-width=\".6\"/><path d=\"M9.550515463917526 15.4L15.08041237113402 18.8M14.449484536082474 15.4L8.91958762886598 18.8\" stroke=\"#C9D5DC\" stroke-width=\".4\" opacity=\".8\"/><path d=\"M8.91958762886598 18.8H15.08041237113402\" stroke=\"#C9D5DC\" stroke-width=\".6\"/><path d=\"M11.55 2.2H12.45L13.006701030927834 5.2H10.993298969072166z\" fill=\"#E5484D\" opacity=\".85\"/><path d=\"M10.36237113402062 8.6H13.63762886597938L14.268556701030928 12H9.731443298969072z\" fill=\"#E5484D\" opacity=\".85\"/><path d=\"M9.100515463917526 15.4H14.899484536082474L15.53041237113402 18.8H8.46958762886598z\" fill=\"#E5484D\" opacity=\".85\"/><rect x=\"11.7\" y=\".4\" width=\".6\" height=\"2.2\" fill=\"#C9D5DC\"/><rect x=\"13.1\" y=\"6.2\" width=\".9\" height=\"2.4\" rx=\".3\" fill=\"#E4ECF0\" stroke=\"#10161B\" stroke-width=\".25\"/><rect x=\"10\" y=\"9.8\" width=\".9\" height=\"2.4\" rx=\".3\" fill=\"#E4ECF0\" stroke=\"#10161B\" stroke-width=\".25\"/><ellipse cx=\"14.3\" cy=\"13.4\" rx=\".7\" ry=\"1.1\" fill=\"#E4ECF0\" stroke=\"#10161B\" stroke-width=\".25\"/><path d=\"M6.4 21.8H17.6\" stroke=\"#C9D5DC\" stroke-width=\"1\" stroke-linecap=\"round\"/>","day":"<g class=\"fw\"><circle cx=\"12\" cy=\"0.6\" r=\"4.25\" fill=\"#FFFFFF\" opacity=\".22\"/><circle cx=\"12\" cy=\"0.6\" r=\"2.21\" fill=\"#FFFFFF\" opacity=\".45\"/><circle cx=\"12\" cy=\"0.6\" r=\"0.85\" fill=\"#FFFFFF\"/></g>","night":"<g class=\"fr\"><circle cx=\"12\" cy=\"0.6\" r=\"4.25\" fill=\"#FF2A2A\" opacity=\".22\"/><circle cx=\"12\" cy=\"0.6\" r=\"2.21\" fill=\"#FF2A2A\" opacity=\".45\"/><circle cx=\"12\" cy=\"0.6\" r=\"0.85\" fill=\"#FF2A2A\"/></g><g class=\"fr\"><circle cx=\"10.1\" cy=\"12\" r=\"3.0\" fill=\"#FF2A2A\" opacity=\".22\"/><circle cx=\"10.1\" cy=\"12\" r=\"1.56\" fill=\"#FF2A2A\" opacity=\".45\"/><circle cx=\"10.1\" cy=\"12\" r=\"0.6\" fill=\"#FF2A2A\"/></g><g class=\"fr\"><circle cx=\"13.9\" cy=\"12\" r=\"3.0\" fill=\"#FF2A2A\" opacity=\".22\"/><circle cx=\"13.9\" cy=\"12\" r=\"1.56\" fill=\"#FF2A2A\" opacity=\".45\"/><circle cx=\"13.9\" cy=\"12\" r=\"0.6\" fill=\"#FF2A2A\"/></g>"};
 // The APRS repeater symbol (/r) as a painted, dual-lit tower: a white strobe by day (FAA L-865, 40 a minute) and the red
 // beacon and side markers flashing together at night (L-864 and L-810, 30 a minute). Night is worked out at the tower.
-function towerSvg(e, z){ const n = isNight(e.lat, e.lon); e._nl = n; return `<svg class="tico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;overflow:visible">${TOWER.body}${n ? TOWER.night : TOWER.day}</svg>`; }
+function towerSvg(e, z){
+  const n = isNight(e.lat, e.lon); e._nl = n;
+  // Each tower keeps its own place in the flash cycle (from its name, tied to the clock), so towers blink out of step.
+  let h = 0; for (const c of String(e.key)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const lights = (n ? TOWER.night : TOWER.day).replace(/class="(fr|fw)"/g, (m, c) => `class="${c}" style="animation-delay:-${(Date.now() + h) % (c === 'fr' ? 2000 : 1500)}ms"`);
+  return `<svg class="tico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;overflow:visible">${TOWER.body}${lights}</svg>`;
+}
 // APRS aircraft symbols drawn with the map's aircraft shapes (no landing lights: APRS has no climb or descent).
 const APAC_SYM = {'/X':'heli', "/'":'small', '/^':'narrow', '\\^':'narrow', '/g':'glider', '/O':'balloon'};
 function apAcSvg(e, fam, z){
