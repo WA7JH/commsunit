@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.35.0.0")]
+[assembly: AssemblyVersion("1.36.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.35.0.0")]
+[assembly: AssemblyFileVersion("1.36.0.0")]
 
 namespace DireWolfStudio
 {
@@ -4289,6 +4289,8 @@ namespace DireWolfStudio
         public string FieldSrc = ""; public DateTime FieldTime;
         public string Cat = "";                         // ADS-B emitter category: A1 light ... A7 rotorcraft, B1 glider, B2 balloon...
         public string TypeCode = "", TypeDesc = "";      // ICAO type designator (E145, H60...) from the feed, if it sends one
+        public int VRate = int.MinValue; public DateTime VRateTime;   // vertical rate, feet per minute (+ climbing), and when it was heard
+        public int Ground = -1; public DateTime GroundTime;          // 1 on the ground, 0 airborne, -1 unknown
         public string Squawk = "", Emerg = "";              // Mode A code, and the ADS-B emergency state (general, unlawful, nordo, lifeguard, minfuel, downed) // which source last set callsign/altitude/speed, so two sources don't fight
         public DateTime DirectTime;                     // last heard from the aircraft itself (not a TIS-B / ADS-R rebroadcast)
         public bool Rebroadcast;                        // only known from ground rebroadcasts
@@ -4433,6 +4435,9 @@ namespace DireWolfStudio
                 double la, lo;
                 if (double.TryParse(f[14], System.Globalization.NumberStyles.Float, inv, out la) && double.TryParse(f[15], System.Globalization.NumberStyles.Float, inv, out lo) && (la != 0 || lo != 0))
                 { a.Lat = la; a.Lon = lo; a.PosTime = DateTime.UtcNow; a.Dirty = true; }
+                int vr; if (f.Length > 16 && int.TryParse(f[16].Trim(), out vr)) { if (vr != a.VRate) a.Dirty = true; a.VRate = vr; a.VRateTime = DateTime.UtcNow; }
+                if (f[1] == "2") SetGround(a, 1);
+                else if (f.Length > 21) { var g = f[21].Trim(); if (g == "-1" || g == "1") SetGround(a, 1); else if (g == "0" && (f[1] == "3" || f[1] == "4")) SetGround(a, 0); }
                 if (f.Length > 17) { var sq = f[17].Trim(); if (System.Text.RegularExpressions.Regex.IsMatch(sq, @"^[0-7]{4}$") && sq != a.Squawk) { a.Squawk = sq; a.Dirty = true; } }
                 if (f.Length > 19 && f[1] == "6") { var em = f[19].Trim(); string e2 = em == "-1" || em == "1" ? "general" : em == "0" ? "" : a.Emerg; if (e2 != a.Emerg) { a.Emerg = e2; a.Dirty = true; } }
             }
@@ -4485,8 +4490,10 @@ namespace DireWolfStudio
                     int ca = bitsOf(6, 8);   // emitter category: type code 4 = set A, 3 = B, 2 = C
                     if (ca > 0 && tc >= 2) { string cat = (tc == 4 ? "A" : tc == 3 ? "B" : "C") + ca; if (cat != ac.Cat) { ac.Cat = cat; ac.Dirty = true; } }
                 }
+                else if (tc >= 5 && tc <= 8) SetGround(ac, 1);   // surface position message
                 else if ((tc >= 9 && tc <= 18) || (tc >= 20 && tc <= 22))
                 {
+                    SetGround(ac, 0);
                     int a12 = bitsOf(9, 20);
                     if (tc <= 18 && (a12 & 0x10) != 0) { int n = ((a12 & 0xFE0) >> 1) | (a12 & 0xF); ac.Alt = n * 25 - 1000; ac.Dirty = true; }
                     int odd = bitsOf(22, 22);
@@ -4524,10 +4531,17 @@ namespace DireWolfStudio
                             ac.Dirty = true;
                         }
                     }
+                    if (st >= 1 && st <= 4)
+                    {
+                        int svr = bitsOf(37, 37), vr = bitsOf(38, 46);
+                        if (vr > 0) { int fpm = (vr - 1) * 64 * (svr == 1 ? -1 : 1); if (fpm != ac.VRate) ac.Dirty = true; ac.VRate = fpm; ac.VRateTime = DateTime.UtcNow; }
+                        SetGround(ac, 0);
+                    }
                 }
             }
         }
 
+        static void SetGround(Aircraft a, int g) { if (g != a.Ground) a.Dirty = true; a.Ground = g; a.GroundTime = DateTime.UtcNow; }
         static double Mod(double a, double b) { double r = a % b; return r < 0 ? r + b : r; }
         public static int NL(double lat)
         {
@@ -4623,6 +4637,10 @@ namespace DireWolfStudio
                     if (double.IsNaN(alt)) alt = num(d, "alt_geom");
                     if (double.IsNaN(alt)) alt = num(d, "altitude");
                     if (!double.IsNaN(alt) && (int)alt != a.Alt) { a.Alt = (int)alt; a.Dirty = true; }
+                    if (d.TryGetValue("alt_baro", out ab) && "ground".Equals(ab)) SetGround(a, 1); else if (!double.IsNaN(num(d, "alt_baro"))) SetGround(a, 0);
+                    else { object agv; if (d.TryGetValue("airGround", out agv) && agv != null) { var ag = agv.ToString(); if (ag == "ground" || ag == "G") SetGround(a, 1); else if (ag == "airborne" || ag == "A") SetGround(a, 0); } }
+                    double vrj = num(d, "baro_rate"); if (double.IsNaN(vrj)) vrj = num(d, "geom_rate"); if (double.IsNaN(vrj)) vrj = num(d, "vert_rate"); if (double.IsNaN(vrj)) vrj = num(d, "vrt");
+                    if (!double.IsNaN(vrj)) { int vi = (int)Math.Round(vrj); if (vi != a.VRate) a.Dirty = true; a.VRate = vi; a.VRateTime = DateTime.UtcNow; }
                     double gs = num(d, "gs"); if (double.IsNaN(gs)) gs = num(d, "speed");
                     if (!double.IsNaN(gs) && (int)Math.Round(gs) != a.Speed) { a.Speed = (int)Math.Round(gs); a.Dirty = true; }
                     double trk = num(d, "track"); if (double.IsNaN(trk)) trk = num(d, "true_heading");
@@ -4955,7 +4973,9 @@ namespace DireWolfStudio
                     list.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
                         { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role },
                         { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track },
-                        { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg }, { "kind", KindFromFamily(fam, k0) }, { "fam", fam }, { "bl", blades }, { "t", ty != null ? ty[0] : "" }, { "tdesc", ty != null ? ty[1] : "" }, { "cat", a.Cat } });
+                        { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg }, { "kind", KindFromFamily(fam, k0) }, { "fam", fam }, { "bl", blades },
+                        { "vr", a.VRate != int.MinValue && (DateTime.UtcNow - a.VRateTime).TotalSeconds < 30 ? (object)a.VRate : null },
+                        { "gnd", a.Ground >= 0 && (DateTime.UtcNow - a.GroundTime).TotalSeconds < 30 ? (object)(a.Ground == 1) : null }, { "t", ty != null ? ty[0] : "" }, { "tdesc", ty != null ? ty[1] : "" }, { "cat", a.Cat } });
                 }
             }
             if (list.Count > 0 || gone.Count > 0)

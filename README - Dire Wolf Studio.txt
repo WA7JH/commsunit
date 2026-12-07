@@ -676,3 +676,37 @@ What's new in 1.35.0
   Dolphin, EC120, EC130, EC135, EC145 T2, EC155, H160) use the Dolphin body
   with the round tail.
 - The aircraft popup shows the blade count, for example "4-blade rotor".
+
+What's new in 1.36.0
+--------------------
+- Aircraft landing lights that follow what the aircraft is doing: off above
+  10,000 ft, on below it, brightest on final approach (descending below
+  2,500 ft) with wing lights flashing alternately (wig-wag), a short taxi
+  light when moving on the ground, and helicopters lit below 1,000 ft under
+  60 kt. They show with the Aircraft lights switch.
+- Studio now reads vertical rate and on-ground from every ADS-B source (raw
+  Mode S, SBS and aircraft.json). The aircraft popup shows "climbing" or
+  "descending" with the rate, or "On the ground".
+- Navigation lights for airplanes and helicopters now have their own switch
+  in the map's Aircraft section, on by default. The Marine section's switch
+  is renamed Running lights and covers ships only.
+- The map controls are split: the APRS section has what to show, tracks,
+  your station, Remove after, Night lights and Add object; Show all, Zoom
+  to new stations and Group crowded symbols moved to the Map section.
+- APRS vehicles (car, police car, ambulance, fire truck, jeep, pickup, SUV,
+  van, bus, RV, semi, work vehicle, tractor, motorcycle, bicycle, train) are
+  drawn from above and turned to the direction they're going. Parked, they
+  keep their last heading.
+- Night lights (APRS section, on by default): from 30 minutes before sunset
+  to 30 minutes after sunrise, worked out at each station's own position,
+  vehicles show headlights, amber and red markers and taillights (parked:
+  markers and taillights only), houses get a porch light, and EOCs,
+  schools, hospitals, fire and police stations get lit windows.
+- Light bars flash on police cars (red and blue), ambulances and fire trucks
+  (red and white), and work vehicles' amber beacons, when the comment says
+  responding, emergency, code 3 or en route, or the station sends the APRS
+  emergency code. School buses flash amber while moving and red with the
+  stop arm out when stopped (comment "loading" or "unloading"). The Flash
+  lights button in a vehicle's popup turns it on or off by hand.
+- The MH-60 Jayhawk / Black Hawk body is slimmer, like the other
+  helicopters.
