@@ -621,3 +621,11 @@ What's new in 1.32.0
   a while) showed no radio stations. New windows now attach to the running
   TNC, and Studio keeps the last 2 days of radio stations, like it does for
   APRS-IS, so they show right away.
+
+What's new in 1.32.1
+--------------------
+- Fix: some aircraft double flashed their red anti-collision beacon. Each
+  position update redrew the icon and restarted its lights; the light timing
+  now carries on across redraws, so the red beacon flashes once every 1.5
+  seconds. (The white wingtip strobes double flash on purpose, like many
+  airliners' do.)

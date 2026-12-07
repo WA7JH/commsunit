@@ -4280,7 +4280,9 @@ const MAP = {
     if (e.ac) {
       const c = acColor(e), special = AC_SPECIAL.includes(c.role);
       const z = special ? Math.round(this.sz() * 1.5) : this.sz();
-      const ph = -(parseInt(String(e.hex||'0').slice(-3), 16) % 1500) + 'ms', an = `style="animation-delay:${ph}"`;
+      // Each aircraft keeps its own place in the 1.5 s light cycle, tied to the clock, so redrawing the icon on every
+      // position update carries the flashes on instead of restarting them (which made the red beacon double flash).
+      const ph = -((Date.now() + parseInt(String(e.hex||'0').slice(-3), 16)) % 1500) + 'ms', an = `style="animation-delay:${ph}"`;
       const sh = AC_SHAPES[e.kind] || AC_SHAPES.large, lp = sh.lights;
       const lights = !lp ? '' : `<circle class="lt nv" cx="${lp.nav[0][0]}" cy="${lp.nav[0][1]}" r="1.1" fill="#ff3b3b"/><circle class="lt nv" cx="${lp.nav[1][0]}" cy="${lp.nav[1][1]}" r="1.1" fill="#2bdc5a"/>`
         + `<g class="lt st" ${an}>${lp.st.map(([x,y]) => `<circle class="halo" cx="${x}" cy="${y}" r="4" fill="#fff" opacity=".35"/><circle cx="${x}" cy="${y}" r="1.7" fill="#fff"/>`).join('')}</g>`
