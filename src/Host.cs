@@ -23,14 +23,15 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.31.0.0")]
+[assembly: AssemblyVersion("1.32.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.31.0.0")]
+[assembly: AssemblyFileVersion("1.32.0.0")]
 
 namespace DireWolfStudio
 {
     static class Program
     {
+        public static readonly DateTime Started = DateTime.UtcNow;
         public static readonly string[] Tools = {
             "direwolf", "decode_aprs", "gen_packets", "atest", "kissutil", "text2tt", "tt2text",
             "ttcalc", "ll2utm", "utm2ll", "log2gpx", "cm108", "tnctest", "aclients", "appserver"
@@ -143,7 +144,7 @@ namespace DireWolfStudio
             string url = "http://127.0.0.1:" + Port + "/?t=" + Token;
             Log.Write("Listening on 127.0.0.1:" + Port);
             ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init(); MsgHost.Init(); Net.Init(); LightList.Init();
-            IsCache.Init();
+            IsCache.Init(); RfCache.Init();
             IsBeacon.Init();
             AprsIs.AutoStart();
             Adsb.AutoStart();
@@ -1281,6 +1282,12 @@ namespace DireWolfStudio
         public static void Publish(Dictionary<string, object> ev) { Publish(ev, false); }
         public static void Publish(Dictionary<string, object> ev, bool isFeed)
         {
+            if (!ev.ContainsKey("replay"))
+            {
+                if (Demo.Recording) Demo.Capture(ev);
+                // While replaying, live traffic stays off the screen so the recording isn't mixed with it.
+                object t; if (Demo.Playing && ev.TryGetValue("type", out t) && (t as string == "adsb" || t as string == "ais" || t as string == "aton" || t as string == "is")) return;
+            }
             lock (gate)
             {
                 seq++;
@@ -1309,6 +1316,220 @@ namespace DireWolfStudio
     // ---------------------------------------------------------------- Internet status
     // Watches the connections the Studio already makes (APRS-IS, map tiles, weather, downloads) and, only when
     // everything has been quiet for 2 minutes, tries one connection a minute to the map server to see if we're online.
+    // ---------------------------------------------------------------- Presentation mode: record traffic, then replay it with nothing transmitted
+    // A recording is a folder under recordings/: events.jsonl (offset ms + the event as sent to the window), meta.json,
+    // and optionally radar/<n>/z/x/y.png snapshots taken every 5 minutes around your station.
+    static class Demo
+    {
+        static readonly object gate = new object();
+        static string Root { get { return Path.Combine(Program.AppDataDir, "recordings"); } }
+        static readonly HashSet<string> Traffic = new HashSet<string> { "adsb", "ais", "aton", "is", "line" };
+        // ---- recording
+        public static bool Recording; static StreamWriter rw; static DateTime recStart; static string recDir; static int recMinutes; static bool recRadar;
+        static long recEvents; static Timer recTimer; static List<long> snaps = new List<long>();
+        public static void StartRecording(int minutes, bool radar)
+        {
+            lock (gate)
+            {
+                if (Recording) throw new Exception("Already recording.");
+                if (Playing) throw new Exception("Stop the replay first.");
+                recStart = DateTime.UtcNow; recMinutes = Math.Max(1, Math.Min(240, minutes)); recRadar = radar; recEvents = 0; snaps = new List<long>();
+                recDir = Path.Combine(Root, DateTime.Now.ToString("yyyy-MM-dd_HHmm"));
+                if (Directory.Exists(recDir)) recDir += "-" + DateTime.Now.ToString("ss");
+                Directory.CreateDirectory(recDir);
+                rw = new StreamWriter(Path.Combine(recDir, "events.jsonl"), false, new UTF8Encoding(false));
+                Recording = true;
+                recTimer = new Timer(_ => RecTick(), null, 0, 30000);
+            }
+            Log.Write("Presentation mode: recording for up to " + recMinutes + " minutes" + (radar ? ", with weather radar" : ""));
+            Changed();
+        }
+        static int lastSnapMin = -1;
+        static void RecTick()
+        {
+            if (!Recording) return;
+            var el = DateTime.UtcNow - recStart;
+            if (el.TotalMinutes >= recMinutes) { StopRecording(); return; }
+            lock (gate) try { rw.Flush(); } catch { }
+            int m5 = (int)(el.TotalMinutes / 5);
+            if (recRadar && m5 != lastSnapMin) { lastSnapMin = m5; long off = (long)el.TotalMilliseconds; ThreadPool.QueueUserWorkItem(_ => Snap(off)); }
+            Changed();
+        }
+        // Radar around your station at zooms 6 to 9, about 50 tiles a snapshot.
+        static void Snap(long off)
+        {
+            var pos = Station.Pos(); if (pos == null) return;
+            double lat = Convert.ToDouble(pos["lat"]), lon = Convert.ToDouble(pos["lon"]);
+            int idx; lock (gate) { idx = snaps.Count; snaps.Add(off); }
+            int got = 0;
+            for (int z = 6; z <= 9; z++)
+            {
+                int x0 = TileX(lon - 1.8, z), x1 = TileX(lon + 1.8, z), y0 = TileY(lat + 1.2, z), y1 = TileY(lat - 1.2, z);
+                for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++)
+                    try
+                    {
+                        var data = Weather.FetchTile("nexrad-n0q-900913", z, x, y);
+                        if (data == null) continue;
+                        var f = Path.Combine(recDir, "radar", idx.ToString(), z.ToString(), x.ToString(), y + ".png");
+                        Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, data); got++;
+                    }
+                    catch { }
+            }
+            if (got == 0) Log.Write("Presentation mode: couldn't get the weather radar for this snapshot");
+        }
+        static int TileX(double lon, int z) { return (int)Math.Floor((lon + 180) / 360 * (1 << z)); }
+        static int TileY(double lat, int z) { double r = lat * Math.PI / 180; return (int)Math.Floor((1 - Math.Log(Math.Tan(r) + 1 / Math.Cos(r)) / Math.PI) / 2 * (1 << z)); }
+        public static void Capture(Dictionary<string, object> ev)
+        {
+            object t; if (!ev.TryGetValue("type", out t) || !Traffic.Contains(Convert.ToString(t))) return;
+            if (Convert.ToString(t) == "line" && Convert.ToString(ev.ContainsKey("tool") ? ev["tool"] : "") != "direwolf") return;
+            var copy = new Dictionary<string, object>(ev); copy.Remove("seq"); copy.Remove("job");
+            string line = "{\"t\":" + (long)(DateTime.UtcNow - recStart).TotalMilliseconds + ",\"e\":" + Program.Json.Serialize(copy) + "}";
+            lock (gate) { if (!Recording) return; try { rw.WriteLine(line); recEvents++; } catch { } }
+        }
+        public static void StopRecording()
+        {
+            lock (gate)
+            {
+                if (!Recording) return;
+                Recording = false; try { recTimer.Dispose(); } catch { }
+                try { rw.Close(); } catch { }
+                var meta = new Dictionary<string, object> { { "created", DateTime.Now.ToString("o") }, { "ms", (long)(DateTime.UtcNow - recStart).TotalMilliseconds }, { "events", recEvents }, { "radar", recRadar && snaps.Count > 0 }, { "snaps", snaps } };
+                File.WriteAllText(Path.Combine(recDir, "meta.json"), Program.Json.Serialize(meta));
+            }
+            Log.Write("Presentation mode: recording saved (" + recEvents + " events)");
+            Changed();
+        }
+        // ---- playing
+        public static bool Playing; static string playName; static double speed = 1; static int playGen; static bool wasTnc; static List<long> playSnaps = new List<long>(); static string playDir;
+        static long playLen; static DateTime playStart;   // playStart: when offset 0 of this loop "began", in real time scaled by speed
+        public static void Play(string name, double spd)
+        {
+            string dir = Folder(name);
+            var meta = Meta(dir); if (meta == null) throw new Exception("That recording is missing or still being made.");
+            long len = Convert.ToInt64(meta["ms"]); if (len < 1000) throw new Exception("That recording is too short to play.");
+            var evs = new List<KeyValuePair<long, Dictionary<string, object>>>();
+            foreach (var l in File.ReadLines(Path.Combine(dir, "events.jsonl")))
+                try { var d = Program.Json.Deserialize<Dictionary<string, object>>(l); evs.Add(new KeyValuePair<long, Dictionary<string, object>>(Convert.ToInt64(d["t"]), (Dictionary<string, object>)d["e"])); } catch { }
+            if (Recording) throw new Exception("Stop recording first.");
+            int g;
+            lock (gate)
+            {
+                g = ++playGen;
+                if (!Playing) wasTnc = Jobs.TncRunning;
+                Playing = true; playName = name; playDir = dir; speed = spd == 2 || spd == 4 ? spd : 1; playLen = len;
+                playSnaps = Convert.ToBoolean(meta["radar"]) ? ((System.Collections.IEnumerable)meta["snaps"]).Cast<object>().Select(Convert.ToInt64).ToList() : new List<long>();
+            }
+            Log.Write("Presentation mode: replaying " + name + " at " + speed + "x; nothing will be transmitted");
+            if (Jobs.TncRunning) Jobs.StopTnc();      // no beacons, digipeating, igate or anything else on the air
+            AprsIs.Reconnect();                        // parks the APRS-IS connection while replaying
+            Changed();
+            new Thread(() => Loop(g, evs)) { IsBackground = true, Name = "replay" }.Start();
+        }
+        public static void SetSpeed(double spd)
+        {
+            lock (gate) { if (!Playing) return; double now = Offset(); speed = spd == 2 || spd == 4 ? spd : 1; playStart = DateTime.UtcNow.AddMilliseconds(-now / speed); }
+            Changed();
+        }
+        static double Offset() { return (DateTime.UtcNow - playStart).TotalMilliseconds * speed; }
+        static void Loop(int g, List<KeyValuePair<long, Dictionary<string, object>>> evs)
+        {
+            while (Playing && g == playGen)
+            {
+                lock (gate) playStart = DateTime.UtcNow;
+                Events.Publish(new Dictionary<string, object> { { "type", "demoLoop" }, { "ts", Jobs.Now() } });
+                foreach (var kv in evs)
+                {
+                    while (Playing && g == playGen && Offset() < kv.Key) Thread.Sleep(Math.Max(5, Math.Min(250, (int)((kv.Key - Offset()) / speed))));
+                    if (!Playing || g != playGen) return;
+                    var e = new Dictionary<string, object>(kv.Value);
+                    e["ts"] = Jobs.Now(); e["replay"] = true;
+                    if (Convert.ToString(e["type"]) == "line") e["type"] = "rline";
+                    Events.Publish(e, Convert.ToString(e["type"]) != "rline");
+                }
+                while (Playing && g == playGen && Offset() < playLen) Thread.Sleep(200);
+            }
+        }
+        public static void StopPlaying()
+        {
+            bool restart;
+            lock (gate) { if (!Playing) return; Playing = false; playGen++; restart = wasTnc; playSnaps = new List<long>(); }
+            Log.Write("Presentation mode: replay stopped");
+            AprsIs.Reconnect();
+            if (restart) ThreadPool.QueueUserWorkItem(_ => Jobs.StartTnc());
+            Changed();
+        }
+        // Radar while replaying a recording that has it: the snapshot for the playback time (minus the loop frame's minutes).
+        public static byte[] RadarTile(string layer, string z, string x, string y)
+        {
+            List<long> sn; string dir; double off;
+            lock (gate) { if (!Playing || playSnaps.Count == 0) return null; sn = playSnaps; dir = playDir; off = Offset(); }
+            var m = System.Text.RegularExpressions.Regex.Match(layer, @"-m(\d+)m$"); if (m.Success) off -= int.Parse(m.Groups[1].Value) * 60000;
+            int idx = 0; for (int i = 0; i < sn.Count; i++) if (sn[i] <= off) idx = i;
+            var f = Path.Combine(dir, "radar", idx.ToString(), z, x, y + ".png");
+            try { return File.Exists(f) ? File.ReadAllBytes(f) : new byte[0]; } catch { return new byte[0]; }
+        }
+        public static string RadarValid() { lock (gate) return Playing && playSnaps.Count > 0 ? DateTime.UtcNow.AddMinutes(-2).ToString("yyyy-MM-ddTHH:mm:00Z") : null; }
+        // ---- list, delete, status
+        static string Folder(string name)
+        {
+            if (string.IsNullOrEmpty(name) || !System.Text.RegularExpressions.Regex.IsMatch(name, @"^[0-9A-Za-z_\-]+$")) throw new Exception("No such recording.");
+            return Path.Combine(Root, name);
+        }
+        static Dictionary<string, object> Meta(string dir)
+        {
+            try { var f = Path.Combine(dir, "meta.json"); return File.Exists(f) ? Program.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(f)) : null; } catch { return null; }
+        }
+        public static List<object> List()
+        {
+            var r = new List<object>();
+            if (!Directory.Exists(Root)) return r;
+            foreach (var d in new DirectoryInfo(Root).GetDirectories().OrderByDescending(x => x.Name))
+            {
+                var m = Meta(d.FullName); if (m == null) continue;
+                long bytes = 0; try { bytes = d.GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); } catch { }
+                r.Add(new Dictionary<string, object> { { "name", d.Name }, { "created", m["created"] }, { "ms", m["ms"] }, { "events", m["events"] }, { "radar", m["radar"] }, { "bytes", bytes } });
+            }
+            return r;
+        }
+        public static void Delete(string name)
+        {
+            if (Playing && playName == name) throw new Exception("Stop the replay first.");
+            if (Recording && recDir != null && Path.GetFileName(recDir) == name) throw new Exception("Stop recording first.");
+            var d = Folder(name); if (Directory.Exists(d)) Directory.Delete(d, true);
+            Changed();
+        }
+        public static Dictionary<string, object> Status()
+        {
+            lock (gate)
+            {
+                var d = new Dictionary<string, object> { { "recording", Recording }, { "playing", Playing } };
+                if (Recording) { d["elapsed"] = (long)(DateTime.UtcNow - recStart).TotalMilliseconds; d["minutes"] = recMinutes; d["events"] = recEvents; d["radar"] = recRadar; d["snaps"] = snaps.Count; try { d["bytes"] = new DirectoryInfo(recDir).GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); } catch { } }
+                if (Playing) { d["name"] = playName; d["speed"] = speed; d["offset"] = (long)Offset(); d["length"] = playLen; d["radar"] = playSnaps.Count > 0; }
+                return d;
+            }
+        }
+        static void Changed() { Events.Publish(new Dictionary<string, object> { { "type", "demo" }, { "state", Status() }, { "ts", Jobs.Now() } }); }
+    }
+
+    // ---------------------------------------------------------------- Dire Wolf config helpers for working offline and presentation mode
+    static class DwConf
+    {
+        static readonly System.Text.RegularExpressions.Regex IgLine = new System.Text.RegularExpressions.Regex(@"^\s*(IGSERVER|IGLOGIN)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        public static bool HasIgate(string path)
+        {
+            try { return path != null && File.Exists(path) && File.ReadAllLines(path).Any(l => IgLine.IsMatch(l) && l.TrimStart().StartsWith("IGSERVER", StringComparison.OrdinalIgnoreCase)); } catch { return false; }
+        }
+        // A copy of the config with the igate lines turned into comments, so Dire Wolf makes no internet connection.
+        public static string WithoutIgate(string path)
+        {
+            var lines = File.ReadAllLines(path).Select(l => IgLine.IsMatch(l) ? "# (off while working offline) " + l : l);
+            string outp = Path.Combine(Program.AppDataDir, "direwolf-offline.conf");
+            File.WriteAllLines(outp, new[] { "# Made by Dire Wolf Studio from " + path + " while working offline. Edit the original, not this copy." }.Concat(lines));
+            return outp;
+        }
+    }
+
     static class Net
     {
         static readonly object gate = new object();
@@ -1317,6 +1538,40 @@ namespace DireWolfStudio
         static Timer timer;
         static bool online = true; static DateTime since = DateTime.UtcNow;
         public static void Init() { timer = new Timer(_ => Probe(), null, 15000, 60000); }
+        // Working offline (your choice): Studio makes no internet connections at all until you turn it off.
+        public static bool OfflineMode { get { return Settings.Get("offlineMode") == "true"; } }
+        public static void Guard() { if (OfflineMode) throw new Exception("working offline"); }
+        public static void SetOffline(bool off)
+        {
+            if (off == OfflineMode) return;
+            Settings.Set("offlineMode", off ? "true" : "false");
+            Log.Write(off ? "Working offline: no internet connections until you turn this off" : "Back online: internet connections allowed again");
+            Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", online }, { "offline", off }, { "ts", Jobs.Now() } });
+            AprsIs.Reconnect();
+            if (Jobs.TncRunning && DwConf.HasIgate(Jobs.TncConfPath())) ThreadPool.QueueUserWorkItem(_ => Jobs.RestartTnc(off ? "working offline: Dire Wolf's igate is off" : "back online: Dire Wolf's igate is on again"));
+        }
+        // The buttons on the Network page.
+        public static string Act(string what)
+        {
+            bool needsNet = what == "aprsis" || what == "radar" || what == "alerts" || what == "faa" || what == "lightlist" || what == "igate" || what == "tiles";
+            if (needsNet && OfflineMode) throw new Exception("Not available while you're working offline.");
+            switch (what)
+            {
+                case "aprsis": if (Settings.Get("aprsis") != "true") throw new Exception("APRS-IS is turned off in Configuration."); AprsIs.Reconnect(); return "Reconnecting to APRS-IS";
+                case "radar": case "alerts": Weather.ForceRefresh(); return "Getting the latest weather";
+                case "tiles": return "Refreshing the map in view";
+                case "faa": AcRegistry.CheckNow(); return "Checking for a newer FAA registry";
+                case "lightlist": ThreadPool.QueueUserWorkItem(_ => LightList.Refresh()); return "Checking for a newer Light List";
+                case "igate":
+                    if (!Jobs.TncRunning) throw new Exception("Start the TNC first: Dire Wolf runs the igate.");
+                    ThreadPool.QueueUserWorkItem(_ => Jobs.RestartTnc("reconnecting Dire Wolf's igate")); return "Restarting Dire Wolf to reconnect its igate";
+                case "adsb": Adsb.Reconnect(); return "Reconnecting to the aircraft source";
+                case "ais": Ais.Apply(); return "Reconnecting to the ship source";
+                case "tnc": if (Jobs.TncRunning) { ThreadPool.QueueUserWorkItem(_ => Jobs.RestartTnc("restarted from the Network page")); return "Restarting the TNC"; } Jobs.StartTnc(); return "Starting the TNC";
+            }
+            if (what.StartsWith("feed:")) { Adsb.Feeds.StartAll(); return "Reconnecting the aircraft lists"; }
+            throw new Exception("Unknown action");
+        }
         static Svc Get(string n) { Svc s; if (!svcs.TryGetValue(n, out s)) svcs[n] = s = new Svc(); return s; }
         public static void Ok(string name) { lock (gate) Get(name).Ok = DateTime.UtcNow; SetOnline(true); }
         public static void Fail(string name, string err) { lock (gate) { var s = Get(name); s.Fail = DateTime.UtcNow; s.Err = err ?? ""; } }
@@ -1332,6 +1587,7 @@ namespace DireWolfStudio
         static int probing;
         static void Probe()
         {
+            if (OfflineMode || Demo.Playing) return;
             if ((DateTime.UtcNow - LastAnyOk()).TotalSeconds < 120) return;
             if (Interlocked.Exchange(ref probing, 1) == 1) return;
             try
@@ -1348,6 +1604,7 @@ namespace DireWolfStudio
         }
         static object Row(string name, string label, string state, string detail, string saved)
         {
+            if (OfflineMode && state != "unused") { state = "paused"; detail = "Paused: you're working offline"; }
             Svc s; lock (gate) svcs.TryGetValue(name, out s);
             return new Dictionary<string, object> { { "name", name }, { "label", label }, { "state", state }, { "detail", detail ?? "" }, { "saved", saved ?? "" },
                 { "ok", s == null || s.Ok == DateTime.MinValue ? (object)null : Jobs.Epoch(s.Ok) }, { "fail", s == null || s.Fail == DateTime.MinValue ? (object)null : Jobs.Epoch(s.Fail) }, { "err", s == null ? "" : s.Err } };
@@ -1374,7 +1631,7 @@ namespace DireWolfStudio
         {
             var rows = new List<object>();
             bool isOn = Settings.Get("aprsis") == "true";
-            rows.Add(Row("aprsis", "APRS-IS (stations, objects, messages by internet)", !isOn ? "unused" : AprsIs.State == "connected" ? "ok" : AprsIs.State == "connecting" ? "idle" : "down",
+            rows.Add(Row("aprsis", "APRS-IS (stations, objects, messages by internet)", !isOn ? "unused" : AprsIs.State == "offline" ? "paused" : AprsIs.State == "connected" ? "ok" : AprsIs.State == "connecting" ? "idle" : "down",
                 isOn ? (AprsIs.State == "connected" ? "Connected to " + AprsIs.Server + (AprsIs.Verified ? ", can send" : ", receive only") : AprsIs.Detail) : "Turned off",
                 File.Exists(Path.Combine(Program.AppDataDir, "aprsis-cache.txt")) ? File.ReadAllLines(Path.Combine(Program.AppDataDir, "aprsis-cache.txt")).Length + " stations and objects, saved " + Age(File.GetLastWriteTimeUtc(Path.Combine(Program.AppDataDir, "aprsis-cache.txt"))) : ""));
             rows.Add(Row("tiles", "Map tiles (OpenStreetMap)", Svc2("tiles", true), "", TileStat()));
@@ -1383,13 +1640,28 @@ namespace DireWolfStudio
             var faa = Path.Combine(Program.AppDataDir, "faa-registry.tsv");
             rows.Add(Row("faa", "FAA aircraft registry", Svc2("faa", AcRegistry.State == "downloading" || File.Exists(faa)), AcRegistry.State == "downloading" ? "Downloading" : "Checked monthly", File.Exists(faa) ? "Saved " + Age(File.GetLastWriteTimeUtc(faa)) + ", " + (new FileInfo(faa).Length / 1048576.0).ToString("0") + " MB" : ""));
             rows.Add(Row("lightlist", "Coast Guard Light List (buoys and lights)", Svc2("lightlist", LightList.Count > 0 || LightList.State == "downloading"), LightList.State == "downloading" ? "Downloading " + LightList.Detail : LightList.Districts.Length > 0 ? "District " + LightList.Districts + ", checked weekly" : "", LightList.Count > 0 ? LightList.Count.ToString("N0") + " aids, saved " + Age(LightList.Fetched) : ""));
+            string conf = Jobs.TncConfPath(); bool ig = DwConf.HasIgate(conf);
+            rows.Add(Row("igate", "Dire Wolf igate", !ig ? "unused" : !Jobs.TncRunning ? "idle" : Svc2("igate", true), !ig ? "No igate in direwolf.conf" : !Jobs.TncRunning ? "Runs when the TNC is started" : "", ""));
             rows.Add(Row("github", "GitHub (SDR decoder downloads)", Svc2("github", svcs.ContainsKey("github")), "Only when you install SDR tools", ""));
             var local = new List<object>();
-            local.Add(new Dictionary<string, object> { { "label", "Aircraft (main source)" }, { "state", Adsb.State == "connected" ? "ok" : Adsb.State == "off" ? "unused" : Adsb.State == "connecting" ? "idle" : "down" }, { "detail", Adsb.Detail ?? "" } });
+            // Each local source: is it set up, connected, and has data arrived recently? ("quiet" thresholds suit each kind of source)
+            Func<string, string, string, string, DateTime, int, string, Dictionary<string, object>> L = (key, label, st, detail, last, quietSec, act) =>
+            {
+                string state = st == "connected" ? "ok" : st == "off" ? "unused" : st == "connecting" ? "idle" : "down";
+                if (state == "ok" && quietSec > 0 && (last == DateTime.MinValue ? (DateTime.UtcNow - Program.Started).TotalSeconds > quietSec : (DateTime.UtcNow - last).TotalSeconds > quietSec)) { state = "quiet"; detail = "No data for " + Age(last == DateTime.MinValue ? Program.Started : last).Replace(" ago", ""); }
+                return new Dictionary<string, object> { { "key", key }, { "label", label }, { "state", state }, { "detail", detail ?? "" }, { "last", last == DateTime.MinValue ? (object)null : Jobs.Epoch(last) }, { "act", act } };
+            };
+            bool tnc = Jobs.TncRunning;
+            local.Add(L("tnc", "Radio (Dire Wolf TNC)", tnc ? "connected" : "off", tnc ? (Jobs.LastRx == DateTime.MinValue ? "Running, nothing heard yet" : "Running") : "Stopped", Jobs.LastRx, 0, "tnc"));
+            if (Adsb.Source != "off") local.Add(L("adsb", "Aircraft: " + (Adsb.Source == "sdr" ? "SDR on this computer" : Adsb.Detail.Length > 0 && Adsb.State == "connected" ? Adsb.Detail : "main source"), Adsb.State, Adsb.State == "connected" ? "" : Adsb.Detail, Adsb.LastData, 120, "adsb"));
             foreach (var f in Adsb.Feeds.Snapshot(true).Cast<Dictionary<string, object>>())
-                local.Add(new Dictionary<string, object> { { "label", "Aircraft: " + (Convert.ToString(f["type"]) == "json" ? Convert.ToString(f["url"]) : Convert.ToString(f["host"]) + ":" + Convert.ToString(f["port"])) }, { "state", Convert.ToString(f["state"]) == "connected" ? "ok" : Convert.ToString(f["state"]) == "off" ? "unused" : Convert.ToString(f["state"]) == "connecting" ? "idle" : "down" }, { "detail", Convert.ToString(f["detail"]) } });
-            local.Add(new Dictionary<string, object> { { "label", "Ships (AIS)" }, { "state", Ais.State == "connected" ? "ok" : Ais.State == "off" ? "unused" : Ais.State == "connecting" ? "idle" : "down" }, { "detail", Ais.Detail ?? "" } });
-            return new Dictionary<string, object> { { "online", online }, { "since", Jobs.Epoch(since) }, { "services", rows }, { "local", local } };
+            {
+                if (!Convert.ToBoolean(f["on"])) continue;
+                object ago = f.ContainsKey("ago") ? f["ago"] : null; var last = ago == null ? DateTime.MinValue : DateTime.UtcNow.AddSeconds(-Convert.ToDouble(ago));
+                local.Add(L("feed:" + f["id"], "Aircraft" + (Convert.ToBoolean(f["uat"]) ? " (978)" : "") + ": " + (Convert.ToString(f["type"]) == "json" ? Convert.ToString(f["url"]) : Convert.ToString(f["host"]) + ":" + Convert.ToString(f["port"])), Convert.ToString(f["state"]), Convert.ToString(f["state"]) == "connected" ? "" : Convert.ToString(f["detail"]), last, 60, "feed:" + f["id"]));
+            }
+            if (Ais.Source != "off") local.Add(L("ais", "Ships: " + (Ais.Source == "sdr" ? "SDR on this computer" : "AIS"), Ais.State, Ais.State == "connected" ? "" : Ais.Detail, Ais.LastData, 600, "ais"));
+            return new Dictionary<string, object> { { "online", online }, { "offline", OfflineMode }, { "igate", ig }, { "tnc", tnc }, { "since", Jobs.Epoch(since) }, { "services", rows }, { "local", local }, { "demo", Demo.Status() } };
         }
     }
 
@@ -1407,6 +1679,7 @@ namespace DireWolfStudio
         static byte[] Http(string url, string accept)
         {
             if (url.StartsWith("file:")) return File.ReadAllBytes(new Uri(url).LocalPath);
+            Net.Guard();
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
             var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = Ua; rq.Timeout = 15000; rq.ReadWriteTimeout = 15000;
             if (rq.RequestUri.IsLoopback) rq.Proxy = null;
@@ -1420,7 +1693,9 @@ namespace DireWolfStudio
             if (!m.Success || int.Parse(m.Groups[2].Value) > 12) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
             RadarAt = DateTime.UtcNow;
             string layer = m.Groups[1].Value, file = Path.Combine(Dir, "radar", layer, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value + ".png");
-            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; } } catch { }
+            var rec = Demo.RadarTile(layer, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value);
+            if (rec != null) { if (rec.Length == 0) HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not in the recording")); else HttpServer.Send(s, 200, "image/png", rec); return; }
+            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; } } catch { }
             try
             {
                 var data = Http(Base + layer + "/" + m.Groups[2].Value + "/" + m.Groups[3].Value + "/" + m.Groups[4].Value + ".png", null);
@@ -1435,11 +1710,19 @@ namespace DireWolfStudio
                 HttpServer.Send(s, 502, "text/plain", Encoding.ASCII.GetBytes("radar unavailable"));
             }
         }
+        public static byte[] FetchTile(string layer, int z, int x, int y)
+        {
+            var data = Http(Base + layer + "/" + z + "/" + x + "/" + y + ".png", null); Net.Ok("radar"); return data;
+        }
+        // The Refresh button: fetch radar and warnings again now instead of waiting.
+        static DateTime forceUntil = DateTime.MinValue;
+        public static void ForceRefresh() { radarValidAt = DateTime.MinValue; forceUntil = DateTime.UtcNow.AddSeconds(90); lock (ag) alertsFetched = DateTime.MinValue; ThreadPool.QueueUserWorkItem(_ => { try { RadarInfo(); Refresh(); } catch { } }); }
         // When the current radar picture was made (from IEM's metadata), saved for offline.
         static DateTime radarValidAt; static string radarValid;
         public static Dictionary<string, object> RadarInfo()
         {
             RadarUsedFlag = true;
+            var demo = Demo.RadarValid(); if (demo != null) return new Dictionary<string, object> { { "valid", demo }, { "online", true }, { "recorded", true } };
             if ((DateTime.UtcNow - radarValidAt).TotalMinutes >= 2 || radarValid == null)
             {
                 try
@@ -1643,6 +1926,7 @@ namespace DireWolfStudio
                         if (url.StartsWith("file:")) text = File.ReadAllText(new Uri(url).LocalPath);
                         else
                         {
+                            Net.Guard();
                             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
                             var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = Tiles.UserAgent; rq.Timeout = 60000; rq.ReadWriteTimeout = 60000;
                             rq.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate; if (rq.RequestUri.IsLoopback) rq.Proxy = null;
@@ -2497,7 +2781,7 @@ namespace DireWolfStudio
         // Any packet by radio through Dire Wolf's KISS port.
         public static bool SendPacket(string from, string path, string info)
         {
-            if (!Jobs.TncRunning || KissPort == 0) return false;
+            if (Demo.Playing || !Jobs.TncRunning || KissPort == 0) return false;
             try
             {
                 using (var c = new TcpClient())
@@ -2554,6 +2838,7 @@ namespace DireWolfStudio
 
         static bool Send(Dictionary<string, object> o, bool kill)
         {
+            if (Demo.Playing) return false;   // presentation mode: nothing is transmitted
             string from = S(o, "from"), path = S(o, "path"), via = S(o, "via");
             string info = Info(o, kill);
             bool toIs = via == "is" || via == "both", toRf = via != "is";
@@ -2773,6 +3058,12 @@ namespace DireWolfStudio
             int wait = 5;
             while (want && g == gen)
             {
+                if (Net.OfflineMode || Demo.Playing)
+                {
+                    SetState("offline", Demo.Playing ? "Paused for presentation mode" : "Paused: you're working offline");
+                    while (want && g == gen && (Net.OfflineMode || Demo.Playing)) Thread.Sleep(1000);
+                    continue;
+                }
                 var parts = (Settings.Get("aprsisFilter") ?? "").Split('|');
                 if (parts.Length < 4) return;
                 string call = parts[0].Trim().ToUpperInvariant(); if (call.Length == 0 || call == "N0CALL") call = "N0CALL-S";
@@ -2848,7 +3139,7 @@ namespace DireWolfStudio
         static int prunedOnce;
         public static string UserAgent { get { return "DireWolfStudio/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " (amateur radio APRS map; Windows app)"; } }
 
-        public static void Serve(string path, Stream s)
+        public static void Serve(string path, Stream s, bool fresh = false)
         {
             var m = Rx.Match(path);
             int z = m.Success ? int.Parse(m.Groups[1].Value) : -1;
@@ -2875,7 +3166,8 @@ namespace DireWolfStudio
             catch { cached = null; }
 
             TimeSpan keep = maxAge > MinAge ? maxAge : MinAge;
-            if (cached != null && DateTime.UtcNow - fetched < keep) { HttpServer.Send(s, 200, "image/png", cached); return; }
+            if (cached != null && DateTime.UtcNow - fetched < keep && !fresh) { HttpServer.Send(s, 200, "image/png", cached); return; }
+            if (Net.OfflineMode) { if (cached != null) HttpServer.Send(s, 200, "image/png", cached); else HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("working offline")); return; }
 
             try
             {
@@ -2955,6 +3247,26 @@ namespace DireWolfStudio
     // aircraft registry (ReleasableAircraft.zip), downloaded on request and refreshed monthly.
     static class AcRegistry
     {
+        // The Check now button: download only if the FAA has published a newer file than the one saved.
+        public static void CheckNow()
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string src = Settings.Get("faaRegistryUrl"); if (string.IsNullOrEmpty(src)) src = "https://registry.faa.gov/database/ReleasableAircraft.zip";
+                string have = Settings.Get("faaRegistryModified"), now = null;
+                if (!src.StartsWith("file:"))
+                    try
+                    {
+                        Net.Guard(); ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+                        var rq = (HttpWebRequest)WebRequest.Create(src); rq.Method = "HEAD"; rq.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " + Tiles.UserAgent; rq.Timeout = 20000;
+                        using (var rs = (HttpWebResponse)rq.GetResponse()) now = rs.Headers[HttpResponseHeader.LastModified];
+                        Net.Ok("faa");
+                    }
+                    catch (Exception ex) { Net.Fail("faa", ex.Message); Log.Write("FAA registry check failed: " + ex.Message); return; }
+                if (now != null && now == have && File.Exists(FilePath)) { Log.Write("FAA registry: already up to date"); return; }
+                Download();
+            });
+        }
         static readonly object gate = new object();
         static bool NeedsKinds;
         static Dictionary<string, string[]> byHex;           // hex -> [N-number, owner, model, registrant type]
@@ -3040,6 +3352,7 @@ namespace DireWolfStudio
                     if (src.StartsWith("file:")) File.Copy(src.Substring(5), zip, true);     // for testing
                     else
                     {
+                        Net.Guard();
                         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
                         var req = (HttpWebRequest)WebRequest.Create(src);
                         req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " + Tiles.UserAgent;
@@ -3048,6 +3361,7 @@ namespace DireWolfStudio
                         using (var rs = resp.GetResponseStream())
                         using (var fs = File.Create(zip))
                         {
+                            try { var lm = resp.Headers[HttpResponseHeader.LastModified]; if (!string.IsNullOrEmpty(lm)) Settings.Set("faaRegistryModified", lm); } catch { }
                             var buf = new byte[65536]; long total = 0, len = resp.ContentLength; int n; DateTime last = DateTime.MinValue;
                             while ((n = rs.Read(buf, 0, buf.Length)) > 0)
                             {
@@ -3277,8 +3591,10 @@ namespace DireWolfStudio
         }
 
         // One NMEA line: !AIVDM,count,num,seq,channel,payload,fill*CS (an optional \tag block\ in front is skipped).
+        public static DateTime LastData = DateTime.MinValue;
         public static void Line(string line)
         {
+            LastData = DateTime.UtcNow;
             string t = line.Trim();
             if (t.StartsWith("\\")) { int e = t.IndexOf('\\', 1); if (e < 0) return; t = t.Substring(e + 1); }
             if (t.Length < 15 || t[0] != '!' || !(t.Substring(3, 3) == "VDM" || t.Substring(3, 3) == "VDO")) return;
@@ -3644,6 +3960,7 @@ namespace DireWolfStudio
         static byte[] Get(string url)
         {
             if (url.StartsWith("file:")) return File.ReadAllBytes(url.Substring(5));
+            Net.Guard();
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.UserAgent = Tiles.UserAgent; req.Accept = "application/vnd.github+json, */*"; req.Timeout = 30000; req.ReadWriteTimeout = 120000;
             using (var resp = (HttpWebResponse)req.GetResponse()) using (var ms = new MemoryStream()) { resp.GetResponseStream().CopyTo(ms); return ms.ToArray(); }
@@ -3779,6 +4096,76 @@ namespace DireWolfStudio
         }
     }
 
+    // Stations and objects heard on the radio, kept like the APRS-IS ones so a new window (the pop-out map) or a restart shows them.
+    static class RfCache
+    {
+        static readonly object gate = new object();
+        static readonly Dictionary<string, KeyValuePair<long, string>> latest = new Dictionary<string, KeyValuePair<long, string>>();
+        static string FilePath { get { return Path.Combine(Program.AppDataDir, "radio-cache.txt"); } }
+        static Timer timer; static bool dirty;
+        const int MaxEntries = 10000;
+
+        public static void Init()
+        {
+            try
+            {
+                if (File.Exists(FilePath))
+                    foreach (var l in File.ReadAllLines(FilePath))
+                    {
+                        int tab = l.IndexOf('\t'); long ts;
+                        if (tab > 0 && long.TryParse(l.Substring(0, tab), out ts)) { string line = l.Substring(tab + 1); string k = Key(line); if (k != null) latest[k] = new KeyValuePair<long, string>(ts, line); }
+                    }
+            }
+            catch (Exception ex) { Log.Write("Radio cache: " + ex.Message); }
+            timer = new Timer(_ => Save(), null, 60000, 60000);
+        }
+
+        // Same keys as the APRS-IS cache.
+        public static string Key(string line) { return IsCache.Key(line); }
+        static string KeyUnused(string line)
+        {
+            int c = line.IndexOf(':'), gt = line.IndexOf('>');
+            if (c < 0 || gt < 1 || gt > c || c + 1 >= line.Length) return null;
+            string info = line.Substring(c + 1);
+            char t = info[0];
+            if (t == '}') return Key(info.Substring(1));
+            if (t == ';' && info.Length >= 11) return "obj:" + info.Substring(1, 9).TrimEnd();
+            if (t == ')') { int e = info.IndexOfAny(new[] { '!', '_' }, 1); return e > 1 && e <= 10 ? "obj:" + info.Substring(1, e - 1).Trim() : null; }
+            if ("!=/@`'\x1c\x1d".IndexOf(t) >= 0) return line.Substring(0, gt).TrimEnd('*');
+            return null;
+        }
+
+        public static void Add(string line, long ts)
+        {
+            string k = Key(line); if (k == null) return;
+            lock (gate)
+            {
+                latest[k] = new KeyValuePair<long, string>(ts, line); dirty = true;
+                if (latest.Count > MaxEntries) foreach (var old in latest.OrderBy(x => x.Value.Key).Take(latest.Count - MaxEntries).Select(x => x.Key).ToList()) latest.Remove(old);
+            }
+        }
+
+        public static List<object> Since(long minTs)
+        {
+            lock (gate) return latest.Values.Where(v => v.Key >= minTs).OrderBy(v => v.Key).Select(v => (object)new Dictionary<string, object> { { "ts", v.Key }, { "line", v.Value } }).ToList();
+        }
+
+        public static void Save()
+        {
+            List<KeyValuePair<long, string>> snap;
+            lock (gate) { if (!dirty) return; dirty = false; long cut = Jobs.Now() - 48L * 3600 * 1000; snap = latest.Values.Where(v => v.Key >= cut).ToList(); }
+            try
+            {
+                var sb = new StringBuilder();
+                foreach (var v in snap) sb.Append(v.Key).Append('\t').Append(v.Value.Replace("\r", "").Replace("\n", "")).Append('\n');
+                File.WriteAllText(FilePath + ".tmp", sb.ToString(), new UTF8Encoding(false));
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                File.Move(FilePath + ".tmp", FilePath);
+            }
+            catch { }
+        }
+    }
+
     // ---------------------------------------------------------------- ADS-B aircraft from a local feeder (dump1090 and similar)
     // Port 30003 (BaseStation/SBS): decoded positions, one CSV line per message.
     // Port 30002 (raw): Mode S frames like "*8D4840D6202CC371C32CE0576098;" that we decode ourselves (DF17/18).
@@ -3836,6 +4223,8 @@ namespace DireWolfStudio
             SetState("off", "");
             Feeds.StopAll();
         }
+        public static DateTime LastData = DateTime.MinValue;
+        public static void Reconnect() { Restart(); }
         static void Restart()
         {
             int g; lock (gate) { want = Source != "off"; g = ++gen; try { if (client != null) client.Close(); } catch { } planes.Clear(); }
@@ -3870,7 +4259,7 @@ namespace DireWolfStudio
                     string line;
                     while (want && g == gen && (line = rd.ReadLine()) != null)
                     {
-                        Messages++;
+                        Messages++; LastData = DateTime.UtcNow;
                         try { if (mode == "raw") Raw(line); else Sbs(line); } catch { }
                     }
                     if (want && g == gen) throw new Exception("the feeder closed the connection");
@@ -4511,16 +4900,27 @@ namespace DireWolfStudio
         public static Job Start(string tool, List<string> args, string stdin, bool keepStdin, string cwd, bool auto)
         {
             if (!Program.Tools.Contains(tool)) throw new Exception("Unknown tool: " + tool);
+            if (tool == "direwolf" && Demo.Playing) throw new Exception("Presentation mode is replaying a recording, so the radio stays off. Exit presentation mode to start the TNC.");
             string exe = Program.ToolPath(Program.ToolDir, tool);
             if (!File.Exists(exe)) throw new Exception(Path.GetFileName(exe) + " was not found in " + Program.ToolDir);
 
             CatPtt cat = null;
+            List<string> runArgs = null;
             if (tool == "direwolf")
             {
                 cat = CatPtt.ForConfig(ConfPath(args, cwd));
                 if (cat != null) { args = new List<string>(args); args.Add("-do"); }   // Dire Wolf prints "PTT 0 = 1/0" for us to act on
+                // Working offline: run Dire Wolf from a copy of the config without its igate.
+                string cp = ConfPath(args, cwd);
+                if (Net.OfflineMode && !args.Any(a => a.StartsWith("-x")) && DwConf.HasIgate(cp))
+                {
+                    runArgs = new List<string>(args); int ci = runArgs.IndexOf("-c");
+                    string off = DwConf.WithoutIgate(cp);
+                    if (ci >= 0 && ci + 1 < runArgs.Count) runArgs[ci + 1] = off; else { runArgs.Insert(0, off); runArgs.Insert(0, "-c"); }
+                    Log.Write("Working offline: starting Dire Wolf without its igate");
+                }
             }
-            var psi = new ProcessStartInfo(exe, BuildArgs(args))
+            var psi = new ProcessStartInfo(exe, BuildArgs(runArgs ?? args))
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
@@ -4623,7 +5023,12 @@ namespace DireWolfStudio
                     if (km.Success) { ObjectBeacons.KissPort = int.Parse(km.Groups[1].Value); ObjectBeacons.TncReady(); }
                 }
                 if (text.Trim().Length > 0) lock (job.Tail) { job.Tail.Enqueue(text); while (job.Tail.Count > 20) job.Tail.Dequeue(); }
-                if (!job.IsCalibration && text.Length > 0 && text[0] == '[') { var t = text; ThreadPool.QueueUserWorkItem(_ => MsgHost.OnRf(t)); }
+                if (!job.IsCalibration && text.Length > 0 && text[0] == '[') { var t = text; ThreadPool.QueueUserWorkItem(_ => MsgHost.OnRf(t)); var rm = System.Text.RegularExpressions.Regex.Match(text, @"^\[\d+(\.\d+)?\]\s+(\S+>\S+?:.*)$"); if (rm.Success) { LastRx = DateTime.UtcNow; RfCache.Add(rm.Groups[2].Value.TrimEnd(), Now()); } }
+                if (!job.IsCalibration)
+                {
+                    if (text.IndexOf("Now connected to IGate server", StringComparison.OrdinalIgnoreCase) >= 0) Net.Ok("igate");
+                    else if (System.Text.RegularExpressions.Regex.IsMatch(text, @"(Unable to connect to|Lost connection to|Error.*connect.*) IGate server", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) Net.Fail("igate", text.Trim());
+                }
             }
             Events.Publish(new Dictionary<string, object> { { "type", "line" }, { "job", job.Id }, { "tool", job.Tool }, { "s", stream }, { "text", text }, { "ts", Now() } });
         }
@@ -4671,10 +5076,34 @@ namespace DireWolfStudio
         }
 
         public static bool TncRunning { get { lock (jobs) return jobs.Values.Any(x => x.Tool == "direwolf" && !x.IsCalibration); } }
+        public static DateTime LastRx = DateTime.MinValue;   // last packet heard on the radio
+        // The config the TNC uses (or will use): the -c from the last start, in the Dire Wolf folder.
+        public static string TncConfPath()
+        {
+            var args = new List<string>();
+            try { var saved = Settings.Get("lastStart"); if (saved != null) foreach (var o in Program.Json.Deserialize<List<object>>(saved)) args.Add(Convert.ToString(o)); } catch { }
+            return ConfPath(args, null);
+        }
+        // Stop the TNC and start it again the same way (to switch its igate on or off, or reconnect it).
+        static readonly object tncGate = new object();
+        public static void RestartTnc(string why)
+        {
+            lock (tncGate)   // one restart at a time, so two quick ones can't start Dire Wolf twice
+            {
+                Log.Write("Restarting the TNC: " + why);
+                StopTnc();
+                for (int i = 0; i < 100 && TncRunning; i++) Thread.Sleep(100);
+                if (!TncRunning) StartTnc();
+            }
+        }
 
         public static void StartTnc()
         {
-            if (TncRunning) return;
+            lock (tncGate) StartTncLocked();
+        }
+        static void StartTncLocked()
+        {
+            if (TncRunning || Demo.Playing) return;
             var args = new List<string>();
             string saved = Settings.Get("lastStart");
             try { if (saved != null) foreach (var o in Program.Json.Deserialize<List<object>>(saved)) args.Add(Convert.ToString(o)); } catch { }
@@ -4692,14 +5121,16 @@ namespace DireWolfStudio
         public static List<Dictionary<string, object>> List()
         {
             lock (jobs) return jobs.Values.Select(j => new Dictionary<string, object> {
-                { "job", j.Id }, { "tool", j.Tool }, { "started", j.Started.ToString("o") } }).ToList();
+                { "job", j.Id }, { "tool", j.Tool }, { "started", j.Started.ToString("o") }, { "cmd", j.Tool + " " + string.Join(" ", j.Args ?? new List<string>()) }, { "calib", j.IsCalibration }, { "ts", Epoch(j.Started.ToUniversalTime()) } }).ToList();
         }
 
         public static void KillAll()
         {
             ShuttingDown = true;
+            try { Demo.StopRecording(); } catch { }   // a recording in progress is saved, not lost
             try { Sdr.StopAll(); } catch { }
             try { IsCache.Save(); } catch { }
+            try { RfCache.Save(); } catch { }
             List<Job> all; lock (jobs) all = jobs.Values.ToList();
             foreach (var j in all.Where(x => x.Tool == "direwolf")) StopProcess(j);   // release PTT first
             foreach (var j in all) { j.StopRequested = true; try { if (!j.HasExited) j.Kill(); } catch { } }
@@ -5029,7 +5460,7 @@ namespace DireWolfStudio
             }
             try
             {
-                if (r.Path.StartsWith("/tile/")) { Tiles.Serve(r.Path, s); return; }
+                if (r.Path.StartsWith("/tile/")) { Tiles.Serve(r.Path, s, r.Q.ContainsKey("fresh")); return; }
                 if (r.Path.StartsWith("/wx/")) { Weather.Tile(r.Path, s); return; }
                 switch (r.Path)
                 {
@@ -5037,6 +5468,11 @@ namespace DireWolfStudio
                     case "/api/ping": SendJson(s, Ok()); return;
                     case "/mc.js": ServeResource(s, "markercluster.js", "application/javascript"); return;
                     case "/mc.css": ServeResource(s, "markercluster.css", "text/css"); return;
+                    case "/api/rfcache":
+                        {
+                            int mins; if (!r.Q.ContainsKey("minutes") || !int.TryParse(r.Q["minutes"], out mins)) mins = 2880;
+                            SendJson(s, new Dictionary<string, object> { { "items", RfCache.Since(Jobs.Now() - mins * 60000L) } }); return;
+                        }
                     case "/api/iscache":
                         {
                             long mins = 120; if (r.Q.ContainsKey("minutes")) long.TryParse(r.Q["minutes"], out mins);
@@ -5052,7 +5488,26 @@ namespace DireWolfStudio
                             double delta = 0; if (b.ContainsKey("delta")) delta = Convert.ToDouble(b["delta"], System.Globalization.CultureInfo.InvariantCulture);
                             SendJson(s, RecLevel.Change(nm, Math.Max(-12, Math.Min(12, delta)))); return;
                         }
-                    case "/api/net": SendJson(s, Net.Status()); return;
+                    case "/api/demo":
+                        if (r.Method == "POST")
+                        {
+                            var b = Body(r); string a = Str(b, "action");
+                            if (a == "record") Demo.StartRecording((int)Convert.ToDouble(b.ContainsKey("minutes") ? b["minutes"] : 30), Bool(b, "radar"));
+                            else if (a == "stop") Demo.StopRecording();
+                            else if (a == "play") Demo.Play(Str(b, "name"), b.ContainsKey("speed") ? Convert.ToDouble(b["speed"]) : 1);
+                            else if (a == "speed") Demo.SetSpeed(Convert.ToDouble(b["speed"]));
+                            else if (a == "exit") Demo.StopPlaying();
+                            else if (a == "delete") Demo.Delete(Str(b, "name"));
+                        }
+                        SendJson(s, new Dictionary<string, object> { { "state", Demo.Status() }, { "list", Demo.List() } }); return;
+                    case "/api/net":
+                        if (r.Method == "POST")
+                        {
+                            var b = Body(r);
+                            if (b.ContainsKey("offline")) Net.SetOffline(Bool(b, "offline"));
+                            if (b.ContainsKey("act")) { var msg = Net.Act(Str(b, "act")); var st = Net.Status(); st["message"] = msg; SendJson(s, st); return; }
+                        }
+                        SendJson(s, Net.Status()); return;
                     case "/api/lights":
                         {
                             if (r.Method == "POST") { ThreadPool.QueueUserWorkItem(_ => LightList.Refresh()); }
@@ -5435,6 +5890,7 @@ namespace DireWolfStudio
         {
             string q = r.Q.ContainsKey("q") ? r.Q["q"] : "";
             if (q.Trim().Length < 3) throw new Exception("Type at least a few characters of the address or place.");
+            if (Net.OfflineMode) throw new Exception("Looking up an address needs the internet, and you're working offline.");
             try
             {
                 ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2

@@ -264,6 +264,33 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .grpmem .chip small{color:var(--muted)}
 .grpmem .x{background:none;border:0;color:var(--muted);cursor:pointer;padding:0 4px;font-size:11px}.grpmem .x:hover{color:var(--bad,#E5484D)}
 .groupsbody{max-height:70vh;overflow:auto}
+.netpill{background:none;cursor:pointer;font:inherit}
+.netpill.ok i{background:var(--green)}
+.netpill.warn{color:#F5B94B;border-color:rgba(245,185,75,.55)} .netpill.warn i{background:#F5B94B}
+.netpill.bad{color:var(--red);border-color:rgba(242,107,91,.6)} .netpill.bad i{background:var(--red)}
+.netpill.offline{color:var(--amber);border-color:var(--amber-dim);background:rgba(240,176,60,.1)} .netpill.offline i{background:var(--amber)}
+.netpill:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.offcard{display:flex;gap:18px;align-items:flex-start;margin-bottom:16px}
+.offcard.on{background:rgba(240,176,60,.09);border-color:var(--amber-dim)}
+.switch{flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;background:var(--line2);cursor:pointer;display:flex;justify-content:flex-start}
+.switch span{width:24px;height:24px;border-radius:12px;background:var(--ink)}
+.switch[aria-checked="true"]{background:var(--amber);justify-content:flex-end}
+.offlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.netst.paused,.netst.quiet{background:rgba(240,176,60,.16);color:var(--amber)} .netst.down.bad{background:rgba(242,107,91,.16);color:var(--red)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.offdlg{background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:12px;padding:22px 24px;max-width:480px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.offdlg::backdrop{background:rgba(0,0,0,.45)}
+.demobar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 24px;background:#3A3020;border-bottom:1px solid var(--amber-dim);color:var(--ink)}
+.demobar[hidden]{display:none}
+.demobar b{color:var(--amber)}
+.demobar select{width:auto;padding:3px 26px 3px 8px}
+.demobar .btn{margin-left:auto}
+.demohide{display:none}
+body.demo:not(.demomsgs) section[data-page="messages"] > :not(.demohide){display:none !important}
+body.demo:not(.demomsgs) .demohide{display:block}
+body.demo #isPass, body.demo #cIgPass{-webkit-text-security:disc}
+body.demo #cfText{filter:blur(6px);pointer-events:none}
 .netchip{background:none;cursor:pointer;padding:3px 7px;font:inherit;color:var(--muted);opacity:.6}
 .netchip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6}
 .netchip span:empty{display:none}
@@ -543,7 +570,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <button class="nav" data-go="coords"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Coordinates</span></button>
   <button class="nav" data-go="gpx"><svg viewBox="0 0 24 24"><path d="M3 18l5-6 4 3 5-8 4 5"/><circle cx="3" cy="18" r="1"/></svg><span>Track export</span></button>
   <button class="nav" data-go="cmd"><svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 17h7"/></svg><span>Command line</span><i class="dot" id="dotCmd"></i></button>
-  <button class="nav" data-go="net"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z"/></svg><span>Internet</span></button>
+  <button class="nav" data-go="demo"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M10 8l4 2-4 2z"/></svg><span>Presentation</span></button>
+  <button class="nav" data-go="net"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z"/></svg><span>Network</span></button>
   <button class="nav" data-go="docs"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Documentation</span></button>
 
   <div class="foot">
@@ -554,11 +582,17 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 </aside>
 
 <main>
+  <div class="demobar" id="demoBar" hidden role="status">
+    <b>Presentation mode:</b> <span id="demoBarText">replaying recorded traffic. Nothing is transmitted.</span>
+    <label class="small">Speed <select id="demoBarSpeed" aria-label="Replay speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <button class="btn sm" id="demoBarExit" type="button">Exit presentation mode</button>
+  </div>
   <header class="top">
     <div><h1 id="pageTitle">Station</h1><div class="sub" id="pageSub"></div></div>
     <div class="right" id="topChips">
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
-      <button class="chip netchip" id="chipNet" title="Internet: working. Click for details."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z"/></svg><span></span></button>
+      <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
+      <button class="chip netpill ok" id="chipNet" title="Internet: working. Click to work offline."><i></i><span>Online</span></button>
       <span class="chip" id="chipTnc"><i></i><span>TNC stopped</span></span>
     </div>
   </header>
@@ -670,6 +704,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 
 <!-- ======================================================= MESSAGES -->
 <section data-page="messages" data-title="Messages" data-sub="APRS messages to and from your callsign">
+  <div class="demohide note tip">Messages are hidden during presentation mode, so private conversations stay private. <button class="btn sm" id="demoShowMsgs" type="button" style="margin-left:8px">Show messages</button></div>
   <div id="msgOff" class="note warn" style="display:none">The TNC isn't running. Start it from Station to send and receive messages.</div>
   <div class="msgwrap">
     <div class="convs">
@@ -1280,15 +1315,59 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 </section>
 
 <!-- ======================================================= DOCS -->
-<section data-page="net" data-title="Internet" data-sub="What the Studio gets from the internet, and what's saved for when it's down">
+<section data-page="demo" data-title="Presentation" data-sub="Record a busy stretch of traffic, then replay it for a talk with nothing transmitted">
+  <div class="panel"><h2>Record for a presentation</h2>
+    <p class="hint" style="margin:0 0 10px">Records everything the Studio receives: APRS from the radio and the internet, aircraft (1090 and 978 MHz), ships and buoys. Pick a busy time, such as a weekday afternoon with the ferries running. You can keep using the Studio normally while it records.</p>
+    <div class="row" style="gap:16px;align-items:flex-end;flex-wrap:wrap">
+      <div class="field" style="margin:0"><label class="l" for="demoLen">Record for</label><select id="demoLen"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></div>
+      <label class="check" style="margin-bottom:8px"><input type="checkbox" id="demoRadar"> Include weather radar <span class="muted small">(adds about 10 MB an hour; needs the internet while recording)</span></label>
+      <button class="btn primary" id="demoRec" type="button" style="margin-bottom:4px">Start recording</button>
+    </div>
+    <div class="state" id="demoRecState" style="margin-top:10px"></div>
+  </div>
+  <div class="panel" style="margin-top:16px"><h2>Recordings</h2>
+    <div class="row" style="gap:10px;margin-bottom:8px"><label class="small" for="demoSpeed">Replay speed</label><select id="demoSpeed" style="width:auto"><option value="1">1× (real time)</option><option value="2">2×</option><option value="4">4×</option></select></div>
+    <table class="tbl"><thead><tr><th>Recorded</th><th>Length</th><th>Size</th><th>Weather radar</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="demoList"></tbody></table>
+  </div>
+  <div class="panel" style="margin-top:16px"><h2>While a recording plays</h2>
+    <ul class="offlist">
+      <li>Nothing is transmitted: the TNC stops (no beacons, digipeating or igate), APRS-IS pauses and nothing is sent to APRS. Both start again when you exit, if they were running.</li>
+      <li>The recording loops. Times are shifted to now, so stations show as heard minutes ago.</li>
+      <li>Every map control works: the list window, Follow, Show track, filters, aircraft shapes, ferry colors, buoy lights and the emergency alarm.</li>
+      <li>Passcodes are hidden, and Messages are hidden unless you choose to show them. Replayed messages aren't added to your conversations.</li>
+      <li>Weather radar and warnings are live, unless the recording has its own radar.</li>
+      <li>A banner at the top says it's a replay, so nobody mistakes it for live data.</li>
+    </ul>
+  </div>
+</section>
+<section data-page="net" data-title="Network" data-sub="Your internet and local connections, and what's saved for when the internet is down">
+  <div class="panel offcard" id="offCard">
+    <button type="button" class="switch" id="offSwitch" role="switch" aria-checked="false" aria-labelledby="offTitle"><span></span></button>
+    <div style="flex:1">
+      <h2 id="offTitle" style="margin:0 0 4px">Work offline</h2>
+      <p class="muted" id="offText" style="margin:0">Turn this on and the Studio makes no internet connections until you turn it off. Your radio, your Pi's aircraft and ship feeds, and saved maps keep working. The Studio remembers this setting after a restart.</p>
+    </div>
+  </div>
+  <div class="grid two" style="margin-bottom:16px">
+    <div class="panel"><h2>Stops while offline</h2>
+      <ul class="offlist"><li>APRS-IS: stations, objects and messages by internet</li><li>Weather radar and warnings (the last saved radar still shows)</li><li>Map areas you haven't viewed yet</li><li>FAA registry and Light List updates, address lookups</li><li>Dire Wolf's igate (Dire Wolf restarts for a few seconds without it)</li></ul></div>
+    <div class="panel"><h2>Keeps working</h2>
+      <ul class="offlist"><li>Radio: receiving, beacons, messages and objects over the air</li><li>Aircraft from your Pi (1090 and 978 MHz)</li><li>Ships and buoys from AIS</li><li>Saved map tiles, ship names, FAA registry and Light List</li><li>Airline colors, aircraft shapes and the ferry fleet (built in)</li></ul></div>
+  </div>
   <div class="note tip" id="netSummary"></div>
   <div class="panel"><h2>Internet services</h2>
-    <table class="tbl"><thead><tr><th>Service</th><th>Status</th><th>Last worked</th><th>Saved for offline</th></tr></thead><tbody id="netRows"></tbody></table>
-    <p class="hint" style="margin-top:8px">The Studio watches the connections it already makes. Only when everything has been quiet for 2 minutes does it try one small connection a minute to see whether the internet is back. Map tiles are saved as you view them and kept at least 7 days; OpenStreetMap doesn't allow downloading areas ahead of time.</p></div>
-  <div class="panel"><h2>Local network</h2>
-    <table class="tbl"><tbody id="netLocal"></tbody></table>
-    <p class="hint" style="margin-top:8px">Feeders on your own network (dump1090, dump978, AIS-catcher) and radio don't need the internet.</p></div>
+    <table class="tbl"><thead><tr><th>Service</th><th>Status</th><th>Last worked</th><th>Saved for offline</th><th><span class="sr">Refresh</span></th></tr></thead><tbody id="netRows"></tbody></table>
+    <p class="hint" style="margin-top:8px">The Studio watches the connections it already makes. Only when everything has been quiet for 2 minutes does it try one small connection a minute to see whether the internet is back. Map tiles are saved as you view them and kept at least 7 days; OpenStreetMap doesn't allow downloading areas ahead of time, so Refresh on map tiles reloads only the area in view.</p></div>
+  <div class="panel" style="margin-top:16px"><h2>Local network</h2>
+    <table class="tbl"><thead><tr><th>Source</th><th>Status</th><th>Last data</th><th>Details</th><th><span class="sr">Reconnect</span></th></tr></thead><tbody id="netLocal"></tbody></table>
+    <p class="hint" style="margin-top:8px">Feeders on your own network (dump1090, dump978, AIS-catcher), an SDR on this computer and the radio don't need the internet, and working offline doesn't pause them. A source is "Quiet" when it's connected but nothing has arrived for a while: 2 minutes for 1090 aircraft, 1 minute for an aircraft list, 10 minutes for ships.</p></div>
 </section>
+<dialog id="offDlg" class="offdlg" aria-labelledby="offDlgT">
+  <h2 id="offDlgT" style="margin:0 0 10px">Go offline?</h2>
+  <p id="offDlgP" style="margin:0 0 8px"></p>
+  <p class="muted small" id="offDlgP2" style="margin:0"></p>
+  <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn" id="offDlgNo" type="button">Cancel</button><button class="btn primary" id="offDlgYes" type="button">Go offline</button></div>
+</dialog>
 <section data-page="docs" data-title="Documentation" data-sub="Guides that came with Dire Wolf">
   <div class="doclist" id="docList"></div>
   <div class="panel" style="margin-top:16px">
@@ -1522,8 +1601,11 @@ function connectEvents(){
     if (ev.type === 'adsb'){ ADSB.onEvent(ev); return; }
     if (ev.type === 'acSend'){ ACS.set(ev.list); return; }
     if (ev.type === 'groups'){ GRP.set(ev.state); return; }
-    if (ev.type === 'net'){ NET.set(ev.online); if (ev.online) MSG.tick(); return; }
+    if (ev.type === 'net'){ NET.set(ev.online, ev.offline); if (ev.online && !ev.offline) MSG.tick(); NET.load(); return; }
     if (ev.type === 'objKill'){ try { MAP.killed(ev.name); } catch(e){} return; }
+    if (ev.type === 'demo'){ DEMO.set(ev.state); return; }
+    if (ev.type === 'demoLoop'){ return; }
+    if (ev.type === 'rline'){ if (DEMO.playing) try { tncLine(stripAnsi(ev.text), ev.s, ev.ts); } catch(e){} return; }
     if (ev.type === 'autoAnswer'){ toast('Answered '+({'?APRSP':'a position request','?APRST':'a path query','?APRS?':'a query list request','?VER':'a version query'}[ev.q]||ev.q)+' from '+ev.from+' ('+(ev.via==='rf'?'radio':'internet')+').'); return; }
     if (ev.type === 'adsbFeeds'){ if (ADSB.cfg) ADSB.cfg.feeds = ev.feeds; ADSB.feedStatus(ev.feeds); return; }
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
@@ -3097,6 +3179,7 @@ const MSG = {
   conv(call){ return this.convs[call] || (this.convs[call] = {call, items:[], unread:0}); },
   badge(){ const n = Object.values(this.convs).reduce((a,c) => a+(c.unread||0), 0) + (() => { try { return (GRP.st.groups||[]).reduce((a,g) => a + GRP.unread(g.name), 0); } catch(e){ return 0; } })(); $('#msgBadge').textContent = n; $('#msgBadge').classList.toggle('show', n>0); },
   onPacket(p){
+    if (DEMO.playing) return;   // presentation mode: replayed messages aren't added to your conversations
     const info = p.info || ''; if (info[0] !== ':' || info[10] !== ':') return;
     const to = info.slice(1,10).trim().toUpperCase(), body = info.slice(11), from = p.src.toUpperCase();
     if (!MY.call || to !== MY.call || p.dir==='tx' || from === MY.call) return;
@@ -3534,7 +3617,7 @@ setInterval(() => GROUPS.render(), 30e3);
 const WX = {
   live:null, frames:[], timer:null, playing:false, stamp:0, valid:null, alertsLayer:null, atStation:[], playLoops:0,
   url(layer){ return '/wx/'+layer+'/{z}/{x}/{y}.png?t='+TOKEN+'&v='+this.stamp; },
-  opts(){ return {maxNativeZoom:11, maxZoom:18, opacity:(+$('#mapWxOp').value||70)/100, zIndex:350, attribution:'Radar and warnings: National Weather Service (radar via Iowa Environmental Mesonet)'}; },
+  opts(){ return {maxNativeZoom:DEMO.radar ? 9 : 11, maxZoom:18, opacity:(+$('#mapWxOp').value||70)/100, zIndex:350, attribution:'Radar and warnings: National Weather Service (radar via Iowa Environmental Mesonet)'}; },
   on(){ return $('#mapWx').checked; },
   apply(){
     if (!MAP.map) return;
@@ -3632,20 +3715,122 @@ function wxLabel(w){
 }
 
 /* ================================================ INTERNET STATUS */
+/* ================================================ PRESENTATION MODE */
+const DEMO = {
+  playing:false, recording:false, radar:false, st:null, list:[],
+  async load(){ try { const r = await api('/api/demo'); this.list = r.list || []; this.set(r.state); } catch(e){} },
+  set(st){
+    if (!st) return;
+    const was = this.playing, wasRadar = this.radar;
+    this.st = st; this.playing = !!st.playing; this.recording = !!st.recording; this.radar = !!(st.playing && st.radar);
+    document.body.classList.toggle('demo', this.playing);
+    if (!this.playing) document.body.classList.remove('demomsgs');
+    $('#demoBar').hidden = !this.playing;
+    if (this.playing) { $('#demoBarSpeed').value = String(st.speed || 1); $('#demoBarText').textContent = 'replaying the recording from ' + this.when(st.name) + '. Nothing is transmitted.'; }
+    if (was && !this.playing) { toast('Presentation mode ended. Reloading to clear the replayed traffic.'); setTimeout(() => location.reload(), 900); return; }
+    if (wasRadar !== this.radar) try { if (WX.live) { MAP.map.removeLayer(WX.live); WX.live = null; } WX.apply(); } catch(e){}
+    this.render();
+  },
+  when(name){ const m = /^(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)/.exec(name||''); if (!m) return name||''; const d = new Date(+m[1], m[2]-1, +m[3], +m[4], +m[5]); return d.toLocaleDateString([], {month:'short', day:'numeric'}) + ', ' + d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); },
+  dur(ms){ const s = Math.round((ms||0)/1000); return s >= 3600 ? Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min' : Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s'; },
+  size(b){ return b > 1048576 ? (b/1048576).toFixed(1)+' MB' : Math.max(1, Math.round((b||0)/1024))+' KB'; },
+  render(){
+    const st = this.st || {};
+    const rb = $('#demoRec'); rb.textContent = this.recording ? 'Stop recording' : 'Start recording'; rb.disabled = this.playing;
+    $('#demoLen').disabled = $('#demoRadar').disabled = this.recording || this.playing;
+    $('#demoRecState').className = 'state' + (this.recording ? ' ok' : '');
+    $('#demoRecState').textContent = this.recording ? `Recording: ${this.dur(st.elapsed)} of ${st.minutes} min, ${(st.events||0).toLocaleString()} updates, ${this.size(st.bytes)}${st.radar ? ', ' + st.snaps + ' radar snapshot' + (st.snaps===1?'':'s') : ''}. It stops on its own at ${st.minutes} minutes.`
+      : this.playing ? 'A recording is playing. Exit presentation mode to record.' : '';
+    $('#demoList').innerHTML = this.list.length ? this.list.map(r => `<tr><td>${esc(this.when(r.name))}</td><td>${this.dur(r.ms)}</td><td>${this.size(r.bytes)}</td><td>${r.radar ? 'Yes' : '—'}</td>
+      <td style="text-align:right;white-space:nowrap">${this.playing && st.name === r.name ? '<span class="netst ok">Playing</span>' : `<button class="btn sm primary" data-demoplay="${esc(r.name)}" type="button"${this.recording?' disabled':''}>Play</button>`}
+      <button class="btn sm" data-demodel="${esc(r.name)}" type="button" aria-label="Delete the recording from ${esc(this.when(r.name))}"${this.playing && st.name === r.name ? ' disabled' : ''}>Delete</button></td></tr>`).join('')
+      : `<tr><td colspan="5" class="muted">No recordings yet. Record a few minutes above to try it.</td></tr>`;
+  },
+  async act(body){ try { const r = await api('/api/demo', body); this.list = r.list || []; this.set(r.state); return true; } catch(e){ toast(e.message, true); return false; } }
+};
+$('#demoRec').onclick = () => DEMO.recording ? DEMO.act({action:'stop'}).then(ok => ok && toast('Recording saved.')) : DEMO.act({action:'record', minutes:+$('#demoLen').value, radar:$('#demoRadar').checked}).then(ok => ok && toast('Recording.'));
+$('#demoList').addEventListener('click', async e => {
+  const p = e.target.closest('[data-demoplay]'), d = e.target.closest('[data-demodel]');
+  if (p) { if (await DEMO.act({action:'play', name:p.dataset.demoplay, speed:+$('#demoSpeed').value})) { toast('Presentation mode: replaying. Nothing will be transmitted.'); go('map'); } }
+  if (d && confirm('Delete the recording from ' + DEMO.when(d.dataset.demodel) + '? This can\'t be undone.')) DEMO.act({action:'delete', name:d.dataset.demodel});
+});
+$('#demoBarSpeed').onchange = () => DEMO.act({action:'speed', speed:+$('#demoBarSpeed').value});
+$('#demoBarExit').onclick = () => DEMO.act({action:'exit'});
+$('#demoShowMsgs').onclick = () => document.body.classList.add('demomsgs');
+setInterval(() => { if (DEMO.recording && $('section[data-page="demo"]').classList.contains('on')) DEMO.load(); }, 5000);
+setTimeout(() => DEMO.load(), 1000);
+
 const NET = {
-  online:true, st:null,
-  set(on){ this.online = on; const c = $('#chipNet'); c.classList.toggle('off', !on); c.querySelector('span').textContent = on ? '' : 'Offline · using saved data'; c.title = on ? 'Internet: working. Click for details.' : 'The internet isn\'t reachable. Radio, maps you\'ve viewed and saved data still work. Click for details.'; if ($('section[data-page="net"]').classList.contains('on')) this.load(); },
-  async load(){ try { this.st = await api('/api/net'); this.set(this.st.online); this.render(); } catch(e){} },
+  online:true, offline:false, st:null,
+  set(on, off){
+    this.online = on; if (off != null) this.offline = off;
+    const c = $('#chipNet');
+    c.className = 'chip netpill ' + (this.offline ? 'offline' : on ? 'ok' : 'warn');
+    c.querySelector('span').textContent = this.offline ? 'Offline (your choice)' : on ? 'Online' : 'No internet · using saved data';
+    c.title = this.offline ? 'You chose to work offline. Click to go back online.' : on ? 'Internet: working. Click to work offline.' : 'The internet isn\'t reachable. Radio, maps you\'ve viewed and saved data still work. Click to work offline.';
+    const sw = $('#offSwitch'); sw.setAttribute('aria-checked', this.offline ? 'true' : 'false'); $('#offCard').classList.toggle('on', this.offline);
+    $('#offText').innerHTML = this.offline ? '<b style="color:var(--amber)">The Studio is offline because you chose it.</b> Nothing goes to or comes from the internet. Messages and objects set to go by internet wait here and go out when you turn this off.'
+      : 'Turn this on and the Studio makes no internet connections until you turn it off. Your radio, your Pi\'s aircraft and ship feeds, and saved maps keep working. The Studio remembers this setting after a restart.';
+    if ($('section[data-page="net"]').classList.contains('on')) this.render();
+  },
+  async load(){ try { this.st = await api('/api/net'); this.set(this.st.online, this.st.offline); this.local(); this.render(); } catch(e){} },
+  // The Local pill: green when every local source is delivering, amber when one is quiet, red when one can't be reached.
+  local(){
+    const rows = (this.st && this.st.local || []).filter(r => r.state !== 'unused' && r.key !== 'tnc'), c = $('#chipLocal');
+    if (!rows.length) { c.hidden = true; return; }
+    c.hidden = false;
+    const bad = rows.filter(r => r.state === 'down'), quiet = rows.filter(r => r.state === 'quiet' || r.state === 'idle');
+    const short = r => r.label.replace(/^Aircraft \(978\).*/, '978 feed').replace(/^Aircraft:.*/, 'aircraft feed').replace(/^Ships.*/, 'ship feed');
+    c.className = 'chip netpill ' + (bad.length ? 'bad' : quiet.length ? 'warn' : 'ok');
+    c.querySelector('span').textContent = bad.length ? 'Local: ' + short(bad[0]) + ' down' : quiet.length ? 'Local: ' + short(quiet[0]) + ' quiet' : 'Local';
+    c.title = bad.length || quiet.length ? 'Local network: ' + [...bad, ...quiet].map(r => r.label + ' (' + (r.detail || r.state) + ')').join('; ') + '. Click for details.' : 'Local network: every local source is delivering. Click for details.';
+  },
   render(){
     const st = this.st; if (!st) return;
-    const word = {ok:'Working', idle:'Not used yet', down:'Not reachable', unused:'Off'}, ago = t => { if (!t) return ''; const m = Math.round((Date.now()-t)/60000); return m < 1 ? 'just now' : m < 60 ? m+' min ago' : m < 2880 ? Math.round(m/60)+' h ago' : Math.round(m/1440)+' days ago'; };
-    $('#netSummary').innerHTML = st.online ? '<b>Internet is working.</b> Everything below that uses it is available.' : `<b>The internet isn't reachable</b> (since ${new Date(st.since).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}). Radio works as normal; saved maps, radar, warnings and APRS-IS stations are shown with their age, and messages for the internet wait until it's back.`;
-    $('#netRows').innerHTML = st.services.map(r => `<tr><td><b>${esc(r.label)}</b>${r.detail ? `<div class="small muted">${esc(r.detail)}</div>` : ''}</td><td><span class="netst ${r.state}">${word[r.state]||r.state}</span>${r.state==='down' && r.err ? `<div class="small muted">${esc(r.err)}</div>` : ''}</td><td class="small">${r.ok ? 'Worked '+ago(r.ok) : '—'}</td><td class="small">${esc(r.saved||'')}</td></tr>`).join('');
-    $('#netLocal').innerHTML = st.local.map(r => `<tr><td><b>${esc(r.label)}</b></td><td><span class="netst ${r.state}">${word[r.state]||r.state}</span></td><td class="small muted" colspan="2">${esc(r.detail||'')}</td></tr>`).join('');
+    const word = {ok:'Working', idle:'Not used yet', down:'Not reachable', unused:'Off', paused:'Paused (offline)', quiet:'Quiet'}, ago = t => { if (!t) return '—'; const m = Math.round((Date.now()-t)/60000); return m < 1 ? 'just now' : m < 60 ? m+' min ago' : m < 2880 ? Math.round(m/60)+' h ago' : new Date(t).toLocaleDateString(); };
+    const act = {aprsis:'Reconnect', radar:'Refresh', alerts:'Refresh', tiles:'Refresh', igate:'Reconnect', faa:'Check now', lightlist:'Check now'};
+    const tip = {aprsis:'Disconnect and connect again', radar:'Get the latest radar now', alerts:'Get the latest warnings now', tiles:'Download the map again for the area in view', igate:'Restart Dire Wolf to reconnect its igate', faa:'Download the registry only if a newer one is out', lightlist:'Download the Light List only if a newer one is out'};
+    const btn = (k, label, t, dis) => `<button class="btn sm" data-netact="${esc(k)}" title="${esc(dis ? 'Not available while offline' : t)}" aria-label="${esc(label)}"${dis ? ' disabled' : ''}>${esc(label.split(':')[0])}</button>`;
+    $('#netSummary').style.display = st.offline ? 'none' : '';
+    $('#netSummary').innerHTML = st.online ? '<b>Internet is working.</b> Everything below that uses it is available.' : `<b>The internet isn't reachable</b> (since ${new Date(st.since).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}). The Studio keeps using saved data, and tries again on its own.`;
+    $('#netRows').innerHTML = st.services.map(r => `<tr><td><b>${esc(r.label)}</b>${r.detail ? `<div class="small muted">${esc(r.detail)}</div>` : ''}</td><td><span class="netst ${r.state}">${word[r.state]||r.state}</span>${r.state==='down' && r.err ? `<div class="small muted">${esc(r.err)}</div>` : ''}</td><td class="small">${ago(r.ok)}</td><td class="small">${esc(r.saved||'')}</td>`
+      + `<td style="text-align:right">${act[r.name] && r.state !== 'unused' ? btn(r.name, act[r.name] + ': ' + r.label, tip[r.name], st.offline) : ''}</td></tr>`).join('');
+    $('#netLocal').innerHTML = (st.local||[]).map(r => `<tr><td><b>${esc(r.label)}</b></td><td><span class="netst ${r.state}${r.state==='down'?' bad':''}">${r.key==='tnc' ? (r.state==='ok'?'Running':'Stopped') : word[r.state]||r.state}</span></td><td class="small">${r.last ? ago(r.last) : '—'}</td><td class="small muted">${esc(r.detail||'')}</td>`
+      + `<td style="text-align:right">${r.act && (r.state !== 'unused' || r.key === 'tnc') ? btn(r.act, (r.key==='tnc' ? (r.state==='ok'?'Restart':'Start') : 'Reconnect') + ': ' + r.label, r.key==='tnc' ? (r.state==='ok'?'Stop the TNC and start it again':'Start the TNC') : 'Disconnect and connect again', false) : ''}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="muted">No local sources set up.</td></tr>';
+  },
+  async act(k, b){
+    if (b) b.disabled = true;
+    try {
+      const r = await api('/api/net', {act:k}); this.st = r; this.set(r.online, r.offline); this.local(); this.render(); toast(r.message + '.');
+      if (k === 'radar' || k === 'alerts') setTimeout(() => { try { WX.stamp = -1; WX.refresh(); WX.alerts(); } catch(e){} }, 1500);
+      if (k === 'tiles' && MAP.tiles) MAP.tiles.setUrl('/tile/{z}/{x}/{y}.png?t='+TOKEN+'&fresh='+Date.now());
+      setTimeout(() => this.load(), 4000);
+    } catch(e){ toast(e.message, true); if (b) b.disabled = false; }
+  },
+  // Going offline asks first when it would restart Dire Wolf (its igate), and always from the top-bar pill.
+  async toggle(fromPill){
+    const off = !this.offline;
+    if (off) {
+      if (!this.st) await this.load();
+      const igate = this.st && this.st.igate && this.st.tnc;
+      if (igate || fromPill) {
+        $('#offDlgP').textContent = 'The Studio will disconnect from APRS-IS and stop all internet use.' + (igate ? ' Dire Wolf is running with its igate on, so it restarts for a few seconds without it.' : '') + ' Your radio keeps working.';
+        $('#offDlgP2').textContent = igate ? 'Turning Offline back off restores the igate the same way.' : 'Turn it back on from this pill or the Network page.';
+        const dlg = $('#offDlg'); dlg.showModal();
+        const ok = await new Promise(res => { $('#offDlgYes').onclick = () => { dlg.close(); res(true); }; $('#offDlgNo').onclick = () => { dlg.close(); res(false); }; dlg.oncancel = () => res(false); });
+        if (!ok) return;
+      }
+    }
+    try { const r = await api('/api/net', {offline:off}); this.st = r; this.set(r.online, r.offline); this.local(); this.render(); toast(off ? 'Working offline.' : 'Back online.'); }
+    catch(e){ toast(e.message, true); }
   }
 };
-setInterval(() => { if ($('section[data-page="net"]').classList.contains('on')) NET.load(); }, 15e3);
-$('#chipNet').onclick = () => go('net');
+setInterval(() => NET.load(), 15e3); setTimeout(() => NET.load(), 1500);
+$('#chipNet').onclick = () => NET.toggle(true);
+$('#chipLocal').onclick = () => go('net');
+$('#offSwitch').onclick = () => NET.toggle(false);
+document.addEventListener('click', e => { const b = e.target.closest('[data-netact]'); if (b) NET.act(b.dataset.netact, b); });
 
 /* ================================================ CONFIGURATION MENU */
 // Groups the Configuration sections behind a menu on the left, one group at a time, with a status line under each.
@@ -4017,7 +4202,7 @@ const MAP = {
       this.map = L.map('mapBox', {worldCopyJump:true, maxZoom:18}).setView(MY.lat!=null ? [MY.lat, MY.lon] : [47.6, -122.5], MY.lat!=null ? 9 : 7);
       this.applyView();
       this.makeCluster();
-      const tiles = L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
+      const tiles = this.tiles = L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
       this.base = tiles; tiles.setOpacity((+$('#mapFade').value||100)/100);
       this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); }, 800); });
       setTimeout(() => { WX.apply(); try { MLIST.init(); } catch(err){} }, 0);
@@ -4975,6 +5160,22 @@ $('#mapStale').onchange = () => { saveMapPrefs(); staleSweep(); };
 $('#mapCluster').onchange = () => { saveMapPrefs(); MAP.makeCluster(); };
 
 /* ---- bring back APRS-IS stations and objects saved by the host */
+/* ---- stations heard on the radio before this window opened (the pop-out map, or after a restart) */
+async function loadRfCache(){
+  try {
+    const mins = +$('#mapStale').value || 0;
+    const r = await api('/api/rfcache?minutes='+(mins || 2880));
+    (r.items||[]).forEach(it => { const ap = aprsParse(it.line); if (ap && ap.lat!=null) MAP.feed(ap, 'rf', {ts:it.ts}); });
+  } catch(e){}
+}
+// A window opened while the TNC is already running (the pop-out map, or a reload) attaches to it,
+// even when the moment it started is no longer in the recent-events history.
+async function adoptRunningJobs(){
+  try {
+    const list = await api('/api/jobs');
+    (list||[]).forEach(x => { if (x.tool !== 'direwolf' || x.calib || jobs[x.job]) return; const j = jobRec(x.job, 'direwolf'); j.cmd = x.cmd; j.ts = x.ts; startHooks.forEach(f => f(j)); });
+  } catch(e){}
+}
 async function loadIsCache(){
   try {
     const mins = +$('#mapStale').value || 0;
@@ -5530,9 +5731,9 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   } catch(e){}
   loadMapPrefs();
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - Dire Wolf Studio'; setTimeout(() => go('map'), 0); }
-  connectEvents();
+  adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); ISTX.load();
+  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); ISTX.load();
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');
   let done = false; try { done = localStorage.getItem('dws.setupDone') === '1'; } catch(e){}

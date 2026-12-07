@@ -509,7 +509,7 @@ BUOYS AND LIGHTS
   List number, range and height.
 - Light List: the Studio downloads the district around your station
   (District 13 for Washington and Oregon) and refreshes it weekly when
-  online; it's saved for offline use. Its status is on the Internet page.
+  online; it's saved for offline use. Its status is on the Network page.
 - Map switches: Buoys and lights, and Light flashing (off = steady glow).
 - Not for navigation. Always use official charts and the Light List.
 
@@ -591,3 +591,33 @@ What's new in 1.31.0
   it now removes it from its own map as soon as the kill goes out. A
   removed object received from another station is hidden too, and comes
   back if that station reports it again.
+
+What's new in 1.32.0
+--------------------
+- The Internet page is now the Network page.
+- Work offline: a switch on the Network page (and the Online pill at the
+  top of the window) stops every internet connection: APRS-IS, weather,
+  new map areas, FAA registry and Light List updates, and address lookups.
+  If Dire Wolf runs an igate, it restarts for a few seconds without it
+  (from a copy of your config; your direwolf.conf isn't changed). Your
+  radio, your Pi's aircraft and ship feeds, and saved data keep working.
+  Studio remembers the setting after a restart. Messages and objects set to
+  go by internet wait until you're back online.
+- Each internet service has its own button: Reconnect (APRS-IS, Dire Wolf's
+  igate), Refresh (weather, map tiles in view) or Check now (FAA registry
+  and Light List, downloaded only if a newer one is out).
+- Local network status: a Local pill at the top turns amber when a local
+  source goes quiet and red when it can't be reached, naming the source.
+  The Network page lists each local source (radio, 1090 aircraft, 978
+  aircraft lists, ships) with its status, when data last arrived and a
+  Reconnect button.
+- Presentation mode (Tools > Presentation): record traffic (APRS from radio
+  and internet, aircraft, ships and buoys) for 15 minutes to 2 hours, with
+  weather radar if you like, then replay it at 1x, 2x or 4x. While a
+  recording plays, nothing is transmitted (the TNC stops and APRS-IS pauses;
+  both come back when you exit), passcodes are hidden, Messages are hidden
+  unless you show them, and a banner says it's a replay.
+- Fix: the pop-out map (or any window opened after the TNC had been running
+  a while) showed no radio stations. New windows now attach to the running
+  TNC, and Studio keeps the last 2 days of radio stations, like it does for
+  APRS-IS, so they show right away.
