@@ -4,6 +4,8 @@ A Windows interface for the [Dire Wolf](https://github.com/wb2osz/direwolf) soft
 
 *Imagined by WA7JH · Built by Claude*
 
+![Dire Wolf Studio's map over Puget Sound: APRS stations and objects, aircraft from ADS-B including a Coast Guard helicopter, and ships from AIS](docs/map.png)
+
 Dire Wolf Studio runs Dire Wolf for you and adds a full station console around it:
 
 - **Station and TNC:** start/stop, live packet monitor, audio level meter with automatic recording level, CAT/PTT, auto-restart after audio dropouts.
