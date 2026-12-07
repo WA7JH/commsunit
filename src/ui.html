@@ -281,6 +281,13 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .offdlg{background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:12px;padding:22px 24px;max-width:480px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 .offdlg::backdrop{background:rgba(0,0,0,.45)}
+.simcap{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:1200;max-width:min(860px,86%);background:rgba(10,15,19,.88);color:#F4F7F9;border:1px solid rgba(240,176,60,.55);border-radius:12px;padding:12px 18px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;text-align:center}
+.simcap b{display:block;font:600 13px/1.3 var(--display);color:#F0B03C;margin-bottom:4px;letter-spacing:.02em}
+.simcap span{font:500 18px/1.4 var(--body)}
+.simcap[hidden]{display:none}
+.simfocus{animation:sim-focus 1.2s ease-in-out 4}
+@keyframes sim-focus{0%,100%{filter:drop-shadow(0 0 0 rgba(240,176,60,0))}50%{filter:drop-shadow(0 0 10px #F0B03C) drop-shadow(0 0 4px #FFF)}}
+@media (prefers-reduced-motion: reduce){.simfocus{animation:none;filter:drop-shadow(0 0 8px #F0B03C)}}
 .demobar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 24px;background:#3A3020;border-bottom:1px solid var(--amber-dim);color:var(--ink)}
 .demobar[hidden]{display:none}
 .demobar b{color:var(--amber)}
@@ -425,6 +432,9 @@ body.mapOnly #mapPop,body.mapOnly #objPanel{display:none}
 .acico.sar > path{animation:sh-sar 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){.acico.sar > path{animation:none}}
 .acico.shico > path{animation:none}
+.acico.shico.cg > path:first-child,.acico.shico.sar > path:first-child{animation:ac-cg 1.2s ease-in-out infinite}
+.acico.shico.law > path:first-child{animation:ac-law 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.acico.shico > path:first-child{animation:none}}
 section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .mapview,section[data-page="map"].ctlhidden #mapNote{display:none}
 .mapctl-btn.primary{background:#F0B03C;color:#10161B;border-color:#F0B03C}
 .mapctl-btn{background:var(--raised);color:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:5px 10px;font:600 12.5px var(--display);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35)}
@@ -623,6 +633,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="demobar" id="demoBar" hidden role="status">
     <b>Presentation mode:</b> <span id="demoBarText">replaying recorded traffic. Nothing is transmitted.</span>
     <label class="small">Speed <select id="demoBarSpeed" aria-label="Replay speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <label class="check small" id="demoCapsBox" hidden><input type="checkbox" id="demoCaps" checked> Captions</label>
+    <span class="small" id="demoNote" style="color:var(--amber)"></span>
     <button class="btn sm" id="demoBarExit" type="button">Exit presentation mode</button>
   </div>
   <header class="top">
@@ -1658,6 +1670,7 @@ function connectEvents(){
     if (ev.type === 'objKill'){ try { MAP.killed(ev.name); } catch(e){} return; }
     if (ev.type === 'demo'){ DEMO.set(ev.state); return; }
     if (ev.type === 'demoLoop'){ if (DEMO.sim) DEMO.simView(); return; }
+    if (ev.type === 'simCaption'){ if (DEMO.sim) DEMO.caption(ev); return; }
     if (ev.type === 'rline'){ if (DEMO.playing) try { tncLine(stripAnsi(ev.text), ev.s, ev.ts); } catch(e){} return; }
     if (ev.type === 'autoAnswer'){ toast('Answered '+({'?APRSP':'a position request','?APRST':'a path query','?APRS?':'a query list request','?VER':'a version query'}[ev.q]||ev.q)+' from '+ev.from+' ('+(ev.via==='rf'?'radio':'internet')+').'); return; }
     if (ev.type === 'adsbFeeds'){ if (ADSB.cfg) ADSB.cfg.feeds = ev.feeds; ADSB.feedStatus(ev.feeds); return; }
@@ -3781,6 +3794,8 @@ const DEMO = {
     $('#demoBar').hidden = !this.playing;
     this.sim = this.playing && !!st.sim; this.tod = this.sim ? st.tod || 'real' : 'real';
     if (this.playing) { $('#demoBarSpeed').value = String(st.speed || 1); $('#demoBarText').textContent = this.sim ? 'running the simulation. None of this traffic is real, and nothing is transmitted.' : 'replaying the recording from ' + this.when(st.name) + '. Nothing is transmitted.'; }
+    $('#demoCapsBox').hidden = !this.sim; $('#demoNote').textContent = this.sim ? (st.simNote || '') : '';
+    if (!this.sim && this.capEl) this.capEl.hidden = true;
     if (this.sim) { this.simView(); setTimeout(() => this.sim && this.simView(), 3000); }
     if (was && !this.playing) { toast('Presentation mode ended. Reloading to clear the replayed traffic.'); setTimeout(() => location.reload(), 900); return; }
     if (wasRadar !== this.radar) try { if (WX.live) { MAP.map.removeLayer(WX.live); WX.live = null; } WX.apply(); } catch(e){}
@@ -3802,10 +3817,19 @@ const DEMO = {
       : `<tr><td colspan="5" class="muted">No recordings yet. Record a few minutes above to try it.</td></tr>`;
   },
   // While the simulation runs, show its aircraft, ships and buoys (and at night every light) without changing your saved settings.
+  caption(ev){
+    if (!MAP.map) return;
+    let el = this.capEl;
+    if (!el || !el.isConnected) { el = this.capEl = document.createElement('div'); el.className = 'simcap'; el.setAttribute('aria-live', 'polite'); MAP.map.getContainer().appendChild(el); }
+    el.innerHTML = `<b>Scene ${ev.scene} of ${ev.of} · ${esc(ev.title)}</b><span>${esc(ev.text)}</span>`;
+    el.hidden = !$('#demoCaps').checked;
+    const m = ev.focus && MAP.marks[ev.focus], me = m && m.getElement && m.getElement();
+    if (me) { me.classList.remove('simfocus'); void me.offsetWidth; me.classList.add('simfocus'); setTimeout(() => me.classList.remove('simfocus'), 5000); }
+  },
   simView(){
     ['#mapAc','#mapShips','#mapAton','#mapAtonFlash','#mapLights','#mapAcNav','#mapNightLights'].forEach(id => { const el = $(id); if (el) el.checked = true; });
     if (this.tod === 'night') $('#mapNavLights').checked = true;
-    try { MAP.applyView(); MAP.redrawAll(); } catch(e){}
+    try { MAP.applyView(); MAP.redrawAll(); if (!this.zoomed && MAP.map && MY.lat != null) { MAP.map.setView([MY.lat, MY.lon], 11); this.zoomed = true; } } catch(e){}
   },
   async act(body){ try { const r = await api('/api/demo', body); this.list = r.list || []; this.set(r.state); return true; } catch(e){ toast(e.message, true); return false; } }
 };
@@ -3817,6 +3841,8 @@ $('#demoList').addEventListener('click', async e => {
 });
 $('#simRun').onclick = async () => { if (await DEMO.act({action:'sim', speed:+$('#demoSpeed').value, tod:$('#simTod').value, emergency:$('#simEmerg').checked})) { toast('Presentation mode: simulation running. Nothing will be transmitted.'); go('map'); } };
 $('#demoBarSpeed').onchange = () => DEMO.act({action:'speed', speed:+$('#demoBarSpeed').value});
+try { const v = localStorage.getItem('dws.demoCaps'); if (v != null) $('#demoCaps').checked = v === '1'; } catch(e){}
+$('#demoCaps').onchange = () => { try { localStorage.setItem('dws.demoCaps', $('#demoCaps').checked ? '1' : '0'); } catch(e){} if (DEMO.capEl) DEMO.capEl.hidden = !$('#demoCaps').checked; };
 $('#demoBarExit').onclick = () => DEMO.act({action:'exit'});
 $('#demoShowMsgs').onclick = () => document.body.classList.add('demomsgs');
 setInterval(() => { if (DEMO.recording && $('section[data-page="demo"]').classList.contains('on')) DEMO.load(); }, 5000);
@@ -4331,7 +4357,7 @@ const MAP = {
     const wasShown = !!this.marks[key];
     this.draw(e);
     if (this.follow === key) this.trackInfo();
-    if (isNew && !wasShown && this.marks[key] && $('#mapFollow').checked && $('section[data-page="map"]').classList.contains('on') && !this.follow) this.fitSoon();
+    if (isNew && !wasShown && this.marks[key] && $('#mapFollow').checked && !DEMO.playing && $('section[data-page="map"]').classList.contains('on') && !this.follow) this.fitSoon();
   },
   fitSoon(){ clearTimeout(this.fitT); this.fitT = setTimeout(() => this.fit(), 400); },
   // An APRS object with the same name as an aircraft or ship we receive directly, close to it, is the same thing:
@@ -4364,7 +4390,7 @@ const MAP = {
       if (!still) e.lastDir = e.hdg!=null ? e.hdg : e.cog!=null ? e.cog : e.lastDir;
       const rot = e.hdg!=null ? e.hdg : !still && e.cog!=null ? e.cog : e.lastDir || 0;
       const svg = `<svg class="acico shico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)">${v.b}${shipLights(e, still, v)}</svg>`;
-      const ring = special ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
+      const ring = c.role === 'hl' ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
       const stx = ACS.get('S:'+e.mmsi);
       return L.divIcon({className:'aprs ship'+(special?' keeplab':'')+(stx?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+'</span>'+(stx ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
@@ -4421,10 +4447,15 @@ const MAP = {
     if (!this.visible(e) || e.lat==null) { if (m) this.unmark(e.key); this.drawTrack(e); return; }
     const ic = this.icon(e);
     if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:ic, riseOnHover:true}); m._lamp = ic._lamp; if (e.aton) m.on('add', () => { const el = m.getElement(); if (el && m._lamp) LAMPS.add(el.querySelector('.lamp'), m._lamp, e.key); }); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => m.setPopupContent(this.popup(this.ents[e.key]))); }
-    else { m.setLatLng([e.lat,e.lon]); m._lamp = ic._lamp; m.setIcon(ic); }
+    else {
+      m.setLatLng([e.lat,e.lon]); m._lamp = ic._lamp;
+      // Same picture as before (ignoring animation timing and generated ids): leave the icon alone so animations don't restart.
+      const sig = ic.options.className + '|' + String(ic.options.html||'').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
+      if (m._sig !== sig) { m.setIcon(ic); m._sig = sig; }
+    }
     if (e.aton && ic._lamp) { const el = m.getElement(); if (el) LAMPS.add(el.querySelector('.lamp'), ic._lamp, e.key); }
     const top = (e.ac && AC_SPECIAL.includes(acColor(e).role)) || (e.ship && !!shipColor(e).role);
-    m.setZIndexOffset(e.ac && acEmerg(e) ? 4000 : top ? 2000 : 0);
+    m.setZIndexOffset(e.ac ? (acEmerg(e) ? 9000 : top ? 8000 : 7000) : top ? 2000 : 0);   // aircraft above ships and stations
     this.drawTrack(e);
     if (this.follow === e.key && $('#mapCenter').checked) this.map.panTo([e.lat,e.lon]);
   },
@@ -5321,7 +5352,7 @@ function shipLights(e, still, v){
   return `<g class="lt nv">${o}</g>`;
 }
 $('#shKey').innerHTML = [['wsfB','Washington State Ferries'],['cg','Coast Guard'],['law','Law enforcement'],['sar','Search and rescue'],['mil','Military'],['pass','Passenger'],['cargo','Cargo'],['tanker','Tanker'],['fish','Fishing'],['tug','Tug or towing'],['sail','Sailing'],['pleasure','Pleasure craft'],['hsc','High speed'],['pilot','Pilot'],['dredge','Dredging'],['other','Other or unknown']]
-  .map(([k,n]) => `<span><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">${SHIP_ICONS[k].b}</svg>${n}</span>`).join('') + '<span>Ships turn to their heading; stopped ships keep the last one. Coast Guard, law enforcement and search and rescue flash rings.</span><span>With Running lights on: masthead, red and green sidelights and sternlight under way (WSF ferries: red and green on the leading bridge, white on the trailing one); white anchor lights at anchor or stopped; none when moored.</span>';
+  .map(([k,n]) => `<span><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">${SHIP_ICONS[k].b}</svg>${n}</span>`).join('') + '<span>Ships turn to their heading; stopped ships keep the last one. Coast Guard and search and rescue hulls flash orange and white, law enforcement red and blue; ships you highlight get yellow rings.</span><span>With Running lights on: masthead, red and green sidelights and sternlight under way (WSF ferries: red and green on the leading bridge, white on the trailing one); white anchor lights at anchor or stopped; none when moored.</span>';
 const SHIPS = {
   cfg:null,
   drop(key){ MAP.unmark(key); const l = MAP.lines[key]; if (l) { l.remove(); delete MAP.lines[key]; } delete MAP.ents[key]; if (MAP.follow===key) MAP.setFollow(key); },

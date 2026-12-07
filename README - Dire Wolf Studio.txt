@@ -773,3 +773,24 @@ What's new in 1.40.0
 - A Kill button in the window of any object your station sent: Studio's
   own objects, aircraft and ships it's sending, and objects your callsign
   sent from another program (a one-off removal with the same name).
+
+What's new in 1.41.0
+--------------------
+- Fixed: leaving presentation mode could leave the page reloading over and
+  over and bring the simulated traffic back. Exiting now clears it.
+- Fixed: the map kept jumping during a presentation. Zoom to new stations
+  pauses while a recording or simulation plays; the simulation zooms to your
+  station once, and markers are only redrawn when their picture changes.
+- The simulation runs as five two-minute scenes (aircraft lights; ferries and
+  ships; emergency vehicles; the school bus; helicopters and night lights),
+  each clearing away when the next starts.
+- Captions at the top of the map say what each scene shows and what to
+  watch, and briefly highlight it. A Captions switch on the presentation
+  banner hides them.
+- The simulation checks the map around your station: ships and buoys go on
+  water, vehicles and buildings on land. If the map isn't saved and you're
+  offline, it says so on the banner and places things without checking.
+- Aircraft always draw above ships and APRS stations.
+- Ships tagged Coast Guard or search and rescue flash their hull orange and
+  white, law enforcement red and blue, instead of rings; ships you highlight
+  keep yellow rings.
