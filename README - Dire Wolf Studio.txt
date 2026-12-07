@@ -629,3 +629,13 @@ What's new in 1.32.1
   now carries on across redraws, so the red beacon flashes once every 1.5
   seconds. (The white wingtip strobes double flash on purpose, like many
   airliners' do.)
+
+What's new in 1.33.0
+--------------------
+- The map's List window uses the map's tags and colors: each aircraft and
+  ship has a color swatch, and tagged ones carry a label: Coast Guard
+  (orange and white), Law enforcement, Firefighting and Medical (flashing in
+  their colors), Highlighted (yellow), Emergency with its squawk (flashing
+  red), Search and rescue, and Ferry (green and white). Tagged aircraft and
+  ships are listed first, emergencies at the very top. Search finds tags too
+  ("coast", "ferry", "emergency").

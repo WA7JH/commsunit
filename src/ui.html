@@ -517,6 +517,24 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .maplist .mlr .c{font-family:var(--mono);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .maplist .mlr .m{color:var(--muted);font-size:12px;white-space:nowrap}
 .maplist .mle{padding:3px 8px 6px 22px;color:var(--muted);font-size:12px}
+.maplist .mlr.sw{padding-left:10px}
+.maplist .mlsw{flex:none;width:12px;height:12px;border-radius:3px;border:1.5px solid;align-self:center}
+.maplist .mltag{display:inline-block;font:600 10.5px/1.5 var(--body);padding:0 6px;border-radius:8px;margin-left:4px;vertical-align:1px;color:#10161B;font-family:var(--body)}
+.mltag.cg{background:linear-gradient(90deg,#F97316 60%,#FFFFFF 60%)}
+.mltag.law{background:#E5484D;color:#fff;animation:tag-law 1s steps(1) infinite}
+.mltag.fire{background:#E5484D;color:#fff;animation:tag-fire 1s steps(1) infinite}
+.mltag.med{background:#3B82F6;color:#fff;animation:tag-med 1s steps(1) infinite}
+.mltag.sar{background:#F97316}
+.mltag.hl{background:#FFD60A}
+.mltag.wsf{background:#00843D;color:#fff;box-shadow:inset -5px 0 0 #fff;padding-right:10px}
+.mltag.emg{background:#FF2D2D;color:#fff;animation:tag-emg .6s steps(1) infinite}
+.maplist .mlsw.hl{box-shadow:0 0 0 2px #FFD60A}
+.maplist .mlsw.emg{animation:tag-emg .6s steps(1) infinite}
+@keyframes tag-law{0%{background:#E5484D}50%{background:#3B82F6}}
+@keyframes tag-fire{0%{background:#E5484D}50%{background:#F5A623}}
+@keyframes tag-med{0%{background:#3B82F6}50%{background:#FFFFFF;color:#10161B}}
+@keyframes tag-emg{0%{background:#FF2D2D}50%{background:#7A0000}}
+@media (prefers-reduced-motion: reduce){.mltag,.maplist .mlsw{animation:none !important}}
 #mapBox{height:calc(100vh - 210px);min-height:420px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--well)}
 .leaflet-container{font:13px var(--body)}
 .leaflet-tooltip.mapLbl{background:rgba(27,38,46,.88);color:#E4ECF0;border:0;box-shadow:none;font:600 11.5px var(--display);padding:1px 6px}
@@ -4126,16 +4144,37 @@ const MLIST = {
       if (e.lat == null || e.dead || e.aton || !MAP.visible(e)) return;
       if (e.ac) {
         const name = e.n || e.label || e.call || e.hex, other = [e.label, e.call, e.hex].find(x => x && x !== name) || '';
-        ac.push({k:e.key, name, find:[e.n, e.label, e.call, e.hex].join(' '), meta:(e.alt != null && e.alt !== '' ? Number(e.alt).toLocaleString() + ' ft' : '') , sub:other});
+        const c = acColor(e), em = acEmerg(e), t = this.acTag(c, em);
+        ac.push({k:e.key, name, find:[e.n, e.label, e.call, e.hex, t && t.text].join(' '), meta:(e.alt != null && e.alt !== '' ? Number(e.alt).toLocaleString() + ' ft' : '') , sub:other, sw:c, tag:t, rank:t ? t.rank : 9});
       } else if (e.ship) {
         const name = e.name || String(e.mmsi || e.label);
-        sh.push({k:e.key, name, find:[e.name, e.mmsi, e.call, e.label].join(' '), meta:e.sog == null ? '' : e.sog < 0.5 ? 'at anchor' : (Math.round(e.sog*10)/10) + ' kn', sub:e.name ? String(e.mmsi||'') : ''});
+        const c = shipColor(e), t = this.shTag(c, isWsf(e));
+        sh.push({k:e.key, name, find:[e.name, e.mmsi, e.call, e.label, t && t.text].join(' '), meta:e.sog == null ? '' : e.sog < 0.5 ? 'at anchor' : (Math.round(e.sog*10)/10) + ' kn', sub:e.name ? String(e.mmsi||'') : '', sw:c, ferry:isWsf(e), tag:t, rank:t ? t.rank : 9});
       } else if (!e.obj) {
         st.push({k:e.key, name:e.label, find:e.label, meta:this.ago(e.last) + ' · ' + (e.rf && e.is ? 'radio + internet' : e.rf ? 'radio' : 'internet'), sub:''});
       }
     });
-    const by = (a, b) => a.name.localeCompare(b.name, undefined, {numeric:true});
+    // Tagged aircraft and ships first (emergencies at the very top), then by name.
+    const by = (a, b) => (a.rank ?? 9) - (b.rank ?? 9) || a.name.localeCompare(b.name, undefined, {numeric:true});
     return {st:st.sort(by), ac:ac.sort(by), sh:sh.sort(by)};
+  },
+  // The same tags and colors the map uses.
+  acTag(c, em){
+    if (em) return {cls:'emg', text:'Emergency' + (em.code ? ' ' + em.code : ''), title:em.text, rank:0};
+    return {cg:{cls:'cg', text:'Coast Guard', rank:1}, law:{cls:'law', text:'Law enforcement', rank:2}, fire:{cls:'fire', text:'Firefighting', rank:2}, med:{cls:'med', text:'Medical', rank:2}, hl:{cls:'hl', text:'Highlighted', rank:3}}[c.role] || null;
+  },
+  shTag(c, ferry){
+    if (c.role === 'cg') return {cls:'cg', text:'Coast Guard', rank:1};
+    if (c.role === 'law') return {cls:'law', text:'Law enforcement', rank:2};
+    if (c.role === 'sar') return {cls:'sar', text:'Search and rescue', rank:2};
+    if (c.role === 'med') return {cls:'med', text:'Medical', rank:2};
+    if (ferry) return {cls:'wsf', text:'Ferry', rank:4};
+    return null;
+  },
+  swatch(x){
+    if (!x.sw) return '';
+    const two = x.sw.role === 'cg' || x.ferry, bg = two ? `linear-gradient(90deg,${x.sw.fill} 55%,#fff 55%)` : x.sw.fill;
+    return `<i class="mlsw${x.tag ? ' ' + x.tag.cls : ''}" aria-hidden="true" style="background:${bg};border-color:${x.sw.stroke}"></i>`;
   },
   render(){
     if (!this.el || this.el.hidden) return;
@@ -4143,7 +4182,7 @@ const MLIST = {
     const f = l => q ? l.filter(x => String(x.find).toUpperCase().includes(q)) : l;
     const groups = [['st', 'Stations', f(r.st), 'No stations'], ['ac', 'Aircraft', f(r.ac), $('#mapAc').checked ? 'No aircraft' : 'Aircraft are turned off'], ['sh', 'Ships', f(r.sh), $('#mapShips').checked ? 'No ships' : 'Ships are turned off']];
     const html = groups.map(([g, t, l, none]) => `<details data-g="${g}"${this.prefs.open[g] !== false ? ' open' : ''}><summary>${t}<span class="n">(${l.length})</span></summary>`
-      + (l.length ? l.map(x => `<button type="button" class="mlr" data-k="${esc(x.k)}" title="Show on the map"><span class="c">${esc(x.name)}${x.sub ? ` <span class="m">${esc(x.sub)}</span>` : ''}</span><span class="m">${esc(x.meta)}</span></button>`).join('') : `<div class="mle">${q ? 'No matches' : none}</div>`)
+      + (l.length ? l.map(x => `<button type="button" class="mlr${x.sw ? ' sw' : ''}" data-k="${esc(x.k)}" title="${esc(x.tag && x.tag.title ? x.tag.title + ': show on the map' : 'Show on the map')}">${this.swatch(x)}<span class="c">${esc(x.name)}${x.tag ? ` <span class="mltag ${x.tag.cls}">${esc(x.tag.text)}</span>` : ''}${x.sub ? ` <span class="m">${esc(x.sub)}</span>` : ''}</span><span class="m">${esc(x.meta)}</span></button>`).join('') : `<div class="mle">${q ? 'No matches' : none}</div>`)
       + '</details>').join('');
     if (html === this.sig) return;
     const b = this.el.querySelector('.mlb'), top = b.scrollTop, foc = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
