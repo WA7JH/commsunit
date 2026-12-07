@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.34.0.0")]
+[assembly: AssemblyVersion("1.35.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.34.0.0")]
+[assembly: AssemblyFileVersion("1.35.0.0")]
 
 namespace DireWolfStudio
 {
@@ -4837,6 +4837,49 @@ namespace DireWolfStudio
             if (kind == "heli") return "heli"; if (kind == "glider") return "glider"; if (kind == "balloon") return "balloon";
             return "";
         }
+        // Helicopters with a shrouded tail rotor (fenestron) get the slim Dolphin body: AS365/MH-65, EC120, EC130,
+        // EC135, EC145 T2/H145, EC155, H160. Matched on the type code, or on the FAA model name when offline.
+        static readonly HashSet<string> Fenestron = new HashSet<string> { "AS65", "EC20", "EC30", "EC35", "EC45", "EC55", "H160" };
+        public static string HeliRefine(string fam, string code, string model)
+        {
+            if (fam != "heli") return fam;
+            code = (code ?? "").ToUpperInvariant(); var m = (model ?? "").ToUpperInvariant();
+            if (Fenestron.Contains(code)) return "h65";
+            if (code.Length == 0 && System.Text.RegularExpressions.Regex.IsMatch(m, @"AS[ -]?365|EC[ -]?1[235]0|EC[ -]?155|EC[ -]?135|H160|BK[ -]?117 D-[23]|\bH1[23]5\b")) return "h65";
+            return fam;
+        }
+        // Main rotor blades for each type. Built in, so it works offline. Where a type code covers versions with
+        // different counts (MD 500, EC145), the lowest count is used. 0 = unknown, draw the default.
+        static readonly Dictionary<string, int> Blades = new Dictionary<string, int>
+        {
+            { "R22", 2 }, { "R44", 2 }, { "R66", 2 }, { "B06", 2 }, { "B06T", 2 }, { "B505", 2 }, { "B204", 2 }, { "B205", 2 }, { "UH1", 2 }, { "B212", 2 }, { "B214", 2 }, { "B222", 2 }, { "B230", 2 }, { "AH1", 2 }, { "B47G", 2 }, { "H12", 2 },
+            { "AS50", 3 }, { "AS55", 3 }, { "EC30", 3 }, { "EC20", 3 }, { "H269", 3 }, { "S300", 3 }, { "EN28", 3 }, { "EN48", 3 }, { "G2CA", 3 }, { "H47", 3 }, { "V22", 3 }, { "AS15", 3 }, { "ALO3", 3 }, { "ALO2", 3 },
+            { "B407", 4 }, { "B412", 4 }, { "B427", 4 }, { "B429", 4 }, { "B430", 4 }, { "EC35", 4 }, { "EC45", 4 }, { "BK17", 4 }, { "AS65", 4 }, { "AS32", 4 }, { "S76", 4 }, { "S92", 4 }, { "H60", 4 }, { "S70", 4 }, { "A109", 4 }, { "A119", 4 }, { "B105", 4 }, { "NH90", 4 }, { "H64", 4 }, { "A129", 4 }, { "H500", 4 }, { "S61", 5 }, { "S58", 4 }, { "H1Z", 4 },
+            { "A139", 5 }, { "A169", 5 }, { "A189", 5 }, { "EC55", 5 }, { "H160", 5 }, { "EC75", 5 }, { "EC25", 5 }, { "MD52", 5 }, { "MD53", 5 }, { "EXPL", 5 }, { "MD90", 5 }, { "B525", 5 }, { "MI8", 5 }, { "MI17", 5 }, { "EH10", 5 }, { "A149", 5 },
+            { "MD60", 6 }, { "H53", 6 }, { "S64", 6 }, { "H53S", 7 }, { "MI26", 8 }
+        };
+        // Same idea from the FAA model name ("MFR MODEL"), for US aircraft whose type code isn't known.
+        static readonly System.Text.RegularExpressions.Regex[] BladeNames = {
+            new System.Text.RegularExpressions.Regex(@"MD ?600|\b600N\b|S-?64"),                                           // 6
+            new System.Text.RegularExpressions.Regex(@"AW ?1[3-8]9|AB ?139|EC ?155|EC ?175|EC ?225|H160|H175|H225|MD ?90[02]|369[EF]|500E|520N|530F|BELL 525|MI-?(8|17)"), // 5
+            new System.Text.RegularExpressions.Regex(@"BELL 4(07|12|27|29|30)|\b4(07|12|27|29|30)\b|EC ?135|H135|EC ?145|H145|BK ?117|AS ?365|AS ?332|S-?76|S-?92|S-?70|UH-?60|MH-?60|HH-?60|A ?109|AW ?109|A ?119|AW ?119|BO-?105|369|500[CD]?\b"), // 4
+            new System.Text.RegularExpressions.Regex(@"AS ?350|AS ?355|EC ?1[23]0|H125|H130|\b269|SCHWEIZER|ENSTROM|CABRI|CH-?47|V-?22"), // 3
+            new System.Text.RegularExpressions.Regex(@"ROBINSON|\bR(22|44|66)\b|BELL 20[56]|\b20[56]B|BELL 505|BELL 21[24]|UH-?1|BELL 2(22|30)|\b47G")   // 2
+        };
+        static readonly int[] BladeNameCounts = { 6, 5, 4, 3, 2 };
+        public static int BladesOf(string fam, string code, string model, string call)
+        {
+            if (fam != "heli" && fam != "h65" && fam != "h60" && fam != "h47") return 0;
+            if (fam == "h47") return 3;
+            code = (code ?? "").ToUpperInvariant(); int n;
+            if (code.Length > 0 && Blades.TryGetValue(code, out n)) return n;
+            var c = (call ?? "").ToUpperInvariant();
+            if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^C6[05]\d\d$")) return 4;   // Coast Guard MH-65 / MH-60
+            var m = (model ?? "").ToUpperInvariant();
+            if (m.Length > 0) for (int i = 0; i < BladeNames.Length; i++) if (BladeNames[i].IsMatch(m)) return BladeNameCounts[i];
+            if (fam == "h65" || fam == "h60") return 4;
+            return 0;
+        }
         // Common types by family (codes not covered by the patterns above, and local regulars).
         static readonly Dictionary<string, string> Families = new Dictionary<string, string>
         {
@@ -4908,10 +4951,11 @@ namespace DireWolfStudio
                     if (a.RoleCall != a.Call || a.RoleReg != (reg != null)) { a.Role = AcRegistry.Role(a.Hex, n, reg != null ? reg[1] : null, a.Call, reg != null ? reg[3] : null); a.RoleCall = a.Call; a.RoleReg = reg != null; }
                     var ty = TypeOf(a); if (ty == null && icao && string.IsNullOrEmpty(a.TypeCode)) AcTypes.Want(a.Hex);
                     string k0 = KindOf(a.Cat, reg, a.Call), fam = FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0);
+                    string mdl = reg != null ? reg[2] : null; fam = HeliRefine(fam, ty != null ? ty[0] : "", mdl); int blades = BladesOf(fam, ty != null ? ty[0] : "", mdl, a.Call);
                     list.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
                         { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role },
                         { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track },
-                        { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg }, { "kind", KindFromFamily(fam, k0) }, { "fam", fam }, { "t", ty != null ? ty[0] : "" }, { "tdesc", ty != null ? ty[1] : "" }, { "cat", a.Cat } });
+                        { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg }, { "kind", KindFromFamily(fam, k0) }, { "fam", fam }, { "bl", blades }, { "t", ty != null ? ty[0] : "" }, { "tdesc", ty != null ? ty[1] : "" }, { "cat", a.Cat } });
                 }
             }
             if (list.Count > 0 || gone.Count > 0)

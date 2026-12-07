@@ -660,3 +660,19 @@ What's new in 1.34.0
   same yellow rings and "Highlighted" list tag as aircraft. Configuration >
   Aircraft and ships > Ships has "Your own tags" for ships, by MMSI or name:
   highlight, cg, law, sar or ferry.
+
+What's new in 1.35.0
+--------------------
+- Helicopter rotors now have the same number of blades as the real aircraft:
+  2 for a Robinson or Bell 206, 3 for an AS350/H125, 4 for an EC135, MH-65
+  or Black Hawk, 5 for an AW139 or H160, 6 for an MD 600. The blade table is
+  built into Studio, so it works offline. US helicopters Studio hasn't looked
+  up yet are matched by the model name in the FAA registry already saved on
+  your PC. Where one type covers versions with different counts, the lowest
+  is used. Unknown helicopters get two blades.
+- Rotors are drawn as separate blades without the faint ring. The Chinook
+  has two 3-blade rotors turning in opposite directions and a rounded nose.
+- Helicopter bodies are slimmer. Types with a shrouded tail rotor (MH-65
+  Dolphin, EC120, EC130, EC135, EC145 T2, EC155, H160) use the Dolphin body
+  with the round tail.
+- The aircraft popup shows the blade count, for example "4-blade rotor".
