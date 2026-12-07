@@ -736,3 +736,19 @@ What's new in 1.37.0
   ferries, light bars, the school bus, night lights and more). Pick Real,
   Day or Night; Night shows every light. It loops, works offline and
   transmits nothing.
+
+What's new in 1.38.0
+--------------------
+- Kitsap Transit fast ferries are drawn as catamarans in the Kitsap Fast
+  Ferries livery: Rich Passage 1, Reliance and Lady Swift, and the larger
+  Enetai and Commander.
+- The APRS repeater symbol (/r) is a painted lattice tower with antennas and
+  a dish, lit to FAA AC 70/7460-1M: a white strobe on top by day (40 a
+  minute) and a red beacon and side markers flashing together at night (30 a
+  minute), with night worked out at the tower.
+- Station, object and ship windows show the new drawing. APRS windows also
+  show the APRS symbol with its name and code (for example "APRS symbol:
+  Police (/P)"); ship windows show the AIS type. The map's List window uses
+  the same drawings.
+- An Add object button in the map's upper right corner, there even when the
+  controls are hidden or in full screen.
