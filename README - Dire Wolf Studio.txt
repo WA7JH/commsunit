@@ -752,3 +752,12 @@ What's new in 1.38.0
   the same drawings.
 - An Add object button in the map's upper right corner, there even when the
   controls are hidden or in full screen.
+
+What's new in 1.39.0
+--------------------
+- Tagged aircraft (Coast Guard, law enforcement, firefighting, medical) now
+  show the normal strobes, beacon, navigation and landing lights, and keep
+  their tag colors; Coast Guard aircraft shift between orange and white.
+  Pulsing rings stay only on aircraft you highlight and on emergencies.
+- Kitsap Transit fast ferries are also recognized by MMSI, and Finest and
+  Solano are added.
