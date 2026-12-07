@@ -761,3 +761,15 @@ What's new in 1.39.0
   Pulsing rings stay only on aircraft you highlight and on emergencies.
 - Kitsap Transit fast ferries are also recognized by MMSI, and Finest and
   Solano are added.
+
+What's new in 1.40.0
+--------------------
+- APRS aircraft symbols (helicopter, small and large aircraft, glider,
+  balloon) are drawn like the map's aircraft, turned to their course, with
+  navigation lights and strobes.
+- Your own aircraft and ship objects stay hidden the whole time Studio is
+  sending them, so the copy no longer shows up in the minutes after the real
+  aircraft drops off the map.
+- A Kill button in the window of any object your station sent: Studio's
+  own objects, aircraft and ships it's sending, and objects your callsign
+  sent from another program (a one-off removal with the same name).

@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.39.0.0")]
+[assembly: AssemblyVersion("1.40.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.39.0.0")]
+[assembly: AssemblyFileVersion("1.40.0.0")]
 
 namespace DireWolfStudio
 {
@@ -5970,7 +5970,15 @@ namespace DireWolfStudio
                             if (r.Method == "POST")
                             {
                                 var b = Body(r);
-                                if (b.ContainsKey("delete")) ObjectBeacons.Delete(Str(b, "delete"));
+                                if (b.ContainsKey("killName"))
+                                {
+                                    // A one-off kill for an object your callsign sent from elsewhere.
+                                    string kn = (Str(b, "killName") ?? "").Trim(), sym = Str(b, "sym") ?? "//", via = Str(b, "via") ?? "rf";
+                                    if (kn.Length == 0 || kn.Length > 9 || sym.Length != 2) throw new Exception("That object can't be killed from here.");
+                                    if (!System.Text.RegularExpressions.Regex.IsMatch((Str(b, "from") ?? "").ToUpperInvariant(), @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("That object wasn't sent by a callsign Studio can send as.");
+                                    KillQueue.Add(new Dictionary<string, object> { { "name", kn }, { "lat", Convert.ToDouble(b["lat"]) }, { "lon", Convert.ToDouble(b["lon"]) }, { "sym", sym }, { "from", Str(b, "from") ?? "" }, { "path", "WIDE2-1" }, { "via", via == "is" || via == "both" ? via : "rf" }, { "comment", "" } });
+                                }
+                                else if (b.ContainsKey("delete")) ObjectBeacons.Delete(Str(b, "delete"));
                                 else ObjectBeacons.Save(b);
                             }
                             SendJson(s, new Dictionary<string, object> { { "objects", ObjectBeacons.List() }, { "tnc", Jobs.TncRunning && ObjectBeacons.KissPort > 0 } }); return;

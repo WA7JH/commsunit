@@ -373,6 +373,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 @media (prefers-reduced-motion: reduce){.tico .fr,.tico .fw{animation:none}}
 .mlico{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;flex:none;font-style:normal;margin-right:6px}
 .pp-sym{display:inline-flex;align-items:center;gap:6px;font-size:12px}.pp-sym .sym{flex:none}
+.aprs.followed .apacico{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
 .aprs.followed .tico{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
 .aprs.followed .sym,.aprs.followed .vico{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
 .vico{overflow:visible;display:inline-block;vertical-align:middle}
@@ -441,7 +442,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 @media (prefers-reduced-motion: reduce){.acico .rotor .blade{animation:none}}
 .acico .lt{display:none}
 #mapBox.aclights .acico .st,#mapBox.aclights .acico .bc{display:inline;opacity:0}
-#mapBox.acnav .ac .acico .nv,#mapBox.shnav .ship .acico .nv{display:inline}
+#mapBox.acnav .ac .acico .nv,#mapBox.acnav .apac .acico .nv,#mapBox.shnav .ship .acico .nv{display:inline}
 #mapBox.aclights .acico .ll{display:inline}
 #mapBox.aclights .acico .ww{animation:ac-wigwag 1s steps(1) infinite}
 @keyframes ac-wigwag{0%{opacity:1}50%{opacity:.08}}
@@ -4349,7 +4350,8 @@ const MAP = {
   },
   visible(e){ if (this.focusKey && e.key !== this.focusKey) return false;
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
-    if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false; if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
+    if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
+    if (e.obj && this.focusKey !== e.key && typeof ACS !== 'undefined' && ACS.list.some(x => x.name === e.label)) return false; /* your own aircraft or ship copy, while Studio sends it */ if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
   icon(e){
     if (e.aton) {
       const r = ATON.icon(e, this.sz());
@@ -4409,8 +4411,9 @@ const MAP = {
     }
     const cls = 'aprs' + (e.obj?' obj':'') + (e.dead?' dead':'') + (!e.rf?' is':'') + (this.follow===e.key?' followed':'') + (e.stale?' stale':'');
     const z = this.sz(), vk = VEH_SYM[symKey(e)], vv = vk && VEH[vk];
-    const symh = vv ? vehSvg(e, vv, z) : symKey(e) === '/r' ? towerSvg(e, z) : symHtml(e.symT||'/', e.symC||'/', z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
-    return L.divIcon({className:cls + (vv ? ' veh' : '') + (e.wx && $('#mapWxLab').checked ? ' keeplab' : ''), html:symh+this.lab(esc(e.label) + (e.wx && $('#mapWxLab').checked ? `<span class="wxl">${esc(wxLabel(e.wx))}</span>` : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+    const apf = APAC_SYM[symKey(e)];
+    const symh = vv ? vehSvg(e, vv, z) : apf ? apAcSvg(e, apf, z) : symKey(e) === '/r' ? towerSvg(e, z) : symHtml(e.symT||'/', e.symC||'/', z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
+    return L.divIcon({className:cls + (vv ? ' veh' : '') + (apf ? ' apac' : '') + (e.wx && $('#mapWxLab').checked ? ' keeplab' : ''), html:symh+this.lab(esc(e.label) + (e.wx && $('#mapWxLab').checked ? `<span class="wxl">${esc(wxLabel(e.wx))}</span>` : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
   },
   draw(e){
     if (!this.map) return;
@@ -4494,12 +4497,12 @@ const MAP = {
     const rows = row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
       + row('Distance', dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '');
     const sub = e.obj ? (e.dead ? 'Removed object' : e.kind || 'Object') : e.kind ? esc(e.kind) : '';
-    const vk2 = VEH_SYM[symKey(e)], pic = vk2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${VEH[vk2].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${TOWER.body}</svg>` : symHtml(e.symT||'/', e.symC||'/', 26);
+    const vk2 = VEH_SYM[symKey(e)], apf2 = APAC_SYM[symKey(e)], pic = apf2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible"><path d="${AC_SHAPES[apf2].d}" fill="#F0B03C" stroke="#10161B" stroke-width="1"/></svg>` : vk2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${VEH[vk2].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${TOWER.body}</svg>` : symHtml(e.symT||'/', e.symC||'/', 26);
     const ov = e.symT && e.symT !== '/' && e.symT !== '\\' ? e.symT : '', tbl = (e.symT||'/') === '/' ? '/' : '\\', sname = ((SYMNAMES[tbl] || {})[e.symC||''] || 'Unknown symbol').replace(/ \(overlay[^)]*\)$/, '');
     const symLine = `<span class="pp-sym">${symHtml(e.symT||'/', e.symC||'/', 16)} APRS symbol: ${esc(sname)} (${esc(tbl + (e.symC||''))}${ov ? ', overlay ' + esc(ov) : ''})</span>`;
     return card(pic, esc(e.label), (sub ? sub + '<br>' : '') + symLine, null, rows,
       (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + src + ', ' + fmtTime(e.last),
-      common + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
+      common + (e.obj && !e.dead && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
   },
   setFollow(key){
     if (key !== this.follow && !this.ents[key]) return;
@@ -4570,6 +4573,18 @@ const MAP = {
 $('#mapFit').onclick = () => MAP.fit();
 $('#mapTrackStop').onclick = () => MAP.setFollow(MAP.follow);
 document.addEventListener('click', e => { const a = e.target.closest('[data-follow]'); if (a) { e.preventDefault(); MAP.setFollow(a.dataset.follow); } });
+// Kill an object your station sent: Studio's own object, an aircraft or ship it's sending, or (from another program) a one-off kill.
+function isMyCall(c){ const b = x => String(x||'').toUpperCase().split('-')[0]; return !!c && !!MY.call && b(c) === b(MY.call); }
+document.addEventListener('click', async ev => { const k = ev.target.closest('[data-objkill]'); if (!k) return; ev.preventDefault();
+  const e = MAP.ents[k.dataset.objkill]; if (!e) return; const name = e.label;
+  if (!confirm('Kill ' + name + '? A removal is sent so other maps drop it.')) return;
+  try {
+    if (OBJ.byName(name)) { await api('/api/objects', {delete:name}); OBJ.load(); }
+    else { const s = ACS.list.find(x => x.name === name);
+      if (s) await ACS.stop(s.hex);
+      else await api('/api/objects', {killName:name, lat:e.lat, lon:e.lon, sym:(e.symT||'/') + (e.symC||'/'), from:e.by, via:e.rf && e.is ? 'both' : e.is ? 'is' : 'rf'}); }
+    MAP.killed(name); MAP.map.closePopup(); toast('Kill sent for ' + name + '.');
+  } catch(x){ toast(x.message, true); } });
 document.addEventListener('click', e => { const f = e.target.closest('[data-vflash]'); if (f) { e.preventDefault(); const en = MAP.ents[f.dataset.vflash]; if (en) { const on = VFLASH.toggle(en); f.textContent = on ? 'Stop flashing' : 'Flash lights'; f.setAttribute('aria-pressed', on); MAP.draw(en); } } });
 document.addEventListener('click', e => { const a = e.target.closest('[data-track]'); if (a) { e.preventDefault(); const on = MAP.toggleTrack(a.dataset.track); a.textContent = on ? 'Hide track' : 'Show track'; a.setAttribute('aria-pressed', on); } });
 $('#mapClearTracks').disabled = !MAP.tracked.size;
@@ -4891,6 +4906,19 @@ const TOWER = {"body":"<path d=\"M12 2.2L15.6 21.6H8.4z\" fill=\"none\" stroke=\
 // The APRS repeater symbol (/r) as a painted, dual-lit tower: a white strobe by day (FAA L-865, 40 a minute) and the red
 // beacon and side markers flashing together at night (L-864 and L-810, 30 a minute). Night is worked out at the tower.
 function towerSvg(e, z){ const n = isNight(e.lat, e.lon); e._nl = n; return `<svg class="tico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;overflow:visible">${TOWER.body}${n ? TOWER.night : TOWER.day}</svg>`; }
+// APRS aircraft symbols drawn with the map's aircraft shapes (no landing lights: APRS has no climb or descent).
+const APAC_SYM = {'/X':'heli', "/'":'small', '/^':'narrow', '\\^':'narrow', '/g':'glider', '/O':'balloon'};
+function apAcSvg(e, fam, z){
+  const sh = AC_SHAPES[fam], lp = sh.lights, moving = (e.speed||0) >= 3;
+  if (moving && e.course != null) e.hdg = e.course;
+  const ph = -((Date.now() + (String(e.key).length * 137)) % 1500) + 'ms', an = `style="animation-delay:${ph}"`;
+  const lights = !lp ? '' : `<circle class="lt nv" cx="${lp.nav[0][0]}" cy="${lp.nav[0][1]}" r="1.1" fill="#ff3b3b"/><circle class="lt nv" cx="${lp.nav[1][0]}" cy="${lp.nav[1][1]}" r="1.1" fill="#2bdc5a"/>`
+    + `<g class="lt st" ${an}>${lp.st.map(([x,y]) => `<circle class="halo" cx="${x}" cy="${y}" r="4" fill="#fff" opacity=".35"/><circle cx="${x}" cy="${y}" r="1.7" fill="#fff"/>`).join('')}</g>`
+    + `<g class="lt bc" ${an}><circle class="halo" cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="3.6" fill="#ff2a2a" opacity=".35"/><circle cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="1.6" fill="#ff2a2a"/></g>`;
+  const rotor = (sh.rotors||[]).map(([cx, cy, r, rev]) => { const nb = 2, w = 1.2;
+    return `<g class="rotor"><g class="blade${rev ? ' rev' : ''}" style="transform-origin:${cx}px ${cy}px" fill="#F0B03C" fill-opacity=".8">${Array.from({length:nb}, (_, i) => `<path transform="rotate(${180*i} ${cx} ${cy})" d="M${cx-w/2} ${cy}v${-r}h${w}v${r}z"/>`).join('')}</g></g>`; }).join('');
+  return `<svg class="acico apacico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${sh.turn ? (e.hdg||0) : 0}deg)">${rotor}<path d="${sh.d}" fill="#F0B03C" stroke="#10161B" stroke-width="1"/>${lights}</svg>`;
+}
 const VEH_SYM = {'/>':'car', '\\>':'car', '/P':'police', '/a':'ambulance', '/f':'fire', '/j':'jeep', '/k':'pickup', '\\k':'suv', '/v':'van', '\\v':'van',
   '/U':'bus', '/R':'rv', '/u':'semi', '\\u':'semi', '\\j':'work', '/F':'tractor', '/<':'moto', '/b':'bike', '/=':'train'};
 const BLD_HOUSE = new Set(['/-', '\\-', '/y']), BLD_OTHER = new Set(['/o', '/K', '/h', '/d', '/!', '/c', '/+']);
