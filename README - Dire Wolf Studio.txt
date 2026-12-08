@@ -802,3 +802,14 @@ What's new in 1.42.0
   map. With more than one alert it shows the most serious first (warning,
   then watch, then advisory) and how many more there are.
 - Repeater towers flash out of step with each other instead of all at once.
+
+What's new in 1.43.0
+--------------------
+- Landing lights are much easier to see: at night a long, bright beam with a
+  glow at the nose and bigger wing lights; by day shorter and softer. Night
+  is worked out at each aircraft's position.
+- The weather alert for your station sits at the top center of the map. In
+  a presentation, the captions move down below it.
+- Repeater towers that would overlap on screen are drawn as one tower with
+  a count. Click it for the list; zoom in and they separate, each flashing
+  on its own timing.

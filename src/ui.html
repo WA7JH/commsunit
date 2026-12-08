@@ -316,6 +316,8 @@ body.demo #cfText{filter:blur(6px);pointer-events:none}
 @media (max-width:900px){.cfgwrap{grid-template-columns:1fr}.cfgnav{position:static;flex-direction:row;flex-wrap:wrap}.cfgnav input{flex-basis:100%}}
 .mapwx #mapWxTime.stale{color:#F5B94B}
 .wxalert{border-color:#E11D48;color:#FFB4C1}
+.wxalert-ctl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1150;pointer-events:auto}
+body.wxalert-on .simcap{top:62px}
 .wxalert-ctl .wxalert{background:rgba(16,22,27,.92);box-shadow:0 2px 8px rgba(0,0,0,.4);font-weight:600;max-width:340px;white-space:normal;text-align:left}
 .aprs .lab .wxl{display:block;font-weight:500;opacity:.9;font-size:.92em}
 .aprs.aton .lamp{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;opacity:0;pointer-events:none}
@@ -382,6 +384,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .mlico{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;flex:none;font-style:normal;margin-right:6px}
 .pp-sym{display:inline-flex;align-items:center;gap:6px;font-size:12px}.pp-sym .sym{flex:none}
 .aprs.followed .apacico{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
+.tgroup{position:relative}.tgcount{position:absolute;right:-8px;top:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#E5484D;color:#fff;font:700 10.5px/16px var(--body);text-align:center;box-shadow:0 0 0 1.5px #10161B}
 .aprs.followed .tico{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
 .aprs.followed .sym,.aprs.followed .vico{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
 .vico{overflow:visible;display:inline-block;vertical-align:middle}
@@ -3759,8 +3762,9 @@ const WX = {
   badge(pop){
     const n = this.atStation.length, el = $('#mapWxAlert');
     // On the map itself (top left, under List), so it shows with the controls hidden and in full screen.
-    if (MAP.map && !this.alertCtl) { const C = L.Control.extend({onAdd(){ const d = L.DomUtil.create('div', 'wxalert-ctl'); d.appendChild(el); L.DomEvent.disableClickPropagation(d); return d; }}); this.alertCtl = new C({position:'topleft'}).addTo(MAP.map); }
+    if (MAP.map && !this.alertCtl) { const d = this.alertCtl = document.createElement('div'); d.className = 'wxalert-ctl'; d.appendChild(el); L.DomEvent.disableClickPropagation(d); MAP.map.getContainer().appendChild(d); }
     el.style.display = n ? '' : 'none';
+    document.body.classList.toggle('wxalert-on', !!n);   // simulation captions move down below it
     const rank = ev => /warning/i.test(ev) ? 0 : /watch/i.test(ev) ? 1 : /advisory/i.test(ev) ? 2 : 3;
     const top = this.atStation.slice().sort((a, b) => rank(a.event) - rank(b.event))[0];
     el.textContent = !n ? '' : top.event + ' at your station' + (n > 1 ? ' +' + (n - 1) + ' more' : '');
@@ -4296,6 +4300,26 @@ const MAP = {
     if (old) { Object.entries(this.marks).forEach(([k, m]) => { if (!k.startsWith('ac:') && !k.startsWith('sh:')) { old.removeLayer(m); this.cluster.addLayer(m); } }); this.map.removeLayer(old); }
   },
   layerFor(key){ return key.startsWith('ac:') || key.startsWith('sh:') || !this.cluster ? this.map : this.cluster; },
+  // Repeater towers closer than about one symbol on screen are drawn as one tower with a count, until you zoom in.
+  towerGroups(){
+    if (!this.map) return;
+    if (!this.tgLayer) { this.tgLayer = L.layerGroup().addTo(this.map); this.map.on('zoomend', () => this.towerGroups()); }
+    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)));
+    const pts = towers.map(e => ({e, p:this.map.project([e.lat, e.lon], z)})), groups = [], used = new Set();
+    pts.forEach(a => { if (used.has(a.e.key)) return; const g = [a]; used.add(a.e.key); pts.forEach(b => { if (!used.has(b.e.key) && a.p.distanceTo(b.p) < px) { g.push(b); used.add(b.e.key); } }); groups.push(g); });
+    const want = new Set();
+    groups.forEach(g => { const on = g.length > 1; g.forEach(x => { const was = !!x.e._tg; x.e._tg = on; if (on) want.add(x.e.key); if (was !== on) this.draw(x.e); }); });
+    this.tgLayer.clearLayers();
+    groups.filter(g => g.length > 1).forEach(g => {
+      const lat = g.reduce((s, x) => s + x.e.lat, 0) / g.length, lon = g.reduce((s, x) => s + x.e.lon, 0) / g.length, zz = this.sz();
+      const key = 'tg:' + g.map(x => x.e.key).sort().join(','), stand = {key, lat, lon};
+      const html = towerSvg(stand, zz) + `<span class="tgcount">${g.length}</span>`;
+      const m = L.marker([lat, lon], {icon:L.divIcon({className:'aprs tgroup', html, iconSize:[zz, zz], iconAnchor:[zz/2, zz/2], popupAnchor:[0, -zz/2+2]}), zIndexOffset:500});
+      m.bindPopup(`<div class="pp"><div class="pp-h"><span class="pp-i"><svg viewBox="0 0 24 24" width="30" height="30">${TOWER.body}</svg></span><div class="pp-hd"><div class="pp-t">${g.length} repeaters here</div><div class="pp-s">Zoom in to see them separately</div></div></div><div class="pp-a">`
+        + g.map(x => `<a href="#" class="pp-b" data-tgopen="${esc(x.e.key)}">${esc(x.e.label)}</a>`).join('') + `</div></div>`);
+      this.tgLayer.addLayer(m);
+    });
+  },
   unmark(key){ const m = this.marks[key]; if (!m) return; const lay = this.layerFor(key); if (lay === this.map) m.remove(); else lay.removeLayer(m); delete this.marks[key]; },
   // Show a marker (opening clusters as needed), then run fn.
   reveal(m, fn){ if (this.cluster && this.cluster.zoomToShowLayer && this.cluster.hasLayer(m)) this.cluster.zoomToShowLayer(m, fn); else if (fn) fn(); },
@@ -4348,6 +4372,7 @@ const MAP = {
     if (this.map) { if (MAP.ctlHidden && !this.ctlBtn) { const C = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn'); b.type='button'; b.textContent='Show controls'; L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); setCtlHidden(false); }); return b; }}); this.ctlBtn = new C({position:'topright'}).addTo(this.map); } else if (!MAP.ctlHidden && this.ctlBtn) { this.ctlBtn.remove(); this.ctlBtn = null; } setTimeout(() => this.map.invalidateSize(), 50); }
   },
   // Record a position. key: callsign, or "obj:NAME" for objects and items. from: 'rf' or 'is'.
+  regroupSoon(){ clearTimeout(this.tgT); this.tgT = setTimeout(() => this.towerGroups(), 300); },
   upd(key, d, from){
     let e = this.ents[key];
     if (e && d.ts && e.last && d.ts < e.last) { e[from] = true; return; }
@@ -4356,6 +4381,7 @@ const MAP = {
     e[from] = true;
     Object.assign(e, {label:d.label, lat:d.lat, lon:d.lon, symT:d.symT||e.symT, symC:d.symC||e.symC, comment:d.comment!=null?d.comment:e.comment,
       kind:d.kind||e.kind, by:d.by||e.by, obj:!!d.obj, dead:!!d.kill, last:d.ts||Date.now(), level:d.level!=null?d.level:e.level, speed:d.speed, course:d.course, wx:d.wx||e.wx, emerg:!!d.emerg});
+    if (symKey(e) === '/r') this.regroupSoon();
     const t = e.track, p = t[t.length-1];
     if (!p || distKm(p[0], p[1], d.lat, d.lon) > 0.02) { t.push([d.lat, d.lon, e.last]); if (t.length > 1000) t.shift(); }
     if (!this.map) return;
@@ -4380,6 +4406,7 @@ const MAP = {
     return d && distKm(d.lat, d.lon, e.lat, e.lon) < (d.ac ? 40 : 8) ? d : null;
   },
   visible(e){ if (this.focusKey && e.key !== this.focusKey) return false;
+    if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
     if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
     if (e.obj && this.focusKey !== e.key && typeof ACS !== 'undefined' && ACS.list.some(x => x.name === e.label)) return false; /* your own aircraft or ship copy, while Studio sends it */ if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
@@ -4416,16 +4443,18 @@ const MAP = {
         if (/^(drone|glider|balloon)$/.test(e.fam || e.kind || '')) return ['', ''];
         const m = /^M([\d.]+) ([\d.]+)/.exec(sh.d), nx = 12, ny = e.fam === 'h47' ? 2 : m && +m[1] === 12 ? +m[2] : 2;
         const heli = sh.radial || e.kind === 'heli', gnd = e.gnd === true || (e.gnd == null && e.alt === 0);
-        const beam = (len, spread, op) => { const id = 'llg' + String(e.hex||'').replace(/\W/g,'') + Math.round(len);
-          return `<defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF7D6" stop-opacity="${op}"/><stop offset="1" stop-color="#FFF7D6" stop-opacity="0"/></linearGradient></defs><path d="M${nx-.5} ${ny+.2}L${nx-spread} ${ny-len}L${nx+spread} ${ny-len}L${nx+.5} ${ny+.2}z" fill="url(#${id})"/>`; };
-        const dot = (x, y, r) => `<g><circle cx="${x}" cy="${y}" r="${r*2.6}" fill="#FFF7D6" opacity=".35"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/></g>`;
-        if (gnd) return (e.speed||0) >= 3 && !heli ? [`<g class="lt ll">${beam(3.2, 1.6, .5)}</g>`, ''] : ['', ''];
+        // Brighter and longer at night, shorter and softer by day (night worked out at the aircraft's position).
+        const k = isNight(e.lat, e.lon) ? 1 : .55;
+        const beam = (len, spread, op) => { len *= k; spread *= k; op = op * k + .1; const id = 'llg' + String(e.hex||'').replace(/\W/g,'') + Math.round(len*10);
+          return `<defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF7D6" stop-opacity="${op}"/><stop offset=".55" stop-color="#FFF7D6" stop-opacity="${op*.45}"/><stop offset="1" stop-color="#FFF7D6" stop-opacity="0"/></linearGradient></defs><path d="M${nx-.7} ${ny+.2}L${nx-spread} ${ny-len}L${nx+spread} ${ny-len}L${nx+.7} ${ny+.2}z" fill="url(#${id})"/>`; };
+        const dot = (x, y, r) => `<g><circle cx="${x}" cy="${y}" r="${r*3.2}" fill="#FFF7D6" opacity="${.35*k}"/><circle cx="${x}" cy="${y}" r="${r*1.8}" fill="#FFF7D6" opacity="${.6*k}"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/></g>`;
+        if (gnd) return (e.speed||0) >= 3 && !heli ? [`<g class="lt ll">${beam(9, 3, .7)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .8)}</g>`] : ['', ''];
         if (e.alt == null || e.alt >= 10000) return ['', ''];
-        if (heli) return e.alt < 1000 && (e.speed == null || e.speed < 60) ? [`<g class="lt ll">${beam(9, 3, .7)}</g>`, `<g class="lt ll">${dot(nx, ny + 1.4, .8)}</g>`] : ['', ''];
+        if (heli) return e.alt < 1000 && (e.speed == null || e.speed < 60) ? [`<g class="lt ll">${beam(20, 6, .85)}</g>`, `<g class="lt ll">${dot(nx, ny + 1.4, 1)}</g>`] : ['', ''];
         const wy = AC_WINGLT[e.fam] || AC_WINGLT[e.kind] || 9.5, ph = (Date.now() % 1000);
-        const w = (side, final) => `<g class="ww" style="animation-delay:${-((ph + (side ? 500 : 0)) % 1000)}ms">${dot(12 + (side ? 1.4 : -1.4), wy, final ? 1 : .7)}</g>`;
-        if (e.alt < 2500 && e.vr != null && e.vr <= -300) return [`<g class="lt ll">${beam(11, 3.4, .8)}</g>`, `<g class="lt ll">${w(0, 1)}${w(1, 1)}</g>`];
-        return [`<g class="lt ll">${beam(7, 2.6, .45)}</g>`, `<g class="lt ll">${dot(10.6, wy, .7)}${dot(13.4, wy, .7)}</g>`];
+        const w = (side) => `<g class="ww" style="animation-delay:${-((ph + (side ? 500 : 0)) % 1000)}ms">${dot(12 + (side ? 1.6 : -1.6), wy, 1.2)}</g>`;
+        if (e.alt < 2500 && e.vr != null && e.vr <= -300) return [`<g class="lt ll">${beam(30, 6.5, .9)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, 1.1)}${w(0)}${w(1)}</g>`];
+        return [`<g class="lt ll">${beam(22, 5, .75)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .9)}${dot(10.4, wy, .9)}${dot(13.6, wy, .9)}</g>`];
       })();
       // Rotors keep spinning (each about its own hub; tandem and tiltrotor pairs turn opposite ways).
       // Helicopters: as many blades as the real type has (from the built-in table), no ring. Tiltrotor and drone keep the disc.
@@ -4621,6 +4650,9 @@ document.addEventListener('click', async ev => { const k = ev.target.closest('[d
       else await api('/api/objects', {killName:name, lat:e.lat, lon:e.lon, sym:(e.symT||'/') + (e.symC||'/'), from:e.by, via:e.rf && e.is ? 'both' : e.is ? 'is' : 'rf'}); }
     MAP.killed(name); MAP.map.closePopup(); toast('Kill sent for ' + name + '.');
   } catch(x){ toast(x.message, true); } });
+document.addEventListener('click', ev => { const a = ev.target.closest('[data-tgopen]'); if (!a) return; ev.preventDefault();
+  const e = MAP.ents[a.dataset.tgopen]; if (!e) return; MAP.map.closePopup();
+  MAP.map.setView([e.lat, e.lon], Math.min(18, MAP.map.getZoom() + 4)); setTimeout(() => { MAP.towerGroups(); const m = MAP.marks[e.key]; if (m) MAP.reveal(m, () => m.openPopup()); }, 600); });
 document.addEventListener('click', e => { const f = e.target.closest('[data-vflash]'); if (f) { e.preventDefault(); const en = MAP.ents[f.dataset.vflash]; if (en) { const on = VFLASH.toggle(en); f.textContent = on ? 'Stop flashing' : 'Flash lights'; f.setAttribute('aria-pressed', on); MAP.draw(en); } } });
 document.addEventListener('click', e => { const a = e.target.closest('[data-track]'); if (a) { e.preventDefault(); const on = MAP.toggleTrack(a.dataset.track); a.textContent = on ? 'Hide track' : 'Show track'; a.setAttribute('aria-pressed', on); } });
 $('#mapClearTracks').disabled = !MAP.tracked.size;
@@ -5028,6 +5060,7 @@ function bldGlow(e, z){
     ? `<svg class="bglow" viewBox="0 0 24 24" style="position:absolute;inset:0;width:${z}px;height:${z}px;overflow:visible;pointer-events:none"><circle cx="17.5" cy="19" r="5" fill="#FFC870" opacity=".38"/><circle cx="17.5" cy="19" r="1.4" fill="#FFE7B0"/></svg>`
     : `<svg class="bglow" viewBox="0 0 24 24" style="position:absolute;inset:0;width:${z}px;height:${z}px;overflow:visible;pointer-events:none"><circle cx="12" cy="13" r="12" fill="#FFC870" opacity=".18"/><rect x="5" y="19.6" width="3" height="2.2" fill="#FFD27A"/><rect x="10.5" y="19.6" width="3" height="2.2" fill="#FFD27A"/><rect x="16" y="19.6" width="3" height="2.2" fill="#FFD27A"/></svg>`;
 }
+setInterval(() => { try { MAP.towerGroups(); } catch(e){} }, 30000);
 // Lights change at dusk and dawn without a new packet: check once a minute.
 setInterval(() => { if (!MAP.map) return; Object.values(MAP.ents).forEach(e => { const k = symKey(e); if (!(VEH_SYM[k] || BLD_HOUSE.has(k) || BLD_OTHER.has(k) || k === '/r')) return; const n = (k === '/r' || NIGHT_ON()) && isNight(e.lat, e.lon); if (n !== !!e._nl) MAP.draw(e); }); }, 60000);
 
