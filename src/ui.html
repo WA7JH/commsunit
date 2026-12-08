@@ -786,7 +786,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
       <label class="check small" title="Headlights and markers on vehicles, porch lights and lit windows, from 30 minutes before sunset to 30 minutes after sunrise where each one is"><input type="checkbox" id="mapNightLights" checked> Night lights</label>
       <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
-      <span class="mapsec-btns"><button class="btn sm" id="mapClearTracks" disabled title="Turn off every track you've turned on">Clear all tracks</button> <button class="btn sm primary" id="mapAddObj">Add object</button></span>
+      <span class="mapsec-btns"><button class="btn sm" id="mapClearTracks" disabled title="Turn off every track you've turned on">Clear all tracks</button> <button class="btn sm primary" id="mapAddObj" style="display:none">Add object</button></span>
     </div>
     <div class="mapview mapsec small" role="group" aria-labelledby="msAir">
       <h4 id="msAir">Aircraft</h4>
@@ -4446,15 +4446,15 @@ const MAP = {
         // Brighter and longer at night, shorter and softer by day (night worked out at the aircraft's position).
         const k = isNight(e.lat, e.lon) ? 1 : .55;
         const beam = (len, spread, op) => { len *= k; spread *= k; op = op * k + .1; const id = 'llg' + String(e.hex||'').replace(/\W/g,'') + Math.round(len*10);
-          return `<defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF7D6" stop-opacity="${op}"/><stop offset=".55" stop-color="#FFF7D6" stop-opacity="${op*.45}"/><stop offset="1" stop-color="#FFF7D6" stop-opacity="0"/></linearGradient></defs><path d="M${nx-.7} ${ny+.2}L${nx-spread} ${ny-len}L${nx+spread} ${ny-len}L${nx+.7} ${ny+.2}z" fill="url(#${id})"/>`; };
+          return `<defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF7D6" stop-opacity="${op}"/><stop offset=".4" stop-color="#FFF7D6" stop-opacity="${op*.35}"/><stop offset="1" stop-color="#FFF7D6" stop-opacity="0"/></linearGradient></defs><path d="M${nx-.6} ${ny+.6}L${nx-spread} ${ny-len}L${nx+spread} ${ny-len}L${nx+.6} ${ny+.6}z" fill="url(#${id})"/>`; };
         const dot = (x, y, r) => `<g><circle cx="${x}" cy="${y}" r="${r*3.2}" fill="#FFF7D6" opacity="${.35*k}"/><circle cx="${x}" cy="${y}" r="${r*1.8}" fill="#FFF7D6" opacity="${.6*k}"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/></g>`;
-        if (gnd) return (e.speed||0) >= 3 && !heli ? [`<g class="lt ll">${beam(9, 3, .7)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .8)}</g>`] : ['', ''];
+        if (gnd) return (e.speed||0) >= 3 && !heli ? [`<g class="lt ll">${beam(7, 2.4, .7)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .7)}</g>`] : ['', ''];
         if (e.alt == null || e.alt >= 10000) return ['', ''];
-        if (heli) return e.alt < 1000 && (e.speed == null || e.speed < 60) ? [`<g class="lt ll">${beam(20, 6, .85)}</g>`, `<g class="lt ll">${dot(nx, ny + 1.4, 1)}</g>`] : ['', ''];
+        if (heli) return e.alt < 1000 && (e.speed == null || e.speed < 60) ? [`<g class="lt ll">${beam(12, 3.6, .85)}</g>`, `<g class="lt ll">${dot(nx, ny + 1.4, .8)}</g>`] : ['', ''];
         const wy = AC_WINGLT[e.fam] || AC_WINGLT[e.kind] || 9.5, ph = (Date.now() % 1000);
         const w = (side) => `<g class="ww" style="animation-delay:${-((ph + (side ? 500 : 0)) % 1000)}ms">${dot(12 + (side ? 1.6 : -1.6), wy, 1.2)}</g>`;
-        if (e.alt < 2500 && e.vr != null && e.vr <= -300) return [`<g class="lt ll">${beam(30, 6.5, .9)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, 1.1)}${w(0)}${w(1)}</g>`];
-        return [`<g class="lt ll">${beam(22, 5, .75)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .9)}${dot(10.4, wy, .9)}${dot(13.6, wy, .9)}</g>`];
+        if (e.alt < 2500 && e.vr != null && e.vr <= -300) return [`<g class="lt ll">${beam(16, 4.2, .9)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .9)}${w(0)}${w(1)}</g>`];
+        return [`<g class="lt ll">${beam(13, 3.6, .85)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .8)}${dot(10.4, wy, .8)}${dot(13.6, wy, .8)}</g>`];
       })();
       // Rotors keep spinning (each about its own hub; tandem and tiltrotor pairs turn opposite ways).
       // Helicopters: as many blades as the real type has (from the built-in table), no ring. Tiltrotor and drone keep the disc.
@@ -5027,12 +5027,13 @@ function vehSvg(e, v, z){
   if (moving && e.course != null) e.hdg = e.course;
   const hw = v.hw, fy = v.fy, ry = v.ry, id = 'vb' + (++VUID % 1e6);
   let under = '', over = '', n = 0;
-  const beam = (x, y, ln, sp, op) => { const g = id + '_' + (n++); return `<defs><linearGradient id="${g}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF7D6" stop-opacity="${op}"/><stop offset="1" stop-color="#FFF7D6" stop-opacity="0"/></linearGradient></defs><path d="M${x-.5} ${y}L${x-sp} ${y-ln}L${x+sp} ${y-ln}L${x+.5} ${y}z" fill="url(#${g})"/>`; };
+  const beam = (x, y, ln, sp, op) => { const g = id + '_' + (n++); return `<defs><linearGradient id="${g}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF7D6" stop-opacity="${op}"/><stop offset=".4" stop-color="#FFF7D6" stop-opacity="${op*.35}"/><stop offset="1" stop-color="#FFF7D6" stop-opacity="0"/></linearGradient></defs><path d="M${x-.6} ${y}L${x-sp} ${y-ln}L${x+sp} ${y-ln}L${x+.6} ${y}z" fill="url(#${g})"/>`; };
+  const hl = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r*3.2}" fill="#FFF7D6" opacity=".32"/><circle cx="${x}" cy="${y}" r="${r*1.8}" fill="#FFF7D6" opacity=".55"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`;
   const lamp = (x, y, c, r) => `<circle cx="${x}" cy="${y}" r="${r*2.4}" fill="${c}" opacity=".35"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
   if (night && moving) {
-    if (v.h === 'one') { under += beam(12, fy, 8, 2.4, .55); over += lamp(12, fy+.2, '#fff', .6); }
-    else if (v.h === 'train') { under += beam(12, fy, 10, 2.6, .6); over += lamp(12, fy+.3, '#fff', .7) + lamp(9.2, fy+.5, '#fff', .45) + lamp(14.8, fy+.5, '#fff', .45); }
-    else { const x1 = 12-hw+1.4, x2 = 12+hw-1.4; under += beam(x1, fy, 8, 2.2, .55) + beam(x2, fy, 8, 2.2, .55); over += lamp(x1, fy+.2, '#fff', .6) + lamp(x2, fy+.2, '#fff', .6); }
+    if (v.h === 'one') { under += beam(12, fy+.2, 11, 3, .8); over += hl(12, fy+.2, .6); }
+    else if (v.h === 'train') { under += beam(12, fy+.2, 13, 3.4, .85); over += hl(12, fy+.3, .7) + lamp(9.2, fy+.5, '#fff', .45) + lamp(14.8, fy+.5, '#fff', .45); }
+    else { const x1 = 12-hw+1.4, x2 = 12+hw-1.4; under += beam(x1, fy+.2, 12, 3, .8) + beam(x2, fy+.2, 12, 3, .8); over += hl(x1, fy+.2, .6) + hl(x2, fy+.2, .6); }
   }
   if (night) {
     if (v.m) over += lamp(12-hw+.1, fy+1.4, '#FFB020', .5) + lamp(12+hw-.1, fy+1.4, '#FFB020', .5) + lamp(12-hw+.1, ry-1.2, '#FF3030', .45) + lamp(12+hw-.1, ry-1.2, '#FF3030', .45);

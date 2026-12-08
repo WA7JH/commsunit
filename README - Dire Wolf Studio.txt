@@ -813,3 +813,11 @@ What's new in 1.43.0
 - Repeater towers that would overlap on screen are drawn as one tower with
   a count. Click it for the list; zoom in and they separate, each flashing
   on its own timing.
+
+What's new in 1.44.0
+--------------------
+- Landing lights and vehicle headlights are a middle length: the beam starts
+  right at the nose or headlights, is brightest there, and fades within about
+  one length of the aircraft or vehicle. Headlights get a glow like the
+  landing lights. Shorter and softer by day, as before.
+- Add object is no longer in the APRS panel; use the button on the map.
