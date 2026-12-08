@@ -318,6 +318,7 @@ body.demo #cfText{filter:blur(6px);pointer-events:none}
 .wxalert{border-color:#E11D48;color:#FFB4C1}
 .wxalert-ctl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1150;pointer-events:auto}
 body.wxalert-on .simcap{top:62px}
+body.popup-open .wxalert-ctl{z-index:350}
 .wxalert-ctl .wxalert{background:rgba(16,22,27,.92);box-shadow:0 2px 8px rgba(0,0,0,.4);font-weight:600;max-width:340px;white-space:normal;text-align:left}
 .aprs .lab .wxl{display:block;font-weight:500;opacity:.9;font-size:.92em}
 .aprs.aton .lamp{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;opacity:0;pointer-events:none}
@@ -3762,7 +3763,7 @@ const WX = {
   badge(pop){
     const n = this.atStation.length, el = $('#mapWxAlert');
     // On the map itself (top left, under List), so it shows with the controls hidden and in full screen.
-    if (MAP.map && !this.alertCtl) { const d = this.alertCtl = document.createElement('div'); d.className = 'wxalert-ctl'; d.appendChild(el); L.DomEvent.disableClickPropagation(d); MAP.map.getContainer().appendChild(d); }
+    if (MAP.map && !this.alertCtl) { const d = this.alertCtl = document.createElement('div'); d.className = 'wxalert-ctl'; d.appendChild(el); L.DomEvent.disableClickPropagation(d); MAP.map.getContainer().appendChild(d); MAP.map.on('popupopen', () => document.body.classList.add('popup-open')); MAP.map.on('popupclose', () => document.body.classList.remove('popup-open')); }
     el.style.display = n ? '' : 'none';
     document.body.classList.toggle('wxalert-on', !!n);   // simulation captions move down below it
     const rank = ev => /warning/i.test(ev) ? 0 : /watch/i.test(ev) ? 1 : /advisory/i.test(ev) ? 2 : 3;
@@ -4300,7 +4301,7 @@ const MAP = {
     if (old) { Object.entries(this.marks).forEach(([k, m]) => { if (!k.startsWith('ac:') && !k.startsWith('sh:')) { old.removeLayer(m); this.cluster.addLayer(m); } }); this.map.removeLayer(old); }
   },
   layerFor(key){ return key.startsWith('ac:') || key.startsWith('sh:') || !this.cluster ? this.map : this.cluster; },
-  // Repeater towers closer than about one symbol on screen are drawn as one tower with a count, until you zoom in.
+  // Repeater towers closer than about one symbol on screen are drawn as one tower, until you zoom in.
   towerGroups(){
     if (!this.map) return;
     if (!this.tgLayer) { this.tgLayer = L.layerGroup().addTo(this.map); this.map.on('zoomend', () => this.towerGroups()); }
@@ -4313,7 +4314,7 @@ const MAP = {
     groups.filter(g => g.length > 1).forEach(g => {
       const lat = g.reduce((s, x) => s + x.e.lat, 0) / g.length, lon = g.reduce((s, x) => s + x.e.lon, 0) / g.length, zz = this.sz();
       const key = 'tg:' + g.map(x => x.e.key).sort().join(','), stand = {key, lat, lon};
-      const html = towerSvg(stand, zz) + `<span class="tgcount">${g.length}</span>`;
+      const html = towerSvg(stand, zz);
       const m = L.marker([lat, lon], {icon:L.divIcon({className:'aprs tgroup', html, iconSize:[zz, zz], iconAnchor:[zz/2, zz/2], popupAnchor:[0, -zz/2+2]}), zIndexOffset:500});
       m.bindPopup(`<div class="pp"><div class="pp-h"><span class="pp-i"><svg viewBox="0 0 24 24" width="30" height="30">${TOWER.body}</svg></span><div class="pp-hd"><div class="pp-t">${g.length} repeaters here</div><div class="pp-s">Zoom in to see them separately</div></div></div><div class="pp-a">`
         + g.map(x => `<a href="#" class="pp-b" data-tgopen="${esc(x.e.key)}">${esc(x.e.label)}</a>`).join('') + `</div></div>`);

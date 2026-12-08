@@ -821,3 +821,10 @@ What's new in 1.44.0
   one length of the aircraft or vehicle. Headlights get a glow like the
   landing lights. Shorter and softer by day, as before.
 - Add object is no longer in the APRS panel; use the button on the map.
+
+What's new in 1.45.0
+--------------------
+- A station or object pop-out now shows over the weather warning at the top
+  of the map. The warning comes back to the front when the pop-out closes.
+- Repeater towers grouped together when zoomed out no longer show a count.
+  Click the tower to see how many are there and pick one.
