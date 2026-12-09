@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.45.0.0")]
+[assembly: AssemblyVersion("1.46.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.45.0.0")]
+[assembly: AssemblyFileVersion("1.46.0.0")]
 
 namespace DireWolfStudio
 {
@@ -4316,7 +4316,18 @@ namespace DireWolfStudio
                     var assets = ((System.Collections.ArrayList)json["assets"]).Cast<Dictionary<string, object>>().ToList();
                     var rx = new System.Text.RegularExpressions.Regex(t[1]);
                     var a = assets.FirstOrDefault(x => rx.IsMatch(Convert.ToString(x["name"])));
-                    if (a == null) throw new Exception("no Windows download found in " + t[0] + "'s latest release");
+                    if (a == null)
+                    {
+                        // Some builds skip a release (AIS-catcher's SDRplay version isn't in every one), so look back through recent releases.
+                        var all = Program.Json.Deserialize<System.Collections.ArrayList>(Encoding.UTF8.GetString(Get(Api + "/repos/" + t[0] + "/releases?per_page=15")));
+                        foreach (Dictionary<string, object> r2 in all)
+                        {
+                            if (r2.ContainsKey("prerelease") && r2["prerelease"] is bool && (bool)r2["prerelease"]) continue;
+                            var a2 = ((System.Collections.ArrayList)r2["assets"]).Cast<Dictionary<string, object>>().FirstOrDefault(x => rx.IsMatch(Convert.ToString(x["name"])));
+                            if (a2 != null) { a = a2; json = r2; break; }
+                        }
+                    }
+                    if (a == null) throw new Exception("no Windows download found in " + t[0] + "'s recent releases");
                     string name = Convert.ToString(a["name"]), url = Convert.ToString(a["browser_download_url"]);
                     lock (gate) ToolState[tool] = "downloading " + name;
                     var data = Get(url);
@@ -6126,6 +6137,7 @@ namespace DireWolfStudio
                                 var b = Body(r);
                                 string act = Str(b, "action") ?? "";
                                 if (act == "install") Sdr.Install(Str(b, "tool"));
+                                else if (act == "installAll") { foreach (var t in new[] { "zadig", "ais", "ais-sdrplay", "adsb" }) if (Sdr.Status(t) != "ready") Sdr.Install(t); }
                                 else if (act == "zadig") Sdr.OpenZadig();
                                 else if (act == "start") Sdr.Start(Str(b, "which"));
                                 else if (act == "stop") Sdr.Stop(Str(b, "which"));
@@ -6142,6 +6154,7 @@ namespace DireWolfStudio
                             SendJson(s, new Dictionary<string, object> {
                                 { "devices", Sdr.Devices() },
                                 { "tools", new Dictionary<string, object> { { "ais", Sdr.Status(Settings.Get("aisSdrKind") == "sdrplay" ? "ais-sdrplay" : "ais") }, { "adsb", Sdr.Status("adsb") }, { "zadig", Sdr.Status("zadig") } } },
+                                { "all", new Dictionary<string, object> { { "zadig", Sdr.Status("zadig") }, { "ais", Sdr.Status("ais") }, { "ais-sdrplay", Sdr.Status("ais-sdrplay") }, { "adsb", Sdr.Status("adsb") } } },
                                 { "running", new Dictionary<string, object> { { "ais", Sdr.Running("ais") }, { "adsb", Sdr.Running("adsb") } } },
                                 { "index", new Dictionary<string, object> { { "ais", ai }, { "adsb", di } } },
                                 { "args", new Dictionary<string, object> { { "ais", Settings.Get("aisSdrArgs") ?? "" }, { "adsb", Settings.Get("adsbSdrArgs") ?? "" } } },

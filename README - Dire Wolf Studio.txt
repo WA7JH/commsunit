@@ -828,3 +828,15 @@ What's new in 1.45.0
   of the map. The warning comes back to the front when the pop-out closes.
 - Repeater towers grouped together when zoomed out no longer show a count.
   Click the tower to see how many are there and pick one.
+
+What's new in 1.46.0
+--------------------
+- A small full screen button on the map, under the zoom buttons, fills the
+  screen with just the map. Click it again or press Esc to exit. The old Full
+  screen button above the map is gone.
+- SDR receivers: "Download SDR tools for offline use" gets Zadig, AIS-catcher
+  (regular and SDRplay) and dump1090 now, so driver installs and decoders work
+  later without the internet. They're kept in %LOCALAPPDATA%\DireWolfStudio\sdr.
+- Fixed: the SDRplay version of AIS-catcher failed to download because the
+  newest AIS-catcher release doesn't include it. Studio now looks back through
+  recent releases for it.

@@ -418,6 +418,8 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 @media (prefers-reduced-motion: reduce){.acico.cg > path,.acico.law > path,.acico.fire > path,.acico.med > path{animation:none}}
 section[data-page="map"]:fullscreen{background:var(--chassis);padding:14px;overflow:auto}
 section[data-page="map"]:fullscreen #mapBox{height:calc(100vh - 150px)}
+#mapBox:fullscreen{width:100vw;height:100vh;border-radius:0}
+.mapfull-ctl a{display:flex!important;align-items:center;justify-content:center}
 body.mapOnly aside.rail,body.mapOnly header.top{display:none}
 body.mapOnly .scroll{padding:12px}
 body.mapOnly #mapBox{height:calc(100vh - 140px)}
@@ -823,7 +825,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
       <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>
       <label class="check small"><input type="checkbox" id="mapDark"> Dark map</label>
-      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapFull" title="Fill the screen with the map. Press Esc to exit.">Full screen</button> <button class="btn sm" id="mapListBtn" aria-pressed="false" title="Show or hide the list of stations, aircraft and ships on the map">List</button> <button class="btn sm ghost" id="mapHideCtl" title="Hide these controls to make room for the map">Hide controls</button></span>
+      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapListBtn" aria-pressed="false" title="Show or hide the list of stations, aircraft and ships on the map">List</button> <button class="btn sm ghost" id="mapHideCtl" title="Hide these controls to make room for the map">Hide controls</button></span>
     </div>
   </div>
   <div class="row small" id="mapFocusBar" style="display:none;margin-bottom:8px;gap:12px">
@@ -1233,6 +1235,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <p class="hint" style="margin-top:-4px">RTL-SDR dongles (RTL-SDR Blog V3 and V4, NooElec, FlightAware Pro Stick), Airspy, HackRF and SDRplay. Each SDR listens to one band, so aircraft and ships need one each.</p>
     <div id="sdrList"></div>
     <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" id="sdrScan">Look again</button><span class="small muted" id="sdrNote"></span></div>
+    <div class="row" style="margin-top:10px;gap:8px;align-items:center"><button class="btn sm" id="sdrGetAll" title="Downloads Zadig, AIS-catcher (both versions) and dump1090 now, so SDR setup works later without the internet">Download SDR tools for offline use</button><span class="small muted" id="sdrAllNote"></span></div>
   </div>
   </div>
 
@@ -4280,6 +4283,9 @@ const MLIST = {
 };
 
 /* ================================================ MAP */
+const FULL_ICON = {
+  on:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>',
+  off:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg>' };
 const MAP = {
   map:null, ents:{}, marks:{}, lines:{}, me:null, loading:null, follow:null, placing:false, objs:[],
   src(){ return $('#mapSrc').value; },
@@ -4349,6 +4355,9 @@ const MAP = {
       // Add object in the map's upper right, also when the controls are hidden or in full screen.
       const AddC = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn primary'); b.type='button'; b.textContent='Add object'; b.title='Place a new APRS object on the map'; L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); $('#mapAddObj').click(); }); L.DomEvent.disableClickPropagation(b); return b; }});
       new AddC({position:'topright'}).addTo(this.map);
+      // A small full screen button under the zoom buttons: fills the screen with just the map.
+      const FullC = L.Control.extend({onAdd(){ const w = L.DomUtil.create('div','leaflet-bar mapfull-ctl'), a = L.DomUtil.create('a','',w); a.href='#'; a.setAttribute('role','button'); a.id='mapFullCtl'; a.title='Full screen map (Esc to exit)'; a.setAttribute('aria-label', a.title); a.innerHTML = FULL_ICON.on; L.DomEvent.on(a,'click',ev => { L.DomEvent.stop(ev); if (document.fullscreenElement) document.exitFullscreen(); else $('#mapBox').requestFullscreen().catch(() => toast('Full screen isn\'t available here.', true)); }); L.DomEvent.disableClickPropagation(w); return w; }});
+      new FullC({position:'topleft'}).addTo(this.map);
       this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); }, 800); });
       setTimeout(() => { WX.apply(); try { MLIST.init(); } catch(err){} }, 0);
       let errs = 0; tiles.on('tileerror', () => { if (++errs === 3) this.note('Map tiles aren\'t loading. Check the internet connection. Stations still plot on a blank map.'); });
@@ -4861,11 +4870,7 @@ $('#mapAton').addEventListener('change', () => { saveMapPrefs(); MAP.applyView()
 $('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
 $('#mapLightBr').addEventListener('input', () => { saveMapPrefs(); LAMPS.tick(); });
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };
-$('#mapFull').onclick = () => {
-  const sec = $('section[data-page="map"]');
-  if (document.fullscreenElement) document.exitFullscreen(); else sec.requestFullscreen().catch(e => toast('Full screen isn\'t available here.', true));
-};
-document.addEventListener('fullscreenchange', () => { $('#mapFull').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; setTimeout(() => MAP.map && MAP.map.invalidateSize(), 150); });
+document.addEventListener('fullscreenchange', () => { const fc = $('#mapFullCtl'); if (fc) { const on = document.fullscreenElement === $('#mapBox'); fc.innerHTML = on ? FULL_ICON.off : FULL_ICON.on; fc.title = on ? 'Exit full screen (Esc)' : 'Full screen map (Esc to exit)'; fc.setAttribute('aria-label', fc.title); } setTimeout(() => MAP.map && MAP.map.invalidateSize(), 150); });
 
 /* ---- aircraft colors: role first, then military, then airline, then private */
 const AIRLINES = {
@@ -5474,7 +5479,18 @@ $$('[name=shSrc]').forEach(r => r.onchange = async () => {
 /* ---- SDR receivers: list, drivers, decoders */
 const SDRUI = {
   st:null,
-  async load(){ try { this.st = await api('/api/sdr'); } catch(e){ return; } this.renderList(); this.renderBox('adsb'); this.renderBox('ais'); },
+  async load(){ try { this.st = await api('/api/sdr'); } catch(e){ return; } this.renderList(); this.renderAll(); this.renderBox('adsb'); this.renderBox('ais'); },
+  renderAll(){
+    const a = this.st.all || {}, names = {zadig:'Zadig', ais:'AIS-catcher', 'ais-sdrplay':'AIS-catcher for SDRplay', adsb:'dump1090'}, ks = Object.keys(names);
+    const ready = ks.filter(k => a[k]==='ready'), busy = ks.filter(k => (a[k]||'').startsWith('downloading')), bad = ks.filter(k => (a[k]||'').startsWith('error'));
+    const b = $('#sdrGetAll'), n = $('#sdrAllNote'); if (!b) return;
+    b.disabled = busy.length > 0 || ready.length === ks.length;
+    b.textContent = ready.length === ks.length ? 'SDR tools ready for offline use' : 'Download SDR tools for offline use';
+    n.textContent = busy.length ? 'Downloading ' + busy.map(k => names[k]).join(', ') + '…'
+      : bad.length ? 'Couldn\'t download ' + bad.map(k => names[k]).join(', ') + ': ' + a[bad[0]].replace(/^error: /,'') + '. Check the internet and try again.'
+      : ready.length === ks.length ? 'Zadig, AIS-catcher and dump1090 are on this computer. Driver installs and decoders work without the internet.'
+      : ready.length ? 'Have ' + ready.map(k => names[k]).join(', ') + '. Download the rest before going offline.' : 'Get the driver tool and decoders now, while you have the internet.';
+  },
   rtlIndex(d){ return this.st.devices.filter(x => x.kind===d.kind).indexOf(d); },
   renderList(){
     const devs = this.st.devices;
@@ -5535,9 +5551,10 @@ const SDRUI = {
     setTimeout(() => this.load(), 600);
   },
   async autoStart(w){ await this.load(); if (this.st && this.st.tools[w]==='ready' && !this.st.running[w] && this.st.devices.some(d => d.ok)) this.start(w); },
-  poll(){ clearTimeout(this.pt); this.pt = setTimeout(async () => { await this.load(); if (['adsb','ais','zadig'].some(t => (this.st.tools[t]||'').startsWith('downloading'))) this.poll(); }, 1200); }
+  poll(){ clearTimeout(this.pt); this.pt = setTimeout(async () => { await this.load(); if (['adsb','ais','zadig'].some(t => (this.st.tools[t]||'').startsWith('downloading')) || Object.values(this.st.all||{}).some(t => (t||'').startsWith('downloading'))) this.poll(); }, 1200); }
 };
 $('#sdrScan').onclick = () => SDRUI.load();
+$('#sdrGetAll').onclick = async () => { try { await api('/api/sdr', {action:'installAll'}); SDRUI.poll(); } catch(e){ toast(e.message, true); } };
 $('#zadClose').onclick = () => { $('#zadDlg').classList.remove('show'); SDRUI.load(); };
 
 
