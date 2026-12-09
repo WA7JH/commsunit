@@ -840,3 +840,20 @@ What's new in 1.46.0
 - Fixed: the SDRplay version of AIS-catcher failed to download because the
   newest AIS-catcher release doesn't include it. Studio now looks back through
   recent releases for it.
+
+What's new in 1.47.0
+--------------------
+- Lightning (Map controls > Weather): where lightning struck in the last 15
+  minutes, from NOAA nowCOAST (about a 5 mile grid; North and South America
+  and the Pacific), updated every 5 minutes and drawn over the radar.
+  - A flashing bolt marks the busiest lightning in view.
+  - A Lightning slider sets how strong the squares are drawn.
+  - Lightning distance: 10 and 30 mile rings around your station, a line to
+    the nearest lightning, and a note at the top of the map. It turns red
+    while lightning is within 10 miles and stays red until 30 minutes after
+    the last strike there.
+  - Saved lightning shows while offline only while under 30 minutes old.
+- Contrails behind jets at 26,000 ft and up: a line behind each engine that
+  draws together into one short trail, dimmer at night. Propeller aircraft,
+  helicopters and lower jets get none. Switch: Map controls > Contrails.
+- APRS houses: the porch light is now beside the front door.

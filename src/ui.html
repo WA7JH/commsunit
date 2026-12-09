@@ -319,6 +319,13 @@ body.demo #cfText{filter:blur(6px);pointer-events:none}
 .wxalert-ctl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1150;pointer-events:auto}
 body.wxalert-on .simcap{top:62px}
 body.popup-open .wxalert-ctl{z-index:350}
+.ltgnear-ctl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1140;pointer-events:none;background:rgba(16,22,27,.92);border:1px solid #344652;border-radius:8px;padding:6px 11px;color:#fff;font:600 12.5px/1.25 var(--body);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.ltgnear-ctl.red{background:rgba(120,24,20,.94);border-color:#FF6B5A}
+body.wxalert-on .ltgnear-ctl{top:58px}
+body.popup-open .ltgnear-ctl{z-index:340}
+.ltgbolt svg{animation:ltgfl 2.4s infinite;filter:drop-shadow(0 0 3px rgba(255,240,120,.7))}
+@keyframes ltgfl{0%,62%,100%{opacity:.55}64%{opacity:1}68%{opacity:.4}71%{opacity:1}80%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.ltgbolt svg{animation:none;opacity:1}}
 .wxalert-ctl .wxalert{background:rgba(16,22,27,.92);box-shadow:0 2px 8px rgba(0,0,0,.4);font-weight:600;max-width:340px;white-space:normal;text-align:left}
 .aprs .lab .wxl{display:block;font-weight:500;opacity:.9;font-size:.92em}
 .aprs.aton .lamp{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;opacity:0;pointer-events:none}
@@ -459,6 +466,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 @media (prefers-reduced-motion: reduce){.acico .rotor .blade{animation:none}}
 .acico .lt{display:none}
 #mapBox.aclights .acico .st,#mapBox.aclights .acico .bc{display:inline;opacity:0}
+#mapBox .ac .acico .ctr{display:none}#mapBox.contrails .ac .acico .ctr{display:inline}
 #mapBox.acnav .ac .acico .nv,#mapBox.acnav .apac .acico .nv,#mapBox.shnav .ship .acico .nv{display:inline}
 #mapBox.aclights .acico .ll{display:inline}
 #mapBox.aclights .acico .ww{animation:ac-wigwag 1s steps(1) infinite}
@@ -796,6 +804,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <label class="check small" title="Aircraft from your ADS-B receiver or SDR. Set it up on the Configuration page."><input type="checkbox" id="mapAc"> Aircraft</label>
       <label class="check small" title="Flashing wingtip strobes and red anti-collision beacon on aircraft"><input type="checkbox" id="mapLights" checked> Aircraft lights</label>
       <label class="check small" title="Steady red and green navigation lights on airplanes and helicopters"><input type="checkbox" id="mapAcNav" checked> Navigation lights</label>
+      <label class="check small" title="Contrails behind jets at 26,000 ft and up"><input type="checkbox" id="mapContrails" checked> Contrails</label>
     </div>
     <div class="mapview mapsec small" role="group" aria-labelledby="msSea">
       <h4 id="msSea">Marine</h4>
@@ -811,6 +820,9 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <label class="small">Radar <input type="range" id="mapWxOp" min="20" max="100" step="5" value="70" aria-label="Radar strength"></label>
       <button class="btn sm" id="mapWxPlay" aria-pressed="false" title="Loop the last 50 minutes">▶ Play</button>
       <span class="small muted" id="mapWxTime"></span>
+      <label class="check small" title="Where lightning struck in the last 15 minutes (NOAA nowCOAST, about a 5 mile grid; North and South America and the Pacific). Updates every 5 minutes."><input type="checkbox" id="mapLtg"> Lightning</label>
+      <label class="small" title="How strong the lightning squares are drawn">Lightning <input type="range" id="mapLtgOp" min="20" max="100" step="5" value="85" aria-label="Lightning strength"></label>
+      <label class="check small" title="10 and 30 mile rings around your station and the distance to the nearest lightning. Turns red while lightning is within 10 miles, and stays red until 30 minutes after the last strike there."><input type="checkbox" id="mapLtgNear"> Lightning distance</label>
       <label class="check small" title="National Weather Service warnings, outlined on the map"><input type="checkbox" id="mapWxWarn"> Warnings</label>
       <label class="check small" title="Temperature and wind next to APRS weather stations"><input type="checkbox" id="mapWxLab"> Weather labels</label>
       <button class="btn sm wxalert" id="mapWxAlert" style="display:none"></button>
@@ -3693,8 +3705,58 @@ const WX = {
   url(layer){ return '/wx/'+layer+'/{z}/{x}/{y}.png?t='+TOKEN+'&v='+this.stamp; },
   opts(){ return {maxNativeZoom:DEMO.radar ? 9 : 11, maxZoom:18, opacity:(+$('#mapWxOp').value||70)/100, zIndex:350, attribution:'Radar and warnings: National Weather Service (radar via Iowa Environmental Mesonet)'}; },
   on(){ return $('#mapWx').checked; },
+  // Lightning: 15-minute strike density from NOAA nowCOAST, drawn above the radar, new tiles every 5 minutes.
+  ltg:null, ltgStamp:0,
+  ltgUrl(){ return '/wxl/{z}/{x}/{y}.png?t='+TOKEN+'&v='+this.ltgStamp; },
+  applyLtg(){
+    if (!MAP.map) return;
+    const on = $('#mapLtg').checked;
+    if (on && !this.ltg) { this.ltgStamp = Math.floor(Date.now()/300e3); this.ltg = L.tileLayer(this.ltgUrl(), {maxNativeZoom:9, maxZoom:18, opacity:(+$('#mapLtgOp').value||85)/100, zIndex:360, className:'ltg-layer', attribution:'Lightning: NOAA/NWS nowCOAST (from Vaisala NLDN/GLD360)'}).addTo(MAP.map);
+      clearInterval(this.ltgTimer); this.ltgTimer = setInterval(() => { const st = Math.floor(Date.now()/300e3); if (st !== this.ltgStamp && this.ltg) { this.ltgStamp = st; this.ltg.setUrl(this.ltgUrl()); } }, 60e3); }
+    else if (!on && this.ltg) { MAP.map.removeLayer(this.ltg); this.ltg = null; clearInterval(this.ltgTimer); }
+    if (this.ltg) this.ltg.setOpacity((+$('#mapLtgOp').value||85)/100);
+    $('#mapLtgOp').disabled = !on; $('#mapLtgNear').disabled = !on;
+    if (!this.ltgSpotsBound) { this.ltgSpotsBound = true; MAP.map.on('moveend', () => { clearTimeout(this.ltgMv); this.ltgMv = setTimeout(() => this.ltgSpots(), 700); }); setInterval(() => this.ltgSpots(), 60e3); }
+    this.ltgSpots();
+  },
+  // Flashing bolts on the busiest lightning in view, and the distance from your station (rings, a line to the
+  // nearest strike, and a note at the top of the map).
+  async ltgSpots(){
+    if (!MAP.map) return;
+    const on = $('#mapLtg').checked, near = on && $('#mapLtgNear').checked && MY.lat != null && MY.lon != null;
+    if (!this.ltgBolts) this.ltgBolts = L.layerGroup().addTo(MAP.map);
+    if (!this.ltgNear) this.ltgNear = L.layerGroup().addTo(MAP.map);
+    if (!on) { this.ltgBolts.clearLayers(); this.ltgNear.clearLayers(); this.ltgNote(null); return; }
+    const b = MAP.map.getBounds(), q = new URLSearchParams({s:b.getSouth().toFixed(3), w:b.getWest().toFixed(3), n:b.getNorth().toFixed(3), e:b.getEast().toFixed(3)});
+    if (near) { q.set('lat', MY.lat); q.set('lon', MY.lon); }
+    let r; try { r = await api('/api/wx/lightning?' + q); } catch(e){ return; }
+    if (!$('#mapLtg').checked) return;
+    this.ltgBolts.clearLayers();
+    (r.spots||[]).forEach((p, i) => this.ltgBolts.addLayer(L.marker([p.lat, p.lon], {interactive:false, keyboard:false, zIndexOffset:-500,
+      icon:L.divIcon({className:'ltgbolt', iconSize:[26,26], iconAnchor:[13,13], html:`<svg viewBox="-8 -8 16 16" width="26" height="26" style="animation-delay:${-((i*700 + (p.n%5)*310) % 2400)}ms"><circle r="7" fill="#FFF6C0" opacity=".45"/><path d="M1.2 -6 L-2.6 .8 H-.4 L-1.4 6 L2.8 -1.2 H.6 Z" fill="#FFF04D" stroke="#1A1200" stroke-width=".8"/></svg>`})})));
+    this.ltgNear.clearLayers();
+    if (!near) { this.ltgNote(null); return; }
+    const me = [MY.lat, MY.lon], hold = r.within10At && Date.now() - r.within10At < 30*60e3, red = (r.near && r.near.mi < 10) || hold;
+    [[16093, '#FF6B5A', '6 5', '10 mi'], [48280, '#F0B03C', '2 5', '30 mi']].forEach(([m, c, d, t]) => this.ltgNear.addLayer(L.circle(me, {radius:m, color:c, weight:1.6, dashArray:d, fill:false, interactive:false})));
+    if (r.near && r.near.mi <= 40) this.ltgNear.addLayer(L.polyline([me, [r.near.lat, r.near.lon]], {color:'#FFE34D', weight:1.5, dashArray:'4 4', interactive:false}));
+    const dir = d => ['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45) % 8];
+    let txt;
+    if (r.checked == null) txt = 'Lightning distance: waiting for NOAA';
+    else if (r.near && r.near.mi < 10) txt = `Lightning ${Math.max(1, Math.round(r.near.mi))} mi ${dir(r.near.brg)} of you (last 15 min)`;
+    else if (hold) { const m = Math.round((Date.now() - r.within10At) / 60e3); txt = `Lightning was within 10 mi ${m} min ago. Wait ${Math.max(1, 30 - m)} more min` + (r.near ? ` · nearest now ${Math.round(r.near.mi)} mi ${dir(r.near.brg)}` : ''); }
+    else if (r.near && r.near.mi <= 40) txt = `Nearest lightning ${Math.round(r.near.mi)} mi ${dir(r.near.brg)} of you (last 15 min)`;
+    else txt = 'No lightning within 40 mi';
+    this.ltgNote(txt, red);
+  },
+  ltgNote(txt, red){
+    if (!this.ltgCtl && txt && MAP.map) { const d = this.ltgCtl = document.createElement('div'); d.className = 'ltgnear-ctl'; d.setAttribute('role', 'status'); MAP.map.getContainer().appendChild(d); }
+    if (!this.ltgCtl) return;
+    this.ltgCtl.style.display = txt ? '' : 'none'; if (!txt) return;
+    this.ltgCtl.classList.toggle('red', !!red); this.ltgCtl.textContent = '⚡ ' + txt;
+  },
   apply(){
     if (!MAP.map) return;
+    this.applyLtg();
     if (this.on()) {
       if (!this.live) { this.stamp = Math.floor(Date.now()/300e3); this.live = L.tileLayer(this.url('nexrad-n0q-900913'), this.opts()).addTo(MAP.map); this.info(); }
       this.live.setOpacity((+$('#mapWxOp').value||70)/100);
@@ -3840,7 +3902,7 @@ const DEMO = {
     if (me) { me.classList.remove('simfocus'); void me.offsetWidth; me.classList.add('simfocus'); setTimeout(() => me.classList.remove('simfocus'), 5000); }
   },
   simView(){
-    ['#mapAc','#mapShips','#mapAton','#mapAtonFlash','#mapLights','#mapAcNav','#mapNightLights'].forEach(id => { const el = $(id); if (el) el.checked = true; });
+    ['#mapAc','#mapShips','#mapAton','#mapAtonFlash','#mapLights','#mapAcNav','#mapContrails','#mapNightLights'].forEach(id => { const el = $(id); if (el) el.checked = true; });
     if (this.tod === 'night') $('#mapNavLights').checked = true;
     try { MAP.applyView(); MAP.redrawAll(); if (!this.zoomed && MAP.map && MY.lat != null) { MAP.map.setView([MY.lat, MY.lon], 11); this.zoomed = true; } } catch(e){}
   },
@@ -4375,7 +4437,7 @@ const MAP = {
     $('#mapBox').classList.toggle('nolabels', !$('#mapNames').checked);
     $('#mapBox').classList.toggle('dark', $('#mapDark').checked);
     $('#mapBox').classList.toggle('aclights', $('#mapLights').checked);
-    $('#mapBox').classList.toggle('acnav', $('#mapAcNav').checked); $('#mapBox').classList.toggle('shnav', $('#mapNavLights').checked);
+    $('#mapBox').classList.toggle('acnav', $('#mapAcNav').checked); $('#mapBox').classList.toggle('contrails', $('#mapContrails').checked); $('#mapBox').classList.toggle('shnav', $('#mapNavLights').checked);
     $('#acKeyBox').style.display = $('#mapAc').checked ? '' : 'none';
     $('#shKeyBox').style.display = $('#mapShips').checked ? '' : 'none';
     $('section[data-page="map"]').classList.toggle('ctlhidden', !!MAP.ctlHidden);
@@ -4474,7 +4536,7 @@ const MAP = {
           return `<g class="rotor"><g class="blade${rev ? ' rev' : ''}" style="transform-origin:${cx}px ${cy}px" fill="${c.fill}" fill-opacity=".8">${bl}</g></g>`; }
         const w = r < 5 ? .8 : 1.1, a = `M${cx-r+.4} ${cy-w/2}h${2*r-.8}v${w}h${-(2*r-.8)}z`, b = `M${cx-w/2} ${cy-r+.4}h${w}v${2*r-.8}h${-w}z`;
         return `<g class="rotor"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.fill}" stroke-opacity=".45" stroke-width=".7"/><path class="blade${rev ? ' rev' : ''}" style="transform-origin:${cx}px ${cy}px" d="${a}${b}" fill="${c.fill}" fill-opacity=".7"/></g>`; }).join('');
-      const svg = `<svg class="acico ${c.role} k-${e.fam||e.kind||'large'}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${sh.turn ? (e.course||0) : 0}deg)">${ll[0]}${rotor}<path d="${sh.d}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1"/>${ll[1]}${lights}</svg>`;
+      const svg = `<svg class="acico ${c.role} k-${e.fam||e.kind||'large'}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${sh.turn ? (e.course||0) : 0}deg)">${acContrail(e)}${ll[0]}${rotor}<path d="${sh.d}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1"/>${ll[1]}${lights}</svg>`;
       // Rings only for aircraft you highlight and emergencies; other tags show by their color.
       const ring = c.role === 'hl' || c.role === 'emg' ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
       return L.divIcon({className:'aprs ac'+(special?' keeplab':'')+(acEmerg(e)||ACS.get(e.hex)?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+(e.alt!=null?' '+fmtAlt(e.alt):'')+'</span>'+(acEmerg(e) ? `<span class="band sq" title="${esc(acEmerg(e).text)}">${esc(acEmerg(e).code || 'EMERG')}</span>` : '')+(ACS.get(e.hex) ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
@@ -4675,7 +4737,7 @@ $('#mapAddObj').onclick = () => {
   $('#mapBox').classList.toggle('placing', MAP.placing);
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
-function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, nightl:$('#mapNightLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
+function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -4695,11 +4757,11 @@ function loadMapPrefs(){
   if (p.dark != null) $('#mapDark').checked = !!p.dark;
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
   if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me;
-  if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
+  if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.ltg != null) $('#mapLtg').checked = !!p.ltg; if (p.ltgop != null) $('#mapLtgOp').value = p.ltgop; if (p.ltgnear != null) $('#mapLtgNear').checked = !!p.ltgnear; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
   if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.lbr != null) $('#mapLightBr').value = p.lbr;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
   if (p.navlights != null) $('#mapNavLights').checked = !!p.navlights;
-  if (p.acnav != null) $('#mapAcNav').checked = !!p.acnav;
+  if (p.acnav != null) $('#mapAcNav').checked = !!p.acnav; if (p.ctr != null) $('#mapContrails').checked = !!p.ctr;
   if (p.nightl != null) $('#mapNightLights').checked = !!p.nightl;
   if (p.size) $('#mapSize').value = p.size;
   if (p.scale != null) $('#mapScale').value = p.scale;
@@ -4855,7 +4917,7 @@ $('#acMode').onchange = () => acPortUi();
 
 
 /* ---- map view: names, dark, size, pop out, full screen */
-['#mapNames','#mapDark','#mapLights','#mapNavLights','#mapAcNav'].forEach(id => $(id).addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); }));
+['#mapNames','#mapDark','#mapLights','#mapNavLights','#mapAcNav','#mapContrails'].forEach(id => $(id).addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); }));
 $('#mapNightLights').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
 ['#mapSize','#mapScale'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(MAP.st); MAP.st = setTimeout(() => { saveMapPrefs(); MAP.redrawAll(); }, 80); }));
 $('#mapMyLabel').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
@@ -4865,6 +4927,9 @@ $('#mapWx').addEventListener('change', () => { saveMapPrefs(); WX.apply(); });
 $('#mapWxOp').addEventListener('input', () => { saveMapPrefs(); if (WX.live && !WX.playing) WX.live.setOpacity(+$('#mapWxOp').value/100); });
 $('#mapWxWarn').addEventListener('change', () => { saveMapPrefs(); WX.alerts(); });
 $('#mapWxLab').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
+$('#mapLtg').addEventListener('change', () => { saveMapPrefs(); WX.applyLtg(); });
+$('#mapLtgOp').addEventListener('input', () => { saveMapPrefs(); if (WX.ltg) WX.ltg.setOpacity(+$('#mapLtgOp').value/100); });
+$('#mapLtgNear').addEventListener('change', () => { saveMapPrefs(); WX.ltgSpots(); });
 $('#mapWxPlay').onclick = () => WX.play();
 $('#mapAton').addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); });
 $('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
@@ -5058,13 +5123,15 @@ function vehSvg(e, v, z){
   return `<svg class="vico${flash ? ' flash' : ''}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)">${under}${v.b}${over}</svg>`;
 }
 // Porch light on houses, lit windows on other buildings, at night.
+const PORCH = {'/-':[15.0, 15.9], '\\-':[14.5, 17.6], '/y':[15.5, 15.9]};
 function bldGlow(e, z){
   const k = symKey(e), house = BLD_HOUSE.has(k), other = BLD_OTHER.has(k);
   if (!house && !other) return '';
   const night = NIGHT_ON() && isNight(e.lat, e.lon); e._nl = night;
   if (!night) return '';
+  const pl = PORCH[k] || PORCH['/-'];   // beside the front door, on the wall
   return house
-    ? `<svg class="bglow" viewBox="0 0 24 24" style="position:absolute;inset:0;width:${z}px;height:${z}px;overflow:visible;pointer-events:none"><circle cx="17.5" cy="19" r="5" fill="#FFC870" opacity=".38"/><circle cx="17.5" cy="19" r="1.4" fill="#FFE7B0"/></svg>`
+    ? `<svg class="bglow" viewBox="0 0 24 24" style="position:absolute;inset:0;width:${z}px;height:${z}px;overflow:visible;pointer-events:none"><defs><radialGradient id="pg${k.charCodeAt(0)}${k.charCodeAt(1)}"><stop offset="0" stop-color="#FFE2A0" stop-opacity=".85"/><stop offset=".45" stop-color="#FFC870" stop-opacity=".45"/><stop offset="1" stop-color="#FFC870" stop-opacity="0"/></radialGradient></defs><circle cx="${pl[0]}" cy="${pl[1]+1.2}" r="4.4" fill="url(#pg${k.charCodeAt(0)}${k.charCodeAt(1)})"/><circle cx="${pl[0]}" cy="${pl[1]}" r="1" fill="#FFF8E0" stroke="#7A5A20" stroke-width=".25"/></svg>`
     : `<svg class="bglow" viewBox="0 0 24 24" style="position:absolute;inset:0;width:${z}px;height:${z}px;overflow:visible;pointer-events:none"><circle cx="12" cy="13" r="12" fill="#FFC870" opacity=".18"/><rect x="5" y="19.6" width="3" height="2.2" fill="#FFD27A"/><rect x="10.5" y="19.6" width="3" height="2.2" fill="#FFD27A"/><rect x="16" y="19.6" width="3" height="2.2" fill="#FFD27A"/></svg>`;
 }
 setInterval(() => { try { MAP.towerGroups(); } catch(e){} }, 30000);
@@ -5072,6 +5139,20 @@ setInterval(() => { try { MAP.towerGroups(); } catch(e){} }, 30000);
 setInterval(() => { if (!MAP.map) return; Object.values(MAP.ents).forEach(e => { const k = symKey(e); if (!(VEH_SYM[k] || BLD_HOUSE.has(k) || BLD_OTHER.has(k) || k === '/r')) return; const n = (k === '/r' || NIGHT_ON()) && isNight(e.lat, e.lon); if (n !== !!e._nl) MAP.draw(e); }); }, 60000);
 
 // Where the wing landing lights sit (y, at the wing roots) for each silhouette.
+// Contrails: jets only, at 26,000 ft and up. A line starts a short gap behind each engine; the lines draw together
+// and spread into one soft trail about three aircraft lengths long. Dimmer at night.
+const AC_ENG = {large:[[7.5,13.6],[16.5,13.6]], narrow:[[7.35,14.2],[16.65,14.2]], wide:[[6.65,15],[17.35,15]], quad:[[4.7,15.5],[8.25,13.6],[15.75,13.6],[19.3,15.5]],
+  rj:[[10.35,17.7],[13.65,17.7]], bizjet:[[10.5,17.5],[13.5,17.5]], fighter:[[12,21.6]]};
+function acContrail(e){
+  const f = e.fam || (e.kind === 'large' || e.kind === 'heavy' ? 'large' : ''), eng = AC_ENG[f];
+  if (!eng || e.alt == null || e.alt < 26000 || e.gnd === true) return '';
+  const k = isNight(e.lat, e.lon) ? .45 : 1, L = 66, y0 = Math.max(...eng.map(p => p[1])) + 2.2, n = 16;
+  const xs = [...new Set(eng.map(p => p[0]))], id = 'ctr' + String(e.hex||e.key||'').replace(/\W/g,'');
+  const rib = x => { const l = [], r = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, cx = 12 + (x - 12) * Math.max(0, 1 - t / .4), w = (.55 + t * (4.5 / xs.length + .6)) / 2, y = y0 + t * L; l.push(`${(cx-w).toFixed(2)} ${y.toFixed(1)}`); r.unshift(`${(cx+w).toFixed(2)} ${y.toFixed(1)}`); }
+    return `<path d="M${l.join('L')}L${r.join('L')}z" fill="url(#${id})"/>`; };
+  return `<g class="ctr"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y0}" x2="0" y2="${y0+L}"><stop offset="0" stop-color="#fff" stop-opacity="${.85*k}"/><stop offset=".5" stop-color="#fff" stop-opacity="${.4*k}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>${xs.map(rib).join('')}</g>`;
+}
 const AC_WINGLT = {large:9.5, narrow:9.3, wide:8.6, quad:8.8, rj:10.2, bizjet:11, tprop:8.75, c130:8.8, twin:9.6, small:8.75, smalllo:9.6, fighter:9.6};
 const AC_FAM_NAMES = {narrow:'Airliner', wide:'Wide-body airliner', quad:'Four-engine jet', rj:'Regional jet', bizjet:'Business jet', tprop:'Turboprop', c130:'Four-engine turboprop', twin:'Twin-engine airplane', small:'Single-engine airplane (high wing)', smalllo:'Single-engine airplane (low wing)', fighter:'Military jet', heli:'Helicopter', h65:'Helicopter (shrouded tail rotor)', h60:'Helicopter (Hawk family)', h47:'Tandem-rotor helicopter', v22:'Tiltrotor', drone:'Drone', glider:'Glider', balloon:'Balloon'};
 const ACCAT = {emg:['Emergency squawk','#FF2D2D'], hl:['Highlighted (yours)','#FACC15'], cg:['Coast Guard','linear-gradient(90deg,#F97316 55%,#fff 55%)'], law:['Law enforcement','linear-gradient(90deg,#E5484D 50%,#3B82F6 50%)'], fire:['Firefighting','linear-gradient(90deg,#E5484D 50%,#F5A623 50%)'], med:['Medical','linear-gradient(90deg,#3B82F6 50%,#fff 50%)'], mil:['Military','#8A9399'], private:['Private (N-number)','#E4ECF0'], other:['Other or unknown','#F0B03C']};

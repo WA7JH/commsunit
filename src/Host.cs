@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.46.0.0")]
+[assembly: AssemblyVersion("1.47.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.46.0.0")]
+[assembly: AssemblyFileVersion("1.47.0.0")]
 
 namespace DireWolfStudio
 {
@@ -1947,6 +1947,8 @@ namespace DireWolfStudio
                 File.Exists(Path.Combine(Program.AppDataDir, "aprsis-cache.txt")) ? File.ReadAllLines(Path.Combine(Program.AppDataDir, "aprsis-cache.txt")).Length + " stations and objects, saved " + Age(File.GetLastWriteTimeUtc(Path.Combine(Program.AppDataDir, "aprsis-cache.txt"))) : ""));
             rows.Add(Row("tiles", "Map tiles (OpenStreetMap)", Svc2("tiles", true), "", TileStat()));
             rows.Add(Row("radar", "Weather radar (NWS, through Iowa Environmental Mesonet)", Svc2("radar", Weather.RadarUsed), Weather.RadarUsed ? "" : "Weather is off on the map", Weather.RadarSaved()));
+            bool ltgUsed = (DateTime.UtcNow - Weather.LtgAt).TotalMinutes < 30;
+            rows.Add(Row("lightning", "Lightning (NOAA nowCOAST)", Svc2("lightning", ltgUsed), ltgUsed ? "" : "Lightning is off on the map", ""));
             rows.Add(Row("alerts", "Weather warnings (National Weather Service)", Svc2("alerts", Weather.AlertsUsed), Weather.AlertsUsed ? "" : "Warnings are off on the map", Weather.AlertsSaved()));
             var faa = Path.Combine(Program.AppDataDir, "faa-registry.tsv");
             rows.Add(Row("faa", "FAA aircraft registry", Svc2("faa", AcRegistry.State == "downloading" || File.Exists(faa)), AcRegistry.State == "downloading" ? "Downloading" : "Checked monthly", File.Exists(faa) ? "Saved " + Age(File.GetLastWriteTimeUtc(faa)) + ", " + (new FileInfo(faa).Length / 1048576.0).ToString("0") + " MB" : ""));
@@ -2021,6 +2023,148 @@ namespace DireWolfStudio
                 if (File.Exists(file)) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; }
                 HttpServer.Send(s, 502, "text/plain", Encoding.ASCII.GetBytes("radar unavailable"));
             }
+        }
+        // ---- Lightning: NOAA nowCOAST's 15-minute lightning strike density (about an 8 km grid, the Americas and Pacific),
+        // fetched as map tiles from its WMS and kept for offline use like the radar.
+        static readonly System.Text.RegularExpressions.Regex LtgRx = new System.Text.RegularExpressions.Regex(@"^/wxl/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
+        static string LtgBase { get { var v = Settings.Get("wxLtgBase"); return string.IsNullOrEmpty(v) ? "https://nowcoast.noaa.gov/geoserver/observations/lightning_detection/ows" : v; } }
+        static string ltgLayer; static DateTime ltgLayerAt;
+        static readonly byte[] EmptyPng = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+        // The layer's name is read from the service's own list once a day, so a rename at NOAA doesn't break it.
+        static string LtgLayer()
+        {
+            var fixedName = Settings.Get("wxLtgLayer"); if (!string.IsNullOrEmpty(fixedName)) return fixedName;
+            if (ltgLayer != null && (DateTime.UtcNow - ltgLayerAt).TotalHours < 24) return ltgLayer;
+            try
+            {
+                var xml = Encoding.UTF8.GetString(Http(LtgBase + "?service=WMS&version=1.1.1&request=GetCapabilities", "application/xml"));
+                var names = System.Text.RegularExpressions.Regex.Matches(xml, @"<Name>([^<]+)</Name>").Cast<System.Text.RegularExpressions.Match>().Select(x => x.Groups[1].Value.Trim()).ToList();
+                var pick = names.FirstOrDefault(n => n.IndexOf("lightning", StringComparison.OrdinalIgnoreCase) >= 0 && n.IndexOf("density", StringComparison.OrdinalIgnoreCase) >= 0)
+                    ?? names.FirstOrDefault(n => n.IndexOf("lightning", StringComparison.OrdinalIgnoreCase) >= 0 && n.Contains("_"));
+                if (pick != null) { ltgLayer = pick; ltgLayerAt = DateTime.UtcNow; return pick; }
+            }
+            catch { }
+            return ltgLayer ?? "ldn_lightning_strike_density";
+        }
+        public static DateTime LtgAt;
+        public static void LightningTile(string path, Stream s)
+        {
+            var m = LtgRx.Match(path);
+            int z = m.Success ? int.Parse(m.Groups[1].Value) : 99;
+            if (z > 10) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
+            LtgAt = DateTime.UtcNow;
+            int x = int.Parse(m.Groups[2].Value), y = int.Parse(m.Groups[3].Value);
+            string file = Path.Combine(Dir, "lightning", z.ToString(), x.ToString(), y + ".png");
+            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; } } catch { }
+            try
+            {
+                // the tile's corners in Web Mercator metres
+                double n = Math.Pow(2, z), w = 40075016.68557849 / n, o = 20037508.342789244;
+                double minx = -o + x * w, maxx = minx + w, maxy = o - y * w, miny = maxy - w;
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                string url = LtgBase + "?service=WMS&version=1.1.1&request=GetMap&layers=" + Uri.EscapeDataString(LtgLayer()) + "&styles=&srs=EPSG:3857&bbox="
+                    + string.Join(",", new[] { minx, miny, maxx, maxy }.Select(v => v.ToString("0.###", inv))) + "&width=256&height=256&format=image/png&transparent=true";
+                var data = Http(url, "image/png");
+                if (data.Length < 8 || data[0] != 0x89 || data[1] != 0x50) { ltgLayerAt = DateTime.MinValue; throw new Exception("NOAA lightning service answered: " + Encoding.UTF8.GetString(data, 0, Math.Min(200, data.Length))); }
+                Net.Ok("lightning");
+                try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch { }
+                HttpServer.Send(s, 200, "image/png", data);
+            }
+            catch (Exception ex)
+            {
+                Net.Fail("lightning", ex.Message);
+                // Saved lightning shows while offline only while it's under 30 minutes old, so old strikes don't look current.
+                if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 30) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; }
+                HttpServer.Send(s, 200, "image/png", EmptyPng);
+            }
+        }
+        // Where the busiest lightning is in a map view (for the flashing bolts), and the nearest lightning to a point
+        // (for the distance line). Reads one NOAA picture of the area and looks at its colored pixels.
+        class LtgView { public DateTime At; public List<double[]> Px = new List<double[]>(); public int W, H; }
+        static readonly Dictionary<string, LtgView> ltgViews = new Dictionary<string, LtgView>();
+        static DateTime ltgNearAt = DateTime.MinValue;   // last time lightning was inside 10 miles of your station
+        static double Y3857(double lat) { lat = Math.Max(-85, Math.Min(85, lat)); return Math.Log(Math.Tan(Math.PI / 4 + lat * Math.PI / 360)) * 6378137; }
+        static double Lat3857(double y) { return (2 * Math.Atan(Math.Exp(y / 6378137)) - Math.PI / 2) * 180 / Math.PI; }
+        static LtgView LtgRead(double s, double w, double n, double e)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string key = string.Join(",", new[] { s, w, n, e }.Select(v => v.ToString("0.00", inv)));
+            LtgView v0;
+            lock (ltgViews) { if (ltgViews.TryGetValue(key, out v0) && (DateTime.UtcNow - v0.At).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) return v0; }
+            double minx = w * 20037508.342789244 / 180, maxx = e * 20037508.342789244 / 180, miny = Y3857(s), maxy = Y3857(n);
+            int W = 512, H = Math.Max(64, Math.Min(768, (int)Math.Round(512 * (maxy - miny) / Math.Max(1, maxx - minx))));
+            string url = LtgBase + "?service=WMS&version=1.1.1&request=GetMap&layers=" + Uri.EscapeDataString(LtgLayer()) + "&styles=&srs=EPSG:3857&bbox="
+                + string.Join(",", new[] { minx, miny, maxx, maxy }.Select(x => x.ToString("0.###", inv))) + "&width=" + W + "&height=" + H + "&format=image/png&transparent=true";
+            try
+            {
+                var data = Http(url, "image/png");
+                if (data.Length < 8 || data[0] != 0x89) throw new Exception("not a picture");
+                Net.Ok("lightning");
+                var v = new LtgView { At = DateTime.UtcNow, W = W, H = H };
+                using (var ms = new MemoryStream(data)) using (var bmp = new System.Drawing.Bitmap(ms))
+                    for (int y = 0; y < bmp.Height; y += 2) for (int x = 0; x < bmp.Width; x += 2)
+                    {
+                        var c = bmp.GetPixel(x, y); if (c.A < 60) continue;
+                        double lon = (minx + (x + .5) / bmp.Width * (maxx - minx)) * 180 / 20037508.342789244, lat = Lat3857(maxy - (y + .5) / bmp.Height * (maxy - miny));
+                        v.Px.Add(new[] { lat, lon, x, y });
+                    }
+                lock (ltgViews) { if (ltgViews.Count > 40) ltgViews.Clear(); ltgViews[key] = v; }
+                return v;
+            }
+            catch (Exception ex)
+            {
+                Net.Fail("lightning", ex.Message);
+                lock (ltgViews) { if (ltgViews.TryGetValue(key, out v0) && (DateTime.UtcNow - v0.At).TotalMinutes < 30) return v0; }
+                return null;
+            }
+        }
+        public static Dictionary<string, object> LightningSpots(double s, double w, double n, double e, double lat, double lon)
+        {
+            LtgAt = DateTime.UtcNow;
+            var res = new Dictionary<string, object>();
+            var spots = new List<object>();
+            if (!double.IsNaN(s) && n > s && e > w && n - s < 40 && e - w < 60)
+            {
+                var v = LtgRead(s, w, n, e);
+                if (v != null)
+                {
+                    // count colored pixels in 32 px cells; keep the busiest cells, spread apart
+                    var cells = v.Px.GroupBy(p => ((int)p[2] / 32) * 1000 + (int)p[3] / 32).Select(g => new { n = g.Count(), lat = g.Average(p => p[0]), lon = g.Average(p => p[1]), cx = g.Average(p => p[2]), cy = g.Average(p => p[3]) })
+                        .Where(c => c.n >= 12).OrderByDescending(c => c.n).ToList();
+                    var keep = cells.Take(0).ToList();
+                    foreach (var c in cells) { if (keep.Count >= 8) break; if (keep.All(k => Math.Abs(k.cx - c.cx) + Math.Abs(k.cy - c.cy) > 90)) keep.Add(c); }
+                    foreach (var c in keep) spots.Add(new Dictionary<string, object> { { "lat", Math.Round(c.lat, 4) }, { "lon", Math.Round(c.lon, 4) }, { "n", c.n } });
+                    res["at"] = Jobs.Epoch(v.At);
+                }
+            }
+            res["spots"] = spots;
+            if (!double.IsNaN(lat) && !double.IsNaN(lon))
+            {
+                // about 55 miles each way around your station, enough for the 30 mile ring
+                double dLat = .8, dLon = .8 / Math.Max(.2, Math.Cos(lat * Math.PI / 180));
+                var v = LtgRead(lat - dLat, lon - dLon, lat + dLat, lon + dLon);
+                if (v != null)
+                {
+                    double best = double.MaxValue; double[] bp = null;
+                    foreach (var p in v.Px) { double d = Miles(lat, lon, p[0], p[1]); if (d < best) { best = d; bp = p; } }
+                    if (bp != null)
+                    {
+                        double y = Math.Sin((bp[1] - lon) * Math.PI / 180) * Math.Cos(bp[0] * Math.PI / 180), x = Math.Cos(lat * Math.PI / 180) * Math.Sin(bp[0] * Math.PI / 180) - Math.Sin(lat * Math.PI / 180) * Math.Cos(bp[0] * Math.PI / 180) * Math.Cos((bp[1] - lon) * Math.PI / 180);
+                        double brg = (Math.Atan2(y, x) * 180 / Math.PI + 360) % 360;
+                        if (best < 10 && v.At > ltgNearAt) ltgNearAt = v.At;
+                        res["near"] = new Dictionary<string, object> { { "mi", Math.Round(best, 1) }, { "brg", Math.Round(brg) }, { "lat", Math.Round(bp[0], 4) }, { "lon", Math.Round(bp[1], 4) } };
+                    }
+                    res["checked"] = Jobs.Epoch(v.At);
+                }
+                if (ltgNearAt > DateTime.MinValue) res["within10At"] = Jobs.Epoch(ltgNearAt);
+            }
+            return res;
+        }
+        static double Miles(double a1, double o1, double a2, double o2)
+        {
+            double r = 3958.8, p1 = a1 * Math.PI / 180, p2 = a2 * Math.PI / 180, dp = p2 - p1, dl = (o2 - o1) * Math.PI / 180;
+            double h = Math.Sin(dp / 2) * Math.Sin(dp / 2) + Math.Cos(p1) * Math.Cos(p2) * Math.Sin(dl / 2) * Math.Sin(dl / 2);
+            return 2 * r * Math.Asin(Math.Min(1, Math.Sqrt(h)));
         }
         public static byte[] FetchTile(string layer, int z, int x, int y)
         {
@@ -5989,6 +6133,7 @@ namespace DireWolfStudio
             {
                 if (r.Path.StartsWith("/tile/")) { Tiles.Serve(r.Path, s, r.Q.ContainsKey("fresh")); return; }
                 if (r.Path.StartsWith("/wx/")) { Weather.Tile(r.Path, s); return; }
+                if (r.Path.StartsWith("/wxl/")) { Weather.LightningTile(r.Path, s); return; }
                 switch (r.Path)
                 {
                     case "/": Log.Write("Window loaded the page"); ServeIndex(s); return;
@@ -6044,6 +6189,11 @@ namespace DireWolfStudio
                             SendJson(s, LightList.InBox(s0, w0, n0, e0, !r.Q.ContainsKey("all"))); return;
                         }
                     case "/api/wx/radar": SendJson(s, Weather.RadarInfo()); return;
+                    case "/api/wx/lightning":
+                        {
+                            Func<string, double> q = k => { double v; string t; return r.Q.TryGetValue(k, out t) && double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : double.NaN; };
+                            SendJson(s, Weather.LightningSpots(q("s"), q("w"), q("n"), q("e"), q("lat"), q("lon"))); return;
+                        }
                     case "/api/wx/alerts":
                         {
                             Func<string, double> q = k => { double v; string t; return r.Q.TryGetValue(k, out t) && double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : double.NaN; };
