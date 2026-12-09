@@ -16,6 +16,10 @@ Dire Wolf Studio runs Dire Wolf for you and adds a full station console around i
 - **Aircraft (ADS-B):** from a local feeder (SBS 30003 or raw 30002) or a USB SDR, with airline colors, FAA registry lookup and law/fire/medical/military highlighting.
 - **Ships (AIS):** from AIS-catcher or any NMEA feed, or a USB SDR.
 
+## User guide
+
+The **[Dire Wolf Studio user guide](docs/USER-GUIDE.md)** covers setup, the map, aircraft, ships, weather and lightning, messaging, APRS-IS, offline use and troubleshooting.
+
 ## Download
 
 Get the latest zip from **[Releases](../../releases)**. Unzip it into your Dire Wolf folder (next to `direwolf.exe`) and run `DireWolfStudio.exe`. Dire Wolf itself is not included; get it from the [Dire Wolf project](https://github.com/wb2osz/direwolf/releases).

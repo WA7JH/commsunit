@@ -1,0 +1,758 @@
+# Dire Wolf Studio user guide
+
+*Imagined by WA7JH · Built by Claude*
+
+Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.47.
+
+![Dire Wolf Studio's map over Puget Sound](map.png)
+
+## Contents
+
+1. [Getting started](#1-getting-started)
+2. [A quick tour of the window](#2-a-quick-tour-of-the-window)
+3. [Configuration](#3-configuration)
+4. [The Station page](#4-the-station-page)
+5. [Messages](#5-messages)
+6. [The map](#6-the-map)
+7. [APRS stations and objects on the map](#7-aprs-stations-and-objects-on-the-map)
+8. [Aircraft](#8-aircraft)
+9. [Ships, ferries, buoys and lights](#9-ships-ferries-buoys-and-lights)
+10. [Weather and lightning](#10-weather-and-lightning)
+11. [SDR receivers on this computer](#11-sdr-receivers-on-this-computer)
+12. [APRS-IS (internet)](#12-aprs-is-internet)
+13. [The Network page and working offline](#13-the-network-page-and-working-offline)
+14. [Presentation mode](#14-presentation-mode)
+15. [The other tools](#15-the-other-tools)
+16. [Troubleshooting](#16-troubleshooting)
+17. [Where Studio keeps its files](#17-where-studio-keeps-its-files)
+18. [Credits and licenses](#18-credits-and-licenses)
+
+---
+
+## 1. Getting started
+
+### What you need
+
+- Windows 10 or 11. Studio uses the .NET Framework and Microsoft Edge that come with Windows, so there's nothing else to install.
+- Dire Wolf for Windows, from the [Dire Wolf releases](https://github.com/wb2osz/direwolf/releases). Studio doesn't include it.
+- For radio: a radio and an interface, such as a Digirig, a SignaLink, a radio with a built-in USB sound card, or a CM108 USB adapter.
+
+### Installing
+
+1. Download the latest zip from the project's **[Releases](https://github.com/WA7JH/direwolf-studio/releases)** page.
+2. Unzip it into your Dire Wolf folder, next to `direwolf.exe`. Use a folder you can write to, such as `Documents` or `C:\Radio`. Avoid `Program Files`, because Windows blocks saving the configuration there.
+3. Double-click `DireWolfStudio.exe`.
+4. The first time, Windows SmartScreen may say "Windows protected your PC", because the program isn't code-signed. Click **More info**, then **Run anyway**.
+
+### First-time setup
+
+If your configuration still has the placeholder callsign `N0CALL`, a short setup guide opens. It walks you through:
+
+- your callsign,
+- your radio and how it connects,
+- your location,
+- a receive test and a transmit test.
+
+You can run it again any time from **Configuration**.
+
+### Updating
+
+Download the new zip and unzip it over the old one. Your settings live in `%LOCALAPPDATA%\DireWolfStudio`, so an update doesn't touch them. The **What's new** sections at the end of `README - Dire Wolf Studio.txt` list the changes in each version.
+
+---
+
+## 2. A quick tour of the window
+
+The left side bar has every page:
+
+| Page | What it's for |
+|---|---|
+| **Station** | Start and stop the TNC, see traffic, the receive level meter and Dire Wolf's console. |
+| **Messages** | APRS messages as conversations, APRS services and groups. |
+| **Map** | Everything heard: APRS stations and objects, aircraft, ships, buoys, weather and lightning. |
+| **Heard stations** | Every station decoded, with distance and direction from you. |
+| **Send** | Send a message, status, position or raw packet. |
+| **KISS terminal** | Talk to any KISS TNC over TCP or a COM port (kissutil). |
+| **Connect apps** | The host and port settings for APRSIS32, YAAC, PinPoint, Winlink Express, Xastir, UI-View32, Outpost and others. |
+| **Configuration** | Your station, radio, APRS, internet, and aircraft and ship settings. |
+| **Tools** | Decode packets, Test signals, Touch tone, Coordinates, Track export, Command line, Presentation, Network and Documentation. |
+
+At the bottom of the side bar is the **Dire Wolf folder** Studio is using. Use **Change folder** to point it at another one.
+
+Across the top of the window:
+
+- **The page title,** and under the logo a **version line** showing Studio's version and the Dire Wolf version in your folder. Click the version line for About.
+- **A transmit indicator,** which lights while the radio is keyed.
+- **The Online pill (the globe):** gray while the internet works, amber with "Offline - using saved data" when it doesn't. Click it to open the Network page.
+- **The Local pill:** amber when a local source such as your aircraft feeder goes quiet, red when it can't be reached.
+- **A red emergency banner,** shown whenever an aircraft is squawking an emergency (see [Emergencies](#emergencies)).
+
+Clicking a callsign almost anywhere opens it on the map.
+
+---
+
+## 3. Configuration
+
+**Configuration** has a menu on the left with five groups: **Station, Radio, APRS, Internet**, and **Aircraft and ships**. Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
+
+- **Find a setting:** type a word such as "PTT" or "passcode" to jump straight to it.
+- The page reopens on the group you used last. If you leave a group with unsaved changes, Studio asks first.
+
+### Your radio and interface
+
+Pick your radio and how it connects. The sound card and push to talk fill in for you, with a checklist and the radio settings to change.
+
+**Finding the right sound card.** Under Radio, **Find my sound card** has two ways to tell which sound device is the radio:
+
+- **Unplug and plug in:** unplug the interface and plug it back in, and Studio picks the device that appears.
+- **Listen:** Studio shows live levels for every recording device. The one that jumps when the squelch opens is the radio.
+
+Sound card lists put likely radio sound cards first, and picking the receive device also picks its matching transmit device. If you have USB sound adapters, the **USB sound adapters on this computer** section shows which ones have a PTT pin. It can use an adapter for both sound and PTT, or test its PTT pin.
+
+### Push to talk
+
+Most interfaces key the radio through a COM port (RTS) or a CM108 adapter's PTT pin.
+
+The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't work. For radios and cables that can only be keyed with CAT commands, Studio sends the radio's own transmit and receive commands instead:
+
+- **Supported radios:** the AnyTone AT-D578 hand-mic protocol, Icom CI-V (with the radio's address), Yaesu, and Kenwood/Elecraft.
+- **To use it:** choose **Digirig with a CAT-control cable** under Radio and interface, or **Radio CAT command** as the push-to-talk method when adjusting by hand.
+- **Keep Studio running while you operate.** Minimized to the tray is fine. When Dire Wolf stops, Studio always sends the receive command, so the radio isn't left transmitting.
+
+### Test transmit
+
+**Test transmit** keys the radio until you press the button again, with test tones or as silent push to talk only.
+
+- It pauses the TNC while transmitting, and stops by itself after 5 minutes.
+- Dire Wolf's tone mode runs about a minute at a time, so the radio may unkey for under a second once a minute.
+
+### Your location
+
+Your position can come from:
+
+- **A fixed location:** typed in, a grid square, an address, or read once from a GPS.
+- **For a mobile station,** live from a GPS receiver on a COM port. Dire Wolf then sends tracker beacons, with SmartBeaconing or on a fixed schedule. Dire Wolf needs that COM port to itself while the TNC runs.
+
+**Read position** works with Windows location, or with a GPS receiver on a COM port such as a USB GPS puck.
+
+Windows location has to be allowed for desktop apps: **Windows Settings > Privacy & security > Location**, turn on **Location services** and **Let desktop apps access your location**. It can't feed Dire Wolf's live beacons; that needs a GPS on a COM port.
+
+### APRS: beacon, digipeater and IGate
+
+The APRS group sets your beacon (symbol, comment, schedule), digipeating and Dire Wolf's IGate. Every symbol picker shows the full APRS symbol set, with search and overlay letters.
+
+### Answering queries
+
+This is on by default. When another station sends `?APRSP`, `?APRST`/`?PING?`, `?APRS?` or `?VER` to your callsign, Studio answers the same way the question came: by radio with the TNC running, or by internet with Transmit to APRS-IS on.
+
+- It answers each station and question at most once every 5 minutes.
+- It works with the window closed.
+- Turn it off under **Answering queries**.
+
+### Aircraft and ships
+
+This group sets where aircraft and ships come from, Studio's own tags, ship names and automatic sending to APRS. See [Aircraft](#8-aircraft), [Ships](#9-ships-ferries-buoys-and-lights) and [SDR receivers](#11-sdr-receivers-on-this-computer).
+
+---
+
+## 4. The Station page
+
+- **Start** and **Stop** the TNC.
+  - Stopping sends Dire Wolf a Ctrl+C, so it releases push to talk cleanly before it exits.
+- **Traffic:** every packet heard and sent, with counts.
+- **Receive level meter.**
+  - The verdict goes by the typical level of recent packets.
+  - **Adjust the Windows recording level for me** nudges the recording level toward 50 after every 8 packets, at most 6 dB at a time.
+  - The **−** and **+** buttons change the level by 3 dB.
+- **Console:** Dire Wolf's own output, live.
+- **Problem cards:** problems Dire Wolf reports (sound card, COM port, ports in use, config lines, hamlib) appear as plain-English cards, each with a button to the fix.
+
+### App behavior
+
+These settings are on the Station page:
+
+- **When the window closes:** stop the TNC and quit, or keep running in the tray. Right-click the tray icon to open the window, start or stop the TNC, view the log, or quit.
+- **Start the TNC when Dire Wolf Studio opens.**
+- **Start in the tray when you sign in to Windows,** with the TNC running.
+- **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. Studio restarts it after a few seconds and says so. If it keeps stopping right after each restart, Studio stops trying and asks you to check the radio. See [Troubleshooting](#16-troubleshooting).
+- **Collect APRS-IS in the background:** see [APRS-IS](#12-aprs-is-internet).
+
+---
+
+## 5. Messages
+
+Messages to and from your callsign show as conversations.
+
+- **Acknowledgements:** incoming messages are acknowledged automatically. Sent messages are retried until they're acknowledged, while Studio is running.
+- **Send by:** each conversation has **radio**, **internet** or **both**. Messages that arrive over the internet are answered over the internet, unless you choose otherwise.
+
+### APRS services
+
+**Messages > APRS services** has simple forms for the common APRS message services. Each form shows exactly what it sends, and the answer arrives in that service's conversation.
+
+- **Ask a station:** its position now, who it hears directly, its path, resend its objects, what it answers, or its software. There's also an **Ask** button in a station's map window.
+- **Text a phone (SMSGTE),** US and Canada, with a phone book.
+- **Email through Winlink APRSLink (WLNK-1):** list, read, reply, delete and send. Longer text goes in parts.
+- **ANSRVR groups:** join, send, leave, list. Groups you join here are renewed every 11 hours so your membership doesn't lapse.
+- **More services:**
+  - Who is a callsign (WHO-IS).
+  - Where is a station (WHERE), with distance alerts.
+  - Airport weather (WXBOT), translated into plain English.
+  - Nearest voice node (AVRS).
+  - Nearby places (QRU), shown on the map.
+
+These services live on the internet side of APRS, so they default to sending by internet when Transmit to APRS-IS is on. By radio, they need an IGate that passes messages both ways.
+
+### Groups
+
+**Messages > Groups** has three parts:
+
+- **My groups:** the groups you've joined, with Open chat and Leave, and when each was last renewed.
+- **Find a group:** check how many members a group has, see CQSRVR's event groups, and join well-known groups.
+- **Groups you host:** see below.
+
+Each group you join gets its own conversation. Typing there sends to everyone in the group.
+
+### Hosting your own group
+
+**Host groups** runs a group from your station. `KITSAPDEM` is set up as a starter.
+
+- **What other stations send to the group name:**
+  - **J** or **CI** to join, and **U** or **CO** to leave.
+  - **L** or **?** for the member list.
+  - Anything else goes to every member.
+- **What Studio sends:** messages go out from your callsign, labeled with the group name, with acknowledgements and retries.
+- **Settings for each group:**
+  - name (up to 9 letters and numbers) and welcome line,
+  - open to anyone, or only your list of callsigns,
+  - send by radio, internet or both,
+  - how many hours before quiet members are dropped,
+  - the most members allowed,
+  - paused.
+- **Limits:** up to 6 messages per member per 10 minutes.
+- It works while Studio runs, even with the window closed.
+
+---
+
+## 6. The map
+
+The map shows everything Studio hears, on OpenStreetMap.
+
+### On the map itself
+
+- **+ / −:** zoom.
+- **Full screen** (the small button under the zoom buttons): fills the screen with just the map. Press it again, or Esc, to exit.
+- **List:** opens the [List window](#the-list-window).
+- **Add object** (top right): place a new APRS object. See [Your own objects](#your-own-objects).
+- **Weather alert** (top center): appears when a warning, watch or advisory covers your station.
+
+### Map controls
+
+The controls above the map come in five panels. **Hide controls** gives the map more room; **Show controls** at the top right of the map brings them back. Every choice is remembered.
+
+**APRS**
+
+| Control | What it does |
+|---|---|
+| Show | Heard on the radio, from APRS-IS (internet), or both. |
+| APRS-IS area | How far around your station to show APRS-IS traffic: 15 to 1,000 miles, or a custom distance. |
+| My label / My station | Show or hide your callsign, and your own dot. |
+| Night lights | Vehicle headlights, porch lights and lit buildings at night (on by default). See [Night lights](#night-lights). |
+| Remove after | Stations and objects fade at half this time and disappear after it (default 2 hours, or Never). Your own objects always stay. |
+| Clear all tracks | Turns off every track you've turned on. |
+
+**Aircraft:** Aircraft, Aircraft lights, Navigation lights, Contrails. See [Aircraft](#8-aircraft).
+
+**Marine:** Ships, Running lights, Buoys and lights, Light flashing, Light brightness. See [Ships](#9-ships-ferries-buoys-and-lights).
+
+**Weather:** Weather radar, Radar strength, Play, Lightning, Lightning strength, Lightning distance, Warnings, Weather labels. See [Weather and lightning](#10-weather-and-lightning).
+
+**Map**
+
+| Control | What it does |
+|---|---|
+| Show all | Zooms to fit everything. |
+| Zoom to new stations | Moves the map to newly heard stations. |
+| Group crowded symbols | Combines nearby stations and objects into numbered circles when zoomed out. Click one to zoom in. Aircraft, ships and your own objects aren't grouped. |
+| Names | Labels on everything, including aircraft altitude. |
+| Size / Zoom scaling | How big symbols are, and how much they shrink as you zoom out. |
+| Map | Fades the map background so stations, aircraft and ships stand out. |
+| Dark map | The same map in dark colors. |
+| Pop out | Opens the map in its own window. |
+
+### Info windows
+
+Click anything on the map to open its window. Depending on what it is, you'll find:
+
+- **Follow:** highlights its track in yellow. **Keep it centered** keeps the map on it; dragging the map turns that off.
+- **Focus:** hides everything else. **Show everything** brings it back.
+- **Show track / Hide track:** draws its recent path. Studio keeps collecting positions either way, so the track appears at once.
+- **Hide on map:** hides a station and every object it sends. Hidden stations are listed above the map, with a link to show them again.
+- **Send message** and **Ask**, plus a link to aprs.fi.
+- **Highlight:** yellow rings on an aircraft or ship.
+- **Send to APRS:** see [Sending aircraft to APRS](#sending-aircraft-to-aprs) and [Sending ships to APRS](#sending-ships-to-aprs).
+- **Kill:** removes an object your station sent (see [Your own objects](#your-own-objects)).
+- **Flash lights:** turns a vehicle's light bar on or off by hand.
+- **Name this ship:** for a ship that's only showing its MMSI number.
+
+Station and object windows show Studio's drawing and the APRS symbol with its name and code, for example "APRS symbol: Police (/P)".
+
+### The List window
+
+The List window shows stations by callsign, aircraft by tail number, and ships by name, in groups you can open and close, with a search box.
+
+- **Find something:** click a row to go to it on the map.
+- **Tags:** tagged aircraft and ships (Coast Guard, law enforcement, firefighting, medical, search and rescue, ferry, highlighted) are listed first, with emergencies at the very top. Search finds tags too, for example "coast", "ferry" or "emergency".
+- **Moving it:** drag it by its title bar and resize it from the corner. It remembers where you left it and follows the map's filters.
+
+### Map tiles are saved
+
+Map pieces you look at are saved and reused for at least 7 days, then checked with OpenStreetMap for changes.
+
+- **Offline,** saved pieces are shown however old they are.
+- **Areas you haven't viewed** aren't downloaded ahead of time, because OpenStreetMap doesn't allow that.
+- **Cleanup:** pieces not used for 90 days are deleted.
+
+---
+
+## 7. APRS stations and objects on the map
+
+### Symbols and drawings
+
+Stations and objects use the full APRS symbol set (the aprs.fi set by OH7LZB). Some are drawn as pictures:
+
+- **Vehicles,** drawn from above and turned to the direction they're going. Parked, they keep their last heading. This covers the car, police car, ambulance, fire truck, jeep, pickup, SUV, van, bus, RV, semi, work vehicle, tractor, motorcycle, bicycle and train.
+- **Aircraft symbols** (helicopter, small and large aircraft, glider, balloon), drawn like the map's aircraft and turned to their course.
+- **Repeater towers (`/r`):** a painted lattice tower lit to FAA rules.
+  - By day, a white strobe on top.
+  - At night, a red beacon and side markers.
+  - Each tower flashes on its own timing.
+  - Towers that would overlap when you zoom out are drawn as one tower. Click it to see them all and pick one.
+- **Objects and items** appear under their own names, not as the station that sent them. Removed (killed) objects disappear.
+
+### Night lights
+
+With **Night lights** on, these show from 30 minutes before sunset until 30 minutes after sunrise, worked out at each station's own position:
+
+- **Vehicles:** headlights, amber and red markers, and taillights. Parked vehicles show markers and taillights only.
+- **Houses:** a porch light beside the front door.
+- **Buildings:** EOCs, schools, hospitals, and fire and police stations get lit windows.
+
+### Light bars
+
+- **Emergency vehicles:**
+  - Police cars flash red and blue, ambulances and fire trucks red and white, and work vehicles amber.
+  - They flash when the station's comment says *responding*, *emergency*, *code 3* or *en route*, or when the station sends the APRS emergency code.
+- **School buses:** flash amber while moving, and red with the stop arm out when stopped with a comment of *loading* or *unloading*.
+- **By hand:** the **Flash lights** button in a vehicle's window turns the light bar on or off.
+
+### Your own objects
+
+1. Press **Add object** at the top right of the map.
+2. Choose a symbol (search the full set, with overlays), a name and a comment.
+3. Click the map to place it.
+
+What happens after that:
+
+- **Sending:** objects go out with your callsign by **radio**, **internet** or **both**. They repeat on the schedule you pick, even with the window closed. Internet objects repeat even with the radio and TNC off.
+- **Schedule:** after you create or change an object, it's sent right away, then after 2, 4, 8 and 16 minutes, then at the rate you chose.
+- **Moving:** drag an object on the map to move it.
+- **Deleting or renaming:** Studio sends the removal three times: right away, after about 1 minute and after about 5 minutes. If the TNC is stopped, radio removals wait and go out when it starts.
+- **Kill:** this button appears in the window of any object your station sent. That includes objects your callsign sent from another program, which get a one-off removal with the same name.
+
+---
+
+## 8. Aircraft
+
+### Where aircraft come from
+
+Set this under **Configuration > Aircraft and ships**:
+
+- **I already have a receiver or feeder.**
+  - **Decoded positions (BaseStation, port 30003)** is the usual choice.
+  - **Raw messages (port 30002)** has Studio decode the ADS-B frames itself.
+  - Use the address `127.0.0.1` if the receiver runs on this computer.
+- **Use an SDR plugged into this computer:** see [SDR receivers](#11-sdr-receivers-on-this-computer).
+- **More aircraft sources:** up to 8 more, used at the same time as the main one.
+  - Add an `aircraft.json` address from dump1090-fa, dump978-fa/skyaware978, readsb or tar1090.
+  - Tick **978 MHz UAT** for a UAT receiver; those aircraft get a small UAT tag.
+  - A plane heard by more than one source shows once.
+  - Rebroadcasts (TIS-B and ADS-R) of a plane you already hear directly are ignored.
+
+Tick **Aircraft** in the map's Aircraft panel to show them. Aircraft not heard for a minute drop off.
+
+Tip: port 30003 doesn't carry the aircraft category. If your receiver also publishes `aircraft.json` for 1090 MHz, add it as a source to get better aircraft types.
+
+### What you see
+
+- **Shapes:** each aircraft is drawn as its real type.
+  - **Airplanes:** airliner, wide-body, four-engine jet, regional jet, business jet, turboprop, C-130, light twin, high-wing and low-wing singles, and military jet.
+  - **Helicopters,** with spinning rotors that have the real number of blades: 2 for a Robinson, 4 for a Black Hawk, 5 for an AW139. The Coast Guard's MH-65 Dolphin and MH-60 Jayhawk have their own shapes, and so do the Chinook (tandem rotors) and the Osprey (tiltrotor).
+  - **Others:** drone, glider and balloon.
+- **Where the type comes from:** your feeder's type code, then a one-time online lookup per aircraft (hexdb.io, saved so it works offline afterwards), then the FAA registry and the ADS-B category. You can turn the lookup off.
+- **Colors:**
+  - Airlines show in their own colors, military aircraft gray, and private aircraft white.
+  - Law enforcement flashes red and blue, firefighting red and amber, medical blue and white, and Coast Guard orange and white.
+  - See **Aircraft colors and filter** under the map.
+- **Tail numbers and owners:** US tail numbers are worked out from the aircraft's address. Owners and models come from the FAA registry: **Configuration > Aircraft and ships > Download FAA registry** (about 60 MB, refreshed monthly).
+- **Your own tags:** for example `N123AB law`, or `cg` and `highlight`.
+
+### Filter
+
+**Aircraft colors and filter**, under the map, lists the airlines and kinds of aircraft in view, with counts.
+
+- Untick one to hide it.
+- Choose **only** to show just that one, or **Show all** to bring everything back.
+- Emergencies are never hidden.
+
+### Lights
+
+| Switch | What it shows |
+|---|---|
+| **Aircraft lights** | White wingtip strobes alternating with a red anti-collision beacon, plus landing lights. |
+| **Navigation lights** | Steady red (left) and green (right) wingtip lights. |
+| **Contrails** | Short contrails behind jets at 26,000 ft and up. |
+
+**Landing lights** follow what the aircraft is doing:
+
+| What the aircraft is doing | Landing lights |
+|---|---|
+| Above 10,000 ft | Off. |
+| Below 10,000 ft | On. |
+| On final approach (descending below 2,500 ft) | Brightest, with the wing lights flashing alternately (wig-wag). |
+| Moving on the ground | A short taxi light. |
+| Helicopter below 1,000 ft and slower than 60 knots | On. |
+
+At night the beams are brighter; by day they're shorter and softer. Night is worked out at each aircraft's own position.
+
+**Contrails** show only behind jets at 26,000 ft and up. A line starts behind each engine, and the lines draw together into one short trail. Propeller aircraft, helicopters and lower jets have none, and contrails are dimmer at night.
+
+If Windows is set to reduce animations, lights show steadily instead of flashing.
+
+### Emergencies
+
+Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emergency), or broadcasting an ADS-B emergency, are shown like this:
+
+- **On the map:** they flash red above everything else, with the code next to their name.
+- **At the top of Studio:** a red banner lists them with distance and bearing. Click a name to go to it.
+- **Alarm:** a two-tone alarm repeats. **Silence alarm** stops it for those aircraft, and a new emergency sounds again.
+- **Settings,** under **Configuration > Aircraft and ships > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.
+
+### Sending aircraft to APRS
+
+**Send to APRS** in an aircraft's window sends it as an APRS object, named by its callsign or tail number, with course, speed and altitude.
+
+- **How:** by radio, internet or both, every 1 to 10 minutes. It goes out early when the aircraft turns, climbs or changes speed a lot, but never more than once a minute.
+- **On your map:** aircraft being sent show a blue **APRS** tag. Studio's own copy is hidden, so you don't see the aircraft twice.
+- **Stopping:** **Stop sending to APRS** removes it from other stations' maps. It's also removed automatically when the aircraft has had no position for 3 minutes.
+- **Automatic sending:** optionally, under **Configuration > Aircraft and ships**, for every law enforcement, firefighting, medical and Coast Guard aircraft.
+- **Limits:** at most 10 aircraft at once.
+
+---
+
+## 9. Ships, ferries, buoys and lights
+
+### Where ships come from
+
+- **From AIS-catcher or any NMEA AIS feed,** over the network.
+- **From an SDR plugged into this computer:** see [SDR receivers](#11-sdr-receivers-on-this-computer).
+
+Tick **Ships** in the map's Marine panel to show them.
+
+### What you see
+
+- **Shapes:** ships are drawn from above by type: container and cargo, tanker, passenger, tug, fishing, sailing, pleasure craft, high-speed craft, pilot, search and rescue, law enforcement, Coast Guard cutter, military, dredger and other. Stopped ships keep their last heading.
+- **Washington State Ferries:** recognized by MMSI. They're drawn double-ended with one stack or two, depending on their class, in green and white.
+- **Kitsap Transit fast ferries:** drawn as catamarans in their livery.
+- **Tags:**
+  - Coast Guard and search and rescue vessels flash their hull orange and white, and law enforcement red and blue.
+  - **Highlight** gives a ship yellow rings.
+  - Add your own tags under **Configuration > Aircraft and ships > Ships**, by MMSI or name: `highlight`, `cg`, `law`, `sar` or `ferry`.
+
+### Running lights
+
+With **Running lights** on, ships show their lights the way the real ones do:
+
+- **Under way:** a white masthead light, red to port, green to starboard and a white sternlight. Under sail there's no masthead light; towing adds a second masthead light and a yellow towing light.
+- **At anchor:** a white anchor light. Ships 50 m or longer show two.
+- **Moored:** no lights.
+
+Washington State Ferries show their sidelights on the bridge at the front and a white light on the bridge at the back.
+
+### Ship names
+
+**A ship shows its MMSI number until its name arrives, which can take up to about 6 minutes.** Ships broadcast their names separately from their positions.
+
+- **Remembered names:** Studio remembers every name it decodes, so ships heard before are named right away, even after a restart. Ships not heard for 90 days are forgotten.
+- **Your own names:** to name a ship yourself, use **Name this ship** in its window, or the **Ship names** box in Configuration (one ship per line, MMSI then name). A name the ship sends over AIS still wins, and yours never expire.
+
+### Sending ships to APRS
+
+**Send to APRS** in a ship's window sends it as an APRS object (ship or sailboat symbol, course and speed), by radio, internet or both.
+
+- **Removal:** it's removed from other maps when the ship hasn't been heard for 10 minutes, or when you stop it.
+- **Slower updates when still:** ships at anchor or tied up are sent less often.
+- **Automatic sending:** under **Configuration > Aircraft and ships > Ships**, for Coast Guard, law and SAR vessels, and Washington State Ferries.
+
+### Buoys and lights
+
+Aids to navigation sent by AIS appear with US buoy colors and shapes.
+
+- **Kinds:** port hand green, starboard hand red ("red right returning"), preferred channel, cardinal, isolated danger, safe water, special (yellow) and lights.
+- **Virtual aids:** drawn dashed.
+- **Off position:** an aid reporting itself off position gets a red **!**.
+- **Flash patterns:** lights flash their published pattern from the Coast Guard Light List, such as `Fl G 4s` or `Q R`. Each aid's window describes the light in plain words.
+- **Light List download:** Studio downloads the Light List district around your station and refreshes it weekly.
+- **Switches:** **Buoys and lights**, **Light flashing** (off gives a steady glow) and **Light brightness**.
+
+*Not for navigation. Always use official charts and the Light List.*
+
+---
+
+## 10. Weather and lightning
+
+All weather controls are in the map's **Weather** panel.
+
+### Radar
+
+- **Weather radar:** live NWS radar for the US, updating every 5 minutes. A key in the lower right of the map explains the colors.
+- **Radar strength** slider.
+- **Play:** loops the last 50 minutes, then returns to live.
+- **Offline:** the radar time is shown, and saved radar is labeled "saved, offline".
+
+### Warnings
+
+- **Warnings:** active National Weather Service warnings, outlined on the map. Click one for details.
+- **The alert at your station:** a warning, watch or advisory that covers your station also shows at the top center of the map.
+  - It shows the most serious first (warning, then watch, then advisory) and how many more there are.
+  - It's there even with the controls hidden, in full screen and in the pop-out map.
+  - A station's window opens on top of it.
+
+### Lightning
+
+**Lightning** shows where lightning struck in the last 15 minutes, from NOAA nowCOAST.
+
+- **What you see:** colored squares about 5 miles across, updated every 5 minutes and drawn over the radar. Hotter colors mean more strikes. Coverage is North and South America and the Pacific.
+- **Flashing bolts** mark the busiest lightning in view.
+- **Lightning strength** sets how strong the squares are drawn.
+- **Lightning distance** adds:
+  - 10 and 30 mile rings around your station,
+  - a dashed line to the nearest lightning,
+  - a note at the top of the map, such as "Lightning 8 mi SW of you".
+
+  The note turns **red** while lightning is within 10 miles, and stays red until **30 minutes** after the last strike there (the 30/30 rule).
+- **Offline:** saved lightning shows only while it's less than 30 minutes old, so old strikes never look current.
+
+A strike usually appears within about 5 minutes and stays about 15 to 20 minutes.
+
+### Weather labels
+
+**Weather labels** shows temperature and wind next to APRS weather stations, even with Names turned off.
+
+---
+
+## 11. SDR receivers on this computer
+
+Studio can run an SDR dongle itself for aircraft (1090 MHz) and ships (162 MHz). Each SDR covers one band, so aircraft and ships need one SDR each, with suitable antennas.
+
+**SDR receivers on this computer** (Configuration > Aircraft and ships) lists RTL-SDR, Airspy, HackRF and SDRplay devices, and whether their driver is ready.
+
+### Drivers
+
+- **RTL-SDR and HackRF** need the WinUSB driver. **Install driver** opens Zadig, the standard driver tool, and walks you through it. Zadig carries the driver inside it, so installing works without the internet.
+- **SDRplay** needs SDRplay's own driver installer.
+
+### Decoders
+
+The first time you start one, Studio downloads its decoder from the official GitHub release:
+
+- **dump1090** (gvanem/Dump1090) for aircraft.
+- **AIS-catcher** (jvde-github/AIS-catcher) for ships, including its SDRplay version.
+
+Other programs on your network can use the data on this computer's ports: **30003/30002** for aircraft and **10110** for ships.
+
+### Getting ready to go offline
+
+Press **Download SDR tools for offline use** while you have the internet. It gets Zadig, both AIS-catcher versions and dump1090 ahead of time. Once it says **SDR tools ready for offline use**, driver installs and both decoders work anywhere without the internet.
+
+---
+
+## 12. APRS-IS (internet)
+
+### Receiving
+
+APRS-IS shows internet traffic around your station. It needs your station location set.
+
+- **Choosing what to show:** pick **From APRS-IS** or **Both** in the map's APRS panel, and set the **APRS-IS area**.
+- **Collecting in the background:** while there's an internet connection, Studio keeps collecting APRS-IS even when the map shows only the radio, so switching shows everything at once. Turn this off under App behavior if you're on a metered connection.
+- **Saved between sessions:** the latest position of each APRS-IS station and object is saved, and it comes back after a restart, even offline.
+
+### Sending
+
+**Configuration > Internet > Sending to APRS-IS:**
+
+1. Tick **Transmit to APRS-IS**.
+2. Enter your APRS-IS passcode, or use **Generate from my callsign** (for your own licensed callsign only).
+3. **Save.** The status shows when APRS-IS has verified it.
+
+Once it's verified:
+
+- **Position beacon over the internet:** off, the same schedule as your radio beacon, or every 10 to 60 minutes. If Dire Wolf's IGate already sends a beacon to APRS-IS, Studio won't send a second one.
+- **Objects and messages** each have **radio**, **internet** or **both**.
+- **Safeguards:**
+  - Nothing is sent until Transmit is on and the passcode is verified.
+  - At most 20 packets a minute.
+  - The same packet at most once every 20 seconds.
+  - Every packet sent shows on the Station page as "Sent to APRS-IS".
+
+---
+
+## 13. The Network page and working offline
+
+**Tools > Network** shows each internet service, its status, when it last worked and what's saved. The services are APRS-IS, Dire Wolf's IGate, map tiles, radar, warnings, lightning, the FAA registry, aircraft types, the Light List and GitHub (for SDR tools).
+
+- **Buttons:** **Reconnect**, **Refresh** or **Check now**, as fits each service.
+- **Local sources:** your radio, aircraft feeds, 978 lists and ships are listed separately, with when data last arrived and a Reconnect button.
+
+### Work offline
+
+The **Work offline** switch on the Network page, or the Online pill, stops every internet connection: APRS-IS, weather, lightning, new map areas, registry and Light List updates, and address lookups.
+
+- **Dire Wolf's IGate:** if Dire Wolf runs an IGate, it restarts for a few seconds without it. Your `direwolf.conf` isn't changed.
+- **What keeps working:** your radio, your local aircraft and ship feeds, and saved data.
+- **Waiting traffic:** messages and objects set to go by internet wait until you're back online. If the TNC is running, a message falls back to the radio instead (for up to 30 minutes).
+
+Studio remembers the setting after a restart.
+
+---
+
+## 14. Presentation mode
+
+**Tools > Presentation** has two ways to show Studio off without transmitting anything.
+
+### Record and replay
+
+Record real traffic for 15 minutes to 2 hours: APRS from radio and internet, aircraft, ships and buoys, with weather radar if you like. Then replay it at 1×, 2× or 4×.
+
+While a recording plays:
+
+- **Nothing is transmitted.** The TNC stops and APRS-IS pauses; both come back when you exit.
+- **Private things are hidden:** passcodes, and Messages unless you choose to show them.
+- **A banner** says it's a replay.
+
+### Simulation
+
+The simulation is a ten-minute show around your station, in five two-minute scenes:
+
+1. Aircraft lights.
+2. Ferries and ships.
+3. Emergency vehicles.
+4. The school bus.
+5. Helicopters and night lights.
+
+- **Captions:** at the top of the map, they say what each scene shows and what to watch. The **Captions** switch on the banner hides them.
+- **Time of day:** pick **Real**, **Day** or **Night**. Night shows every light.
+- **Placement:** ships and buoys go on water, and vehicles and buildings on land.
+- **Running:** it loops, works offline and transmits nothing.
+
+Press **Exit presentation mode** on the banner to return to live traffic.
+
+---
+
+## 15. The other tools
+
+| Tool | What it does |
+|---|---|
+| **Heard stations** | Every station decoded since the TNC started, with distance and direction. **Map it** and **Hide on map** next to each. |
+| **Send** | Send a message, status, position or raw packet. |
+| **KISS terminal** | kissutil: talk to any KISS TNC over TCP or a COM port. |
+| **Connect apps** | The settings other APRS and Winlink programs need to use Dire Wolf through Studio. |
+| **Decode packets** | decode_aprs: explains what an APRS packet says. |
+| **Test signals** | gen_packets and atest: make test audio, then check how well it decodes. |
+| **Touch tone** | text2tt and tt2text: convert between text and APRStt touch-tone buttons. |
+| **Coordinates** | ll2utm and utm2ll: convert between latitude/longitude, UTM, MGRS and USNG. Also takes grid squares (such as CN87tn), with **Show on map**. |
+| **Track export** | log2gpx: turn Dire Wolf's daily logs into GPX for maps and GPS software. |
+| **Command line** | Run any Dire Wolf program with your own options. |
+| **Documentation** | The guides that came with Dire Wolf. |
+
+---
+
+## 16. Troubleshooting
+
+**Windows says "Windows protected your PC".**
+Click **More info**, then **Run anyway**. The program isn't code-signed.
+
+**Settings don't save.**
+Studio is probably in `Program Files`. Move the Dire Wolf folder to `Documents` or `C:\Radio`.
+
+**Dire Wolf keeps stopping ("Terminating after audio device 0 input failure").**
+The sound card went silent for 2 seconds, usually because a USB interface dropped out for a moment. Studio restarts Dire Wolf automatically.
+
+If it happens when you transmit, RF is getting into the USB or audio cable. To fix it:
+
+- Put clip-on ferrites on the USB cable at both ends, and on the radio cable.
+- Keep the antenna and coax away from the computer.
+- Try lower power.
+- Plug the interface directly into the computer.
+
+Dire Wolf's output is saved in `direwolf.log`. Open it from **App behavior > Show Dire Wolf's log**, or from the tray menu.
+
+**Nothing decodes.**
+Check the receive level meter on the Station page. Use **Find my sound card** in Configuration to make sure Studio is listening to the radio.
+
+**The radio won't key.**
+Use **Test transmit**. With a CAT-only cable, make sure push to talk is set to **Radio CAT command** and that Studio stays running.
+
+**A ship shows a number instead of a name.**
+That's its MMSI. The name usually arrives within about 6 minutes. You can also name it yourself.
+
+**Lightning is blank.**
+There may simply be no lightning nearby. Check the **Lightning** row on the Network page for NOAA's status.
+
+**An aircraft has the wrong shape or no airline color.**
+Port 30003 doesn't carry aircraft types. Add an `aircraft.json` source, download the FAA registry, or tag it yourself under Your own tags.
+
+**Lights don't flash.**
+Windows may be set to reduce animations. Lights then show steadily.
+
+---
+
+## 17. Where Studio keeps its files
+
+Everything is in `%LOCALAPPDATA%\DireWolfStudio`:
+
+| File or folder | What it holds |
+|---|---|
+| `settings.json` | Studio's settings. |
+| `direwolf.log`, `studio.log` | Dire Wolf's output and Studio's own log. |
+| `tiles\` | Saved map pieces. |
+| `weather\` | Saved radar, warnings and lightning. |
+| `aprsis-cache.txt` | APRS-IS stations and objects, kept between sessions. |
+| `faa-registry.tsv` | The FAA aircraft registry, if downloaded. |
+| `aircraft-types.tsv` | Aircraft types looked up online, saved for offline use. |
+| `ships-known.tsv` | Every ship name, call sign, type and size decoded. |
+| `sdr\` | Zadig, dump1090 and AIS-catcher. |
+
+Your radio settings are in Dire Wolf's own `direwolf.conf`, in the Dire Wolf folder. Studio edits it for you and saves a few settings of its own there as comment lines.
+
+---
+
+## 18. Credits and licenses
+
+Dire Wolf Studio is free software under the **GNU General Public License version 3**. Copyright © 2026 Jamie Hughes, WA7JH.
+
+Studio builds on these:
+
+- **Dire Wolf**, by John Langner, WB2OSZ.
+- **Leaflet** (BSD 2-Clause) and **Leaflet.markercluster** (MIT).
+- **APRS symbols:** the aprs.fi symbol set by Heikki Hannikainen, OH7LZB.
+
+Data sources:
+
+- **Map data:** © OpenStreetMap contributors.
+- **Radar:** National Weather Service, through the Iowa Environmental Mesonet.
+- **Warnings:** National Weather Service.
+- **Lightning:** NOAA/NWS nowCOAST, derived from Vaisala NLDN/GLD360.
+- **Aircraft:** the FAA aircraft registry, and aircraft types from hexdb.io.
+- **Buoys and lights:** the US Coast Guard Light List.
+- **SDR tools:** dump1090 (gvanem), AIS-catcher (jvde-github) and Zadig (pbatard), downloaded from their own GitHub releases.

@@ -1,7 +1,11 @@
-DIRE WOLF STUDIO 1.26
+DIRE WOLF STUDIO
 Imagined by WA7JH · Built by Claude
 A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
 ====================================================================
+
+USER GUIDE
+The full user guide is online:
+https://github.com/WA7JH/direwolf-studio/blob/main/docs/USER-GUIDE.md
 
 GETTING STARTED
 1. Unzip somewhere you can write to, such as Documents or C:\Radio.
