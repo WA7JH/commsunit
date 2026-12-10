@@ -2,7 +2,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.47.
+Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.48.
 
 ![Dire Wolf Studio's map over Puget Sound](map.png)
 
@@ -423,7 +423,7 @@ Tip: port 30003 doesn't carry the aircraft category. If your receiver also publi
 | Moving on the ground | A short taxi light. |
 | Helicopter below 1,000 ft and slower than 60 knots | On. |
 
-At night the beams are brighter; by day they're shorter and softer. Night is worked out at each aircraft's own position.
+Landing lights look the same day and night: a bright beam from the nose with a glow, and bigger wing lights.
 
 **Contrails** show only behind jets at 26,000 ft and up. A line starts behind each engine, and the lines draw together into one short trail. Propeller aircraft, helicopters and lower jets have none, and contrails are dimmer at night.
 
@@ -483,6 +483,11 @@ Washington State Ferries show their sidelights on the bridge at the front and a 
 
 **A ship shows its MMSI number until its name arrives, which can take up to about 6 minutes.** Ships broadcast their names separately from their positions.
 
+- **From AIS-catcher's web view:** AIS-catcher's web view lists every ship it already knows. Studio reads that list when it connects and every 3 minutes, so new ships are named right away instead of after up to 6 minutes. Names heard over the air are never replaced.
+  - Turn it on or off, and set the address, under **Configuration > Aircraft and ships > Ships > Get ship names from AIS-catcher's web view**.
+  - The address is filled in for you. For your own receiver it's `http://<receiver address>:8100`, AIS-catcher's usual web port. For an SDR run by Studio it's `http://127.0.0.1:8110`, and Studio turns the web view on itself.
+  - Type another address and press **Save address** if yours is different. **Use the default** puts it back.
+  - On your own receiver, AIS-catcher's web view has to be turned on: `-N 8100` on its command line, or the web server section of its configuration.
 - **Remembered names:** Studio remembers every name it decodes, so ships heard before are named right away, even after a restart. Ships not heard for 90 days are forgotten.
 - **Your own names:** to name a ship yourself, use **Name this ship** in its window, or the **Ship names** box in Configuration (one ship per line, MMSI then name). A name the ship sends over AIS still wins, and yours never expire.
 
@@ -704,7 +709,7 @@ Check the receive level meter on the Station page. Use **Find my sound card** in
 Use **Test transmit**. With a CAT-only cable, make sure push to talk is set to **Radio CAT command** and that Studio stays running.
 
 **A ship shows a number instead of a name.**
-That's its MMSI. The name usually arrives within about 6 minutes. You can also name it yourself.
+That's its MMSI. With AIS-catcher's web view turned on, names arrive within a few minutes; otherwise they arrive with the ship's own name message, within about 6 minutes. You can also name it yourself. If the status under **Get ship names from AIS-catcher's web view** says it can't reach the web view, check the address and that the web view is turned on.
 
 **Lightning is blank.**
 There may simply be no lightning nearby. Check the **Lightning** row on the Network page for NOAA's status.

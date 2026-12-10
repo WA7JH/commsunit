@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.47.0.0")]
+[assembly: AssemblyVersion("1.48.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.47.0.0")]
+[assembly: AssemblyFileVersion("1.48.0.0")]
 
 namespace DireWolfStudio
 {
@@ -4001,6 +4001,100 @@ namespace DireWolfStudio
             int g; lock (gate) { want = true; g = gen; }
             string host = Source == "sdr" ? "127.0.0.1" : Host; int port = Source == "sdr" ? 10110 : Port; string proto = Source == "sdr" ? "tcp" : Proto;
             new Thread(() => Loop(g, host, port, proto)) { IsBackground = true, Name = "ais" }.Start();
+            new Thread(() => WebLoop(g)) { IsBackground = true, Name = "ais-web" }.Start();
+        }
+
+        // ---- Ship names from AIS-catcher's web view. Ships send their name only about every 6 minutes, so a ship
+        // never seen before shows its MMSI until then. AIS-catcher's web view lists every ship it already knows,
+        // so Studio reads that list when it connects and every 3 minutes, and new ships are named right away.
+        public const int SdrWebPort = 8110;
+        public static bool WebOn { get { return Settings.Get("aisWebOn") != "false"; } }
+        public static string WebDefault { get { return Source == "sdr" ? "http://127.0.0.1:" + SdrWebPort : "http://" + Host + ":8100"; } }
+        public static string WebUrl { get { var v = (Settings.Get("aisWeb") ?? "").Trim(); return v.Length > 0 ? v.TrimEnd('/') : WebDefault; } }
+        public static string WebState = "", WebDetail = "";
+        static void WebSet(string st, string d) { WebState = st; WebDetail = d; Events.Publish(new Dictionary<string, object> { { "type", "aisWeb" }, { "state", st }, { "detail", d } }); }
+        static void WebLoop(int g)
+        {
+            Thread.Sleep(Source == "sdr" ? 8000 : 1500);   // give a just-started AIS-catcher a moment
+            while (want && g == gen)
+            {
+                if (!WebOn) WebSet("off", "");
+                else
+                {
+                    string url = WebUrl;
+                    try { int n = WebNames(url); WebSet("ok", n + " ship" + (n == 1 ? "" : "s") + " from " + url); }
+                    catch (Exception ex) { WebSet("error", url + ": " + ex.Message); }
+                }
+                for (int i = 0; i < 180 && want && g == gen; i++) Thread.Sleep(1000);
+            }
+        }
+        static string WebGet(string url)
+        {
+            var q = (HttpWebRequest)WebRequest.Create(url);
+            q.Timeout = 8000; q.ReadWriteTimeout = 15000; q.Proxy = null; q.UserAgent = "DireWolfStudio"; q.Accept = "application/json";
+            using (var r = (HttpWebResponse)q.GetResponse()) using (var rd = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) return rd.ReadToEnd();
+        }
+        // Newer AIS-catcher: /api/v1/vessels (name, callsign, ship_type, length_m). Older: /api/ships.json
+        // (shipname, callsign, shiptype, to_bow and to_stern). Either way, find the rows that carry an MMSI.
+        static int WebNames(string url)
+        {
+            object doc = null; Exception last = null;
+            foreach (var path in new[] { "/api/v1/vessels?view=brief", "/api/ships.json", "/ships.json" })
+            {
+                try { var t = WebGet(url + path).TrimStart(); if (t.StartsWith("{") || t.StartsWith("[")) { doc = Program.Json.DeserializeObject(t); if (Rows(doc).Any()) break; } }
+                catch (Exception ex) { last = ex; }
+            }
+            if (doc == null) throw new Exception(last is WebException ? "can't reach AIS-catcher's web view (" + last.Message + ")" : "no ship list there");
+            int n = 0;
+            foreach (var row in Rows(doc))
+            {
+                Func<string[], string> str = ks => { foreach (var k in ks) { object v; if (row.TryGetValue(k, out v) && v != null) { var x = Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture).Trim(); if (x.Length > 0) return x; } } return ""; };
+                Func<string[], double> num = ks => { double d; var x = str(ks); return double.TryParse(x, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d) ? d : -1; };
+                string mmsi = str(new[] { "mmsi", "MMSI" }); if (!System.Text.RegularExpressions.Regex.IsMatch(mmsi, @"^\d{9}$")) continue;
+                string name = str(new[] { "name", "shipname" }).Trim('@', ' '), call = str(new[] { "callsign" }).Trim('@', ' ');
+                if (name.Length == 0) continue;
+                int type = (int)num(new[] { "ship_type", "shiptype" });
+                double len = num(new[] { "length_m" }); if (len <= 0) { double b = num(new[] { "to_bow_m", "to_bow" }), st = num(new[] { "to_stern_m", "to_stern" }); if (b > 0 && st > 0) len = b + st; }
+                Learn(mmsi, name, call, type, len > 0 ? (int)Math.Round(len) : 0); n++;
+            }
+            return n;
+        }
+        static IEnumerable<Dictionary<string, object>> Rows(object o)
+        {
+            var d = o as Dictionary<string, object>;
+            if (d != null)
+            {
+                if (d.ContainsKey("mmsi") || d.ContainsKey("MMSI")) { yield return d; yield break; }
+                foreach (var v in d.Values) if (v is System.Collections.IEnumerable && !(v is string)) foreach (var r in Rows(v)) yield return r;
+                yield break;
+            }
+            var a = o as System.Collections.IEnumerable;
+            if (a != null && !(o is string)) foreach (var x in a) foreach (var r in Rows(x)) yield return r;
+        }
+        // A name from the list fills a ship that has none yet, and goes into the name memory; a name heard over
+        // the air is never replaced.
+        static void Learn(string mmsi, string name, string call, int type, int len)
+        {
+            lock (gate)
+            {
+                Ship s;
+                if (ships.TryGetValue(mmsi, out s))
+                {
+                    bool ch = false;
+                    if (s.Name.Length == 0) { s.Name = name; ch = true; }
+                    if (s.Call.Length == 0 && call.Length > 0) { s.Call = call; ch = true; }
+                    if (s.Type < 0 && type > 0) { s.Type = type; ch = true; }
+                    if (s.Length <= 0 && len > 0) { s.Length = len; ch = true; }
+                    if (ch) { Remember(s); s.Dirty = true; }
+                }
+                else
+                {
+                    var k = Known(); string[] old;
+                    if (!k.TryGetValue(mmsi, out old) || old[0].Length == 0)
+                    { k[mmsi] = new[] { name.Replace("\t", " "), call.Replace("\t", " "), type.ToString(), len.ToString(), DateTime.UtcNow.ToString("yyyy-MM-dd") }; knownDirty = true; }
+                }
+                SaveKnown();
+            }
         }
 
         static void SetState(string st, string d) { State = st; Detail = d; Events.Publish(new Dictionary<string, object> { { "type", "aisStatus" }, { "state", st }, { "detail", d }, { "ts", Jobs.Now() } }, true); }
@@ -4517,7 +4611,7 @@ namespace DireWolfStudio
 
         public static string DefaultArgs(string which, int index)
         {
-            return which == "adsb" ? "--device " + index + " --net" : "-d:" + index + " -S 10110 -q";
+            return which == "adsb" ? "--device " + index + " --net" : "-d:" + index + " -S 10110 -N " + Ais.SdrWebPort + " -q";
         }
 
         public static void Start(string which)
@@ -6274,11 +6368,11 @@ namespace DireWolfStudio
                                 if (b.ContainsKey("nameMmsi")) { Ais.SetUserName(Str(b, "nameMmsi"), Str(b, "name")); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
                                 if (b.ContainsKey("shNames")) { Settings.Set("shNames", Str(b, "shNames") ?? ""); Ais.Renamed(); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
                                 if (b.ContainsKey("shRoles")) { Settings.Set("shRoles", Str(b, "shRoles") ?? ""); SendJson(s, new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" } }); return; }
-                                foreach (var k in new[] { "aisSource", "aisHost", "aisProto", "aisShow" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k));
+                                foreach (var k in new[] { "aisSource", "aisHost", "aisProto", "aisShow", "aisWeb", "aisWebOn" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k));
                                 if (b.ContainsKey("aisPort")) Settings.Set("aisPort", Int(b, "aisPort").ToString());
                                 Ais.Apply();
                             }
-                            SendJson(s, new Dictionary<string, object> { { "source", Ais.Source }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" } }); return;
                         }
                     case "/api/sdr":
                         {

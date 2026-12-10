@@ -861,3 +861,15 @@ What's new in 1.47.0
   draws together into one short trail, dimmer at night. Propeller aircraft,
   helicopters and lower jets get none. Switch: Map controls > Contrails.
 - APRS houses: the porch light is now beside the front door.
+
+What's new in 1.48.0
+--------------------
+- Ship names right away: Studio reads AIS-catcher's web view, which lists
+  every ship it already knows, when it connects and every 3 minutes. New
+  ships are named, typed and sized at once instead of after up to 6 minutes.
+  Configuration > Aircraft and ships > Ships: on by default, with the
+  address filled in (your receiver on port 8100, or 127.0.0.1:8110 for an SDR
+  run by Studio, which now turns AIS-catcher's web view on). Change it with
+  Save address; Use the default puts it back. On your own receiver,
+  AIS-catcher's web view must be on (-N 8100).
+- Landing lights always use the full night look, day or night.

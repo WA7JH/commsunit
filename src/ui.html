@@ -1224,6 +1224,16 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="field"><button class="btn" id="shSave">Connect</button></div>
     </div>
     <div class="state" id="shState" style="margin-top:8px"></div>
+    <div id="shWebBox" style="margin-top:12px">
+      <label class="check"><input type="checkbox" id="shWebOn" checked> Get ship names from AIS-catcher's web view</label>
+      <span class="hint" style="display:block">Ships send their name only about every 6 minutes. AIS-catcher's web view lists every ship it already knows, so new ships are named right away. Studio reads it when it connects and every 3 minutes.</span>
+      <div class="row" style="margin-top:6px;gap:8px;align-items:flex-end">
+        <div class="field" style="flex:1;min-width:240px;margin:0"><label class="l" for="shWeb">Web view address</label><input id="shWeb" class="mono" placeholder="http://127.0.0.1:8100"></div>
+        <button class="btn sm" id="shWebSave" type="button">Save address</button>
+        <button class="btn sm ghost" id="shWebReset" type="button" title="Go back to the usual address">Use the default</button>
+      </div>
+      <div class="state" id="shWebState" style="margin-top:6px"></div>
+    </div>
     <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), law, sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
     <div class="row" style="margin-top:6px"><button class="btn sm" id="shRolesSave" type="button">Save tags</button></div>
     <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The Name this ship button in a ship's window adds lines here for you.</span></div>
@@ -1697,6 +1707,7 @@ function connectEvents(){
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
     if (ev.type === 'aton'){ ATON.onEvent(ev); return; }
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
+    if (ev.type === 'aisWeb'){ SHIPS.webStatus(ev.state, ev.detail); return; }
     if (ev.type === 'sdrChanged'){ SDRUI.load(); return; }
     if (ev.type === 'adsbStatus'){ ADSB.status(ev); return; }
     const j = jobRec(ev.job, ev.tool);
@@ -4515,8 +4526,8 @@ const MAP = {
         if (/^(drone|glider|balloon)$/.test(e.fam || e.kind || '')) return ['', ''];
         const m = /^M([\d.]+) ([\d.]+)/.exec(sh.d), nx = 12, ny = e.fam === 'h47' ? 2 : m && +m[1] === 12 ? +m[2] : 2;
         const heli = sh.radial || e.kind === 'heli', gnd = e.gnd === true || (e.gnd == null && e.alt === 0);
-        // Brighter and longer at night, shorter and softer by day (night worked out at the aircraft's position).
-        const k = isNight(e.lat, e.lon) ? 1 : .55;
+        // Always the full night look, day or night.
+        const k = 1;
         const beam = (len, spread, op) => { len *= k; spread *= k; op = op * k + .1; const id = 'llg' + String(e.hex||'').replace(/\W/g,'') + Math.round(len*10);
           return `<defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF7D6" stop-opacity="${op}"/><stop offset=".4" stop-color="#FFF7D6" stop-opacity="${op*.35}"/><stop offset="1" stop-color="#FFF7D6" stop-opacity="0"/></linearGradient></defs><path d="M${nx-.6} ${ny+.6}L${nx-spread} ${ny-len}L${nx+spread} ${ny-len}L${nx+.6} ${ny+.6}z" fill="url(#${id})"/>`; };
         const dot = (x, y, r) => `<g><circle cx="${x}" cy="${y}" r="${r*3.2}" fill="#FFF7D6" opacity="${.35*k}"/><circle cx="${x}" cy="${y}" r="${r*1.8}" fill="#FFF7D6" opacity="${.6*k}"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/></g>`;
@@ -5514,6 +5525,20 @@ const SHIPS = {
     $('#shHost').value = this.cfg.host; $('#shPort').value = this.cfg.port; $('#shProto').value = this.cfg.proto;
     $('#mapShips').checked = this.cfg.show && this.cfg.source !== 'off';
     srcVis(); this.status(this.cfg);
+    $('#shWebOn').checked = this.cfg.webOn !== false;
+    if (document.activeElement !== $('#shWeb')) $('#shWeb').value = this.cfg.web || this.cfg.webDefault || '';
+    $('#shWeb').placeholder = this.cfg.webDefault || 'http://127.0.0.1:8100';
+    $('#shWeb').disabled = $('#shWebSave').disabled = $('#shWebReset').disabled = !$('#shWebOn').checked;
+    $('#shWebBox').style.display = this.cfg.source === 'off' ? 'none' : '';
+    this.webStatus(this.cfg.webState, this.cfg.webDetail);
+  },
+  webStatus(st, d){
+    const el = $('#shWebState'); if (!el) return;
+    el.className = 'state' + (st === 'ok' ? ' ok' : st === 'error' ? ' bad' : '');
+    el.textContent = !$('#shWebOn').checked || st === 'off' ? 'Off. Ship names come only from the air (about every 6 minutes).'
+      : st === 'ok' ? 'Names for ' + d + '.'
+      : st === 'error' ? 'Not reading names: ' + d + '. In AIS-catcher, turn on the web view (-N 8100) or check the address.'
+      : 'Reads the list once ships are connected.';
   },
   async save(extra){
     try { this.cfg = await api('/api/ais', Object.assign({aisHost:$('#shHost').value.trim()||'127.0.0.1', aisPort:+$('#shPort').value||10110, aisProto:$('#shProto').value}, extra||{})); this.status(this.cfg); }
@@ -5527,6 +5552,10 @@ $('#mapShips').onchange = async () => {
   if (!on) Object.keys(MAP.ents).filter(k => k.startsWith('sh:')).forEach(k => SHIPS.drop(k));
   MAP.applyView(); MAP.redrawAll();
 };
+$('#shWebOn').onchange = () => SHIPS.save({aisWebOn: $('#shWebOn').checked ? 'true' : 'false'}).then(() => SHIPS.load());
+$('#shWebSave').onclick = () => { const v = $('#shWeb').value.trim(); if (v && !/^https?:\/\/[^\s/]+/i.test(v)) { toast('Enter an address like http://192.168.1.20:8100', true); return; }
+  SHIPS.save({aisWeb: v === (SHIPS.cfg && SHIPS.cfg.webDefault) ? '' : v}).then(() => { SHIPS.load(); toast('Saved. Reading ship names from ' + (v || 'the default address') + '.'); }); };
+$('#shWebReset').onclick = () => SHIPS.save({aisWeb: ''}).then(() => { $('#shWeb').value = ''; SHIPS.load(); });
 $('#shSave').onclick = () => SHIPS.save({aisSource:'remote', aisShow:'true'}).then(() => { $('#mapShips').checked = true; });
 
 /* ---- where aircraft and ships come from */
