@@ -1013,6 +1013,11 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 2.7.1
+- The APRS objects switch also hides your own objects and grouped repeater
+  towers. Opening a hidden object from another page (Map it) focuses it,
+  so just that one shows.
+
 What's new in 2.7.0
 - Map: an APRS objects switch shows or hides every object and item at once
   (yours and everyone else's). A focused object still shows.

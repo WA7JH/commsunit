@@ -5166,7 +5166,7 @@ const MAP = {
   towerGroups(){
     if (!this.map) return;
     if (!this.tgLayer) { this.tgLayer = L.layerGroup().addTo(this.map); this.map.on('zoomend', () => this.towerGroups()); }
-    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && (!this.focusKey || e.key === this.focusKey));   // Focus shows only the focused station: no tower groups
+    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && (!e.obj || $('#mapObjs').checked || e.key === this.focusKey) && (!this.focusKey || e.key === this.focusKey));   // Focus, and the APRS objects switch shows only the focused station: no tower groups
     const pts = towers.map(e => ({e, p:this.map.project([e.lat, e.lon], z)})), groups = [], used = new Set();
     pts.forEach(a => { if (used.has(a.e.key)) return; const g = [a]; used.add(a.e.key); pts.forEach(b => { if (!used.has(b.e.key) && a.p.distanceTo(b.p) < px) { g.push(b); used.add(b.e.key); } }); groups.push(g); });
     const want = new Set();
@@ -5479,7 +5479,7 @@ const MAP = {
     this.objs.forEach(o => {
       const z = this.sz();
       const icon = L.divIcon({className:'aprs obj mine', html:symHtml(o.sym[0], o.sym[1], z)+this.lab(esc(o.name), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
-      const hidden = this.focusKey && this.focusKey !== 'obj:'+o.name;
+      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !$('#mapObjs').checked);   // Focus, or APRS objects turned off
       let m = this.objMarks[o.name];
       if (hidden) { if (m) { m.remove(); delete this.objMarks[o.name]; } return; }
       if (!m) {
@@ -5612,6 +5612,7 @@ async function mapIt(key){
   go('map'); await MAP.show();
   const hh = TNC.heard[key];
   if (!MAP.ents[key] && hh && hh.lat!=null) MAP.upd(key, {label:key, lat:hh.lat, lon:hh.lon, comment:hh.comment, kind:hh.kind, ts:hh.last}, 'rf');
+  if (key.startsWith('obj:') && !$('#mapObjs').checked && MAP.focusKey !== key) MAP.setFocus(key);   // objects are turned off: focus shows just this one
   const e = MAP.ents[key], own = key.startsWith('obj:') && MAP.objMarks[key.slice(4)];
   if (e && !MAP.visible(e)) { $('#mapSrc').value = 'both'; saveMapPrefs(); $('#mapIsKm').style.display=''; ISF.apply(); MAP.redrawAll(); }
   const m = own || MAP.marks[key];
@@ -5750,7 +5751,7 @@ $('#mapLtgOp').addEventListener('input', () => { saveMapPrefs(); if (WX.ltg) WX.
 $('#mapLtgNear').addEventListener('change', () => { saveMapPrefs(); WX.ltgSpots(); });
 $('#mapWxPlay').onclick = () => WX.play();
 $('#mapAton').addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); });
-$('#mapObjs').addEventListener('change', () => { saveMapPrefs(); if (MAP.map) MAP.map.closePopup(); MAP.redrawAll(); });
+$('#mapObjs').addEventListener('change', () => { saveMapPrefs(); if (MAP.map) MAP.map.closePopup(); MAP.redrawAll(); MAP.towerGroups(); });
 $('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
 $('#mapLightBr').addEventListener('input', () => { saveMapPrefs(); LAMPS.tick(); });
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };
