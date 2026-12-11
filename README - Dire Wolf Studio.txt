@@ -873,3 +873,11 @@ What's new in 1.48.0
   Save address; Use the default puts it back. On your own receiver,
   AIS-catcher's web view must be on (-N 8100).
 - Landing lights always use the full night look, day or night.
+
+What's new in 1.49.0
+--------------------
+- Buoy and light timing now follows the Coast Guard's LED buoy lantern
+  specification: for example Fl 4s is 0.4 seconds on and 3.6 off, Fl (2+1) 6s
+  is 0.3/0.4/0.3/1.2/0.3/3.5, and Quick is 0.3 on and 0.7 off. Safe water
+  Mo (A) 8s uses the standard 0.4/0.6/2.0/5.0. Colors and patterns are
+  unchanged.

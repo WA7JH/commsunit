@@ -2,7 +2,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.48.
+Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.49.
 
 ![Dire Wolf Studio's map over Puget Sound](map.png)
 
@@ -506,7 +506,7 @@ Aids to navigation sent by AIS appear with US buoy colors and shapes.
 - **Kinds:** port hand green, starboard hand red ("red right returning"), preferred channel, cardinal, isolated danger, safe water, special (yellow) and lights.
 - **Virtual aids:** drawn dashed.
 - **Off position:** an aid reporting itself off position gets a red **!**.
-- **Flash patterns:** lights flash their published pattern from the Coast Guard Light List, such as `Fl G 4s` or `Q R`. Each aid's window describes the light in plain words.
+- **Flash patterns:** lights flash their published pattern from the Coast Guard Light List, such as `Fl G 4s` or `Q R`, with the on and off times from the Coast Guard's LED buoy lantern specification (for example 0.4 seconds on and 3.6 off for `Fl 4s`). Each aid's window describes the light in plain words.
 - **Light List download:** Studio downloads the Light List district around your station and refreshes it weekly.
 - **Switches:** **Buoys and lights**, **Light flashing** (off gives a steady glow) and **Light brightness**.
 

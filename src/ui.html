@@ -4128,23 +4128,30 @@ function lightChar(str){
   const on = ms => seq.push([ms, col()]), off = ms => seq.push([ms, null]);
   const fill = per => { const used = seq.reduce((a, x) => a + x[0], 0); if (per > used) off(per - used); return Math.max(per, used); };
   let period;
+  // On and off times from the Coast Guard's LED buoy lantern specification (502, Change 4, section 3.2.2), in
+  // seconds: on, off, on, off... Mo (A) 8s uses the standard 0.4/0.6/2.0/5.0, since the specification's own row
+  // for it doesn't add up.
+  const USCG = {'FL||2500':[.3,2.2], 'FL||4000':[.4,3.6], 'FL||6000':[.6,5.4], 'FL|2+1|6000':[.3,.4,.3,1.2,.3,3.5],
+    'FL|2|5000':[.4,.6,.4,3.6], 'FL|2|6000':[1,1,1,3], 'ISO||6000':[3,3], 'MO|A|8000':[.4,.6,2,5]};
+  const spec = p.alt ? null : USCG[p.kind + '|' + p.grp.replace(/\s/g,'').toUpperCase() + '|' + p.per];
+  if (spec) { spec.forEach((t, i) => i % 2 ? off(t*1000) : on(t*1000)); return {seq, period:p.per, cols:p.cols, text:lightText(str)}; }
   if (p.kind === 'F') { on(1000); period = 1000; }
   else if (p.kind === 'ISO') { period = p.per || 4000; on(period/2); off(period/2); }
   else if (p.kind === 'OC') { period = p.per || 4000; const n = +p.grp || 1, dark = Math.min(1000, period/(n*3)); for (let i = 0; i < n; i++) { off(dark); if (i < n-1) on(dark); } on(period - seq.reduce((a,x) => a+x[0], 0)); }
   else if (p.kind === 'MO') {
     const M = {A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..'};
-    (M[(p.grp||'A').trim().toUpperCase()] || '.-').split('').forEach((d, i) => { if (i) off(400); on(d === '.' ? 400 : 1200); });
+    (M[(p.grp||'A').trim().toUpperCase()] || '.-').split('').forEach((d, i) => { if (i) off(600); on(d === '.' ? 400 : 2000); });
     period = fill(p.per || 8000);
   }
   else if (['Q','VQ','UQ','IQ','IVQ'].includes(p.kind)) {
-    const cyc = p.kind === 'VQ' || p.kind === 'IVQ' ? 500 : p.kind === 'UQ' ? 250 : 1000, f = cyc * 0.35, n = +p.grp || 0;
+    const cyc = p.kind === 'VQ' || p.kind === 'IVQ' ? 500 : p.kind === 'UQ' ? 250 : 1000, f = cyc * 0.3, n = +p.grp || 0;   // Q is 0.3 on, 0.7 off
     if (!n && !p.per && !p.kind.startsWith('I')) { on(f); off(cyc - f); period = cyc; }
     else { const cnt = n || Math.max(3, Math.round(((p.per || 10000) * 0.6) / cyc)); for (let i = 0; i < cnt; i++) { on(f); off(cyc - f); } if (p.plus === 'LFL') { on(2000); off(500); } period = fill(p.per || (cnt*cyc + 3000)); }
   }
   else {   // Fl, LFl, FFl, Al
-    const fl = p.kind === 'LFL' ? 2000 : 500;
-    const groups = p.grp.includes('+') ? p.grp.split('+').map(x => +x || 1) : [+p.grp || 1];
-    groups.forEach((n, gi) => { if (gi) off(1500); for (let i = 0; i < n; i++) { if (i) off(700); on(fl); } });
+    const comp = p.grp.includes('+'), groups = comp ? p.grp.split('+').map(x => +x || 1) : [+p.grp || 1], single = !comp && groups[0] === 1;
+    const fl = p.kind === 'LFL' ? 2000 : single ? Math.max(300, Math.min(1000, (p.per || 4000) * .1)) : comp ? 300 : 400, gap = comp ? 400 : 600;
+    groups.forEach((n, gi) => { if (gi) off(1200); for (let i = 0; i < n; i++) { if (i) off(gap); on(fl); } });
     if (p.alt && p.cols.length > 1 && !p.grp) { const half = (p.per || 2000) / 2; off(Math.max(300, half - fl)); on(fl); }
     period = fill(p.per || 4000);
   }
