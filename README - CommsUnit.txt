@@ -930,3 +930,11 @@ What's new in 2.0.0
 - The notes CommsUnit keeps in direwolf.conf (location, radio setup, CAT PTT)
   are now marked "# CommsUnit"; the old "# Dire Wolf Studio" lines still work.
 - New home: github.com/WA7JH/commsunit (the old address forwards there).
+- New map marks:
+  - Digipeaters are a small mast. A fill-in or overlay digit shows at the
+    corner.
+  - Weather stations are a small anemometer that spins with the wind (still
+    when calm). Its color follows the temperature, from blue when cold to red
+    when hot, and a wind barb shows direction and speed. A station that hasn't
+    reported for 2 hours turns gray.
+  - An EOC shows lit windows and a lit door at night.

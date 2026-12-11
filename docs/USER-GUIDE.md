@@ -417,6 +417,12 @@ What happens after that:
 
 ---
 
+### Digipeaters, weather stations and EOCs
+
+- **Digipeaters** show as a small mast. If the station sends an overlay (for example `1` for a fill-in digipeater), it appears at the corner.
+- **Weather stations** show as an anemometer. It spins faster as the wind picks up and stands still when calm. Its color follows the temperature, from blue (10 °F and below) through green to red (105 °F and above). A wind barb shows the direction: its staff points where the wind comes from, and each half feather is 5 knots, each full feather 10, each flag 50. A station that hasn't reported in 2 hours turns gray and stops.
+- **EOCs** show their windows and door lit at night.
+
 ## 8. Aircraft
 
 ### Where aircraft come from

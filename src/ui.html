@@ -510,6 +510,9 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 #mapBox .marker-cluster-medium{background:rgba(240,176,60,.35)}
 #mapBox .marker-cluster-large{background:rgba(229,72,77,.35)}
 .aprs.stale{opacity:.45}
+@keyframes wxspin{to{transform:rotate(360deg)}}
+.wxa .wxrot{transform-origin:16px 16px;transform-box:view-box;animation:wxspin 1s linear infinite;animation-play-state:running}
+.wxa .wxrot:not([style]){animation:none}
 .pp-h{display:flex;gap:10px;align-items:center;padding-right:18px}
 .pp-i{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;background:var(--pp-btn)}
 .pp-hd{min-width:0}
@@ -4705,7 +4708,7 @@ const MAP = {
     const cls = 'aprs' + (e.approx?' approx':'') + (e.obj?' obj':'') + (e.dead?' dead':'') + (!e.rf?' is':'') + (this.follow===e.key?' followed':'') + (e.stale?' stale':'');
     const z = this.sz(), vk = VEH_SYM[symKey(e)], vv = vk && VEH[vk];
     const apf = APAC_SYM[symKey(e)];
-    const symh = vv ? vehSvg(e, vv, z) : apf ? apAcSvg(e, apf, z) : symKey(e) === '/r' ? towerSvg(e, z) : symHtml(symOf(e)[0], symOf(e)[1], z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
+    const symh = vv ? vehSvg(e, vv, z) : apf ? apAcSvg(e, apf, z) : symKey(e) === '/r' ? towerSvg(e, z) : customSym(e, z) || symHtml(symOf(e)[0], symOf(e)[1], z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
     return L.divIcon({className:cls + (vv ? ' veh' : '') + (apf ? ' apac' : '') + (e.wx && $('#mapWxLab').checked ? ' keeplab' : ''), html:symh+this.lab(esc(TACT.label(e)) + (e.wx && $('#mapWxLab').checked ? `<span class="wxl">${esc(wxLabel(e.wx))}</span>` : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
   },
   draw(e){
@@ -5318,6 +5321,54 @@ function vehSvg(e, v, z){
   const rot = e.hdg != null ? e.hdg : 0;
   e._nl = night;
   return `<svg class="vico${flash ? ' flash' : ''}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)">${under}${v.b}${over}</svg>`;
+}
+// CommsUnit's own map marks for digipeaters (a mast), weather stations (an anemometer that spins with the wind,
+// colored by temperature, with a wind barb) and EOCs (lit windows and door at night).
+const WXSPIN_OK = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+function wxTempColor(f){
+  const st = [[10,[59,110,220]],[32,[56,170,230]],[50,[64,190,150]],[65,[150,200,70]],[78,[240,190,50]],[90,[240,120,40]],[105,[215,45,45]]];
+  if (f == null || isNaN(f)) return '#8a979f';
+  f = Math.max(10, Math.min(105, f));
+  for (let i = 0; i < st.length - 1; i++) { const [a, ca] = st[i], [b, cb] = st[i+1]; if (f <= b) { const t = (f - a) / (b - a); return 'rgb(' + ca.map((v, j) => Math.round(v + (cb[j] - v) * t)).join(',') + ')'; } }
+  return 'rgb(215,45,45)';
+}
+function wxBarb(dir, mph){
+  // Staff points to where the wind comes from; half feather 5 kt, full 10 kt, flag 50 kt.
+  let n = Math.round(mph * 0.869 / 5), y = -9, f = '';
+  const parts = []; while (n >= 10) { parts.push('F'); n -= 10; } while (n >= 2) { parts.push('L'); n -= 2; } if (n === 1) parts.push('H');
+  parts.forEach((p, i) => {
+    if (p === 'F') { f += `<path d="M16 ${y} L22 ${y+1.5} L16 ${y+3} Z" fill="#1b2630"/>`; y += 4; }
+    else if (p === 'L') { f += `<line x1="16" y1="${y}" x2="22" y2="${y-2.5}"/>`; y += 2.8; }
+    else { const yy = i === 0 ? y + 2.8 : y; f += `<line x1="16" y1="${yy}" x2="19.5" y2="${yy-1.3}"/>`; y += 2.8; }
+  });
+  const core = `<line x1="16" y1="2.5" x2="16" y2="-9"/>${f}`;
+  return `<g transform="rotate(${dir} 16 16)" stroke-linecap="round"><g stroke="#fff" stroke-width="3.6" fill="#fff">${core}</g><g stroke="#1b2630" stroke-width="1.5">${core}</g></g>`;
+}
+function wxStationSvg(e, z){
+  const w = e.wx || {}, old = e.stale || (Date.now() - (e.last || 0) > 2 * 3600e3);
+  const col = old ? '#8a979f' : wxTempColor(w.tf), mph = old ? 0 : (w.spd || 0);
+  const dur = mph >= 1 && WXSPIN_OK ? Math.max(0.25, 3.2 / Math.pow(mph, 0.75)).toFixed(2) + 's' : '';
+  const cups = [0, 120, 240].map(a => `<g transform="rotate(${a} 16 16)"><line x1="16" y1="16" x2="16" y2="5.5" stroke="#1b2630" stroke-width="1.6"/><path d="M11.8 6 A4.2 4.2 0 0 0 20.2 6 Z" fill="${col}" stroke="#1b2630" stroke-width="1"/></g>`).join('');
+  const dirMark = !old && w.spd >= 1 && w.dir != null ? wxBarb(w.dir, w.spd) : '';
+  return `<span class="sym wxa" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible">${dirMark}<circle cx="16" cy="16" r="13.5" fill="${col}" fill-opacity=".45"/><circle cx="16" cy="16" r="13.5" fill="none" stroke="#1b2630" stroke-opacity=".35"/><g class="wxrot"${dur ? ` style="animation-duration:${dur}"` : ''}>${cups}</g><circle cx="16" cy="16" r="2.6" fill="#1b2630"/></svg></span>`;
+}
+function digiSvg(e, z){
+  const t = symOf(e)[0], ov = t && t !== '/' && t !== '\\' ? t : '';
+  const o = ov ? `<text x="23.5" y="29" text-anchor="middle" font-size="10" font-weight="800" font-family="Segoe UI,sans-serif" fill="#14324A" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(ov)}</text>` : '';
+  return `<span class="sym" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible"><circle cx="16" cy="16" r="13" fill="#fff" stroke="#14324A" stroke-width="2"/><path d="M16 11 V25 M13 25 H19" stroke="#14324A" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="10" r="2" fill="#1f9d55"/><path d="M11.5 6.8 A5.5 5.5 0 0 0 11.5 13.2 M20.5 6.8 A5.5 5.5 0 0 1 20.5 13.2" fill="none" stroke="#1f9d55" stroke-width="1.8" stroke-linecap="round"/>${o}</svg></span>`;
+}
+function eocSvg(e, z){
+  const night = NIGHT_ON() && isNight(e.lat, e.lon); e._nl = night;
+  const lit = night ? '#FFD66B' : '#F3E6C4';
+  const win = [[7,19,4.5,4],[20.5,19,4.5,4],[13.8,19,4.4,9]].map(([x,y,w,h]) => (night ? `<rect x="${x-.9}" y="${y-.9}" width="${w+1.8}" height="${h+1.8}" rx="1" fill="${lit}" opacity=".55" filter="url(#eocg)"/>` : '') + `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".6" fill="${lit}"/>`).join('');
+  return `<span class="sym" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible"><defs><filter id="eocg"><feGaussianBlur stdDeviation=".9"/></filter></defs>${night ? '<circle cx="16" cy="20" r="15" fill="#FFC870" opacity=".18"/>' : ''}<path d="M4 15 L16 4 L28 15 V28 H4 Z" fill="#C8262B" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/><text x="16" y="15.5" text-anchor="middle" font-size="6.6" font-weight="800" font-family="Segoe UI,sans-serif" fill="#fff">EOC</text>${win}</svg></span>`;
+}
+function customSym(e, z){
+  const k = symKey(e);
+  if (k === '/#' || k === '\\#') return digiSvg(e, z);
+  if ((k === '/_' || k === '\\_') ) return wxStationSvg(e, z);
+  if (k === '/o') return eocSvg(e, z);
+  return null;
 }
 // Porch light on houses, lit windows on other buildings, at night.
 const PORCH = {'/-':[15.0, 15.9], '\\-':[14.5, 17.6], '/y':[15.5, 15.9]};
