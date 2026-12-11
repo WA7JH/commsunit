@@ -23,9 +23,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.50.0.0")]
+[assembly: AssemblyVersion("1.51.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.50.0.0")]
+[assembly: AssemblyFileVersion("1.51.0.0")]
 
 namespace DireWolfStudio
 {
@@ -1244,9 +1244,323 @@ namespace DireWolfStudio
     }
 
     // ---------------------------------------------------------------- settings
+    // ---------------------------------------------------------------- Backups: Studio's settings plus direwolf.conf in one file.
+    // A dated copy is kept automatically once a day (the last 14), and before every restore.
+    // ---------------------------------------------------------------- Bulletins: BLN0-BLN9 (general), BLNA-BLNZ (announcements),
+    // and group bulletins (BLN1KARS). Heard ones are kept 48 hours; your own repeat on a schedule until they expire.
+    static class Bulletins
+    {
+        static readonly object gate = new object();
+        static List<Dictionary<string, object>> heard;
+        static Timer timer;
+        static string HeardPath { get { return Path.Combine(Program.AppDataDir, "bulletins-heard.json"); } }
+        static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        static long L(Dictionary<string, object> o, string k) { long v; long.TryParse(S(o, k), out v); return v; }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 20000, 30000); }
+        static List<Dictionary<string, object>> Heard0()
+        {
+            if (heard != null) return heard;
+            try { heard = File.Exists(HeardPath) ? Program.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(HeardPath)) : null; } catch { }
+            return heard = heard ?? new List<Dictionary<string, object>>();
+        }
+        public static void Heard(string src, string to, string text, string via)
+        {
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"\{[A-Za-z0-9]{1,5}\}?$", "").Trim();
+            if (text.Length == 0) return;
+            long now = Jobs.Now();
+            lock (gate)
+            {
+                var l = Heard0(); l.RemoveAll(x => now - L(x, "last") > 48 * 3600000L);
+                var x0 = l.FirstOrDefault(x => S(x, "from") == src && S(x, "to") == to);
+                bool isNew = x0 == null || S(x0, "text") != text;
+                if (x0 == null) { x0 = new Dictionary<string, object> { { "from", src }, { "to", to }, { "first", now } }; l.Add(x0); }
+                if (S(x0, "text") != text) x0["first"] = now;
+                x0["text"] = text; x0["last"] = now; x0["via"] = S(x0, "via") == "" || S(x0, "via") == via ? via : "both";
+                try { File.WriteAllText(HeardPath, Program.Json.Serialize(l)); } catch { }
+                if (isNew) Events.Publish(new Dictionary<string, object> { { "type", "bulletin" }, { "from", src }, { "to", to }, { "text", text }, { "via", via }, { "ts", now } });
+            }
+        }
+        public static List<Dictionary<string, object>> HeardList() { lock (gate) { long now = Jobs.Now(); var l = Heard0(); l.RemoveAll(x => now - L(x, "last") > 48 * 3600000L); return l.OrderByDescending(x => L(x, "first")).ToList(); } }
+        public static List<Dictionary<string, object>> Mine()
+        {
+            try { var j = Settings.Get("bulletins"); return string.IsNullOrEmpty(j) ? new List<Dictionary<string, object>>() : Program.Json.Deserialize<List<Dictionary<string, object>>>(j); }
+            catch { return new List<Dictionary<string, object>>(); }
+        }
+        static void SaveMine(List<Dictionary<string, object>> l) { Settings.Set("bulletins", Program.Json.Serialize(l)); }
+        // Line: 0-9 for a bulletin, A-Z for an announcement; group: up to 5 letters (BLN1KARS).
+        public static void Add(string line, string group, string text, string via, int every, int hours)
+        {
+            line = (line ?? "1").Trim().ToUpperInvariant(); group = (group ?? "").Trim().ToUpperInvariant();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(line, "^[0-9A-Z]$")) throw new Exception("Pick a bulletin line, 0 to 9, or a letter for an announcement.");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(group, "^[A-Z0-9]{0,5}$")) throw new Exception("A group name is up to 5 letters and numbers.");
+            text = (text ?? "").Replace("|", " ").Replace("~", " ").Trim();
+            if (text.Length == 0) throw new Exception("Type the bulletin.");
+            if (text.Length > 67) throw new Exception("A bulletin is at most 67 characters; this one is " + text.Length + ".");
+            if (Station.Call() == null) throw new Exception("Set your callsign (MYCALL) in Configuration first.");
+            string to = "BLN" + line + group;
+            lock (gate)
+            {
+                var l = Mine(); l.RemoveAll(x => S(x, "to") == to);
+                l.Add(new Dictionary<string, object> { { "to", to }, { "text", text }, { "via", via == "is" || via == "both" ? via : "rf" }, { "every", Math.Max(5, Math.Min(240, every)) },
+                    { "until", Jobs.Now() + Math.Max(1, Math.Min(72, hours)) * 3600000L }, { "last", 0L }, { "sent", 0 } });
+                SaveMine(l);
+            }
+            ThreadPool.QueueUserWorkItem(_ => Tick());
+        }
+        public static void Remove(string to) { lock (gate) { var l = Mine(); l.RemoveAll(x => S(x, "to") == to); SaveMine(l); } }
+        static void Tick()
+        {
+            try
+            {
+                if (Demo.Playing) return;
+                List<Dictionary<string, object>> l; lock (gate) l = Mine();
+                long now = Jobs.Now(); bool ch = false; string me = Station.Call(); if (me == null) return;
+                foreach (var b in l.ToList())
+                {
+                    if (now > L(b, "until")) { l.Remove(b); ch = true; continue; }
+                    // first few sends closer together, then on the schedule
+                    int n = (int)L(b, "sent"); long gap = n == 0 ? 0 : n < 3 ? 5 * 60000L : L(b, "every") * 60000L;
+                    if (now - L(b, "last") < gap) continue;
+                    string info = ":" + S(b, "to").PadRight(9) + ":" + S(b, "text"), via = S(b, "via"); bool ok = false;
+                    if (via != "is" && ObjectBeacons.SendPacket(me, MsgHost.Path, info)) ok = true;
+                    if (via != "rf" && AprsIs.Send(me, info, "bulletin " + S(b, "to")) == null) ok = true;
+                    if (ok) { b["last"] = now; b["sent"] = n + 1; ch = true; Events.Publish(new Dictionary<string, object> { { "type", "bulletinSent" }, { "to", S(b, "to") }, { "ts", now } }); }
+                }
+                if (ch) lock (gate) SaveMine(l);
+            }
+            catch (Exception ex) { Log.Write("Bulletins: " + ex.Message); }
+        }
+    }
+
+    // ---------------------------------------------------------------- Tempest weather station
+    // The Tempest hub broadcasts its readings on the local network (UDP port 50222): a full observation every
+    // minute, wind every 3 seconds, and lightning strikes as they happen. Studio listens (no internet needed),
+    // keeps 48 hours of history, and can send standard APRS weather reports by radio and/or APRS-IS.
+    static class Tempest
+    {
+        static readonly object gate = new object();
+        static UdpClient udp; static Thread th; static volatile int gen; static Timer timer;
+        public static string State = "off", Detail = "";
+        static double[] obs; static long obsAt;            // latest obs_st values and when (ms)
+        static double rwSpeed = double.NaN, rwDir = double.NaN; static long rwAt;
+        static readonly List<double[]> hist = new List<double[]>();   // [ms, temp C, rh, wind avg, gust, dir, station mb, rain mm (that minute), lux, uv, solar, strikes]
+        static readonly List<double[]> strikes = new List<double[]>(); // [ms, km, energy]
+        static string serial = "", hub = ""; static double battery = double.NaN;
+        static long lastSent; public static long LastSent { get { return lastSent; } }
+        public static string LastPacket = "";
+        static string HistPath { get { return Path.Combine(Program.AppDataDir, "weather-history.json"); } }
+
+        public static bool On { get { return Settings.Get("wxOn") == "true"; } }
+        public static int Port { get { int p; return int.TryParse(Settings.Get("wxPort"), out p) && p > 0 ? p : 50222; } }
+        static string Cfg(string k, string d) { var v = Settings.Get(k); return string.IsNullOrEmpty(v) ? d : v; }
+        static double Num(string k, double d) { double v; return double.TryParse(Settings.Get(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : d; }
+
+        public static void Init()
+        {
+            try { if (File.Exists(HistPath)) foreach (System.Collections.ArrayList a in Program.Json.Deserialize<System.Collections.ArrayList>(File.ReadAllText(HistPath))) hist.Add(a.Cast<object>().Select(x => Convert.ToDouble(x)).ToArray()); } catch { }
+            timer = new Timer(_ => Tick(), null, 30000, 30000);
+            Apply();
+        }
+        public static void Apply()
+        {
+            int g = ++gen;
+            try { if (udp != null) udp.Close(); } catch { } udp = null;
+            if (!On) { Set("off", ""); return; }
+            th = new Thread(() => Listen(g)) { IsBackground = true, Name = "tempest" }; th.Start();
+        }
+        static void Set(string st, string d) { State = st; Detail = d; Events.Publish(new Dictionary<string, object> { { "type", "wxStatus" }, { "state", st }, { "detail", d } }); }
+        static void Listen(int g)
+        {
+            while (g == gen)
+            {
+                try
+                {
+                    var u = new UdpClient(); u.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true); u.EnableBroadcast = true;
+                    u.Client.Bind(new IPEndPoint(IPAddress.Any, Port));
+                    lock (gate) { if (g != gen) { u.Close(); return; } udp = u; }
+                    Set("listening", "Listening on UDP port " + Port + " for the Tempest hub");
+                    var ep = new IPEndPoint(IPAddress.Any, 0);
+                    while (g == gen)
+                    {
+                        var data = u.Receive(ref ep);
+                        try { Handle(Encoding.UTF8.GetString(data), ep.Address.ToString()); } catch (Exception ex) { Log.Write("Tempest: " + ex.Message); }
+                    }
+                }
+                catch (Exception ex) { if (g != gen) return; Set("error", "Can't listen on UDP port " + Port + ": " + ex.Message); Thread.Sleep(10000); }
+            }
+        }
+        static List<object> Seq(object o) { var a = o as System.Collections.IEnumerable; return a == null || o is string ? null : a.Cast<object>().ToList(); }
+        static double[] Nums(object o) { var a = Seq(o); if (a == null) return null; return a.Select(x => x == null ? double.NaN : Convert.ToDouble(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); }
+        public static void Handle(string json, string from)
+        {
+            var d = Program.Json.DeserializeObject(json) as Dictionary<string, object>; if (d == null) return;
+            string type = d.ContainsKey("type") ? Convert.ToString(d["type"]) : "";
+            long now = Jobs.Now();
+            lock (gate)
+            {
+                if (d.ContainsKey("hub_sn")) hub = Convert.ToString(d["hub_sn"]);
+                if (type == "obs_st" && d.ContainsKey("obs"))
+                {
+                    var rows = Seq(d["obs"]); if (rows == null || rows.Count == 0) return;
+                    var o = Nums(rows[rows.Count - 1]); if (o == null || o.Length < 18) return;
+                    serial = d.ContainsKey("serial_number") ? Convert.ToString(d["serial_number"]) : serial;
+                    obs = o; obsAt = now; battery = o[16];
+                    hist.Add(new[] { (double)now, o[7], o[8], o[2], o[3], o[4], o[6], double.IsNaN(o[12]) ? 0 : o[12], o[9], o[10], o[11], o[15] });
+                    while (hist.Count > 0 && now - hist[0][0] > 48 * 3600000.0) hist.RemoveAt(0);
+                    if (hist.Count % 10 == 0) try { File.WriteAllText(HistPath, Program.Json.Serialize(hist)); } catch { }
+                    if (State != "receiving") Set("receiving", "Receiving from Tempest " + serial + " (" + from + ")");
+                    Events.Publish(new Dictionary<string, object> { { "type", "wx" }, { "ts", now } });
+                }
+                else if (type == "rapid_wind" && d.ContainsKey("ob")) { var o = Nums(d["ob"]); if (o != null && o.Length >= 3) { rwSpeed = o[1]; rwDir = o[2]; rwAt = now; } }
+                else if (type == "evt_strike" && d.ContainsKey("evt"))
+                {
+                    var o = Nums(d["evt"]); if (o == null || o.Length < 2) return;
+                    strikes.Add(new[] { (double)now, o[1], o.Length > 2 ? o[2] : 0 });
+                    while (strikes.Count > 0 && now - strikes[0][0] > 3 * 3600000.0) strikes.RemoveAt(0);
+                    Events.Publish(new Dictionary<string, object> { { "type", "wxStrike" }, { "km", o[1] }, { "ts", now } });
+                }
+            }
+        }
+        // Lightning the Tempest heard in the last 30 minutes: the closest strike (it gives distance only, not direction).
+        public static double[] NearStrike() { lock (gate) { long now = Jobs.Now(); var r = strikes.Where(x => now - x[0] < 30 * 60000.0).OrderBy(x => x[1]).FirstOrDefault(); return r; } }
+
+        static double RainSince(long t0) { lock (gate) return hist.Where(x => x[0] >= t0).Sum(x => x[7]); }
+        static double SeaLevel(double stationMb, double tempC)
+        {
+            double h = Num("wxElevFt", 0) * 0.3048; if (h <= 0 || double.IsNaN(stationMb)) return stationMb;
+            return stationMb * Math.Pow(1 - 0.0065 * h / (tempC + 0.0065 * h + 273.15), -5.257);
+        }
+        public static Dictionary<string, object> Now()
+        {
+            var r = new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port } };
+            foreach (var k in new[] { "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxPort" }) r[k] = Settings.Get(k) ?? "";
+            lock (gate)
+            {
+                long now = Jobs.Now();
+                if (obs != null)
+                {
+                    double slp = SeaLevel(obs[6], obs[7]);
+                    double? p3 = null; var old = hist.LastOrDefault(x => now - x[0] >= 3 * 3600000.0); if (old != null) p3 = SeaLevel(old[6], old[1]);
+                    var midnight = DateTime.Today; long mid = Jobs.Epoch(midnight.ToUniversalTime());
+                    r["obs"] = new Dictionary<string, object> {
+                        { "at", obsAt }, { "tempC", obs[7] }, { "rh", obs[8] }, { "lull", obs[1] }, { "wind", obs[2] }, { "gust", obs[3] }, { "dir", obs[4] },
+                        { "stationMb", obs[6] }, { "slpMb", Math.Round(slp, 1) }, { "trend3h", p3.HasValue ? (object)Math.Round(slp - p3.Value, 1) : null },
+                        { "lux", obs[9] }, { "uv", obs[10] }, { "solar", obs[11] }, { "rainMin", obs[12] }, { "precip", obs[13] },
+                        { "rain1h", Math.Round(RainSince(now - 3600000L), 2) }, { "rain24h", Math.Round(RainSince(now - 86400000L), 2) }, { "rainToday", Math.Round(RainSince(mid), 2) },
+                        { "battery", battery }, { "serial", serial }, { "hub", hub } };
+                }
+                if (!double.IsNaN(rwSpeed) && now - rwAt < 60000) r["rapid"] = new Dictionary<string, object> { { "speed", rwSpeed }, { "dir", rwDir }, { "at", rwAt } };
+                r["strikes"] = strikes.Select(x => new object[] { (long)x[0], x[1] }).ToList();
+                // history every 5 minutes for the graphs
+                var h5 = new List<object>(); long bucket = -1;
+                foreach (var x in hist) { long b = (long)(x[0] / 300000); if (b == bucket) continue; bucket = b; h5.Add(new object[] { (long)x[0], x[1], x[2], x[3], x[4], x[5], Math.Round(SeaLevel(x[6], x[1]), 1), x[7], x[10] }); }
+                r["hist"] = h5;
+            }
+            r["lastSent"] = lastSent; r["lastPacket"] = LastPacket;
+            try { var pk = Packet(); if (pk != null) r["preview"] = Cfg("wxCall", Station.Call() ?? "N0CALL") + ">APDW18:" + pk; } catch { }
+            return r;
+        }
+
+        // APRS weather report: position, then wind dir/speed (mph), gust, temp (F), rain (hundredths of an inch: last hour,
+        // last 24 hours, since midnight), humidity, pressure (tenths of mb), luminosity (W/m2).
+        public static string Packet()
+        {
+            double[] o; long at; lock (gate) { o = obs; at = obsAt; }
+            if (o == null || Jobs.Now() - at > 10 * 60000) return null;
+            var pos = Station.Pos(); if (pos == null) return null;
+            double mph = 2.23694; long now = Jobs.Now(), mid = Jobs.Epoch(DateTime.Today.ToUniversalTime());
+            double inch = 1 / 25.4 * 100;
+            string wd = (double.IsNaN(o[4]) ? "..." : ((int)Math.Round(o[4]) % 360).ToString("000")) + "/" + (double.IsNaN(o[2]) ? "..." : ((int)Math.Round(o[2] * mph)).ToString("000"));
+            string t = double.IsNaN(o[7]) ? "t..." : "t" + Tf(o[7] * 9 / 5 + 32);
+            int rh = double.IsNaN(o[8]) ? -1 : (int)Math.Round(o[8]); string hs = rh < 0 ? "" : "h" + (rh >= 100 ? "00" : rh.ToString("00"));
+            double slp = SeaLevel(o[6], o[7]); string bs = double.IsNaN(slp) ? "" : "b" + ((int)Math.Round(slp * 10)).ToString("00000");
+            double sol = o[11]; string ls = double.IsNaN(sol) ? "" : sol < 1000 ? "L" + ((int)Math.Round(sol)).ToString("000") : "l" + ((int)Math.Round(sol - 1000)).ToString("000");
+            string rain = "r" + Math.Min(999, (int)Math.Round(RainSince(now - 3600000L) * inch)).ToString("000") + "p" + Math.Min(999, (int)Math.Round(RainSince(now - 86400000L) * inch)).ToString("000") + "P" + Math.Min(999, (int)Math.Round(RainSince(mid) * inch)).ToString("000");
+            var p2 = new Dictionary<string, object>(pos); p2["sym"] = "/_";
+            return "@" + DateTime.UtcNow.ToString("ddHHmm") + "z" + ObjectBeacons.Position(p2).Substring(0, 18) + "_" + wd + "g" + (double.IsNaN(o[3]) ? "..." : ((int)Math.Round(o[3] * mph)).ToString("000")) + t + rain + hs + bs + ls + Cfg("wxComment", "Tempest");
+        }
+        static string Tf(double f) { int v = (int)Math.Round(f); return v < 0 ? "-" + Math.Abs(v).ToString("00") : v.ToString("000"); }
+        public static string SendNow()
+        {
+            string info = Packet(); if (info == null) return Station.Pos() == null ? "set your station's location first (Configuration > APRS)" : "no reading from the Tempest in the last 10 minutes";
+            string call = Cfg("wxCall", Station.Call() ?? ""); if (call.Length == 0) return "set your callsign first";
+            string via = Cfg("wxVia", "off"); bool ok = false; string err = null;
+            if (via == "rf" || via == "both") { if (ObjectBeacons.SendPacket(call, Cfg("wxPath", "WIDE2-1"), info)) ok = true; else err = "the TNC isn't running"; }
+            if (via == "is" || via == "both") { var e = AprsIs.Send(call, info, "weather report"); if (e == null) ok = true; else err = e; }
+            if (ok) { lastSent = Jobs.Now(); LastPacket = call + ">APDW18:" + info; Events.Publish(new Dictionary<string, object> { { "type", "wx" }, { "ts", lastSent } }); return null; }
+            return err ?? "sending is off";
+        }
+        static void Tick()
+        {
+            try
+            {
+                if (!On || Demo.Playing) return;
+                string via = Cfg("wxVia", "off"); if (via == "off") return;
+                double every = Math.Max(5, Num("wxEvery", 10));
+                if (Jobs.Now() - lastSent < every * 60000 - 15000) return;
+                var e = SendNow(); if (e != null && Jobs.Now() - lastSent > every * 60000 * 3) Log.Write("Weather report not sent: " + e);
+            }
+            catch (Exception ex) { Log.Write("Tempest: " + ex.Message); }
+        }
+    }
+
+    static class Backup
+    {
+        public static string Dir { get { return Path.Combine(Program.AppDataDir, "backups"); } }
+        static Timer timer;
+        public static void Init() { timer = new Timer(_ => { try { Daily(); } catch (Exception ex) { Log.Write("Backup: " + ex.Message); } }, null, 60000, 3600000); }
+        public static Dictionary<string, object> Make()
+        {
+            var d = new Dictionary<string, object> { { "kind", "Dire Wolf Studio backup" }, { "version", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "made", DateTime.Now.ToString("yyyy-MM-dd HH:mm") } };
+            try { d["settings"] = Program.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(Settings.FilePath)); } catch { d["settings"] = new Dictionary<string, object>(); }
+            try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) { d["direwolfConf"] = File.ReadAllText(cp); d["confName"] = Path.GetFileName(cp); } } catch { }
+            return d;
+        }
+        static void Save(string name, Dictionary<string, object> d)
+        {
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(Path.Combine(Dir, name), Program.Json.Serialize(d));
+            var old = Directory.GetFiles(Dir, "auto-*.json").OrderByDescending(f => f).Skip(14).ToList();
+            foreach (var f in old) try { File.Delete(f); } catch { }
+        }
+        static void Daily()
+        {
+            string name = "auto-" + DateTime.Now.ToString("yyyy-MM-dd") + ".json";
+            if (!File.Exists(Path.Combine(Dir, name))) Save(name, Make());
+        }
+        public static List<object> List()
+        {
+            var r = new List<object>();
+            try { Directory.CreateDirectory(Dir); } catch { }
+            try { if (Directory.Exists(Dir)) foreach (var f in Directory.GetFiles(Dir, "*.json").OrderByDescending(x => File.GetLastWriteTime(x)))
+                r.Add(new Dictionary<string, object> { { "name", Path.GetFileName(f) }, { "when", File.GetLastWriteTime(f).ToString("yyyy-MM-dd HH:mm") }, { "kind", Path.GetFileName(f).StartsWith("before-restore") ? "Before a restore" : "Daily" } }); } catch { }
+            return r;
+        }
+        public static Dictionary<string, object> Read(string name)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(name ?? "", @"^[\w.-]+\.json$")) throw new Exception("No such backup.");
+            return Program.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(Dir, name)));
+        }
+        // Put a backup back: the settings, and direwolf.conf. The current state is saved first.
+        public static void Restore(Dictionary<string, object> d)
+        {
+            object st; if (d == null || !d.TryGetValue("settings", out st) || !(st is Dictionary<string, object>)) throw new Exception("That isn't a Dire Wolf Studio backup file.");
+            Save("before-restore-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".json", Make());
+            var set = (Dictionary<string, object>)st;
+            Settings.ReplaceAll(set);
+            object conf; if (d.TryGetValue("direwolfConf", out conf) && conf is string && ((string)conf).Length > 0)
+            {
+                var cp = Jobs.TncConfPath();
+                try { File.WriteAllText(cp, (string)conf); } catch (Exception ex) { throw new Exception("Settings restored, but direwolf.conf couldn't be written: " + ex.Message); }
+            }
+            Log.Write("Restored settings from a backup made " + (d.ContainsKey("made") ? d["made"] : "?"));
+        }
+    }
+
     static class Settings
     {
-        static string FilePath { get { return Path.Combine(Program.AppDataDir, "settings.json"); } }
+        public static string FilePath { get { return Path.Combine(Program.AppDataDir, "settings.json"); } }
+        public static void ReplaceAll(Dictionary<string, object> d) { lock (gate) File.WriteAllText(FilePath, Program.Json.Serialize(d)); }
         static Dictionary<string, object> Load()
         {
             try { return Program.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(FilePath)) ?? new Dictionary<string, object>(); }
@@ -2156,6 +2470,14 @@ namespace DireWolfStudio
                     }
                     res["checked"] = Jobs.Epoch(v.At);
                 }
+                var ts = Tempest.NearStrike();
+                if (ts != null)
+                {
+                    double mi = ts[1] * 0.621371;
+                    res["tempest"] = new Dictionary<string, object> { { "mi", Math.Round(mi, 1) }, { "at", (long)ts[0] } };
+                    var at = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(ts[0]);
+                    if (mi < 10 && at > ltgNearAt) ltgNearAt = at;
+                }
                 if (ltgNearAt > DateTime.MinValue) res["within10At"] = Jobs.Epoch(ltgNearAt);
             }
             return res;
@@ -2493,6 +2815,7 @@ namespace DireWolfStudio
                 return;
             }
             if (info.Length < 11 || info[0] != ':' || info[10] != ':') return;
+            { string to0 = info.Substring(1, 9).Trim().ToUpperInvariant(); if (to0.StartsWith("BLN")) { Bulletins.Heard(src, to0, info.Substring(11), via); return; } }
             string me = Station.Call(); if (me == null) return;
             if (src == me) return;
             string to = info.Substring(1, 9).Trim().ToUpperInvariant(), body = info.Substring(11);
@@ -3189,7 +3512,19 @@ namespace DireWolfStudio
         public static string CleanName(string n) { n = (n ?? "").Trim(); return n.Length > 9 ? n.Substring(0, 9) : n; }
 
         // Add or change an object (matched by its old name), then send it.
-        public static Dictionary<string, object> Save(Dictionary<string, object> o)
+        public static Dictionary<string, object> Save(Dictionary<string, object> o) { return Save(o, -1); }
+        // Objects from a CSV file: saved without a burst of transmissions; they go out one a minute, in order.
+        public static Dictionary<string, object> Import(List<Dictionary<string, object>> rows, bool replace)
+        {
+            var errs = new List<string>(); int n = 0;
+            if (replace) foreach (var o in List().ToList()) Delete(S(o, "name"));
+            foreach (var o in rows)
+            {
+                try { Save(o, n); n++; } catch (Exception ex) { errs.Add((S(o, "name").Length > 0 ? S(o, "name") : "a row") + ": " + ex.Message); }
+            }
+            return new Dictionary<string, object> { { "added", n }, { "errors", errs } };
+        }
+        static Dictionary<string, object> Save(Dictionary<string, object> o, int queued)
         {
             string name = CleanName(S(o, "name")), old = CleanName(S(o, "oldName"));
             if (name.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(name, @"^[\x20-\x7E]+$")) throw new Exception("Give the object a name of 1 to 9 letters, numbers or symbols.");
@@ -3217,7 +3552,13 @@ namespace DireWolfStudio
                 SaveList(l);
             }
             if (killed != null) KillQueue.Add(killed);    // renamed: remove the old name from other maps
-            Send(rec, false);
+            if (queued >= 0)
+            {
+                // due in "queued" minutes (the timer sends anything 2 minutes old at step 0)
+                rec["last"] = Jobs.Now() - 105000 + queued * 60000L; rec["step"] = 0;
+                lock (gate) { var l = List(); int i = l.FindIndex(x => S(x, "name") == name); if (i >= 0) { l[i] = rec; SaveList(l); } }
+            }
+            else Send(rec, false);
             return rec;
         }
 
@@ -3381,7 +3722,7 @@ namespace DireWolfStudio
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -5601,11 +5942,228 @@ namespace DireWolfStudio
         public string Tool;
         public Process Proc;           // when run with pipes
         public Pty Pty;                // when run in a pseudo console (Dire Wolf on Windows)
-        public int Pid { get { return Pty != null ? Pty.Pid : Proc.Id; } }
-        public bool HasExited { get { return Pty != null ? Pty.HasExited : Proc.HasExited; } }
-        public bool WaitForExit(int ms) { return Pty != null ? Pty.WaitForExit(ms) : Proc.WaitForExit(ms); }
-        public void Kill() { if (Pty != null) Pty.Kill(); else Proc.Kill(); }
+        public KissTnc Kiss;           // when the TNC is a KISS TNC on a COM port, run by Studio itself
+        public int Pid { get { return Kiss != null ? 0 : Pty != null ? Pty.Pid : Proc.Id; } }
+        public bool HasExited { get { return Kiss != null ? Kiss.Exited : Pty != null ? Pty.HasExited : Proc.HasExited; } }
+        public bool WaitForExit(int ms) { return Kiss != null ? Kiss.Wait(ms) : Pty != null ? Pty.WaitForExit(ms) : Proc.WaitForExit(ms); }
+        public void Kill() { if (Kiss != null) Kiss.Stop(); else if (Pty != null) Pty.Kill(); else Proc.Kill(); }
         public DateTime Started;
+    }
+
+    // ---------------------------------------------------------------- KISS TNC on a COM port
+    // Talks KISS to the TNC, shows what it hears the way Dire Wolf does ("[0] CALL>DEST,PATH:info"), and serves a
+    // KISS TCP port so Studio and other programs (APRSIS32, YAAC, Winlink Express...) can send and receive
+    // through it, on this computer or, with remote access on, from other computers too. Studio sends the
+    // station's position beacon itself, from the beacon settings in Configuration.
+    class KissTnc
+    {
+        public static bool Enabled { get { return Settings.Get("tncType") == "kiss"; } }
+        public static string Com { get { var v = Settings.Get("kissCom"); return string.IsNullOrEmpty(v) ? "COM3" : v; } }
+        public static int Baud { get { int b; return int.TryParse(Settings.Get("kissBaud"), out b) && b > 0 ? b : 19200; } }
+        public static int TcpPort { get { int b; return int.TryParse(Settings.Get("kissTcp"), out b) && b > 0 && b < 65536 ? b : 8001; } }
+        public static bool Remote { get { return Settings.Get("kissRemote") != "false"; } }
+        static int Num(string k, int d) { int v; return int.TryParse(Settings.Get(k), out v) && v >= 0 ? v : d; }
+
+        readonly Action<string> say; readonly Action<int> finish;
+        System.IO.Ports.SerialPort sp; Stream io; TcpListener lst; readonly List<TcpClient> clients = new List<TcpClient>();
+        volatile bool stopping; readonly ManualResetEvent done = new ManualResetEvent(false); readonly object wgate = new object();
+        public bool Exited { get { return done.WaitOne(0); } }
+        public bool Wait(int ms) { return done.WaitOne(ms); }
+        public static volatile KissTnc Current;
+        public KissTnc(Action<string> say, Action<int> finish) { this.say = say; this.finish = finish; }
+
+        public void Start()
+        {
+            new Thread(() =>
+            {
+                int code = 0;
+                try
+                {
+                    // DTR and RTS on (some USB TNCs want them); ports that can't set them are opened without.
+                    Exception openErr = null;
+                    if (Devices.Fake && Com.StartsWith("tcp:")) { var tc = new TcpClient(); var hp = Com.Substring(4).Split(':'); tc.Connect(hp[0], int.Parse(hp[1])); io = tc.GetStream(); }   // tests only
+                    else foreach (bool lines in new[] { true, false })
+                    {
+                        sp = new System.IO.Ports.SerialPort(Com, Baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
+                        { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 500, WriteTimeout = 2000, DtrEnable = lines, RtsEnable = lines };
+                        try { sp.Open(); openErr = null; break; } catch (Exception ex) { openErr = ex; try { sp.Dispose(); } catch { } }
+                    }
+                    if (openErr != null) { say("KISS TNC: couldn't open " + Com + ": " + openErr.Message.TrimEnd('.') + ". Check the COM port in Configuration > Radio, and that no other program has it open."); code = 1; return; }
+                    say("Dire Wolf Studio KISS TNC on " + Com + " at " + Baud + " baud.");
+                    // Optional text commands first, for TNCs that need switching into KISS mode (one per line).
+                    var init = Settings.Get("kissInit") ?? "";
+                    foreach (var l in init.Replace("\r\n", "\n").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0))
+                    { say("KISS TNC: sending \"" + l + "\""); WriteSerial(Encoding.ASCII.GetBytes(l + "\r")); Thread.Sleep(500); }
+                    if (init.Trim().Length > 0) { Thread.Sleep(1000); try { if (sp != null && io == null) sp.DiscardInBuffer(); } catch { } }
+                    // KISS timing: TX delay and slot time in 10 ms steps, persistence 0-255. TNCs that set these themselves ignore them.
+                    if (Settings.Get("kissParams") != "false")
+                    {
+                        WriteSerial(new byte[] { 0xC0, 0x01, (byte)Math.Min(255, Num("kissTxDelay", 300) / 10), 0xC0 });
+                        WriteSerial(new byte[] { 0xC0, 0x02, (byte)Math.Min(255, Num("kissPersist", 63)), 0xC0 });
+                        WriteSerial(new byte[] { 0xC0, 0x03, (byte)Math.Min(255, Num("kissSlot", 100) / 10), 0xC0 });
+                    }
+                    lst = new TcpListener(Remote ? IPAddress.Any : IPAddress.Loopback, TcpPort);
+                    try { lst.Start(); }
+                    catch (Exception ex) { say("KISS TNC: couldn't open KISS TCP port " + TcpPort + ": " + ex.Message + ". Is Dire Wolf or another program using it?"); code = 1; return; }
+                    new Thread(AcceptLoop) { IsBackground = true, Name = "kiss-accept" }.Start();
+                    Current = this;
+                    say("Ready to accept KISS TCP client application 0 on port " + TcpPort + (Remote ? " (from this computer and others on your network)" : " (from this computer only)") + ".");
+                    ReadLoop();
+                    if (!stopping) { say("KISS TNC: lost " + Com + ". Was the TNC unplugged or turned off?"); code = 1; }
+                }
+                catch (Exception ex) { if (!stopping) { say("KISS TNC: " + ex.Message); code = 1; } }
+                finally
+                {
+                    if (Current == this) Current = null;
+                    try { if (lst != null) lst.Stop(); } catch { }
+                    lock (clients) { foreach (var c in clients) try { c.Close(); } catch { } clients.Clear(); }
+                    try { if (sp != null && sp.IsOpen) sp.Close(); } catch { } try { if (io != null) io.Close(); } catch { }
+                    done.Set();
+                    finish(stopping ? 0 : code);
+                }
+            }) { IsBackground = true, Name = "kiss-tnc" }.Start();
+        }
+        public void Stop() { stopping = true; try { if (sp != null) sp.Close(); } catch { } try { if (io != null) io.Close(); } catch { } try { if (lst != null) lst.Stop(); } catch { } done.WaitOne(3000); }
+
+        void WriteSerial(byte[] b) { lock (wgate) { if (io != null) io.Write(b, 0, b.Length); else sp.Write(b, 0, b.Length); } }
+        bool PortOpen { get { return io != null || (sp != null && sp.IsOpen); } }
+
+        void ReadLoop()
+        {
+            var frame = new MemoryStream(); bool inFrame = false, esc = false; var buf = new byte[1024];
+            while (!stopping && PortOpen)
+            {
+                int n;
+                try { n = io != null ? io.Read(buf, 0, buf.Length) : sp.Read(buf, 0, buf.Length); if (n <= 0 && io != null) return; }
+                catch (TimeoutException) { continue; }
+                catch (Exception) { if (stopping) return; throw; }
+                for (int i = 0; i < n; i++)
+                {
+                    byte x = buf[i];
+                    if (x == 0xC0) { if (inFrame && frame.Length > 0) FromTnc(frame.ToArray()); frame.SetLength(0); inFrame = true; esc = false; continue; }
+                    if (!inFrame) continue;
+                    if (esc) { frame.WriteByte(x == 0xDC ? (byte)0xC0 : x == 0xDD ? (byte)0xDB : x); esc = false; }
+                    else if (x == 0xDB) esc = true;
+                    else frame.WriteByte(x);
+                    if (frame.Length > 4096) { frame.SetLength(0); inFrame = false; }
+                }
+            }
+        }
+        // A frame from the TNC: show it and pass it to every KISS TCP client.
+        void FromTnc(byte[] k)
+        {
+            if ((k[0] & 0x0F) != 0) return;   // only data frames
+            var data = new byte[k.Length - 1]; Array.Copy(k, 1, data, 0, data.Length);
+            var t = Tnc2(data); if (t != null) { say("[0] " + t); Jobs.LastRx = DateTime.UtcNow; }
+            var wire = ObjectBeacons.Kiss(data);
+            lock (clients)
+                foreach (var c in clients.ToList())
+                    try { c.GetStream().Write(wire, 0, wire.Length); } catch { clients.Remove(c); try { c.Close(); } catch { } }
+        }
+        void AcceptLoop()
+        {
+            while (!stopping)
+            {
+                TcpClient c;
+                try { c = lst.AcceptTcpClient(); } catch { return; }
+                c.NoDelay = true;
+                lock (clients) clients.Add(c);
+                var ep = c.Client.RemoteEndPoint as IPEndPoint;
+                if (ep != null && !IPAddress.IsLoopback(ep.Address)) say("KISS TNC: client connected from " + ep.Address + ".");
+                new Thread(() => ClientLoop(c)) { IsBackground = true, Name = "kiss-client" }.Start();
+            }
+        }
+        // Frames from a KISS TCP client (Studio itself or another program) go to the TNC.
+        void ClientLoop(TcpClient c)
+        {
+            try
+            {
+                var st = c.GetStream(); var frame = new MemoryStream(); bool inFrame = false, esc = false; var buf = new byte[1024];
+                while (!stopping)
+                {
+                    int n = st.Read(buf, 0, buf.Length); if (n <= 0) break;
+                    for (int i = 0; i < n; i++)
+                    {
+                        byte x = buf[i];
+                        if (x == 0xC0) { if (inFrame && frame.Length > 0) ToTnc(frame.ToArray()); frame.SetLength(0); inFrame = true; esc = false; continue; }
+                        if (!inFrame) continue;
+                        if (esc) { frame.WriteByte(x == 0xDC ? (byte)0xC0 : x == 0xDD ? (byte)0xDB : x); esc = false; }
+                        else if (x == 0xDB) esc = true;
+                        else frame.WriteByte(x);
+                        if (frame.Length > 4096) { frame.SetLength(0); inFrame = false; }
+                    }
+                }
+            }
+            catch { }
+            finally { lock (clients) clients.Remove(c); try { c.Close(); } catch { } }
+        }
+        void ToTnc(byte[] k)
+        {
+            if ((k[0] & 0x0F) == 0x0F) return;   // a client's "leave KISS mode" would cut everyone off
+            byte[] data = new byte[k.Length - 1]; Array.Copy(k, 1, data, 0, data.Length);
+            var wire = ObjectBeacons.Kiss(data); wire[1] = (byte)(k[0] & 0x0F);   // keep the command (data or a timing setting)
+            try { WriteSerial(wire); } catch (Exception ex) { say("KISS TNC: couldn't send to " + Com + ": " + ex.Message); return; }
+            if ((k[0] & 0x0F) == 0) { var t = Tnc2(data); if (t != null) say("[0L] " + t); }
+        }
+
+        // An AX.25 frame as text, the way Dire Wolf shows it: SRC>DEST,DIGI*,DIGI:info
+        public static string Tnc2(byte[] f)
+        {
+            if (f.Length < 16) return null;
+            var calls = new List<string>(); int p = 0; bool last = false; var used = new List<bool>();
+            while (!last && p + 7 <= f.Length && calls.Count < 10)
+            {
+                var sb = new StringBuilder();
+                for (int i = 0; i < 6; i++) { char ch = (char)(f[p + i] >> 1); if (ch != ' ') sb.Append(ch); }
+                int ssid = (f[p + 6] >> 1) & 15; if (ssid > 0) sb.Append("-" + ssid);
+                calls.Add(sb.ToString()); used.Add((f[p + 6] & 0x80) != 0); last = (f[p + 6] & 1) != 0; p += 7;
+            }
+            if (!last || calls.Count < 2 || p + 2 > f.Length) return null;
+            var head = new StringBuilder(calls[1] + ">" + calls[0]);
+            int lastUsed = -1; for (int i = 2; i < calls.Count; i++) if (used[i]) lastUsed = i;
+            for (int i = 2; i < calls.Count; i++) head.Append("," + calls[i] + (i == lastUsed ? "*" : ""));
+            byte ctl = f[p];
+            if ((ctl & 0xEF) != 0x03) return head + ":<" + ((ctl & 1) == 0 ? "I" : (ctl & 3) == 1 ? "S" : "U") + " frame>";
+            if (p + 2 > f.Length) return null;
+            var info = new StringBuilder();
+            for (int i = p + 2; i < f.Length; i++) { byte b = f[i]; if (b == 0x0D && i == f.Length - 1) break; if (b < 0x20 || b == 0x7F) info.Append("<0x" + b.ToString("x2") + ">"); else info.Append((char)b); }
+            string s = info.ToString();
+            try { var u = Encoding.UTF8.GetString(f, p + 2, f.Length - p - 2).TrimEnd('\r'); if (!u.Contains('\uFFFD') && !u.Any(ch => ch < 0x20)) s = u; } catch { }
+            return head + ":" + s;
+        }
+
+        // Studio's own position beacon by radio, from the PBEACON line in Configuration (Dire Wolf isn't there to send it).
+        static Timer beaconTimer; static DateTime nextBeacon = DateTime.MinValue;
+        public static void InitBeacon() { beaconTimer = new Timer(_ => BeaconTick(), null, 30000, 30000); }
+        static void BeaconTick()
+        {
+            try
+            {
+                if (Current == null || Demo.Playing) { nextBeacon = DateTime.MinValue; return; }
+                string conf = ""; try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) conf = File.ReadAllText(cp); } catch { }
+                var m = System.Text.RegularExpressions.Regex.Match(conf, @"^\s*PBEACON\s+(.+)$", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (!m.Success) return;
+                var kv = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (System.Text.RegularExpressions.Match a in System.Text.RegularExpressions.Regex.Matches(m.Groups[1].Value, "(\\w+)=(\"[^\"]*\"|\\S+)"))
+                    kv[a.Groups[1].Value] = a.Groups[2].Value.Trim('"');
+                string v; if (kv.TryGetValue("sendto", out v) && v.ToUpperInvariant().StartsWith("IG")) return;   // that beacon goes to the internet only
+                double every = 10; if (kv.TryGetValue("every", out v)) every = Mins(v, 10);
+                if (DateTime.UtcNow < nextBeacon) return;
+                if (nextBeacon == DateTime.MinValue) { nextBeacon = DateTime.UtcNow.AddMinutes(kv.TryGetValue("delay", out v) ? Mins(v, 1) : 1); return; }
+                nextBeacon = DateTime.UtcNow.AddMinutes(Math.Max(1, every));
+                var inv = System.Globalization.CultureInfo.InvariantCulture; double lat, lon;
+                if (!kv.TryGetValue("lat", out v) || !double.TryParse(v, System.Globalization.NumberStyles.Float, inv, out lat)) return;
+                if (!kv.TryGetValue("long", out v) || !double.TryParse(v, System.Globalization.NumberStyles.Float, inv, out lon)) return;
+                string sym = kv.TryGetValue("symbol", out v) ? v.Replace("\\\\", "\\") : "/-"; if (sym.Length != 2) sym = "/-";
+                string ov; if (kv.TryGetValue("overlay", out ov) && ov.Length == 1) sym = ov + sym.Substring(1);
+                string call = Station.Call(); if (call == null) return;
+                var o = new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", sym }, { "name", "" } };
+                string info = "=" + ObjectBeacons.Position(o) + (kv.TryGetValue("comment", out v) ? v : "");
+                ObjectBeacons.SendPacket(call, kv.TryGetValue("via", out v) ? v.ToUpperInvariant() : "", info);
+            }
+            catch (Exception ex) { Log.Write("KISS TNC beacon: " + ex.Message); }
+        }
+        static double Mins(string v, double d) { var p = v.Split(':'); double a, b = 0; if (!double.TryParse(p[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out a)) return d; if (p.Length > 1) double.TryParse(p[1], out b); return a + b / 60; }
     }
 
     static class Jobs
@@ -5665,6 +6223,7 @@ namespace DireWolfStudio
         {
             if (!Program.Tools.Contains(tool)) throw new Exception("Unknown tool: " + tool);
             if (tool == "direwolf" && Demo.Playing) throw new Exception("Presentation mode is replaying a recording, so the radio stays off. Exit presentation mode to start the TNC.");
+            if (tool == "direwolf" && KissTnc.Enabled && !args.Any(a => a.StartsWith("-x"))) return StartKiss(args, auto);
             string exe = Program.ToolPath(Program.ToolDir, tool);
             if (!File.Exists(exe)) throw new Exception(Path.GetFileName(exe) + " was not found in " + Program.ToolDir);
 
@@ -5773,6 +6332,32 @@ namespace DireWolfStudio
             return job;
         }
 
+        // The TNC is a KISS TNC on a COM port (TinyTrak4, TNC-Pi, Mobilinkd, NinoTNC, a radio in KISS mode):
+        // Studio runs it in place of Dire Wolf, and everything else works the same way.
+        static Job StartKiss(List<string> args, bool auto)
+        {
+            var job = new Job { Tool = "direwolf", Started = DateTime.Now, AutoRestarted = auto, Args = args.ToList() };
+            if (!auto) { restartGen++; quickFails = 0; }
+            Settings.Set("lastStart", Program.Json.Serialize(args.ToList()));
+            lock (jobs) { job.Id = nextId++; jobs[job.Id] = job; }
+            int finished = 0;
+            Action<int> finish = code =>
+            {
+                if (Interlocked.Exchange(ref finished, 1) == 1) return;
+                Log.Write("Stopped the KISS TNC (job " + job.Id + ", exit code " + code + ")");
+                DwLog("--- KISS TNC stopped (exit code " + code + (job.StopRequested ? ", asked to stop" : "") + ")");
+                Events.Publish(new Dictionary<string, object> { { "type", "exit" }, { "job", job.Id }, { "tool", "direwolf" }, { "code", code }, { "ts", Now() } });
+                lock (jobs) jobs.Remove(job.Id);
+                if (code != 0 && !job.StopRequested && !ShuttingDown && AutoRestart) ScheduleRestart(job, code);
+            };
+            var k = job.Kiss = new KissTnc(t => Line(job, "out", t), finish);
+            Events.Publish(new Dictionary<string, object> { { "type", "start" }, { "job", job.Id }, { "tool", "direwolf" }, { "ts", Now() }, { "auto", auto }, { "cmd", "KISS TNC on " + KissTnc.Com + " at " + KissTnc.Baud + " baud" } });
+            Log.Write("Started the KISS TNC (job " + job.Id + ") on " + KissTnc.Com + (auto ? " [automatic restart]" : ""));
+            DwLog("--- Started the KISS TNC on " + KissTnc.Com + (auto ? " (automatic restart)" : ""));
+            k.Start();
+            return job;
+        }
+
         public static long Now() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; }
         public static long Epoch(DateTime utc) { return (long)(utc - new DateTime(1970, 1, 1)).TotalMilliseconds; }
 
@@ -5809,6 +6394,7 @@ namespace DireWolfStudio
         {
             Job j; lock (jobs) jobs.TryGetValue(id, out j);
             if (j == null) throw new Exception("That program is no longer running.");
+            if (j.Kiss != null) return;
             if (j.Pty != null) { j.Pty.Write(text + "\r"); return; }
             j.Proc.StandardInput.Write(text + (Program.IsWindows ? "\r\n" : "\n"));
             j.Proc.StandardInput.Flush();
@@ -5830,6 +6416,7 @@ namespace DireWolfStudio
             try
             {
                 if (j.HasExited) return;
+                if (j.Kiss != null) { j.Kiss.Stop(); return; }
                 if (j.Pty != null) { j.Pty.CtrlC(); if (j.WaitForExit(4000)) return; }
                 else if (Program.IsWindows && Console2.SendCtrlC(j.Pid) && j.WaitForExit(4000)) return;
                 else if (!Program.IsWindows) { try { Process.Start("kill", "-INT " + j.Pid); if (j.WaitForExit(4000)) return; } catch { } }
@@ -6283,6 +6870,56 @@ namespace DireWolfStudio
                             SendJson(s, LightList.InBox(s0, w0, n0, e0, !r.Q.ContainsKey("all"))); return;
                         }
                     case "/api/wx/radar": SendJson(s, Weather.RadarInfo()); return;
+                    case "/api/bulletins":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                if (b.ContainsKey("remove")) Bulletins.Remove(Str(b, "remove"));
+                                else Bulletins.Add(Str(b, "line"), Str(b, "group"), Str(b, "text"), Str(b, "via"), Int(b, "every"), Int(b, "hours"));
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "heard", Bulletins.HeardList() }, { "mine", Bulletins.Mine() } }); return;
+                        }
+                    case "/api/weather":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                if (b.ContainsKey("sendNow")) { var e = Tempest.SendNow(); if (e != null) throw new Exception("Not sent: " + e + "."); }
+                                else if (b.ContainsKey("test") && Devices.Fake) Tempest.Handle(Str(b, "test"), "test");
+                                else
+                                {
+                                    foreach (var k in new[] { "wxOn", "wxPort", "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? "");
+                                    if (b.ContainsKey("wxOn") || b.ContainsKey("wxPort")) Tempest.Apply();
+                                }
+                            }
+                            SendJson(s, Tempest.Now()); return;
+                        }
+                    case "/api/tactical":
+                        {
+                            if (r.Method == "POST") { var b = Body(r); Settings.Set("tactical", Str(b, "list") ?? ""); }
+                            SendJson(s, new Dictionary<string, object> { { "list", Settings.Get("tactical") ?? "" } }); return;
+                        }
+                    case "/api/backup":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string act = Str(b, "action") ?? "";
+                                if (act == "restore") { Backup.Restore(b.ContainsKey("file") ? b["file"] as Dictionary<string, object> : Backup.Read(Str(b, "name"))); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; }
+                                if (act == "get") { SendJson(s, Backup.Read(Str(b, "name"))); return; }
+                            }
+                            if (r.Q.ContainsKey("make")) { SendJson(s, Backup.Make()); return; }
+                            SendJson(s, new Dictionary<string, object> { { "list", Backup.List() }, { "dir", Backup.Dir } }); return;
+                        }
+                    case "/api/kisstnc":
+                        {
+                            var keys = new[] { "tncType", "kissCom", "kissBaud", "kissTcp", "kissRemote", "kissTxDelay", "kissPersist", "kissSlot", "kissParams", "kissInit" };
+                            if (r.Method == "POST") { var b = Body(r); foreach (var k in keys) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? ""); }
+                            var o = new Dictionary<string, object>();
+                            foreach (var k in keys) o[k] = Settings.Get(k) ?? "";
+                            o["type"] = KissTnc.Enabled ? "kiss" : "direwolf"; o["com"] = KissTnc.Com; o["baud"] = KissTnc.Baud; o["tcp"] = KissTnc.TcpPort; o["remote"] = KissTnc.Remote; o["running"] = KissTnc.Current != null;
+                            SendJson(s, o); return;
+                        }
                     case "/api/wx/lightning":
                         {
                             Func<string, double> q = k => { double v; string t; return r.Q.TryGetValue(k, out t) && double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : double.NaN; };
@@ -6335,6 +6972,13 @@ namespace DireWolfStudio
                                     KillQueue.Add(new Dictionary<string, object> { { "name", kn }, { "lat", Convert.ToDouble(b["lat"]) }, { "lon", Convert.ToDouble(b["lon"]) }, { "sym", sym }, { "from", Str(b, "from") ?? "" }, { "path", "WIDE2-1" }, { "via", via == "is" || via == "both" ? via : "rf" }, { "comment", "" } });
                                 }
                                 else if (b.ContainsKey("delete")) ObjectBeacons.Delete(Str(b, "delete"));
+                                else if (b.ContainsKey("import"))
+                                {
+                                    var rows = ((System.Collections.IEnumerable)b["import"]).Cast<object>().OfType<Dictionary<string, object>>().ToList();
+                                    var res = ObjectBeacons.Import(rows, Bool(b, "replace"));
+                                    res["objects"] = ObjectBeacons.List(); res["tnc"] = Jobs.TncRunning && ObjectBeacons.KissPort > 0;
+                                    SendJson(s, res); return;
+                                }
                                 else ObjectBeacons.Save(b);
                             }
                             SendJson(s, new Dictionary<string, object> { { "objects", ObjectBeacons.List() }, { "tnc", Jobs.TncRunning && ObjectBeacons.KissPort > 0 } }); return;

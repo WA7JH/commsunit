@@ -319,6 +319,19 @@ body.demo #cfText{filter:blur(6px);pointer-events:none}
 .wxalert-ctl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1150;pointer-events:auto}
 body.wxalert-on .simcap{top:62px}
 body.popup-open .wxalert-ctl{z-index:350}
+.wxbadge{display:flex;align-items:center;gap:6px;background:rgba(16,22,27,.9);color:#E4ECF0;border:1px solid #344652;border-radius:8px;padding:5px 10px;font:500 12.5px/1 var(--body);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.wxbadge b{font-size:14px}.wxbadge:hover{border-color:#5BC0DE}.wxbadge:focus-visible{outline:2px solid #5BC0DE}
+.wxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.wxcard{background:var(--panel,#1B262E);border:1px solid var(--line);border-radius:12px;padding:14px 16px;position:relative}
+.wxct{font-size:12.5px;color:var(--muted,#A9B6BF);margin-bottom:4px;display:flex;gap:8px;align-items:center}
+.wxbig{font:600 28px/1.15 var(--display);margin-bottom:8px}.wxsm{font-size:13px;font-weight:500;color:var(--muted,#A9B6BF)}
+.wxcard dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:12.5px}.wxcard dt{color:var(--muted,#A9B6BF)}.wxcard dd{margin:0}
+.wxrose{position:absolute;right:12px;top:12px;color:var(--muted,#A9B6BF)}.wxcard:has(.wxrose) .wxbig{margin-right:80px}.wxcard:has(.wxrose) dl{margin-top:14px}
+.wxcharts{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}.wxchart svg{color:var(--muted,#A9B6BF)}
+.wxkey{margin-left:auto;font-size:11.5px;background:none!important;padding:0!important}.wxkey i{display:inline-block;width:10px;height:3px;margin:0 4px 2px 8px;vertical-align:middle}
+.aprs.approx{opacity:.7}.aprs.approx::before{content:'';position:absolute;inset:-5px;border:1.5px dashed #9FB3BF;border-radius:50%}
+.blnrow{padding:6px 0;border-bottom:1px solid var(--line)}#blnCnt:not(:empty){background:var(--accent,#F0B03C);color:#10202a;border-radius:8px;padding:0 6px;font-size:11px;margin-left:4px}
+.panel.dimmed{opacity:.55}
 .tring-lab{background:none;border:0}.tring-lab span{display:inline-block;transform:translate(-50%,-115%);font:600 11px/1 var(--body);white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
 .ltgnear-ctl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1140;pointer-events:none;background:rgba(16,22,27,.92);border:1px solid #344652;border-radius:8px;padding:6px 11px;color:#fff;font:600 12.5px/1.25 var(--body);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .ltgnear-ctl.red{background:rgba(120,24,20,.94);border-color:#FF6B5A}
@@ -619,6 +632,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <button class="nav on" data-go="station"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Station</span><i class="dot" id="dotTnc"></i></button>
   <button class="nav" data-go="messages"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Messages</span><i class="badge" id="msgBadge"></i></button>
   <button class="nav" data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4l6 2 5-2v14l-5 2-6-2-5 2V6z"/><path d="M9 4v14M15 6v14"/></svg><span>Map</span></button>
+  <button class="nav" data-go="weather"><svg viewBox="0 0 24 24"><path d="M12 3v11"/><circle cx="12" cy="17" r="3.2"/><path d="M15 6h3M15 9h2M15 12h3"/></svg><span>Weather station</span></button>
   <button class="nav" data-go="heard"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Heard stations</span></button>
   <button class="nav" data-go="send"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg><span>Send</span></button>
   <button class="nav" data-go="kiss"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg><span>KISS terminal</span><i class="dot" id="dotKiss"></i></button>
@@ -774,7 +788,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div id="msgOff" class="note warn" style="display:none">The TNC isn't running. Start it from Station to send and receive messages.</div>
   <div class="msgwrap">
     <div class="convs">
-      <div style="padding:10px;border-bottom:1px solid var(--line)"><div class="inline"><input id="msgNewTo" placeholder="Callsign, e.g. N7ABC-9"><button class="btn sm primary" id="msgNew">New</button></div><div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" id="svcOpen" style="flex:1">APRS services…</button><button class="btn sm" id="groupsOpen" style="flex:1">Groups</button></div></div>
+      <div style="padding:10px;border-bottom:1px solid var(--line)"><div class="inline"><input id="msgNewTo" placeholder="Callsign, e.g. N7ABC-9"><button class="btn sm primary" id="msgNew">New</button></div><div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" id="svcOpen" style="flex:1">APRS services…</button><button class="btn sm" id="groupsOpen" style="flex:1">Groups</button><button class="btn sm" id="blnOpen" style="flex:1">Bulletins <span class="cnt" id="blnCnt"></span></button></div></div>
       <div id="convList"></div>
     </div>
     <div class="thread">
@@ -856,7 +870,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <details class="small" id="acKeyBox" style="margin-top:6px;display:none"><summary class="muted">Aircraft colors and filter</summary><div class="ackey" id="acKey"></div></details>
   <details class="small" id="shKeyBox" style="margin-top:6px;display:none"><summary class="muted">Ship colors</summary><div class="ackey" id="shKey"></div></details>
   <div class="panel" id="objPanel" style="margin-top:12px">
-    <h2>My objects</h2>
+    <h2>My objects <span class="act"><button class="btn sm ghost" id="objExport" type="button">Export CSV</button><button class="btn sm ghost" id="objImport" type="button">Import CSV…</button><input type="file" id="objFile" accept=".csv,text/csv,text/plain" style="display:none"></span></h2>
     <p class="hint" style="margin-top:-4px">Objects you place are sent on the air with your callsign, then repeated on a schedule while the TNC runs, even with this window closed. Stations and APRS-IS gateways that hear them put them on everyone's map. Drag an object on the map to move it.</p>
     <div id="objList"></div>
   </div>
@@ -878,6 +892,31 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 </section>
 
 <!-- ======================================================= HEARD -->
+<section data-page="weather" data-title="Weather station" data-sub="Your Tempest, read over your own network: no internet needed">
+  <div class="state" id="wxsState" style="margin-bottom:10px"></div>
+  <div class="wxgrid" id="wxsCards"></div>
+  <div class="panel" style="margin-top:12px"><h2>The last 48 hours</h2><div class="wxcharts" id="wxsCharts"></div></div>
+  <div class="panel" style="margin-top:12px" id="wxsSetPanel">
+    <h2>Tempest and APRS</h2>
+    <label class="check"><input type="checkbox" id="wxsOn"> Use my Tempest weather station</label>
+    <span class="hint" style="display:block">The Tempest hub sends its readings over your network every minute. This computer must be on the same network as the hub, and Windows may ask to allow Dire Wolf Studio through the firewall.</span>
+    <div class="fields" style="margin-top:10px">
+      <div class="field"><label class="l" for="wxsElev">Height of the station above sea level (feet)</label><input id="wxsElev" type="number" class="mono" placeholder="0"><span class="hint">For the pressure reported to APRS (corrected to sea level).</span></div>
+      <div class="field"><label class="l" for="wxsPort">UDP port</label><input id="wxsPort" type="number" class="mono" placeholder="50222"></div>
+    </div>
+    <h3 style="margin:14px 0 6px;font-size:14px">Report the weather to APRS</h3>
+    <div class="fields">
+      <div class="field"><label class="l" for="wxsVia">Send</label><select id="wxsVia"><option value="off">Don't send</option><option value="rf">By radio</option><option value="is">By internet (APRS-IS)</option><option value="both">Both</option></select></div>
+      <div class="field"><label class="l" for="wxsEvery">Every</label><select id="wxsEvery"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></div>
+      <div class="field"><label class="l" for="wxsCall">From callsign</label><input id="wxsCall" class="mono" placeholder="Your callsign, or one like WA7JH-13"></div>
+      <div class="field"><label class="l" for="wxsPath">Radio path</label><input id="wxsPath" class="mono" placeholder="WIDE2-1"></div>
+      <div class="field"><label class="l" for="wxsComment">Comment</label><input id="wxsComment" maxlength="30" placeholder="Tempest"></div>
+    </div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm primary" id="wxsSave" type="button">Save</button><button class="btn sm" id="wxsSendNow" type="button">Send a report now</button><span class="small muted" id="wxsLast"></span></div>
+    <div class="small mono muted" id="wxsPkt" style="margin-top:6px;word-break:break-all"></div>
+  </div>
+</section>
+
 <section data-page="heard" data-title="Heard stations" data-sub="Every station decoded since the TNC started">
   <div class="panel">
     <h2>Stations <span class="act"><input id="hdFilter" placeholder="Filter by callsign or text" style="width:220px;padding:4px 8px"><button class="btn sm ghost" id="hdExport">Save as CSV</button></span></h2>
@@ -1000,6 +1039,46 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         </div>
         <p class="hint" style="margin-top:8px">Programs like APRSIS32, YAAC, Xastir and Winlink connect here. Use 0 to turn a port off.</p>
       </div>
+      <div class="panel" id="bkPanel">
+        <h2>Backup and restore</h2>
+        <p class="muted small" style="margin-bottom:10px">One file with all of Studio's settings, your map choices and your Dire Wolf configuration. Studio also keeps a copy every day (the last 14), and before every restore.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn sm primary" id="bkSave" type="button">Download a backup</button>
+          <button class="btn sm" id="bkLoad" type="button">Restore from a file…</button>
+          <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
+          <button class="btn sm ghost" id="bkFolder" type="button">Open the backups folder</button>
+        </div>
+        <div id="bkList" class="small" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="tncPanel">
+      <h2>TNC</h2>
+      <p class="muted small" style="margin-bottom:10px">What turns radio audio into packets: Dire Wolf with a sound card interface, or a KISS TNC on a COM port, such as a TinyTrak4, TNC-Pi, Mobilinkd, NinoTNC or a radio with a built-in TNC in KISS mode.</p>
+      <div class="row" style="gap:18px;flex-wrap:wrap">
+        <label class="check"><input type="radio" name="tncType" value="direwolf" checked> Dire Wolf (sound card)</label>
+        <label class="check"><input type="radio" name="tncType" value="kiss"> KISS TNC on a COM port</label>
+      </div>
+      <div id="kissBox" style="display:none;margin-top:12px">
+        <div class="fields roomy">
+          <div class="field"><label class="l" for="kissCom">COM port</label><select id="kissCom"></select></div>
+          <div class="field"><label class="l" for="kissBaud">Baud rate</label><select id="kissBaud"><option value="1200">1200</option><option value="2400">2400</option><option value="4800">4800</option><option value="9600">9600</option><option value="19200">19200</option><option value="38400">38400</option><option value="57600">57600</option><option value="115200">115200</option></select><span class="hint">A TinyTrak4 uses 19200 (its ABAUD setting).</span></div>
+          <div class="field"><label class="l" for="kissTcp">KISS TCP port for programs</label><input id="kissTcp" type="number" min="1" max="65535" class="mono" placeholder="8001"></div>
+        </div>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="kissRemote" checked> Allow programs on other computers to use this TNC (remote access)</label>
+        <span class="hint" style="display:block">Programs connect to this computer's address on the KISS TCP port. Windows may ask to allow Dire Wolf Studio through the firewall the first time.</span>
+        <details style="margin-top:10px"><summary class="small">Timing and start-up commands</summary>
+          <div class="fields" style="margin-top:8px">
+            <div class="field"><label class="l" for="kissTxDelay">TX delay (ms)</label><input id="kissTxDelay" type="number" min="0" max="2550" step="10" class="mono" placeholder="300"></div>
+            <div class="field"><label class="l" for="kissPersist">Persistence (0–255)</label><input id="kissPersist" type="number" min="0" max="255" class="mono" placeholder="63"></div>
+            <div class="field"><label class="l" for="kissSlot">Slot time (ms)</label><input id="kissSlot" type="number" min="0" max="2550" step="10" class="mono" placeholder="100"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="kissParams" checked> Send these timing settings to the TNC when it starts</label>
+          <div class="field" style="margin-top:8px"><label class="l" for="kissInit">Commands to send first (one per line)</label><textarea id="kissInit" rows="2" class="mono" placeholder="KISS ON&#10;RESTART"></textarea><span class="hint">Only for TNCs that need switching into KISS mode, such as some radios with a built-in TNC. A TinyTrak4 set to AMODE KISS needs none.</span></div>
+        </details>
+        <div class="note" style="margin-top:10px">With a KISS TNC, Studio does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's own features (digipeater, internet gateway, sound card and push to talk settings) don't apply; the TNC handles keying the radio.</div>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn sm primary" id="kissSave" type="button">Save TNC</button><span class="state" id="kissState"></span></div>
     </div>
 
     <div class="panel" id="rsPanel">
@@ -1105,6 +1184,13 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="field wide"><label class="l" for="bComment">Comment</label><input id="bComment" placeholder="Bremerton, WA"></div>
       </div>
       <p class="hint" style="margin-top:8px" id="bcnHint">Edits the first PBEACON line. Add more beacons in File text.</p>
+    </div>
+
+    <div class="panel" id="tactPanel">
+      <h2>Tactical names</h2>
+      <p class="muted small" style="margin-bottom:8px">Show a station or object under a name such as AID 3, NET CONTROL or SAG WAGON. One per line: callsign or object name, tactical name, and an optional APRS symbol (such as /a for an ambulance). You can also use Tactical name in a station's window on the map.</p>
+      <textarea id="tactList" rows="4" class="mono" placeholder="KE7ABC-9,AID 3,/a&#10;N7XYZ,NET CONTROL&#10;KC7DEF-7,SAG WAGON,/k"></textarea>
+      <div class="row" style="margin-top:6px;gap:8px"><button class="btn sm primary" id="tactSave" type="button">Save tactical names</button><button class="btn sm" id="tactImport" type="button">Import CSV…</button><button class="btn sm ghost" id="tactExport" type="button">Export CSV</button><input type="file" id="tactFile" accept=".csv,text/csv,text/plain" style="display:none"></div>
     </div>
 
     <div class="grid g2">
@@ -1554,6 +1640,28 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="wbody groupsbody" id="groupsBody"></div>
   </div>
 </div>
+<div class="overlay" id="blnDlg" role="dialog" aria-modal="true" aria-labelledby="blnTitle" style="z-index:30">
+  <div class="wizard" style="width:min(860px,100%)">
+    <header><div><h1 id="blnTitle" style="font-size:19px">Bulletins</h1><div class="small muted">Announcements stations send to everyone: BLN0 to BLN9 bulletins, BLNA to BLNZ announcements, and group bulletins. Heard ones stay for 48 hours.</div></div><button class="btn ghost sm" id="blnClose" style="margin-left:auto">Close</button></header>
+    <div class="wbody" id="blnBody">
+      <h3 style="margin:0 0 6px;font-size:14px">Heard</h3>
+      <div id="blnHeard" class="small"></div>
+      <h3 style="margin:16px 0 6px;font-size:14px">Send a bulletin</h3>
+      <div class="fields" style="grid-template-columns:auto auto 1fr">
+        <div class="field"><label class="l" for="blnLine">Line</label><select id="blnLine"><option value="0">BLN0</option><option value="1" selected>BLN1</option><option value="2">BLN2</option><option value="3">BLN3</option><option value="4">BLN4</option><option value="5">BLN5</option><option value="6">BLN6</option><option value="7">BLN7</option><option value="8">BLN8</option><option value="9">BLN9</option><option value="A">BLNA (announcement)</option><option value="B">BLNB (announcement)</option><option value="C">BLNC (announcement)</option></select></div>
+        <div class="field"><label class="l" for="blnGroup">Group (optional)</label><input id="blnGroup" class="mono" maxlength="5" placeholder="KARS" style="width:110px"></div>
+        <div class="field"><label class="l" for="blnText">Bulletin</label><input id="blnText" maxlength="67" placeholder="ARES net tonight 1900 on the 146.62 repeater"></div>
+      </div>
+      <div class="fields" style="grid-template-columns:repeat(3,auto);margin-top:4px">
+        <div class="field"><label class="l" for="blnVia">Send by</label><select id="blnVia"><option value="rf">Radio</option><option value="is">Internet</option><option value="both">Both</option></select></div>
+        <div class="field"><label class="l" for="blnEvery">Repeat every</label><select id="blnEvery"><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30" selected>30 minutes</option><option value="60">hour</option></select></div>
+        <div class="field"><label class="l" for="blnHours">For</label><select id="blnHours"><option value="1">1 hour</option><option value="4" selected>4 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="72">3 days</option></select></div>
+      </div>
+      <div class="row" style="margin-top:6px"><button class="btn primary sm" id="blnSend" type="button">Send bulletin</button><span class="small muted">Sent now, twice more 5 minutes apart, then on your schedule. Sending again on the same line replaces it.</span></div>
+      <div id="blnMine" class="small" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="grpDlg" role="dialog" aria-modal="true" aria-labelledby="grpTitle" style="z-index:30">
   <div class="wizard" style="width:min(860px,100%)">
     <header><div><h1 id="grpTitle" style="font-size:19px">Groups you host</h1><div class="small muted">Stations message the group name; the Studio relays to every member. Works while the Studio runs, even with the window closed.</div></div><button class="btn ghost sm" id="grpClose" style="margin-left:auto">Cancel</button></header>
@@ -1709,6 +1817,8 @@ function connectEvents(){
     if (ev.type === 'aton'){ ATON.onEvent(ev); return; }
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
     if (ev.type === 'aisWeb'){ SHIPS.webStatus(ev.state, ev.detail); return; }
+    if (ev.type === 'wx' || ev.type === 'wxStatus' || ev.type === 'wxStrike'){ clearTimeout(WXS.tm); WXS.tm = setTimeout(() => WXS.load(false), 500); if (ev.type === 'wxStrike') { clearTimeout(WX.ltgT); WX.ltgT = setTimeout(() => WX.ltgSpots && WX.ltgSpots(), 800); } return; }
+    if (ev.type === 'bulletin' || ev.type === 'bulletinSent'){ clearTimeout(BLN.t); BLN.t = setTimeout(() => BLN.load(), 400); return; }
     if (ev.type === 'sdrChanged'){ SDRUI.load(); return; }
     if (ev.type === 'adsbStatus'){ ADSB.status(ev); return; }
     const j = jobRec(ev.job, ev.tool);
@@ -1764,7 +1874,8 @@ function go(page){
   if (page==='net') NET.load();
   if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);
   if (page==='heard') renderHeard();
-  if (page==='map') MAP.show();
+  if (page==='weather') WXS.load(true);
+  if (page==='map') { MAP.show(); setTimeout(() => WXS.badge(), 300); }
   if (page==='messages') MSG.render();
   if (page==='apps') renderApps();
 }
@@ -1888,7 +1999,8 @@ function setRunning(on){
   TNC.running = on;
   $('#tncToggle').classList.toggle('running', on);
   $('#tncBtnLabel').textContent = on ? 'Stop TNC' : 'Start TNC';
-  $('#tncBtnSub').textContent = on ? 'Running with '+(TNC.conf||'direwolf.conf') : 'Uses '+($('#optConf').value||'direwolf.conf');
+  const kt = typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss' ? 'the KISS TNC on ' + KTNC.cfg.com : null;
+  $('#tncBtnSub').textContent = kt ? (on ? 'Running ' : 'Uses ') + kt : on ? 'Running with '+(TNC.conf||'direwolf.conf') : 'Uses '+($('#optConf').value||'direwolf.conf');
   $('#dotTnc').classList.toggle('show', on);
   $('#chipTnc').className = 'chip'+(on?' run':'');
   $('#chipTnc span').textContent = on ? 'TNC running' : 'TNC stopped';
@@ -3705,6 +3817,32 @@ document.addEventListener('click', e => {
   else if (d.ghostset) { GROUPS.close(); GRP.manage(d.ghostset); }
 });
 $('#groupsOpen').onclick = () => GROUPS.open();
+// Bulletins: heard by radio and internet, and your own on a repeat schedule
+const BLN = {
+  data:{heard:[], mine:[]}, seen:(() => { try { return +localStorage.getItem('dws.blnSeen') || 0; } catch(e){ return 0; } })(),
+  markSeen(){ this.seen = Date.now(); try { localStorage.setItem('dws.blnSeen', this.seen); } catch(e){} },
+  async load(){ try { this.data = await api('/api/bulletins'); } catch(e){ return; } this.render(); },
+  label(to){ const m = /^BLN([0-9A-Z])(.*)$/.exec(to) || []; return (/[A-Z]/.test(m[1]||'') ? 'Announcement ' : 'Bulletin ') + (m[1]||'') + (m[2] ? ' · group ' + m[2] : ''); },
+  render(){
+    const fresh = this.data.heard.filter(b => b.first > this.seen).length;
+    $('#blnCnt').textContent = fresh ? fresh : '';
+    if (!$('#blnDlg').classList.contains('show')) return;
+    $('#blnHeard').innerHTML = this.data.heard.length ? this.data.heard.map(b => `<div class="blnrow"><div class="row" style="gap:8px"><b>${esc(b.from)}</b><span class="muted">${esc(this.label(b.to))}</span><span class="muted" style="margin-left:auto">${esc(fmtTime(b.last))} · ${b.via === 'both' ? 'radio and internet' : b.via === 'rf' ? 'radio' : 'internet'}</span></div><div>${esc(b.text)}</div></div>`).join('')
+      : '<span class="muted">No bulletins heard in the last 48 hours.</span>';
+    $('#blnMine').innerHTML = this.data.mine.length ? '<div class="muted" style="margin-bottom:4px">Yours</div>' + this.data.mine.map(b => `<div class="row" style="gap:8px;padding:3px 0"><span class="mono">${esc(b.to)}</span><span>${esc(b.text)}</span><span class="muted">sent ${b.sent}×, until ${esc(fmtTime(b.until))}</span><button class="btn sm ghost" data-blnstop="${esc(b.to)}" type="button" style="margin-left:auto">Stop</button></div>`).join('') : '';
+  },
+  open(){ $('#blnDlg').classList.add('show'); this.markSeen(); this.render(); this.load(); },
+  async send(){
+    try { this.data = await api('/api/bulletins', {line:$('#blnLine').value, group:$('#blnGroup').value.trim(), text:$('#blnText').value, via:$('#blnVia').value, every:+$('#blnEvery').value, hours:+$('#blnHours').value});
+      $('#blnText').value = ''; this.render(); toast('Bulletin sending.'); } catch(e){ toast(e.message, true); }
+  }
+};
+$('#blnOpen').onclick = () => BLN.open();
+$('#blnClose').onclick = () => { $('#blnDlg').classList.remove('show'); BLN.markSeen(); BLN.render(); };
+$('#blnSend').onclick = () => BLN.send();
+setTimeout(() => { try { $('#blnVia').value = ISTX.ready() ? 'both' : 'rf'; } catch(e){} }, 3000);
+document.addEventListener('click', async e => { const b = e.target.closest('[data-blnstop]'); if (!b) return; try { BLN.data = await api('/api/bulletins', {remove:b.dataset.blnstop}); BLN.render(); } catch(x){ toast(x.message, true); } });
+setTimeout(() => BLN.load(), 2000);
 $('#groupsClose').onclick = () => GROUPS.close();
 $('#groupsDlg').addEventListener('keydown', e => { if (e.key==='Escape') GROUPS.close(); });
 setInterval(() => GROUPS.render(), 30e3);
@@ -3748,12 +3886,15 @@ const WX = {
       icon:L.divIcon({className:'ltgbolt', iconSize:[26,26], iconAnchor:[13,13], html:`<svg viewBox="-8 -8 16 16" width="26" height="26" style="animation-delay:${-((i*700 + (p.n%5)*310) % 2400)}ms"><circle r="7" fill="#FFF6C0" opacity=".45"/><path d="M1.2 -6 L-2.6 .8 H-.4 L-1.4 6 L2.8 -1.2 H.6 Z" fill="#FFF04D" stroke="#1A1200" stroke-width=".8"/></svg>`})})));
     this.ltgNear.clearLayers();
     if (!near) { this.ltgNote(null); return; }
-    const me = [MY.lat, MY.lon], hold = r.within10At && Date.now() - r.within10At < 30*60e3, red = (r.near && r.near.mi < 10) || hold;
+    const me = [MY.lat, MY.lon], hold = r.within10At && Date.now() - r.within10At < 30*60e3, red = (r.near && r.near.mi < 10) || (r.tempest && r.tempest.mi < 10) || hold;
     [[16093, '#FF6B5A', '6 5', '10 mi'], [48280, '#F0B03C', '2 5', '30 mi']].forEach(([m, c, d, t]) => this.ltgNear.addLayer(L.circle(me, {radius:m, color:c, weight:1.6, dashArray:d, fill:false, interactive:false})));
     if (r.near && r.near.mi <= 40) this.ltgNear.addLayer(L.polyline([me, [r.near.lat, r.near.lon]], {color:'#FFE34D', weight:1.5, dashArray:'4 4', interactive:false}));
     const dir = d => ['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45) % 8];
     let txt;
-    if (r.checked == null) txt = 'Lightning distance: waiting for NOAA';
+    const tp = r.tempest, tpMin = tp ? Math.max(1, Math.round((Date.now() - tp.at) / 60e3)) : 0;
+    if (tp && tp.mi < 10 && !(r.near && r.near.mi < tp.mi)) txt = `Lightning about ${Math.max(1, Math.round(tp.mi))} mi from your Tempest, ${tpMin} min ago`;
+    else if (r.checked == null && tp) txt = `Lightning about ${Math.round(tp.mi)} mi from your Tempest, ${tpMin} min ago`;
+    else if (r.checked == null) txt = 'Lightning distance: waiting for NOAA';
     else if (r.near && r.near.mi < 10) txt = `Lightning ${Math.max(1, Math.round(r.near.mi))} mi ${dir(r.near.brg)} of you (last 15 min)`;
     else if (hold) { const m = Math.round((Date.now() - r.within10At) / 60e3); txt = `Lightning was within 10 mi ${m} min ago. Wait ${Math.max(1, 30 - m)} more min` + (r.near ? ` · nearest now ${Math.round(r.near.mi)} mi ${dir(r.near.brg)}` : ''); }
     else if (r.near && r.near.mi <= 40) txt = `Nearest lightning ${Math.round(r.near.mi)} mi ${dir(r.near.brg)} of you (last 15 min)`;
@@ -4011,9 +4152,9 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-neta
 // Groups the Configuration sections behind a menu on the left, one group at a time, with a status line under each.
 const CFM = {
   groups:[
-    {id:'station', name:'Station', h:['Station','Client ports']},
-    {id:'radio', name:'Radio', h:['Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
-    {id:'aprs', name:'APRS', h:['Position and beacon','Digipeater','Internet gateway']},
+    {id:'station', name:'Station', h:['Station','Client ports','Backup and restore']},
+    {id:'radio', name:'Radio', h:['TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
+    {id:'aprs', name:'APRS', h:['Position and beacon','Tactical names','Digipeater','Internet gateway']},
     {id:'internet', name:'Internet', h:['Sending to APRS-IS','Answering queries']},
     {id:'air', name:'Aircraft and ships', h:['Aircraft (ADS-B)','Ships (AIS)','SDR receivers']}
   ],
@@ -4316,7 +4457,7 @@ const MLIST = {
         sh.push({k:e.key, name, find:[e.name, e.mmsi, e.call, e.label, t && t.text].join(' '), meta:e.sog == null ? '' : e.sog < 0.5 ? 'at anchor' : (Math.round(e.sog*10)/10) + ' kn', sub:e.name ? String(e.mmsi||'') : '', sw:c, ico:`<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${(SHIP_ICONS[shipKind(e, SHTAGS.of(e) || c.role)] || SHIP_ICONS.other).b}</svg>`, ferry:isWsf(e), tag:t, rank:t ? t.rank : 9});
       } else if (!e.obj) {
         const vk3 = VEH_SYM[symKey(e)];
-        st.push({k:e.key, name:e.label, ico:vk3 ? `<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${VEH[vk3].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : symHtml(e.symT||'/', e.symC||'/', 18), find:e.label, meta:this.ago(e.last) + ' · ' + (e.rf && e.is ? 'radio + internet' : e.rf ? 'radio' : 'internet'), sub:''});
+        st.push({k:e.key, name:TACT.label(e), ico:vk3 ? `<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${VEH[vk3].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : symHtml(symOf(e)[0], symOf(e)[1], 18), find:e.label + ' ' + TACT.label(e), meta:this.ago(e.last) + ' · ' + (e.rf && e.is ? 'radio + internet' : e.rf ? 'radio' : 'internet'), sub:''});
       }
     });
     // Tagged aircraft and ships first (emergencies at the very top), then by name.
@@ -4471,10 +4612,11 @@ const MAP = {
     if (!e) e = this.ents[key] = {key, label:d.label, track:[], rf:false, is:false};
     e[from] = true;
     Object.assign(e, {label:d.label, lat:d.lat, lon:d.lon, symT:d.symT||e.symT, symC:d.symC||e.symC, comment:d.comment!=null?d.comment:e.comment,
-      kind:d.kind||e.kind, by:d.by||e.by, obj:!!d.obj, dead:!!d.kill, last:d.ts||Date.now(), level:d.level!=null?d.level:e.level, speed:d.speed, course:d.course, wx:d.wx||e.wx, emerg:!!d.emerg});
+      kind:d.kind||e.kind, by:d.by||e.by, obj:!!d.obj, dead:!!d.kill, last:d.ts||Date.now(), level:d.level!=null?d.level:e.level, speed:d.speed, course:d.course, wx:d.wx||e.wx, emerg:!!d.emerg, approx:!!d.approx, near:d.near||null});
     if (symKey(e) === '/r') this.regroupSoon();
     const t = e.track, p = t[t.length-1];
-    if (!p || distKm(p[0], p[1], d.lat, d.lon) > 0.02) { t.push([d.lat, d.lon, e.last]); if (t.length > 1000) t.shift(); }
+    if (d.approx) t.length = 0;
+    else if (!p || distKm(p[0], p[1], d.lat, d.lon) > 0.02) { t.push([d.lat, d.lon, e.last]); if (t.length > 1000) t.shift(); }
     if (!this.map) return;
     const wasShown = !!this.marks[key];
     this.draw(e);
@@ -4560,11 +4702,11 @@ const MAP = {
       const ring = c.role === 'hl' || c.role === 'emg' ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
       return L.divIcon({className:'aprs ac'+(special?' keeplab':'')+(acEmerg(e)||ACS.get(e.hex)?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+(e.alt!=null?' '+fmtAlt(e.alt):'')+'</span>'+(acEmerg(e) ? `<span class="band sq" title="${esc(acEmerg(e).text)}">${esc(acEmerg(e).code || 'EMERG')}</span>` : '')+(ACS.get(e.hex) ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
-    const cls = 'aprs' + (e.obj?' obj':'') + (e.dead?' dead':'') + (!e.rf?' is':'') + (this.follow===e.key?' followed':'') + (e.stale?' stale':'');
+    const cls = 'aprs' + (e.approx?' approx':'') + (e.obj?' obj':'') + (e.dead?' dead':'') + (!e.rf?' is':'') + (this.follow===e.key?' followed':'') + (e.stale?' stale':'');
     const z = this.sz(), vk = VEH_SYM[symKey(e)], vv = vk && VEH[vk];
     const apf = APAC_SYM[symKey(e)];
-    const symh = vv ? vehSvg(e, vv, z) : apf ? apAcSvg(e, apf, z) : symKey(e) === '/r' ? towerSvg(e, z) : symHtml(e.symT||'/', e.symC||'/', z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
-    return L.divIcon({className:cls + (vv ? ' veh' : '') + (apf ? ' apac' : '') + (e.wx && $('#mapWxLab').checked ? ' keeplab' : ''), html:symh+this.lab(esc(e.label) + (e.wx && $('#mapWxLab').checked ? `<span class="wxl">${esc(wxLabel(e.wx))}</span>` : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+    const symh = vv ? vehSvg(e, vv, z) : apf ? apAcSvg(e, apf, z) : symKey(e) === '/r' ? towerSvg(e, z) : symHtml(symOf(e)[0], symOf(e)[1], z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
+    return L.divIcon({className:cls + (vv ? ' veh' : '') + (apf ? ' apac' : '') + (e.wx && $('#mapWxLab').checked ? ' keeplab' : ''), html:symh+this.lab(esc(TACT.label(e)) + (e.wx && $('#mapWxLab').checked ? `<span class="wxl">${esc(wxLabel(e.wx))}</span>` : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
   },
   draw(e){
     if (!this.map) return;
@@ -4652,14 +4794,15 @@ const MAP = {
     const src = e.rf && e.is ? 'Radio and APRS-IS' : e.rf ? 'Heard on the radio' : 'From APRS-IS';
     const call = e.obj ? e.by : e.label;
     const rows = row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
-      + row('Distance', dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '');
+      + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '');
     const sub = e.obj ? (e.dead ? 'Removed object' : e.kind || 'Object') : e.kind ? esc(e.kind) : '';
     const vk2 = VEH_SYM[symKey(e)], apf2 = APAC_SYM[symKey(e)], pic = apf2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible"><path d="${AC_SHAPES[apf2].d}" fill="#F0B03C" stroke="#10161B" stroke-width="1"/></svg>` : vk2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${VEH[vk2].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${TOWER.body}</svg>` : symHtml(e.symT||'/', e.symC||'/', 26);
     const ov = e.symT && e.symT !== '/' && e.symT !== '\\' ? e.symT : '', tbl = (e.symT||'/') === '/' ? '/' : '\\', sname = ((SYMNAMES[tbl] || {})[e.symC||''] || 'Unknown symbol').replace(/ \(overlay[^)]*\)$/, '');
     const symLine = `<span class="pp-sym">${symHtml(e.symT||'/', e.symC||'/', 16)} APRS symbol: ${esc(sname)} (${esc(tbl + (e.symC||''))}${ov ? ', overlay ' + esc(ov) : ''})</span>`;
-    return card(pic, esc(e.label), (sub ? sub + '<br>' : '') + symLine, null, rows,
+    const tt = TACT.of(e);
+    return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
       (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + src + ', ' + fmtTime(e.last),
-      common + (e.obj && !e.dead && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
+      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
   },
   setFollow(key){
     if (key !== this.follow && !this.ents[key]) return;
@@ -4714,6 +4857,19 @@ const MAP = {
   },
   // An object we stopped sending (kill sent): remove it from our own map too.
   killed(name){ const e = this.ents['obj:' + String(name||'').trim()]; if (!e) return; e.dead = true; const m = this.marks[e.key]; if (m && m.isPopupOpen && m.isPopupOpen()) this.map.closePopup(); this.draw(e); },
+  // A station heard on the radio that hasn't sent a position: put it near the first digipeater that heard it
+  // (one with a known position), until it reports. Also finds "stealth" digipeaters that never beacon.
+  locate(p){
+    const src = p.src, e0 = this.ents[src]; if (!src || (e0 && !e0.approx)) return;
+    const hdr = String(p.raw||'').split(':')[0], path = hdr.split('>')[1] ? hdr.split('>')[1].split(',').slice(1) : [];
+    const used = path.findIndex(x => x.endsWith('*')); if (used < 0) return;   // heard direct: no clue where it is
+    const digis = path.slice(0, used + 1).map(x => x.replace(/\*$/, '')).filter(x => !/^(WIDE|TRACE|RELAY|TCPIP|QA[A-Z]|RFONLY|NOGATE)/i.test(x));
+    const near = digis.map(c => this.ents[c]).find(d => d && !d.approx && d.lat != null); if (!near) return;
+    let h = 0; for (const ch of src) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const a = (h % 360) * Math.PI / 180, r = 0.012 + (h % 7) * 0.002;   // spread around the digipeater so several don't stack
+    this.upd(src, {label:src, lat:near.lat + r * Math.cos(a), lon:near.lon + r * Math.sin(a) / Math.max(.2, Math.cos(near.lat * Math.PI / 180)),
+      symT:'\\', symC:'.', approx:true, near:near.label, ts:p.ts, kind:'Position not reported', level:p.level}, 'rf');
+  },
   // From a packet heard on the radio (after finishPacket) or a line from APRS-IS.
   feed(ap, from, extra){
     if (ap && ap.wx && ap.lat==null && !ap.obj && this.ents[ap.src]) { this.ents[ap.src].wx = ap.wx; this.draw(this.ents[ap.src]); return; }
@@ -4723,6 +4879,7 @@ const MAP = {
   },
   onPacket(p){
     if (p.dir!=='tx' && p.ap && p.ap.wx && p.ap.lat==null) { this.feed(p.ap, 'rf'); return; }
+    if (p.dir !== 'tx' && (!p.ap || (p.ap.lat == null && !p.ap.obj))) { this.locate(p); return; }
     if (p.dir==='tx' || !p.ap || p.ap.lat==null) return;
     this.feed(p.ap, 'rf', {ts:p.ts, level:p.level, kind:p.kind && !p.ap.obj ? p.kind : undefined});
   }
@@ -5087,7 +5244,27 @@ function apAcSvg(e, fam, z){
 const VEH_SYM = {'/>':'car', '\\>':'car', '/P':'police', '/a':'ambulance', '/f':'fire', '/j':'jeep', '/k':'pickup', '\\k':'suv', '/v':'van', '\\v':'van',
   '/U':'bus', '/R':'rv', '/u':'semi', '\\u':'semi', '\\j':'work', '/F':'tractor', '/<':'moto', '/b':'bike', '/=':'train'};
 const BLD_HOUSE = new Set(['/-', '\\-', '/y']), BLD_OTHER = new Set(['/o', '/K', '/h', '/d', '/!', '/c', '/+']);
-const symKey = e => ((e.symT||'/') === '/' ? '/' : '\\') + (e.symC||'');
+// Tactical names: "AID 3" in place of a callsign or object name, with an optional symbol. Kept as CSV lines: CALL,Name,Symbol
+const TACT = {
+  map:{}, text:'',
+  parse(t){
+    this.text = t || ''; this.map = {};
+    this.text.split(/\r?\n/).forEach(l => { const f = l.split(','); const c = (f[0]||'').trim().toUpperCase(), n = (f[1]||'').trim(), sy = (f[2]||'').trim();
+      if (c && n && !/^(call|callsign)$/i.test(c)) this.map[c] = {name:n, sym:sy.length === 2 ? sy : ''}; });
+  },
+  of(e){ return e && !e.ac && !e.ship && !e.aton ? this.map[String(e.label||'').toUpperCase()] : null; },
+  label(e){ const t = this.of(e); return t ? t.name : e.label; },
+  async load(){ try { const r = await api('/api/tactical'); this.parse(r.list); if ($('#tactList') && document.activeElement !== $('#tactList')) $('#tactList').value = this.text; MAP.redrawAll && MAP.redrawAll(); } catch(e){} },
+  async save(text){ const r = await api('/api/tactical', {list:text}); this.parse(r.list); if ($('#tactList')) $('#tactList').value = this.text; MAP.redrawAll && MAP.redrawAll(); },
+  async set(call, name){
+    const lines = this.text.split(/\r?\n/).filter(l => l.trim() && (l.split(',')[0]||'').trim().toUpperCase() !== call.toUpperCase());
+    const old = this.map[call.toUpperCase()];
+    if (name.trim()) lines.push([call.toUpperCase(), name.trim().replace(/,/g,' '), old ? old.sym : ''].join(','));
+    await this.save(lines.join('\n'));
+  }
+};
+const symKey = e => { const t = TACT.of(e); if (t && t.sym) return (t.sym[0] === '/' ? '/' : '\\') + t.sym[1]; return ((e.symT||'/') === '/' ? '/' : '\\') + (e.symC||''); };
+const symOf = e => { const t = TACT.of(e); return t && t.sym ? [t.sym[0], t.sym[1]] : [e.symT||'/', e.symC||'/']; };
 // Sunrise and sunset (ms) for the solar day n days from the one containing t, at lat/lon. null = sun never sets, false = never rises.
 function sunDay(lat, lon, t, k){
   const rad = Math.PI/180, J = t/86400000 + 2440587.5, n = Math.ceil(J - 2451545 + 0.0008) + k, Js = n - lon/360;
@@ -5445,6 +5622,16 @@ async function acRegLoad(){
 }
 $('#acRegGet').onclick = async () => { try { await api('/api/acreg', {download:true}); acRegLoad(); } catch(e){ toast(e.message, true); } };
 $('#shNamesSave').onclick = async () => { try { const r = await api('/api/ais', {shNames:$('#shNames').value}); $('#shNames').value = r.names; toast('Ship names saved.'); } catch(e){ toast(e.message, true); } };
+document.addEventListener('click', async ev => { const b = ev.target.closest('[data-tact]'); if (!b) return; ev.preventDefault();
+  const call = b.dataset.tact, t = TACT.map[call.toUpperCase()], n = prompt('Tactical name for ' + call + ', such as AID 3 or NET CONTROL (leave empty to remove it)', t ? t.name : '');
+  if (n == null) return;
+  try { await TACT.set(call, n); toast(n.trim() ? call + ' shows as ' + n.trim() + '.' : 'Tactical name removed.'); MAP.map && MAP.map.closePopup(); } catch(x){ toast(x.message, true); } });
+$('#tactSave').onclick = async () => { try { await TACT.save($('#tactList').value); toast('Tactical names saved.'); } catch(e){ toast(e.message, true); } };
+$('#tactExport').onclick = () => { const blob = new Blob(['Callsign,Tactical name,Symbol\r\n' + TACT.text.replace(/\r?\n/g, '\r\n')], {type:'text/csv'}), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tactical-names.csv'; document.body.appendChild(a); a.click(); a.remove(); toast('Saved tactical-names.csv to your Downloads folder.'); };
+$('#tactImport').onclick = () => $('#tactFile').click();
+$('#tactFile').onchange = async () => { const f = $('#tactFile').files[0]; $('#tactFile').value = ''; if (!f) return; const t = (await f.text()).split(/\r?\n/).filter(l => l.trim() && !/^\s*"?(call|callsign)/i.test(l)).map(l => l.replace(/"/g, '')).join('\n');
+  $('#tactList').value = (TACT.text.trim() ? TACT.text.trim() + '\n' : '') + t; toast('Added. Check the list, then Save tactical names.'); };
+setTimeout(() => TACT.load(), 1200);
 document.addEventListener('click', async ev => { const b = ev.target.closest('[data-shname]'); if (!b) return; ev.preventDefault();
   const mm = b.dataset.shname, e = MAP.ents['sh:'+mm], n = prompt('Name for ship ' + mm + ' (leave empty to remove your name)', e && e.own ? e.name : '');
   if (n == null) return;
@@ -5849,6 +6036,36 @@ const ISF = {
 /* ---- objects this Studio sends */
 const OBJ = {
   cur:null,
+  COLS:['Name','Latitude','Longitude','Symbol','Comment','Every (minutes)','Path','Send by'],
+  csvCell(v){ v = String(v == null ? '' : v); return /[",\r\n]/.test(v) || /^\s|\s$/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; },
+  exportCsv(){
+    const rows = [this.COLS].concat(MAP.objs.map(o => [o.name, o.lat, o.lon, o.sym, o.comment||'', o.every, o.path||'', o.via||'rf']));
+    const blob = new Blob([rows.map(r => r.map(v => this.csvCell(v)).join(',')).join('\r\n') + '\r\n'], {type:'text/csv'}), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'my-objects.csv'; document.body.appendChild(a); a.click(); a.remove();
+    toast(MAP.objs.length ? 'Saved my-objects.csv to your Downloads folder.' : 'Saved an empty my-objects.csv you can fill in.');
+  },
+  parseCsv(t){
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < t.length; i++) { const c = t[i];
+      if (q) { if (c === '"') { if (t[i+1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i+1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += c; }
+    if (cell.length || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(r => r.some(x => x.trim()));
+  },
+  async importCsv(text){
+    let rows = this.parseCsv(text); if (rows.length && /^\s*name\s*$/i.test(rows[0][0])) rows = rows.slice(1);
+    if (!rows.length) { toast('No objects found in that file.', true); return; }
+    if (!MY.call) { toast('Set your callsign in Configuration first.', true); return; }
+    const list = rows.map(r => ({name:(r[0]||'').trim(), oldName:(r[0]||'').trim(), lat:parseCoord((r[1]||'').trim(), true), lon:parseCoord((r[2]||'').trim(), false), sym:(r[3]||'').trim() || '/o',
+      comment:(r[4]||'').trim(), every:+(r[5]||10) || 0, path:(r[6]||'WIDE2-1').trim(), via:['rf','is','both'].includes((r[7]||'').trim().toLowerCase()) ? (r[7]||'').trim().toLowerCase() : 'rf', from:MY.call}));
+    if (!confirm('Add ' + list.length + ' object' + (list.length === 1 ? '' : 's') + ' from this file? Objects with the same name are updated. They go out one a minute, so ' + list.length + ' take about ' + list.length + ' minute' + (list.length === 1 ? '' : 's') + '.')) return;
+    try {
+      const r = await api('/api/objects', {import:list}); MAP.objs = r.objects || []; this.render(); MAP.drawObjs();
+      toast('Added ' + r.added + ' object' + (r.added === 1 ? '' : 's') + '.' + (r.errors.length ? ' Skipped ' + r.errors.length + ': ' + r.errors.slice(0, 3).join('; ') : ''), r.errors.length > 0);
+    } catch(e){ toast(e.message, true); }
+  },
   byName(n){ return MAP.objs.find(o => o.name===n); },
   async load(){ try { const r = await api('/api/objects'); MAP.objs = r.objects||[]; this.render(); MAP.drawObjs(); } catch(e){} },
   render(){
@@ -6057,7 +6274,179 @@ gpsWidget($('#wGps'), (la, lo) => { $('#wLat').value = la.toFixed(5); $('#wLon')
 gpsWidget($('#llGps'), (la, lo) => { $('#llLat').value = la.toFixed(5); $('#llLon').value = lo.toFixed(5); $('#llRun').click(); });
 
 // Live GPS for a mobile station: Dire Wolf reads the receiver (GPSNMEA) and sends tracker beacons (TBEACON).
+// KISS TNC on a COM port, in place of Dire Wolf
+const KTNC = {
+  cfg:null,
+  async load(){ try { this.cfg = await api('/api/kisstnc'); } catch(e){ return; } this.show(); },
+  show(){
+    const c = this.cfg; if (!c) return;
+    $$('[name=tncType]').forEach(r => r.checked = r.value === c.type);
+    $('#kissBaud').value = String(c.baud); $('#kissTcp').value = c.tcp; $('#kissRemote').checked = !!c.remote;
+    $('#kissTxDelay').value = c.kissTxDelay || ''; $('#kissPersist').value = c.kissPersist || ''; $('#kissSlot').value = c.kissSlot || '';
+    $('#kissParams').checked = c.kissParams !== 'false'; $('#kissInit').value = c.kissInit || '';
+    $('#kissCom').dataset.value = c.com; this.fillPorts(); this.vis();
+  },
+  vis(){
+    const k = ($$('[name=tncType]').find(r => r.checked) || {}).value === 'kiss';
+    $('#kissBox').style.display = k ? '' : 'none';
+    $$('#cfForm .panel').forEach(p => { const t = (p.querySelector('h2')||{}).textContent || ''; if (/^(Radio and interface|USB sound adapters|Sound card|Push to talk|Transmit level calibration|Digipeater|Internet gateway)/.test(t.trim())) p.classList.toggle('dimmed', k); });
+    $('#kissState').textContent = this.cfg ? (this.cfg.type === 'kiss' ? 'Using the KISS TNC on ' + this.cfg.com + '.' : 'Using Dire Wolf.') : '';
+  },
+  fillPorts(){
+    const sel = $('#kissCom'); if (!sel) return; const cur = sel.dataset.value || '';
+    sel.innerHTML = '<option value="">'+(DEV.ports.length ? 'Choose the TNC\'s COM port' : 'No COM ports found')+'</option>' +
+      DEV.ports.map(p => `<option value="${esc(p.port)}">${esc(p.port+(p.desc && p.desc!==p.port ? ': '+p.desc.replace(/\s*\((COM\d+)\)\s*$/,'') : ''))}</option>`).join('') +
+      (cur && !DEV.ports.some(p => p.port===cur) ? `<option value="${esc(cur)}">${esc(cur)} (not connected now)</option>` : '');
+    sel.value = cur;
+  },
+  async save(){
+    const type = ($$('[name=tncType]').find(r => r.checked) || {}).value || 'direwolf', com = $('#kissCom').value;
+    if (type === 'kiss' && !com) { toast('Choose the TNC\'s COM port first.', true); return; }
+    const was = this.cfg && this.cfg.type;
+    try {
+      this.cfg = await api('/api/kisstnc', {tncType:type, kissCom:com, kissBaud:$('#kissBaud').value, kissTcp:String(+$('#kissTcp').value || 8001), kissRemote:$('#kissRemote').checked ? 'true' : 'false',
+        kissTxDelay:$('#kissTxDelay').value, kissPersist:$('#kissPersist').value, kissSlot:$('#kissSlot').value, kissParams:$('#kissParams').checked ? 'true' : 'false', kissInit:$('#kissInit').value});
+      this.show();
+      toast(type === 'kiss' ? 'Saved. Start the TNC on the Station page to use the KISS TNC' + (was === type ? ' (restart it if it\'s running).' : '.') : 'Saved. The Station page starts Dire Wolf again.');
+    } catch(e){ toast(e.message, true); }
+  }
+};
+$$('[name=tncType]').forEach(r => r.addEventListener('change', () => KTNC.vis()));
+$('#kissCom').addEventListener('change', () => { $('#kissCom').dataset.value = $('#kissCom').value; });
+$('#kissSave').onclick = () => KTNC.save();
+setTimeout(() => KTNC.load(), 1500);
+// Backup and restore
+const BK = {
+  dir:'',
+  async list(){
+    let r; try { r = await api('/api/backup'); } catch(e){ return; }
+    this.dir = r.dir;
+    $('#bkList').innerHTML = r.list.length ? '<div class="muted" style="margin-bottom:4px">Saved copies</div>' + r.list.slice(0, 16).map(b => `<div class="row" style="gap:8px;padding:2px 0"><span class="mono">${esc(b.when)}</span><span class="muted">${esc(b.kind)}</span><button class="btn sm ghost" data-bkrestore="${esc(b.name)}" type="button">Restore</button></div>`).join('') : '<span class="muted">No saved copies yet. The first daily copy is made a minute after Studio starts.</span>';
+  },
+  ui(){ const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('dws.')) o[k] = localStorage.getItem(k); } } catch(e){} return o; },
+  async save(){
+    try {
+      const b = await api('/api/backup?make=1'); b.ui = this.ui();
+      const blob = new Blob([JSON.stringify(b, null, 1)], {type:'application/json'}), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'DireWolfStudio-backup-' + new Date().toISOString().slice(0,10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast('Backup saved to your Downloads folder.');
+    } catch(e){ toast(e.message, true); }
+  },
+  async restore(file, name){
+    const when = file ? (file.made || 'an unknown date') : name;
+    if (!confirm('Restore the backup from ' + when + '? This replaces all of Studio\'s settings and your Dire Wolf configuration. Your current settings are saved first, so you can go back.')) return;
+    try {
+      let ui = file && file.ui;
+      if (!file) { const b = await api('/api/backup', {action:'get', name}); ui = b.ui; }
+      await api('/api/backup', file ? {action:'restore', file} : {action:'restore', name});
+      if (ui) try { Object.keys(ui).forEach(k => { if (k.startsWith('dws.')) localStorage.setItem(k, ui[k]); }); } catch(e){}
+      toast('Restored. Reloading…'); setTimeout(() => location.reload(), 1200);
+    } catch(e){ toast(e.message, true); }
+  }
+};
+$('#bkSave').onclick = () => BK.save();
+$('#bkLoad').onclick = () => $('#bkFile').click();
+$('#bkFile').onchange = async () => {
+  const f = $('#bkFile').files[0]; $('#bkFile').value = ''; if (!f) return;
+  let d; try { d = JSON.parse(await f.text()); } catch(e){ toast('That file isn\'t a Dire Wolf Studio backup.', true); return; }
+  if (!d || !d.settings) { toast('That file isn\'t a Dire Wolf Studio backup.', true); return; }
+  BK.restore(d);
+};
+$('#bkFolder').onclick = () => BK.dir && openThing(BK.dir);
+document.addEventListener('click', e => { const b = e.target.closest('[data-bkrestore]'); if (b) BK.restore(null, b.dataset.bkrestore); });
+setTimeout(() => BK.list(), 2500);
+$('#objExport').onclick = () => OBJ.exportCsv();
+$('#objImport').onclick = () => $('#objFile').click();
+$('#objFile').onchange = async () => { const f = $('#objFile').files[0]; $('#objFile').value = ''; if (f) OBJ.importCsv(await f.text()); };
+// ---- Weather station page (Tempest)
+const WXS = {
+  d:null,
+  imp(){ return UNITS !== 'km'; },
+  t(c){ return c == null || isNaN(c) ? '–' : this.imp() ? Math.round(c * 9/5 + 32) + '°F' : (Math.round(c * 10) / 10) + '°C'; },
+  sp(ms){ return ms == null || isNaN(ms) ? '–' : this.imp() ? Math.round(ms * 2.23694) + ' mph' : Math.round(ms * 3.6) + ' km/h'; },
+  rain(mm){ return mm == null || isNaN(mm) ? '–' : this.imp() ? (mm / 25.4).toFixed(2) + ' in' : mm.toFixed(1) + ' mm'; },
+  pr(mb){ return mb == null || isNaN(mb) ? '–' : this.imp() ? (mb * 0.02953).toFixed(2) + ' inHg' : mb.toFixed(1) + ' hPa'; },
+  dist(km){ return this.imp() ? Math.round(km * 0.6214) + ' mi' : Math.round(km) + ' km'; },
+  dew(c, rh){ if (c == null || rh == null || !rh) return null; const a = 17.62, b = 243.12, g = Math.log(rh / 100) + a * c / (b + c); return b * g / (a - g); },
+  feels(c, rh, ms){ if (c == null) return null; const f = c * 9/5 + 32, mph = (ms||0) * 2.23694;
+    if (f <= 50 && mph >= 3) { const wc = 35.74 + .6215*f - 35.75*Math.pow(mph,.16) + .4275*f*Math.pow(mph,.16); return (wc - 32) * 5/9; }
+    if (f >= 80 && rh != null) { const hi = -42.379 + 2.04901523*f + 10.14333127*rh - .22475541*f*rh - .00683783*f*f - .05481717*rh*rh + .00122874*f*f*rh + .00085282*f*rh*rh - .00000199*f*f*rh*rh; return (hi - 32) * 5/9; }
+    return c; },
+  async load(full){ try { this.d = await api('/api/weather'); } catch(e){ return; } this.render(full); this.badge(); },
+  badge(){
+    const o = this.d && this.d.obs, fresh = o && Date.now() - o.at < 5 * 60000;
+    if (!MAP.map) return;
+    if (!this.ctl) { const W = L.Control.extend({onAdd:() => { const b = L.DomUtil.create('button','wxbadge'); b.type = 'button'; b.title = 'Weather station: open for all the readings'; L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b, 'click', ev => { L.DomEvent.stop(ev); go('weather'); }); return b; }}); this.ctl = new W({position:'bottomleft'}); }
+    if (fresh && this.d.on) {
+      if (!this.ctl._map) this.ctl.addTo(MAP.map);
+      const r = this.d.rapid || {}, ws = r.speed != null ? r.speed : o.wind, wd = r.dir != null ? r.dir : o.dir;
+      this.ctl.getContainer().innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1v8" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="11.5" r="3" fill="currentColor"/></svg><b>${this.t(o.tempC)}</b><span>${ws > 0.2 ? compass(wd) + ' ' + this.sp(ws) : 'Calm'}</span>`;
+    } else if (this.ctl._map) this.ctl.remove();
+  },
+  card(title, big, rows, extra){ return `<div class="wxcard"><div class="wxct">${title}</div><div class="wxbig">${big}</div>${extra||''}<dl>${rows.filter(r => r && r[1] != null && r[1] !== '').map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl></div>`; },
+  rose(dir, ms){ const a = dir == null ? 0 : dir; return `<svg viewBox="-50 -50 100 100" width="72" height="72" class="wxrose" aria-hidden="true"><circle r="44" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/>${['N','E','S','W'].map((t,i) => `<text x="${Math.sin(i*Math.PI/2)*36}" y="${-Math.cos(i*Math.PI/2)*36+4}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".6">${t}</text>`).join('')}${ms > 0.2 ? `<g transform="rotate(${a})"><path d="M0 -40 L7 -22 L2 -24 L2 30 L-2 30 L-2 -24 L-7 -22 Z" fill="#5BC0DE"/></g>` : '<circle r="5" fill="#5BC0DE"/>'}</svg>`; },
+  render(full){
+    const d = this.d; if (!d) return;
+    $('#wxsState').className = 'state' + (d.state === 'receiving' ? ' ok' : d.state === 'error' ? ' bad' : '');
+    $('#wxsState').textContent = !d.on ? 'Turn on "Use my Tempest weather station" below to start.' : d.state === 'receiving' && d.obs ? d.detail + '. Last reading ' + fmtTime(d.obs.at) + '.' : d.state === 'listening' ? d.detail + '. Waiting for the first reading (up to a minute).' : d.detail || '';
+    if (full || document.activeElement.closest && !document.activeElement.closest('#wxsSetPanel')) {
+      $('#wxsOn').checked = !!d.on; $('#wxsElev').value = d.wxElevFt || ''; $('#wxsPort').value = d.wxPort || ''; $('#wxsVia').value = d.wxVia || 'off'; $('#wxsEvery').value = d.wxEvery || '10';
+      $('#wxsCall').value = d.wxCall || ''; $('#wxsCall').placeholder = MY.call || 'Your callsign'; $('#wxsPath').value = d.wxPath || ''; $('#wxsComment').value = d.wxComment || '';
+    }
+    $('#wxsLast').textContent = d.lastSent ? 'Last report sent ' + fmtTime(d.lastSent) + '.' : '';
+    $('#wxsPkt').textContent = d.lastPacket ? 'Last sent: ' + d.lastPacket : d.preview ? 'A report looks like: ' + d.preview : '';
+    const o = d.obs;
+    if (!o) { $('#wxsCards').innerHTML = '<div class="empty">No readings yet.</div>'; $('#wxsCharts').innerHTML = ''; return; }
+    const r = d.rapid || {}, ws = r.speed != null ? r.speed : o.wind, wd = r.dir != null ? r.dir : o.dir, dp = this.dew(o.tempC, o.rh), fl = this.feels(o.tempC, o.rh, o.wind);
+    const tr = o.trend3h == null ? '' : o.trend3h > 1 ? ' rising' : o.trend3h < -1 ? ' falling' : ' steady';
+    const st = d.strikes || [], last = st.length ? st[st.length-1] : null, near = st.length ? Math.min(...st.map(x => x[1])) : null;
+    const rateIn = o.rainMin != null ? o.rainMin * 60 : null;
+    $('#wxsCards').innerHTML =
+      this.card('Temperature', this.t(o.tempC), [['Feels like', this.t(fl)], ['Dew point', this.t(dp)], ['Humidity', o.rh != null ? Math.round(o.rh) + '%' : null]]) +
+      this.card('Wind', ws > 0.2 ? this.sp(ws) : 'Calm', [['From', ws > 0.2 ? Math.round(wd) + '° ' + compass(wd) : null], ['Gust', this.sp(o.gust)], ['Lull', this.sp(o.lull)], ['1-minute average', this.sp(o.wind)]], this.rose(wd, ws)) +
+      this.card('Rain', this.rain(o.rainToday) + '<span class="wxsm"> today</span>', [['Rate', rateIn ? this.rain(rateIn) + ' per hour' : 'None now'], ['Last hour', this.rain(o.rain1h)], ['Last 24 hours', this.rain(o.rain24h)], ['Type', ['', 'Rain', 'Hail', 'Rain and hail'][o.precip] || '']]) +
+      this.card('Pressure', this.pr(o.slpMb), [['Trend (3 hours)', o.trend3h == null ? 'Needs 3 hours of readings' : (o.trend3h > 0 ? '+' : '') + (this.imp() ? (o.trend3h * 0.02953).toFixed(2) + ' inHg' : o.trend3h.toFixed(1) + ' hPa') + tr], ['At the station', this.pr(o.stationMb)], ['Sea level correction', +(d.wxElevFt||0) ? 'For ' + d.wxElevFt + ' ft' : 'Set your height below']]) +
+      this.card('Sun', o.uv != null ? 'UV ' + (+o.uv).toFixed(1) : '–', [['Solar radiation', o.solar != null ? Math.round(o.solar) + ' W/m²' : null], ['Brightness', o.lux != null ? Math.round(o.lux).toLocaleString() + ' lux' : null]]) +
+      this.card('Lightning', st.length ? st.length + ' strike' + (st.length === 1 ? '' : 's') + '<span class="wxsm"> in 3 hours</span>' : 'None', [['Closest', near != null ? 'About ' + this.dist(near) : null], ['Last strike', last ? fmtTime(last[0]) + ', about ' + this.dist(last[1]) : null], ['', st.length ? 'The Tempest gives distance only, not direction.' : 'Within about 25 miles, in the last 3 hours.']]) +
+      this.card('Station', o.battery != null ? (+o.battery).toFixed(2) + ' V' : '–', [['Tempest', o.serial], ['Hub', o.hub], ['Battery', o.battery == null ? null : o.battery >= 2.455 ? 'Good' : o.battery >= 2.39 ? 'OK, saving power' : 'Low']]);
+    this.charts();
+  },
+  chart(title, series, fmt, opts){
+    const W = 520, H = 150, P = 34, pts = series.flatMap(s => s.v.filter(p => p[1] != null && !isNaN(p[1])));
+    if (pts.length < 2) return `<div class="wxchart"><div class="wxct">${title}</div><div class="muted small">Not enough history yet.</div></div>`;
+    const t0 = Math.min(...pts.map(p => p[0])), t1 = Math.max(...pts.map(p => p[0]));
+    let lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])); if (opts && opts.zero) lo = Math.min(0, lo); if (hi - lo < 1e-6) { hi += 1; lo -= opts && opts.zero ? 0 : 1; }
+    const x = t => P + (W - P - 6) * (t - t0) / Math.max(1, t1 - t0), y = v => H - 18 - (H - 30) * (v - lo) / (hi - lo);
+    const lines = series.map(s => `<path d="${s.v.filter(p => p[1] != null && !isNaN(p[1])).map((p,i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('')}" fill="none" stroke="${s.c}" stroke-width="1.8"${s.dash ? ' stroke-dasharray="4 3"' : ''}/>`).join('');
+    const fine = hi - lo < 3, fm = v => fine && !(opts && opts.fixed) ? (Math.round(v * 10) / 10).toFixed(1) : fmt(v);
+    const ticks = [lo, (lo + hi) / 2, hi].map(v => `<text x="${P-4}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="currentColor" fill-opacity=".6">${fm(v)}</text><line x1="${P}" x2="${W-6}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".08"/>`).join('');
+    const hrs = [t0, (t0 + t1) / 2, t1].map((t,i) => `<text x="${x(t)}" y="${H-3}" text-anchor="${['start','middle','end'][i]}" font-size="10" fill="currentColor" fill-opacity=".6">${new Date(t).toLocaleString([], t1 - t0 < 6 * 3600e3 ? {hour:'numeric', minute:'2-digit'} : {weekday:'short', hour:'numeric'})}</text>`).join('');
+    const key = series.length > 1 ? `<span class="wxkey">${series.map(s => `<i style="background:${s.c}"></i>${s.n}`).join(' ')}</span>` : '';
+    return `<div class="wxchart"><div class="wxct">${title} ${key}</div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${title} over the last 48 hours">${ticks}${lines}${hrs}</svg></div>`;
+  },
+  charts(){
+    const h = this.d.hist || []; if (!h.length) { $('#wxsCharts').innerHTML = ''; return; }
+    const T = c => this.imp() ? c * 9/5 + 32 : c, S = ms => this.imp() ? ms * 2.23694 : ms * 3.6, Pr = mb => this.imp() ? mb * 0.02953 : mb;
+    let acc = 0; const rain = h.map(p => { acc += p[7] || 0; return [p[0], this.imp() ? acc / 25.4 : acc]; });
+    $('#wxsCharts').innerHTML =
+      this.chart('Temperature', [{n:'Temperature', c:'#F0B03C', v:h.map(p => [p[0], p[1] == null ? null : T(p[1])])}], v => Math.round(v) + '°') +
+      this.chart('Wind', [{n:'Average', c:'#5BC0DE', v:h.map(p => [p[0], p[3] == null ? null : S(p[3])])}, {n:'Gust', c:'#9B8CFF', dash:1, v:h.map(p => [p[0], p[4] == null ? null : S(p[4])])}], v => Math.round(v), {zero:1}) +
+      this.chart('Pressure (sea level)', [{n:'Pressure', c:'#7CD992', v:h.map(p => [p[0], p[6] == null ? null : Pr(p[6])])}], v => this.imp() ? v.toFixed(2) : Math.round(v), {fixed:1}) +
+      this.chart('Rain (running total)', [{n:'Rain', c:'#4D8DFF', v:rain}], v => this.imp() ? v.toFixed(2) : v.toFixed(1), {zero:1, fixed:1});
+  },
+  async save(){
+    try { this.d = await api('/api/weather', {wxOn:$('#wxsOn').checked ? 'true' : 'false', wxElevFt:$('#wxsElev').value.trim(), wxPort:$('#wxsPort').value.trim(), wxVia:$('#wxsVia').value, wxEvery:$('#wxsEvery').value,
+      wxCall:$('#wxsCall').value.trim().toUpperCase(), wxPath:$('#wxsPath').value.trim().toUpperCase(), wxComment:$('#wxsComment').value.trim()}); this.render(true); this.badge(); toast('Weather station settings saved.'); }
+    catch(e){ toast(e.message, true); }
+  }
+};
+$('#wxsSave').onclick = () => WXS.save();
+$('#wxsSendNow').onclick = async () => { try { WXS.d = await api('/api/weather', {sendNow:true}); WXS.render(); toast('Weather report sent.'); } catch(e){ toast(e.message, true); } };
+setTimeout(() => WXS.load(true), 2500);
+setInterval(() => { if (WXS.d && WXS.d.on) WXS.load(false); }, 60000);
 function fillGpsPort(){
+  KTNC.fillPorts();
   const sel = $('#gGpsPort'), cur = sel.dataset.value || '';
   sel.innerHTML = '<option value="">'+(DEV.ports.length ? 'Choose the GPS COM port' : 'No COM ports found')+'</option>' +
     DEV.ports.map(p => `<option value="${esc(p.port)}">${esc(p.port+(p.desc && p.desc!==p.port ? ': '+p.desc.replace(/\s*\((COM\d+)\)\s*$/,'') : ''))}</option>`).join('') +

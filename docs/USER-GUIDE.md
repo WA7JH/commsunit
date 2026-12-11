@@ -2,7 +2,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.50.
+Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.51.
 
 ![Dire Wolf Studio's map over Puget Sound](map.png)
 
@@ -70,6 +70,7 @@ The left side bar has every page:
 | **Station** | Start and stop the TNC, see traffic, the receive level meter and Dire Wolf's console. |
 | **Messages** | APRS messages as conversations, APRS services and groups. |
 | **Map** | Everything heard: APRS stations and objects, aircraft, ships, buoys, weather and lightning. |
+| **Weather station** | Your Tempest weather station's readings and graphs, and APRS weather reports. |
 | **Heard stations** | Every station decoded, with distance and direction from you. |
 | **Send** | Send a message, status, position or raw packet. |
 | **KISS terminal** | Talk to any KISS TNC over TCP or a COM port (kissutil). |
@@ -109,6 +110,21 @@ Pick your radio and how it connects. The sound card and push to talk fill in for
 
 Sound card lists put likely radio sound cards first, and picking the receive device also picks its matching transmit device. If you have USB sound adapters, the **USB sound adapters on this computer** section shows which ones have a PTT pin. It can use an adapter for both sound and PTT, or test its PTT pin.
 
+### The TNC: Dire Wolf or a KISS TNC
+
+**Configuration > Radio > TNC** chooses what turns radio audio into packets:
+
+- **Dire Wolf (sound card),** the usual choice, with a sound card interface.
+- **KISS TNC on a COM port,** such as a TinyTrak4, TNC-Pi, Mobilinkd, NinoTNC, or a radio with a built-in TNC in KISS mode. Choose its COM port and baud rate (a TinyTrak4 uses 19200 and must be set to AMODE KISS).
+
+With a KISS TNC, **Start TNC** on the Station page runs it in place of Dire Wolf:
+
+- Everything it hears shows on the map, in Heard stations and in Messages.
+- Your messages, objects and position beacon go out through it. Studio sends the beacon itself, from your beacon settings under APRS.
+- Other programs can use it on the **KISS TCP port** (8001). With **remote access** on, programs on other computers on your network can too.
+- **Timing and start-up commands** set TX delay, persistence and slot time, and send text commands first for TNCs that need switching into KISS mode.
+- The sound card, push to talk, digipeater and internet gateway settings don't apply; the TNC keys the radio.
+
 ### Push to talk
 
 Most interfaces key the radio through a COM port (RTS) or a CM108 adapter's PTT pin.
@@ -126,6 +142,14 @@ The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't 
 - It pauses the TNC while transmitting, and stops by itself after 5 minutes.
 - Dire Wolf's tone mode runs about a minute at a time, so the radio may unkey for under a second once a minute.
 
+### Backup and restore
+
+**Configuration > Station > Backup and restore:**
+
+- **Download a backup** saves one file with all of Studio's settings, your map choices and your Dire Wolf configuration.
+- **Restore from a file** puts a backup back. Your current settings are saved first, so you can go back.
+- Studio also keeps a copy **every day** (the last 14) and one **before every restore**, listed in the panel with a Restore button each.
+
 ### Your location
 
 Your position can come from:
@@ -140,6 +164,13 @@ Windows location has to be allowed for desktop apps: **Windows Settings > Privac
 ### APRS: beacon, digipeater and IGate
 
 The APRS group sets your beacon (symbol, comment, schedule), digipeating and Dire Wolf's IGate. Every symbol picker shows the full APRS symbol set, with search and overlay letters.
+
+### Tactical names
+
+Show a station or object under a name such as **AID 3**, **NET CONTROL** or **SAG WAGON**, on the map, in its window and in the List window.
+
+- Press **Tactical name** in its window on the map, or edit the list under **Configuration > APRS > Tactical names**: one per line, callsign or object name, tactical name, and an optional APRS symbol (such as `/a` for an ambulance).
+- **Import CSV** and **Export CSV** move the list to and from a spreadsheet.
 
 ### Answering queries
 
@@ -202,6 +233,12 @@ Messages to and from your callsign show as conversations.
   - Nearby places (QRU), shown on the map.
 
 These services live on the internet side of APRS, so they default to sending by internet when Transmit to APRS-IS is on. By radio, they need an IGate that passes messages both ways.
+
+### Bulletins
+
+**Messages > Bulletins** shows bulletins heard by radio and internet in the last 48 hours: BLN0 to BLN9 bulletins, BLNA to BLNZ announcements, and group bulletins such as BLN1KARS. A count on the button shows new ones.
+
+To send one, pick the line, an optional group, the text (up to 67 characters), how to send it, and how often and for how long to repeat it. It goes out right away, twice more 5 minutes apart, then on your schedule. Sending again on the same line replaces it; **Stop** ends it.
 
 ### Groups
 
@@ -341,6 +378,10 @@ Stations and objects use the full APRS symbol set (the aprs.fi set by OH7LZB). S
   - Towers that would overlap when you zoom out are drawn as one tower. Click it to see them all and pick one.
 - **Objects and items** appear under their own names, not as the station that sent them. Removed (killed) objects disappear.
 
+### Stations without a position
+
+A station heard on the radio that hasn't sent a position, such as one sending only status or messages, is placed near the **first digipeater that heard it**, if that digipeater's position is known. It's drawn faded with a dashed ring, and its window says it's approximate. It moves to its real position as soon as it reports one. This also finds digipeaters that never send a beacon of their own.
+
 ### Night lights
 
 With **Night lights** on, these show from 30 minutes before sunset until 30 minutes after sunrise, worked out at each station's own position:
@@ -368,6 +409,7 @@ What happens after that:
 - **Sending:** objects go out with your callsign by **radio**, **internet** or **both**. They repeat on the schedule you pick, even with the window closed. Internet objects repeat even with the radio and TNC off.
 - **Schedule:** after you create or change an object, it's sent right away, then after 2, 4, 8 and 16 minutes, then at the rate you chose.
 - **Moving:** drag an object on the map to move it.
+- **Export CSV and Import CSV:** back up your objects or build a set for an event in a spreadsheet. The columns are Name, Latitude, Longitude, Symbol, Comment, Every (minutes), Path and Send by. Imported objects with the same name as one you have update it, and they go out one a minute rather than all at once.
 - **Deleting or renaming:** Studio sends the removal three times: right away, after about 1 minute and after about 5 minutes. If the TNC is stopped, radio removals wait and go out when it starts.
 - **Kill:** this button appears in the window of any object your station sent. That includes objects your callsign sent from another program, which get a one-off removal with the same name.
 
@@ -561,6 +603,16 @@ All weather controls are in the map's **Weather** panel.
 
 A strike usually appears within about 5 minutes and stays about 15 to 20 minutes.
 
+### Your Tempest weather station
+
+Studio reads a **Tempest** weather station straight from its hub on your network (UDP port 50222), with no internet needed.
+
+- **The Weather station page** shows temperature (feels like, dew point, humidity), wind (speed, direction, gusts and lulls, updated every few seconds), rain (rate, last hour, today, 24 hours), pressure (corrected to sea level, with its 3-hour trend), UV, solar radiation and brightness, lightning strikes the Tempest detects, and the battery. Graphs show the last 48 hours.
+- **On the map,** a small button at the bottom left shows the temperature and wind. Click it to open the page.
+- **Setting up:** on the Weather station page, tick **Use my Tempest weather station** and enter the station's height above sea level. This computer must be on the same network as the hub; Windows may ask to allow Studio through the firewall.
+- **APRS weather reports:** choose **By radio**, **By internet** or **Both**, how often, the callsign (your own, or one like WA7JH-13), path and comment. **Send a report now** sends one immediately, and the page shows exactly what goes out.
+- **Lightning:** strikes the Tempest detects also feed **Lightning distance** on the map. The Tempest gives distance only, not direction.
+
 ### Weather labels
 
 **Weather labels** shows temperature and wind next to APRS weather stations, even with Names turned off.
@@ -722,6 +774,9 @@ Use **Test transmit**. With a CAT-only cable, make sure push to talk is set to *
 **A ship shows a number instead of a name.**
 That's its MMSI. With AIS-catcher's web view turned on, names arrive within a few minutes; otherwise they arrive with the ship's own name message, within about 6 minutes. You can also name it yourself. If the status under **Get ship names from AIS-catcher's web view** says it can't reach the web view, check the address and that the web view is turned on.
 
+**The Weather station page says it's waiting for the Tempest.**
+Make sure this computer is on the same network as the Tempest hub, and that Windows Firewall allows Dire Wolf Studio (UDP port 50222). Readings arrive once a minute.
+
 **Lightning is blank.**
 There may simply be no lightning nearby. Check the **Lightning** row on the Network page for NOAA's status.
 
@@ -748,6 +803,9 @@ Everything is in `%LOCALAPPDATA%\DireWolfStudio`:
 | `aircraft-types.tsv` | Aircraft types looked up online, saved for offline use. |
 | `ships-known.tsv` | Every ship name, call sign, type and size decoded. |
 | `sdr\` | Zadig, dump1090 and AIS-catcher. |
+| `backups\` | Daily copies of your settings, and copies made before a restore. |
+| `weather-history.json` | The last 48 hours of Tempest readings. |
+| `bulletins-heard.json` | Bulletins heard in the last 48 hours. |
 
 Your radio settings are in Dire Wolf's own `direwolf.conf`, in the Dire Wolf folder. Studio edits it for you and saves a few settings of its own there as comment lines.
 

@@ -889,3 +889,29 @@ What's new in 1.50.0
   minutes; ships 5, 10 and 15 minutes), labeled with their times. They follow
   it and resize when its speed changes. Turn them on for several at once;
   each gets its own color. Hide time rings turns them off.
+
+What's new in 1.51.0
+--------------------
+- KISS TNCs: Configuration > Radio > TNC can use a KISS TNC on a COM port
+  (TinyTrak4, TNC-Pi, Mobilinkd, NinoTNC, a radio's built-in TNC) in place of
+  Dire Wolf. Studio shows what it hears, sends your messages, objects and
+  position beacon through it, and serves a KISS TCP port (8001) so other
+  programs can use it, from other computers too if you allow remote access.
+  A TinyTrak4 needs AMODE KISS and 19200 baud.
+- Tempest weather station: the new Weather station page shows your Tempest's
+  readings (temperature, wind, rain, pressure, sun, lightning, battery) and
+  48-hour graphs, read straight from the hub on your network with no internet.
+  A small button on the map shows temperature and wind and opens the page.
+  Studio can send standard APRS weather reports by radio and/or APRS-IS, and
+  the Tempest's lightning strikes feed Lightning distance.
+- Backup and restore (Configuration > Station): download one file with all
+  settings, map choices and your Dire Wolf configuration, and restore it.
+  Studio also keeps a daily copy (the last 14) and one before every restore.
+- Tactical names: show a station or object as AID 3 or NET CONTROL, with an
+  optional symbol. Tactical name button in its map window, or the list under
+  Configuration > APRS, with CSV import and export.
+- Bulletins (Messages > Bulletins): BLN bulletins and announcements heard by
+  radio and internet, kept 48 hours, and your own sent on a repeat schedule.
+- My objects: Export CSV and Import CSV. Imported objects go out one a minute.
+- Stations heard on the radio without a position are placed near the first
+  digipeater that heard them, with a dashed ring, until they report.
