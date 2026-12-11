@@ -854,21 +854,20 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
       <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
       <label class="check small" title="Everything from APRS, by radio or internet: stations, gateways, digipeaters, weather stations, objects and their tracks. Aircraft, ships, buoys and weather layers stay. A focused one still shows."><input type="checkbox" id="mapAprs" checked> APRS (stations and objects)</label>
-      <label class="check small" title="Objects and items sent over APRS: events, shelters, nets, your own objects and others. A focused object still shows."><input type="checkbox" id="mapObjs" checked> APRS objects</label>
       <label class="check small" title="Headlights and markers on vehicles, porch lights and lit windows, from 30 minutes before sunset to 30 minutes after sunrise where each one is"><input type="checkbox" id="mapNightLights" checked> Night lights</label>
       <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
       <span class="mapsec-btns"><button class="btn sm" id="mapClearTracks" disabled title="Turn off every track you've turned on">Clear all tracks</button> <button class="btn sm primary" id="mapAddObj" style="display:none">Add object</button></span>
     </div>
     <div class="mapview mapsec small" role="group" aria-labelledby="msAir">
       <h4 id="msAir">Aircraft</h4>
-      <label class="check small" title="Aircraft from your ADS-B receiver or SDR. Set it up on the Configuration page."><input type="checkbox" id="mapAc"> Aircraft</label>
+      <label class="check small" title="Show or hide aircraft. They keep being collected while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapAc" checked> Aircraft</label>
       <label class="check small" title="Flashing wingtip strobes and red anti-collision beacon on aircraft"><input type="checkbox" id="mapLights" checked> Aircraft lights</label>
       <label class="check small" title="Steady red and green navigation lights on airplanes and helicopters"><input type="checkbox" id="mapAcNav" checked> Navigation lights</label>
       <label class="check small" title="Contrails behind jets at 26,000 ft and up"><input type="checkbox" id="mapContrails" checked> Contrails</label>
     </div>
     <div class="mapview mapsec small" role="group" aria-labelledby="msSea">
       <h4 id="msSea">Marine</h4>
-      <label class="check small" title="Ships from AIS. Set it up on the Configuration page."><input type="checkbox" id="mapShips"> Ships</label>
+      <label class="check small" title="Show or hide ships. They keep being tracked while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapShips" checked> Ships</label>
       <label class="check small" title="Ships: running lights under way, anchor lights when stopped"><input type="checkbox" id="mapNavLights"> Running lights</label>
       <label class="check small" title="Buoys, beacons and lights sent by AIS"><input type="checkbox" id="mapAton" checked> Buoys and lights</label>
       <label class="check small" title="Lights flash their published pattern"><input type="checkbox" id="mapAtonFlash" checked> Light flashing</label>
@@ -1350,7 +1349,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   </div>
   <div class="panel" id="acPanel" >
     <h2>Aircraft (ADS-B)</h2>
-    <p class="hint" style="margin-top:-4px">Shows aircraft from an ADS-B receiver on your network, such as dump1090, readsb or a FlightAware or FlightRadar24 feeder. This is a CommsUnit setting, not part of the Dire Wolf file, and it applies right away. Turn aircraft on and off with the Aircraft box on the Map page.</p>
+    <p class="hint" style="margin-top:-4px">Shows aircraft from an ADS-B receiver on your network, such as dump1090, readsb or a FlightAware or FlightRadar24 feeder. This is a CommsUnit setting, not part of the Dire Wolf file, and it applies right away. The Aircraft box on the Map page shows or hides them; they keep being collected either way. To stop collecting, choose Off here.</p>
     <div class="srcpick" role="radiogroup" aria-label="Where aircraft come from">
       <label><input type="radio" name="acSrc" value="remote"> <b>I already have a receiver or feeder</b><span>Connect to it over the network.</span></label>
       <label><input type="radio" name="acSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the decoder for you.</span></label>
@@ -1395,7 +1394,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   </div>
   <div class="panel" id="shPanel">
     <h2>Ships (AIS)</h2>
-    <p class="hint" style="margin-top:-4px">Shows ships from AIS, the marine position system. Turn ships on and off with the Ships box on the Map page.</p>
+    <p class="hint" style="margin-top:-4px">Shows ships from AIS, the marine position system. The Ships box on the Map page shows or hides them; they keep being tracked either way. To stop, choose Off here.</p>
     <div class="srcpick" role="radiogroup" aria-label="Where ships come from">
       <label><input type="radio" name="shSrc" value="remote"> <b>I already have an AIS receiver</b><span>Connect to it over the network (NMEA, usually port 10110).</span></label>
       <label><input type="radio" name="shSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the AIS-catcher decoder for you.</span></label>
@@ -5167,7 +5166,7 @@ const MAP = {
   towerGroups(){
     if (!this.map) return;
     if (!this.tgLayer) { this.tgLayer = L.layerGroup().addTo(this.map); this.map.on('zoomend', () => this.towerGroups()); }
-    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && (($('#mapAprs').checked && (!e.obj || $('#mapObjs').checked)) || e.key === this.focusKey) && (!this.focusKey || e.key === this.focusKey));   // Focus, and the APRS objects switch shows only the focused station: no tower groups
+    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && ($('#mapAprs').checked || e.key === this.focusKey) && (!this.focusKey || e.key === this.focusKey));   // Focus, and the APRS objects switch shows only the focused station: no tower groups
     const pts = towers.map(e => ({e, p:this.map.project([e.lat, e.lon], z)})), groups = [], used = new Set();
     pts.forEach(a => { if (used.has(a.e.key)) return; const g = [a]; used.add(a.e.key); pts.forEach(b => { if (!used.has(b.e.key) && a.p.distanceTo(b.p) < px) { g.push(b); used.add(b.e.key); } }); groups.push(g); });
     const want = new Set();
@@ -5280,7 +5279,6 @@ const MAP = {
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
     if (!e.ac && !e.ship && !e.aton && this.focusKey !== e.key && !$('#mapAprs').checked) return false;   // all of APRS turned off on the map
-    if (e.obj && !e.ac && !e.ship && this.focusKey !== e.key && !$('#mapObjs').checked) return false;   // APRS objects turned off on the map
     if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
     if (e.obj && this.focusKey !== e.key && typeof ACS !== 'undefined' && ACS.list.some(x => x.name === e.label)) return false; /* your own aircraft or ship copy, while CommsUnit sends it */ if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
   icon(e){
@@ -5481,7 +5479,7 @@ const MAP = {
     this.objs.forEach(o => {
       const z = this.sz();
       const icon = L.divIcon({className:'aprs obj mine', html:symHtml(o.sym[0], o.sym[1], z)+this.lab(esc(o.name), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
-      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && (!$('#mapObjs').checked || !$('#mapAprs').checked));   // Focus, or APRS objects turned off
+      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !$('#mapAprs').checked);   // Focus, or APRS turned off
       let m = this.objMarks[o.name];
       if (hidden) { if (m) { m.remove(); delete this.objMarks[o.name]; } return; }
       if (!m) {
@@ -5557,7 +5555,7 @@ $('#mapAddObj').onclick = () => {
   $('#mapBox').classList.toggle('placing', MAP.placing);
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
-function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, objs:$('#mapObjs').checked, aprs:$('#mapAprs').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
+function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, aprs:$('#mapAprs').checked, acv:$('#mapAc').checked, shv:$('#mapShips').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -5576,9 +5574,9 @@ function loadMapPrefs(){
   if (p.stale != null) $('#mapStale').value = p.stale;
   if (p.dark != null) $('#mapDark').checked = !!p.dark;
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
-  if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me; if ((p.objs != null && $('#mapObjs').checked !== !!p.objs) || (p.aprs != null && $('#mapAprs').checked !== !!p.aprs)) { if (p.objs != null) $('#mapObjs').checked = !!p.objs; if (p.aprs != null) $('#mapAprs').checked = !!p.aprs; $('#mapObjs').disabled = !$('#mapAprs').checked; if (MAP.map) setTimeout(() => { MAP.redrawAll(); MAP.towerGroups(); }, 0); }   // objects drawn before the saved choice loaded
+  if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me; if (p.aprs != null && $('#mapAprs').checked !== !!p.aprs) { $('#mapAprs').checked = !!p.aprs; if (MAP.map) setTimeout(() => { MAP.redrawAll(); MAP.towerGroups(); }, 0); }   // objects drawn before the saved choice loaded
   if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.ltg != null) $('#mapLtg').checked = !!p.ltg; if (p.ltgop != null) $('#mapLtgOp').value = p.ltgop; if (p.ltgnear != null) $('#mapLtgNear').checked = !!p.ltgnear; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
-  if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.lbr != null) $('#mapLightBr').value = p.lbr;
+  if (p.acv != null) $('#mapAc').checked = !!p.acv; if (p.shv != null) $('#mapShips').checked = !!p.shv; if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.lbr != null) $('#mapLightBr').value = p.lbr;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
   if (p.navlights != null) $('#mapNavLights').checked = !!p.navlights;
   if (p.acnav != null) $('#mapAcNav').checked = !!p.acnav; if (p.ctr != null) $('#mapContrails').checked = !!p.ctr;
@@ -5614,7 +5612,7 @@ async function mapIt(key){
   go('map'); await MAP.show();
   const hh = TNC.heard[key];
   if (!MAP.ents[key] && hh && hh.lat!=null) MAP.upd(key, {label:key, lat:hh.lat, lon:hh.lon, comment:hh.comment, kind:hh.kind, ts:hh.last}, 'rf');
-  { const x = MAP.ents[key]; const off = (!$('#mapAprs').checked && !(x && (x.ac || x.ship || x.aton))) || (key.startsWith('obj:') && !$('#mapObjs').checked); if (off && MAP.focusKey !== key) MAP.setFocus(key); }   // turned off on the map: focus shows just this one
+  { const x = MAP.ents[key]; const off = (!$('#mapAprs').checked && !(x && (x.ac || x.ship || x.aton))) ; if (off && MAP.focusKey !== key) MAP.setFocus(key); }   // turned off on the map: focus shows just this one
   const e = MAP.ents[key], own = key.startsWith('obj:') && MAP.objMarks[key.slice(4)];
   if (e && !MAP.visible(e)) { $('#mapSrc').value = 'both'; saveMapPrefs(); $('#mapIsKm').style.display=''; ISF.apply(); MAP.redrawAll(); }
   const m = own || MAP.marks[key];
@@ -5649,7 +5647,9 @@ const ADSB = {
     $('#acHost').value = this.cfg.host; $('#acMode').value = this.cfg.mode; $('#acPort').value = this.cfg.port;
     $('#acPortSel').value = +this.cfg.port === stdPort() ? 'std' : 'custom'; acPortUi(); acRegLoad();
     $$('[name=acSrc]').forEach(r => r.checked = r.value === (this.cfg.source || 'remote')); srcVis();
-    $('#mapAc').checked = this.cfg.on; this.status(this.cfg);
+    this.status(this.cfg);
+    // 2.7.3: the map switch only shows and hides. Turn collection back on where a source is set up, and keep the map as it was.
+    try { if (!localStorage.getItem('dws.acView')) { localStorage.setItem('dws.acView', '1'); if (!this.cfg.on && this.cfg.source && this.cfg.source !== 'off') { $('#mapAc').checked = false; saveMapPrefs(); this.save(true); } } } catch(e){}
     this.feeds = (this.cfg.feeds || []).map(f => Object.assign({}, f)); this.renderFeeds(); this.feedStatus(this.cfg.feeds || []);
   },
   feeds:[],
@@ -5692,12 +5692,12 @@ const ADSB = {
     const bad = feeds.find(f => f.type==='json' && !/^https?:\/\//i.test(f.url) && /^[a-z]+:/i.test(f.url));
     if (bad) { toast('An aircraft list address starts with http:// or https://.', true); return; }
     const src = ($$('[name=acSrc]').find(r => r.checked) || {}).value || 'remote';
-    const on = feeds.length > 0 || (src !== 'off' && $('#mapAc').checked);
+    const on = feeds.length > 0 || src !== 'off';
     const port = $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort();
     try {
       this.cfg = await api('/api/adsb', {on, source:src, host:$('#acHost').value.trim() || '127.0.0.1', port, mode:$('#acMode').value, feeds:feeds.map(f => ({id:f.id||'', type:f.type, url:f.url, host:f.host, port:f.port, uat:!!f.uat, on:true}))});
       this.feeds = (this.cfg.feeds||[]).map(f => Object.assign({}, f)); this.renderFeeds(); this.feedStatus(this.cfg.feeds); this.status(this.cfg);
-      $('#mapAc').checked = this.cfg.on; MAP.applyView(); MAP.redrawAll();
+      MAP.applyView(); MAP.redrawAll();
       toast(feeds.length ? 'Saved. Reading ' + feeds.length + ' extra source' + (feeds.length>1?'s':'') + '.' : 'Saved.');
     } catch(e){ toast(e.message, true); }
   },
@@ -5705,12 +5705,12 @@ const ADSB = {
     const port = $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort();
     try { this.cfg = await api('/api/adsb', {on, source:($$('[name=acSrc]').find(r => r.checked) || {}).value || 'remote', host:$('#acHost').value.trim() || '127.0.0.1', port, mode:$('#acMode').value}); this.status(this.cfg); }
     catch(e){ toast(e.message, true); }
-    if (!on) { Object.keys(MAP.ents).filter(k => k.startsWith('ac:')).forEach(k => this.drop(k)); }
+    if (!on) { Object.keys(MAP.ents).filter(k => k.startsWith('ac:')).forEach(k => this.drop(k)); }   // collection stopped in Configuration
   },
   status(ev){
     const st = $('#acState');
     st.className = 'state' + (ev.state==='connected' ? ' ok' : ev.state==='error' ? ' bad' : '');
-    st.textContent = ev.state==='connected' ? 'Receiving from '+ev.detail+'.' : ev.state==='connecting' ? 'Connecting to '+ev.detail+'…' : ev.state==='error' ? 'Can\'t reach the receiver: '+ev.detail+'. Trying again.' : 'Off. Press Connect, or tick Aircraft on the Map page.';
+    st.textContent = ev.state==='connected' ? 'Receiving from '+ev.detail+'.' : ev.state==='connecting' ? 'Connecting to '+ev.detail+'…' : ev.state==='error' ? 'Can\'t reach the receiver: '+ev.detail+'. Trying again.' : 'Off. Press Connect.';
     $('#acSave').textContent = ev.state==='off' ? 'Connect' : 'Reconnect';
   },
   drop(key){ MAP.unmark(key); const l = MAP.lines[key]; if (l) { l.remove(); delete MAP.lines[key]; } delete MAP.ents[key]; if (MAP.follow===key) MAP.setFollow(key); },
@@ -5732,8 +5732,8 @@ const ADSB = {
 };
 $('#acFeedAdd').onclick = () => { ADSB.readFeeds(); ADSB.feeds.push({type:'json', url:'', uat:false}); ADSB.renderFeeds(); const r = $$('#acFeeds .feedrow').at(-1); r && r.querySelector('[data-k=addr]').focus(); };
 $('#acFeedSave').onclick = () => ADSB.saveFeeds();
-$('#mapAc').onchange = () => { if ($('#mapAc').checked && ADSB.cfg && ADSB.cfg.source === 'off' && !(ADSB.cfg.feeds||[]).length) { toast('Choose where aircraft come from on the Configuration page first.'); $('#mapAc').checked = false; return; } ADSB.save($('#mapAc').checked); MAP.applyView(); MAP.redrawAll(); };
-$('#acSave').onclick = () => { $('#mapAc').checked = true; $$('[name=acSrc]').forEach(r => r.checked = r.value==='remote'); srcVis(); ADSB.save(true); };
+$('#mapAc').onchange = () => { if ($('#mapAc').checked && ADSB.cfg && ADSB.cfg.source === 'off' && !(ADSB.cfg.feeds||[]).length) toast('Aircraft aren\'t set up yet. Choose where they come from on the Configuration page.'); saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); };   // show or hide only: collection keeps running
+$('#acSave').onclick = () => { $('#mapAc').checked = true; saveMapPrefs(); $$('[name=acSrc]').forEach(r => r.checked = r.value==='remote'); srcVis(); ADSB.save(true); };
 $('#acMode').onchange = () => acPortUi();
 
 
@@ -5753,8 +5753,7 @@ $('#mapLtgOp').addEventListener('input', () => { saveMapPrefs(); if (WX.ltg) WX.
 $('#mapLtgNear').addEventListener('change', () => { saveMapPrefs(); WX.ltgSpots(); });
 $('#mapWxPlay').onclick = () => WX.play();
 $('#mapAton').addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); });
-$('#mapObjs').addEventListener('change', () => { saveMapPrefs(); if (MAP.map) MAP.map.closePopup(); MAP.redrawAll(); MAP.towerGroups(); });
-$('#mapAprs').addEventListener('change', () => { $('#mapObjs').disabled = !$('#mapAprs').checked; saveMapPrefs(); if (MAP.map) MAP.map.closePopup(); MAP.redrawAll(); MAP.towerGroups(); });
+$('#mapAprs').addEventListener('change', () => { saveMapPrefs(); if (MAP.map) MAP.map.closePopup(); MAP.redrawAll(); MAP.towerGroups(); });
 $('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
 $('#mapLightBr').addEventListener('input', () => { saveMapPrefs(); LAMPS.tick(); });
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };
@@ -6459,7 +6458,7 @@ const SHIPS = {
   status(ev){
     const st = $('#shState');
     st.className = 'state' + (ev.state==='connected' ? ' ok' : ev.state==='error' ? ' bad' : '');
-    st.textContent = ev.state==='connected' ? 'Receiving: '+ev.detail+'.' : ev.state==='connecting' ? 'Connecting to '+ev.detail+'…' : ev.state==='error' ? 'Not receiving: '+ev.detail+'. Trying again.' : (this.cfg && this.cfg.source==='off' ? 'Off.' : 'Not connected. Tick Ships on the Map page to show them.');
+    st.textContent = ev.state==='connected' ? 'Receiving: '+ev.detail+'.' : ev.state==='connecting' ? 'Connecting to '+ev.detail+'…' : ev.state==='error' ? 'Not receiving: '+ev.detail+'. Trying again.' : (this.cfg && this.cfg.source==='off' ? 'Off.' : 'Not connected. Press Connect.');
   },
   async load(){
     try { this.cfg = await api('/api/ais'); } catch(e){ return; }
@@ -6467,7 +6466,7 @@ const SHIPS = {
     if (document.activeElement !== $('#shNames')) $('#shNames').value = this.cfg.names || '';
     $$('[name=shSrc]').forEach(r => r.checked = r.value === this.cfg.source);
     $('#shHost').value = this.cfg.host; $('#shPort').value = this.cfg.port; $('#shProto').value = this.cfg.proto;
-    $('#mapShips').checked = this.cfg.show && this.cfg.source !== 'off';
+    try { if (!localStorage.getItem('dws.shView')) { localStorage.setItem('dws.shView', '1'); if (!this.cfg.show && this.cfg.source && this.cfg.source !== 'off') { $('#mapShips').checked = false; saveMapPrefs(); this.save({aisShow:'true'}); } } } catch(e){}
     srcVis(); this.status(this.cfg);
     $('#shWebOn').checked = this.cfg.webOn !== false;
     if (document.activeElement !== $('#shWeb')) $('#shWeb').value = this.cfg.web || this.cfg.webDefault || '';
@@ -6489,18 +6488,15 @@ const SHIPS = {
     catch(e){ toast(e.message, true); }
   }
 };
-$('#mapShips').onchange = async () => {
-  const on = $('#mapShips').checked;
-  if (on && SHIPS.cfg && SHIPS.cfg.source === 'off') { toast('Choose where ships come from on the Configuration page first.'); $('#mapShips').checked = false; return; }
-  await SHIPS.save({aisShow: on ? 'true' : 'false'});
-  if (!on) Object.keys(MAP.ents).filter(k => k.startsWith('sh:')).forEach(k => SHIPS.drop(k));
-  MAP.applyView(); MAP.redrawAll();
+$('#mapShips').onchange = () => {   // show or hide only: ships keep being tracked
+  if ($('#mapShips').checked && SHIPS.cfg && SHIPS.cfg.source === 'off') toast('Ships aren\'t set up yet. Choose where they come from on the Configuration page.');
+  saveMapPrefs(); MAP.applyView(); MAP.redrawAll();
 };
 $('#shWebOn').onchange = () => SHIPS.save({aisWebOn: $('#shWebOn').checked ? 'true' : 'false'}).then(() => SHIPS.load());
 $('#shWebSave').onclick = () => { const v = $('#shWeb').value.trim(); if (v && !/^https?:\/\/[^\s/]+/i.test(v)) { toast('Enter an address like http://192.168.1.20:8100', true); return; }
   SHIPS.save({aisWeb: v === (SHIPS.cfg && SHIPS.cfg.webDefault) ? '' : v}).then(() => { SHIPS.load(); toast('Saved. Reading ship names from ' + (v || 'the default address') + '.'); }); };
 $('#shWebReset').onclick = () => SHIPS.save({aisWeb: ''}).then(() => { $('#shWeb').value = ''; SHIPS.load(); });
-$('#shSave').onclick = () => SHIPS.save({aisSource:'remote', aisShow:'true'}).then(() => { $('#mapShips').checked = true; });
+$('#shSave').onclick = () => SHIPS.save({aisSource:'remote', aisShow:'true'}).then(() => { $('#mapShips').checked = true; saveMapPrefs(); MAP.redrawAll(); });
 
 /* ---- where aircraft and ships come from */
 function srcVis(){
@@ -6513,9 +6509,8 @@ $$('[name=acSrc]').forEach(r => r.onchange = async () => {
   const v = r.value; srcVis();
   try {
     if (v !== 'sdr') await api('/api/sdr', {action:'stop', which:'adsb'});
-    ADSB.cfg = await api('/api/adsb', {source:v, on: v !== 'off' && (v === 'sdr' || $('#mapAc').checked), host:$('#acHost').value.trim()||'127.0.0.1', port: $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort(), mode:$('#acMode').value});
-    if (v === 'off') $('#mapAc').checked = false;
-    if (v === 'sdr') { $('#mapAc').checked = true; SDRUI.autoStart('adsb'); }
+    ADSB.cfg = await api('/api/adsb', {source:v, on: v !== 'off', host:$('#acHost').value.trim()||'127.0.0.1', port: $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort(), mode:$('#acMode').value});
+    if (v !== 'off') { $('#mapAc').checked = true; saveMapPrefs(); } if (v === 'sdr') SDRUI.autoStart('adsb');
     ADSB.status(ADSB.cfg); MAP.applyView();
   } catch(e){ toast(e.message, true); }
 });
@@ -6524,7 +6519,7 @@ $$('[name=shSrc]').forEach(r => r.onchange = async () => {
   try {
     if (v !== 'sdr') await api('/api/sdr', {action:'stop', which:'ais'});
     await SHIPS.save({aisSource:v, aisShow: v === 'off' ? 'false' : 'true'});
-    $('#mapShips').checked = v !== 'off';
+    if (v !== 'off') { $('#mapShips').checked = true; saveMapPrefs(); }
     if (v === 'sdr') SDRUI.autoStart('ais');
     MAP.applyView();
   } catch(e){ toast(e.message, true); }
