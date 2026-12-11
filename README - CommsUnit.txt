@@ -961,3 +961,26 @@ What's new in 2.2.0
   - It shows on your own map straight away, as the anemometer with live
     temperature and wind, without waiting to hear it back from a digipeater or
     APRS-IS.
+
+What's new in 2.3.0
+- Connections: Configuration > Radio is now Configuration > Connections, with
+  a card for each radio.
+  - APRS keeps its own radio, locked to APRS.
+  - Data radios carry packet (through Dire Wolf), VARA FM and/or VARA HF, and
+    one radio can carry several. It listens for each, answers in whichever
+    mode a station calls in, and keys the radio for one at a time.
+  - Add a connection: four steps (what it's for, radio and cable, sound and
+    push to talk, check and save).
+  - Packet on a data radio becomes Dire Wolf channel 2 (or 4), written as a
+    marked section at the end of direwolf.conf. If its sound card isn't
+    plugged in, Dire Wolf starts without it so APRS still works.
+- VARA FM and VARA HF: CommsUnit finds VARA, starts it minimized and drives
+  it. Each VARA copy needs a one-time setup in its own window (TCP port,
+  callsign, sound card); CommsUnit shows exactly what to set. CommsUnit keys
+  the radio when VARA asks. Call a station from the card to test a link.
+- Your position (fixed or GPS, latitude, longitude, grid square and symbol)
+  moved to Configuration > Station. The APRS group keeps the beacon.
+- Beacon Send to: Radio, Internet or Both. Both sends the same beacon
+  straight to APRS-IS as well (needs the IGate login set up).
+- New radio: Icom IC-7300MK2 (CI-V B6, USB (A) RTS, its own USB driver),
+  separate from the original IC-7300 (CI-V 94).

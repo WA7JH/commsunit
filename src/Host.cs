@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("2.2.0.0")]
+[assembly: AssemblyFileVersion("2.3.0.0")]
 
 namespace CommsUnit
 {
@@ -284,6 +284,7 @@ namespace CommsUnit
     class CatPtt
     {
         public string Protocol, Port; public int Baud = 115200, Channel = 0; byte Civ = 0x94;
+        public void SetCiv(string hex) { int a; if (!string.IsNullOrEmpty(hex) && int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out a)) Civ = (byte)a; }
         System.IO.Ports.SerialPort sp; Stream fakeOut; System.Threading.Timer keepAlive;
         readonly object gate = new object(); bool keyed;
         static readonly System.Text.RegularExpressions.Regex PttLine = new System.Text.RegularExpressions.Regex(@"^\s*PTT\s+(\d+)\s*=\s*([01])\s*$");
@@ -1521,7 +1522,7 @@ namespace CommsUnit
         static string Tf(double f) { int v = (int)Math.Round(f); return v < 0 ? "-" + Math.Abs(v).ToString("00") : v.ToString("000"); }
         public static string SendNow()
         {
-            string info = Packet(); if (info == null) return WxPos() == null ? "set your station's location first (Configuration > APRS)" : "no reading from the Tempest in the last 10 minutes";
+            string info = Packet(); if (info == null) return WxPos() == null ? "set your station's location first (Configuration > Station)" : "no reading from the Tempest in the last 10 minutes";
             string call = WxCall(); if (call.Length == 0) return "set your callsign first";
             string via = Cfg("wxVia", "off"); bool ok = false; string err = null;
             if (via == "rf" || via == "both") { if (ObjectBeacons.SendPacket(call, Cfg("wxPath", "WIDE2-1"), info)) ok = true; else err = "the TNC isn't running"; }
@@ -2177,12 +2178,303 @@ namespace CommsUnit
     }
 
     // ---------------------------------------------------------------- Dire Wolf config helpers for working offline and presentation mode
+    // ---------------------------------------------------------------- Connections
+    // Radios besides the APRS one. APRS keeps its own radio (the Dire Wolf channel 0 setup). A data connection is a radio
+    // that can carry packet (as another Dire Wolf channel), VARA FM and/or VARA HF. On a data radio CommsUnit holds the
+    // push to talk itself and keys it for whichever program asks, so packet and VARA never transmit over each other.
+    static class Connections
+    {
+        public static List<Dictionary<string, object>> List()
+        {
+            try { var raw = Settings.Get("connections"); if (string.IsNullOrEmpty(raw)) return new List<Dictionary<string, object>>();
+                  var arr = Program.Json.DeserializeObject(raw) as System.Collections.IEnumerable; var o = new List<Dictionary<string, object>>();
+                  if (arr != null) foreach (var x in arr) { var d = x as Dictionary<string, object>; if (d != null) o.Add(d); } return o; }
+            catch { return new List<Dictionary<string, object>>(); }
+        }
+        public static string S(Dictionary<string, object> c, string k) { object v; return c != null && c.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        public static bool Has(Dictionary<string, object> c, string mode)
+        {
+            object v; if (c == null || !c.TryGetValue("modes", out v) || v == null) return false;
+            var e = v as System.Collections.IEnumerable; if (e == null || v is string) return Convert.ToString(v) == mode;
+            foreach (var x in e) if (Convert.ToString(x) == mode) return true; return false;
+        }
+        public static void Save(object list)
+        {
+            Settings.Set("connections", Program.Json.Serialize(list));
+            DataLinks.Reload();
+        }
+        // Finding VARA: the usual install folders, or a path you chose.
+        public static string FindVara(string kind)
+        {
+            string set = Settings.Get(kind == "hf" ? "varaHfExe" : "varaFmExe"); if (!string.IsNullOrEmpty(set) && File.Exists(set)) return set;
+            var exe = kind == "hf" ? "VARA.exe" : "VARAFM.exe";
+            var dirs = new List<string> { kind == "hf" ? @"C:\VARA" : @"C:\VARA FM" };
+            foreach (var pf in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) })
+                if (!string.IsNullOrEmpty(pf)) dirs.Add(Path.Combine(pf, kind == "hf" ? "VARA" : "VARA FM"));
+            foreach (var d in dirs) { try { var f = Path.Combine(d, exe); if (File.Exists(f)) return f; } catch { } }
+            return null;
+        }
+        public static Dictionary<string, object> Get()
+        {
+            var st = new Dictionary<string, object>();
+            foreach (var l in DataLinks.All()) st[l.Key] = l.Status();
+            return new Dictionary<string, object> { { "list", List() }, { "status", st },
+                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "fake", Devices.Fake } };
+        }
+    }
+
+    // One VARA modem (FM or HF) for one data connection: started by CommsUnit, driven over its command port, with the
+    // radio keyed by CommsUnit when VARA asks (PTT ON / PTT OFF).
+    class VaraLink
+    {
+        public string ConnId, Kind, Name, Exe, Call; public int Port;
+        public string State = "stopped", Detail = "", Peer = "", Bitrate = "", LastError = "";
+        public double Snr = double.NaN; public bool Busy, Listening, Connected, Keyed; public long Since, BytesOut, BytesIn, BufferLeft;
+        public DataLinks.PttOwner Ptt;
+        Process proc; TcpClient cmd, data; Thread reader, dreader; volatile bool stop;
+        public bool ListenWanted = true; long listenPausedUntil;
+        public string Key { get { return ConnId + ":" + Kind; } }
+
+        public void Start()
+        {
+            stop = false;
+            new Thread(Run) { IsBackground = true, Name = "vara-" + Key }.Start();
+        }
+        void Run()
+        {
+            try
+            {
+                if (!Devices.Fake)
+                {
+                    if (string.IsNullOrEmpty(Exe) || !File.Exists(Exe)) { Set("error", "VARA " + Kind.ToUpper() + " isn't installed (or CommsUnit can't find it)"); return; }
+                    bool running = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Exe)).Any(p => { try { return string.Equals(p.MainModule.FileName, Exe, StringComparison.OrdinalIgnoreCase); } catch { return false; } });
+                    if (!running) { proc = Process.Start(new ProcessStartInfo(Exe) { WorkingDirectory = Path.GetDirectoryName(Exe), WindowStyle = ProcessWindowStyle.Minimized, UseShellExecute = true }); Set("starting", "Starting VARA " + Kind.ToUpper()); }
+                }
+                for (int i = 0; i < 40 && !stop; i++) { try { cmd = new TcpClient(); cmd.Connect("127.0.0.1", Port); break; } catch { cmd = null; Thread.Sleep(500); } }
+                if (cmd == null) { Set("error", "VARA " + Kind.ToUpper() + " didn't answer on port " + Port + ". Check its TCP command port in VARA's settings."); return; }
+                try { data = new TcpClient(); data.Connect("127.0.0.1", Port + 1); dreader = new Thread(ReadData) { IsBackground = true }; dreader.Start(); } catch { data = null; }
+                Send("MYCALL " + Call); Send("LISTEN " + (ListenWanted ? "ON" : "OFF")); Listening = ListenWanted;
+                Set("ready", "Listening");
+                // VARA ends each line with a bare CR: split on it ourselves (a .NET line reader waits for a possible LF).
+                var st = cmd.GetStream(); var buf = new byte[1024]; var sb = new StringBuilder(); int n;
+                while (!stop && (n = st.Read(buf, 0, buf.Length)) > 0)
+                    for (int i = 0; i < n; i++) { char ch = (char)buf[i]; if (ch == '\r' || ch == '\n') { if (sb.Length > 0) { OnLine(sb.ToString().Trim()); sb.Length = 0; } } else sb.Append(ch); }
+                if (!stop) Set("error", "VARA " + Kind.ToUpper() + " closed its command port");
+            }
+            catch (Exception ex) { if (!stop) Set("error", ex.Message); }
+            finally { if (Keyed && Ptt != null) Ptt.Key(this, false); Keyed = false; }
+        }
+        void ReadData()
+        {
+            var buf = new byte[4096];
+            try { var st = data.GetStream(); int n; while (!stop && (n = st.Read(buf, 0, buf.Length)) > 0) { BytesIn += n; Events.Publish(new Dictionary<string, object> { { "type", "varaData" }, { "key", Key }, { "text", Encoding.UTF8.GetString(buf, 0, n) } }); } } catch { }
+        }
+        public void Send(string c)
+        {
+            try { var b = Encoding.ASCII.GetBytes(c + "\r"); lock (this) cmd.GetStream().Write(b, 0, b.Length); } catch (Exception ex) { LastError = ex.Message; }
+        }
+        public string SendData(string text)
+        {
+            if (!Connected) return "not connected";
+            try { var b = Encoding.UTF8.GetBytes(text); data.GetStream().Write(b, 0, b.Length); BytesOut += b.Length; return null; } catch (Exception ex) { return ex.Message; }
+        }
+        void OnLine(string l)
+        {
+            if (l.Length == 0) return;
+            var w = l.Split(' ');
+            switch (w[0].ToUpperInvariant())
+            {
+                case "PTT":
+                    bool on = w.Length > 1 && w[1].ToUpperInvariant() == "ON";
+                    Keyed = on && (Ptt == null || Ptt.Key(this, true)); if (!on && Ptt != null) Ptt.Key(this, false);
+                    break;
+                case "CONNECTED": Connected = true; Peer = w.Length > 1 ? w[1] : ""; Since = Jobs.Now(); BytesIn = BytesOut = 0; if (w.Length > 3) Peer = w[1] == Call ? w[2] : w[1];
+                    DataLinks.SessionStarted(this); Set("session", "In a VARA " + Kind.ToUpper() + " session with " + Peer); break;
+                case "DISCONNECTED": Connected = false; DataLinks.SessionEnded(this); Set("ready", "Listening"); Peer = ""; break;
+                case "BUSY": Busy = w.Length > 1 && w[1].ToUpperInvariant() == "ON"; Changed(); break;
+                case "SN": double sn; if (w.Length > 1 && double.TryParse(w[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sn)) { Snr = sn; Changed(); } break;
+                case "BITRATE": { var bm = System.Text.RegularExpressions.Regex.Match(l, @"\((\d+)\)\s*(\d+)"); Bitrate = bm.Success ? bm.Groups[2].Value + " bps (level " + bm.Groups[1].Value + ")" : string.Join(" ", w.Skip(1)); Changed(); break; }
+                case "BUFFER": long bl; if (w.Length > 1 && long.TryParse(w[1], out bl)) { BufferLeft = bl; Changed(); } break;
+                case "LINK": if (w.Length > 1 && w[1].ToUpperInvariant() == "UNREGISTERED") { Detail = "VARA is running in its free (slower) mode"; Changed(); } break;
+                case "REGISTERED": Detail = "Licensed (" + string.Join(" ", w.Skip(1)) + ")"; Changed(); break;
+                case "MISSING": case "WRONG": LastError = l; Changed(); break;
+            }
+        }
+        public void Listen(bool on) { Listening = on; Send("LISTEN " + (on ? "ON" : "OFF")); Changed(); }
+        public void Connect(string to) { if (string.IsNullOrEmpty(to)) return; Send("CONNECT " + Call + " " + to.Trim().ToUpperInvariant()); Set("calling", "Calling " + to.Trim().ToUpperInvariant()); }
+        public void Disconnect() { Send("DISCONNECT"); }
+        public void Stop()
+        {
+            stop = true; try { if (Connected) Send("DISCONNECT"); } catch { }
+            try { if (cmd != null) cmd.Close(); } catch { } try { if (data != null) data.Close(); } catch { }
+            try { if (proc != null && !proc.HasExited) proc.CloseMainWindow(); } catch { }
+            if (Keyed && Ptt != null) Ptt.Key(this, false); Keyed = false; State = "stopped"; Changed();
+        }
+        void Set(string st, string d) { State = st; if (st != "error") LastError = ""; else LastError = d; Detail = st == "error" ? "" : d; Changed(); if (st == "error") Log.Write("VARA " + Key + ": " + d); }
+        public void Changed() { Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", Key } }); }
+        public Dictionary<string, object> Status()
+        {
+            return new Dictionary<string, object> { { "kind", Kind }, { "state", State }, { "detail", Detail }, { "error", LastError }, { "peer", Peer }, { "since", Since },
+                { "snr", double.IsNaN(Snr) ? null : (object)Snr }, { "bitrate", Bitrate }, { "busy", Busy }, { "listening", Listening }, { "connected", Connected },
+                { "keyed", Keyed }, { "bytesIn", BytesIn }, { "bytesOut", BytesOut }, { "port", Port }, { "exe", Exe } };
+        }
+    }
+
+    static class DataLinks
+    {
+        static readonly Dictionary<string, VaraLink> links = new Dictionary<string, VaraLink>();
+        static readonly Dictionary<int, PttOwner> byChannel = new Dictionary<int, PttOwner>();
+        static readonly List<PttOwner> owners = new List<PttOwner>();
+        static readonly System.Text.RegularExpressions.Regex PttLine = new System.Text.RegularExpressions.Regex(@"^\s*PTT\s+(\d+)\s*=\s*([01])\s*$");
+        public static IEnumerable<VaraLink> All() { lock (links) return links.Values.ToList(); }
+        public static VaraLink Get(string key) { VaraLink v; lock (links) links.TryGetValue(key, out v); return v; }
+        public static bool NeedDwPttLines { get { lock (links) return byChannel.Count > 0; } }
+
+        // Holds one data radio's push to talk (RTS/DTR on a COM port, or CAT) and lets one program key it at a time.
+        public class PttOwner
+        {
+            public string ConnId, Method, Port, Proto; public int Baud; public string Civ; public int Channel = -1;
+            System.IO.Ports.SerialPort sp; CatPtt cat; object holder; public long PacketUntil;
+            public string Open()
+            {
+                try
+                {
+                    if (Method == "cat") { cat = new CatPtt { Protocol = Proto, Port = Port, Baud = Baud > 0 ? Baud : 19200 }; cat.SetCiv(Civ); return cat.Open(); }
+                    if (Method == "rts" || Method == "dtr")
+                    {
+                        if (Devices.Fake) return null;
+                        sp = new System.IO.Ports.SerialPort(Port); sp.Open(); try { sp.RtsEnable = false; sp.DtrEnable = false; } catch { }
+                    }
+                    return null;
+                }
+                catch (Exception ex) { return ex.Message; }
+            }
+            public void Close() { try { if (sp != null) { sp.RtsEnable = sp.DtrEnable = false; sp.Close(); } } catch { } try { if (cat != null) cat.Close(); } catch { } }
+            // who: the VARA link or "dw" (Dire Wolf's packet channel). While one holds the radio the other is refused.
+            public bool Key(object who, bool on)
+            {
+                lock (this)
+                {
+                    if (on && holder != null && holder != who) return false;
+                    var dl = who as VaraLink;
+                    if (on && dl == null && All().Any(v => v.ConnId == ConnId && v.Connected)) return false;   // a VARA session owns the radio
+                    holder = on ? who : null;
+                    if (sp != null) { if (Method == "rts") sp.RtsEnable = on; else sp.DtrEnable = on; }
+                    if (cat != null) cat.Key(on);
+                    Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", ConnId }, { "ptt", on } });
+                    return true;
+                }
+            }
+        }
+
+        public static void Reload()
+        {
+            StopAll();
+            var call = (Station.Call() ?? "N0CALL").ToUpperInvariant();
+            int chan = 2;
+            foreach (var c in Connections.List())
+            {
+                string id = Connections.S(c, "id"); if (id.Length == 0) continue;
+                bool pk = Connections.Has(c, "packet");
+                var owner = new PttOwner { ConnId = id, Method = Connections.S(c, "ptt"), Port = Connections.S(c, "pttPort"), Proto = Connections.S(c, "catProto"), Civ = Connections.S(c, "civ") };
+                int bd; int.TryParse(Connections.S(c, "catBaud"), out bd); owner.Baud = bd;
+                if (pk && chan <= 4) { owner.Channel = chan; chan += 2; }
+                if (owner.Method == "rts" || owner.Method == "dtr" || owner.Method == "cat")
+                {
+                    var err = owner.Open(); if (err != null) Log.Write("Connection " + id + ": push to talk on " + owner.Port + " failed: " + err);
+                    lock (links) { owners.Add(owner); if (owner.Channel >= 0) byChannel[owner.Channel] = owner; }
+                }
+                int n = 0;
+                foreach (var kind in new[] { "fm", "hf" })
+                {
+                    if (!Connections.Has(c, kind == "fm" ? "varafm" : "varahf")) continue;
+                    int port; if (!int.TryParse(Connections.S(c, kind + "Port"), out port) || port <= 0) port = 8300;
+                    string exe = Connections.S(c, kind + "Exe"); if (exe.Length == 0) exe = Connections.FindVara(kind);
+                    var v = new VaraLink { ConnId = id, Kind = kind, Name = Connections.S(c, "name"), Exe = exe, Port = port, Call = call, Ptt = owner.Method == "vox" || owner.Method == "" ? null : owner };
+                    lock (links) links[v.Key] = v; v.Start(); n++;
+                }
+            }
+        }
+        public static void StopAll()
+        {
+            List<VaraLink> ls; List<PttOwner> os; lock (links) { ls = links.Values.ToList(); os = owners.ToList(); links.Clear(); owners.Clear(); byChannel.Clear(); }
+            foreach (var l in ls) try { l.Stop(); } catch { }
+            foreach (var o in os) try { o.Close(); } catch { }
+        }
+        // Dire Wolf (run with -do) prints "PTT n = 1/0" for every channel; data channels are keyed here.
+        public static void OnDwLine(string text)
+        {
+            var m = PttLine.Match(text); if (!m.Success) return;
+            PttOwner o; lock (links) byChannel.TryGetValue(int.Parse(m.Groups[1].Value), out o); if (o == null) return;
+            bool on = m.Groups[2].Value == "1";
+            if (o.Key("dw", on) && on)
+            {
+                // Packet is talking on this radio: VARA stops answering until it has been quiet a minute.
+                o.PacketUntil = Jobs.Now() + 60000;
+                foreach (var v in All().Where(x => x.ConnId == o.ConnId && x.Listening && !x.Connected)) v.Listen(false);
+            }
+        }
+        public static void SessionStarted(VaraLink v)
+        {
+            foreach (var o in All().Where(x => x.ConnId == v.ConnId && x != v && x.Listening)) o.Listen(false);   // the other VARA on this radio
+        }
+        public static void SessionEnded(VaraLink v)
+        {
+            foreach (var o in All().Where(x => x.ConnId == v.ConnId && x.ListenWanted && !x.Listening)) o.Listen(true);
+        }
+        static Timer tick;
+        public static void Init() { tick = new Timer(_ => { try { Tick(); } catch { } }, null, 5000, 5000); try { Reload(); } catch (Exception ex) { Log.Write("Connections: " + ex.Message); } }
+        static void Tick()
+        {
+            long now = Jobs.Now(); List<PttOwner> os; lock (links) os = owners.ToList();
+            foreach (var o in os)
+                if (o.PacketUntil > 0 && now > o.PacketUntil)
+                {
+                    o.PacketUntil = 0;
+                    if (!All().Any(v => v.ConnId == o.ConnId && v.Connected))
+                        foreach (var v in All().Where(x => x.ConnId == o.ConnId && x.ListenWanted && !x.Listening)) v.Listen(true);
+                }
+        }
+        public static IEnumerable<int> PacketChannels() { lock (links) return byChannel.Keys.ToList(); }
+    }
+
     static class DwConf
     {
         static readonly System.Text.RegularExpressions.Regex IgLine = new System.Text.RegularExpressions.Regex(@"^\s*(IGSERVER|IGLOGIN)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         public static bool HasIgate(string path)
         {
             try { return path != null && File.Exists(path) && File.ReadAllLines(path).Any(l => IgLine.IsMatch(l) && l.TrimStart().StartsWith("IGSERVER", StringComparison.OrdinalIgnoreCase)); } catch { return false; }
+        }
+        // Data connections are written as sections at the end of direwolf.conf. If a data radio's sound card isn't plugged
+        // in, Dire Wolf would refuse to start at all, so APRS starts from a copy without that radio.
+        public const string DataBegin = "# CommsUnit data connection:";
+        public static string WithoutMissingData(string path, out List<string> skipped)
+        {
+            skipped = new List<string>();
+            if (path == null || !File.Exists(path)) return null;
+            var lines = File.ReadAllLines(path).ToList();
+            if (!lines.Any(l => l.StartsWith(DataBegin))) return null;
+            var names = new List<string>();
+            try { var d = Devices.Get(); foreach (var key in new[] { "inputs", "outputs" }) { object v; if (d.TryGetValue(key, out v)) foreach (var x in (System.Collections.IEnumerable)v) { var dd = x as Dictionary<string, object>; if (dd != null) foreach (var k in new[] { "name", "full" }) { object nm; if (dd.TryGetValue(k, out nm) && nm != null) names.Add(nm.ToString()); } } } } catch { }
+            bool any = false; bool skipping = false; string label = "";
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var l = lines[i];
+                if (l.StartsWith(DataBegin)) { skipping = false; label = l.Substring(DataBegin.Length).Trim(); continue; }
+                if (l.StartsWith("# CommsUnit data connections end")) { skipping = false; continue; }
+                var m = System.Text.RegularExpressions.Regex.Match(l, @"^\s*ADEVICE[1-9]\s+(""([^""]+)""|(\S+))", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (m.Success)
+                {
+                    string dev = m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value;
+                    int num; bool isNum = int.TryParse(dev, out num);
+                    if (!isNum && names.Count > 0 && !names.Any(n => n.IndexOf(dev, StringComparison.OrdinalIgnoreCase) >= 0)) { skipping = true; skipped.Add(label); any = true; }
+                }
+                if (skipping && !l.TrimStart().StartsWith("#")) lines[i] = "# (sound card not plugged in) " + l;
+            }
+            if (!any) return null;
+            string outp = Path.Combine(Program.AppDataDir, "direwolf-running.conf");
+            File.WriteAllLines(outp, new[] { "# Made by CommsUnit from " + path + " without data radios whose sound card isn't plugged in. Edit the original, not this copy." }.Concat(lines));
+            return outp;
         }
         // A copy of the config with the igate lines turned into comments, so Dire Wolf makes no internet connection.
         public static string WithoutIgate(string path)
@@ -3761,7 +4053,7 @@ namespace CommsUnit
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -6272,6 +6564,7 @@ namespace CommsUnit
             {
                 cat = CatPtt.ForConfig(ConfPath(args, cwd));
                 if (cat != null) { args = new List<string>(args); args.Add("-do"); }   // Dire Wolf prints "PTT 0 = 1/0" for us to act on
+                if (DataLinks.NeedDwPttLines && !args.Contains("-do")) { args = new List<string>(args); args.Add("-do"); }   // data radios: CommsUnit keys them
                 // Working offline: run Dire Wolf from a copy of the config without its igate.
                 string cp = ConfPath(args, cwd);
                 if (Net.OfflineMode && !args.Any(a => a.StartsWith("-x")) && DwConf.HasIgate(cp))
@@ -6280,6 +6573,18 @@ namespace CommsUnit
                     string off = DwConf.WithoutIgate(cp);
                     if (ci >= 0 && ci + 1 < runArgs.Count) runArgs[ci + 1] = off; else { runArgs.Insert(0, off); runArgs.Insert(0, "-c"); }
                     Log.Write("Working offline: starting Dire Wolf without its igate");
+                }
+                if (!args.Any(a => a.StartsWith("-x")))
+                {
+                    var srcConf = runArgs != null ? runArgs[runArgs.IndexOf("-c") + 1] : cp; List<string> skipped;
+                    string trimmed = null; try { trimmed = DwConf.WithoutMissingData(srcConf, out skipped); } catch (Exception ex) { skipped = new List<string>(); Log.Write("Data connections check: " + ex.Message); }
+                    if (trimmed != null)
+                    {
+                        if (runArgs == null) runArgs = new List<string>(args);
+                        int ci = runArgs.IndexOf("-c"); if (ci >= 0 && ci + 1 < runArgs.Count) runArgs[ci + 1] = trimmed; else { runArgs.Insert(0, trimmed); runArgs.Insert(0, "-c"); }
+                        Log.Write("Starting Dire Wolf without data radios whose sound card isn't plugged in: " + string.Join(", ", skipped));
+                        Events.Publish(new Dictionary<string, object> { { "type", "toast" }, { "text", "Started without " + string.Join(", ", skipped) + ": its sound card isn't plugged in." } });
+                    }
                 }
             }
             var psi = new ProcessStartInfo(exe, BuildArgs(runArgs ?? args))
@@ -6303,6 +6608,7 @@ namespace CommsUnit
             Action<string> onOut = text =>
             {
                 if (cat != null) cat.OnLine(text);      // key or unkey first, then report
+                if (tool == "direwolf") DataLinks.OnDwLine(text);
                 Line(job, "out", text);
             };
             int finished = 0;
@@ -7131,6 +7437,24 @@ namespace CommsUnit
                                     Convert.ToDouble(b.ContainsKey("lon") ? b["lon"] : 0, System.Globalization.CultureInfo.InvariantCulture), Math.Max(5, Math.Min(20000, Int(b, "km"))));
                             }
                             SendJson(s, new Dictionary<string, object> { { "state", AprsIs.State }, { "server", AprsIs.Server } }); return;
+                        }
+                    case "/api/connections":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string act = Str(b, "action");
+                                if (b.ContainsKey("list")) Connections.Save(b["list"]);
+                                else if (act != null)
+                                {
+                                    var v = DataLinks.Get(Str(b, "key") ?? ""); if (v == null) throw new Exception("That VARA modem isn't running.");
+                                    if (act == "connect") v.Connect(Str(b, "to")); else if (act == "disconnect") v.Disconnect();
+                                    else if (act == "listen") { v.ListenWanted = Str(b, "on") != "false"; v.Listen(v.ListenWanted); }
+                                    else if (act == "send") { var e = v.SendData(Str(b, "text") ?? ""); if (e != null) throw new Exception(e); }
+                                    else if (act == "restart") { DataLinks.Reload(); }
+                                }
+                                else if (b.ContainsKey("varaExe")) { Settings.Set(Str(b, "kind") == "hf" ? "varaHfExe" : "varaFmExe", Str(b, "varaExe")); }
+                            }
+                            SendJson(s, Connections.Get()); return;
                         }
                     case "/api/devices": SendJson(s, Devices.Get()); return;
                     case "/api/levels": SendJson(s, Levels.All()); return;

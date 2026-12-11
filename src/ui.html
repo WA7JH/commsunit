@@ -510,6 +510,28 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 #mapBox .marker-cluster-medium{background:rgba(240,176,60,.35)}
 #mapBox .marker-cluster-large{background:rgba(229,72,77,.35)}
 .aprs.stale{opacity:.45}
+.conn-list{display:flex;flex-direction:column;gap:8px}
+.conn-card{background:var(--well);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px}
+.conn-card .cc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.conn-card .cc-top b{font-size:14px}
+.conn-card .cc-top .chips{display:flex;gap:5px;margin-left:auto;flex-wrap:wrap}
+.chip{font-size:11px;padding:1px 8px;border-radius:9px;background:var(--panel);border:1px solid var(--line2);color:var(--muted)}
+.chip.lock{color:var(--amber);border-color:var(--amber-dim)}
+.conn-card .cc-sub{font-size:12px;color:var(--faint);margin-top:2px}
+.conn-card .cc-st{font-size:12.5px;margin-top:5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.conn-card .cc-st .ok{color:var(--green)}.conn-card .cc-st .bad{color:var(--red)}.conn-card .cc-st .tx{color:var(--red);font-weight:700}
+.conn-card .cc-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.conn-wiz{margin-top:12px;background:var(--well);border:1px solid var(--amber-dim);border-radius:var(--r-md);padding:12px 14px}
+.conn-steps{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.conn-steps span{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--faint)}
+.conn-steps span i{font-style:normal;width:20px;height:20px;border-radius:10px;border:1px solid var(--line2);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.conn-steps span.on{color:var(--ink)}.conn-steps span.on i{background:var(--amber);border-color:var(--amber);color:#1b1408}
+.conn-steps span.done i{background:var(--green);border-color:var(--green);color:#10241a}
+.conn-for{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.conn-for button{text-align:left;background:var(--panel);border:1px solid var(--line2);border-radius:7px;padding:10px 12px;color:var(--ink);cursor:pointer}
+.conn-for button.on{border-color:var(--amber);background:var(--raised)}
+.conn-for button b{display:block;font-size:13.5px}.conn-for button span{font-size:12px;color:var(--muted)}
+.conn-vara{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.conn-vara ol{margin:6px 0 0 18px;padding:0;font-size:12.5px;color:var(--muted);line-height:1.6}
 .wxa{color:#111820}
 #mapBox.dark .wxa{color:#fff}
 .pp-h{display:flex;gap:10px;align-items:center;padding-right:18px}
@@ -1026,7 +1048,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div id="cfForm">
     <div class="note tip" id="cfRestart" style="display:none">The TNC is running. Restart it from Station to use the saved changes.</div>
     <div class="grid g2">
-      <div class="panel">
+      <div class="panel" style="grid-column:1/-1">
         <h2>Station</h2>
         <div class="fields">
           <div class="field"><label class="l" for="cMYCALL">Callsign and SSID</label><input id="cMYCALL" data-key="MYCALL" placeholder="N0CALL-10"><span class="hint">Upper case. SSID 1 to 15 is optional.</span></div>
@@ -1034,6 +1056,32 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
             <select id="cMODEM" data-key="MODEM"><option value="">1200 (default)</option><option>300</option><option>1200</option><option>2400</option><option>4800</option><option>9600</option><option>AIS</option><option>EAS</option></select>
             <span class="hint">1200 for VHF/UHF APRS. 300 for HF.</span></div>
         </div>
+
+        <h3 style="margin:16px 0 8px;font-size:14px">Position</h3>
+      <div class="fields roomy" style="margin-bottom:12px">
+        <div class="field"><label class="l" for="bMode">Your position comes from</label>
+          <select id="bMode"><option value="fixed">A fixed location (home, IGate, digipeater)</option><option value="gps">A GPS receiver, updated as you move (mobile)</option></select></div>
+      </div>
+      <div class="bm-fixed">
+        <div class="field" style="margin-bottom:10px"><label class="l" for="bFind">Find your location</label>
+          <div class="inline"><input id="bFind" placeholder="Grid square (CN87sn), address, or place name"><button class="btn sm" id="bFindGo">Look up</button></div>
+          <div id="bFindOut"></div></div>
+        <div class="gpsbox" id="bGps" style="margin-bottom:12px"></div>
+      </div>
+      <div class="bm-gps">
+        <div class="fields roomy" style="margin-bottom:12px">
+          <div class="field"><label class="l" for="gGpsPort">GPS receiver's COM port</label><select id="gGpsPort"></select></div>
+          <div class="field"><label class="l" for="gGpsBaud">GPS speed</label><select id="gGpsBaud"><option value="">4800 (most GPS receivers)</option><option>9600</option><option>38400</option><option>115200</option></select></div>
+        </div>
+        <div class="gpsbox" id="gGpsCheck" style="margin-bottom:12px"></div>
+        <p class="hint" style="margin:-4px 0 12px">While the TNC runs, Dire Wolf reads this GPS itself, so other programs can't use the same COM port. Windows location can't feed Dire Wolf; live mode needs a GPS on a COM port.</p>
+      </div>
+      <div class="fields" id="posFields">
+        <div class="field bm-fixed"><label class="l" for="bLat">Latitude</label><input id="bLat" placeholder="47.5650"></div>
+        <div class="field bm-fixed"><label class="l" for="bLon">Longitude</label><input id="bLon" placeholder="-122.6240"></div>
+        <div class="field bm-fixed"><label class="l">Grid square</label><input id="bGrid" readonly placeholder="From latitude and longitude"></div>
+        <div class="field"><label class="l" for="bSym">Symbol</label><select id="bSym"></select></div>
+      </div>
       </div>
       <div class="panel">
         <h2>Client ports</h2>
@@ -1054,6 +1102,13 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         </div>
         <div id="bkList" class="small" style="margin-top:10px"></div>
       </div>
+    </div>
+
+    <div class="panel" id="connPanel">
+      <h2>Connections <span class="act"><button class="btn sm" id="connAdd" type="button">Add a connection</button></span></h2>
+      <p class="muted small" style="margin:-4px 0 10px">APRS has its own radio, set up below. Data radios carry packet, VARA FM or VARA HF, and can share one radio between them: each answers in the mode it was called in, and CommsUnit keys the radio for one at a time.</p>
+      <div id="connList" class="conn-list"></div>
+      <div id="connWiz" class="conn-wiz" hidden></div>
     </div>
 
     <div class="panel" id="tncPanel">
@@ -1143,7 +1198,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="field ptt-cat ptt-baud"><label class="l" for="cCatBaud">CAT speed</label>
           <select id="cCatBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option></select></div>
         <div class="field ptt-civ"><label class="l" for="cCatCiv">CI-V address (hex)</label>
-          <select id="cCatCiv"><option value="94">94 (IC-7300)</option><option value="A4">A4 (IC-705)</option><option value="A2">A2 (IC-9700)</option><option value="88">88 (IC-7100)</option><option value="98">98 (IC-7610)</option><option value="70">70 (IC-7000)</option><option value="48">48 (IC-706)</option></select></div>
+          <select id="cCatCiv"><option value="94">94 (IC-7300)</option><option value="B6">B6 (IC-7300MK2)</option><option value="A4">A4 (IC-705)</option><option value="A2">A2 (IC-9700)</option><option value="88">88 (IC-7100)</option><option value="98">98 (IC-7610)</option><option value="70">70 (IC-7000)</option><option value="48">48 (IC-706)</option></select></div>
         <div class="field ptt-cm"><label class="l" for="cPttGpio">GPIO pin</label><input id="cPttGpio" placeholder="3 (default)"><input id="cPttHid" type="hidden"><span class="hint" id="cPttHidLabel"></span></div>
         <div class="field ptt-custom wide"><label class="l" for="cPttCustom">PTT line</label><input id="cPttCustom" class="mono" placeholder="PTT COM1 RTS -DTR"></div>
       </div>
@@ -1156,35 +1211,15 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </details>
 
     <div class="panel" id="bcnPanel">
-      <h2>Position and beacon
+      <h2>Beacon
         <span class="act"><label class="check small"><input type="checkbox" id="cBcnOn"> Send a beacon</label></span></h2>
-      <div class="fields roomy" style="margin-bottom:12px">
-        <div class="field"><label class="l" for="bMode">Your position comes from</label>
-          <select id="bMode"><option value="fixed">A fixed location (home, IGate, digipeater)</option><option value="gps">A GPS receiver, updated as you move (mobile)</option></select></div>
-      </div>
-      <div class="bm-fixed">
-        <div class="field" style="margin-bottom:10px"><label class="l" for="bFind">Find your location</label>
-          <div class="inline"><input id="bFind" placeholder="Grid square (CN87sn), address, or place name"><button class="btn sm" id="bFindGo">Look up</button></div>
-          <div id="bFindOut"></div></div>
-        <div class="gpsbox" id="bGps" style="margin-bottom:12px"></div>
-      </div>
-      <div class="bm-gps">
-        <div class="fields roomy" style="margin-bottom:12px">
-          <div class="field"><label class="l" for="gGpsPort">GPS receiver's COM port</label><select id="gGpsPort"></select></div>
-          <div class="field"><label class="l" for="gGpsBaud">GPS speed</label><select id="gGpsBaud"><option value="">4800 (most GPS receivers)</option><option>9600</option><option>38400</option><option>115200</option></select></div>
-          <div class="field"><label class="l" for="gSmart">How often to beacon</label><select id="gSmart"><option value="smart">SmartBeaconing: more often when moving fast or turning</option><option value="fixed">On a fixed schedule</option></select></div>
-        </div>
-        <div class="gpsbox" id="gGpsCheck" style="margin-bottom:12px"></div>
-        <p class="hint" style="margin:-4px 0 12px">While the TNC runs, Dire Wolf reads this GPS itself, so other programs can't use the same COM port. Windows location can't feed Dire Wolf; live mode needs a GPS on a COM port.</p>
-      </div>
+      <p class="hint" style="margin:-4px 0 10px">Sends the position set under Station.</p>
       <div class="fields" id="bcnFields">
-        <div class="field bm-fixed"><label class="l" for="bLat">Latitude</label><input id="bLat" placeholder="47.5650"></div>
-        <div class="field bm-fixed"><label class="l" for="bLon">Longitude</label><input id="bLon" placeholder="-122.6240"></div>
-        <div class="field bm-fixed"><label class="l">Grid square</label><input id="bGrid" readonly placeholder="From latitude and longitude"></div>
-        <div class="field"><label class="l" for="bSym">Symbol</label><select id="bSym"></select></div>
+          <div class="field bm-gps"><label class="l" for="gSmart">How often to beacon</label><select id="gSmart"><option value="smart">SmartBeaconing: more often when moving fast or turning</option><option value="fixed">On a fixed schedule</option></select></div>
+
         <div class="field bm-every"><label class="l" for="bEvery">Every (minutes)</label><input id="bEvery" placeholder="10 (default)"></div>
         <div class="field"><label class="l" for="bVia">Path</label><input id="bVia" placeholder="WIDE1-1,WIDE2-1"></div>
-        <div class="field bm-fixed"><label class="l" for="bTo">Send to</label><select id="bTo"><option value="">Radio</option><option value="IG">Internet only (IGate)</option></select></div>
+        <div class="field bm-fixed"><label class="l" for="bTo">Send to</label><select id="bTo"><option value="">Radio</option><option value="IG">Internet only (APRS-IS)</option><option value="BOTH">Both</option></select><span class="hint" id="bToHint"></span></div>
         <div class="field wide"><label class="l" for="bComment">Comment</label><input id="bComment" placeholder="Bremerton, WA"></div>
       </div>
       <p class="hint" style="margin-top:8px" id="bcnHint">Edits the first PBEACON line. Add more beacons in File text.</p>
@@ -1822,6 +1857,9 @@ function connectEvents(){
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
     if (ev.type === 'aisWeb'){ SHIPS.webStatus(ev.state, ev.detail); return; }
     if (ev.type === 'wx' || ev.type === 'wxStatus' || ev.type === 'wxStrike'){ clearTimeout(WXS.tm); WXS.tm = setTimeout(() => WXS.load(false), 500); if (ev.type === 'wxStrike') { clearTimeout(WX.ltgT); WX.ltgT = setTimeout(() => WX.ltgSpots && WX.ltgSpots(), 800); } return; }
+    if (ev.type === 'conn'){ clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
+    if (ev.type === 'varaData'){ CONN.onData(ev); return; }
+    if (ev.type === 'toast'){ toast(ev.text); return; }
     if (ev.type === 'bulletin' || ev.type === 'bulletinSent'){ clearTimeout(BLN.t); BLN.t = setTimeout(() => BLN.load(), 400); return; }
     if (ev.type === 'sdrChanged'){ SDRUI.load(); return; }
     if (ev.type === 'adsbStatus'){ ADSB.status(ev); return; }
@@ -2432,6 +2470,16 @@ function activeLines(text){ return text.split(/\r?\n/); }
 function getDirective(text, key){ const l = activeLines(text).find(l => keyRe(key).test(l)); return l == null ? null : l.trim().replace(new RegExp('^'+key+'\\s*','i'),''); }
 function getAll(text, key){ return activeLines(text).filter(l => keyRe(key).test(l)).map(l => l.trim().replace(new RegExp('^'+key+'\\s*','i'),'')); }
 const CHANNEL_KEYS = ['MYCALL','MODEM','PTT','DIGIPEAT','DIGIPEATER'];
+// "Both": Dire Wolf sends one beacon to one place, so CommsUnit writes a second PBEACON with sendto=IG right after the
+// first, under a marker line, and recognizes it when it reads the file back.
+const BOTH_MARK = '# CommsUnit: the same beacon to APRS-IS (Send to: Both)';
+function getBothBeacon(text){ const L = text.split(/\r?\n/); const i = L.findIndex(l => l.trim() === BOTH_MARK); return i >= 0 && L[i+1] && /^\s*PBEACON\b/i.test(L[i+1]) ? L[i+1] : null; }
+function setBothBeacon(text, value){
+  let L = text.split(/\r?\n/); const i = L.findIndex(l => l.trim() === BOTH_MARK);
+  if (i >= 0) L.splice(i, L[i+1] && /^\s*PBEACON\b/i.test(L[i+1]) ? 2 : 1);
+  if (value) { const j = L.findIndex(l => keyRe('PBEACON').test(l)); if (j >= 0) L.splice(j + 1, 0, BOTH_MARK, 'PBEACON ' + value); }
+  return L.join('\n');
+}
 function setDirective(text, key, value){
   const lines = text.split(/\r?\n/);
   const i = lines.findIndex(l => keyRe(key).test(l));
@@ -2459,7 +2507,9 @@ function setAllDigi(text, lines){
 const ICOM_USB = (send, port) => ({audio:/USB Audio CODEC/i, audioLabel:'USB Audio CODEC', port:/Icom|CP210x/i, portLabel:port,
   steps:['Install Icom\'s USB driver before plugging the radio in.', 'Set <b>'+send+'</b> to <b>RTS</b>.', 'Set <b>DATA MOD</b> to <b>USB</b> so transmit audio comes from the computer.', 'Put the radio in a data mode: FM-D for 1200 baud (VHF/UHF, 6 m, 10 m) or USB-D for 300 baud HF. Then check the receive level on the Station page.']});
 const RADIOS = [
-  {id:'ic7300', name:'Icom IC-7300', group:'usb', usb:ICOM_USB('Connectors > USB SEND', 'the radio\'s USB COM port')},
+  {id:'ic7300', name:'Icom IC-7300 (original)', group:'usb', usb:ICOM_USB('Connectors > USB SEND', 'the radio\'s USB COM port')},
+  // The MK2 has two USB COM ports (A and B), its own driver, and CI-V address B6 rather than the original's 94.
+  {id:'ic7300mk2', name:'Icom IC-7300MK2', group:'usb', civ:'B6', usb:(u => Object.assign(u, {port:/7300\s*MK\s*2|Icom|Serial Port A/i, steps:['Install Icom\'s <b>IC-7300MK2</b> USB driver (from Icom\'s support site) before plugging the radio in. The original IC-7300\'s driver doesn\'t work with the MK2.', 'Set <b>USB SEND</b> to <b>USB (A) RTS</b>.'].concat(u.steps.slice(2), ['For CAT control, the MK2\'s CI-V address is <b>B6</b> (the original IC-7300 is 94).'])}))(ICOM_USB('Connectors > USB SEND', 'the radio\'s first USB COM port (A)'))},
   {id:'ic705', name:'Icom IC-705', group:'usb', usb:ICOM_USB('Connectors > USB SEND/Keying > USB SEND', 'the radio\'s first USB COM port (A)')},
   {id:'ic9700', name:'Icom IC-9700', group:'usb', usb:ICOM_USB('Connectors > USB SEND/Keying > USB SEND', 'the radio\'s first USB COM port (A)')},
   {id:'ic7100', name:'Icom IC-7100', group:'usb', usb:ICOM_USB('USB SEND', 'the radio\'s USB COM port')},
@@ -2758,7 +2808,7 @@ function cfToForm(){
   const kv = parseKV(pb || '');
   $('#bLat').value = kv.lat || kv.latitude || ''; $('#bLon').value = kv.long || kv.lon || kv.longitude || '';
   $('#bEvery').value = kv.every || ''; $('#bVia').value = kv.via || ''; $('#bComment').value = kv.comment || '';
-  $('#bTo').value = (kv.sendto||'').toUpperCase()==='IG' ? 'IG' : '';
+  $('#bTo').value = (kv.sendto||'').toUpperCase()==='IG' ? 'IG' : getBothBeacon(t) ? 'BOTH' : '';
   const sym = kv.symbol ? (kv.overlay ? kv.overlay+kv.symbol.slice(-1) : kv.symbol) : '/-';
   if (![...$('#bSym').options].some(o=>o.value===sym)) $('#bSym').add(new Option(sym, sym));
   $('#bSym').value = sym;
@@ -2837,14 +2887,18 @@ function formToText(){
   if (!gpsMode && $('#cBcnOn').checked && !needLoc) {
     const lat = fixLat, lon = fixLon;
     const parts = [];
-    if ($('#bTo').value) parts.push('sendto=IG');
+    if ($('#bTo').value === 'IG') parts.push('sendto=IG');
     if ($('#bEvery').value.trim()) parts.push('every='+$('#bEvery').value.trim());
     if ($('#bVia').value.trim()) parts.push('via='+$('#bVia').value.trim().toUpperCase());
     parts.push(symParam());
     parts.push('lat='+(isNaN(lat)?$('#bLat').value.trim():lat.toFixed(5)), 'long='+(isNaN(lon)?$('#bLon').value.trim():lon.toFixed(5)));
     if ($('#bComment').value.trim()) parts.push(`comment="${$('#bComment').value.trim().replace(/"/g,"'")}"`);
     t = setDirective(t, 'PBEACON', parts.join(' '));
-  } else if (!gpsMode && !needLoc) t = setDirective(t, 'PBEACON', '');
+    t = setBothBeacon(t, $('#bTo').value === 'BOTH' ? ['sendto=IG'].concat(parts.filter(x => !/^via=/.test(x))).join(' ') : '');
+  } else if (!gpsMode && !needLoc) { t = setDirective(t, 'PBEACON', ''); t = setBothBeacon(t, ''); }
+  if (gpsMode) t = setBothBeacon(t, '');
+  { const ig = !!getDirective(t, 'IGSERVER'), v = $('#bTo').value;
+    $('#bToHint').textContent = v && !ig ? 'Needs the Internet gateway (IGate) below to be set up, with its login and passcode.' : v === 'BOTH' ? 'One beacon by radio and the same one straight to APRS-IS.' : ''; }
   beaconVis();
   $('#bcnFields').style.opacity = $('#cBcnOn').checked ? 1 : .5;
   { const la = parseCoord($('#bLat').value, true), lo = parseCoord($('#bLon').value, false); $('#bGrid').value = isNaN(la)||isNaN(lo) ? '' : toGrid(la, lo); }
@@ -4152,13 +4206,191 @@ $('#chipLocal').onclick = () => go('net');
 $('#offSwitch').onclick = () => NET.toggle(false);
 document.addEventListener('click', e => { const b = e.target.closest('[data-netact]'); if (b) NET.act(b.dataset.netact, b); });
 
+/* ================================================ CONNECTIONS */
+// APRS keeps its own radio (the panels below). Data radios are kept by the host ("connections" setting); packet on a data
+// radio is another Dire Wolf channel, written as a marked section at the end of direwolf.conf.
+const CONN = {
+  list:[], status:{}, vara:{}, wiz:null, t:null, logs:{},
+  MODES:{packet:'Packet', varafm:'VARA FM', varahf:'VARA HF'},
+  async load(){ try { const r = await api('/api/connections'); this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; } catch(e){ return; } this.render(); },
+  async refresh(){ if ($('#connPanel') && $('#connPanel').offsetParent) await this.load(); },
+  aprsCard(){
+    const t = CF.text || '', ad = getDirective(t, 'ADEVICE') || '', ptt = getDirective(t, 'PTT') || '', p = typeof rsProfile === 'function' ? rsProfile() : null;
+    const radio = p && p.r ? p.r.name : ($('#rsRadio') && $('#rsRadio').selectedOptions[0] ? $('#rsRadio').selectedOptions[0].textContent : '');
+    const kiss = !!($$('[name=tncType]').find(r => r.checked && r.value === 'kiss'));
+    const sub = kiss ? 'KISS TNC' : [radio && !/^Pick|^Other/i.test(radio) ? radio : '', ad ? 'sound card ' + splitQuoted(ad)[0] : 'no sound card chosen yet', ptt ? 'PTT ' + ptt : /CAT PTT/.test(t) ? 'PTT by CAT' : ''].filter(Boolean).join(' · ');
+    const st = TNC.running ? '<span class="ok">● Dire Wolf running</span>' : '<span>○ TNC stopped</span>';
+    return `<div class="conn-card"><div class="cc-top"><b>APRS</b><div class="chips"><span class="chip lock" title="APRS has its own radio. It can't carry other modes.">🔒 APRS only</span></div></div>
+      <div class="cc-sub">${esc(sub)}</div><div class="cc-st">${st}<span class="hint">Set up in the sections below.</span></div></div>`;
+  },
+  card(c){
+    const ms = (c.modes || []).map(m => `<span class="chip">${this.MODES[m] || m}</span>`).join('');
+    const rp = RADIOS.find(r => r.id === c.radio);
+    const sub = [rp ? rp.name : '', c.adevIn ? 'sound card ' + c.adevIn : 'no sound card', c.ptt === 'cat' ? 'PTT by CAT on ' + c.pttPort : c.ptt === 'vox' ? 'VOX' : c.ptt ? 'PTT ' + c.ptt.toUpperCase() + ' on ' + c.pttPort : ''].filter(Boolean).join(' · ');
+    const lines = [];
+    if ((c.modes || []).includes('packet')) lines.push(TNC.running ? `<span class="ok">● Packet: ${c.baud || 1200} baud via Dire Wolf</span>` : '<span>○ Packet: starts with the TNC</span>');
+    for (const k of ['fm', 'hf']) {
+      if (!(c.modes || []).includes('vara' + k)) continue;
+      const v = this.status[c.id + ':' + k] || {}, nm = 'VARA ' + k.toUpperCase();
+      if (v.state === 'session') lines.push(`<span class="ok">● ${esc(v.detail)}${v.since ? ', ' + Math.max(1, Math.round((Date.now() - v.since) / 60000)) + ' min' : ''}${v.bitrate ? ' · ' + esc(v.bitrate) : ''}${v.snr != null ? ' · S/N ' + v.snr + ' dB' : ''}</span>`);
+      else if (v.state === 'ready') lines.push(`<span class="ok">● ${nm}: ${v.listening ? 'listening' : 'not answering (packet is busy)'}${v.busy ? ' · channel busy' : ''}</span>${v.detail && /free/.test(v.detail) ? `<span class="hint">${esc(v.detail)}</span>` : ''}`);
+      else if (v.state === 'error') lines.push(`<span class="bad">● ${nm}: ${esc(v.error || 'not running')}</span>`);
+      else lines.push(`<span>○ ${nm}: ${esc(v.detail || v.state || 'stopped')}</span>`);
+      if (v.keyed) lines.push('<span class="tx">TX</span>');
+    }
+    const vk = (c.modes || []).filter(m => /^vara/.test(m)).map(m => m.slice(4));
+    const call = vk.length ? `<input class="mono" id="connTo_${c.id}" placeholder="Call a station" style="width:150px">` + vk.map(k => { const v = this.status[c.id + ':' + k] || {}; return v.connected ? `<button class="btn sm" data-cdisc="${c.id}:${k}">Disconnect ${k.toUpperCase()}</button>` : `<button class="btn sm" data-ccall="${c.id}:${k}">Call by VARA ${k.toUpperCase()}</button>`; }).join('') : '';
+    const log = this.logs[c.id] ? `<pre class="out" style="max-height:120px;margin-top:6px">${esc(this.logs[c.id].slice(-2000))}</pre>` : '';
+    return `<div class="conn-card" data-conn="${c.id}"><div class="cc-top"><b>${esc(c.name || 'Data radio')}</b><div class="chips">${ms}</div></div>
+      <div class="cc-sub">${esc(sub)}</div><div class="cc-st">${lines.join('')}</div>
+      <div class="cc-acts"><button class="btn sm ghost" data-cedit="${c.id}">Change</button><button class="btn sm ghost" data-cdel="${c.id}">Remove</button>${vk.map(k => this.vara[k] || c[k + 'Exe'] ? `<button class="btn sm ghost" data-cvara="${c.id}:${k}">Open VARA ${k.toUpperCase()}</button>` : '').join('')}${call}</div>${log}</div>`;
+  },
+  render(){
+    if (!$('#connList')) return;
+    $('#connList').innerHTML = this.aprsCard() + this.list.map(c => this.card(c)).join('') + (this.list.length ? '' : '<p class="hint" style="margin:2px 0 0">No data radios yet. Add one for packet, VARA FM or VARA HF (Winlink, chat, CommsUnit links by radio).</p>');
+  },
+  onData(ev){ const id = String(ev.key || '').split(':')[0]; this.logs[id] = (this.logs[id] || '') + ev.text; this.render(); },
+  // ---- adding or changing a data radio: four steps
+  open(c){
+    this.wiz = {step: c ? 2 : 1, c: JSON.parse(JSON.stringify(c || {id:'c' + Date.now().toString(36), name:'', modes:['packet'], baud:'1200', ptt:'rts', fmPort:'', hfPort:''})), editing: !!c, aprsPick:false};
+    $('#connWiz').hidden = false; this.wizRender(); $('#connWiz').scrollIntoView({block:'nearest'});
+  },
+  close(){ this.wiz = null; $('#connWiz').hidden = true; $('#connWiz').innerHTML = ''; },
+  nextPort(kind, c){ const used = this.list.filter(x => x.id !== c.id && (x.modes || []).includes('vara' + kind)).map(x => +x[kind + 'Port'] || 8300); let p = 8300; while (used.includes(p)) p += 10; return p; },
+  wizRender(){
+    const w = this.wiz, c = w.c, step = w.step;
+    const names = ['What it\'s for', 'Radio and cable', 'Sound and push to talk', 'Check and save'];
+    let h = `<div class="conn-steps">${names.map((n, i) => `<span class="${i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}"><i>${i + 1 < step ? '✓' : i + 1}</i>${n}</span>`).join('')}</div>`;
+    if (step === 1) {
+      h += `<div class="conn-for"><button type="button" data-cfor="aprs" class="${w.aprsPick ? 'on' : ''}"><b>🔒 APRS</b><span>Position, messages and objects. Locked to APRS.</span></button>
+        <button type="button" data-cfor="data" class="${!w.aprsPick ? 'on' : ''}"><b>Packet data</b><span>Packet, VARA FM or VARA HF. Can be shared.</span></button></div>`;
+      if (w.aprsPick) h += `<p class="note">Your station has one APRS radio, and it's already here: it's the APRS card above, set up in the sections below this one. It can't be shared with other modes. To use a second radio for APRS, change the APRS radio below.</p>`;
+      else h += `<div class="small" style="margin-bottom:6px">Which modes does this radio carry? Tick more than one to share it.</div><div class="row" style="gap:14px;flex-wrap:wrap">${Object.entries(this.MODES).map(([k, n]) => `<label class="check"><input type="checkbox" data-cmode="${k}" ${c.modes.includes(k) ? 'checked' : ''}> ${n}${k === 'packet' ? ' (Dire Wolf)' : ''}</label>`).join('')}</div>`;
+    } else if (step === 2) {
+      const opts = RADIOS.map(r => `<option value="${r.id}" ${c.radio === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+      h += `<div class="fields roomy"><div class="field"><label class="l" for="cwName">Name</label><input id="cwName" value="${esc(c.name || '')}" placeholder="HF station"></div>
+        <div class="field"><label class="l" for="cwRadio">Radio</label><select id="cwRadio"><option value="">Other or not listed</option>${opts}</select><span class="hint">Picking your radio fills in the sound card and push to talk in the next step.</span></div>
+        ${c.modes.includes('packet') ? `<div class="field"><label class="l" for="cwBaud">Packet speed</label><select id="cwBaud">${['300', '1200', '9600'].map(b => `<option ${String(c.baud) === b ? 'selected' : ''}>${b}</option>`).join('')}</select><span class="hint">300 for HF, 1200 for VHF/UHF FM, 9600 needs a 9600-ready radio.</span></div>` : ''}</div>`;
+      const rp = RADIOS.find(r => r.id === c.radio), steps = rp && rp.usb && rp.usb.steps;
+      if (steps) h += `<ol class="steps" style="margin-top:10px"><h3>On the radio</h3>${steps.map(x => `<li>${x}</li>`).join('')}</ol>`;
+    } else if (step === 3) {
+      const devOpt = (list, cur) => '<option value="">Pick one</option>' + list.map(d => `<option value="${esc(d.name)}" ${d.name === cur ? 'selected' : ''}>${esc(d.full || d.name)}</option>`).join('');
+      const ports = '<option value="">Pick one</option>' + DEV.ports.map(p => `<option value="${esc(p.port)}" ${p.port === c.pttPort ? 'selected' : ''}>${esc(p.desc)}</option>`).join('');
+      h += `<div class="fields roomy"><div class="field"><label class="l" for="cwIn">Receive from</label><select id="cwIn">${devOpt(DEV.inputs, c.adevIn)}</select></div>
+        <div class="field"><label class="l" for="cwOut">Transmit to</label><select id="cwOut">${devOpt(DEV.outputs, c.adevOut)}</select></div>
+        <div class="field"><label class="l" for="cwPtt">Push to talk</label><select id="cwPtt">${[['rts', 'RTS on a COM port'], ['dtr', 'DTR on a COM port'], ['cat', 'CAT command'], ['vox', 'VOX (the radio keys on audio)']].map(([v, n]) => `<option value="${v}" ${c.ptt === v ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="hint">CommsUnit keys this radio for packet and VARA, one at a time.</span></div>
+        <div class="field" ${c.ptt === 'vox' ? 'hidden' : ''}><label class="l" for="cwPort">COM port</label><select id="cwPort">${ports}</select></div>
+        <div class="field" ${c.ptt === 'cat' ? '' : 'hidden'}><label class="l" for="cwCat">CAT commands</label><select id="cwCat">${[['icom', 'Icom CI-V'], ['yaesu', 'Yaesu'], ['kenwood', 'Kenwood / Elecraft']].map(([v, n]) => `<option value="${v}" ${c.catProto === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="field" ${c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' ? '' : 'hidden'}><label class="l" for="cwCiv">CI-V address (hex)</label><input id="cwCiv" class="mono" value="${esc(c.civ || '')}" placeholder="94"></div>
+        <div class="field" ${c.ptt === 'cat' ? '' : 'hidden'}><label class="l" for="cwCatBaud">CAT speed</label><select id="cwCatBaud">${['4800', '9600', '19200', '38400', '115200'].map(b => `<option ${String(c.catBaud || '19200') === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div></div>
+        <p class="hint" style="margin-top:8px">Each radio needs its own sound card. ${this.clash(c) || ''}</p>`;
+    } else {
+      const ms = c.modes.map(m => this.MODES[m]).join(', ');
+      h += `<p style="margin:0 0 8px"><b>${esc(c.name || 'Data radio')}</b> carries ${ms}. Sound card ${esc(c.adevIn || '(none)')}, push to talk ${c.ptt === 'vox' ? 'by VOX' : esc((c.ptt || '').toUpperCase() + ' on ' + (c.pttPort || '?'))}.</p>`;
+      if (c.modes.includes('packet')) { const n = this.list.filter(x => x.id !== c.id && (x.modes || []).includes('packet')).length; h += n >= 2 ? `<p class="note">Dire Wolf can run packet on two data radios besides APRS. Untick packet here, or remove it from another radio.</p>` : `<p class="small muted">Packet runs as another Dire Wolf channel. Saving adds it to ${esc(CF.file || 'direwolf.conf')}; it starts with the TNC.</p>`; }
+      for (const k of ['fm', 'hf']) {
+        if (!c.modes.includes('vara' + k)) continue;
+        if (!c[k + 'Port']) c[k + 'Port'] = String(this.nextPort(k, c));
+        const exe = c[k + 'Exe'] || this.vara[k], nm = 'VARA ' + k.toUpperCase(), others = this.list.filter(x => x.id !== c.id && (x.modes || []).includes('vara' + k)).length;
+        h += `<div class="conn-vara"><b>${nm}</b> ${exe ? `<span class="small muted">found at ${esc(exe)}</span>` : `<span class="small" style="color:var(--red)">isn't installed on this computer yet. Install it from EA5HVK's site, then press Check again.</span>`}
+          ${others ? `<p class="small" style="margin:6px 0 0">Another radio already uses ${nm}, so this radio needs its own copy: copy the ${nm} folder to a new folder (for example C:\\${k === 'hf' ? 'VARA' : 'VARA FM'} 2) and pick that copy's ${k === 'hf' ? 'VARA.exe' : 'VARAFM.exe'} here.</p><div class="inline" style="margin-top:6px"><input id="cwExe_${k}" class="mono" value="${esc(c[k + 'Exe'] || '')}" placeholder="Path to the copy's ${k === 'hf' ? 'VARA.exe' : 'VARAFM.exe'}"></div>` : ''}
+          <p class="small" style="margin:8px 0 0">One time, in ${nm}'s own window (VARA can't be set up from outside):</p>
+          <ol><li><b>Settings › VARA Setup</b>: TCP command port <b class="mono">${c[k + 'Port']}</b> (data port ${+c[k + 'Port'] + 1}), and your callsign.</li>
+          <li><b>Settings › Soundcard</b>: input <b>${esc(c.adevIn || 'this radio\'s sound card')}</b>, output <b>${esc(c.adevOut || c.adevIn || 'the same card')}</b>.</li>
+          <li>Leave VARA's own PTT off. CommsUnit keys the radio when VARA asks${c.ptt === 'vox' ? ' (here, VOX does)' : ''}.</li>
+          <li>Close VARA. From then on CommsUnit starts it, minimized, whenever this radio is in use.</li></ol>
+          <div class="row" style="margin-top:6px;gap:6px"><input id="cwPort_${k}" class="mono" value="${esc(c[k + 'Port'])}" style="width:90px" title="TCP command port"><span class="hint">TCP command port</span>${exe ? `<button class="btn sm" type="button" data-cwopen="${k}">Open ${nm} now</button>` : `<button class="btn sm" type="button" data-cwcheck>Check again</button>`}</div></div>`;
+      }
+    }
+    h += `<div class="row" style="margin-top:14px;gap:8px">${step > 1 ? '<button class="btn" type="button" data-cwback>Back</button>' : ''}${step === 1 && w.aprsPick ? '' : step < 4 ? '<button class="btn primary" type="button" data-cwnext>Next</button>' : `<button class="btn primary" type="button" data-cwsave>${w.editing ? 'Save changes' : 'Add this radio'}</button>`}<button class="btn ghost" type="button" data-cwcancel>Cancel</button></div>`;
+    $('#connWiz').innerHTML = h;
+  },
+  clash(c){
+    const same = this.list.find(x => x.id !== c.id && x.adevIn && x.adevIn === c.adevIn);
+    const aprs = splitQuoted(getDirective(CF.text || '', 'ADEVICE') || '')[0];
+    if (same) return `⚠ ${esc(same.name)} already uses that sound card.`;
+    if (c.adevIn && aprs && aprs === c.adevIn) return '⚠ That\'s the APRS radio\'s sound card. APRS keeps its own.';
+    return '';
+  },
+  collect(){
+    const w = this.wiz, c = w.c, v = id => $(id) ? $(id).value.trim() : null;
+    if (w.step === 1) c.modes = $$('[data-cmode]').filter(x => x.checked).map(x => x.dataset.cmode);
+    if (w.step === 2) { c.name = v('#cwName') || c.name; c.radio = v('#cwRadio'); if ($('#cwBaud')) c.baud = v('#cwBaud'); this.prefill(c); }
+    if (w.step === 3) { c.adevIn = v('#cwIn'); c.adevOut = v('#cwOut'); c.ptt = v('#cwPtt'); c.pttPort = v('#cwPort'); c.catProto = v('#cwCat'); c.civ = (v('#cwCiv') || '').toUpperCase(); c.catBaud = v('#cwCatBaud'); }
+    if (w.step === 4) for (const k of ['fm', 'hf']) { if ($('#cwPort_' + k)) c[k + 'Port'] = v('#cwPort_' + k); if ($('#cwExe_' + k)) c[k + 'Exe'] = v('#cwExe_' + k); }
+  },
+  prefill(c){
+    const rp = RADIOS.find(r => r.id === c.radio); if (!rp) return;
+    const u = rp.usb;
+    if (u && u.audio) { const i = DEV.inputs.find(d => u.audio.test(d.full || d.name)), o = DEV.outputs.find(d => u.audio.test(d.full || d.name)); if (i && !c.adevIn) c.adevIn = i.name; if (o && !c.adevOut) c.adevOut = o.name; }
+    if (u && u.port && !c.pttPort) { const p = DEV.ports.find(p => u.port.test(p.desc)); if (p) c.pttPort = p.port; }
+    if (rp.civ && !c.civ) c.civ = rp.civ;
+    if (!c.name) c.name = rp.name.replace(/\s*\(.*\)/, '');
+  },
+  check(){
+    const w = this.wiz, c = w.c;
+    if (w.step === 1 && !c.modes.length) return 'Tick at least one mode.';
+    if (w.step === 3) { if (!c.adevIn) return 'Pick the sound card this radio receives from.'; if (c.ptt !== 'vox' && !c.pttPort) return 'Pick the COM port for push to talk.'; const cl = this.clash(c); if (cl) return cl.replace(/^⚠ /, ''); }
+    return null;
+  },
+  async save(){
+    const c = this.wiz.c, i = this.list.findIndex(x => x.id === c.id);
+    if (c.modes.includes('packet') && this.list.filter(x => x.id !== c.id && (x.modes || []).includes('packet')).length >= 2) { toast('Dire Wolf can run packet on two data radios besides APRS.', true); return; }
+    const list = this.list.slice(); if (i >= 0) list[i] = c; else list.push(c);
+    await this.commit(list); this.close(); toast(i >= 0 ? 'Saved ' + (c.name || 'the radio') : 'Added ' + (c.name || 'the radio'));
+  },
+  async commit(list){
+    try { const r = await api('/api/connections', {list}); this.list = r.list || []; this.status = r.status || {}; } catch(e){ toast(e.message, true); return; }
+    // packet radios: Dire Wolf channels at the end of direwolf.conf
+    if (CF.loaded) { const before = CF.text; CF.text = this.dwBlock(CF.text, this.list); if (CF.text !== before) { try { $('#cfText').value = CF.text; } catch(e){} await $('#cfSave').onclick(); } }
+    this.render();
+  },
+  dwBlock(text, list){
+    const B = '# CommsUnit data connections begin (managed on Configuration > Connections; edit there, not here)', E = '# CommsUnit data connections end';
+    let L = text.split(/\r?\n/); const a = L.indexOf(B), b = L.indexOf(E);
+    if (a >= 0 && b > a) L.splice(a, b - a + 1);
+    while (L.length && L[L.length - 1].trim() === '') L.pop();
+    const pk = list.filter(c => (c.modes || []).includes('packet')).slice(0, 2);
+    if (pk.length) {
+      const call = (getDirective(text, 'MYCALL') || 'N0CALL').trim();
+      L.push('', B);
+      pk.forEach((c, n) => {
+        const dev = n + 1, ch = dev * 2;
+        L.push('# CommsUnit data connection: ' + (c.name || c.id), 'ADEVICE' + dev + ' ' + quoteDev(c.adevIn) + (c.adevOut && c.adevOut !== c.adevIn ? ' ' + quoteDev(c.adevOut) : ''),
+               'CHANNEL ' + ch, 'MYCALL ' + call, 'MODEM ' + (c.baud || 1200), '# push to talk: CommsUnit keys this radio (shared with VARA)', '');
+      });
+      L.push(E);
+    }
+    return L.join('\n') + '\n';
+  }
+};
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck]');
+  if (!t || !t.closest('#connPanel')) return;
+  const W = CONN.wiz;
+  if (t.dataset.cfor) { W.aprsPick = t.dataset.cfor === 'aprs'; CONN.wizRender(); return; }
+  if (t.hasAttribute('data-cwcancel')) { CONN.close(); return; }
+  if (t.hasAttribute('data-cwback')) { CONN.collect(); W.step--; CONN.wizRender(); return; }
+  if (t.hasAttribute('data-cwnext')) { CONN.collect(); const err = CONN.check(); if (err) { toast(err, true); return; } if (W.step === 2 && !devLoaded) await loadDevices(); W.step++; CONN.wizRender(); return; }
+  if (t.hasAttribute('data-cwsave')) { CONN.collect(); await CONN.save(); return; }
+  if (t.hasAttribute('data-cwcheck')) { CONN.collect(); await CONN.load(); CONN.wizRender(); return; }
+  if (t.dataset.cwopen) { CONN.collect(); const exe = W.c[t.dataset.cwopen + 'Exe'] || CONN.vara[t.dataset.cwopen]; if (exe) openThing(exe); return; }
+  if (t.dataset.cedit) { if (!devLoaded) await loadDevices(); CONN.open(CONN.list.find(c => c.id === t.dataset.cedit)); return; }
+  if (t.dataset.cdel) { const c = CONN.list.find(x => x.id === t.dataset.cdel); if (!c || !confirm('Remove ' + (c.name || 'this radio') + '? Its VARA modems stop and its packet channel comes out of ' + (CF.file || 'direwolf.conf') + '.')) return; await CONN.commit(CONN.list.filter(x => x.id !== c.id)); return; }
+  if (t.dataset.cvara) { const [id, k] = t.dataset.cvara.split(':'), c = CONN.list.find(x => x.id === id), exe = c && c[k + 'Exe'] || CONN.vara[k]; if (exe) openThing(exe); return; }
+  if (t.dataset.ccall) { const [id] = t.dataset.ccall.split(':'), to = ($('#connTo_' + id) || {}).value || ''; if (!to.trim()) { toast('Type the callsign to call.', true); return; } try { await api('/api/connections', {action:'connect', key:t.dataset.ccall, to:to.trim()}); } catch(err){ toast(err.message, true); } return; }
+  if (t.dataset.cdisc) { try { await api('/api/connections', {action:'disconnect', key:t.dataset.cdisc}); } catch(err){ toast(err.message, true); } return; }
+});
+document.addEventListener('change', e => { if (e.target.id === 'cwPtt' || e.target.id === 'cwCat') { CONN.collect(); CONN.wizRender(); } });
+$('#connAdd').onclick = async () => { if (!devLoaded) await loadDevices(); CONN.open(null); };
+
 /* ================================================ CONFIGURATION MENU */
 // Groups the Configuration sections behind a menu on the left, one group at a time, with a status line under each.
 const CFM = {
   groups:[
     {id:'station', name:'Station', h:['Station','Client ports','Backup and restore']},
-    {id:'radio', name:'Radio', h:['TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
-    {id:'aprs', name:'APRS', h:['Position and beacon','Tactical names','Digipeater','Internet gateway']},
+    {id:'radio', name:'Connections', h:['Connections','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
+    {id:'aprs', name:'APRS', h:['Beacon','Tactical names','Digipeater','Internet gateway']},
     {id:'internet', name:'Internet', h:['Sending to APRS-IS','Answering queries']},
     {id:'air', name:'Aircraft and ships', h:['Aircraft (ADS-B)','Ships (AIS)','SDR receivers']}
   ],
@@ -4188,6 +4420,7 @@ const CFM = {
       open.forEach(pid => this.dirty.delete(pid));
     }
     this.cur = id; try { localStorage.setItem('dws.cfgGroup', id); } catch(e){}
+    if (id === 'radio') setTimeout(() => CONN.load(), 0);
     $$('#cfForm .panel').forEach(p => { if (p.dataset.cfg) p.style.display = p.dataset.cfg === id ? '' : 'none'; });
     $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length) d.style.display = ps.some(p => p.dataset.cfg === id) ? '' : 'none'; });   // the "by hand" fold-out belongs to Radio
     $$('#cfForm > .grid').forEach(g => { const ps = [...g.children].filter(c => c.classList.contains('panel')); if (ps.length) g.style.display = ps.some(p => p.style.display !== 'none') ? '' : 'none'; });
@@ -6601,7 +6834,7 @@ function renderAdapters(){
     const pttUse = $('#cPttType').value==='CM108' && (curHid ? curHid.toLowerCase()===a.hid.toLowerCase() : (inUse && gpioCount===1));
     return `<div class="adrow">
       <div><b>${esc(adapterName(a))}</b>
-        <div class="sub">${ins || outs ? 'Receive: ' + esc(ins || 'none') + '<br>Transmit: ' + esc(outs || 'none') : 'Not showing up as a sound device right now'}</div>
+        <div class="cc-sub">${ins || outs ? 'Receive: ' + esc(ins || 'none') + '<br>Transmit: ' + esc(outs || 'none') : 'Not showing up as a sound device right now'}</div>
         <div class="tags">${inUse ? '<span class="tag ig">Sound card in use</span>' : ''}${pttUse ? '<span class="tag ig">PTT in use</span>' : ''}</div></div>
       <div class="small">${esc(a.chip)}<div class="sub mono">${a.vid}:${a.pid}</div></div>
       <div class="small">${a.gpio ? '<span style="color:var(--green)">Has a PTT pin</span>' : '<span class="muted">No PTT pin</span>'}</div>

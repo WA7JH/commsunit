@@ -96,16 +96,30 @@ Clicking a callsign almost anywhere opens it on the map.
 
 ## 3. Configuration
 
-**Configuration** has a menu on the left with five groups: **Station, Radio, APRS, Internet**, and **Aircraft and ships**. Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
+**Configuration** has a menu on the left with five groups: **Station, Connections, APRS, Internet**, and **Aircraft and ships**. Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
 
 - **Find a setting:** type a word such as "PTT" or "passcode" to jump straight to it.
 - The page reopens on the group you used last. If you leave a group with unsaved changes, CommsUnit asks first.
+
+### Connections: your radios
+
+**Configuration > Connections** lists every radio CommsUnit uses, one card each:
+
+- **APRS** has its own radio, locked to APRS. It can't carry other modes, so beacons and digipeating are never interrupted. Its settings are the sections below the cards (TNC, radio and interface, sound card, push to talk).
+- **Data radios** carry **packet** (through Dire Wolf), **VARA FM** and/or **VARA HF**. One radio can carry several of them: it listens for every mode it carries and answers in whichever mode a station calls in. While a session runs in one mode, the others don't answer, and CommsUnit keys the radio for one program at a time.
+
+**Add a connection** walks through four steps: what it's for, the radio and cable (picking your radio fills in the rest), sound card and push to talk, then a check before saving. Each radio needs its own sound card.
+
+- **Packet** on a data radio is another Dire Wolf channel (channel 2 for the first data radio, 4 for the second). CommsUnit writes it as a marked section at the end of direwolf.conf; change it on the Connections page, not in the file. Dire Wolf can run packet on two data radios besides APRS. Programs that use Dire Wolf's AGW port, such as Winlink Express, can use these channels.
+- **If a data radio's sound card isn't plugged in,** Dire Wolf starts without that radio, so APRS still works, and CommsUnit says so.
+- **VARA** is EA5HVK's modem, installed separately. CommsUnit finds it, starts it minimized when the radio is in use, and drives it over its TCP command port (data port is one higher). VARA can't be set up from outside, so each copy needs a one-time setup in its own window: the TCP command port and callsign under **Settings > VARA Setup**, and the sound card under **Settings > Soundcard**. Leave VARA's own PTT off; CommsUnit keys the radio when VARA asks. A second radio with the same VARA needs its own copy of the VARA folder, with its own port (8300, 8310, and so on).
+- A data radio's card shows what it's doing: listening, in a session (with whom, for how long, speed and signal-to-noise), or not answering because the other mode is busy. **Call a station** starts a VARA session from the card, to test a link.
 
 ### Your radio and interface
 
 Pick your radio and how it connects. The sound card and push to talk fill in for you, with a checklist and the radio settings to change.
 
-**Finding the right sound card.** Under Radio, **Find my sound card** has two ways to tell which sound device is the radio:
+**Finding the right sound card.** Under Connections, **Find my sound card** has two ways to tell which sound device is the radio:
 
 - **Unplug and plug in:** unplug the interface and plug it back in, and CommsUnit picks the device that appears.
 - **Listen:** CommsUnit shows live levels for every recording device. The one that jumps when the squelch opens is the radio.
@@ -154,7 +168,7 @@ The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't 
 
 ### Your location
 
-Your position can come from:
+Your location is set under **Station**, with your callsign. It can come from:
 
 - **A fixed location:** typed in, a grid square, an address, or read once from a GPS.
 - **For a mobile station,** live from a GPS receiver on a COM port. Dire Wolf then sends tracker beacons, with SmartBeaconing or on a fixed schedule. Dire Wolf needs that COM port to itself while the TNC runs.
@@ -165,7 +179,7 @@ Windows location has to be allowed for desktop apps: **Windows Settings > Privac
 
 ### APRS: beacon, digipeater and IGate
 
-The APRS group sets your beacon (symbol, comment, schedule), digipeating and Dire Wolf's IGate. Every symbol picker shows the full APRS symbol set, with search and overlay letters.
+The APRS group sets your beacon (comment, path and schedule), digipeating and Dire Wolf's IGate. The beacon sends the position and symbol set under **Station**. **Send to** picks where it goes: **Radio**, **Internet** (APRS-IS, through the IGate) or **Both**. Both writes a second beacon line that goes straight to APRS-IS, so your position shows on the internet even when no IGate hears you; it needs the IGate set up with its login and passcode. Every symbol picker shows the full APRS symbol set, with search and overlay letters.
 
 ### Tactical names
 
