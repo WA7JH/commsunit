@@ -1,4 +1,4 @@
-# Dire Wolf Studio
+# CommsUnit
 
 A Windows interface for the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC by John Langner, WB2OSZ.
 
