@@ -910,7 +910,9 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="fields">
       <div class="field"><label class="l" for="wxsVia">Send</label><select id="wxsVia"><option value="off">Don't send</option><option value="rf">By radio</option><option value="is">By internet (APRS-IS)</option><option value="both">Both</option></select></div>
       <div class="field"><label class="l" for="wxsEvery">Every</label><select id="wxsEvery"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></div>
-      <div class="field"><label class="l" for="wxsCall">From callsign</label><input id="wxsCall" class="mono" placeholder="Your callsign, or one like WA7JH-13"></div>
+      <div class="field"><label class="l" for="wxsCall">From callsign</label><input id="wxsCall" class="mono" placeholder="Your callsign with -13"><span class="hint">Blank sends as your callsign with SSID 13, so the weather station shows as its own station.</span></div>
+      <div class="field"><label class="l" for="wxsLat">Latitude</label><input id="wxsLat" class="mono" inputmode="decimal" placeholder="Your station's"></div>
+      <div class="field"><label class="l" for="wxsLon">Longitude</label><input id="wxsLon" class="mono" inputmode="decimal" placeholder="Your station's"><span class="hint">Where the Tempest is mounted. Blank uses your station's location.</span></div>
       <div class="field"><label class="l" for="wxsPath">Radio path</label><input id="wxsPath" class="mono" placeholder="WIDE2-1"></div>
       <div class="field"><label class="l" for="wxsComment">Comment</label><input id="wxsComment" maxlength="30" placeholder="Tempest"></div>
     </div>
@@ -6451,7 +6453,21 @@ const WXS = {
     if (f <= 50 && mph >= 3) { const wc = 35.74 + .6215*f - 35.75*Math.pow(mph,.16) + .4275*f*Math.pow(mph,.16); return (wc - 32) * 5/9; }
     if (f >= 80 && rh != null) { const hi = -42.379 + 2.04901523*f + 10.14333127*rh - .22475541*f*rh - .00683783*f*f - .05481717*rh*rh + .00122874*f*f*rh + .00085282*f*rh*rh - .00000199*f*f*rh*rh; return (hi - 32) * 5/9; }
     return c; },
-  async load(full){ try { this.d = await api('/api/weather'); } catch(e){ return; } this.render(full); this.badge(); },
+  async load(full){ try { this.d = await api('/api/weather'); } catch(e){ return; } this.render(full); this.badge(); this.mine(); },
+  // Your own Tempest on the map as its own weather station (its callsign and location), straight away, without waiting
+  // to hear the report back from a digipeater or APRS-IS.
+  mine(){
+    const d = this.d; if (typeof MAP === 'undefined' || !d) return;
+    const o = d.obs, pos = d.pos, call = d.call;
+    if (this.mineKey && (this.mineKey !== call || !d.on)) { const old = MAP.ents[this.mineKey]; if (old && old.mineWx) { if (MAP.marks[this.mineKey]) { MAP.marks[this.mineKey].remove(); delete MAP.marks[this.mineKey]; } delete MAP.ents[this.mineKey]; } this.mineKey = null; }
+    if (!d.on || !o || !pos || !call || Date.now() - o.at > 15 * 60000) return;
+    const r = d.rapid, ms = r && r.speed != null ? r.speed : o.wind, dir = r && r.dir != null ? r.dir : o.dir;
+    const wx = {tf: o.tempC != null ? o.tempC * 9 / 5 + 32 : null, spd: ms != null ? ms * 2.23694 : 0, dir: dir};
+    const had = MAP.ents[call];
+    MAP.upd(call, {label:call, lat:+pos.lat, lon:+pos.lon, symT:'/', symC:'_', ts:Math.max(o.at, had && had.last || 0), wx, comment: d.wxComment || 'Tempest', kind:(had && had.kind)}, 'rf');
+    const e = MAP.ents[call]; e.is = true; e.mineWx = true; this.mineKey = call;
+    if (MAP.map) MAP.draw(e);
+  },
   badge(){
     const o = this.d && this.d.obs, fresh = o && Date.now() - o.at < 5 * 60000;
     if (!MAP.map) return;
@@ -6470,7 +6486,7 @@ const WXS = {
     $('#wxsState').textContent = !d.on ? 'Turn on "Use my Tempest weather station" below to start.' : d.state === 'receiving' && d.obs ? d.detail + '. Last reading ' + fmtTime(d.obs.at) + '.' : d.state === 'listening' ? d.detail + '. Waiting for the first reading (up to a minute).' : d.detail || '';
     if (full || document.activeElement.closest && !document.activeElement.closest('#wxsSetPanel')) {
       $('#wxsOn').checked = !!d.on; $('#wxsElev').value = d.wxElevFt || ''; $('#wxsPort').value = d.wxPort || ''; $('#wxsVia').value = d.wxVia || 'off'; $('#wxsEvery').value = d.wxEvery || '10';
-      $('#wxsCall').value = d.wxCall || ''; $('#wxsCall').placeholder = MY.call || 'Your callsign'; $('#wxsPath').value = d.wxPath || ''; $('#wxsComment').value = d.wxComment || '';
+      $('#wxsCall').value = d.wxCall || ''; $('#wxsCall').placeholder = d.call || 'Your callsign with -13'; $('#wxsLat').value = d.wxLat || ''; $('#wxsLon').value = d.wxLon || ''; $('#wxsPath').value = d.wxPath || ''; $('#wxsComment').value = d.wxComment || '';
     }
     $('#wxsLast').textContent = d.lastSent ? 'Last report sent ' + fmtTime(d.lastSent) + '.' : '';
     $('#wxsPkt').textContent = d.lastPacket ? 'Last sent: ' + d.lastPacket : d.preview ? 'A report looks like: ' + d.preview : '';
@@ -6515,7 +6531,7 @@ const WXS = {
   },
   async save(){
     try { this.d = await api('/api/weather', {wxOn:$('#wxsOn').checked ? 'true' : 'false', wxElevFt:$('#wxsElev').value.trim(), wxPort:$('#wxsPort').value.trim(), wxVia:$('#wxsVia').value, wxEvery:$('#wxsEvery').value,
-      wxCall:$('#wxsCall').value.trim().toUpperCase(), wxPath:$('#wxsPath').value.trim().toUpperCase(), wxComment:$('#wxsComment').value.trim()}); this.render(true); this.badge(); toast('Weather station settings saved.'); }
+      wxCall:$('#wxsCall').value.trim().toUpperCase(), wxLat:$('#wxsLat').value.trim(), wxLon:$('#wxsLon').value.trim(), wxPath:$('#wxsPath').value.trim().toUpperCase(), wxComment:$('#wxsComment').value.trim()}); this.render(true); this.badge(); toast('Weather station settings saved.'); }
     catch(e){ toast(e.message, true); }
   }
 };

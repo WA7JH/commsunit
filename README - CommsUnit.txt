@@ -948,3 +948,16 @@ What's new in 2.1.0
   are on the map (in °C when the map uses kilometers).
 - One button on the map hides and shows the map controls, in the same spot.
 - Focus on a station or object now hides grouped repeater towers too.
+
+What's new in 2.2.0
+- Your Tempest is now its own weather station, on your map and on APRS.
+  - Reports go out as your callsign with SSID 13 (for example WA7JH-13)
+    unless you set a different "From callsign" on the Weather Station page.
+    Your main callsign stays your regular station. If you had left "From
+    callsign" blank, reports used to go out under your main callsign.
+  - New Latitude and Longitude fields on the Weather Station page put the
+    weather station where the Tempest is mounted. Leave them blank to use your
+    station's location.
+  - It shows on your own map straight away, as the anemometer with live
+    temperature and wind, without waiting to hear it back from a digipeater or
+    APRS-IS.

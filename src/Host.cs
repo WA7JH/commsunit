@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.2.0.0")]
 
 namespace CommsUnit
 {
@@ -1374,6 +1374,23 @@ namespace CommsUnit
         public static bool On { get { return Settings.Get("wxOn") == "true"; } }
         public static int Port { get { int p; return int.TryParse(Settings.Get("wxPort"), out p) && p > 0 ? p : 50222; } }
         static string Cfg(string k, string d) { var v = Settings.Get(k); return string.IsNullOrEmpty(v) ? d : v; }
+        // The weather station goes out as its own station: its own callsign (your call with SSID 13 unless you set one)
+        // and, if you set one, its own location (where the Tempest is mounted).
+        public static string WxCall()
+        {
+            var c = Settings.Get("wxCall"); if (!string.IsNullOrEmpty(c)) return c.Trim().ToUpperInvariant();
+            var me = Station.Call(); if (string.IsNullOrEmpty(me)) return "";
+            int d = me.IndexOf('-'); return (d > 0 ? me.Substring(0, d) : me).ToUpperInvariant() + "-13";
+        }
+        public static Dictionary<string, object> WxPos()
+        {
+            double la, lo;
+            if (double.TryParse(Settings.Get("wxLat") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out la)
+             && double.TryParse(Settings.Get("wxLon") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lo)
+             && Math.Abs(la) <= 90 && Math.Abs(lo) <= 180 && !(la == 0 && lo == 0))
+                return new Dictionary<string, object> { { "lat", la }, { "lon", lo } };
+            return Station.Pos();
+        }
         static double Num(string k, double d) { double v; return double.TryParse(Settings.Get(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : d; }
 
         public static void Init()
@@ -1454,7 +1471,8 @@ namespace CommsUnit
         public static Dictionary<string, object> Now()
         {
             var r = new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port } };
-            foreach (var k in new[] { "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxPort" }) r[k] = Settings.Get(k) ?? "";
+            foreach (var k in new[] { "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxPort", "wxLat", "wxLon" }) r[k] = Settings.Get(k) ?? "";
+            r["call"] = WxCall(); r["pos"] = WxPos();
             lock (gate)
             {
                 long now = Jobs.Now();
@@ -1478,7 +1496,7 @@ namespace CommsUnit
                 r["hist"] = h5;
             }
             r["lastSent"] = lastSent; r["lastPacket"] = LastPacket;
-            try { var pk = Packet(); if (pk != null) r["preview"] = Cfg("wxCall", Station.Call() ?? "N0CALL") + ">APDW18:" + pk; } catch { }
+            try { var pk = Packet(); if (pk != null) r["preview"] = (WxCall().Length > 0 ? WxCall() : "N0CALL") + ">APDW18:" + pk; } catch { }
             return r;
         }
 
@@ -1488,7 +1506,7 @@ namespace CommsUnit
         {
             double[] o; long at; lock (gate) { o = obs; at = obsAt; }
             if (o == null || Jobs.Now() - at > 10 * 60000) return null;
-            var pos = Station.Pos(); if (pos == null) return null;
+            var pos = WxPos(); if (pos == null) return null;
             double mph = 2.23694; long now = Jobs.Now(), mid = Jobs.Epoch(DateTime.Today.ToUniversalTime());
             double inch = 1 / 25.4 * 100;
             string wd = (double.IsNaN(o[4]) ? "..." : ((int)Math.Round(o[4]) % 360).ToString("000")) + "/" + (double.IsNaN(o[2]) ? "..." : ((int)Math.Round(o[2] * mph)).ToString("000"));
@@ -1503,8 +1521,8 @@ namespace CommsUnit
         static string Tf(double f) { int v = (int)Math.Round(f); return v < 0 ? "-" + Math.Abs(v).ToString("00") : v.ToString("000"); }
         public static string SendNow()
         {
-            string info = Packet(); if (info == null) return Station.Pos() == null ? "set your station's location first (Configuration > APRS)" : "no reading from the Tempest in the last 10 minutes";
-            string call = Cfg("wxCall", Station.Call() ?? ""); if (call.Length == 0) return "set your callsign first";
+            string info = Packet(); if (info == null) return WxPos() == null ? "set your station's location first (Configuration > APRS)" : "no reading from the Tempest in the last 10 minutes";
+            string call = WxCall(); if (call.Length == 0) return "set your callsign first";
             string via = Cfg("wxVia", "off"); bool ok = false; string err = null;
             if (via == "rf" || via == "both") { if (ObjectBeacons.SendPacket(call, Cfg("wxPath", "WIDE2-1"), info)) ok = true; else err = "the TNC isn't running"; }
             if (via == "is" || via == "both") { var e = AprsIs.Send(call, info, "weather report"); if (e == null) ok = true; else err = e; }
@@ -6910,7 +6928,7 @@ namespace CommsUnit
                                 else if (b.ContainsKey("test") && Devices.Fake) Tempest.Handle(Str(b, "test"), "test");
                                 else
                                 {
-                                    foreach (var k in new[] { "wxOn", "wxPort", "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? "");
+                                    foreach (var k in new[] { "wxOn", "wxPort", "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxLat", "wxLon" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? "");
                                     if (b.ContainsKey("wxOn") || b.ContainsKey("wxPort")) Tempest.Apply();
                                 }
                             }
