@@ -1013,6 +1013,15 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 2.7.2
+- Map: an APRS (stations and objects) switch shows or hides everything from
+  APRS at once: stations, gateways, digipeaters, weather stations, objects
+  and tracks. Aircraft, ships, buoys and weather layers stay. APRS objects
+  is still there for hiding only the objects.
+- The map's Hide controls button works on the first click, even when the
+  map is taller than the window.
+- The map's APRS choices apply right after a restart.
+
 What's new in 2.7.1
 - The APRS objects switch also hides your own objects and grouped repeater
   towers. Opening a hidden object from another page (Map it) focuses it,

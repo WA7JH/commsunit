@@ -853,6 +853,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
       <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
       <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
+      <label class="check small" title="Everything from APRS, by radio or internet: stations, gateways, digipeaters, weather stations, objects and their tracks. Aircraft, ships, buoys and weather layers stay. A focused one still shows."><input type="checkbox" id="mapAprs" checked> APRS (stations and objects)</label>
       <label class="check small" title="Objects and items sent over APRS: events, shelters, nets, your own objects and others. A focused object still shows."><input type="checkbox" id="mapObjs" checked> APRS objects</label>
       <label class="check small" title="Headlights and markers on vehicles, porch lights and lit windows, from 30 minutes before sunset to 30 minutes after sunrise where each one is"><input type="checkbox" id="mapNightLights" checked> Night lights</label>
       <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
@@ -5166,7 +5167,7 @@ const MAP = {
   towerGroups(){
     if (!this.map) return;
     if (!this.tgLayer) { this.tgLayer = L.layerGroup().addTo(this.map); this.map.on('zoomend', () => this.towerGroups()); }
-    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && (!e.obj || $('#mapObjs').checked || e.key === this.focusKey) && (!this.focusKey || e.key === this.focusKey));   // Focus, and the APRS objects switch shows only the focused station: no tower groups
+    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && (($('#mapAprs').checked && (!e.obj || $('#mapObjs').checked)) || e.key === this.focusKey) && (!this.focusKey || e.key === this.focusKey));   // Focus, and the APRS objects switch shows only the focused station: no tower groups
     const pts = towers.map(e => ({e, p:this.map.project([e.lat, e.lon], z)})), groups = [], used = new Set();
     pts.forEach(a => { if (used.has(a.e.key)) return; const g = [a]; used.add(a.e.key); pts.forEach(b => { if (!used.has(b.e.key) && a.p.distanceTo(b.p) < px) { g.push(b); used.add(b.e.key); } }); groups.push(g); });
     const want = new Set();
@@ -5208,7 +5209,7 @@ const MAP = {
       const tiles = this.tiles = L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
       this.base = tiles; tiles.setOpacity((+$('#mapFade').value||100)/100);
       // Add object in the map's upper right, also when the controls are hidden or in full screen.
-      const AddC = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn primary'); b.type='button'; b.textContent='Add object'; b.title='Place a new APRS object on the map'; L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); $('#mapAddObj').click(); }); L.DomEvent.disableClickPropagation(b); return b; }});
+      const AddC = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn primary'); b.type='button'; b.textContent='Add object'; b.title='Place a new APRS object on the map'; L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); $('#mapAddObj').click(); }); L.DomEvent.disableClickPropagation(b); return b; }});
       new AddC({position:'topright'}).addTo(this.map);
       // A small full screen button under the zoom buttons: fills the screen with just the map.
       const FullC = L.Control.extend({onAdd(){ const w = L.DomUtil.create('div','leaflet-bar mapfull-ctl'), a = L.DomUtil.create('a','',w); a.href='#'; a.setAttribute('role','button'); a.id='mapFullCtl'; a.title='Full screen map (Esc to exit)'; a.setAttribute('aria-label', a.title); a.innerHTML = FULL_ICON.on; L.DomEvent.on(a,'click',ev => { L.DomEvent.stop(ev); if (document.fullscreenElement) document.exitFullscreen(); else $('#mapBox').requestFullscreen().catch(() => toast('Full screen isn\'t available here.', true)); }); L.DomEvent.disableClickPropagation(w); return w; }});
@@ -5236,7 +5237,7 @@ const MAP = {
     $('section[data-page="map"]').classList.toggle('ctlhidden', !!MAP.ctlHidden);
     if (this.map) {
       // One button on the map, in the same spot, that hides and shows the controls.
-      if (!this.ctlBtn) { const C = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn'); b.type='button'; b.id='mapCtlToggle'; L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); setCtlHidden(!MAP.ctlHidden); }); return b; }}); this.ctlBtn = new C({position:'topright'}).addTo(this.map); }
+      if (!this.ctlBtn) { const C = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn'); b.type='button'; b.id='mapCtlToggle'; L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); setCtlHidden(!MAP.ctlHidden); }); return b; }}); this.ctlBtn = new C({position:'topright'}).addTo(this.map); }
       const tb = this.ctlBtn.getContainer(); tb.textContent = MAP.ctlHidden ? 'Show controls' : 'Hide controls'; tb.title = MAP.ctlHidden ? 'Show the map controls' : 'Hide the map controls for a bigger map';
       setTimeout(() => this.map.invalidateSize(), 50); }
   },
@@ -5278,6 +5279,7 @@ const MAP = {
   visible(e){ if (this.focusKey && e.key !== this.focusKey) return false;
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
+    if (!e.ac && !e.ship && !e.aton && this.focusKey !== e.key && !$('#mapAprs').checked) return false;   // all of APRS turned off on the map
     if (e.obj && !e.ac && !e.ship && this.focusKey !== e.key && !$('#mapObjs').checked) return false;   // APRS objects turned off on the map
     if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
     if (e.obj && this.focusKey !== e.key && typeof ACS !== 'undefined' && ACS.list.some(x => x.name === e.label)) return false; /* your own aircraft or ship copy, while CommsUnit sends it */ if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
@@ -5382,7 +5384,7 @@ const MAP = {
     const style = hi ? {color:'#F0B03C', weight:4, opacity:.95} : {color:'#62C6D3', weight:2.5, opacity:.85};
     if (!ln) ln = this.lines[e.key] = L.polyline(pts, style).addTo(this.map); else { ln.setLatLngs(pts); ln.setStyle(style); }
   },
-  redrawAll(){ Object.values(this.ents).forEach(e => this.draw(e)); this.drawObjs(); this.mine(); },
+  redrawAll(){ let bad = 0; Object.values(this.ents).forEach(e => { try { this.draw(e); } catch(x){ if (!bad++) console.warn('Map: could not draw ' + e.key + ': ' + x.message); } }); this.drawObjs(); this.mine(); },   // one bad entity mustn't stop the rest
   // Info window: header (symbol, name, subtitle), a grid of facts, a muted line, then action buttons.
   popup(e){
     const dist = MY.lat!=null && e.lat!=null ? fmtDist(distKm(MY.lat,MY.lon,e.lat,e.lon))+' '+compass(bearing(MY.lat,MY.lon,e.lat,e.lon)) : '';
@@ -5479,7 +5481,7 @@ const MAP = {
     this.objs.forEach(o => {
       const z = this.sz();
       const icon = L.divIcon({className:'aprs obj mine', html:symHtml(o.sym[0], o.sym[1], z)+this.lab(esc(o.name), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
-      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !$('#mapObjs').checked);   // Focus, or APRS objects turned off
+      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && (!$('#mapObjs').checked || !$('#mapAprs').checked));   // Focus, or APRS objects turned off
       let m = this.objMarks[o.name];
       if (hidden) { if (m) { m.remove(); delete this.objMarks[o.name]; } return; }
       if (!m) {
@@ -5555,7 +5557,7 @@ $('#mapAddObj').onclick = () => {
   $('#mapBox').classList.toggle('placing', MAP.placing);
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
-function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, objs:$('#mapObjs').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
+function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, objs:$('#mapObjs').checked, aprs:$('#mapAprs').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -5574,7 +5576,7 @@ function loadMapPrefs(){
   if (p.stale != null) $('#mapStale').value = p.stale;
   if (p.dark != null) $('#mapDark').checked = !!p.dark;
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
-  if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me; if (p.objs != null) $('#mapObjs').checked = !!p.objs;
+  if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me; if ((p.objs != null && $('#mapObjs').checked !== !!p.objs) || (p.aprs != null && $('#mapAprs').checked !== !!p.aprs)) { if (p.objs != null) $('#mapObjs').checked = !!p.objs; if (p.aprs != null) $('#mapAprs').checked = !!p.aprs; $('#mapObjs').disabled = !$('#mapAprs').checked; if (MAP.map) setTimeout(() => { MAP.redrawAll(); MAP.towerGroups(); }, 0); }   // objects drawn before the saved choice loaded
   if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.ltg != null) $('#mapLtg').checked = !!p.ltg; if (p.ltgop != null) $('#mapLtgOp').value = p.ltgop; if (p.ltgnear != null) $('#mapLtgNear').checked = !!p.ltgnear; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
   if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.lbr != null) $('#mapLightBr').value = p.lbr;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
@@ -5612,7 +5614,7 @@ async function mapIt(key){
   go('map'); await MAP.show();
   const hh = TNC.heard[key];
   if (!MAP.ents[key] && hh && hh.lat!=null) MAP.upd(key, {label:key, lat:hh.lat, lon:hh.lon, comment:hh.comment, kind:hh.kind, ts:hh.last}, 'rf');
-  if (key.startsWith('obj:') && !$('#mapObjs').checked && MAP.focusKey !== key) MAP.setFocus(key);   // objects are turned off: focus shows just this one
+  { const x = MAP.ents[key]; const off = (!$('#mapAprs').checked && !(x && (x.ac || x.ship || x.aton))) || (key.startsWith('obj:') && !$('#mapObjs').checked); if (off && MAP.focusKey !== key) MAP.setFocus(key); }   // turned off on the map: focus shows just this one
   const e = MAP.ents[key], own = key.startsWith('obj:') && MAP.objMarks[key.slice(4)];
   if (e && !MAP.visible(e)) { $('#mapSrc').value = 'both'; saveMapPrefs(); $('#mapIsKm').style.display=''; ISF.apply(); MAP.redrawAll(); }
   const m = own || MAP.marks[key];
@@ -5752,6 +5754,7 @@ $('#mapLtgNear').addEventListener('change', () => { saveMapPrefs(); WX.ltgSpots(
 $('#mapWxPlay').onclick = () => WX.play();
 $('#mapAton').addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); });
 $('#mapObjs').addEventListener('change', () => { saveMapPrefs(); if (MAP.map) MAP.map.closePopup(); MAP.redrawAll(); MAP.towerGroups(); });
+$('#mapAprs').addEventListener('change', () => { $('#mapObjs').disabled = !$('#mapAprs').checked; saveMapPrefs(); if (MAP.map) MAP.map.closePopup(); MAP.redrawAll(); MAP.towerGroups(); });
 $('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
 $('#mapLightBr').addEventListener('input', () => { saveMapPrefs(); LAMPS.tick(); });
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };

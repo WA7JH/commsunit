@@ -339,6 +339,7 @@ The controls above the map come in five panels. The **Hide controls** button at 
 | Show | Heard on the radio, from APRS-IS (internet), or both. |
 | APRS-IS area | How far around your station to show APRS-IS traffic: 15 to 1,000 miles, or a custom distance. |
 | My label / My station | Show or hide your callsign, and your own dot. |
+| APRS (stations and objects) | Show or hide everything from APRS, by radio or internet: stations, gateways, digipeaters, weather stations, objects and their tracks. Aircraft, ships, buoys and the weather layers stay. Something you focus on still shows. |
 | APRS objects | Show or hide every APRS object and item on the map: events, shelters, nets, your own objects and everyone else's. An object you focus on still shows. To hide only one station's objects, use **Hide this station's objects** in one of its object windows. |
 | Night lights | Vehicle headlights, porch lights and lit buildings at night (on by default). See [Night lights](#night-lights). |
 | Remove after | Stations and objects fade at half this time and disappear after it (default 2 hours, or Never). Your own objects always stay. |
