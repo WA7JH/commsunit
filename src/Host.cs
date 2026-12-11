@@ -1,4 +1,5 @@
-// Dire Wolf Studio - a modern Windows front end for the Dire Wolf software TNC tools.
+// CommsUnit - an emergency communications station for amateur radio, built on the Dire Wolf software TNC tools.
+// (Formerly Dire Wolf Studio.)
 // Small host process: runs the Dire Wolf command-line tools, streams their output to a
 // local web UI (served on the loopback interface only) and opens that UI in an Edge app window.
 // Targets .NET Framework 4.x, which ships with Windows 10 and 11, so no install is needed.
@@ -18,16 +19,16 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-[assembly: AssemblyTitle("Dire Wolf Studio")]
-[assembly: AssemblyProduct("Dire Wolf Studio")]
-[assembly: AssemblyDescription("Dire Wolf Studio, a Windows interface for the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
+[assembly: AssemblyTitle("CommsUnit")]
+[assembly: AssemblyProduct("CommsUnit")]
+[assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("1.51.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("1.51.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
 
-namespace DireWolfStudio
+namespace CommsUnit
 {
     static class Program
     {
@@ -56,14 +57,27 @@ namespace DireWolfStudio
         [STAThread]
         static int Main(string[] args)
         {
-            AppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DireWolfStudio");
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            AppDataDir = Path.Combine(local, "CommsUnit");
+            // Formerly Dire Wolf Studio: copy its settings, maps, objects and backups over the first time (the old folder is left as it was).
+            string oldDir = Path.Combine(local, "DireWolfStudio"); bool migrated = false;
+            try { if (!Directory.Exists(AppDataDir) && Directory.Exists(oldDir)) { CopyDir(oldDir, AppDataDir); migrated = true; } } catch { }
             try { Directory.CreateDirectory(AppDataDir); } catch { }
             Log.Start(Path.Combine(AppDataDir, "studio.log"));
+            if (migrated) Log.Write("Copied settings from the Dire Wolf Studio folder (" + oldDir + ")");
+
             Jobs.DwLogPath = Path.Combine(AppDataDir, "direwolf.log");   // everything Dire Wolf prints, for troubleshooting
             try { if (File.Exists(Jobs.DwLogPath) && new FileInfo(Jobs.DwLogPath).Length > 2 * 1024 * 1024) { File.Copy(Jobs.DwLogPath, Jobs.DwLogPath + ".old", true); File.Delete(Jobs.DwLogPath); } } catch { }
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Fatal(e.ExceptionObject as Exception);
             try { return Run(args); }
             catch (Exception ex) { Fatal(ex); return 1; }
+        }
+
+        static void CopyDir(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (var f in Directory.GetFiles(from)) { var n = Path.GetFileName(f); if (n == "instance.txt") continue; try { File.Copy(f, Path.Combine(to, n), false); } catch { } }
+            foreach (var d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)));
         }
 
         static void Fatal(Exception ex)
@@ -75,8 +89,8 @@ namespace DireWolfStudio
                 try
                 {
                     System.Windows.Forms.MessageBox.Show(
-                        "Dire Wolf Studio stopped because of an error:\n\n" + (ex == null ? "unknown" : ex.Message) +
-                        "\n\nDetails are in " + Log.FilePath, "Dire Wolf Studio",
+                        "CommsUnit stopped because of an error:\n\n" + (ex == null ? "unknown" : ex.Message) +
+                        "\n\nDetails are in " + Log.FilePath, "CommsUnit",
                         System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
                 }
                 catch { }
@@ -98,7 +112,7 @@ namespace DireWolfStudio
                 else if (args[i] == "--fake-devices") Devices.Fake = true;
                 else if (args[i] == "--background") Background = true;
             }
-            Log.Write("Starting Dire Wolf Studio " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " on " + Environment.OSVersion + ", .NET " + Environment.Version + ", exe in " + AppDomain.CurrentDomain.BaseDirectory);
+            Log.Write("Starting CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " on " + Environment.OSVersion + ", .NET " + Environment.Version + ", exe in " + AppDomain.CurrentDomain.BaseDirectory);
 
             if (IsWindows)
             {
@@ -158,10 +172,10 @@ namespace DireWolfStudio
                 Log.Write("Self-test failed: could not load the page from 127.0.0.1:" + Port);
                 if (IsWindows)
                     System.Windows.Forms.MessageBox.Show(
-                        "Dire Wolf Studio started its local server on 127.0.0.1:" + Port + " but could not reach it.\n\n" +
+                        "CommsUnit started its local server on 127.0.0.1:" + Port + " but could not reach it.\n\n" +
                         "Security software on this computer may be blocking local connections for programs that aren't signed. " +
-                        "Ask your IT team to allow DireWolfStudio.exe, or try running it from a different folder.\n\nLog: " + Log.FilePath,
-                        "Dire Wolf Studio", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
+                        "Ask your IT team to allow CommsUnit.exe, or try running it from a different folder.\n\nLog: " + Log.FilePath,
+                        "CommsUnit", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
             }
             else Log.Write("Self-test OK");
 
@@ -265,7 +279,7 @@ namespace DireWolfStudio
 
     // ---------------------------------------------------------------- CAT push to talk (Dire Wolf for Windows has no hamlib)
     // The configuration carries a comment line such as
-    //   # Dire Wolf Studio CAT PTT: protocol=anytone port=COM5 baud=115200 civ=94 channel=0
+    //   # CommsUnit CAT PTT: protocol=anytone port=COM5 baud=115200 civ=94 channel=0
     // Dire Wolf runs with "-d o", prints "PTT 0 = 1" / "PTT 0 = 0", and we send the radio's own commands.
     class CatPtt
     {
@@ -286,7 +300,7 @@ namespace DireWolfStudio
                 if (!File.Exists(path)) return null;
                 foreach (var raw in File.ReadAllLines(path))
                 {
-                    var m = System.Text.RegularExpressions.Regex.Match(raw, @"^#\s*Dire Wolf Studio CAT PTT:\s*(.*)$");
+                    var m = System.Text.RegularExpressions.Regex.Match(raw, @"^#\s*(?:CommsUnit|Dire Wolf Studio) CAT PTT:\s*(.*)$");
                     if (!m.Success) continue;
                     var c = new CatPtt();
                     foreach (System.Text.RegularExpressions.Match kv in System.Text.RegularExpressions.Regex.Matches(m.Groups[1].Value, @"(\w+)=(\S+)"))
@@ -738,7 +752,7 @@ namespace DireWolfStudio
             get
             {
                 if (!Program.IsWindows) return Settings.Get("runAtLogin") == "true";
-                try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("DireWolfStudio") != null; }
+                try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && (k.GetValue("CommsUnit") != null || k.GetValue("DireWolfStudio") != null); }
                 catch { return false; }
             }
             set
@@ -746,10 +760,17 @@ namespace DireWolfStudio
                 if (!Program.IsWindows) { Settings.Set("runAtLogin", value ? "true" : "false"); return; }
                 using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
                 {
-                    if (value) k.SetValue("DireWolfStudio", "\"" + Assembly.GetExecutingAssembly().Location + "\" --background");
-                    else k.DeleteValue("DireWolfStudio", false);
+                    k.DeleteValue("DireWolfStudio", false);   // the old name
+                    if (value) k.SetValue("CommsUnit", "\"" + Assembly.GetExecutingAssembly().Location + "\" --background");
+                    else k.DeleteValue("CommsUnit", false);
                 }
             }
+        }
+        // Formerly Dire Wolf Studio: if it was set to start at sign-in, point that at CommsUnit instead.
+        public static void Migrate()
+        {
+            if (!Program.IsWindows) return;
+            try { bool old; using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) old = k != null && k.GetValue("DireWolfStudio") != null; if (old) Enabled = true; } catch { }
         }
     }
 
@@ -761,9 +782,9 @@ namespace DireWolfStudio
             var ctx = new System.Windows.Forms.ApplicationContext();
             var icon = new System.Windows.Forms.NotifyIcon();
             try { icon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location); } catch { icon.Icon = System.Drawing.SystemIcons.Application; }
-            icon.Text = "Dire Wolf Studio";
+            icon.Text = "CommsUnit";
             var menu = new System.Windows.Forms.ContextMenuStrip();
-            menu.Items.Add("Open Dire Wolf Studio", null, (s, e) => Ui.Launch(url));
+            menu.Items.Add("Open CommsUnit", null, (s, e) => Ui.Launch(url));
             menu.Items.Add("Open in my web browser", null, (s, e) => { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { } });
             menu.Items.Add("Show log file", null, (s, e) => { try { Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true }); } catch { } });
             menu.Items.Add("Show Dire Wolf's log", null, (s, e) => { try { if (Jobs.DwLogPath != null && File.Exists(Jobs.DwLogPath)) Process.Start(new ProcessStartInfo(Jobs.DwLogPath) { UseShellExecute = true }); } catch { } });
@@ -783,7 +804,7 @@ namespace DireWolfStudio
                 if (Program.WindowClosed && !told)
                 {
                     told = true;
-                    try { icon.ShowBalloonTip(6000, "Dire Wolf Studio is still running", Jobs.TncRunning ? "The TNC keeps running. Right-click this icon to open the window or quit." : "Right-click this icon to open the window or quit.", System.Windows.Forms.ToolTipIcon.Info); } catch { }
+                    try { icon.ShowBalloonTip(6000, "CommsUnit is still running", Jobs.TncRunning ? "The TNC keeps running. Right-click this icon to open the window or quit." : "Right-click this icon to open the window or quit.", System.Windows.Forms.ToolTipIcon.Info); } catch { }
                 }
                 if (!Program.WindowClosed) told = false;
             };
@@ -1244,7 +1265,7 @@ namespace DireWolfStudio
     }
 
     // ---------------------------------------------------------------- settings
-    // ---------------------------------------------------------------- Backups: Studio's settings plus direwolf.conf in one file.
+    // ---------------------------------------------------------------- Backups: CommsUnit's settings plus direwolf.conf in one file.
     // A dated copy is kept automatically once a day (the last 14), and before every restore.
     // ---------------------------------------------------------------- Bulletins: BLN0-BLN9 (general), BLNA-BLNZ (announcements),
     // and group bulletins (BLN1KARS). Heard ones are kept 48 hours; your own repeat on a schedule until they expire.
@@ -1334,7 +1355,7 @@ namespace DireWolfStudio
 
     // ---------------------------------------------------------------- Tempest weather station
     // The Tempest hub broadcasts its readings on the local network (UDP port 50222): a full observation every
-    // minute, wind every 3 seconds, and lightning strikes as they happen. Studio listens (no internet needed),
+    // minute, wind every 3 seconds, and lightning strikes as they happen. CommsUnit listens (no internet needed),
     // keeps 48 hours of history, and can send standard APRS weather reports by radio and/or APRS-IS.
     static class Tempest
     {
@@ -1511,7 +1532,7 @@ namespace DireWolfStudio
         public static void Init() { timer = new Timer(_ => { try { Daily(); } catch (Exception ex) { Log.Write("Backup: " + ex.Message); } }, null, 60000, 3600000); }
         public static Dictionary<string, object> Make()
         {
-            var d = new Dictionary<string, object> { { "kind", "Dire Wolf Studio backup" }, { "version", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "made", DateTime.Now.ToString("yyyy-MM-dd HH:mm") } };
+            var d = new Dictionary<string, object> { { "kind", "CommsUnit backup" }, { "version", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "made", DateTime.Now.ToString("yyyy-MM-dd HH:mm") } };
             try { d["settings"] = Program.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(Settings.FilePath)); } catch { d["settings"] = new Dictionary<string, object>(); }
             try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) { d["direwolfConf"] = File.ReadAllText(cp); d["confName"] = Path.GetFileName(cp); } } catch { }
             return d;
@@ -1544,7 +1565,7 @@ namespace DireWolfStudio
         // Put a backup back: the settings, and direwolf.conf. The current state is saved first.
         public static void Restore(Dictionary<string, object> d)
         {
-            object st; if (d == null || !d.TryGetValue("settings", out st) || !(st is Dictionary<string, object>)) throw new Exception("That isn't a Dire Wolf Studio backup file.");
+            object st; if (d == null || !d.TryGetValue("settings", out st) || !(st is Dictionary<string, object>)) throw new Exception("That isn't a CommsUnit backup file.");
             Save("before-restore-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".json", Make());
             var set = (Dictionary<string, object>)st;
             Settings.ReplaceAll(set);
@@ -1631,7 +1652,7 @@ namespace DireWolfStudio
 
 
     // ---------------------------------------------------------------- Internet status
-    // Watches the connections the Studio already makes (APRS-IS, map tiles, weather, downloads) and, only when
+    // Watches the connections CommsUnit already makes (APRS-IS, map tiles, weather, downloads) and, only when
     // everything has been quiet for 2 minutes, tries one connection a minute to the map server to see if we're online.
     // ---------------------------------------------------------------- Aircraft types looked up online (hexdb.io), saved for offline use
     // Each aircraft is looked up once by its transponder code; answers (and "not known") are kept in aircraft-types.tsv.
@@ -2016,7 +2037,7 @@ namespace DireWolfStudio
             lat0 = lat; lon0 = lon; cosl = Math.Cos(lat * Math.PI / 180); tiles.Clear();
             var evs = new List<KeyValuePair<long, Dictionary<string, object>>>();
             var rnd = new Random(7); var map = Survey(); var usedR = new List<double[][]>(); var usedP = new List<double[]>();
-            Note = map.ok ? "" : "The map around your station isn't saved and Studio is offline, so ships and vehicles are placed without checking land and water.";
+            Note = map.ok ? "" : "The map around your station isn't saved and CommsUnit is offline, so ships and vehicles are placed without checking land and water.";
             Func<bool, double, double, double[], double[], double[][]> R = (water, mn, mx, fa, fb) => (map.ok ? Route(map, water, mn, mx, rnd, usedR) : null) ?? new[] { fa, fb };
             Func<bool, double[], double[]> P = (water, fb) => map.ok ? Spot(water ? map.water : map.land, rnd, usedP, fb) : fb;
             Func<double[]> ShoreSpot = () => map.ok && map.shore.Count > 0 ? Spot(map.shore, rnd, usedP, At(-1, .5)) : At(-1 + rnd.NextDouble() * 2, rnd.NextDouble() * 2);
@@ -2150,7 +2171,7 @@ namespace DireWolfStudio
         {
             var lines = File.ReadAllLines(path).Select(l => IgLine.IsMatch(l) ? "# (off while working offline) " + l : l);
             string outp = Path.Combine(Program.AppDataDir, "direwolf-offline.conf");
-            File.WriteAllLines(outp, new[] { "# Made by Dire Wolf Studio from " + path + " while working offline. Edit the original, not this copy." }.Concat(lines));
+            File.WriteAllLines(outp, new[] { "# Made by CommsUnit from " + path + " while working offline. Edit the original, not this copy." }.Concat(lines));
             return outp;
         }
     }
@@ -2163,7 +2184,7 @@ namespace DireWolfStudio
         static Timer timer;
         static bool online = true; static DateTime since = DateTime.UtcNow;
         public static void Init() { timer = new Timer(_ => Probe(), null, 15000, 60000); }
-        // Working offline (your choice): Studio makes no internet connections at all until you turn it off.
+        // Working offline (your choice): CommsUnit makes no internet connections at all until you turn it off.
         public static bool OfflineMode { get { return Settings.Get("offlineMode") == "true"; } }
         public static void Guard() { if (OfflineMode) throw new Exception("working offline"); }
         public static void SetOffline(bool off)
@@ -2303,7 +2324,7 @@ namespace DireWolfStudio
         public static bool AlertsUsed { get { return AlertsUsedFlag || (DateTime.UtcNow - AlertsAt).TotalMinutes < 30; } }
         static string Base { get { var v = Settings.Get("wxRadarBase"); return string.IsNullOrEmpty(v) ? "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/" : v; } }
         static string NwsBase { get { var v = Settings.Get("wxNwsBase"); return string.IsNullOrEmpty(v) ? "https://api.weather.gov" : v.TrimEnd('/'); } }
-        static string Ua { get { return "DireWolfStudio/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " (github.com/WA7JH/direwolf-studio)"; } }
+        static string Ua { get { return "CommsUnit/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " (github.com/WA7JH/commsunit)"; } }
         static byte[] Http(string url, string accept)
         {
             if (url.StartsWith("file:")) return File.ReadAllBytes(new Uri(url).LocalPath);
@@ -2777,14 +2798,14 @@ namespace DireWolfStudio
             string sym = S(c, "sym"); if (sym.Length != 2) sym = "/-";
             if (!(double.TryParse(S(c, "lat"), f, inv, out lat) && double.TryParse(S(c, "lon"), f, inv, out lon)))
             {
-                var m = System.Text.RegularExpressions.Regex.Match(Conf(), @"^# Dire Wolf Studio location: (\S+) (\S+)", System.Text.RegularExpressions.RegexOptions.Multiline);
+                var m = System.Text.RegularExpressions.Regex.Match(Conf(), @"^# (?:CommsUnit|Dire Wolf Studio) location: (\S+) (\S+)", System.Text.RegularExpressions.RegexOptions.Multiline);
                 if (!m.Success || !double.TryParse(m.Groups[1].Value, f, inv, out lat) || !double.TryParse(m.Groups[2].Value, f, inv, out lon)) return null;
             }
             return new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", sym }, { "comment", S(c, "comment") } };
         }
     }
 
-    // ---------------------------------------------------------------- Messages the Studio handles itself, even with the window closed:
+    // ---------------------------------------------------------------- Messages CommsUnit handles itself, even with the window closed:
     // answers to queries sent to your callsign, and the groups you host. Sees every message heard by radio (Dire Wolf's output)
     // and from APRS-IS, acknowledges them, and sends its own messages from an outbox with retries.
     static class MsgHost
@@ -2865,7 +2886,7 @@ namespace DireWolfStudio
             }
             else if (q == "?APRST") reply = src + ">" + dstPath;
             else if (q == "?APRS?") reply = "?APRSP ?APRST ?PING? ?VER";
-            else if (q == "?VER") reply = "Dire Wolf Studio " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " with Dire Wolf";
+            else if (q == "?VER") reply = "CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " with Dire Wolf";
             if (reply != null) SendNow(me, src, reply.Length > 67 ? reply.Substring(0, 67) : reply, via, false);
             Log.Write("Answered " + q + " from " + src + " by " + (via == "rf" ? "radio" : "internet"));
             Events.Publish(new Dictionary<string, object> { { "type", "autoAnswer" }, { "from", src }, { "q", q }, { "via", via }, { "ts", Jobs.Now() } });
@@ -3483,7 +3504,7 @@ namespace DireWolfStudio
         }
     }
 
-    // ---------------------------------------------------------------- APRS objects sent by the Studio
+    // ---------------------------------------------------------------- APRS objects sent by CommsUnit
     // Objects are kept in settings.json and sent through Dire Wolf's KISS port: when created or changed,
     // then on their own schedule while the TNC runs, even with the window closed. Deleting one sends it
     // marked as killed (repeated by KillQueue), so other stations remove it.
@@ -3722,7 +3743,7 @@ namespace DireWolfStudio
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -3884,7 +3905,7 @@ namespace DireWolfStudio
                     loginCall = call; loginKey = TxEnabled + Pass; Verified = false;
                     if (call != "N0CALL-S") filter += " g/" + call.Split('-')[0] + "*";   // messages addressed to you
                     foreach (var gn in Groups.Names()) filter += " g/" + gn;                  // and to the groups you host
-                    var login = Encoding.ASCII.GetBytes("user " + call + " pass " + pass + " vers DireWolfStudio " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " filter " + filter + "\r\n");
+                    var login = Encoding.ASCII.GetBytes("user " + call + " pass " + pass + " vers CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " filter " + filter + "\r\n");
                     st.Write(login, 0, login.Length);
                     string line;
                     bool loggedIn = false;
@@ -3934,9 +3955,9 @@ namespace DireWolfStudio
         static readonly System.Text.RegularExpressions.Regex Rx = new System.Text.RegularExpressions.Regex(@"^/tile/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
         static readonly TimeSpan MinAge = TimeSpan.FromDays(7);
         static int prunedOnce;
-        public static string UserAgent { get { return "DireWolfStudio/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " (amateur radio APRS map; Windows app)"; } }
+        public static string UserAgent { get { return "CommsUnit/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " (amateur radio APRS map; Windows app)"; } }
 
-        // A tile's PNG for Studio's own use (the simulation's land and water check): saved, or fetched like the map would.
+        // A tile's PNG for CommsUnit's own use (the simulation's land and water check): saved, or fetched like the map would.
         public static byte[] Get(int z, long x, long y)
         {
             using (var ms = new MemoryStream())
@@ -4347,7 +4368,7 @@ namespace DireWolfStudio
 
         // ---- Ship names from AIS-catcher's web view. Ships send their name only about every 6 minutes, so a ship
         // never seen before shows its MMSI until then. AIS-catcher's web view lists every ship it already knows,
-        // so Studio reads that list when it connects and every 3 minutes, and new ships are named right away.
+        // so CommsUnit reads that list when it connects and every 3 minutes, and new ships are named right away.
         public const int SdrWebPort = 8110;
         public static bool WebOn { get { return Settings.Get("aisWebOn") != "false"; } }
         public static string WebDefault { get { return Source == "sdr" ? "http://127.0.0.1:" + SdrWebPort : "http://" + Host + ":8100"; } }
@@ -4372,7 +4393,7 @@ namespace DireWolfStudio
         static string WebGet(string url)
         {
             var q = (HttpWebRequest)WebRequest.Create(url);
-            q.Timeout = 8000; q.ReadWriteTimeout = 15000; q.Proxy = null; q.UserAgent = "DireWolfStudio"; q.Accept = "application/json";
+            q.Timeout = 8000; q.ReadWriteTimeout = 15000; q.Proxy = null; q.UserAgent = "CommsUnit"; q.Accept = "application/json";
             using (var r = (HttpWebResponse)q.GetResponse()) using (var rd = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) return rd.ReadToEnd();
         }
         // Newer AIS-catcher: /api/v1/vessels (name, callsign, ship_type, length_m). Older: /api/ships.json
@@ -4824,7 +4845,7 @@ namespace DireWolfStudio
         public static List<Dictionary<string, object>> Devices()
         {
             var list = new List<Dictionary<string, object>>();
-            if (DireWolfStudio.Devices.Fake)
+            if (CommsUnit.Devices.Fake)
             {
                 list.Add(Dev("rtlsdr", "RTL-SDR", "RTL2838UHIDIR", "0BDA", "2838", "00000001", "WinUSB", @"USB\VID_0BDA&PID_2838\00000001"));
                 if (!File.Exists("/tmp/fake_sdr2_gone")) list.Add(Dev("rtlsdr", "RTL-SDR", "Bulk-In, Interface", "0BDA", "2838", "00001090", Settings.Get("fakeSdrDriver") ?? "RTL2832UUSB", @"USB\VID_0BDA&PID_2838\00001090"));
@@ -5617,7 +5638,7 @@ namespace DireWolfStudio
                         else
                         {
                             var rq = (HttpWebRequest)WebRequest.Create(f.Url);
-                            rq.Timeout = 5000; rq.ReadWriteTimeout = 5000; rq.UserAgent = "DireWolfStudio";
+                            rq.Timeout = 5000; rq.ReadWriteTimeout = 5000; rq.UserAgent = "CommsUnit";
                             rq.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
                             if (IsLocal(rq.RequestUri.Host)) rq.Proxy = null;   // a feeder on your own network: no proxy
                             using (var rs = (HttpWebResponse)rq.GetResponse()) using (var rd = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) text = rd.ReadToEnd();
@@ -5942,7 +5963,7 @@ namespace DireWolfStudio
         public string Tool;
         public Process Proc;           // when run with pipes
         public Pty Pty;                // when run in a pseudo console (Dire Wolf on Windows)
-        public KissTnc Kiss;           // when the TNC is a KISS TNC on a COM port, run by Studio itself
+        public KissTnc Kiss;           // when the TNC is a KISS TNC on a COM port, run by CommsUnit itself
         public int Pid { get { return Kiss != null ? 0 : Pty != null ? Pty.Pid : Proc.Id; } }
         public bool HasExited { get { return Kiss != null ? Kiss.Exited : Pty != null ? Pty.HasExited : Proc.HasExited; } }
         public bool WaitForExit(int ms) { return Kiss != null ? Kiss.Wait(ms) : Pty != null ? Pty.WaitForExit(ms) : Proc.WaitForExit(ms); }
@@ -5952,8 +5973,8 @@ namespace DireWolfStudio
 
     // ---------------------------------------------------------------- KISS TNC on a COM port
     // Talks KISS to the TNC, shows what it hears the way Dire Wolf does ("[0] CALL>DEST,PATH:info"), and serves a
-    // KISS TCP port so Studio and other programs (APRSIS32, YAAC, Winlink Express...) can send and receive
-    // through it, on this computer or, with remote access on, from other computers too. Studio sends the
+    // KISS TCP port so CommsUnit and other programs (APRSIS32, YAAC, Winlink Express...) can send and receive
+    // through it, on this computer or, with remote access on, from other computers too. CommsUnit sends the
     // station's position beacon itself, from the beacon settings in Configuration.
     class KissTnc
     {
@@ -5989,7 +6010,7 @@ namespace DireWolfStudio
                         try { sp.Open(); openErr = null; break; } catch (Exception ex) { openErr = ex; try { sp.Dispose(); } catch { } }
                     }
                     if (openErr != null) { say("KISS TNC: couldn't open " + Com + ": " + openErr.Message.TrimEnd('.') + ". Check the COM port in Configuration > Radio, and that no other program has it open."); code = 1; return; }
-                    say("Dire Wolf Studio KISS TNC on " + Com + " at " + Baud + " baud.");
+                    say("CommsUnit KISS TNC on " + Com + " at " + Baud + " baud.");
                     // Optional text commands first, for TNCs that need switching into KISS mode (one per line).
                     var init = Settings.Get("kissInit") ?? "";
                     foreach (var l in init.Replace("\r\n", "\n").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0))
@@ -6073,7 +6094,7 @@ namespace DireWolfStudio
                 new Thread(() => ClientLoop(c)) { IsBackground = true, Name = "kiss-client" }.Start();
             }
         }
-        // Frames from a KISS TCP client (Studio itself or another program) go to the TNC.
+        // Frames from a KISS TCP client (CommsUnit itself or another program) go to the TNC.
         void ClientLoop(TcpClient c)
         {
             try
@@ -6132,7 +6153,7 @@ namespace DireWolfStudio
             return head + ":" + s;
         }
 
-        // Studio's own position beacon by radio, from the PBEACON line in Configuration (Dire Wolf isn't there to send it).
+        // CommsUnit's own position beacon by radio, from the PBEACON line in Configuration (Dire Wolf isn't there to send it).
         static Timer beaconTimer; static DateTime nextBeacon = DateTime.MinValue;
         public static void InitBeacon() { beaconTimer = new Timer(_ => BeaconTick(), null, 30000, 30000); }
         static void BeaconTick()
@@ -6285,8 +6306,8 @@ namespace DireWolfStudio
             if (cat != null)
             {
                 string err = cat.Open();
-                if (err != null) Line(job, "out", "Dire Wolf Studio: couldn't open " + cat.Port + " for CAT push to talk: " + err);
-                else Line(job, "out", "Dire Wolf Studio: CAT push to talk (" + cat.Describe + ") on " + cat.Port + " at " + cat.Baud + " baud.");
+                if (err != null) Line(job, "out", "CommsUnit: couldn't open " + cat.Port + " for CAT push to talk: " + err);
+                else Line(job, "out", "CommsUnit: CAT push to talk (" + cat.Describe + ") on " + cat.Port + " at " + cat.Baud + " baud.");
             }
 
             if (tool == "direwolf" && Program.IsWindows && Settings.Get("usePty") != "false")
@@ -6333,7 +6354,7 @@ namespace DireWolfStudio
         }
 
         // The TNC is a KISS TNC on a COM port (TinyTrak4, TNC-Pi, Mobilinkd, NinoTNC, a radio in KISS mode):
-        // Studio runs it in place of Dire Wolf, and everything else works the same way.
+        // CommsUnit runs it in place of Dire Wolf, and everything else works the same way.
         static Job StartKiss(List<string> args, bool auto)
         {
             var job = new Job { Tool = "direwolf", Started = DateTime.Now, AutoRestarted = auto, Args = args.ToList() };
@@ -6807,7 +6828,7 @@ namespace DireWolfStudio
             if (!Authorized(r))
             {
                 Log.Write("Refused request " + r.Method + " " + r.Path + " (missing key or wrong host)");
-                Send(s, 403, "text/plain", Encoding.UTF8.GetBytes("Dire Wolf Studio: open this app from its shortcut."));
+                Send(s, 403, "text/plain", Encoding.UTF8.GetBytes("CommsUnit: open this app from its shortcut."));
                 return;
             }
             try
@@ -6968,7 +6989,7 @@ namespace DireWolfStudio
                                     // A one-off kill for an object your callsign sent from elsewhere.
                                     string kn = (Str(b, "killName") ?? "").Trim(), sym = Str(b, "sym") ?? "//", via = Str(b, "via") ?? "rf";
                                     if (kn.Length == 0 || kn.Length > 9 || sym.Length != 2) throw new Exception("That object can't be killed from here.");
-                                    if (!System.Text.RegularExpressions.Regex.IsMatch((Str(b, "from") ?? "").ToUpperInvariant(), @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("That object wasn't sent by a callsign Studio can send as.");
+                                    if (!System.Text.RegularExpressions.Regex.IsMatch((Str(b, "from") ?? "").ToUpperInvariant(), @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("That object wasn't sent by a callsign CommsUnit can send as.");
                                     KillQueue.Add(new Dictionary<string, object> { { "name", kn }, { "lat", Convert.ToDouble(b["lat"]) }, { "lon", Convert.ToDouble(b["lon"]) }, { "sym", sym }, { "from", Str(b, "from") ?? "" }, { "path", "WIDE2-1" }, { "via", via == "is" || via == "both" ? via : "rf" }, { "comment", "" } });
                                 }
                                 else if (b.ContainsKey("delete")) ObjectBeacons.Delete(Str(b, "delete"));

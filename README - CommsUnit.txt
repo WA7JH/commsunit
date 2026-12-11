@@ -1,16 +1,17 @@
-DIRE WOLF STUDIO
+COMMSUNIT
 Imagined by WA7JH · Built by Claude
-A Windows interface for the Dire Wolf software TNC (direwolf 1.8.1)
+An emergency communications station for amateur radio, built on the
+Dire Wolf software TNC (direwolf 1.8.1). Formerly Dire Wolf Studio.
 ====================================================================
 
 USER GUIDE
 The full user guide is online:
-https://github.com/WA7JH/direwolf-studio/blob/main/docs/USER-GUIDE.md
+https://github.com/WA7JH/commsunit/blob/main/docs/USER-GUIDE.md
 
 GETTING STARTED
 1. Unzip somewhere you can write to, such as Documents or C:\Radio.
    Avoid Program Files. Windows blocks saving the configuration there.
-2. Put DireWolfStudio.exe in the same folder as direwolf.exe and double-click it.
+2. Put CommsUnit.exe in the same folder as direwolf.exe and double-click it.
 3. The first time, Windows SmartScreen may say "Windows protected your PC"
    because the program isn't code-signed. Click "More info", then "Run anyway".
 4. If the configuration still has the placeholder callsign N0CALL, a short
@@ -59,7 +60,7 @@ GPS AND LOCATION
 
 APP BEHAVIOR (Station page)
 - When the window closes: stop the TNC and quit, or keep running in the tray.
-- Start the TNC when Dire Wolf Studio opens.
+- Start the TNC when CommsUnit opens.
 - Start in the tray when you sign in to Windows, with the TNC running.
 Right-click the tray icon to open the window, start or stop the TNC, view the
 log, or quit. Automatic starts use the options you last started the TNC with.
@@ -69,7 +70,7 @@ GOOD TO KNOW
   cleanly before it exits.
 - The Windows build of Dire Wolf doesn't include hamlib, so PTT RIG lines
   won't work. Radios with a USB port are keyed through their COM port (RTS),
-  or with CAT commands sent by Dire Wolf Studio (see below).
+  or with CAT commands sent by CommsUnit (see below).
 
 FINDING THE RIGHT SOUND CARD
 - "Find my sound card" (Configuration) has two ways to tell which sound
@@ -87,17 +88,17 @@ FINDING THE RIGHT SOUND CARD
 
 CAT PUSH TO TALK
 - For radios and cables that can only be keyed with CAT commands, such as
-  Digirig's AnyTone AT-D578 "with CAT" (UART) cable, Dire Wolf Studio sends
+  Digirig's AnyTone AT-D578 "with CAT" (UART) cable, CommsUnit sends
   the radio's own transmit and receive commands. Dire Wolf runs with "-d o"
-  and reports each transmit; the Studio keys the radio on the COM port.
+  and reports each transmit; CommsUnit keys the radio on the COM port.
 - Supported: AnyTone AT-D578 hand-mic protocol (115200 baud, with the
   once-a-second keepalive), Icom CI-V (with the radio's address), Yaesu
   (TX1;/TX0;) and Kenwood/Elecraft (TX;/RX;). Commands follow Hamlib.
 - Choose "Digirig with a CAT-control cable" under Radio and interface, or
   "Radio CAT command" as the push-to-talk method when adjusting by hand.
 - The setting is saved as a comment line in direwolf.conf
-  (# Dire Wolf Studio CAT PTT: ...). Dire Wolf Studio must be running while
-  you operate; the tray is fine. When Dire Wolf stops, the Studio always
+  (# CommsUnit CAT PTT: ...). CommsUnit must be running while
+  you operate; the tray is fine. When Dire Wolf stops, CommsUnit always
   sends the receive command so the radio isn't left transmitting.
 
 TEST TRANSMIT
@@ -105,19 +106,19 @@ TEST TRANSMIT
   silent push to talk only). Pauses the TNC while transmitting. Stops by
   itself after 5 minutes. Dire Wolf's tone mode runs about a minute at a
   time, so the radio may unkey for under a second once a minute.
-- The Studio only listens on this computer (127.0.0.1), and every request
+- CommsUnit only listens on this computer (127.0.0.1), and every request
   needs a random key created at launch.
 - Address lookup uses OpenStreetMap's Nominatim service and the map uses
   OpenStreetMap tiles; both need an internet connection.
-- Settings and the log are in %LOCALAPPDATA%\DireWolfStudio.
+- Settings and the log are in %LOCALAPPDATA%\CommsUnit.
 - Includes Leaflet 1.9.4 (BSD 2-Clause license, see LEAFLET-LICENSE.txt).
 
 IF DIRE WOLF STOPS BY ITSELF
 - Dire Wolf quits ("Terminating after audio device 0 input failure") if
   the sound card goes silent for 2 seconds, which happens when a USB
   interface drops out for a moment. It doesn't try again on its own.
-- The Studio restarts it after a few seconds and says so on the Station
-  page. If it keeps stopping right after each restart, the Studio stops
+- CommsUnit restarts it after a few seconds and says so on the Station
+  page. If it keeps stopping right after each restart, CommsUnit stops
   trying and asks you to check the radio or interface. Turn this off under
   App behavior ("Restart the TNC automatically...").
 - If it happens when the radio transmits, RF is getting into the USB or
@@ -125,13 +126,13 @@ IF DIRE WOLF STOPS BY ITSELF
   the radio cable, keep the antenna and coax away from the computer, try
   lower power, and plug the interface directly into the computer.
 - Everything Dire Wolf prints is saved to direwolf.log in
-  %LOCALAPPDATA%\DireWolfStudio (App behavior > Show Dire Wolf's log, or the
+  %LOCALAPPDATA%\CommsUnit (App behavior > Show Dire Wolf's log, or the
   tray menu).
 
 LIVE OUTPUT FROM DIRE WOLF
 - Dire Wolf doesn't flush its output, so when another program reads it
   through a pipe, Windows holds it back in 4 KB chunks. The level meter,
-  received packets and CAT push to talk would all lag. The Studio runs Dire
+  received packets and CAT push to talk would all lag. CommsUnit runs Dire
   Wolf in a hidden pseudo console (Windows 10 version 1809 or later) so its
   output arrives immediately. On older Windows it falls back to a pipe.
 
@@ -163,21 +164,21 @@ AIRCRAFT (ADS-B)
 - Tick Aircraft above the map. Set the receiver on the Configuration page: address
   (127.0.0.1 if it runs on this computer), port, and format. Decoded
   positions (BaseStation, usually port 30003) is the default; Raw messages
-  (usually port 30002) has the Studio decode the ADS-B frames itself.
+  (usually port 30002) has CommsUnit decode the ADS-B frames itself.
 - Aircraft not heard for a minute drop off. Click one and choose Follow to
   draw its track.
 
 MAP IT
 - Stations and objects with a position have a Map it button on the Heard
   stations page, in the Station traffic list, and in My objects.
-- On the Coordinates page, Show on map drops a pin on the Studio's map. The
+- On the Coordinates page, Show on map drops a pin on CommsUnit's map. The
   grid converter also takes Maidenhead grid squares, like CN87tn.
 
 APRS-IS AREA
 - Pick from 15 to 1,000 miles, or Custom distance to type your own.
 
 MAP TILES ARE SAVED
-- Map pieces you look at are saved in %LOCALAPPDATA%\DireWolfStudio\tiles and
+- Map pieces you look at are saved in %LOCALAPPDATA%\CommsUnit\tiles and
   reused for at least 7 days, then checked with OpenStreetMap for changes. If
   the internet is down, saved pieces are shown however old. Areas you haven't
   viewed aren't downloaded ahead of time (OpenStreetMap doesn't allow that).
@@ -221,10 +222,10 @@ AIRCRAFT AND SHIPS: RECEIVER OR SDR
   choice: "I already have a receiver or feeder" (connect over the network, as
   before), "Use an SDR plugged into this computer", or Off. Existing feeder
   settings carry over unchanged.
-- With an SDR, the Studio downloads the decoder from its official GitHub
+- With an SDR, CommsUnit downloads the decoder from its official GitHub
   release the first time (dump1090 from gvanem/Dump1090 for aircraft,
   AIS-catcher from jvde-github/AIS-catcher for ships) into
-  %LOCALAPPDATA%\DireWolfStudio\sdr, then runs it. Other programs on your
+  %LOCALAPPDATA%\CommsUnit\sdr, then runs it. Other programs on your
   network can use the data on this computer's ports 30003/30002 (aircraft)
   and 10110 (ships).
 - Each SDR covers one band, so aircraft (1090 MHz) and ships (162 MHz) need
@@ -251,11 +252,11 @@ INFO WINDOWS AND AIRCRAFT FILTER
 
 APRS-IS IN THE BACKGROUND AND SAVED
 - While there's an internet connection and your station location is set,
-  the Studio keeps collecting APRS-IS for the map even when it shows only
+  CommsUnit keeps collecting APRS-IS for the map even when it shows only
   the radio, so switching to APRS-IS or Both shows everything at once. Turn
   this off under App behavior if you're on a metered connection.
 - The latest position of each APRS-IS station and object is saved in
-  %LOCALAPPDATA%\DireWolfStudio\aprsis-cache.txt (every minute and at exit)
+  %LOCALAPPDATA%\CommsUnit\aprsis-cache.txt (every minute and at exit)
   and comes back after a restart, even offline.
 
 CROWDED MAPS AND OLD STATIONS
@@ -295,7 +296,7 @@ SENDING TO APRS-IS (INTERNET)
   callsign only) and Save. The status shows when APRS-IS has verified it.
 - Position beacon over the internet: Off, same schedule as your radio beacon,
   or every 10 to 60 minutes. Send beacon now sends one right away. If Dire
-  Wolf's IGate already sends a beacon to APRS-IS (sendto=IG), the Studio
+  Wolf's IGate already sends a beacon to APRS-IS (sendto=IG), CommsUnit
   won't send a second one.
 - Objects: each object has Send by Radio, Internet or Both. Internet objects
   repeat on schedule even with the radio and TNC off.
@@ -355,7 +356,7 @@ RELIABLE OBJECT REMOVAL
   ("killed" object) three times: right away, after about 1 minute and after
   about 5 minutes, by the same route the object used.
 - If the TNC is stopped, radio removals wait and go out when it starts, even
-  if the Studio was closed in between.
+  if CommsUnit was closed in between.
 
 COAST GUARD AND HIGHLIGHT
 - Coast Guard aircraft (flight IDs like C6051 or C2004) flash orange and
@@ -370,7 +371,7 @@ EMERGENCY SQUAWKS
   (emergency), or broadcasting an ADS-B emergency status, flash red on the
   map above everything else, with the code next to their name. Emergencies
   are never hidden by the aircraft filter.
-- A red banner at the top of the Studio lists them with distance and
+- A red banner at the top of CommsUnit lists them with distance and
   bearing (click the name to go to it) and sounds a repeating two-tone
   alarm. Silence alarm stops the sound for those aircraft; they keep
   flashing until their code changes. A new emergency sounds again.
@@ -402,7 +403,7 @@ APRS SERVICES
 
 ANSWERING QUERIES
 - On by default: when another station sends ?APRSP, ?APRST/?PING?, ?APRS?
-  or ?VER to your callsign, the Studio answers the way it came (radio with
+  or ?VER to your callsign, CommsUnit answers the way it came (radio with
   the TNC running, internet with Transmit to APRS-IS on), at most once per
   station and question every 5 minutes. Turn it off under Configuration,
   Answering queries. Works with the window closed.
@@ -421,7 +422,7 @@ HOSTING GROUPS
   member per 10 minutes.
 - The group shows as a conversation with its member list; type to message
   everyone, and remove a member with the x by their name.
-- Works while the Studio runs, even with the window closed.
+- Works while CommsUnit runs, even with the window closed.
 
 GROUPS PAGE
 - Messages, Groups (or APRS services, Find and join groups):
@@ -438,7 +439,7 @@ GROUPS PAGE
   everyone in the group (CQ GROUP text through its server).
 
 VERSION LINE
-- Under the logo: the Studio's version and the Dire Wolf version in your
+- Under the logo: CommsUnit's version and the Dire Wolf version in your
   folder (read from Dire Wolf itself, so it stays right after an upgrade).
   Click it for the About section.
 
@@ -477,8 +478,8 @@ INTERNET STATUS AND OFFLINE USE
 SHIP NAMES
 - Ships broadcast their names separately from their positions, about every
   6 minutes. Until a ship's name arrives, the map shows its MMSI number.
-- The Studio remembers every ship name, call sign, type and size it decodes
-  (ships-known.tsv in the Studio's data folder), so ships heard before are
+- CommsUnit remembers every ship name, call sign, type and size it decodes
+  (ships-known.tsv in CommsUnit's data folder), so ships heard before are
   named right away, even after a restart. Ships not heard for 90 days are
   forgotten.
 
@@ -511,7 +512,7 @@ BUOYS AND LIGHTS
   Mo (A) W 8s. Aids not in the Light List use the standard pattern for their
   type. Each aid's window describes the light in plain words, with its Light
   List number, range and height.
-- Light List: the Studio downloads the district around your station
+- Light List: CommsUnit downloads the district around your station
   (District 13 for Washington and Oregon) and refreshes it weekly when
   online; it's saved for offline use. Its status is on the Network page.
 - Map switches: Buoys and lights, and Light flashing (off = steady glow).
@@ -542,7 +543,7 @@ What's new in 1.28.0
   Map (names, size, zoom scaling, background, dark map, pop out, full screen).
 - Buoys and lights flash out of step with each other, like the real ones.
   Each keeps its published pattern, color and timing.
-- The "All lights (Light List)" map layer is gone. Studio still downloads
+- The "All lights (Light List)" map layer is gone. CommsUnit still downloads
   the Coast Guard Light List and uses it to give AIS buoys their published
   flash patterns.
 - Washington State Ferries that broadcast their name with "WSF" in front
@@ -555,7 +556,7 @@ What's new in 1.29.0
   WSDOT's VesselWatch), so they're green and white from their first
   position, whatever name they broadcast. Name matching stays as a backup.
 - Aircraft are shown as what they are: helicopter (with a turning rotor),
-  small airplane, airplane, glider or balloon. Studio uses the aircraft's
+  small airplane, airplane, glider or balloon. CommsUnit uses the aircraft's
   own ADS-B category first, then the FAA registry, then the model name.
   The aircraft window shows the type.
 - Aircraft sent to APRS use the matching symbol: helicopter, small
@@ -585,12 +586,12 @@ What's new in 1.31.0
 --------------------
 - Track lines only when you ask: the map no longer draws a line behind
   every moving station. Open a station's (or aircraft's or ship's) window
-  and press Show track; press Hide track to turn it off. Studio keeps
+  and press Show track; press Hide track to turn it off. CommsUnit keeps
   collecting positions either way, so a track shows the recent path as soon
   as you turn it on. Tracked stations are remembered after a restart.
 - The station you Follow still shows its track, in yellow.
 - Clear all tracks (APRS section of the map controls) turns them all off.
-- Removed objects disappear from your own map: when Studio stops sending an
+- Removed objects disappear from your own map: when CommsUnit stops sending an
   object (an aircraft or ship that went out of range, or one you deleted),
   it now removes it from its own map as soon as the kill goes out. A
   removed object received from another station is hidden too, and comes
@@ -605,7 +606,7 @@ What's new in 1.32.0
   If Dire Wolf runs an igate, it restarts for a few seconds without it
   (from a copy of your config; your direwolf.conf isn't changed). Your
   radio, your Pi's aircraft and ship feeds, and saved data keep working.
-  Studio remembers the setting after a restart. Messages and objects set to
+  CommsUnit remembers the setting after a restart. Messages and objects set to
   go by internet wait until you're back online.
 - Each internet service has its own button: Reconnect (APRS-IS, Dire Wolf's
   igate), Refresh (weather, map tiles in view) or Check now (FAA registry
@@ -623,7 +624,7 @@ What's new in 1.32.0
   unless you show them, and a banner says it's a replay.
 - Fix: the pop-out map (or any window opened after the TNC had been running
   a while) showed no radio stations. New windows now attach to the running
-  TNC, and Studio keeps the last 2 days of radio stations, like it does for
+  TNC, and CommsUnit keeps the last 2 days of radio stations, like it does for
   APRS-IS, so they show right away.
 
 What's new in 1.32.1
@@ -670,7 +671,7 @@ What's new in 1.35.0
 - Helicopter rotors now have the same number of blades as the real aircraft:
   2 for a Robinson or Bell 206, 3 for an AS350/H125, 4 for an EC135, MH-65
   or Black Hawk, 5 for an AW139 or H160, 6 for an MD 600. The blade table is
-  built into Studio, so it works offline. US helicopters Studio hasn't looked
+  built into CommsUnit, so it works offline. US helicopters CommsUnit hasn't looked
   up yet are matched by the model name in the FAA registry already saved on
   your PC. Where one type covers versions with different counts, the lowest
   is used. Unknown helicopters get two blades.
@@ -688,7 +689,7 @@ What's new in 1.36.0
   2,500 ft) with wing lights flashing alternately (wig-wag), a short taxi
   light when moving on the ground, and helicopters lit below 1,000 ft under
   60 kt. They show with the Aircraft lights switch.
-- Studio now reads vertical rate and on-ground from every ADS-B source (raw
+- CommsUnit now reads vertical rate and on-ground from every ADS-B source (raw
   Mode S, SBS and aircraft.json). The aircraft popup shows "climbing" or
   "descending" with the rate, or "On the ground".
 - Navigation lights for airplanes and helicopters now have their own switch
@@ -771,10 +772,10 @@ What's new in 1.40.0
 - APRS aircraft symbols (helicopter, small and large aircraft, glider,
   balloon) are drawn like the map's aircraft, turned to their course, with
   navigation lights and strobes.
-- Your own aircraft and ship objects stay hidden the whole time Studio is
+- Your own aircraft and ship objects stay hidden the whole time CommsUnit is
   sending them, so the copy no longer shows up in the minutes after the real
   aircraft drops off the map.
-- A Kill button in the window of any object your station sent: Studio's
+- A Kill button in the window of any object your station sent: CommsUnit's
   own objects, aircraft and ships it's sending, and objects your callsign
   sent from another program (a one-off removal with the same name).
 
@@ -840,9 +841,9 @@ What's new in 1.46.0
   screen button above the map is gone.
 - SDR receivers: "Download SDR tools for offline use" gets Zadig, AIS-catcher
   (regular and SDRplay) and dump1090 now, so driver installs and decoders work
-  later without the internet. They're kept in %LOCALAPPDATA%\DireWolfStudio\sdr.
+  later without the internet. They're kept in %LOCALAPPDATA%\CommsUnit\sdr.
 - Fixed: the SDRplay version of AIS-catcher failed to download because the
-  newest AIS-catcher release doesn't include it. Studio now looks back through
+  newest AIS-catcher release doesn't include it. CommsUnit now looks back through
   recent releases for it.
 
 What's new in 1.47.0
@@ -864,12 +865,12 @@ What's new in 1.47.0
 
 What's new in 1.48.0
 --------------------
-- Ship names right away: Studio reads AIS-catcher's web view, which lists
+- Ship names right away: CommsUnit reads AIS-catcher's web view, which lists
   every ship it already knows, when it connects and every 3 minutes. New
   ships are named, typed and sized at once instead of after up to 6 minutes.
   Configuration > Aircraft and ships > Ships: on by default, with the
   address filled in (your receiver on port 8100, or 127.0.0.1:8110 for an SDR
-  run by Studio, which now turns AIS-catcher's web view on). Change it with
+  run by CommsUnit, which now turns AIS-catcher's web view on). Change it with
   Save address; Use the default puts it back. On your own receiver,
   AIS-catcher's web view must be on (-N 8100).
 - Landing lights always use the full night look, day or night.
@@ -894,7 +895,7 @@ What's new in 1.51.0
 --------------------
 - KISS TNCs: Configuration > Radio > TNC can use a KISS TNC on a COM port
   (TinyTrak4, TNC-Pi, Mobilinkd, NinoTNC, a radio's built-in TNC) in place of
-  Dire Wolf. Studio shows what it hears, sends your messages, objects and
+  Dire Wolf. CommsUnit shows what it hears, sends your messages, objects and
   position beacon through it, and serves a KISS TCP port (8001) so other
   programs can use it, from other computers too if you allow remote access.
   A TinyTrak4 needs AMODE KISS and 19200 baud.
@@ -902,11 +903,11 @@ What's new in 1.51.0
   readings (temperature, wind, rain, pressure, sun, lightning, battery) and
   48-hour graphs, read straight from the hub on your network with no internet.
   A small button on the map shows temperature and wind and opens the page.
-  Studio can send standard APRS weather reports by radio and/or APRS-IS, and
+  CommsUnit can send standard APRS weather reports by radio and/or APRS-IS, and
   the Tempest's lightning strikes feed Lightning distance.
 - Backup and restore (Configuration > Station): download one file with all
   settings, map choices and your Dire Wolf configuration, and restore it.
-  Studio also keeps a daily copy (the last 14) and one before every restore.
+  CommsUnit also keeps a daily copy (the last 14) and one before every restore.
 - Tactical names: show a station or object as AID 3 or NET CONTROL, with an
   optional symbol. Tactical name button in its map window, or the list under
   Configuration > APRS, with CSV import and export.
@@ -915,3 +916,17 @@ What's new in 1.51.0
 - My objects: Export CSV and Import CSV. Imported objects go out one a minute.
 - Stations heard on the radio without a position are placed near the first
   digipeater that heard them, with a dashed ring, until they report.
+
+What's new in 2.0.0
+- Dire Wolf Studio is now CommsUnit: an emergency communications (EmComm
+  and AuxComm) station for hams. Same program, new name and icon. Field
+  guides, ICS forms and a Winlink client are next.
+- The program is CommsUnit.exe. You can delete DireWolfStudio.exe.
+- Settings now live in %LOCALAPPDATA%\CommsUnit. The first time CommsUnit
+  starts, it copies everything from %LOCALAPPDATA%\DireWolfStudio (settings,
+  objects, map pieces, backups, history). The old folder is left alone; delete
+  it once you're happy.
+- "Start with Windows" moves over to CommsUnit by itself.
+- The notes CommsUnit keeps in direwolf.conf (location, radio setup, CAT PTT)
+  are now marked "# CommsUnit"; the old "# Dire Wolf Studio" lines still work.
+- New home: github.com/WA7JH/commsunit (the old address forwards there).

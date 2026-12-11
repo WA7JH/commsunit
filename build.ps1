@@ -1,4 +1,4 @@
-# Builds DireWolfStudio.exe on Windows with the C# compiler that ships with Visual Studio / Build Tools.
+# Builds CommsUnit.exe on Windows with the C# compiler that ships with Visual Studio / Build Tools.
 # Usage:  powershell -ExecutionPolicy Bypass -File build.ps1
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -21,6 +21,6 @@ $res = @('src\ui.html,ui.html','src\icon.png,icon.png','src\sym0.png,sym0.png','
          'src\vendor\markercluster.js,markercluster.js','src\vendor\markercluster.css,markercluster.css') |
         ForEach-Object { "/resource:$_" }
 
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ /out:build\DireWolfStudio.exe /win32icon:src\icon.ico @res @refs src\Host.cs
+& $csc /nologo /target:winexe /platform:anycpu /optimize+ /out:build\CommsUnit.exe /win32icon:src\icon.ico @res @refs src\Host.cs
 if ($LASTEXITCODE -ne 0) { throw "csc failed ($LASTEXITCODE)" }
-Write-Host 'Built build\DireWolfStudio.exe'
+Write-Host 'Built build\CommsUnit.exe'

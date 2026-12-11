@@ -1,10 +1,12 @@
-# Dire Wolf Studio user guide
+# CommsUnit user guide
+
+*CommsUnit was called Dire Wolf Studio before version 2.0.0. If you are updating, it copies your settings from the old `%LOCALAPPDATA%\DireWolfStudio` folder the first time it starts.*
 
 *Imagined by WA7JH · Built by Claude*
 
-Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.51.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.51.
 
-![Dire Wolf Studio's map over Puget Sound](map.png)
+![CommsUnit's map over Puget Sound](map.png)
 
 ## Contents
 
@@ -24,7 +26,7 @@ Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.c
 14. [Presentation mode](#14-presentation-mode)
 15. [The other tools](#15-the-other-tools)
 16. [Troubleshooting](#16-troubleshooting)
-17. [Where Studio keeps its files](#17-where-studio-keeps-its-files)
+17. [Where CommsUnit keeps its files](#17-where-studio-keeps-its-files)
 18. [Credits and licenses](#18-credits-and-licenses)
 
 ---
@@ -33,15 +35,15 @@ Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.c
 
 ### What you need
 
-- Windows 10 or 11. Studio uses the .NET Framework and Microsoft Edge that come with Windows, so there's nothing else to install.
-- Dire Wolf for Windows, from the [Dire Wolf releases](https://github.com/wb2osz/direwolf/releases). Studio doesn't include it.
+- Windows 10 or 11. CommsUnit uses the .NET Framework and Microsoft Edge that come with Windows, so there's nothing else to install.
+- Dire Wolf for Windows, from the [Dire Wolf releases](https://github.com/wb2osz/direwolf/releases). CommsUnit doesn't include it.
 - For radio: a radio and an interface, such as a Digirig, a SignaLink, a radio with a built-in USB sound card, or a CM108 USB adapter.
 
 ### Installing
 
-1. Download the latest zip from the project's **[Releases](https://github.com/WA7JH/direwolf-studio/releases)** page.
+1. Download the latest zip from the project's **[Releases](https://github.com/WA7JH/commsunit/releases)** page.
 2. Unzip it into your Dire Wolf folder, next to `direwolf.exe`. Use a folder you can write to, such as `Documents` or `C:\Radio`. Avoid `Program Files`, because Windows blocks saving the configuration there.
-3. Double-click `DireWolfStudio.exe`.
+3. Double-click `CommsUnit.exe`.
 4. The first time, Windows SmartScreen may say "Windows protected your PC", because the program isn't code-signed. Click **More info**, then **Run anyway**.
 
 ### First-time setup
@@ -57,7 +59,7 @@ You can run it again any time from **Configuration**.
 
 ### Updating
 
-Download the new zip and unzip it over the old one. Your settings live in `%LOCALAPPDATA%\DireWolfStudio`, so an update doesn't touch them. The **What's new** sections at the end of `README - Dire Wolf Studio.txt` list the changes in each version.
+Download the new zip and unzip it over the old one. Your settings live in `%LOCALAPPDATA%\CommsUnit`, so an update doesn't touch them. The **What's new** sections at the end of `README - CommsUnit.txt` list the changes in each version.
 
 ---
 
@@ -78,11 +80,11 @@ The left side bar has every page:
 | **Configuration** | Your station, radio, APRS, internet, and aircraft and ship settings. |
 | **Tools** | Decode packets, Test signals, Touch tone, Coordinates, Track export, Command line, Presentation, Network and Documentation. |
 
-At the bottom of the side bar is the **Dire Wolf folder** Studio is using. Use **Change folder** to point it at another one.
+At the bottom of the side bar is the **Dire Wolf folder** CommsUnit is using. Use **Change folder** to point it at another one.
 
 Across the top of the window:
 
-- **The page title,** and under the logo a **version line** showing Studio's version and the Dire Wolf version in your folder. Click the version line for About.
+- **The page title,** and under the logo a **version line** showing CommsUnit's version and the Dire Wolf version in your folder. Click the version line for About.
 - **A transmit indicator,** which lights while the radio is keyed.
 - **The Online pill (the globe):** gray while the internet works, amber with "Offline - using saved data" when it doesn't. Click it to open the Network page.
 - **The Local pill:** amber when a local source such as your aircraft feeder goes quiet, red when it can't be reached.
@@ -97,7 +99,7 @@ Clicking a callsign almost anywhere opens it on the map.
 **Configuration** has a menu on the left with five groups: **Station, Radio, APRS, Internet**, and **Aircraft and ships**. Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
 
 - **Find a setting:** type a word such as "PTT" or "passcode" to jump straight to it.
-- The page reopens on the group you used last. If you leave a group with unsaved changes, Studio asks first.
+- The page reopens on the group you used last. If you leave a group with unsaved changes, CommsUnit asks first.
 
 ### Your radio and interface
 
@@ -105,8 +107,8 @@ Pick your radio and how it connects. The sound card and push to talk fill in for
 
 **Finding the right sound card.** Under Radio, **Find my sound card** has two ways to tell which sound device is the radio:
 
-- **Unplug and plug in:** unplug the interface and plug it back in, and Studio picks the device that appears.
-- **Listen:** Studio shows live levels for every recording device. The one that jumps when the squelch opens is the radio.
+- **Unplug and plug in:** unplug the interface and plug it back in, and CommsUnit picks the device that appears.
+- **Listen:** CommsUnit shows live levels for every recording device. The one that jumps when the squelch opens is the radio.
 
 Sound card lists put likely radio sound cards first, and picking the receive device also picks its matching transmit device. If you have USB sound adapters, the **USB sound adapters on this computer** section shows which ones have a PTT pin. It can use an adapter for both sound and PTT, or test its PTT pin.
 
@@ -120,7 +122,7 @@ Sound card lists put likely radio sound cards first, and picking the receive dev
 With a KISS TNC, **Start TNC** on the Station page runs it in place of Dire Wolf:
 
 - Everything it hears shows on the map, in Heard stations and in Messages.
-- Your messages, objects and position beacon go out through it. Studio sends the beacon itself, from your beacon settings under APRS.
+- Your messages, objects and position beacon go out through it. CommsUnit sends the beacon itself, from your beacon settings under APRS.
 - Other programs can use it on the **KISS TCP port** (8001). With **remote access** on, programs on other computers on your network can too.
 - **Timing and start-up commands** set TX delay, persistence and slot time, and send text commands first for TNCs that need switching into KISS mode.
 - The sound card, push to talk, digipeater and internet gateway settings don't apply; the TNC keys the radio.
@@ -129,11 +131,11 @@ With a KISS TNC, **Start TNC** on the Station page runs it in place of Dire Wolf
 
 Most interfaces key the radio through a COM port (RTS) or a CM108 adapter's PTT pin.
 
-The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't work. For radios and cables that can only be keyed with CAT commands, Studio sends the radio's own transmit and receive commands instead:
+The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't work. For radios and cables that can only be keyed with CAT commands, CommsUnit sends the radio's own transmit and receive commands instead:
 
 - **Supported radios:** the AnyTone AT-D578 hand-mic protocol, Icom CI-V (with the radio's address), Yaesu, and Kenwood/Elecraft.
 - **To use it:** choose **Digirig with a CAT-control cable** under Radio and interface, or **Radio CAT command** as the push-to-talk method when adjusting by hand.
-- **Keep Studio running while you operate.** Minimized to the tray is fine. When Dire Wolf stops, Studio always sends the receive command, so the radio isn't left transmitting.
+- **Keep CommsUnit running while you operate.** Minimized to the tray is fine. When Dire Wolf stops, CommsUnit always sends the receive command, so the radio isn't left transmitting.
 
 ### Test transmit
 
@@ -146,9 +148,9 @@ The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't 
 
 **Configuration > Station > Backup and restore:**
 
-- **Download a backup** saves one file with all of Studio's settings, your map choices and your Dire Wolf configuration.
+- **Download a backup** saves one file with all of CommsUnit's settings, your map choices and your Dire Wolf configuration.
 - **Restore from a file** puts a backup back. Your current settings are saved first, so you can go back.
-- Studio also keeps a copy **every day** (the last 14) and one **before every restore**, listed in the panel with a Restore button each.
+- CommsUnit also keeps a copy **every day** (the last 14) and one **before every restore**, listed in the panel with a Restore button each.
 
 ### Your location
 
@@ -174,7 +176,7 @@ Show a station or object under a name such as **AID 3**, **NET CONTROL** or **SA
 
 ### Answering queries
 
-This is on by default. When another station sends `?APRSP`, `?APRST`/`?PING?`, `?APRS?` or `?VER` to your callsign, Studio answers the same way the question came: by radio with the TNC running, or by internet with Transmit to APRS-IS on.
+This is on by default. When another station sends `?APRSP`, `?APRST`/`?PING?`, `?APRS?` or `?VER` to your callsign, CommsUnit answers the same way the question came: by radio with the TNC running, or by internet with Transmit to APRS-IS on.
 
 - It answers each station and question at most once every 5 minutes.
 - It works with the window closed.
@@ -182,7 +184,7 @@ This is on by default. When another station sends `?APRSP`, `?APRST`/`?PING?`, `
 
 ### Aircraft and ships
 
-This group sets where aircraft and ships come from, Studio's own tags, ship names and automatic sending to APRS. See [Aircraft](#8-aircraft), [Ships](#9-ships-ferries-buoys-and-lights) and [SDR receivers](#11-sdr-receivers-on-this-computer).
+This group sets where aircraft and ships come from, CommsUnit's own tags, ship names and automatic sending to APRS. See [Aircraft](#8-aircraft), [Ships](#9-ships-ferries-buoys-and-lights) and [SDR receivers](#11-sdr-receivers-on-this-computer).
 
 ---
 
@@ -203,9 +205,9 @@ This group sets where aircraft and ships come from, Studio's own tags, ship name
 These settings are on the Station page:
 
 - **When the window closes:** stop the TNC and quit, or keep running in the tray. Right-click the tray icon to open the window, start or stop the TNC, view the log, or quit.
-- **Start the TNC when Dire Wolf Studio opens.**
+- **Start the TNC when CommsUnit opens.**
 - **Start in the tray when you sign in to Windows,** with the TNC running.
-- **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. Studio restarts it after a few seconds and says so. If it keeps stopping right after each restart, Studio stops trying and asks you to check the radio. See [Troubleshooting](#16-troubleshooting).
+- **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. CommsUnit restarts it after a few seconds and says so. If it keeps stopping right after each restart, CommsUnit stops trying and asks you to check the radio. See [Troubleshooting](#16-troubleshooting).
 - **Collect APRS-IS in the background:** see [APRS-IS](#12-aprs-is-internet).
 
 ---
@@ -214,7 +216,7 @@ These settings are on the Station page:
 
 Messages to and from your callsign show as conversations.
 
-- **Acknowledgements:** incoming messages are acknowledged automatically. Sent messages are retried until they're acknowledged, while Studio is running.
+- **Acknowledgements:** incoming messages are acknowledged automatically. Sent messages are retried until they're acknowledged, while CommsUnit is running.
 - **Send by:** each conversation has **radio**, **internet** or **both**. Messages that arrive over the internet are answered over the internet, unless you choose otherwise.
 
 ### APRS services
@@ -258,7 +260,7 @@ Each group you join gets its own conversation. Typing there sends to everyone in
   - **J** or **CI** to join, and **U** or **CO** to leave.
   - **L** or **?** for the member list.
   - Anything else goes to every member.
-- **What Studio sends:** messages go out from your callsign, labeled with the group name, with acknowledgements and retries.
+- **What CommsUnit sends:** messages go out from your callsign, labeled with the group name, with acknowledgements and retries.
 - **Settings for each group:**
   - name (up to 9 letters and numbers) and welcome line,
   - open to anyone, or only your list of callsigns,
@@ -267,13 +269,13 @@ Each group you join gets its own conversation. Typing there sends to everyone in
   - the most members allowed,
   - paused.
 - **Limits:** up to 6 messages per member per 10 minutes.
-- It works while Studio runs, even with the window closed.
+- It works while CommsUnit runs, even with the window closed.
 
 ---
 
 ## 6. The map
 
-The map shows everything Studio hears, on OpenStreetMap.
+The map shows everything CommsUnit hears, on OpenStreetMap.
 
 ### On the map itself
 
@@ -323,7 +325,7 @@ Click anything on the map to open its window. Depending on what it is, you'll fi
 
 - **Follow:** highlights its track in yellow. **Keep it centered** keeps the map on it; dragging the map turns that off.
 - **Focus:** hides everything else. **Show everything** brings it back.
-- **Show track / Hide track:** draws its recent path. Studio keeps collecting positions either way, so the track appears at once.
+- **Show track / Hide track:** draws its recent path. CommsUnit keeps collecting positions either way, so the track appears at once.
 - **Hide on map:** hides a station and every object it sends. Hidden stations are listed above the map, with a link to show them again.
 - **Send message** and **Ask**, plus a link to aprs.fi.
 - **Highlight:** yellow rings on an aircraft or ship.
@@ -333,7 +335,7 @@ Click anything on the map to open its window. Depending on what it is, you'll fi
 - **Flash lights:** turns a vehicle's light bar on or off by hand.
 - **Name this ship:** for a ship that's only showing its MMSI number.
 
-Station and object windows show Studio's drawing and the APRS symbol with its name and code, for example "APRS symbol: Police (/P)".
+Station and object windows show CommsUnit's drawing and the APRS symbol with its name and code, for example "APRS symbol: Police (/P)".
 
 ### Time rings
 
@@ -410,7 +412,7 @@ What happens after that:
 - **Schedule:** after you create or change an object, it's sent right away, then after 2, 4, 8 and 16 minutes, then at the rate you chose.
 - **Moving:** drag an object on the map to move it.
 - **Export CSV and Import CSV:** back up your objects or build a set for an event in a spreadsheet. The columns are Name, Latitude, Longitude, Symbol, Comment, Every (minutes), Path and Send by. Imported objects with the same name as one you have update it, and they go out one a minute rather than all at once.
-- **Deleting or renaming:** Studio sends the removal three times: right away, after about 1 minute and after about 5 minutes. If the TNC is stopped, radio removals wait and go out when it starts.
+- **Deleting or renaming:** CommsUnit sends the removal three times: right away, after about 1 minute and after about 5 minutes. If the TNC is stopped, radio removals wait and go out when it starts.
 - **Kill:** this button appears in the window of any object your station sent. That includes objects your callsign sent from another program, which get a one-off removal with the same name.
 
 ---
@@ -423,7 +425,7 @@ Set this under **Configuration > Aircraft and ships**:
 
 - **I already have a receiver or feeder.**
   - **Decoded positions (BaseStation, port 30003)** is the usual choice.
-  - **Raw messages (port 30002)** has Studio decode the ADS-B frames itself.
+  - **Raw messages (port 30002)** has CommsUnit decode the ADS-B frames itself.
   - Use the address `127.0.0.1` if the receiver runs on this computer.
 - **Use an SDR plugged into this computer:** see [SDR receivers](#11-sdr-receivers-on-this-computer).
 - **More aircraft sources:** up to 8 more, used at the same time as the main one.
@@ -487,7 +489,7 @@ If Windows is set to reduce animations, lights show steadily instead of flashing
 Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emergency), or broadcasting an ADS-B emergency, are shown like this:
 
 - **On the map:** they flash red above everything else, with the code next to their name.
-- **At the top of Studio:** a red banner lists them with distance and bearing. Click a name to go to it.
+- **At the top of CommsUnit:** a red banner lists them with distance and bearing. Click a name to go to it.
 - **Alarm:** a two-tone alarm repeats. **Silence alarm** stops it for those aircraft, and a new emergency sounds again.
 - **Settings,** under **Configuration > Aircraft and ships > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.
 
@@ -496,7 +498,7 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 **Send to APRS** in an aircraft's window sends it as an APRS object, named by its callsign or tail number, with course, speed and altitude.
 
 - **How:** by radio, internet or both, every 1 to 10 minutes. It goes out early when the aircraft turns, climbs or changes speed a lot, but never more than once a minute.
-- **On your map:** aircraft being sent show a blue **APRS** tag. Studio's own copy is hidden, so you don't see the aircraft twice.
+- **On your map:** aircraft being sent show a blue **APRS** tag. CommsUnit's own copy is hidden, so you don't see the aircraft twice.
 - **Stopping:** **Stop sending to APRS** removes it from other stations' maps. It's also removed automatically when the aircraft has had no position for 3 minutes.
 - **Automatic sending:** optionally, under **Configuration > Aircraft and ships**, for every law enforcement, firefighting, medical and Coast Guard aircraft.
 - **Limits:** at most 10 aircraft at once.
@@ -536,12 +538,12 @@ Washington State Ferries show their sidelights on the bridge at the front and a 
 
 **A ship shows its MMSI number until its name arrives, which can take up to about 6 minutes.** Ships broadcast their names separately from their positions.
 
-- **From AIS-catcher's web view:** AIS-catcher's web view lists every ship it already knows. Studio reads that list when it connects and every 3 minutes, so new ships are named right away instead of after up to 6 minutes. Names heard over the air are never replaced.
+- **From AIS-catcher's web view:** AIS-catcher's web view lists every ship it already knows. CommsUnit reads that list when it connects and every 3 minutes, so new ships are named right away instead of after up to 6 minutes. Names heard over the air are never replaced.
   - Turn it on or off, and set the address, under **Configuration > Aircraft and ships > Ships > Get ship names from AIS-catcher's web view**.
-  - The address is filled in for you. For your own receiver it's `http://<receiver address>:8100`, AIS-catcher's usual web port. For an SDR run by Studio it's `http://127.0.0.1:8110`, and Studio turns the web view on itself.
+  - The address is filled in for you. For your own receiver it's `http://<receiver address>:8100`, AIS-catcher's usual web port. For an SDR run by CommsUnit it's `http://127.0.0.1:8110`, and CommsUnit turns the web view on itself.
   - Type another address and press **Save address** if yours is different. **Use the default** puts it back.
   - On your own receiver, AIS-catcher's web view has to be turned on: `-N 8100` on its command line, or the web server section of its configuration.
-- **Remembered names:** Studio remembers every name it decodes, so ships heard before are named right away, even after a restart. Ships not heard for 90 days are forgotten.
+- **Remembered names:** CommsUnit remembers every name it decodes, so ships heard before are named right away, even after a restart. Ships not heard for 90 days are forgotten.
 - **Your own names:** to name a ship yourself, use **Name this ship** in its window, or the **Ship names** box in Configuration (one ship per line, MMSI then name). A name the ship sends over AIS still wins, and yours never expire.
 
 ### Sending ships to APRS
@@ -560,7 +562,7 @@ Aids to navigation sent by AIS appear with US buoy colors and shapes.
 - **Virtual aids:** drawn dashed.
 - **Off position:** an aid reporting itself off position gets a red **!**.
 - **Flash patterns:** lights flash their published pattern from the Coast Guard Light List, such as `Fl G 4s` or `Q R`, with the on and off times from the Coast Guard's LED buoy lantern specification (for example 0.4 seconds on and 3.6 off for `Fl 4s`). Each aid's window describes the light in plain words.
-- **Light List download:** Studio downloads the Light List district around your station and refreshes it weekly.
+- **Light List download:** CommsUnit downloads the Light List district around your station and refreshes it weekly.
 - **Switches:** **Buoys and lights**, **Light flashing** (off gives a steady glow) and **Light brightness**.
 
 *Not for navigation. Always use official charts and the Light List.*
@@ -605,11 +607,11 @@ A strike usually appears within about 5 minutes and stays about 15 to 20 minutes
 
 ### Your Tempest weather station
 
-Studio reads a **Tempest** weather station straight from its hub on your network (UDP port 50222), with no internet needed.
+CommsUnit reads a **Tempest** weather station straight from its hub on your network (UDP port 50222), with no internet needed.
 
 - **The Weather station page** shows temperature (feels like, dew point, humidity), wind (speed, direction, gusts and lulls, updated every few seconds), rain (rate, last hour, today, 24 hours), pressure (corrected to sea level, with its 3-hour trend), UV, solar radiation and brightness, lightning strikes the Tempest detects, and the battery. Graphs show the last 48 hours.
 - **On the map,** a small button at the bottom left shows the temperature and wind. Click it to open the page.
-- **Setting up:** on the Weather station page, tick **Use my Tempest weather station** and enter the station's height above sea level. This computer must be on the same network as the hub; Windows may ask to allow Studio through the firewall.
+- **Setting up:** on the Weather station page, tick **Use my Tempest weather station** and enter the station's height above sea level. This computer must be on the same network as the hub; Windows may ask to allow CommsUnit through the firewall.
 - **APRS weather reports:** choose **By radio**, **By internet** or **Both**, how often, the callsign (your own, or one like WA7JH-13), path and comment. **Send a report now** sends one immediately, and the page shows exactly what goes out.
 - **Lightning:** strikes the Tempest detects also feed **Lightning distance** on the map. The Tempest gives distance only, not direction.
 
@@ -621,7 +623,7 @@ Studio reads a **Tempest** weather station straight from its hub on your network
 
 ## 11. SDR receivers on this computer
 
-Studio can run an SDR dongle itself for aircraft (1090 MHz) and ships (162 MHz). Each SDR covers one band, so aircraft and ships need one SDR each, with suitable antennas.
+CommsUnit can run an SDR dongle itself for aircraft (1090 MHz) and ships (162 MHz). Each SDR covers one band, so aircraft and ships need one SDR each, with suitable antennas.
 
 **SDR receivers on this computer** (Configuration > Aircraft and ships) lists RTL-SDR, Airspy, HackRF and SDRplay devices, and whether their driver is ready.
 
@@ -632,7 +634,7 @@ Studio can run an SDR dongle itself for aircraft (1090 MHz) and ships (162 MHz).
 
 ### Decoders
 
-The first time you start one, Studio downloads its decoder from the official GitHub release:
+The first time you start one, CommsUnit downloads its decoder from the official GitHub release:
 
 - **dump1090** (gvanem/Dump1090) for aircraft.
 - **AIS-catcher** (jvde-github/AIS-catcher) for ships, including its SDRplay version.
@@ -652,7 +654,7 @@ Press **Download SDR tools for offline use** while you have the internet. It get
 APRS-IS shows internet traffic around your station. It needs your station location set.
 
 - **Choosing what to show:** pick **From APRS-IS** or **Both** in the map's APRS panel, and set the **APRS-IS area**.
-- **Collecting in the background:** while there's an internet connection, Studio keeps collecting APRS-IS even when the map shows only the radio, so switching shows everything at once. Turn this off under App behavior if you're on a metered connection.
+- **Collecting in the background:** while there's an internet connection, CommsUnit keeps collecting APRS-IS even when the map shows only the radio, so switching shows everything at once. Turn this off under App behavior if you're on a metered connection.
 - **Saved between sessions:** the latest position of each APRS-IS station and object is saved, and it comes back after a restart, even offline.
 
 ### Sending
@@ -665,7 +667,7 @@ APRS-IS shows internet traffic around your station. It needs your station locati
 
 Once it's verified:
 
-- **Position beacon over the internet:** off, the same schedule as your radio beacon, or every 10 to 60 minutes. If Dire Wolf's IGate already sends a beacon to APRS-IS, Studio won't send a second one.
+- **Position beacon over the internet:** off, the same schedule as your radio beacon, or every 10 to 60 minutes. If Dire Wolf's IGate already sends a beacon to APRS-IS, CommsUnit won't send a second one.
 - **Objects and messages** each have **radio**, **internet** or **both**.
 - **Safeguards:**
   - Nothing is sent until Transmit is on and the passcode is verified.
@@ -690,13 +692,13 @@ The **Work offline** switch on the Network page, or the Online pill, stops every
 - **What keeps working:** your radio, your local aircraft and ship feeds, and saved data.
 - **Waiting traffic:** messages and objects set to go by internet wait until you're back online. If the TNC is running, a message falls back to the radio instead (for up to 30 minutes).
 
-Studio remembers the setting after a restart.
+CommsUnit remembers the setting after a restart.
 
 ---
 
 ## 14. Presentation mode
 
-**Tools > Presentation** has two ways to show Studio off without transmitting anything.
+**Tools > Presentation** has two ways to show CommsUnit off without transmitting anything.
 
 ### Record and replay
 
@@ -734,7 +736,7 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 | **Heard stations** | Every station decoded since the TNC started, with distance and direction. **Map it** and **Hide on map** next to each. |
 | **Send** | Send a message, status, position or raw packet. |
 | **KISS terminal** | kissutil: talk to any KISS TNC over TCP or a COM port. |
-| **Connect apps** | The settings other APRS and Winlink programs need to use Dire Wolf through Studio. |
+| **Connect apps** | The settings other APRS and Winlink programs need to use Dire Wolf through CommsUnit. |
 | **Decode packets** | decode_aprs: explains what an APRS packet says. |
 | **Test signals** | gen_packets and atest: make test audio, then check how well it decodes. |
 | **Touch tone** | text2tt and tt2text: convert between text and APRStt touch-tone buttons. |
@@ -751,10 +753,10 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 Click **More info**, then **Run anyway**. The program isn't code-signed.
 
 **Settings don't save.**
-Studio is probably in `Program Files`. Move the Dire Wolf folder to `Documents` or `C:\Radio`.
+CommsUnit is probably in `Program Files`. Move the Dire Wolf folder to `Documents` or `C:\Radio`.
 
 **Dire Wolf keeps stopping ("Terminating after audio device 0 input failure").**
-The sound card went silent for 2 seconds, usually because a USB interface dropped out for a moment. Studio restarts Dire Wolf automatically.
+The sound card went silent for 2 seconds, usually because a USB interface dropped out for a moment. CommsUnit restarts Dire Wolf automatically.
 
 If it happens when you transmit, RF is getting into the USB or audio cable. To fix it:
 
@@ -766,16 +768,16 @@ If it happens when you transmit, RF is getting into the USB or audio cable. To f
 Dire Wolf's output is saved in `direwolf.log`. Open it from **App behavior > Show Dire Wolf's log**, or from the tray menu.
 
 **Nothing decodes.**
-Check the receive level meter on the Station page. Use **Find my sound card** in Configuration to make sure Studio is listening to the radio.
+Check the receive level meter on the Station page. Use **Find my sound card** in Configuration to make sure CommsUnit is listening to the radio.
 
 **The radio won't key.**
-Use **Test transmit**. With a CAT-only cable, make sure push to talk is set to **Radio CAT command** and that Studio stays running.
+Use **Test transmit**. With a CAT-only cable, make sure push to talk is set to **Radio CAT command** and that CommsUnit stays running.
 
 **A ship shows a number instead of a name.**
 That's its MMSI. With AIS-catcher's web view turned on, names arrive within a few minutes; otherwise they arrive with the ship's own name message, within about 6 minutes. You can also name it yourself. If the status under **Get ship names from AIS-catcher's web view** says it can't reach the web view, check the address and that the web view is turned on.
 
 **The Weather station page says it's waiting for the Tempest.**
-Make sure this computer is on the same network as the Tempest hub, and that Windows Firewall allows Dire Wolf Studio (UDP port 50222). Readings arrive once a minute.
+Make sure this computer is on the same network as the Tempest hub, and that Windows Firewall allows CommsUnit (UDP port 50222). Readings arrive once a minute.
 
 **Lightning is blank.**
 There may simply be no lightning nearby. Check the **Lightning** row on the Network page for NOAA's status.
@@ -788,14 +790,14 @@ Windows may be set to reduce animations. Lights then show steadily.
 
 ---
 
-## 17. Where Studio keeps its files
+## 17. Where CommsUnit keeps its files
 
-Everything is in `%LOCALAPPDATA%\DireWolfStudio`:
+Everything is in `%LOCALAPPDATA%\CommsUnit`:
 
 | File or folder | What it holds |
 |---|---|
-| `settings.json` | Studio's settings. |
-| `direwolf.log`, `studio.log` | Dire Wolf's output and Studio's own log. |
+| `settings.json` | CommsUnit's settings. |
+| `direwolf.log`, `studio.log` | Dire Wolf's output and CommsUnit's own log. |
 | `tiles\` | Saved map pieces. |
 | `weather\` | Saved radar, warnings and lightning. |
 | `aprsis-cache.txt` | APRS-IS stations and objects, kept between sessions. |
@@ -807,15 +809,15 @@ Everything is in `%LOCALAPPDATA%\DireWolfStudio`:
 | `weather-history.json` | The last 48 hours of Tempest readings. |
 | `bulletins-heard.json` | Bulletins heard in the last 48 hours. |
 
-Your radio settings are in Dire Wolf's own `direwolf.conf`, in the Dire Wolf folder. Studio edits it for you and saves a few settings of its own there as comment lines.
+Your radio settings are in Dire Wolf's own `direwolf.conf`, in the Dire Wolf folder. CommsUnit edits it for you and saves a few settings of its own there as comment lines.
 
 ---
 
 ## 18. Credits and licenses
 
-Dire Wolf Studio is free software under the **GNU General Public License version 3**. Copyright © 2026 Jamie Hughes, WA7JH.
+CommsUnit is free software under the **GNU General Public License version 3**. Copyright © 2026 Jamie Hughes, WA7JH.
 
-Studio builds on these:
+CommsUnit builds on these:
 
 - **Dire Wolf**, by John Langner, WB2OSZ.
 - **Leaflet** (BSD 2-Clause) and **Leaflet.markercluster** (MIT).

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dire Wolf Studio</title>
+<title>CommsUnit</title>
 <link rel="icon" href="/icon.png?t=__TOKEN__">
 <link rel="stylesheet" href="/leaflet.css?t=__TOKEN__">
 <link rel="stylesheet" href="/mc.css?t=__TOKEN__">
@@ -626,7 +626,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 <body>
 
 <aside class="rail" aria-label="Sections">
-  <div class="brand"><img src="/icon.png?t=__TOKEN__" alt=""><div><b>Dire Wolf Studio</b><span>Software TNC console</span><span class="credit">Imagined by WA7JH<br>Built by Claude</span><a href="#" class="credit ver" id="verLine" title="About and what changed"></a></div></div>
+  <div class="brand"><img src="/icon.png?t=__TOKEN__" alt=""><div><b>CommsUnit</b><span>EmComm station</span><span class="credit">Imagined by WA7JH<br>Built by Claude</span><a href="#" class="credit ver" id="verLine" title="About and what changed"></a></div></div>
 
   <div class="navgroup">Operate</div>
   <button class="nav on" data-go="station"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Station</span><i class="dot" id="dotTnc"></i></button>
@@ -743,7 +743,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <h2>App behavior</h2>
         <div class="field"><label class="l" for="setClose">When I close the window</label>
           <select id="setClose"><option value="stop">Stop the TNC and quit</option><option value="keep">Keep running in the system tray</option></select></div>
-        <label class="check" style="margin-top:10px"><input type="checkbox" id="setAuto"> Start the TNC when Dire Wolf Studio opens</label>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="setAuto"> Start the TNC when CommsUnit opens</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setIsBg" checked> Keep collecting APRS-IS in the background for the map, even when it shows only the radio</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setRestart"> Restart the TNC automatically if Dire Wolf stops on its own</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with the TNC running</label>
@@ -793,7 +793,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
     <div class="thread">
       <div class="head"><b id="thrCall">No conversation selected</b><span class="small muted" id="thrInfo"></span><span style="margin-left:auto;display:flex;gap:8px;align-items:center"><select id="thrVia" class="sm" style="width:auto;padding:3px 24px 3px 8px;font-size:12.5px" aria-label="Send by"><option value="rf">Send by radio</option><option value="is">Send by internet</option><option value="both">Send by both</option></select><button class="btn sm ghost" id="thrDelete" style="display:none">Delete conversation</button></span></div>
-      <div class="bubbles" id="bubbles"><div class="empty">Messages sent to your callsign show up here. Dire Wolf Studio acknowledges them for you while it's open.</div></div>
+      <div class="bubbles" id="bubbles"><div class="empty">Messages sent to your callsign show up here. CommsUnit acknowledges them for you while it's open.</div></div>
       <div class="compose"><input id="thrText" maxlength="67" placeholder="Message (up to 67 characters)" disabled><button class="btn primary" id="thrSend" disabled>Send</button></div>
     </div>
   </div>
@@ -899,7 +899,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="panel" style="margin-top:12px" id="wxsSetPanel">
     <h2>Tempest and APRS</h2>
     <label class="check"><input type="checkbox" id="wxsOn"> Use my Tempest weather station</label>
-    <span class="hint" style="display:block">The Tempest hub sends its readings over your network every minute. This computer must be on the same network as the hub, and Windows may ask to allow Dire Wolf Studio through the firewall.</span>
+    <span class="hint" style="display:block">The Tempest hub sends its readings over your network every minute. This computer must be on the same network as the hub, and Windows may ask to allow CommsUnit through the firewall.</span>
     <div class="fields" style="margin-top:10px">
       <div class="field"><label class="l" for="wxsElev">Height of the station above sea level (feet)</label><input id="wxsElev" type="number" class="mono" placeholder="0"><span class="hint">For the pressure reported to APRS (corrected to sea level).</span></div>
       <div class="field"><label class="l" for="wxsPort">UDP port</label><input id="wxsPort" type="number" class="mono" placeholder="50222"></div>
@@ -1041,7 +1041,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
       <div class="panel" id="bkPanel">
         <h2>Backup and restore</h2>
-        <p class="muted small" style="margin-bottom:10px">One file with all of Studio's settings, your map choices and your Dire Wolf configuration. Studio also keeps a copy every day (the last 14), and before every restore.</p>
+        <p class="muted small" style="margin-bottom:10px">One file with all of CommsUnit's settings, your map choices and your Dire Wolf configuration. CommsUnit also keeps a copy every day (the last 14), and before every restore.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <button class="btn sm primary" id="bkSave" type="button">Download a backup</button>
           <button class="btn sm" id="bkLoad" type="button">Restore from a file…</button>
@@ -1066,7 +1066,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <div class="field"><label class="l" for="kissTcp">KISS TCP port for programs</label><input id="kissTcp" type="number" min="1" max="65535" class="mono" placeholder="8001"></div>
         </div>
         <label class="check" style="margin-top:8px"><input type="checkbox" id="kissRemote" checked> Allow programs on other computers to use this TNC (remote access)</label>
-        <span class="hint" style="display:block">Programs connect to this computer's address on the KISS TCP port. Windows may ask to allow Dire Wolf Studio through the firewall the first time.</span>
+        <span class="hint" style="display:block">Programs connect to this computer's address on the KISS TCP port. Windows may ask to allow CommsUnit through the firewall the first time.</span>
         <details style="margin-top:10px"><summary class="small">Timing and start-up commands</summary>
           <div class="fields" style="margin-top:8px">
             <div class="field"><label class="l" for="kissTxDelay">TX delay (ms)</label><input id="kissTxDelay" type="number" min="0" max="2550" step="10" class="mono" placeholder="300"></div>
@@ -1076,7 +1076,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <label class="check"><input type="checkbox" id="kissParams" checked> Send these timing settings to the TNC when it starts</label>
           <div class="field" style="margin-top:8px"><label class="l" for="kissInit">Commands to send first (one per line)</label><textarea id="kissInit" rows="2" class="mono" placeholder="KISS ON&#10;RESTART"></textarea><span class="hint">Only for TNCs that need switching into KISS mode, such as some radios with a built-in TNC. A TinyTrak4 set to AMODE KISS needs none.</span></div>
         </details>
-        <div class="note" style="margin-top:10px">With a KISS TNC, Studio does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's own features (digipeater, internet gateway, sound card and push to talk settings) don't apply; the TNC handles keying the radio.</div>
+        <div class="note" style="margin-top:10px">With a KISS TNC, CommsUnit does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's own features (digipeater, internet gateway, sound card and push to talk settings) don't apply; the TNC handles keying the radio.</div>
       </div>
       <div class="row" style="margin-top:10px"><button class="btn sm primary" id="kissSave" type="button">Save TNC</button><span class="state" id="kissState"></span></div>
     </div>
@@ -1129,7 +1129,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
             <option value="CM108">USB sound adapter GPIO (CM108)</option>
             <option value="RTS">Serial port RTS</option>
             <option value="DTR">Serial port DTR</option>
-            <option value="cat">Radio CAT command (sent by Dire Wolf Studio)</option>
+            <option value="cat">Radio CAT command (sent by CommsUnit)</option>
             <option value="custom">Other (type the line)</option>
           </select></div>
         <div class="field ptt-com"><label class="l" for="cPttPortSel">COM port</label><select id="cPttPortSel"></select>
@@ -1144,7 +1144,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="field ptt-custom wide"><label class="l" for="cPttCustom">PTT line</label><input id="cPttCustom" class="mono" placeholder="PTT COM1 RTS -DTR"></div>
       </div>
       <div class="note warn" id="portNeeded" style="display:none">Choose the COM port to finish. The PTT line is saved once a port is picked.</div>
-      <div class="note tip ptt-cat" style="display:none">Dire Wolf for Windows can't send CAT commands itself, so Dire Wolf Studio watches for Dire Wolf's transmit and receive moments and sends your radio's own command on this COM port. Keep Dire Wolf Studio running while you operate (the tray is fine). If Dire Wolf stops for any reason, the Studio sends the receive command so the radio isn't left transmitting.</div>
+      <div class="note tip ptt-cat" style="display:none">Dire Wolf for Windows can't send CAT commands itself, so CommsUnit watches for Dire Wolf's transmit and receive moments and sends your radio's own command on this COM port. Keep CommsUnit running while you operate (the tray is fine). If Dire Wolf stops for any reason, CommsUnit sends the receive command so the radio isn't left transmitting.</div>
       <div class="note warn" id="rigNote" style="display:none">This file uses <span class="mono">PTT RIG</span> (hamlib). The Windows version of Dire Wolf doesn't include hamlib and stops at this line. Pick your radio under <b>Radio and interface</b> instead. Most radios with a USB port can be keyed through their COM port.</div>
       <p class="hint" style="margin-top:8px">The list of USB sound adapters above shows which ones have a PTT pin.</p>
     </div>
@@ -1230,7 +1230,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
   <div class="panel" id="isTxPanel">
     <h2>Sending to APRS-IS (internet)</h2>
-    <p class="hint" style="margin-top:-4px">Lets the Studio send your position, your objects and messages over the internet, even with the radio off. APRS-IS needs your callsign's passcode before it accepts anything you send.</p>
+    <p class="hint" style="margin-top:-4px">Lets CommsUnit send your position, your objects and messages over the internet, even with the radio off. APRS-IS needs your callsign's passcode before it accepts anything you send.</p>
     <label class="check"><input type="checkbox" id="isTx"> Transmit to APRS-IS</label>
     <div class="fields" style="grid-template-columns:1fr auto 2fr;align-items:end;margin-top:10px">
       <div class="field"><label class="l" for="isPass">APRS-IS passcode</label><input id="isPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
@@ -1248,14 +1248,14 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="panel" id="aaPanel">
     <h2>Answering queries</h2>
     <label class="check"><input type="checkbox" id="aaOn" checked> Answer queries sent to my callsign automatically</label>
-    <p class="hint" style="margin:8px 0 0">When another station sends ?APRSP (your position now), ?APRST or ?PING? (the path its query took), ?APRS? (what you answer) or ?VER, the Studio answers the way the query came: by radio when the TNC is running, by internet when Transmit to APRS-IS is on. The same question from the same station is answered at most once every 5 minutes. Works while the Studio runs, even with the window closed.</p>
+    <p class="hint" style="margin:8px 0 0">When another station sends ?APRSP (your position now), ?APRST or ?PING? (the path its query took), ?APRS? (what you answer) or ?VER, CommsUnit answers the way the query came: by radio when the TNC is running, by internet when Transmit to APRS-IS is on. The same question from the same station is answered at most once every 5 minutes. Works while CommsUnit runs, even with the window closed.</p>
   </div>
   <div class="panel" id="acPanel" >
     <h2>Aircraft (ADS-B)</h2>
-    <p class="hint" style="margin-top:-4px">Shows aircraft from an ADS-B receiver on your network, such as dump1090, readsb or a FlightAware or FlightRadar24 feeder. This is a Dire Wolf Studio setting, not part of the Dire Wolf file, and it applies right away. Turn aircraft on and off with the Aircraft box on the Map page.</p>
+    <p class="hint" style="margin-top:-4px">Shows aircraft from an ADS-B receiver on your network, such as dump1090, readsb or a FlightAware or FlightRadar24 feeder. This is a CommsUnit setting, not part of the Dire Wolf file, and it applies right away. Turn aircraft on and off with the Aircraft box on the Map page.</p>
     <div class="srcpick" role="radiogroup" aria-label="Where aircraft come from">
       <label><input type="radio" name="acSrc" value="remote"> <b>I already have a receiver or feeder</b><span>Connect to it over the network.</span></label>
-      <label><input type="radio" name="acSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>The Studio runs the decoder for you.</span></label>
+      <label><input type="radio" name="acSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the decoder for you.</span></label>
       <label><input type="radio" name="acSrc" value="off"> <b>Off</b></label>
     </div>
     <div id="acSdrBox" class="sdrbox" style="display:none" data-which="adsb"></div>
@@ -1267,7 +1267,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
     <div class="state" id="acState" style="margin-top:8px"></div>
     <h3 style="margin:16px 0 4px;font-size:14px">More aircraft sources</h3>
-    <p class="hint" style="margin:0 0 6px">Use these at the same time as the source above, for example a 978 MHz UAT receiver (dump978-fa or skyaware978) next to your 1090 MHz feeder. A plane heard by more than one source shows once. <b>Decoded aircraft list</b> is the aircraft.json file that dump1090-fa, dump978-fa, readsb and tar1090 publish, such as <span class="mono">http://192.168.1.20/skyaware978/data/aircraft.json</span>; the Studio reads it about once a second.</p>
+    <p class="hint" style="margin:0 0 6px">Use these at the same time as the source above, for example a 978 MHz UAT receiver (dump978-fa or skyaware978) next to your 1090 MHz feeder. A plane heard by more than one source shows once. <b>Decoded aircraft list</b> is the aircraft.json file that dump1090-fa, dump978-fa, readsb and tar1090 publish, such as <span class="mono">http://192.168.1.20/skyaware978/data/aircraft.json</span>; CommsUnit reads it about once a second.</p>
     <div id="acFeeds"></div>
     <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="acFeedAdd">Add a source</button><button class="btn sm primary" id="acFeedSave">Save sources</button></div>
     <h3 style="margin:16px 0 4px;font-size:14px">Tail numbers and owners</h3>
@@ -1278,7 +1278,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <label class="check" style="margin-top:12px"><input type="checkbox" id="acTypeLookup" checked> Look up each aircraft's type online (hexdb.io) so it's drawn with the right shape</label>
     <p class="hint" style="margin:2px 0 0 26px">Each aircraft is looked up once and the answer is saved, so shapes work offline afterwards. Your feeder's own type codes (readsb or tar1090 aircraft lists) and the FAA registry are used first. <span id="acTypeCount"></span></p>
     <h3 style="margin:16px 0 4px;font-size:14px">Emergency squawks</h3>
-    <p class="hint" style="margin:0 0 8px">Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700 (emergency), or broadcasting an ADS-B emergency, flash red on the map and raise a red banner at the top of the Studio with an alarm. Silence stops the sound for that aircraft; it keeps flashing until the code changes.</p>
+    <p class="hint" style="margin:0 0 8px">Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700 (emergency), or broadcasting an ADS-B emergency, flash red on the map and raise a red banner at the top of CommsUnit with an alarm. Silence stops the sound for that aircraft; it keeps flashing until the code changes.</p>
     <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
       <label class="check"><input type="checkbox" id="emgSound" checked> Sound the alarm</label>
       <label class="small" style="display:flex;align-items:center;gap:8px">Volume <input type="range" id="emgVol" min="0.05" max="1" step="0.05" value="0.6" style="width:140px"></label>
@@ -1300,20 +1300,20 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <p class="hint" style="margin-top:-4px">Shows ships from AIS, the marine position system. Turn ships on and off with the Ships box on the Map page.</p>
     <div class="srcpick" role="radiogroup" aria-label="Where ships come from">
       <label><input type="radio" name="shSrc" value="remote"> <b>I already have an AIS receiver</b><span>Connect to it over the network (NMEA, usually port 10110).</span></label>
-      <label><input type="radio" name="shSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>The Studio runs the AIS-catcher decoder for you.</span></label>
+      <label><input type="radio" name="shSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the AIS-catcher decoder for you.</span></label>
       <label><input type="radio" name="shSrc" value="off"> <b>Off</b></label>
     </div>
     <div id="shSdrBox" class="sdrbox" style="display:none" data-which="ais"></div>
     <div class="fields" id="shRemoteBox" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end">
       <div class="field"><label class="l" for="shHost">Receiver address</label><input id="shHost" class="mono" placeholder="127.0.0.1"></div>
       <div class="field"><label class="l" for="shPort">Port</label><input id="shPort" class="mono" type="number" min="1" max="65535" placeholder="10110"></div>
-      <div class="field"><label class="l" for="shProto">Connection</label><select id="shProto"><option value="tcp">TCP (the Studio connects to the receiver)</option><option value="udp">UDP (the receiver sends to this computer)</option></select></div>
+      <div class="field"><label class="l" for="shProto">Connection</label><select id="shProto"><option value="tcp">TCP (CommsUnit connects to the receiver)</option><option value="udp">UDP (the receiver sends to this computer)</option></select></div>
       <div class="field"><button class="btn" id="shSave">Connect</button></div>
     </div>
     <div class="state" id="shState" style="margin-top:8px"></div>
     <div id="shWebBox" style="margin-top:12px">
       <label class="check"><input type="checkbox" id="shWebOn" checked> Get ship names from AIS-catcher's web view</label>
-      <span class="hint" style="display:block">Ships send their name only about every 6 minutes. AIS-catcher's web view lists every ship it already knows, so new ships are named right away. Studio reads it when it connects and every 3 minutes.</span>
+      <span class="hint" style="display:block">Ships send their name only about every 6 minutes. AIS-catcher's web view lists every ship it already knows, so new ships are named right away. CommsUnit reads it when it connects and every 3 minutes.</span>
       <div class="row" style="margin-top:6px;gap:8px;align-items:flex-end">
         <div class="field" style="flex:1;min-width:240px;margin:0"><label class="l" for="shWeb">Web view address</label><input id="shWeb" class="mono" placeholder="http://127.0.0.1:8100"></div>
         <button class="btn sm" id="shWebSave" type="button">Save address</button>
@@ -1388,7 +1388,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="field"><label class="l" for="gFec">Error correction</label><select id="gFec"><option value="">None</option><option value="-X 1">FX.25</option><option value="-I 1">IL2P</option><option value="-i 1">IL2P, inverted</option></select></div>
         <div class="field"><label class="l" for="gMode">Content</label><select id="gMode"><option value="builtin">Built-in test message</option><option value="noise">Frames with rising noise</option><option value="custom">My own packets</option></select></div>
         <div class="field" id="gCountF"><label class="l" for="gCount">Number of frames</label><input id="gCount" type="number" min="1" value="100"></div>
-        <div class="field wide" id="gMsgF" style="display:none"><label class="l" for="gMsgs">Packets, one per line</label><textarea id="gMsgs" rows="4">N0CALL>APDW18,WIDE1-1:>Test from Dire Wolf Studio</textarea></div>
+        <div class="field wide" id="gMsgF" style="display:none"><label class="l" for="gMsgs">Packets, one per line</label><textarea id="gMsgs" rows="4">N0CALL>APDW18,WIDE1-1:>Test from CommsUnit</textarea></div>
         <div class="field wide"><label class="l" for="gOut">Save as</label><div class="inline"><input id="gOut" value="test_1200.wav"><button class="btn sm" data-pick="save" data-filter="WAV audio (*.wav)|*.wav" data-target="gOut">Browse</button></div></div>
       </div>
       <div class="row" style="margin-top:12px"><button class="btn primary" id="gRun">Make file</button><button class="btn ghost" id="gPlay" disabled>Play</button><button class="btn ghost" id="gToDecode" disabled>Decode this file</button></div>
@@ -1491,7 +1491,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 <!-- ======================================================= DOCS -->
 <section data-page="demo" data-title="Presentation" data-sub="Record a busy stretch of traffic, then replay it for a talk with nothing transmitted">
   <div class="panel"><h2>Record for a presentation</h2>
-    <p class="hint" style="margin:0 0 10px">Records everything the Studio receives: APRS from the radio and the internet, aircraft (1090 and 978 MHz), ships and buoys. Pick a busy time, such as a weekday afternoon with the ferries running. You can keep using the Studio normally while it records.</p>
+    <p class="hint" style="margin:0 0 10px">Records everything CommsUnit receives: APRS from the radio and the internet, aircraft (1090 and 978 MHz), ships and buoys. Pick a busy time, such as a weekday afternoon with the ferries running. You can keep using CommsUnit normally while it records.</p>
     <div class="row" style="gap:16px;align-items:flex-end;flex-wrap:wrap">
       <div class="field" style="margin:0"><label class="l" for="demoLen">Record for</label><select id="demoLen"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></div>
       <label class="check" style="margin-bottom:8px"><input type="checkbox" id="demoRadar"> Include weather radar <span class="muted small">(adds about 10 MB an hour; needs the internet while recording)</span></label>
@@ -1527,7 +1527,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <button type="button" class="switch" id="offSwitch" role="switch" aria-checked="false" aria-labelledby="offTitle"><span></span></button>
     <div style="flex:1">
       <h2 id="offTitle" style="margin:0 0 4px">Work offline</h2>
-      <p class="muted" id="offText" style="margin:0">Turn this on and the Studio makes no internet connections until you turn it off. Your radio, your Pi's aircraft and ship feeds, and saved maps keep working. The Studio remembers this setting after a restart.</p>
+      <p class="muted" id="offText" style="margin:0">Turn this on and CommsUnit makes no internet connections until you turn it off. Your radio, your Pi's aircraft and ship feeds, and saved maps keep working. CommsUnit remembers this setting after a restart.</p>
     </div>
   </div>
   <div class="grid two" style="margin-bottom:16px">
@@ -1539,7 +1539,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="note tip" id="netSummary"></div>
   <div class="panel"><h2>Internet services</h2>
     <table class="tbl"><thead><tr><th>Service</th><th>Status</th><th>Last worked</th><th>Saved for offline</th><th><span class="sr">Refresh</span></th></tr></thead><tbody id="netRows"></tbody></table>
-    <p class="hint" style="margin-top:8px">The Studio watches the connections it already makes. Only when everything has been quiet for 2 minutes does it try one small connection a minute to see whether the internet is back. Map tiles are saved as you view them and kept at least 7 days; OpenStreetMap doesn't allow downloading areas ahead of time, so Refresh on map tiles reloads only the area in view.</p></div>
+    <p class="hint" style="margin-top:8px">CommsUnit watches the connections it already makes. Only when everything has been quiet for 2 minutes does it try one small connection a minute to see whether the internet is back. Map tiles are saved as you view them and kept at least 7 days; OpenStreetMap doesn't allow downloading areas ahead of time, so Refresh on map tiles reloads only the area in view.</p></div>
   <div class="panel" style="margin-top:16px"><h2>Local network</h2>
     <table class="tbl"><thead><tr><th>Source</th><th>Status</th><th>Last data</th><th>Details</th><th><span class="sr">Reconnect</span></th></tr></thead><tbody id="netLocal"></tbody></table>
     <p class="hint" style="margin-top:8px">Feeders on your own network (dump1090, dump978, AIS-catcher), an SDR on this computer and the radio don't need the internet, and working offline doesn't pause them. A source is "Quiet" when it's connected but nothing has arrived for a while: 2 minutes for 1090 aircraft, 1 minute for an aircraft list, 10 minutes for ships.</p></div>
@@ -1562,10 +1562,10 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
   </div>
   <div class="panel" style="margin-top:16px">
-    <h2>About Dire Wolf Studio</h2>
-    <p style="margin:0 0 8px"><b>Dire Wolf Studio <span id="aboutVer"></span></b><br>Imagined by WA7JH · Built by Claude</p>
+    <h2>About CommsUnit</h2>
+    <p style="margin:0 0 8px"><b>CommsUnit <span id="aboutVer"></span></b><br>Imagined by WA7JH · Built by Claude</p>
     <ul class="hint" style="margin:0;padding-left:18px;line-height:1.7">
-      <li>Dire Wolf Studio is free software under the GNU GPL v3. Source code: github.com/WA7JH/direwolf-studio</li>
+      <li>CommsUnit is free software under the GNU GPL v3. Source code: github.com/WA7JH/commsunit</li>
       <li>Dire Wolf, the software TNC this runs, is by John Langner, WB2OSZ (GPL v2).</li>
       <li>Map: Leaflet (BSD 2-Clause) with OpenStreetMap data © OpenStreetMap contributors.</li>
       <li>Map grouping: Leaflet.markercluster (MIT).</li>
@@ -1629,7 +1629,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 
 <div class="overlay" id="svcDlg" role="dialog" aria-modal="true" aria-labelledby="svcTitle" style="z-index:30">
   <div class="wizard" style="width:min(900px,100%)">
-    <header><div><h1 id="svcTitle" style="font-size:19px">APRS services</h1><div class="small muted">Pick what you want; the Studio writes the message and the answer arrives in Messages.</div></div><button class="btn ghost sm" id="svcClose" style="margin-left:auto">Close</button></header>
+    <header><div><h1 id="svcTitle" style="font-size:19px">APRS services</h1><div class="small muted">Pick what you want; CommsUnit writes the message and the answer arrives in Messages.</div></div><button class="btn ghost sm" id="svcClose" style="margin-left:auto">Close</button></header>
     <div class="svcwrap"><nav class="svcnav" id="svcNav" aria-label="Services"></nav><div class="wbody svcform" id="svcForm"></div></div>
     <footer><span class="small muted">Services count toward the transmit limits, like any message.</span><span style="margin-left:auto"></span><button class="btn primary" id="svcSend">Send</button></footer>
   </div>
@@ -1664,7 +1664,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 </div>
 <div class="overlay" id="grpDlg" role="dialog" aria-modal="true" aria-labelledby="grpTitle" style="z-index:30">
   <div class="wizard" style="width:min(860px,100%)">
-    <header><div><h1 id="grpTitle" style="font-size:19px">Groups you host</h1><div class="small muted">Stations message the group name; the Studio relays to every member. Works while the Studio runs, even with the window closed.</div></div><button class="btn ghost sm" id="grpClose" style="margin-left:auto">Cancel</button></header>
+    <header><div><h1 id="grpTitle" style="font-size:19px">Groups you host</h1><div class="small muted">Stations message the group name; CommsUnit relays to every member. Works while CommsUnit runs, even with the window closed.</div></div><button class="btn ghost sm" id="grpClose" style="margin-left:auto">Cancel</button></header>
     <div class="svcwrap"><nav class="svcnav" id="grpList" aria-label="Groups"></nav><div class="wbody svcform" id="grpEdit"></div></div>
     <footer><span class="state" id="grpState"></span><span style="margin-left:auto"></span><button class="btn primary" id="grpSave">Save groups</button></footer>
   </div>
@@ -1710,7 +1710,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <li>Press <b>Replace Driver</b> (or <b>Install Driver</b>) and wait for "successful".</li>
         <li>Close Zadig and press <b>Look again</b> here.</li>
       </ol>
-      <p class="hint" style="margin-top:10px">If Windows Update later puts the old TV driver back, the Studio will show it here and you can repeat these steps. If Windows says the driver is incompatible with Memory Integrity, that Windows security setting blocks WinUSB on some PCs.</p>
+      <p class="hint" style="margin-top:10px">If Windows Update later puts the old TV driver back, CommsUnit will show it here and you can repeat these steps. If Windows says the driver is incompatible with Memory Integrity, that Windows security setting blocks WinUSB on some PCs.</p>
     </div>
   </div>
 </div>
@@ -1778,7 +1778,7 @@ async function api(path, body){
   const opt = {headers:{'X-Token':TOKEN}};
   if (body !== undefined){ opt.method='POST'; opt.body=JSON.stringify(body); opt.headers['Content-Type']='application/json'; }
   const r = await fetch(path, opt);
-  const j = await r.json().catch(()=>({error:'No response from Dire Wolf Studio.'}));
+  const j = await r.json().catch(()=>({error:'No response from CommsUnit.'}));
   if (!r.ok || j.error) throw new Error(j.error || ('Request failed: '+r.status));
   return j;
 }
@@ -1959,7 +1959,7 @@ const LVL = {
   },
   async change(delta, why, med){
     const name = this.dev();
-    if (!name) { $('#mAutoNote').textContent = 'Start the TNC so the Studio knows which sound device is the radio.'; return; }
+    if (!name) { $('#mAutoNote').textContent = 'Start the TNC so CommsUnit knows which sound device is the radio.'; return; }
     this.busy = true;
     try {
       const r = await api('/api/reclevel', {name, delta});
@@ -1977,7 +1977,7 @@ const LVL = {
 };
 $('#mUp').onclick = () => LVL.change(3, 'manual');
 $('#mDown').onclick = () => LVL.change(-3, 'manual');
-$('#mAuto').onchange = () => { try { localStorage.setItem('dws.autoLevel', $('#mAuto').checked ? '1' : '0'); } catch(e){} LVL.since = []; $('#mAutoNote').textContent = $('#mAuto').checked ? 'After every 8 packets the Studio nudges the recording level toward 50 (at most 6 dB at a time).' : ''; };
+$('#mAuto').onchange = () => { try { localStorage.setItem('dws.autoLevel', $('#mAuto').checked ? '1' : '0'); } catch(e){} LVL.since = []; $('#mAutoNote').textContent = $('#mAuto').checked ? 'After every 8 packets CommsUnit nudges the recording level toward 50 (at most 6 dB at a time).' : ''; };
 try { $('#mAuto').checked = localStorage.getItem('dws.autoLevel') === '1'; } catch(e){}
 
 function setMeter(level, who){
@@ -2100,7 +2100,7 @@ startHooks.push(j => {
 const AUDIO_LOST_WHY = 'Dire Wolf quits when the sound card goes silent for 2 seconds, which happens when a USB interface drops out for a moment. '
   + 'If it happens while transmitting, RF is getting into the USB or audio cable: put clip-on ferrites on the USB cable at both ends and on the radio cable, '
   + 'move the antenna or coax away from the computer, try lower power, and plug the interface straight into the computer rather than a hub.';
-function openDwLog(){ if (APPSET.dwLog) openThing(APPSET.dwLog, true); else toast('The log is in the Dire Wolf Studio folder under your AppData\\Local folder.'); }
+function openDwLog(){ if (APPSET.dwLog) openThing(APPSET.dwLog, true); else toast('The log is in the CommsUnit folder under your AppData\\Local folder.'); }
 restartHooks.push(ev => {
   if (ev.type === 'restartGaveUp') {
     TNC.exitNote = 'Stopped. Automatic restarts kept failing.';
@@ -2150,7 +2150,7 @@ function tncLine(text, stream, ts){
   // the end of a packet. Show at most one in a row, and let the timer or the next packet end it.
   if (text.trim()==='') { if (TNC.lastBlank) return; TNC.lastBlank = true; conLine('', 'l-dim'); return; }
   TNC.lastBlank = false;
-  conLine(text, /^\s*PTT\s+\d+\s*=/.test(text) ? 'l-dim' : /^Dire Wolf Studio: CAT/.test(text) && !/couldn't/.test(text) ? 'l-ok' : lineClass(text));
+  conLine(text, /^\s*PTT\s+\d+\s*=/.test(text) ? 'l-dim' : /^CommsUnit: CAT/.test(text) && !/couldn't/.test(text) ? 'l-ok' : lineClass(text));
   try { ERR.check(text); } catch(e){}
   clearTimeout(finishTimer); finishTimer = setTimeout(finishPacket, 600);
   let m;
@@ -2479,7 +2479,7 @@ const IFACES = [
   {id:'digirig', name:'Digirig Mobile', audio:/USB PnP Sound|USB Audio Device/i, audioLabel:'USB PnP Sound Device', ptt:{sig:'RTS', port:/CP210x/i, portLabel:'the Digirig\'s COM port (Silicon Labs CP210x)'},
     steps:['Use the Digirig cable made for your radio.', 'Dire Wolf keys the radio with the Digirig\'s serial port (RTS).', 'If your cable keys the radio with CAT commands instead (such as the AnyTone AT-D578 "with CAT" cable), choose <b>Digirig with a CAT-control cable</b> above.']},
   {id:'digirig-cat', name:'Digirig with a CAT-control cable (AnyTone AT-D578 "with CAT")', audio:/USB PnP Sound|USB Audio Device/i, audioLabel:'USB PnP Sound Device', ptt:{cat:'anytone', port:/CP210x/i, portLabel:'the Digirig\'s COM port (Silicon Labs CP210x)'},
-    steps:['Leave the radio\'s <b>Hand Type</b> at <b>Uart-Det</b> (the default).', 'This cable needs the Digirig in its <b>logic levels</b> configuration.', 'Dire Wolf Studio keys the radio by sending the AnyTone hand-mic transmit command over the Digirig\'s serial port, so keep Dire Wolf Studio running while you operate (the tray is fine).', 'Use an analog FM channel and turn off the radio\'s built-in APRS.']},
+    steps:['Leave the radio\'s <b>Hand Type</b> at <b>Uart-Det</b> (the default).', 'This cable needs the Digirig in its <b>logic levels</b> configuration.', 'CommsUnit keys the radio by sending the AnyTone hand-mic transmit command over the Digirig\'s serial port, so keep CommsUnit running while you operate (the tray is fine).', 'Use an analog FM channel and turn off the radio\'s built-in APRS.']},
   {id:'dra', name:'Masters Communications DRA series', audio:/USB PnP Sound|USB Audio Device|C-Media/i, audioLabel:'USB PnP Sound Device', ptt:{cm108:true},
     steps:['The DRA keys the radio with its sound chip\'s GPIO pin, so no COM port is needed.', 'Use USB audio & PTT to check the board is listed as able to key PTT.']},
   {id:'aioc', name:'AIOC (All-In-One Cable)', audio:/AllInOneCable|All-In-One|AIOC/i, audioLabel:'AllInOneCable', ptt:{cm108:true},
@@ -2539,25 +2539,25 @@ function rsApply(){
   rsRender();
 }
 function setStudioTag(text, radio, conn){
-  const line = '# Dire Wolf Studio radio setup: radio='+radio+' connection='+conn;
-  const lines = text.split('\n'); const i = lines.findIndex(l => /^# Dire Wolf Studio radio setup:/.test(l));
+  const line = '# CommsUnit radio setup: radio='+radio+' connection='+conn;
+  const lines = text.split('\n'); const i = lines.findIndex(l => /^# (?:CommsUnit|Dire Wolf Studio) radio setup:/.test(l));
   if (i >= 0) lines[i] = line;
   else { const at = lines.findIndex(l => /^\s*ADEVICE\b/i.test(l)); if (at >= 0) lines.splice(at, 0, line); else { const c = lines.findIndex(l => /^\s*CHANNEL\s+0\b/i.test(l)); lines.splice(c >= 0 ? c : lines.length, 0, line, ''); } }
   return lines.join('\n');
 }
 function getCatTag(text){
-  const m = /^#\s*Dire Wolf Studio CAT PTT:\s*(.*)$/m.exec(text); if (!m) return null;
+  const m = /^#\s*(?:CommsUnit|Dire Wolf Studio) CAT PTT:\s*(.*)$/m.exec(text); if (!m) return null;
   const o = {}; m[1].replace(/(\w+)=(\S+)/g, (_, k, v) => { o[k.toLowerCase()] = v; }); return o;
 }
 function setCatTag(text, o){
-  const lines = text.split('\n'); const i = lines.findIndex(l => /^#\s*Dire Wolf Studio CAT PTT:/.test(l));
+  const lines = text.split('\n'); const i = lines.findIndex(l => /^#\s*(?:CommsUnit|Dire Wolf Studio) CAT PTT:/.test(l));
   if (!o) { if (i >= 0) lines.splice(i, 1); return lines.join('\n'); }
-  const line = '# Dire Wolf Studio CAT PTT: protocol='+o.protocol+' port='+o.port+' baud='+o.baud+(o.protocol==='icom' ? ' civ='+o.civ : '')+' channel=0';
+  const line = '# CommsUnit CAT PTT: protocol='+o.protocol+' port='+o.port+' baud='+o.baud+(o.protocol==='icom' ? ' civ='+o.civ : '')+' channel=0';
   if (i >= 0) lines[i] = line;
   else { const at = lines.findIndex(l => /^\s*CHANNEL\s+0\b/i.test(l)); lines.splice(at >= 0 ? at+1 : lines.length, 0, line); }
   return lines.join('\n');
 }
-function getStudioTag(text){ const m = /^# Dire Wolf Studio radio setup: radio=(\S+) connection=(\S+)/m.exec(text); return m ? {radio:m[1], conn:m[2]} : null; }
+function getStudioTag(text){ const m = /^# (?:CommsUnit|Dire Wolf Studio) radio setup: radio=(\S+) connection=(\S+)/m.exec(text); return m ? {radio:m[1], conn:m[2]} : null; }
 
 // Show what was found and what to do on the radio.
 function rsRender(){
@@ -2772,7 +2772,7 @@ function cfToForm(){
       $('#bSym').value = ts;
     }
   }
-  if (!$('#bLat').value) { const loc = /^# Dire Wolf Studio location: (\S+) (\S+)/m.exec(t); if (loc) { $('#bLat').value = loc[1]; $('#bLon').value = loc[2]; } }
+  if (!$('#bLat').value) { const loc = /^# (?:CommsUnit|Dire Wolf Studio) location: (\S+) (\S+)/m.exec(t); if (loc) { $('#bLat').value = loc[1]; $('#bLon').value = loc[2]; } }
   fillGpsPort(); beaconVis();
   $('#bcnFields').style.opacity = $('#cBcnOn').checked ? 1 : .5;
   { const la = parseCoord($('#bLat').value, true), lo = parseCoord($('#bLon').value, false); $('#bGrid').value = isNaN(la)||isNaN(lo) ? '' : toGrid(la, lo); }
@@ -3184,16 +3184,16 @@ function readStation(text){
   let lat=null, lon=null;
   const kv = parseKV(getDirective(text,'PBEACON')||'');
   if (kv.lat) { lat = parseCoord(kv.lat, true); lon = parseCoord(kv.long||kv.lon||'', false); }
-  const loc = /^# Dire Wolf Studio location: (\S+) (\S+)/m.exec(text);
+  const loc = /^# (?:CommsUnit|Dire Wolf Studio) location: (\S+) (\S+)/m.exec(text);
   if ((lat==null || isNaN(lat)) && loc) { lat = +loc[1]; lon = +loc[2]; }
   MY.lat = lat!=null && !isNaN(lat) ? lat : null; MY.lon = MY.lat!=null && !isNaN(lon) ? lon : null; if (MY.lon==null) MY.lat = null;
   if (MY.call) { ['#msgFrom','#stFrom'].forEach(s => { if (!$(s).value) $(s).value = MY.call; }); }
   try { MAP.mine(); } catch(e){}
 }
 function setLocationTag(text, lat, lon){
-  const line = '# Dire Wolf Studio location: '+lat.toFixed(5)+' '+lon.toFixed(5);
-  const lines = text.split('\n'); const i = lines.findIndex(l => /^# Dire Wolf Studio location:/.test(l));
-  if (i >= 0) lines[i] = line; else { const t = lines.findIndex(l => /^# Dire Wolf Studio radio setup:/.test(l)); lines.splice(t >= 0 ? t+1 : 0, 0, line); }
+  const line = '# CommsUnit location: '+lat.toFixed(5)+' '+lon.toFixed(5);
+  const lines = text.split('\n'); const i = lines.findIndex(l => /^# (?:CommsUnit|Dire Wolf Studio) location:/.test(l));
+  if (i >= 0) lines[i] = line; else { const t = lines.findIndex(l => /^# (?:CommsUnit|Dire Wolf Studio) radio setup:/.test(l)); lines.splice(t >= 0 ? t+1 : 0, 0, line); }
   return lines.join('\n');
 }
 // Look up a grid square, coordinates, address or place. Calls back with {lat, lon}.
@@ -3237,7 +3237,7 @@ const ERR = {
     let m;
     const toSetup = () => { go('setup'); setTimeout(() => $('#rsPanel').scrollIntoView({block:'start'}), 50); };
     if (/Terminating after audio device \d+ input failure|Timeout waiting for input from audio device|Audio output failure waiting for buffer|audio out write error/i.test(t))
-      this.add('audiolost', 'Dire Wolf lost the sound card', AUDIO_LOST_WHY + (APPSET.autoRestart===false ? ' Turn on automatic restarts under App behavior to have the Studio start it again.' : ' The Studio restarts Dire Wolf automatically.'), t, 'Show Dire Wolf\'s log', openDwLog);
+      this.add('audiolost', 'Dire Wolf lost the sound card', AUDIO_LOST_WHY + (APPSET.autoRestart===false ? ' Turn on automatic restarts under App behavior to have CommsUnit start it again.' : ' CommsUnit restarts Dire Wolf automatically.'), t, 'Show Dire Wolf\'s log', openDwLog);
     else if (/does not support HAMLIB/i.test(t))
       this.add('hamlib', 'This configuration uses hamlib, which the Windows Dire Wolf doesn\'t have', 'A <span class="mono">PTT RIG</span> line stops Dire Wolf on Windows. Pick your radio under Radio and interface; most radios can be keyed through their USB COM port instead.', t, 'Choose your radio', toSetup);
     else if (/Could not open audio device|Pointless to continue without audio|audio device.*(not found|could not|can't)|(no|couldn't find|could not find).*audio device/i.test(t))
@@ -3285,7 +3285,7 @@ async function txTest(stateEl){
   if (st === 'exited') { say('The TNC stopped right after starting. ' + esc(startProblem()), 'bad'); return; }
   if (st === 'slow') { say('Dire Wolf is running but hasn\'t opened its KISS port yet. Wait a few seconds and try again.', 'bad'); return; }
   say('Sending…');
-  const frame = call+'>APDW18:>Dire Wolf Studio transmit test';
+  const frame = call+'>APDW18:>CommsUnit transmit test';
   const seen = new Promise(res => { const f = p => { if (p.dir==='tx' && /transmit test/.test(p.raw)) { TNC.txWatch.splice(TNC.txWatch.indexOf(f),1); res(true); } }; TNC.txWatch.push(f); setTimeout(() => { const i = TNC.txWatch.indexOf(f); if (i>=0) TNC.txWatch.splice(i,1); res(false); }, 8000); });
   try { await new Promise(r => setTimeout(r, 300)); await sendQuiet(frame); } catch(e){ say(esc(e.message), 'bad'); return; }
   if (await seen) say('Sent. The radio should have transmitted for about a second. If its transmit light didn\'t come on, check push to talk and the settings on the radio.', 'ok');
@@ -3393,7 +3393,7 @@ const MSG = {
     const info = p.info || ''; if (info[0] !== ':' || info[10] !== ':') return;
     const to = info.slice(1,10).trim().toUpperCase(), body = info.slice(11), from = p.src.toUpperCase();
     if (!MY.call || to !== MY.call || p.dir==='tx' || from === MY.call) return;
-    if (!/^(ack|rej)/i.test(body) && GRP.isReply(from)) return;   // a member answering a group relay: the Studio handles it as group traffic
+    if (!/^(ack|rej)/i.test(body) && GRP.isReply(from)) return;   // a member answering a group relay: CommsUnit handles it as group traffic
     const isQuery = /^\?(APRSP|APRST|PING\??|APRS\?|VER|APRSV|ABOUT)\b/i.test(body) && GRP.st.autoAnswer;
     const c = this.conv(from);
     let m;
@@ -3405,7 +3405,7 @@ const MSG = {
     m = /^(.*?)\{([A-Za-z0-9]{1,5})(\}.*)?$/.exec(body);
     const text = (m ? m[1] : body).trim(), no = m ? m[2] : '';
     const fresh = Date.now() - p.ts < 60000;
-    if (no && fresh && !isQuery) {   // acknowledge every fresh copy, at most every 10 seconds (queries: the Studio acknowledges)
+    if (no && fresh && !isQuery) {   // acknowledge every fresh copy, at most every 10 seconds (queries: CommsUnit acknowledges)
       const k = from+'|'+no;
       if (!this.lastAck[k] || Date.now()-this.lastAck[k] > 10000) {
         this.lastAck[k] = Date.now(); const ack = `:${from.padEnd(9,' ')}:ack${no}`;
@@ -3553,7 +3553,7 @@ const SVC = {
        return {to:'WLNK-1', texts:[v.act.length===1 && 'RK'.includes(v.act) ? v.act+v.n : v.act]}; }},
     {id:'groups', cat:'Groups', name:'Find and join groups', blurb:'', open:() => { SVC.close(); GROUPS.open(); }},
     {id:'ans', cat:'Groups', name:'ANSRVR commands', inet:true, to:'ANSRVR',
-     blurb:'ANSRVR is the worldwide APRS group server. Join a group to get its messages; send to everyone in it. While you\'re in a group the Studio renews your membership for you, so it doesn\'t lapse after 12 hours.',
+     blurb:'ANSRVR is the worldwide APRS group server. Join a group to get its messages; send to everyone in it. While you\'re in a group CommsUnit renews your membership for you, so it doesn\'t lapse after 12 hours.',
      fields:[{k:'act', label:'What to do', opts:[['J','Join a group'],['CQ','Send to a group'],['U','Leave a group'],['L','Which groups am I in?'],['?','List all groups'],['D','Describe a group']]},
              {k:'g', label:'Group name', ph:'APRSIS32', up:true, when:v => !['L','?'].includes(v.act)}, {k:'text', label:'Message', long:true, when:v => v.act==='CQ'}],
      build:v => { if (!['L','?'].includes(v.act) && !v.g) return 'Enter the group name.'; if (v.act==='CQ' && !v.text) return 'Type the message.';
@@ -3571,7 +3571,7 @@ const SVC = {
        const km = Math.max(1, Math.round(+v.mi * 1.609));
        return {to:'WHERE', texts:[v.mode==='where' ? v.call : v.mode==='cancel' ? 'cancel '+v.call : 'alert '+v.call+(v.mode==='in'?' < ':' > ')+km+' km']}; }},
     {id:'wx', cat:'Lookups', name:'Airport weather', inet:true, to:'WXBOT',
-     blurb:'Current conditions at an airport (METAR). The Studio translates the answer into plain English under the message.', fields:[{k:'icao', label:'Airport code (4 letters)', ph:'KPWT', up:true}],
+     blurb:'Current conditions at an airport (METAR). CommsUnit translates the answer into plain English under the message.', fields:[{k:'icao', label:'Airport code (4 letters)', ph:'KPWT', up:true}],
      build:v => /^[A-Z0-9]{4}$/.test(v.icao) ? {to:'WXBOT', texts:[v.icao]} : 'Enter a 4-letter airport code, like KPWT (Bremerton) or KSEA.'},
     {id:'avrs', cat:'Lookups', name:'Nearest voice node', inet:true, to:'AVRS',
      blurb:'Finds the nearest EchoLink, IRLP or AllStar node, using the position you\'ve sent to APRS-IS. Or asks another station to meet you there.',
@@ -3783,9 +3783,9 @@ const GROUPS = {
     const host = (GRP.st.groups||[]);
     $('#groupsBody').innerHTML = `
       <section><h2>My groups</h2>
-        ${Object.keys(mine).length ? Object.entries(mine).sort().map(([n, g]) => `<div class="grow"><b>${esc(n)}</b><span class="small muted">${esc(g.server)} · renewed ${this.ago(g.last)}</span><button class="btn sm" data-gchat="${esc(n)}">Open chat</button><button class="btn sm ghost" data-gleave="${esc(n)}">Leave</button></div>`).join('') : '<p class="small muted">You haven\'t joined any groups from this Studio. Find one below.</p>'}
+        ${Object.keys(mine).length ? Object.entries(mine).sort().map(([n, g]) => `<div class="grow"><b>${esc(n)}</b><span class="small muted">${esc(g.server)} · renewed ${this.ago(g.last)}</span><button class="btn sm" data-gchat="${esc(n)}">Open chat</button><button class="btn sm ghost" data-gleave="${esc(n)}">Leave</button></div>`).join('') : '<p class="small muted">You haven\'t joined any groups from this CommsUnit. Find one below.</p>'}
         <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm ghost" id="gCheckMine">Check with ANSRVR</button><span class="small muted">${this.lAsked && !this.lAnswer && Date.now()-this.lAsked < 120e3 ? 'Asking…' : this.lAnswer ? 'ANSRVR says: '+esc(this.lAnswer) : 'Asks ANSRVR which groups it has you in.'}</span></div>
-        <p class="hint" style="margin:6px 0 0">Memberships lapse after 12 hours on the servers; the Studio renews yours every 11 hours while it's running.</p></section>
+        <p class="hint" style="margin:6px 0 0">Memberships lapse after 12 hours on the servers; CommsUnit renews yours every 11 hours while it's running.</p></section>
       <section><h2>Find a group</h2>
         <h3>Check a group</h3>
         <div class="inline" style="max-width:420px"><input id="gCheckName" placeholder="Group name, e.g. SKYWARN" style="text-transform:uppercase" maxlength="9"><button class="btn sm" id="gCheck">Check</button></div>
@@ -4085,8 +4085,8 @@ const NET = {
     c.querySelector('span').textContent = this.offline ? 'Offline (your choice)' : on ? 'Online' : 'No internet · using saved data';
     c.title = this.offline ? 'You chose to work offline. Click to go back online.' : on ? 'Internet: working. Click to work offline.' : 'The internet isn\'t reachable. Radio, maps you\'ve viewed and saved data still work. Click to work offline.';
     const sw = $('#offSwitch'); sw.setAttribute('aria-checked', this.offline ? 'true' : 'false'); $('#offCard').classList.toggle('on', this.offline);
-    $('#offText').innerHTML = this.offline ? '<b style="color:var(--amber)">The Studio is offline because you chose it.</b> Nothing goes to or comes from the internet. Messages and objects set to go by internet wait here and go out when you turn this off.'
-      : 'Turn this on and the Studio makes no internet connections until you turn it off. Your radio, your Pi\'s aircraft and ship feeds, and saved maps keep working. The Studio remembers this setting after a restart.';
+    $('#offText').innerHTML = this.offline ? '<b style="color:var(--amber)">CommsUnit is offline because you chose it.</b> Nothing goes to or comes from the internet. Messages and objects set to go by internet wait here and go out when you turn this off.'
+      : 'Turn this on and CommsUnit makes no internet connections until you turn it off. Your radio, your Pi\'s aircraft and ship feeds, and saved maps keep working. CommsUnit remembers this setting after a restart.';
     if ($('section[data-page="net"]').classList.contains('on')) this.render();
   },
   async load(){ try { this.st = await api('/api/net'); this.set(this.st.online, this.st.offline); this.local(); this.render(); } catch(e){} },
@@ -4108,7 +4108,7 @@ const NET = {
     const tip = {aprsis:'Disconnect and connect again', radar:'Get the latest radar now', alerts:'Get the latest warnings now', tiles:'Download the map again for the area in view', igate:'Restart Dire Wolf to reconnect its igate', faa:'Download the registry only if a newer one is out', lightlist:'Download the Light List only if a newer one is out'};
     const btn = (k, label, t, dis) => `<button class="btn sm" data-netact="${esc(k)}" title="${esc(dis ? 'Not available while offline' : t)}" aria-label="${esc(label)}"${dis ? ' disabled' : ''}>${esc(label.split(':')[0])}</button>`;
     $('#netSummary').style.display = st.offline ? 'none' : '';
-    $('#netSummary').innerHTML = st.online ? '<b>Internet is working.</b> Everything below that uses it is available.' : `<b>The internet isn't reachable</b> (since ${new Date(st.since).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}). The Studio keeps using saved data, and tries again on its own.`;
+    $('#netSummary').innerHTML = st.online ? '<b>Internet is working.</b> Everything below that uses it is available.' : `<b>The internet isn't reachable</b> (since ${new Date(st.since).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}). CommsUnit keeps using saved data, and tries again on its own.`;
     $('#netRows').innerHTML = st.services.map(r => `<tr><td><b>${esc(r.label)}</b>${r.detail ? `<div class="small muted">${esc(r.detail)}</div>` : ''}</td><td><span class="netst ${r.state}">${word[r.state]||r.state}</span>${r.state==='down' && r.err ? `<div class="small muted">${esc(r.err)}</div>` : ''}</td><td class="small">${ago(r.ok)}</td><td class="small">${esc(r.saved||'')}</td>`
       + `<td style="text-align:right">${act[r.name] && r.state !== 'unused' ? btn(r.name, act[r.name] + ': ' + r.label, tip[r.name], st.offline) : ''}</td></tr>`).join('');
     $('#netLocal').innerHTML = (st.local||[]).map(r => `<tr><td><b>${esc(r.label)}</b></td><td><span class="netst ${r.state}${r.state==='down'?' bad':''}">${r.key==='tnc' ? (r.state==='ok'?'Running':'Stopped') : word[r.state]||r.state}</span></td><td class="small">${r.last ? ago(r.last) : '—'}</td><td class="small muted">${esc(r.detail||'')}</td>`
@@ -4131,7 +4131,7 @@ const NET = {
       if (!this.st) await this.load();
       const igate = this.st && this.st.igate && this.st.tnc;
       if (igate || fromPill) {
-        $('#offDlgP').textContent = 'The Studio will disconnect from APRS-IS and stop all internet use.' + (igate ? ' Dire Wolf is running with its igate on, so it restarts for a few seconds without it.' : '') + ' Your radio keeps working.';
+        $('#offDlgP').textContent = 'CommsUnit will disconnect from APRS-IS and stop all internet use.' + (igate ? ' Dire Wolf is running with its igate on, so it restarts for a few seconds without it.' : '') + ' Your radio keeps working.';
         $('#offDlgP2').textContent = igate ? 'Turning Offline back off restores the igate the same way.' : 'Turn it back on from this pill or the Network page.';
         const dlg = $('#offDlg'); dlg.showModal();
         const ok = await new Promise(res => { $('#offDlgYes').onclick = () => { dlg.close(); res(true); }; $('#offDlgNo').onclick = () => { dlg.close(); res(false); }; dlg.oncancel = () => res(false); });
@@ -4203,7 +4203,7 @@ const CFM = {
   },
   status(){
     const t = (typeof CF !== 'undefined' && CF.text) || '', has = re => re.test(t);
-    const ptt = /^\s*PTT\s+(.+)$/mi.exec(t), cat = /^# Dire Wolf Studio CAT PTT/m.test(t), pb = /^\s*PBEACON\b.*every=(\d+)/mi.exec(t);
+    const ptt = /^\s*PTT\s+(.+)$/mi.exec(t), cat = /^# (?:CommsUnit|Dire Wolf Studio) CAT PTT/m.test(t), pb = /^\s*PBEACON\b.*every=(\d+)/mi.exec(t);
     const st = {
       station:MY.call || 'No callsign set yet',
       radio:cat ? 'PTT by CAT command' : ptt ? 'PTT: ' + ptt[1].trim().slice(0, 28) : 'No push to talk set',
@@ -4642,7 +4642,7 @@ const MAP = {
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
     if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
-    if (e.obj && this.focusKey !== e.key && typeof ACS !== 'undefined' && ACS.list.some(x => x.name === e.label)) return false; /* your own aircraft or ship copy, while Studio sends it */ if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
+    if (e.obj && this.focusKey !== e.key && typeof ACS !== 'undefined' && ACS.list.some(x => x.name === e.label)) return false; /* your own aircraft or ship copy, while CommsUnit sends it */ if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
   icon(e){
     if (e.aton) {
       const r = ATON.icon(e, this.sz());
@@ -4829,7 +4829,7 @@ const MAP = {
     if (this.me) { this.me.setLatLng([MY.lat,MY.lon]); this.me.setIcon(icon); }
     else this.me = L.marker([MY.lat,MY.lon], {icon, zIndexOffset:1500, keyboard:false, title:(MY.call||'My station')+' (your station)'}).addTo(this.map);
   },
-  // Objects this Studio sends: draggable, drawn even before they've been heard back.
+  // Objects this CommsUnit sends: draggable, drawn even before they've been heard back.
   objMarks:{},
   drawObjs(){
     if (!this.map) return;
@@ -4887,7 +4887,7 @@ const MAP = {
 $('#mapFit').onclick = () => MAP.fit();
 $('#mapTrackStop').onclick = () => MAP.setFollow(MAP.follow);
 document.addEventListener('click', e => { const a = e.target.closest('[data-follow]'); if (a) { e.preventDefault(); MAP.setFollow(a.dataset.follow); } });
-// Kill an object your station sent: Studio's own object, an aircraft or ship it's sending, or (from another program) a one-off kill.
+// Kill an object your station sent: CommsUnit's own object, an aircraft or ship it's sending, or (from another program) a one-off kill.
 function isMyCall(c){ const b = x => String(x||'').toUpperCase().split('-')[0]; return !!c && !!MY.call && b(c) === b(MY.call); }
 document.addEventListener('click', async ev => { const k = ev.target.closest('[data-objkill]'); if (!k) return; ev.preventDefault();
   const e = MAP.ents[k.dataset.objkill]; if (!e) return; const name = e.label;
@@ -5979,7 +5979,7 @@ const ISTX = {
     const dwIg = /^\s*PBEACON\b.*sendto\s*=\s*IG/mi.test(CF.text || '');
     const el = $('#isIgNote');
     el.style.display = dwIg ? '' : 'none';
-    el.textContent = dwIg ? 'Dire Wolf\'s IGate already sends a beacon to APRS-IS (a beacon with "sendto=IG" in Configuration), so the Studio won\'t send a second one. Choose Off here, or remove that beacon.' : '';
+    el.textContent = dwIg ? 'Dire Wolf\'s IGate already sends a beacon to APRS-IS (a beacon with "sendto=IG" in Configuration), so CommsUnit won\'t send a second one. Choose Off here, or remove that beacon.' : '';
     if (dwIg) $('#isBcn').value = '0';
     $('#isBcn').disabled = dwIg;
   },
@@ -6033,7 +6033,7 @@ const ISF = {
   }
 };
 
-/* ---- objects this Studio sends */
+/* ---- objects this CommsUnit sends */
 const OBJ = {
   cur:null,
   COLS:['Name','Latitude','Longitude','Symbol','Comment','Every (minutes)','Path','Send by'],
@@ -6321,21 +6321,21 @@ const BK = {
   async list(){
     let r; try { r = await api('/api/backup'); } catch(e){ return; }
     this.dir = r.dir;
-    $('#bkList').innerHTML = r.list.length ? '<div class="muted" style="margin-bottom:4px">Saved copies</div>' + r.list.slice(0, 16).map(b => `<div class="row" style="gap:8px;padding:2px 0"><span class="mono">${esc(b.when)}</span><span class="muted">${esc(b.kind)}</span><button class="btn sm ghost" data-bkrestore="${esc(b.name)}" type="button">Restore</button></div>`).join('') : '<span class="muted">No saved copies yet. The first daily copy is made a minute after Studio starts.</span>';
+    $('#bkList').innerHTML = r.list.length ? '<div class="muted" style="margin-bottom:4px">Saved copies</div>' + r.list.slice(0, 16).map(b => `<div class="row" style="gap:8px;padding:2px 0"><span class="mono">${esc(b.when)}</span><span class="muted">${esc(b.kind)}</span><button class="btn sm ghost" data-bkrestore="${esc(b.name)}" type="button">Restore</button></div>`).join('') : '<span class="muted">No saved copies yet. The first daily copy is made a minute after CommsUnit starts.</span>';
   },
   ui(){ const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('dws.')) o[k] = localStorage.getItem(k); } } catch(e){} return o; },
   async save(){
     try {
       const b = await api('/api/backup?make=1'); b.ui = this.ui();
       const blob = new Blob([JSON.stringify(b, null, 1)], {type:'application/json'}), a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = 'DireWolfStudio-backup-' + new Date().toISOString().slice(0,10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      a.href = URL.createObjectURL(blob); a.download = 'CommsUnit-backup-' + new Date().toISOString().slice(0,10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       toast('Backup saved to your Downloads folder.');
     } catch(e){ toast(e.message, true); }
   },
   async restore(file, name){
     const when = file ? (file.made || 'an unknown date') : name;
-    if (!confirm('Restore the backup from ' + when + '? This replaces all of Studio\'s settings and your Dire Wolf configuration. Your current settings are saved first, so you can go back.')) return;
+    if (!confirm('Restore the backup from ' + when + '? This replaces all of CommsUnit\'s settings and your Dire Wolf configuration. Your current settings are saved first, so you can go back.')) return;
     try {
       let ui = file && file.ui;
       if (!file) { const b = await api('/api/backup', {action:'get', name}); ui = b.ui; }
@@ -6349,8 +6349,8 @@ $('#bkSave').onclick = () => BK.save();
 $('#bkLoad').onclick = () => $('#bkFile').click();
 $('#bkFile').onchange = async () => {
   const f = $('#bkFile').files[0]; $('#bkFile').value = ''; if (!f) return;
-  let d; try { d = JSON.parse(await f.text()); } catch(e){ toast('That file isn\'t a Dire Wolf Studio backup.', true); return; }
-  if (!d || !d.settings) { toast('That file isn\'t a Dire Wolf Studio backup.', true); return; }
+  let d; try { d = JSON.parse(await f.text()); } catch(e){ toast('That file isn\'t a CommsUnit backup.', true); return; }
+  if (!d || !d.settings) { toast('That file isn\'t a CommsUnit backup.', true); return; }
   BK.restore(d);
 };
 $('#bkFolder').onclick = () => BK.dir && openThing(BK.dir);
@@ -6713,7 +6713,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
     if (kv.lat) { $('#stLat').value = kv.lat; $('#stLon').value = kv.long||kv.lon||''; }
   } catch(e){}
   loadMapPrefs();
-  if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - Dire Wolf Studio'; setTimeout(() => go('map'), 0); }
+  if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
   OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); ISTX.load();
