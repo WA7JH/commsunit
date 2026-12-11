@@ -319,6 +319,7 @@ body.demo #cfText{filter:blur(6px);pointer-events:none}
 .wxalert-ctl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1150;pointer-events:auto}
 body.wxalert-on .simcap{top:62px}
 body.popup-open .wxalert-ctl{z-index:350}
+.tring-lab{background:none;border:0}.tring-lab span{display:inline-block;transform:translate(-50%,-115%);font:600 11px/1 var(--body);white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
 .ltgnear-ctl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1140;pointer-events:none;background:rgba(16,22,27,.92);border:1px solid #344652;border-radius:8px;padding:6px 11px;color:#fff;font:600 12.5px/1.25 var(--body);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .ltgnear-ctl.red{background:rgba(120,24,20,.94);border-color:#FF6B5A}
 body.wxalert-on .ltgnear-ctl{top:58px}
@@ -4567,6 +4568,7 @@ const MAP = {
   },
   draw(e){
     if (!this.map) return;
+    if (TRINGS.on[e.key] != null) TRINGS.update(e);
     let m = this.marks[e.key];
     if (!this.visible(e) || e.lat==null) { if (m) this.unmark(e.key); this.drawTrack(e); return; }
     const ic = this.icon(e);
@@ -4622,7 +4624,7 @@ const MAP = {
       const stx = ACS.get('S:'+e.mmsi);
       const rows2 = rows + row('To APRS', stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : '');
       return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), 'AIS type: ' + esc(shipTypeName(e)), c.role ? [{law:'Law enforcement',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
-        rows2, 'Updated '+fmtTime(e.last), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' ? 'Remove highlight' : 'Highlight') + (!e.name || e.own ? btn(`data-shname="${esc(e.mmsi)}"`, e.own ? 'Rename' : 'Name this ship') : '') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
+        rows2, 'Updated '+fmtTime(e.last), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + (!e.name || e.own ? btn(`data-shname="${esc(e.mmsi)}"`, e.own ? 'Rename' : 'Name this ship') : '') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
     if (e.ac) {
       const c = acColor(e), al = acAirline(e), em = acEmerg(e), role = em ? (em.code ? em.code + ' ' : '') + em.text : {law:'Law enforcement', fire:'Firefighting', med:'Medical', mil:'Military', cg:'Coast Guard', hl:'Highlighted'}[e.role] || '', tx = ACS.get(e.hex);
@@ -4644,7 +4646,7 @@ const MAP = {
       const hlOn = e.role === 'hl';
       const bandTag = (e.bands||[]).includes('uat') ? ' <span class="pp-band" title="Heard on 978 MHz UAT">978 UAT</span>' : e.rb ? ' <span class="pp-band rb" title="Only heard through a ground station rebroadcast">TIS-B</span>' : '';
       return card(icon, esc(e.label) + bandTag, sub, role ? [role, em ? 'emg' : e.role] : null, rows, 'Updated '+fmtTime(e.last),
-        common + btn(`data-acsend="${esc(e.hex)}"`, tx ? 'Stop sending to APRS' : 'Send to APRS') + (e.hex.length===6 ? btn(`data-achl="${esc(e.hex)}"`, hlOn ? 'Remove highlight' : 'Highlight') : '')
+        common + btn(`data-acsend="${esc(e.hex)}"`, tx ? 'Stop sending to APRS' : 'Send to APRS') + (e.hex.length===6 ? btn(`data-achl="${esc(e.hex)}"`, hlOn ? 'Remove highlight' : 'Highlight') : '') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings')
         + btn(`data-url="https://globe.adsbexchange.com/?icao=${esc(e.hex.replace(/^~/,'').toLowerCase())}"`, 'ADS-B Exchange'));
     }
     const src = e.rf && e.is ? 'Radio and APRS-IS' : e.rf ? 'Heard on the radio' : 'From APRS-IS';
@@ -5171,6 +5173,42 @@ function acContrail(e){
     return `<path d="M${l.join('L')}L${r.join('L')}z" fill="url(#${id})"/>`; };
   return `<g class="ctr"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y0}" x2="0" y2="${y0+L}"><stop offset="0" stop-color="#fff" stop-opacity="${.85*k}"/><stop offset=".5" stop-color="#fff" stop-opacity="${.4*k}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>${xs.map(rib).join('')}</g>`;
 }
+// Time rings: how far an aircraft or ship gets at its current speed, as rings around it (aircraft 1, 2 and 5
+// minutes; ships 5, 10 and 15 minutes). Turned on from its window; several at once, each in its own color.
+// They follow it as it moves and resize when its speed changes.
+const TRINGS = {
+  on:{}, layers:{}, COLORS:['#FF5BD1','#4DD8FF','#FFB13B','#7CFF6B','#B48CFF','#FF7A6B','#F5F05A','#5BFFC8'],
+  mins(e){ return e.key.startsWith('sh:') ? [5, 10, 15] : [1, 2, 5]; },
+  kn(e){ const v = e.key.startsWith('sh:') ? e.sog : e.speed; return v == null || isNaN(v) ? null : +v; },
+  toggle(key){
+    const e = MAP.ents[key];
+    if (this.on[key] != null) { this.clear(key); delete this.on[key]; toast('Time rings off.'); }
+    else {
+      const used = new Set(Object.values(this.on)); let ci = this.COLORS.findIndex((c, i) => !used.has(i)); if (ci < 0) ci = Object.keys(this.on).length % this.COLORS.length;
+      this.on[key] = ci; if (e) this.update(e);
+      const v = e && this.kn(e);
+      toast(v == null || v < 1 ? 'Time rings on. They appear once it reports a speed.' : `Time rings on: ${this.mins(e).join(', ')} minutes at ${Math.round(v)} knots.`);
+    }
+    if (e) { const m = MAP.marks[key]; if (m && m.isPopupOpen()) m.setPopupContent(MAP.popup(e)); }
+  },
+  clear(key){ const l = this.layers[key]; if (l) { l.remove(); delete this.layers[key]; } },
+  update(e){
+    const key = e.key, ci = this.on[key]; if (ci == null || !MAP.map) return;
+    const v = this.kn(e);
+    if (e.lat == null || v == null || v < 1 || !MAP.visible(e)) { this.clear(key); return; }
+    const sig = [e.lat.toFixed(5), e.lon.toFixed(5), Math.round(v)].join(); let g = this.layers[key];
+    if (g && g._sig === sig) return;
+    if (!g) g = this.layers[key] = L.layerGroup().addTo(MAP.map); else g.clearLayers();
+    g._sig = sig; const col = this.COLORS[ci];
+    this.mins(e).forEach((m, i) => {
+      const r = v * 1852 * m / 60;   // metres travelled in m minutes
+      g.addLayer(L.circle([e.lat, e.lon], {radius:r, color:col, weight:i === 0 ? 2 : 1.6, opacity:.9, dashArray:i === 0 ? null : '6 5', fill:false, interactive:false}));
+      g.addLayer(L.marker([e.lat + r / 111320, e.lon], {interactive:false, keyboard:false, icon:L.divIcon({className:'tring-lab', iconSize:null, html:`<span style="color:${col}">${m} min</span>`})}));
+    });
+  },
+  sweep(){ Object.keys(this.on).forEach(k => { if (!MAP.ents[k]) { this.clear(k); delete this.on[k]; } }); }
+};
+setInterval(() => TRINGS.sweep(), 5000);
 const AC_WINGLT = {large:9.5, narrow:9.3, wide:8.6, quad:8.8, rj:10.2, bizjet:11, tprop:8.75, c130:8.8, twin:9.6, small:8.75, smalllo:9.6, fighter:9.6};
 const AC_FAM_NAMES = {narrow:'Airliner', wide:'Wide-body airliner', quad:'Four-engine jet', rj:'Regional jet', bizjet:'Business jet', tprop:'Turboprop', c130:'Four-engine turboprop', twin:'Twin-engine airplane', small:'Single-engine airplane (high wing)', smalllo:'Single-engine airplane (low wing)', fighter:'Military jet', heli:'Helicopter', h65:'Helicopter (shrouded tail rotor)', h60:'Helicopter (Hawk family)', h47:'Tandem-rotor helicopter', v22:'Tiltrotor', drone:'Drone', glider:'Glider', balloon:'Balloon'};
 const ACCAT = {emg:['Emergency squawk','#FF2D2D'], hl:['Highlighted (yours)','#FACC15'], cg:['Coast Guard','linear-gradient(90deg,#F97316 55%,#fff 55%)'], law:['Law enforcement','linear-gradient(90deg,#E5484D 50%,#3B82F6 50%)'], fire:['Firefighting','linear-gradient(90deg,#E5484D 50%,#F5A623 50%)'], med:['Medical','linear-gradient(90deg,#3B82F6 50%,#fff 50%)'], mil:['Military','#8A9399'], private:['Private (N-number)','#E4ECF0'], other:['Other or unknown','#F0B03C']};
@@ -5285,6 +5323,8 @@ $('#acsAutoSave').onclick = async () => {
   catch(e){ toast(e.message, true); }
 };
 document.addEventListener('click', async ev => {
+  const tr = ev.target.closest('[data-tring]');
+  if (tr) { ev.preventDefault(); TRINGS.toggle(tr.dataset.tring); return; }
   const s = ev.target.closest('[data-acsend]');
   if (s) { ev.preventDefault(); const h = s.dataset.acsend; if (ACS.get(h)) ACS.stop(h); else ACS.open(h); return; }
   const shl = ev.target.closest('[data-shhl]');

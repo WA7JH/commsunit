@@ -881,3 +881,11 @@ What's new in 1.49.0
   is 0.3/0.4/0.3/1.2/0.3/3.5, and Quick is 0.3 on and 0.7 off. Safe water
   Mo (A) 8s uses the standard 0.4/0.6/2.0/5.0. Colors and patterns are
   unchanged.
+
+What's new in 1.50.0
+--------------------
+- Time rings: the Time rings button in an aircraft's or ship's window draws
+  rings showing how far it gets at its current speed (aircraft 1, 2 and 5
+  minutes; ships 5, 10 and 15 minutes), labeled with their times. They follow
+  it and resize when its speed changes. Turn them on for several at once;
+  each gets its own color. Hide time rings turns them off.

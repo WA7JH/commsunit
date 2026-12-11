@@ -2,7 +2,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.49.
+Dire Wolf Studio is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.50.
 
 ![Dire Wolf Studio's map over Puget Sound](map.png)
 
@@ -290,12 +290,23 @@ Click anything on the map to open its window. Depending on what it is, you'll fi
 - **Hide on map:** hides a station and every object it sends. Hidden stations are listed above the map, with a link to show them again.
 - **Send message** and **Ask**, plus a link to aprs.fi.
 - **Highlight:** yellow rings on an aircraft or ship.
+- **Time rings:** see [Time rings](#time-rings).
 - **Send to APRS:** see [Sending aircraft to APRS](#sending-aircraft-to-aprs) and [Sending ships to APRS](#sending-ships-to-aprs).
 - **Kill:** removes an object your station sent (see [Your own objects](#your-own-objects)).
 - **Flash lights:** turns a vehicle's light bar on or off by hand.
 - **Name this ship:** for a ship that's only showing its MMSI number.
 
 Station and object windows show Studio's drawing and the APRS symbol with its name and code, for example "APRS symbol: Police (/P)".
+
+### Time rings
+
+**Time rings** in an aircraft's or ship's window draws rings showing how far it gets at its current speed.
+
+- **Aircraft:** rings at 1, 2 and 5 minutes. **Ships:** rings at 5, 10 and 15 minutes.
+- **Labels:** each ring is labeled with its time; the first is solid and the others dashed.
+- **Moving:** the rings follow it as it moves and resize when its speed changes. They appear once it reports a speed of at least 1 knot.
+- **Several at once:** turn them on for as many aircraft and ships as you like; each gets its own color.
+- **Turning off:** **Hide time rings** in its window. They also go away when it drops off the map.
 
 ### The List window
 
