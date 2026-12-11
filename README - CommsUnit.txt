@@ -1013,6 +1013,24 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 2.7.0
+- Map: an APRS objects switch shows or hides every object and item at once
+  (yours and everyone else's). A focused object still shows.
+- Internet connections come in two kinds in Add a connection:
+  Internet, receive only (no license needed) shows APRS traffic around you
+  and never sends; Internet, send and receive (amateur license) also sends.
+  The old "collect APRS-IS in the background" setting is replaced by the
+  receive-only connection, so Connections shows everything that's connected.
+- With nothing set up, Connections shows only Add a connection. The APRS
+  radio sections appear once you add an APRS radio.
+- Generate passcode appears only for a callsign that looks amateur
+  (prefix, digit, suffix). N0CALL, NOCALL and other non-calls get none.
+- License check before sending to APRS-IS: US callsigns are looked up in
+  FCC license data (callook.info) and must be active. Other countries get
+  the format check. If the check fails, CommsUnit receives only. If the
+  lookup can't be reached, a call that passed in the last 30 days keeps
+  working.
+
 What's new in 2.6.0
 - Configuration shows only what you use. Sections you've set up roll up to
   one line each (click the title to open); sections you haven't set up wait

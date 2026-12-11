@@ -100,7 +100,8 @@ Clicking a callsign almost anywhere opens it on the map.
 
 - **Only what you use is shown.** Sections you've set up roll up to their title and a one-line summary; click the title to open one, and again to roll it up. Sections you haven't set up stay out of the way: **Add** at the top of the group lists them (for example a digipeater, an IGate, ADS-B or AIS). On the Connections page, **Add a connection** does the same: an APRS radio, a packet data radio, Internet (APRS-IS) or another CommsUnit.
 - **APRS radio, step by step:** for a new station, CommsUnit first asks how the APRS radio connects, by a **sound card interface** (Dire Wolf) or a **serial KISS TNC**, and then shows only the settings that choice needs.
-- **Internet (APRS-IS)** is a connection: sending to APRS-IS is set up under Connections, and shows as its own card there. **Answering queries** is under APRS.
+- **Internet (APRS-IS)** is a connection: receive only or send and receive, added under Connections, with its own card there. See [APRS-IS](#12-aprs-is-internet). **Answering queries** is under APRS.
+- **A new station starts empty:** with nothing set up, Connections shows only **Add a connection**. The APRS radio sections (TNC, radio, sound card, push to talk) appear once you add an APRS radio.
 - **Find a setting:** type a word such as "PTT" or "passcode" to jump straight to it.
 - The page reopens on the group you used last. If you leave a group with unsaved changes, CommsUnit asks first.
 
@@ -251,7 +252,6 @@ These settings are on the Station page:
 - **Start the TNC when CommsUnit opens.**
 - **Start in the tray when you sign in to Windows,** with the TNC running.
 - **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. CommsUnit restarts it after a few seconds and says so. If it keeps stopping right after each restart, CommsUnit stops trying and asks you to check the radio. See [Troubleshooting](#16-troubleshooting).
-- **Collect APRS-IS in the background:** see [APRS-IS](#12-aprs-is-internet).
 
 ---
 
@@ -339,6 +339,7 @@ The controls above the map come in five panels. The **Hide controls** button at 
 | Show | Heard on the radio, from APRS-IS (internet), or both. |
 | APRS-IS area | How far around your station to show APRS-IS traffic: 15 to 1,000 miles, or a custom distance. |
 | My label / My station | Show or hide your callsign, and your own dot. |
+| APRS objects | Show or hide every APRS object and item on the map: events, shelters, nets, your own objects and everyone else's. An object you focus on still shows. To hide only one station's objects, use **Hide this station's objects** in one of its object windows. |
 | Night lights | Vehicle headlights, porch lights and lit buildings at night (on by default). See [Night lights](#night-lights). |
 | Remove after | Stations and objects fade at half this time and disappear after it (default 2 hours, or Never). Your own objects always stay. |
 | Clear all tracks | Turns off every track you've turned on. |
@@ -707,28 +708,36 @@ Press **Download SDR tools for offline use** while you have the internet. It get
 
 ## 12. APRS-IS (internet)
 
-### Receiving
+APRS-IS is a connection, set up in **Configuration > Connections > Add a connection**. There are two kinds:
 
-APRS-IS shows internet traffic around your station. It needs your station location set.
+- **Internet, receive only (no license needed).** Shows the APRS traffic around your station on the map. CommsUnit logs in as receive-only, so nothing is ever sent, and no callsign or passcode is needed. This makes CommsUnit a working situational-awareness map with no radio at all.
+- **Internet, send and receive (amateur license).** Everything above, plus sending your position, objects and messages over the internet. Needs an amateur callsign and its passcode.
 
-- **Choosing what to show:** pick **From APRS-IS** or **Both** in the map's APRS panel, and set the **APRS-IS area**.
-- **Collecting in the background:** while there's an internet connection, CommsUnit keeps collecting APRS-IS even when the map shows only the radio, so switching shows everything at once. Turn this off under App behavior if you're on a metered connection.
+Both need your station location set (**Configuration > Station**). The card shows what the connection is doing, and for receive only, the **Area** around you to show. **Remove** stops it. Without an internet connection, choosing **From APRS-IS** on the map tells you to add one.
+
 - **Saved between sessions:** the latest position of each APRS-IS station and object is saved, and it comes back after a restart, even offline.
 
 ### Sending
 
-**Configuration > Internet > Sending to APRS-IS:**
+Add **Internet, send and receive**, or press **Add sending** on a receive-only card. Then, in the **Internet (APRS-IS)** section:
 
 1. Tick **Transmit to APRS-IS**.
-2. Enter your APRS-IS passcode, or use **Generate from my callsign** (for your own licensed callsign only).
+2. Enter your APRS-IS passcode, or use **Generate from my callsign** (for your own licensed callsign only). Generate appears only once your Station callsign looks like an amateur callsign: a 1 or 2 character prefix, a digit, then a 1 to 4 letter suffix (WA7JH, VE7XYZ, 2E0ABC). The passcode is worked out on your computer, with no internet needed.
 3. **Save.** The status shows when APRS-IS has verified it.
+
+**License check.** Before CommsUnit logs in to send, it checks your callsign:
+
+- **US callsigns** (K, N, W and AA to AL) are looked up in FCC license data through [callook.info](https://callook.info). The license must be active and not expired. The card shows the result, such as "Active US license, expires Jan 1, 2030".
+- **Other countries** get the callsign format check only; there's no free shared license database for them.
+- **If the check fails,** CommsUnit stays connected receive-only, and the card says why ("Sending blocked: ... isn't an active US amateur license"). Nothing is sent or gated until it passes.
+- **If callook.info can't be reached,** a callsign that passed in the last 30 days keeps working, and the card says when it was last checked. A callsign that has never passed waits until the lookup works.
 
 Once it's verified:
 
 - **Position beacon over the internet:** off, the same schedule as your radio beacon, or every 10 to 60 minutes. If Dire Wolf's IGate already sends a beacon to APRS-IS, CommsUnit won't send a second one.
 - **Objects and messages** each have **radio**, **internet** or **both**.
 - **Safeguards:**
-  - Nothing is sent until Transmit is on and the passcode is verified.
+  - Nothing is sent until Transmit is on, the license check has passed and the passcode is verified.
   - At most 20 packets a minute.
   - The same packet at most once every 20 seconds.
   - Every packet sent shows on the Station page as "Sent to APRS-IS".

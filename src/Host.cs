@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("2.6.0.0")]
+[assembly: AssemblyVersion("2.7.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("2.6.0.0")]
+[assembly: AssemblyFileVersion("2.7.0.0")]
 
 namespace CommsUnit
 {
@@ -4579,6 +4579,88 @@ namespace CommsUnit
     }
 
     // ---------------------------------------------------------------- APRS-IS receive-only feed for the map
+    // Callsign checks before CommsUnit sends anything to APRS-IS.
+    // Every call must look like an amateur callsign; US calls are also looked up in the FCC license data (callook.info).
+    static class License
+    {
+        static readonly object gate = new object();
+        public static string Base(string call) { return ((call ?? "").Trim().ToUpperInvariant().Split('-')[0]); }
+        // prefix (1-2 characters, at least one letter), a digit, then a 1-4 letter suffix ending in a letter
+        public static bool LooksAmateur(string call)
+        {
+            string c = Base(call);
+            if (c == "N0CALL" || c == "NOCALL" || c == "MYCALL") return false;
+            return System.Text.RegularExpressions.Regex.IsMatch(c, @"^(?:[A-Z]{1,2}|[A-Z][0-9]|[0-9][A-Z])[0-9][A-Z]{1,4}$");
+        }
+        public static bool IsUs(string call) { return System.Text.RegularExpressions.Regex.IsMatch(Base(call), @"^(?:A[A-L]|[KNW][A-Z]?)[0-9][A-Z]{1,3}$"); }
+
+        // The last answer for each callsign: ok, what it said, and when it was checked.
+        static Dictionary<string, object> Cache()
+        {
+            try { var d = Program.Json.DeserializeObject(Settings.Get("licCache") ?? "{}") as Dictionary<string, object>; if (d != null) return d; } catch { }
+            return new Dictionary<string, object>();
+        }
+        public static Dictionary<string, object> Last(string call)
+        {
+            object v; return Cache().TryGetValue(Base(call), out v) ? v as Dictionary<string, object> : null;
+        }
+        static void Remember(string call, bool ok, string detail)
+        {
+            lock (gate)
+            {
+                var c = Cache();
+                c[Base(call)] = new Dictionary<string, object> { { "ok", ok }, { "detail", detail }, { "ts", Jobs.Now() } };
+                Settings.Set("licCache", Program.Json.Serialize(c));
+            }
+        }
+
+        // Returns null when the callsign may send, or the reason it may not.
+        public static string Check(string call, out string note)
+        {
+            note = "";
+            string c = Base(call);
+            if (!LooksAmateur(c)) return c.Length == 0 ? "no callsign is set" : c + " isn't an amateur callsign";
+            if (!IsUs(c)) { note = "Callsign format checked (no license lookup outside the US)"; return null; }
+            string err = null; bool? ok = null; string detail = "";
+            try
+            {
+                Net.Guard();
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2
+                string url = (Settings.Get("licenseUrl") ?? "https://callook.info/{0}/json").Replace("{0}", Uri.EscapeDataString(c));
+                var rq = (HttpWebRequest)WebRequest.Create(url); rq.Timeout = 10000; rq.ReadWriteTimeout = 10000;
+                rq.UserAgent = "CommsUnit/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+                string json; using (var rs = rq.GetResponse()) using (var rd = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) json = rd.ReadToEnd();
+                var d = Program.Json.DeserializeObject(json) as Dictionary<string, object>;
+                string st = d != null && d.ContainsKey("status") ? Convert.ToString(d["status"]).ToUpperInvariant() : "";
+                if (st == "VALID")
+                {
+                    ok = true; detail = "Active US license";
+                    var oi = d.ContainsKey("otherInfo") ? d["otherInfo"] as Dictionary<string, object> : null;
+                    DateTime exp;
+                    if (oi != null && oi.ContainsKey("expiryDate") && DateTime.TryParseExact(Convert.ToString(oi["expiryDate"]), "MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out exp))
+                    {
+                        if (exp.Date < DateTime.Today) { ok = false; detail = c + "'s license expired " + exp.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture); }
+                        else detail = "Active US license, expires " + exp.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                }
+                else if (st == "INVALID") { ok = false; detail = c + " isn't an active US amateur license"; }
+                else err = "the license lookup is updating";
+            }
+            catch (Exception ex) { err = ex.Message; }
+            if (ok.HasValue) { Remember(c, ok.Value, detail); note = detail; Log.Write("License check for " + c + ": " + detail); return ok.Value ? null : detail; }
+            // The lookup couldn't be reached: a call that passed in the last 30 days keeps working.
+            var last = Last(c);
+            if (last != null && last.ContainsKey("ok") && (bool)last["ok"] && Jobs.Now() - Convert.ToInt64(last["ts"]) < 30L * 86400 * 1000)
+            {
+                note = "License lookup unreachable; using the check from " + new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Convert.ToInt64(last["ts"])).ToLocalTime().ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+                Log.Write("License check for " + c + " couldn't be done (" + err + "); passed within 30 days, so allowed");
+                return null;
+            }
+            Log.Write("License check for " + c + " couldn't be done: " + err);
+            return "the license lookup couldn't be reached (" + err + "), so " + c + " can't be checked yet";
+        }
+    }
+
     static class AprsIs
     {
         static readonly object gate = new object();
@@ -4591,6 +4673,7 @@ namespace CommsUnit
         public static string State = "off", Detail = "";
         public static string Server = "";
         public static bool Verified;                // the server accepted our passcode, so it takes our packets
+        public static string LicenseNote = "", LicenseBlock = "";   // the callsign check before logging in to send
         public static bool TxEnabled { get { return Settings.Get("isTx") == "true"; } }
         public static string Pass { get { return (Settings.Get("isPass") ?? "").Trim(); } }
         static readonly Queue<DateTime> sentTimes = new Queue<DateTime>();
@@ -4614,6 +4697,7 @@ namespace CommsUnit
         public static string Send(string src, string info, string what)
         {
             if (!TxEnabled) return "sending to APRS-IS is turned off";
+            if (LicenseBlock.Length > 0) return "sending is blocked: " + LicenseBlock;
             if (!Verified) return State == "connected" ? "APRS-IS didn't accept the passcode" : "not connected to APRS-IS";
             src = (src ?? "").Trim().ToUpperInvariant();
             if (src.Split('-')[0] != loginCall.Split('-')[0]) return "packets must come from your own callsign";
@@ -4643,6 +4727,7 @@ namespace CommsUnit
         // Gate a packet heard by radio: sent as heard, with the q construct and our login (the IGate's callsign).
         public static string Gate(string pkt)
         {
+            if (LicenseBlock.Length > 0) return "gating is blocked: " + LicenseBlock;
             if (!Verified) return State == "connected" ? "APRS-IS didn't accept the passcode" : "not connected to APRS-IS";
             int cut = pkt.IndexOfAny(new[] { '\r', '\n' }); if (cut >= 0) pkt = pkt.Substring(0, cut);   // APRS-IS lines end at the first CR or LF
             int c = pkt.IndexOf(':'); if (c < 0) return "bad packet";
@@ -4663,6 +4748,9 @@ namespace CommsUnit
         }
 
         static string loginKey = "";
+        // The receive-only internet connection on the Connections page (before 2.7 the feed ran in the background on its own).
+        public static bool RxConn { get { var v = Settings.Get("isRxConn"); return v == null ? Settings.Get("aprsis") == "true" : v == "true"; } }
+        public static int FilterKm() { var p = (Settings.Get("aprsisFilter") ?? "").Split('|'); int k; return p.Length >= 4 && int.TryParse(p[3], out k) ? k : 0; }
         public static void Reconnect() { if (want) Restart(); }
         public static void AutoStart() { if (Settings.Get("aprsis") == "true" && !string.IsNullOrEmpty(Settings.Get("aprsisFilter"))) Restart(); }
 
@@ -4683,7 +4771,7 @@ namespace CommsUnit
         static void SetState(string st, string detail)
         {
             State = st; Detail = detail ?? "";
-            Events.Publish(new Dictionary<string, object> { { "type", "isStatus" }, { "state", st }, { "detail", detail }, { "verified", Verified }, { "tx", TxEnabled }, { "ts", Jobs.Now() } }, true);
+            Events.Publish(new Dictionary<string, object> { { "type", "isStatus" }, { "state", st }, { "detail", detail }, { "verified", Verified }, { "tx", TxEnabled }, { "lic", LicenseNote }, { "licBlock", LicenseBlock }, { "ts", Jobs.Now() } }, true);
         }
 
         static void Loop(int g)
@@ -4701,6 +4789,16 @@ namespace CommsUnit
                 if (parts.Length < 4) return;
                 string call = parts[0].Trim().ToUpperInvariant(); if (call.Length == 0 || call == "N0CALL") call = "N0CALL-S";
                 string filter = "r/" + parts[1] + "/" + parts[2] + "/" + parts[3];
+                string pass = (TxEnabled || Igate.On) && Pass.Length > 0 && call != "N0CALL-S" ? Pass : "-1";
+                if (pass != "-1")
+                {
+                    // sending needs an amateur callsign, and a US call needs an active license (checked before connecting)
+                    string note; string why = License.Check(call, out note);
+                    if (!want || g != gen) return;
+                    LicenseNote = note; LicenseBlock = why ?? "";
+                    if (why != null) { pass = "-1"; Log.Write("APRS-IS: receiving only, because " + why); }
+                }
+                else { LicenseNote = ""; LicenseBlock = ""; }
                 try
                 {
                     SetState("connecting", "rotate.aprs2.net");
@@ -4716,7 +4814,6 @@ namespace CommsUnit
                     var st = c.GetStream();
                     lock (sendGate) stream = st;
                     var rd = new StreamReader(st, new UTF8Encoding(false));
-                    string pass = (TxEnabled || Igate.On) && Pass.Length > 0 && call != "N0CALL-S" ? Pass : "-1";
                     loginCall = call; loginKey = (TxEnabled || Igate.On) + Pass; Verified = false;
                     if (call != "N0CALL-S") filter += " g/" + call.Split('-')[0] + "*";   // messages addressed to you
                     foreach (var gn in Groups.Names()) filter += " g/" + gn;                  // and to the groups you host
@@ -7919,7 +8016,7 @@ namespace CommsUnit
                             if (r.Method == "POST")
                             {
                                 var b = Body(r);
-                                if (b.ContainsKey("gen")) { SendJson(s, new Dictionary<string, object> { { "pass", AprsIs.Passcode(Str(b, "gen")) } }); return; }
+                                if (b.ContainsKey("gen")) { if (!License.LooksAmateur(Str(b, "gen"))) throw new Exception("A passcode can only be made for an amateur callsign."); SendJson(s, new Dictionary<string, object> { { "pass", AprsIs.Passcode(Str(b, "gen")) } }); return; }
                                 if (b.ContainsKey("send"))
                                 {
                                     var err = AprsIs.Send(Str(b, "src"), Str(b, "send"), Str(b, "what") ?? "packet");
@@ -7934,17 +8031,18 @@ namespace CommsUnit
                                 if (changed) AprsIs.Reconnect();
                             }
                             var bc = IsBeacon.Cfg(); object every; bc.TryGetValue("every", out every);
-                            SendJson(s, new Dictionary<string, object> { { "tx", AprsIs.TxEnabled }, { "hasPass", AprsIs.Pass.Length > 0 }, { "verified", AprsIs.Verified }, { "state", AprsIs.State }, { "server", AprsIs.Server }, { "beaconEvery", every ?? 0 } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "tx", AprsIs.TxEnabled }, { "hasPass", AprsIs.Pass.Length > 0 }, { "verified", AprsIs.Verified }, { "state", AprsIs.State }, { "server", AprsIs.Server }, { "lic", AprsIs.LicenseNote }, { "licBlock", AprsIs.LicenseBlock }, { "rx", Settings.Get("aprsis") == "true" }, { "rxConn", AprsIs.RxConn }, { "rxKm", AprsIs.FilterKm() }, { "igOn", Igate.On }, { "beaconEvery", every ?? 0 } }); return;
                         }
                     case "/api/aprsis":
                         {
                             if (r.Method == "POST")
                             {
                                 var b = Body(r);
+                                if (b.ContainsKey("conn")) Settings.Set("isRxConn", Bool(b, "conn") ? "true" : "false");
                                 AprsIs.Configure(Bool(b, "on"), Str(b, "call") ?? "", Convert.ToDouble(b.ContainsKey("lat") ? b["lat"] : 0, System.Globalization.CultureInfo.InvariantCulture),
                                     Convert.ToDouble(b.ContainsKey("lon") ? b["lon"] : 0, System.Globalization.CultureInfo.InvariantCulture), Math.Max(5, Math.Min(20000, Int(b, "km"))));
                             }
-                            SendJson(s, new Dictionary<string, object> { { "state", AprsIs.State }, { "server", AprsIs.Server } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "state", AprsIs.State }, { "server", AprsIs.Server }, { "conn", AprsIs.RxConn } }); return;
                         }
                     case "/api/digi":
                         {

@@ -787,7 +787,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="field"><label class="l" for="setClose">When I close the window</label>
           <select id="setClose"><option value="stop">Stop the TNC and quit</option><option value="keep">Keep running in the system tray</option></select></div>
         <label class="check" style="margin-top:10px"><input type="checkbox" id="setAuto"> Start the TNC when CommsUnit opens</label>
-        <label class="check" style="margin-top:6px"><input type="checkbox" id="setIsBg" checked> Keep collecting APRS-IS in the background for the map, even when it shows only the radio</label>
+
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setRestart"> Restart the TNC automatically if Dire Wolf stops on its own</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with the TNC running</label>
         <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
@@ -853,6 +853,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
       <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
       <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
+      <label class="check small" title="Objects and items sent over APRS: events, shelters, nets, your own objects and others. A focused object still shows."><input type="checkbox" id="mapObjs" checked> APRS objects</label>
       <label class="check small" title="Headlights and markers on vehicles, porch lights and lit windows, from 30 minutes before sunset to 30 minutes after sunrise where each one is"><input type="checkbox" id="mapNightLights" checked> Night lights</label>
       <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
       <span class="mapsec-btns"><button class="btn sm" id="mapClearTracks" disabled title="Turn off every track you've turned on">Clear all tracks</button> <button class="btn sm primary" id="mapAddObj" style="display:none">Add object</button></span>
@@ -1124,8 +1125,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
 
     <div class="panel" id="connPanel">
-      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><option value="aprs">APRS radio</option><option value="data">Packet data radio (packet, VARA)</option><option value="internet">Internet (APRS-IS)</option><option value="link">Another CommsUnit</option></select></span></h2>
-      <p class="muted small" style="margin:-4px 0 10px">APRS has its own radio, set up below. Data radios carry packet, VARA FM or VARA HF, and can share one radio between them: each answers in the mode it was called in, and CommsUnit keys the radio for one at a time.</p>
+      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><option value="aprs">APRS radio</option><option value="data">Packet data radio (packet, VARA)</option><option value="isrx">Internet, receive only (no license needed)</option><option value="internet">Internet, send and receive (amateur license)</option><option value="link">Another CommsUnit</option></select></span></h2>
+      <p class="muted small" id="connIntro" style="margin:-4px 0 10px">APRS has its own radio, set up below. Data radios carry packet, VARA FM or VARA HF, and can share one radio between them: each answers in the mode it was called in, and CommsUnit keys the radio for one at a time.</p>
       <div id="connList" class="conn-list"></div>
       <div id="connWiz" class="conn-wiz" hidden></div>
       <div id="lkBlock" hidden>
@@ -1331,7 +1332,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="fields" style="grid-template-columns:1fr auto 2fr;align-items:end;margin-top:10px">
       <div class="field"><label class="l" for="isPass">APRS-IS passcode</label><input id="isPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
       <div class="field"><button class="btn" id="isGen">Generate from my callsign</button></div>
-      <div class="field"><span class="hint">For your own licensed callsign only (MYCALL in Configuration).</span></div>
+      <div class="field"><span class="hint" id="isGenHint">For your own licensed callsign only (Station callsign in Configuration).</span></div>
     </div>
     <div class="fields" style="grid-template-columns:2fr auto;align-items:end;margin-top:6px">
       <div class="field"><label class="l" for="isBcn">Position beacon over the internet</label><select id="isBcn"><option value="0">Off</option><option value="same">Same schedule as my radio beacon</option><option value="10">Every 10 minutes</option><option value="20">Every 20 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select></div>
@@ -4331,7 +4332,13 @@ const CONN = {
   },
   render(){
     if (!$('#connList')) return;
-    $('#connList').innerHTML = this.aprsCard() + this.isCard() + this.list.map(c => this.card(c)).join('') + (this.list.length ? '' : '<p class="hint" style="margin:2px 0 0">No data radios yet. Add one for packet, VARA FM or VARA HF (Winlink, chat, CommsUnit links by radio).</p>');
+    const aprs = CFM.aprsOn(), is = this.isCard(), lk = typeof LINK !== 'undefined' && (LINK.want || (LINK.d && (LINK.d.on || LINK.d.peers.length)));
+    const any = aprs || is || this.list.length || lk || !!this.wiz;
+    $('#connIntro').hidden = !(aprs || this.list.length);
+    $('#connList').innerHTML = !any ? '<p class="hint" style="margin:2px 0 0">No connections yet. Use Add a connection to set one up.</p>'
+      : (aprs ? this.aprsCard() : '') + is + this.list.map(c => this.card(c)).join('');
+    this.addMenu();
+    if (CFM.ready) CFM.status();
   },
   onData(ev){ const id = String(ev.key || '').split(':')[0]; this.logs[id] = (this.logs[id] || '') + ev.text; this.render(); },
   aprsInfo(){
@@ -4343,11 +4350,39 @@ const CONN = {
     if (set) ['TNC', 'Radio and interface', 'Sound card', 'Push to talk'].forEach(k => CFM.opened.add(k)), CFM.roll();
   },
   isCard(){
-    const st = typeof ISTX !== 'undefined' && ISTX.st; if (!st || !st.tx) return '';
-    return `<div class="conn-card"><div class="cc-top"><b>Internet (APRS-IS)</b><div class="chips"><span class="chip">Internet</span></div></div>
-      <div class="cc-sub">Sends your position, objects and messages over the internet</div>
-      <div class="cc-st">${ISTX.ready() ? '<span class="ok">● Logged in and verified</span>' : '<span>○ ' + esc(st.state || 'Not connected') + (st.state === 'connected' ? ' (passcode not accepted)' : '') + '</span>'}</div>
-      <div class="cc-acts"><button class="btn sm ghost" type="button" data-isopen>Change</button></div></div>`;
+    const st = typeof ISTX !== 'undefined' && ISTX.st; if (!st || !(st.tx || st.rxConn)) return '';
+    const state = ISF.state === 'noloc' ? 'noloc' : st.state, km = st.rxKm || +$('#mapIsKm').value || 0;
+    const kmTxt = km ? (UNITS === 'km' ? km + ' km' : Math.round(km / 1.609344) + ' miles') : '';
+    const listen = state === 'connected' ? `<span class="ok">● Receiving from ${esc(st.server || 'APRS-IS')}${kmTxt ? ', within ' + kmTxt : ''}</span>`
+      : state === 'noloc' ? '<span class="bad">● Needs your station\'s location (Configuration, Station)</span>'
+      : state === 'error' ? `<span class="bad">● ${esc(ISF.detail || 'Not connected')}, trying again</span>` : state === 'offline' ? '<span>○ Paused while working offline</span>' : state === 'connecting' ? '<span>○ Connecting…</span>' : '<span>○ Not connected</span>';
+    let send = '';
+    if (st.tx) send = st.licBlock ? `<span class="bad">● Sending blocked: ${esc(st.licBlock)}</span>` : ISTX.ready() ? '<span class="ok">● Sending: logged in and verified</span>' : state === 'connected' ? '<span class="bad">● Sending: APRS-IS didn\'t accept the passcode</span>' : '';
+    const lic = st.tx && st.lic && !st.licBlock ? `<span class="hint">${esc(st.lic)}${/US license/.test(st.lic) ? ' (callook.info, from FCC records)' : ''}</span>` : '';
+    const kmSel = !st.tx ? `<label class="small">Area <select class="sm" data-iskm style="width:auto">${[...$('#mapIsKm').options].filter(o => o.value !== 'custom').map(o => `<option value="${o.value}"${+o.value === km ? ' selected' : ''}>${esc(o.textContent)}</option>`).join('')}${km && ![...$('#mapIsKm').options].some(o => +o.value === km) ? `<option value="${km}" selected>${esc(kmTxt)}</option>` : ''}</select></label>` : '';
+    return `<div class="conn-card"><div class="cc-top"><b>Internet (APRS-IS)</b><div class="chips"><span class="chip">${st.tx ? 'Send and receive' : 'Receive only'}</span></div></div>
+      <div class="cc-sub">${st.tx ? 'Shows APRS traffic around you, and sends your position, objects and messages over the internet' : 'Shows APRS traffic around you on the map. No license needed: nothing is sent.'}</div>
+      <div class="cc-st">${listen}${send}${lic}</div>
+      <div class="cc-acts">${kmSel}${st.tx ? '<button class="btn sm ghost" type="button" data-isopen>Change</button>' : hamCall(MY.call) ? '<button class="btn sm ghost" type="button" data-isopen>Add sending</button>' : ''}<button class="btn sm ghost" type="button" data-isrm>Remove</button></div></div>`;
+  },
+  addMenu(){
+    const st = (typeof ISTX !== 'undefined' && ISTX.st) || {}, o = k => $('#connAdd').querySelector(`option[value="${k}"]`);
+    if (o('aprs')) o('aprs').hidden = CFM.aprsOn();
+    if (o('isrx')) o('isrx').hidden = !!(st.rxConn || st.tx);
+    if (o('internet')) { o('internet').hidden = !!st.tx; o('internet').disabled = !hamCall(MY.call); o('internet').textContent = 'Internet, send and receive (amateur license)' + (hamCall(MY.call) ? '' : ': set an amateur callsign first'); }
+    if (o('link')) o('link').hidden = !!(typeof LINK !== 'undefined' && (LINK.want || (LINK.d && (LINK.d.on || LINK.d.peers.length))));
+  },
+  async isAdd(send){
+    if (MY.lat == null) { toast('Set your station\'s location first (Configuration, Station). APRS-IS sends you the traffic around it.', true); CFM.show('station'); return; }
+    await ISF.apply(true); toast(send ? 'Internet connection added. Now set up sending below.' : 'Internet connection added. APRS-IS traffic shows on the map.');
+    if (!send && $('#mapSrc').value === 'rf') { $('#mapSrc').value = 'both'; $('#mapSrc').dispatchEvent(new Event('change')); }
+    if (send) CFM.openSection('Internet (APRS-IS)');
+  },
+  async isRemove(){
+    const st = ISTX.st || {};
+    if (!confirm(st.tx ? 'Remove the internet connection? CommsUnit stops sending to APRS-IS and stops receiving from it.' : 'Remove the internet connection? APRS-IS traffic stops showing on the map.')) return;
+    try { if (st.tx) { ISTX.st = await api('/api/istx', {tx:false}); $('#isTx').checked = false; } } catch(e){ toast(e.message, true); return; }
+    await ISF.apply(false); CFM.opened.delete('Internet (APRS-IS)'); CFM.roll(); ISTX.show(); toast(st.igOn ? 'Removed. The IGate still uses APRS-IS while it\'s on.' : 'Internet connection removed.');
   },
   // ---- adding or changing a data radio: four steps
   open(c){
@@ -4461,11 +4496,12 @@ const CONN = {
   }
 };
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-aprstnc],[data-isopen],[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck]');
+  const t = e.target.closest('[data-aprstnc],[data-isopen],[data-isrm],[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck]');
   if (!t || !t.closest('#connPanel')) return;
   const W = CONN.wiz;
   if (t.dataset.aprstnc) { const r = $$('[name=tncType]').find(x => x.value === t.dataset.aprstnc); if (r) { r.checked = true; r.dispatchEvent(new Event('change', {bubbles:true})); } CONN.close(); CFM.openSection(t.dataset.aprstnc === 'kiss' ? 'TNC' : 'Radio and interface'); return; }
   if (t.hasAttribute('data-isopen')) { CFM.openSection('Internet (APRS-IS)'); return; }
+  if (t.hasAttribute('data-isrm')) { await CONN.isRemove(); return; }
   if (t.dataset.cfor) { W.aprsPick = t.dataset.cfor === 'aprs'; CONN.wizRender(); return; }
   if (t.hasAttribute('data-cwcancel')) { CONN.close(); return; }
   if (t.hasAttribute('data-cwback')) { CONN.collect(); W.step--; CONN.wizRender(); return; }
@@ -4480,12 +4516,18 @@ document.addEventListener('click', async e => {
   if (t.dataset.cdisc) { try { await api('/api/connections', {action:'disconnect', key:t.dataset.cdisc}); } catch(err){ toast(err.message, true); } return; }
 });
 document.addEventListener('change', e => { if (e.target.id === 'cwPtt' || e.target.id === 'cwCat') { CONN.collect(); CONN.wizRender(); } });
+$('#connPanel').addEventListener('change', e => {
+  const k = e.target.closest('[data-iskm]'); if (!k) return;
+  const sel = $('#mapIsKm'); if (![...sel.options].some(o => o.value === k.value)) return;
+  sel.value = k.value; sel.dispatchEvent(new Event('change'));
+});
 $('#connAdd').onchange = async () => {
   const v = $('#connAdd').value; $('#connAdd').value = '';
   if (v === 'data') { if (!devLoaded) await loadDevices(); CONN.open(null); return; }
-  if (v === 'aprs') { CONN.aprsInfo(); return; }
-  if (v === 'internet') { CFM.openSection('Internet (APRS-IS)'); return; }
-  if (v === 'link') { LINK.want = true; $('#lkBlock').hidden = false; $('#lkOn').scrollIntoView({block:'center', behavior:'smooth'}); if (!$('#lkOn').checked) { $('#lkOn').checked = true; toast('Give this station a name, then Save to turn linking on.'); } return; }
+  if (v === 'aprs') { CFM.opened.add('APRS'); CFM.roll(); CONN.render(); CONN.aprsInfo(); return; }
+  if (v === 'isrx') { await CONN.isAdd(false); return; }
+  if (v === 'internet') { if (!hamCall(MY.call)) { toast('Sending to APRS-IS needs an amateur callsign. Set it in Configuration, Station.', true); return; } await CONN.isAdd(true); return; }
+  if (v === 'link') { LINK.want = true; $('#lkBlock').hidden = false; CONN.render(); $('#lkOn').scrollIntoView({block:'center', behavior:'smooth'}); if (!$('#lkOn').checked) { $('#lkOn').checked = true; toast('Give this station a name, then Save to turn linking on.'); } return; }
 };
 // Internet sending lives with the connections.
 try { $('#connPanel').after($('#isTxPanel')); } catch(e){}
@@ -4557,6 +4599,7 @@ const LINK = {
   render(){
     const d = this.d; if (!d || !$('#lkList')) return;
     $('#lkBlock').hidden = !(d.on || d.peers.length || this.want);
+    if (typeof CONN !== 'undefined') CONN.render();
     if (document.activeElement && !document.activeElement.closest('#lkName,#lkPort')) { $('#lkOn').checked = d.on; $('#lkName').value = d.name || ''; $('#lkPort').value = d.port || ''; }
     let h = d.peers.map(p => this.card(p)).join('');
     if (d.on) h += d.found.map(f => `<div class="conn-card"><div class="cc-top"><b>${esc(f.name || f.call || 'CommsUnit')}</b><span class="hint">${esc(f.call || '')} · found on this network at ${esc(f.addr)}</span><div class="chips"><button class="btn sm" data-lkpair="${esc(f.addr)}:${f.port}">Pair</button></div></div></div>`).join('');
@@ -4669,10 +4712,11 @@ const CFM = {
   key(p){ const h = p.querySelector('h2'); return h ? (h.firstChild ? h.firstChild.textContent : h.textContent).trim() : ''; },
   dwAprs(){ return !$$('[name=tncType]').some(r => r.checked && r.value === 'kiss'); },
   tncChosen(){ return $$('[name=tncType]').some(r => r.checked); },
+  aprsOn(){ return this.opened.has('APRS') || this.aprsSet() || (typeof TNC !== 'undefined' && TNC.running); },
   aprsSet(){ const t = CF.text || ''; return !!(getDirective(t, 'ADEVICE') || getDirective(t, 'PTT') || /CAT PTT/.test(t)) || !this.dwAprs(); },
   ROLL(){
     const t = (typeof CF !== 'undefined' && CF.text) || '', act = k => !!getDirective(t, k);
-    const dw = this.dwAprs(), chosen = this.tncChosen();
+    const dw = this.dwAprs(), aprs = this.aprsOn(), chosen = aprs && this.tncChosen();
     const adsbOn = typeof ADSB !== 'undefined' && ADSB.cfg && (ADSB.cfg.on || (ADSB.cfg.feeds || []).length), aisOn = typeof SHIPS !== 'undefined' && SHIPS.cfg && SHIPS.cfg.on;
     const pb = parseKV(getDirective(t, 'PBEACON') || ''), ad = splitQuoted(getDirective(t, 'ADEVICE') || '');
     return {
@@ -4681,7 +4725,7 @@ const CFM = {
       'Backup and restore':{show:true, set:true, sum:() => 'Download a backup, restore one, or open the daily copies'},
       'Connections':{show:true, noroll:true},
       'Internet (APRS-IS)':{opt:true, set:typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.tx, sum:() => ISTX.ready() ? 'Sending, logged in and verified' : 'Sending is on, not verified yet', add:'Internet (APRS-IS) sending'},
-      'TNC':{show:true, set:chosen && this.aprsSet(), sum:() => dw ? 'Dire Wolf with a sound card' : 'KISS TNC on ' + ((KTNC.cfg && KTNC.cfg.com) || 'a COM port')},
+      'TNC':{show:aprs, set:chosen && this.aprsSet(), sum:() => dw ? 'Dire Wolf with a sound card' : 'KISS TNC on ' + ((KTNC.cfg && KTNC.cfg.com) || 'a COM port')},
       'Radio and interface':{show:chosen && dw, set:this.aprsSet(), sum:() => ($('#rsRadio') && $('#rsRadio').selectedOptions[0] ? $('#rsRadio').selectedOptions[0].textContent : 'Radio') + ($('#rsIface') && $('#rsIface').selectedOptions[0] ? ' · ' + $('#rsIface').selectedOptions[0].textContent : '')},
       'Sound card':{show:chosen && dw, set:!!ad.length, sum:() => ad.length ? ad.join(' / ') : ''},
       'Push to talk':{show:chosen && dw, set:act('PTT') || /CAT PTT/.test(t), sum:() => /CAT PTT/.test(t) ? 'CAT command' : getDirective(t, 'PTT') || ''},
@@ -4741,7 +4785,7 @@ const CFM = {
     const ptt = /^\s*PTT\s+(.+)$/mi.exec(t), cat = /^# (?:CommsUnit|Dire Wolf Studio) CAT PTT/m.test(t), pb = /^\s*PBEACON\b.*every=(\d+)/mi.exec(t);
     const st = {
       station:MY.call || 'No callsign set yet',
-      radio:['APRS' + (cat ? ' (PTT by CAT)' : ptt ? '' : ', not set up'), (typeof CONN !== 'undefined' && CONN.list.length) ? CONN.list.length + ' data radio' + (CONN.list.length === 1 ? '' : 's') : '', (typeof ISTX !== 'undefined' && ISTX.ready()) ? 'internet' : '', (typeof LINK !== 'undefined' && LINK.d && LINK.d.peers.length) ? LINK.d.peers.length + ' CommsUnit link' + (LINK.d.peers.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · '),
+      radio:[CFM.aprsOn() ? 'APRS' + (cat ? ' (PTT by CAT)' : ptt ? '' : ', not set up') : '', (typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.rxConn && !ISTX.st.tx) ? 'internet (receive only)' : '', (typeof CONN !== 'undefined' && CONN.list.length) ? CONN.list.length + ' data radio' + (CONN.list.length === 1 ? '' : 's') : '', (typeof ISTX !== 'undefined' && ISTX.ready()) ? 'internet' : '', (typeof LINK !== 'undefined' && LINK.d && LINK.d.peers.length) ? LINK.d.peers.length + ' CommsUnit link' + (LINK.d.peers.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') || 'Nothing set up yet',
       aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', (typeof DG !== 'undefined' && DG.d && DG.d.digiMode) || has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', (typeof DG !== 'undefined' && DG.d && DG.d.igOn) || has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
       internet:'Sending to APRS-IS: ' + (typeof ISTX !== 'undefined' && ISTX.ready() ? 'on' : 'off') + ' · answers ' + ((typeof GRP !== 'undefined' && GRP.st.autoAnswer) ? 'on' : 'off'),
       air:(() => { try { const n = (ADSB.cfg && ADSB.cfg.on ? 1 : 0) + ((ADSB.cfg && ADSB.cfg.feeds) || []).length; return (n ? n + ' aircraft source' + (n===1?'':'s') : 'No aircraft') + ' · ' + (SHIPS.cfg && SHIPS.cfg.on ? 'ships on' : 'ships off'); } catch(e){ return ''; } })()
@@ -5234,6 +5278,7 @@ const MAP = {
   visible(e){ if (this.focusKey && e.key !== this.focusKey) return false;
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
+    if (e.obj && !e.ac && !e.ship && this.focusKey !== e.key && !$('#mapObjs').checked) return false;   // APRS objects turned off on the map
     if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
     if (e.obj && this.focusKey !== e.key && typeof ACS !== 'undefined' && ACS.list.some(x => x.name === e.label)) return false; /* your own aircraft or ship copy, while CommsUnit sends it */ if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
   icon(e){
@@ -5510,7 +5555,7 @@ $('#mapAddObj').onclick = () => {
   $('#mapBox').classList.toggle('placing', MAP.placing);
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
-function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
+function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, objs:$('#mapObjs').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -5529,7 +5574,7 @@ function loadMapPrefs(){
   if (p.stale != null) $('#mapStale').value = p.stale;
   if (p.dark != null) $('#mapDark').checked = !!p.dark;
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
-  if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me;
+  if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me; if (p.objs != null) $('#mapObjs').checked = !!p.objs;
   if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.ltg != null) $('#mapLtg').checked = !!p.ltg; if (p.ltgop != null) $('#mapLtgOp').value = p.ltgop; if (p.ltgnear != null) $('#mapLtgNear').checked = !!p.ltgnear; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
   if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.lbr != null) $('#mapLightBr').value = p.lbr;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
@@ -5705,6 +5750,7 @@ $('#mapLtgOp').addEventListener('input', () => { saveMapPrefs(); if (WX.ltg) WX.
 $('#mapLtgNear').addEventListener('change', () => { saveMapPrefs(); WX.ltgSpots(); });
 $('#mapWxPlay').onclick = () => WX.play();
 $('#mapAton').addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); });
+$('#mapObjs').addEventListener('change', () => { saveMapPrefs(); if (MAP.map) MAP.map.closePopup(); MAP.redrawAll(); });
 $('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
 $('#mapLightBr').addEventListener('input', () => { saveMapPrefs(); LAMPS.tick(); });
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };
@@ -6623,14 +6669,14 @@ async function loadIsCache(){
     (r.items||[]).forEach(it => { const ap = aprsParse(it.line); if (ap && ap.lat!=null) MAP.feed(ap, 'is', {ts:it.ts}); });
   } catch(e){}
 }
-$('#setIsBg').onchange = () => { try { localStorage.setItem('dws.isBg', $('#setIsBg').checked ? '1' : '0'); } catch(e){} ISF.apply(); };
-try { $('#setIsBg').checked = localStorage.getItem('dws.isBg') !== '0'; } catch(e){}
 
 
 /* ---- sending to APRS-IS */
+// An amateur callsign: a 1-2 character prefix, a digit, then a 1-4 letter suffix (any -SSID is ignored).
+function hamCall(c){ c = String(c || '').trim().toUpperCase().split('-')[0]; return !/^(N0CALL|NOCALL|MYCALL)$/.test(c) && /^(?:[A-Z]{1,2}|[A-Z][0-9]|[0-9][A-Z])[0-9][A-Z]{1,4}$/.test(c); }
 const ISTX = {
   st:null,
-  ready(){ return !!(this.st && this.st.tx && this.st.verified); },
+  ready(){ return !!(this.st && this.st.tx && this.st.verified && !this.st.licBlock); },
   bcnSpec(){
     const v = $('#isBcn').value, every = v === 'same' ? (+$('#bEvery').value || 10) : +v;
     return {every, mode:v, call:MY.call||'', lat:MY.lat, lon:MY.lon, sym:($('#bSym').value||'/-'), comment:($('#bComment').value||'').slice(0,43)};
@@ -6646,8 +6692,10 @@ const ISTX = {
   show(){
     const s = this.st || {}, el = $('#isTxState');
     $('#isTx').checked = !!s.tx;
+    const ham = hamCall(MY.call);
+    $('#isGen').hidden = !ham; $('#isGenHint').textContent = ham ? 'For your own licensed callsign only (Station callsign in Configuration).' : 'A passcode can be made once your Station callsign is an amateur callsign.';
     el.className = 'state' + (s.tx && s.verified ? ' ok' : s.tx ? ' bad' : '');
-    el.textContent = !s.tx ? 'Off. Nothing is sent to APRS-IS.' : s.verified ? 'Connected and verified with '+s.server+'. Ready to send.' : s.state === 'connected' ? 'Connected, but APRS-IS didn\'t accept the passcode for '+(MY.call||'your callsign')+'.' : 'Connecting to APRS-IS…';
+    el.textContent = !s.tx ? 'Off. Nothing is sent to APRS-IS.' : s.licBlock ? 'Receiving only: ' + s.licBlock + '.' : s.verified ? 'Connected and verified with '+s.server+'. Ready to send.' + (s.lic ? ' ' + s.lic + '.' : '') : s.state === 'connected' ? 'Connected, but APRS-IS didn\'t accept the passcode for '+(MY.call||'your callsign')+'.' : 'Connecting to APRS-IS…';
     if (document.activeElement !== $('#isBcn')) { const e = +s.beaconEvery || 0; const sameV = +$('#bEvery').value || 10; const cur = localStorage.getItem('dws.isBcnMode'); $('#isBcn').value = cur === 'same' && e ? 'same' : ['10','20','30','60'].includes(String(e)) ? String(e) : e ? 'same' : '0'; }
     this.igNote();
   },
@@ -6656,6 +6704,7 @@ const ISTX = {
     const pass = $('#isPass').value.trim();
     if ($('#isTx').checked && !pass && !(this.st && this.st.hasPass)) { $('#isTxState').className = 'state bad'; $('#isTxState').textContent = 'Enter your APRS-IS passcode, or press Generate from my callsign.'; return; }
     if ($('#isTx').checked && !MY.call) { $('#isTxState').className = 'state bad'; $('#isTxState').textContent = 'Set your callsign (MYCALL) in Configuration first.'; return; }
+    if ($('#isTx').checked && !hamCall(MY.call)) { $('#isTxState').className = 'state bad'; $('#isTxState').textContent = 'Sending to APRS-IS needs an amateur callsign. ' + MY.call + ' isn\'t one.'; return; }
     if ($('#isTx').checked && MY.lat == null) { $('#isTxState').className = 'state bad'; $('#isTxState').textContent = 'Set your station\'s location under Beacon first.'; return; }
     try { localStorage.setItem('dws.isBcnMode', $('#isBcn').value); } catch(e){}
     const body = {tx:$('#isTx').checked, beacon:this.bcnSpec()}; if (pass) body.pass = pass;
@@ -6666,6 +6715,7 @@ const ISTX = {
 $('#isTxSave').onclick = () => ISTX.save();
 $('#isGen').onclick = async () => {
   if (!MY.call) { toast('Set your callsign (MYCALL) in Configuration first.', true); return; }
+  if (!hamCall(MY.call)) { toast(MY.call + ' isn\'t an amateur callsign, so it has no passcode.', true); return; }
   try { const r = await api('/api/istx', {gen:MY.call}); $('#isPass').value = r.pass; toast('Passcode for '+MY.call.split('-')[0]+' filled in. Press Save to use it.'); } catch(e){ toast(e.message, true); }
 };
 $('#isBcnNow').onclick = async () => { try { await api('/api/istx', {beacon:ISTX.bcnSpec()}); await api('/api/istx', {beaconNow:true}); toast('Beacon sent to APRS-IS.'); } catch(e){ toast(e.message, true); } };
@@ -6674,10 +6724,17 @@ $('#isBcnNow').onclick = async () => { try { await api('/api/istx', {beacon:ISTX
 const ISF = {
   state:'off', detail:'', count:0,
   want(){ return $('#mapSrc').value !== 'rf'; },
-  async apply(){
-    const on = this.want() || $('#setIsBg').checked || $('#isTx').checked;
+  conn(){ return !!(ISTX.st && ISTX.st.rxConn); },
+  // the feed runs for an internet connection on the Connections page (receive only, sending, or the IGate)
+  needed(conn){ return (conn !== undefined ? conn : this.conn()) || $('#isTx').checked || !!(ISTX.st && ISTX.st.igOn) || !!(typeof DG !== 'undefined' && DG.d && DG.d.igOn); },
+  async apply(conn){
+    if (!ISTX.st) await ISTX.load();
+    if (!ISTX.st) return;   // the host isn't answering; don't change anything
+    const on = this.needed(conn);
     if (on && MY.lat==null) { this.state = 'noloc'; if (this.want()) MAP.note(); return; }
-    try { await api('/api/aprsis', {on, call:MY.call||'', lat:MY.lat||0, lon:MY.lon||0, km:(+$('#mapIsKm').value || (()=>{ try { return +JSON.parse(localStorage.getItem('dws.map')||'{}').km; } catch(e){ return 0; } })() || 48)}); } catch(e){ toast(e.message, true); }
+    const body = {on, call:MY.call||'', lat:MY.lat||0, lon:MY.lon||0, km:0}; if (conn !== undefined) body.conn = conn;
+    try { const r = await api('/api/aprsis', Object.assign(body, {km:(+$('#mapIsKm').value || (()=>{ try { return +JSON.parse(localStorage.getItem('dws.map')||'{}').km; } catch(e){ return 0; } })() || 48)})); if (ISTX.st) ISTX.st.rxConn = !!r.conn; } catch(e){ toast(e.message, true); }
+    if (typeof CONN !== 'undefined') CONN.render(); MAP.note();
   },
   onLine(line, ts){
     this.count++;
@@ -6686,9 +6743,10 @@ const ISF = {
     if (ap.lat==null) return;
     MAP.feed(ap, 'is', {ts});
   },
-  onStatus(ev){ this.state = ev.state; this.detail = ev.detail; if (ISTX.st) { ISTX.st.verified = !!ev.verified; ISTX.st.state = ev.state; ISTX.st.server = ev.detail; ISTX.show(); } if (!MAP.placing) MAP.note(); },
+  onStatus(ev){ this.state = ev.state; this.detail = ev.detail; if (ISTX.st) { ISTX.st.verified = !!ev.verified; ISTX.st.state = ev.state; ISTX.st.server = ev.detail; ISTX.st.lic = ev.lic || ''; ISTX.st.licBlock = ev.licBlock || ''; ISTX.show(); } if (typeof CONN !== 'undefined') CONN.render(); if (!MAP.placing) MAP.note(); },
   noteText(){
     if (!this.want()) return '';
+    if (!this.needed()) return 'APRS-IS isn\'t set up. To see it on the map, add an Internet connection in Configuration, Connections.';
     return this.state==='connected' ? 'APRS-IS: receiving from server '+this.detail+'.' : this.state==='connecting' ? 'APRS-IS: connecting…' : this.state==='error' ? 'APRS-IS: '+this.detail+'. Trying again shortly.' : this.state==='noloc' ? 'APRS-IS needs your station\'s location. Set it under Beacon in Configuration.' : '';
   }
 };
