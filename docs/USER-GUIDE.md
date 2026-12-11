@@ -115,6 +115,26 @@ Clicking a callsign almost anywhere opens it on the map.
 - **VARA** is EA5HVK's modem, installed separately. CommsUnit finds it, starts it minimized when the radio is in use, and drives it over its TCP command port (data port is one higher). VARA can't be set up from outside, so each copy needs a one-time setup in its own window: the TCP command port and callsign under **Settings > VARA Setup**, and the sound card under **Settings > Soundcard**. Leave VARA's own PTT off; CommsUnit keys the radio when VARA asks. A second radio with the same VARA needs its own copy of the VARA folder, with its own port (8300, 8310, and so on).
 - A data radio's card shows what it's doing: listening, in a session (with whom, for how long, speed and signal-to-noise), or not answering because the other mode is busy. **Call a station** starts a VARA session from the card, to test a link.
 
+### Linking with other CommsUnits
+
+Two CommsUnits can share what they hear: an EOC can see everything a field station hears, and the reverse. On **Configuration > Connections**, under **Other CommsUnits**:
+
+1. Tick **Let this station link with other CommsUnits** on both stations, give each a name, and **Save**. Windows may ask to let CommsUnit through the firewall (link port 7373, and UDP port 7374 for finding stations on the same network).
+2. Stations on the same network show up on their own, with a **Pair** button. A station farther away is added by address and port, with the kind of network: an **amateur data network** (AREDN, HamWAN), a **VPN**, or the **internet**.
+3. **Pair** asks the other station, which shows a 6-digit code. Type it on the station that asked. Without the code, nothing is paired.
+4. Both stations then show the same **security code** for the link. If they don't match, unpair and pair again.
+
+Once paired, the two stations connect by themselves whenever both are running, and the card shows the link: connected over which network, the round-trip time, and traffic in and out.
+
+- **What's shared** is chosen per link and per direction (both ways, send only, receive only, or off):
+  - **Map picture:** APRS stations, objects and weather heard by radio here, plus aircraft and ships from this station's receivers. They appear on the other station's map even if it has no receivers of its own.
+  - **Messages and bulletins** heard here.
+  - **My Tempest:** your weather station's readings, once a minute, as its own weather station.
+  - **ICS forms** arrive with the forms themselves in a later version.
+- **Signed:** every message on a link is signed and numbered, so the other station knows it came from you, unchanged, and not replayed. This is always on.
+- **Encrypt this connection** is a switch per link. It's off by default on amateur data networks, because Part 97 doesn't allow encrypting traffic sent on amateur frequencies; turn it on when the link runs over Part 15 channels or a tunnel. It's on by default for VPN and internet links.
+- **Unpair** ends a link for good; pairing again needs a new code.
+
 ### Your radio and interface
 
 Pick your radio and how it connects. The sound card and push to talk fill in for you, with a checklist and the radio settings to change.

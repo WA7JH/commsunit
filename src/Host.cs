@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.4.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("2.3.0.0")]
+[assembly: AssemblyFileVersion("2.4.0.0")]
 
 namespace CommsUnit
 {
@@ -2438,6 +2438,365 @@ namespace CommsUnit
         public static IEnumerable<int> PacketChannels() { lock (links) return byChannel.Keys.ToList(); }
     }
 
+    // ---------------------------------------------------------------- CommsUnit links
+    // Two CommsUnits share what they hear over IP (LAN, an amateur data network such as AREDN or HamWAN, a VPN, or the
+    // internet). Pairing: the station being asked shows a 6-digit code that is typed on the other; the two then hold a
+    // shared key. Every frame is signed (HMAC-SHA256, numbered, so it can't be forged or replayed); encryption (AES) is a
+    // per-connection switch. Each station decides what it sends and what it accepts.
+    static class Links
+    {
+        public class Peer
+        {
+            public string Id, Call = "", Name = "", Addr = "", Network = "lan", Key = ""; public int Port = 7373; public bool Encrypt;
+            public Dictionary<string, string> Share = new Dictionary<string, string> { { "map", "both" }, { "msgs", "both" }, { "forms", "both" }, { "wx", "send" } };
+            public long PairedAt;
+            [System.Web.Script.Serialization.ScriptIgnore] public Session Sess;
+            [System.Web.Script.Serialization.ScriptIgnore] public string State = "offline", Error = ""; [System.Web.Script.Serialization.ScriptIgnore] public long Rtt = -1, Since, In, Out;
+        }
+        public class Found { public string Id, Call, Name, Addr; public int Port; public long Seen; }
+        static readonly object gate = new object();
+        static readonly Dictionary<string, Peer> peers = new Dictionary<string, Peer>();
+        static readonly Dictionary<string, Found> found = new Dictionary<string, Found>();
+        static TcpListener listener; static UdpClient disc; static Timer tick; static volatile bool on; static int ticks;
+        [ThreadStatic] public static bool Relaying;
+        public const int DiscPort = 7374;
+        public static string MyId { get { var v = Settings.Get("linkId"); if (string.IsNullOrEmpty(v)) { v = Guid.NewGuid().ToString("N").Substring(0, 16); Settings.Set("linkId", v); } return v; } }
+        public static string MyName { get { var v = Settings.Get("linkName"); return string.IsNullOrEmpty(v) ? (Station.Call() ?? "CommsUnit") : v; } }
+        public static int MyPort { get { int p; return int.TryParse(Settings.Get("linkPort"), out p) && p > 0 ? p : 7373; } }
+        public static bool Enabled { get { return Settings.Get("linkOn") == "true"; } }
+
+        static void Load()
+        {
+            lock (gate)
+            {
+                peers.Clear();
+                try { var raw = Settings.Get("linkPeers"); if (!string.IsNullOrEmpty(raw)) foreach (var p in Program.Json.Deserialize<List<Peer>>(raw)) if (!string.IsNullOrEmpty(p.Id)) peers[p.Id] = p; } catch (Exception ex) { Log.Write("Links: couldn't read saved links: " + ex.Message); }
+            }
+        }
+        static void SavePeers() { lock (gate) Settings.Set("linkPeers", Program.Json.Serialize(peers.Values.ToList())); }
+        public static void Init() { Load(); tick = new Timer(_ => { try { Tick(); } catch (Exception ex) { Log.Write("Links: " + ex.Message); } }, null, 3000, 15000); Apply(); }
+        public static void Apply()
+        {
+            bool want = Enabled;
+            if (want == on) return;
+            on = want;
+            if (want)
+            {
+                try { listener = new TcpListener(IPAddress.Any, MyPort); listener.Start(); new Thread(Accept) { IsBackground = true, Name = "link-accept" }.Start(); }
+                catch (Exception ex) { Log.Write("Links: can't listen on port " + MyPort + ": " + ex.Message); }
+                try { disc = new UdpClient(); disc.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true); disc.EnableBroadcast = true; disc.Client.Bind(new IPEndPoint(IPAddress.Any, DiscPort)); new Thread(Discover) { IsBackground = true, Name = "link-discover" }.Start(); }
+                catch (Exception ex) { Log.Write("Links: discovery off (" + ex.Message + ")"); }
+                Log.Write("CommsUnit links on, port " + MyPort);
+            }
+            else
+            {
+                try { if (listener != null) listener.Stop(); } catch { } try { if (disc != null) disc.Close(); } catch { }
+                List<Peer> ps; lock (gate) ps = peers.Values.ToList(); foreach (var p in ps) if (p.Sess != null) p.Sess.Close("links turned off");
+            }
+            Changed();
+        }
+        static void Tick()
+        {
+            if (!on) return;
+            Announce();
+            List<Peer> ps; lock (gate) ps = peers.Values.ToList();
+            foreach (var p in ps)
+            {
+                if (p.Sess != null) { p.Sess.Ping(); continue; }
+                if (string.CompareOrdinal(MyId, p.Id) < 0 && !string.IsNullOrEmpty(p.Addr)) { var pp = p; ThreadPool.QueueUserWorkItem(_ => Dial(pp)); }   // one side dials
+            }
+            lock (gate) foreach (var k in found.Where(f => Jobs.Now() - f.Value.Seen > 60000).Select(f => f.Key).ToList()) found.Remove(k);
+            // your Tempest, as an APRS weather report, once a minute
+            if (++ticks % 4 == 0) try { var pk = Tempest.On ? Tempest.Packet() : null; if (pk != null && Tempest.WxCall().Length > 0) SendAll("wx", "aprs", Tempest.WxCall() + ">APDW18,TCPIP*:" + pk); } catch { }
+        }
+        static void Announce()
+        {
+            try
+            {
+                var b = Encoding.UTF8.GetBytes(Program.Json.Serialize(new Dictionary<string, object> { { "cu", "CommsUnit" }, { "id", MyId }, { "call", Station.Call() ?? "" }, { "name", MyName }, { "port", MyPort } }));
+                disc.Send(b, b.Length, new IPEndPoint(IPAddress.Broadcast, DiscPort));
+                if (Devices.Fake) disc.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, DiscPort));
+            }
+            catch { }
+        }
+        static void Discover()
+        {
+            while (on)
+            {
+                try
+                {
+                    var ep = new IPEndPoint(IPAddress.Any, 0); var b = disc.Receive(ref ep);
+                    var d = Program.Json.DeserializeObject(Encoding.UTF8.GetString(b)) as Dictionary<string, object>;
+                    if (d == null || Convert.ToString(d.ContainsKey("cu") ? d["cu"] : "") != "CommsUnit") continue;
+                    string id = Convert.ToString(d["id"]); if (id == MyId) continue;
+                    int port; int.TryParse(Convert.ToString(d.ContainsKey("port") ? d["port"] : ""), out port);
+                    bool isNew;
+                    lock (gate)
+                    {
+                        isNew = !found.ContainsKey(id);
+                        found[id] = new Found { Id = id, Call = Convert.ToString(d["call"]), Name = Convert.ToString(d["name"]), Addr = ep.Address.ToString(), Port = port > 0 ? port : 7373, Seen = Jobs.Now() };
+                        Peer p; if (peers.TryGetValue(id, out p) && p.Network == "lan" && p.Addr != ep.Address.ToString()) { p.Addr = ep.Address.ToString(); p.Port = found[id].Port; }   // its LAN address changed
+                    }
+                    if (isNew) Changed();
+                }
+                catch (Exception) { if (!on) return; Thread.Sleep(500); }
+            }
+        }
+        static void Accept()
+        {
+            var l = listener;
+            while (on)
+            {
+                TcpClient c; try { c = l.AcceptTcpClient(); } catch { return; }
+                ThreadPool.QueueUserWorkItem(_ => { try { Incoming(c); } catch (Exception ex) { Log.Write("Links: " + ex.Message); try { c.Close(); } catch { } } });
+            }
+        }
+
+        // ---- framing
+        public static void Write(Stream st, byte[] b) { var h = new byte[] { (byte)(b.Length >> 24), (byte)(b.Length >> 16), (byte)(b.Length >> 8), (byte)b.Length }; lock (st) { st.Write(h, 0, 4); st.Write(b, 0, b.Length); st.Flush(); } }
+        public static byte[] Read(Stream st)
+        {
+            var h = ReadN(st, 4); if (h == null) return null; int n = (h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3];
+            if (n < 0 || n > 4 * 1024 * 1024) throw new Exception("frame too large"); return ReadN(st, n);
+        }
+        static byte[] ReadN(Stream st, int n) { var b = new byte[n]; int o = 0; while (o < n) { int r = st.Read(b, o, n - o); if (r <= 0) return null; o += r; } return b; }
+        static void WriteJson(Stream st, object o) { Write(st, Encoding.UTF8.GetBytes(Program.Json.Serialize(o))); }
+        static Dictionary<string, object> ReadJson(Stream st) { var b = Read(st); return b == null ? null : Program.Json.DeserializeObject(Encoding.UTF8.GetString(b)) as Dictionary<string, object>; }
+        static string J(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : null; }
+        public static byte[] Hmac(byte[] key, params byte[][] parts) { using (var h = new System.Security.Cryptography.HMACSHA256(key)) { foreach (var p in parts) h.TransformBlock(p, 0, p.Length, null, 0); h.TransformFinalBlock(new byte[0], 0, 0); return h.Hash; } }
+        static byte[] U(string s) { return Encoding.UTF8.GetBytes(s ?? ""); }
+        public static string Fingerprint(string key) { var h = Hmac(Convert.FromBase64String(key), U("commsunit-fingerprint")); return BitConverter.ToString(h, 0, 4).Replace("-", "").Insert(4, "-"); }
+
+        // ---- pairing. The asking station sends its RSA-encrypted secret; the asked station shows a code; the asking
+        // station's user types it; a proof over the secret and the code finishes it on both sides.
+        class Pending { public string Code, Secret, Peer; public TcpClient C; public long At; public Peer P; }
+        static readonly Dictionary<string, Pending> pending = new Dictionary<string, Pending>();
+        public static string Pair(string addr, int port, string network)
+        {
+            var c = new TcpClient(); var ar = c.BeginConnect(addr, port, null, null);
+            if (!ar.AsyncWaitHandle.WaitOne(5000) || !c.Connected) { try { c.Close(); } catch { } throw new Exception("No CommsUnit answered at " + addr + ":" + port + ". Check the address, and that links are turned on there."); }
+            c.EndConnect(ar);
+            var st = c.GetStream(); c.ReceiveTimeout = 30000;
+            WriteJson(st, new Dictionary<string, object> { { "op", "pair" }, { "id", MyId }, { "call", Station.Call() ?? "" }, { "name", MyName }, { "port", MyPort } });
+            var r = ReadJson(st); if (r == null || J(r, "op") != "pairKey") { c.Close(); throw new Exception(J(r, "error") ?? "The other station didn't answer the pairing request."); }
+            var secret = new byte[32]; using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(secret);
+            byte[] enc; using (var rsa = new System.Security.Cryptography.RSACryptoServiceProvider()) { rsa.FromXmlString(J(r, "rsa")); enc = rsa.Encrypt(secret, true); }
+            WriteJson(st, new Dictionary<string, object> { { "op", "pairSecret" }, { "s", Convert.ToBase64String(enc) } });
+            string token = Guid.NewGuid().ToString("N");
+            var p = new Peer { Id = J(r, "id"), Call = J(r, "call") ?? "", Name = J(r, "name") ?? "", Addr = addr, Port = port, Network = network ?? "lan", Encrypt = network == "vpn" || network == "internet" };
+            lock (gate) pending[token] = new Pending { Secret = Convert.ToBase64String(secret), C = c, At = Jobs.Now(), P = p };
+            return token;   // the UI now asks for the code shown on the other station
+        }
+        public static Dictionary<string, object> FinishPair(string token, string code)
+        {
+            Pending pd; lock (gate) { pending.TryGetValue(token, out pd); pending.Remove(token); }
+            if (pd == null) throw new Exception("That pairing has expired. Start again.");
+            var st = pd.C.GetStream(); var sec = Convert.FromBase64String(pd.Secret); code = (code ?? "").Replace(" ", "").Replace("-", "");
+            try
+            {
+                WriteJson(st, new Dictionary<string, object> { { "op", "pairProof" }, { "m", Convert.ToBase64String(Hmac(U(code), sec, U("ask"))) } });
+                var r = ReadJson(st);
+                if (r == null || J(r, "op") != "paired" || J(r, "m") != Convert.ToBase64String(Hmac(U(code), sec, U("answer")))) throw new Exception(J(r, "error") ?? "The code didn't match. Pairing stopped; start again for a new code.");
+                var p = pd.P; p.Key = Convert.ToBase64String(Hmac(sec, U(code), U("commsunit-link-key"))); p.PairedAt = Jobs.Now();
+                lock (gate) peers[p.Id] = p; SavePeers(); Changed();
+                return new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "fingerprint", Fingerprint(p.Key) } };
+            }
+            finally { try { pd.C.Close(); } catch { } }
+        }
+        static void Incoming(TcpClient c)
+        {
+            var st = c.GetStream(); c.ReceiveTimeout = 120000;
+            var h = ReadJson(st); if (h == null) { c.Close(); return; }
+            if (J(h, "op") == "pair") { AnswerPair(c, st, h); return; }
+            if (J(h, "op") == "hello") { Peer p; lock (gate) peers.TryGetValue(J(h, "id") ?? "", out p); if (p == null) { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "not paired" } }); c.Close(); return; }
+                if (p.Network == "lan" || p.Network == "amateur") { var ep = c.Client.RemoteEndPoint as IPEndPoint; if (ep != null) p.Addr = ep.Address.ToString(); }
+                new Session(p, c, false, h).Run(); return; }
+            c.Close();
+        }
+        static void AnswerPair(TcpClient c, Stream st, Dictionary<string, object> h)
+        {
+            using (var rsa = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
+            {
+                WriteJson(st, new Dictionary<string, object> { { "op", "pairKey" }, { "id", MyId }, { "call", Station.Call() ?? "" }, { "name", MyName }, { "rsa", rsa.ToXmlString(false) } });
+                var s1 = ReadJson(st); if (s1 == null || J(s1, "op") != "pairSecret") { c.Close(); return; }
+                var sec = rsa.Decrypt(Convert.FromBase64String(J(s1, "s")), true);
+                string code; using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) { var b = new byte[4]; rng.GetBytes(b); code = ((BitConverter.ToUInt32(b, 0) % 900000) + 100000).ToString(); }
+                string who = (J(h, "name") ?? "") + (string.IsNullOrEmpty(J(h, "call")) ? "" : " (" + J(h, "call") + ")");
+                Events.Publish(new Dictionary<string, object> { { "type", "linkPairCode" }, { "code", code.Substring(0, 3) + " " + code.Substring(3) }, { "who", who } });
+                if (Devices.Fake) Log.Write("Test: pairing code " + code);
+                var pr = ReadJson(st);
+                Events.Publish(new Dictionary<string, object> { { "type", "linkPairDone" } });
+                if (pr == null || J(pr, "op") != "pairProof" || J(pr, "m") != Convert.ToBase64String(Hmac(U(code), sec, U("ask"))))
+                { try { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "The code didn't match." } }); } catch { } c.Close(); Log.Write("Links: pairing from " + who + " failed (wrong code)"); return; }
+                var ep = c.Client.RemoteEndPoint as IPEndPoint; int port; int.TryParse(J(h, "port"), out port);
+                var p = new Peer { Id = J(h, "id"), Call = J(h, "call") ?? "", Name = J(h, "name") ?? "", Addr = ep != null ? ep.Address.ToString() : "", Port = port > 0 ? port : 7373, Network = "lan" };
+                Found f; lock (gate) if (!found.TryGetValue(p.Id, out f)) f = null;
+                p.Key = Convert.ToBase64String(Hmac(sec, U(code), U("commsunit-link-key"))); p.PairedAt = Jobs.Now();
+                lock (gate) peers[p.Id] = p; SavePeers();
+                WriteJson(st, new Dictionary<string, object> { { "op", "paired" }, { "m", Convert.ToBase64String(Hmac(U(code), sec, U("answer"))) } });
+                Events.Publish(new Dictionary<string, object> { { "type", "toast" }, { "text", "Paired with " + who + ". Security code " + Fingerprint(p.Key) + " (it should match on both stations)." } });
+                Changed(); c.Close();
+            }
+        }
+        static void Dial(Peer p)
+        {
+            lock (p) { if (p.Sess != null || p.State == "connecting") return; p.State = "connecting"; }
+            try
+            {
+                var c = new TcpClient(); var ar = c.BeginConnect(p.Addr, p.Port, null, null);
+                if (!ar.AsyncWaitHandle.WaitOne(5000) || !c.Connected) { try { c.Close(); } catch { } p.State = "offline"; p.Error = "no answer at " + p.Addr + ":" + p.Port; Changed(); return; }
+                c.EndConnect(ar); new Session(p, c, true, null).Run();
+            }
+            catch (Exception ex) { p.State = "offline"; p.Error = ex.Message; Changed(); }
+        }
+
+        // ---- a running link
+        public class Session
+        {
+            readonly Peer p; readonly TcpClient c; readonly Stream st; readonly bool dialer; Dictionary<string, object> hello;
+            byte[] mac, enc; long sendSeq, recvSeq = -1; long pingAt; volatile bool closed;
+            public Session(Peer p, TcpClient c, bool dialer, Dictionary<string, object> hello) { this.p = p; this.c = c; st = c.GetStream(); this.dialer = dialer; this.hello = hello; }
+            public void Run()
+            {
+                try
+                {
+                    var key = Convert.FromBase64String(p.Key); var nMine = new byte[16]; using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(nMine);
+                    byte[] nA, nB;
+                    if (dialer)
+                    {
+                        WriteJson(st, new Dictionary<string, object> { { "op", "hello" }, { "id", MyId }, { "n", Convert.ToBase64String(nMine) } });
+                        var r = ReadJson(st); if (r == null || J(r, "op") != "hello2") throw new Exception(J(r, "error") ?? "the other station didn't accept the link");
+                        nA = nMine; nB = Convert.FromBase64String(J(r, "n"));
+                        if (J(r, "m") != Convert.ToBase64String(Hmac(key, nA, nB, U("B")))) throw new Exception("the other station couldn't prove it holds the link key (pair again)");
+                        WriteJson(st, new Dictionary<string, object> { { "op", "hello3" }, { "m", Convert.ToBase64String(Hmac(key, nA, nB, U("A"))) } });
+                    }
+                    else
+                    {
+                        nA = Convert.FromBase64String(J(hello, "n")); nB = nMine;
+                        WriteJson(st, new Dictionary<string, object> { { "op", "hello2" }, { "n", Convert.ToBase64String(nB) }, { "m", Convert.ToBase64String(Hmac(key, nA, nB, U("B"))) } });
+                        var r = ReadJson(st); if (r == null || J(r, "m") != Convert.ToBase64String(Hmac(key, nA, nB, U("A")))) throw new Exception("the other station couldn't prove it holds the link key (pair again)");
+                    }
+                    var sk = Hmac(key, nA, nB, U("session")); mac = Hmac(sk, U("mac")); enc = Hmac(sk, U("enc"));
+                    lock (p) { if (p.Sess != null) { p.Sess.Close("replaced by a new connection"); } p.Sess = this; p.State = "connected"; p.Error = ""; p.Since = Jobs.Now(); p.In = p.Out = 0; }
+                    Changed(); Log.Write("Link to " + p.Name + " up (" + (p.Encrypt ? "signed and encrypted" : "signed") + ")");
+                    c.ReceiveTimeout = 60000; Ping();
+                    while (!closed) { var f = Read(st); if (f == null) break; OnFrame(f); }
+                    Close("the other station closed the link");
+                }
+                catch (Exception ex) { Close(ex.Message); }
+            }
+            public void Close(string why)
+            {
+                if (closed) return; closed = true;
+                try { c.Close(); } catch { }
+                lock (p) { if (p.Sess == this) { p.Sess = null; p.State = "offline"; p.Error = why ?? ""; } }
+                Changed();
+            }
+            // frame: 8-byte sequence | 1 flag (1 = encrypted) | [16-byte IV] | body | 32-byte HMAC over everything before it
+            public void Send(Dictionary<string, object> msg)
+            {
+                if (closed) return;
+                try
+                {
+                    var body = Encoding.UTF8.GetBytes(Program.Json.Serialize(msg)); long seq = Interlocked.Increment(ref sendSeq);
+                    var ms = new MemoryStream(); ms.Write(BitConverter.GetBytes(seq), 0, 8); ms.WriteByte((byte)(p.Encrypt ? 1 : 0));
+                    if (p.Encrypt)
+                        using (var aes = new System.Security.Cryptography.AesManaged { Key = enc, Mode = System.Security.Cryptography.CipherMode.CBC })
+                        { aes.GenerateIV(); ms.Write(aes.IV, 0, 16); using (var e = aes.CreateEncryptor()) { var ct = e.TransformFinalBlock(body, 0, body.Length); ms.Write(ct, 0, ct.Length); } }
+                    else ms.Write(body, 0, body.Length);
+                    var head = ms.ToArray(); var m = Hmac(mac, head); var all = new byte[head.Length + 32]; Buffer.BlockCopy(head, 0, all, 0, head.Length); Buffer.BlockCopy(m, 0, all, head.Length, 32);
+                    Write(st, all); p.Out++;
+                }
+                catch (Exception ex) { Close(ex.Message); }
+            }
+            void OnFrame(byte[] f)
+            {
+                if (f.Length < 41) throw new Exception("short frame");
+                var head = new byte[f.Length - 32]; Buffer.BlockCopy(f, 0, head, 0, head.Length);
+                var m = new byte[32]; Buffer.BlockCopy(f, head.Length, m, 0, 32);
+                if (!Hmac(mac, head).SequenceEqual(m)) throw new Exception("a frame failed its signature check, so the link was closed");
+                long seq = BitConverter.ToInt64(head, 0); if (seq <= recvSeq) throw new Exception("a replayed frame was refused"); recvSeq = seq;
+                byte[] body;
+                if (head[8] == 1)
+                {
+                    var iv = new byte[16]; Buffer.BlockCopy(head, 9, iv, 0, 16);
+                    using (var aes = new System.Security.Cryptography.AesManaged { Key = enc, IV = iv, Mode = System.Security.Cryptography.CipherMode.CBC }) using (var d = aes.CreateDecryptor()) body = d.TransformFinalBlock(head, 25, head.Length - 25);
+                }
+                else { body = new byte[head.Length - 9]; Buffer.BlockCopy(head, 9, body, 0, body.Length); }
+                p.In++;
+                var msg = Program.Json.DeserializeObject(Encoding.UTF8.GetString(body)) as Dictionary<string, object>; if (msg == null) return;
+                Receive(p, msg, this);
+            }
+            public void Ping() { if (closed) return; pingAt = Jobs.Now(); Send(new Dictionary<string, object> { { "t", "ping" }, { "at", pingAt } }); }
+            public void Pong(long at) { p.Rtt = Jobs.Now() - at; Changed(); }
+        }
+
+        // ---- what's shared
+        static bool Sends(Peer p, string what) { string v; return p.Share.TryGetValue(what, out v) && (v == "both" || v == "send"); }
+        static bool Takes(Peer p, string what) { string v; return p.Share.TryGetValue(what, out v) && (v == "both" || v == "recv"); }
+        static void SendAll(string what, string t, string line)
+        {
+            if (!on || Relaying) return;
+            List<Peer> ps; lock (gate) ps = peers.Values.Where(x => x.Sess != null && Sends(x, what)).ToList();
+            foreach (var p in ps) p.Sess.Send(new Dictionary<string, object> { { "t", t }, { "l", line } });
+        }
+        static readonly System.Text.RegularExpressions.Regex RfLine = new System.Text.RegularExpressions.Regex(@"^\[0(L|\.\d+)?\]\s+(\S+>\S+?:.*)$");
+        public static void OnRf(string text)
+        {
+            if (!on) return;
+            var m = RfLine.Match(text); if (!m.Success) return;
+            string pkt = m.Groups[2].Value.TrimEnd(); int c = pkt.IndexOf(':'); string info = c >= 0 ? pkt.Substring(c + 1) : "";
+            SendAll(info.StartsWith(":") ? "msgs" : "map", "aprs", pkt);
+        }
+        public static void OnSbs(string line) { if (on && !Relaying) SendAll("map", "sbs", line); }
+        public static void OnAis(string line) { if (on && !Relaying) SendAll("map", "ais", line); }
+        static void Receive(Peer p, Dictionary<string, object> msg, Session s)
+        {
+            string t = J(msg, "t"), l = J(msg, "l");
+            switch (t)
+            {
+                case "ping": s.Send(new Dictionary<string, object> { { "t", "pong" }, { "at", msg.ContainsKey("at") ? msg["at"] : 0 } }); return;
+                case "pong": long at; if (long.TryParse(J(msg, "at"), out at)) s.Pong(at); return;
+                case "aprs":
+                    if (string.IsNullOrEmpty(l)) return;
+                    int c = l.IndexOf(':'); string info = c >= 0 ? l.Substring(c + 1) : "";
+                    bool isWx = l.Contains(">APDW18,TCPIP*:") && info.Length > 0 && (info[0] == '@' || info[0] == '!') && info.Contains("_");
+                    if (!Takes(p, info.StartsWith(":") ? "msgs" : isWx ? "wx" : "map") && !(isWx && Takes(p, "map"))) return;
+                    Events.Publish(new Dictionary<string, object> { { "type", "is" }, { "line", l }, { "ts", Jobs.Now() }, { "via", "link:" + p.Name } }, true);
+                    return;
+                case "sbs": if (Takes(p, "map") && l != null) { Relaying = true; try { Adsb.Sbs(l); } finally { Relaying = false; } } return;
+                case "ais": if (Takes(p, "map") && l != null) { Relaying = true; try { Ais.Line(l); } finally { Relaying = false; } } return;
+            }
+        }
+
+        // ---- for the Connections page
+        public static Dictionary<string, object> Get()
+        {
+            List<Dictionary<string, object>> ps, fs;
+            lock (gate)
+            {
+                ps = peers.Values.Select(p => new Dictionary<string, object> { { "id", p.Id }, { "call", p.Call }, { "name", p.Name }, { "addr", p.Addr }, { "port", p.Port }, { "network", p.Network },
+                    { "encrypt", p.Encrypt }, { "share", p.Share }, { "state", p.State }, { "error", p.Error }, { "rtt", p.Rtt }, { "since", p.Since }, { "in", p.In }, { "out", p.Out },
+                    { "fingerprint", string.IsNullOrEmpty(p.Key) ? "" : Fingerprint(p.Key) } }).ToList();
+                fs = found.Values.Where(f => !peers.ContainsKey(f.Id)).Select(f => new Dictionary<string, object> { { "id", f.Id }, { "call", f.Call }, { "name", f.Name }, { "addr", f.Addr }, { "port", f.Port } }).ToList();
+            }
+            return new Dictionary<string, object> { { "on", Enabled }, { "listening", on }, { "port", MyPort }, { "name", MyName }, { "id", MyId }, { "peers", ps }, { "found", fs } };
+        }
+        public static void Update(string id, Dictionary<string, object> b)
+        {
+            Peer p; lock (gate) peers.TryGetValue(id ?? "", out p); if (p == null) throw new Exception("That link isn't paired.");
+            if (b.ContainsKey("network")) p.Network = J(b, "network");
+            if (b.ContainsKey("encrypt")) p.Encrypt = J(b, "encrypt") == "True" || J(b, "encrypt") == "true";
+            if (b.ContainsKey("addr")) p.Addr = J(b, "addr"); int port; if (int.TryParse(J(b, "port"), out port) && port > 0) p.Port = port;
+            if (b.ContainsKey("name")) p.Name = J(b, "name");
+            var sh = b.ContainsKey("share") ? b["share"] as Dictionary<string, object> : null; if (sh != null) foreach (var kv in sh) p.Share[kv.Key] = Convert.ToString(kv.Value);
+            SavePeers(); Changed();
+        }
+        public static void Unpair(string id) { Peer p; lock (gate) { peers.TryGetValue(id ?? "", out p); peers.Remove(id ?? ""); } if (p != null && p.Sess != null) p.Sess.Close("unpaired"); SavePeers(); Changed(); }
+        static long lastChanged;
+        public static void Changed() { long n = Jobs.Now(); if (n - lastChanged < 200) return; lastChanged = n; Events.Publish(new Dictionary<string, object> { { "type", "links" } }); }
+    }
+
     static class DwConf
     {
         static readonly System.Text.RegularExpressions.Regex IgLine = new System.Text.RegularExpressions.Regex(@"^\s*(IGSERVER|IGLOGIN)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -4053,7 +4412,7 @@ namespace CommsUnit
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -4831,6 +5190,7 @@ namespace CommsUnit
             string t = line.Trim();
             if (t.StartsWith("\\")) { int e = t.IndexOf('\\', 1); if (e < 0) return; t = t.Substring(e + 1); }
             if (t.Length < 15 || t[0] != '!' || !(t.Substring(3, 3) == "VDM" || t.Substring(3, 3) == "VDO")) return;
+            Links.OnAis(line);
             int star = t.IndexOf('*'); if (star > 0) t = t.Substring(0, star);
             var f = t.Split(new[] { ',' });
             if (f.Length < 7) return;
@@ -5617,6 +5977,7 @@ namespace CommsUnit
         {
             var f = line.Split(new[] { ',' });
             if (f.Length < 16 || f[0] != "MSG" || f[4].Length != 6) return;
+            if (band == 0) Links.OnSbs(line);
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             lock (gate)
             {
@@ -6717,7 +7078,7 @@ namespace CommsUnit
                     if (km.Success) { ObjectBeacons.KissPort = int.Parse(km.Groups[1].Value); ObjectBeacons.TncReady(); }
                 }
                 if (text.Trim().Length > 0) lock (job.Tail) { job.Tail.Enqueue(text); while (job.Tail.Count > 20) job.Tail.Dequeue(); }
-                if (!job.IsCalibration && text.Length > 0 && text[0] == '[') { var t = text; ThreadPool.QueueUserWorkItem(_ => MsgHost.OnRf(t)); var rm = System.Text.RegularExpressions.Regex.Match(text, @"^\[\d+(\.\d+)?\]\s+(\S+>\S+?:.*)$"); if (rm.Success) { LastRx = DateTime.UtcNow; RfCache.Add(rm.Groups[2].Value.TrimEnd(), Now()); } }
+                if (!job.IsCalibration && text.Length > 0 && text[0] == '[') { var t = text; ThreadPool.QueueUserWorkItem(_ => MsgHost.OnRf(t)); Links.OnRf(t); var rm = System.Text.RegularExpressions.Regex.Match(text, @"^\[\d+(\.\d+)?\]\s+(\S+>\S+?:.*)$"); if (rm.Success) { LastRx = DateTime.UtcNow; RfCache.Add(rm.Groups[2].Value.TrimEnd(), Now()); } }
                 if (!job.IsCalibration)
                 {
                     if (text.IndexOf("Now connected to IGate server", StringComparison.OrdinalIgnoreCase) >= 0) Net.Ok("igate");
@@ -7437,6 +7798,19 @@ namespace CommsUnit
                                     Convert.ToDouble(b.ContainsKey("lon") ? b["lon"] : 0, System.Globalization.CultureInfo.InvariantCulture), Math.Max(5, Math.Min(20000, Int(b, "km"))));
                             }
                             SendJson(s, new Dictionary<string, object> { { "state", AprsIs.State }, { "server", AprsIs.Server } }); return;
+                        }
+                    case "/api/links":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string act = Str(b, "action") ?? "";
+                                if (act == "on") { Settings.Set("linkOn", Str(b, "on") == "true" ? "true" : "false"); if (!string.IsNullOrEmpty(Str(b, "name"))) Settings.Set("linkName", Str(b, "name")); int lp; if (int.TryParse(Str(b, "port"), out lp) && lp > 0) Settings.Set("linkPort", lp.ToString()); Links.Apply(); }
+                                else if (act == "pair") { var tok = Links.Pair(Str(b, "addr"), Int(b, "port") > 0 ? Int(b, "port") : 7373, Str(b, "network")); var res = Links.Get(); res["token"] = tok; SendJson(s, res); return; }
+                                else if (act == "code") { var res = Links.Get(); res["paired"] = Links.FinishPair(Str(b, "token"), Str(b, "code")); SendJson(s, res); return; }
+                                else if (act == "update") Links.Update(Str(b, "id"), b);
+                                else if (act == "unpair") Links.Unpair(Str(b, "id"));
+                            }
+                            SendJson(s, Links.Get()); return;
                         }
                     case "/api/connections":
                         {

@@ -531,6 +531,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .conn-for button.on{border-color:var(--amber);background:var(--raised)}
 .conn-for button b{display:block;font-size:13.5px}.conn-for button span{font-size:12px;color:var(--muted)}
 .conn-vara{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.lk-code{position:fixed;inset:auto 24px 24px auto;z-index:4000;background:var(--panel);border:2px solid var(--amber);border-radius:12px;padding:18px 22px;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:420px;text-align:center}
 .conn-vara ol{margin:6px 0 0 18px;padding:0;font-size:12.5px;color:var(--muted);line-height:1.6}
 .wxa{color:#111820}
 #mapBox.dark .wxa{color:#fff}
@@ -1109,6 +1110,16 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <p class="muted small" style="margin:-4px 0 10px">APRS has its own radio, set up below. Data radios carry packet, VARA FM or VARA HF, and can share one radio between them: each answers in the mode it was called in, and CommsUnit keys the radio for one at a time.</p>
       <div id="connList" class="conn-list"></div>
       <div id="connWiz" class="conn-wiz" hidden></div>
+      <h3 style="margin:18px 0 6px;font-size:14px">Other CommsUnits</h3>
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <label class="check"><input type="checkbox" id="lkOn"> Let this station link with other CommsUnits</label>
+        <div class="field" style="min-width:180px"><label class="l" for="lkName">This station's name</label><input id="lkName" placeholder="Your callsign"></div>
+        <div class="field" style="width:100px"><label class="l" for="lkPort">Link port</label><input id="lkPort" class="mono" placeholder="7373"></div>
+        <button class="btn sm" id="lkSave" type="button">Save</button>
+      </div>
+      <p class="hint" style="margin:6px 0 10px">Linked stations share what they hear: the map, messages and bulletins, and weather. Stations on this network show up on their own; others are added by address. Windows may ask to let CommsUnit through the firewall the first time.</p>
+      <div id="lkList" class="conn-list"></div>
+      <div id="lkPair" class="conn-wiz" hidden></div>
     </div>
 
     <div class="panel" id="tncPanel">
@@ -1857,6 +1868,9 @@ function connectEvents(){
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
     if (ev.type === 'aisWeb'){ SHIPS.webStatus(ev.state, ev.detail); return; }
     if (ev.type === 'wx' || ev.type === 'wxStatus' || ev.type === 'wxStrike'){ clearTimeout(WXS.tm); WXS.tm = setTimeout(() => WXS.load(false), 500); if (ev.type === 'wxStrike') { clearTimeout(WX.ltgT); WX.ltgT = setTimeout(() => WX.ltgSpots && WX.ltgSpots(), 800); } return; }
+    if (ev.type === 'links'){ clearTimeout(LINK.t); LINK.t = setTimeout(() => LINK.load(), 300); return; }
+    if (ev.type === 'linkPairCode'){ LINK.showCode(ev); return; }
+    if (ev.type === 'linkPairDone'){ LINK.hideCode(); return; }
     if (ev.type === 'conn'){ clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
     if (ev.type === 'varaData'){ CONN.onData(ev); return; }
     if (ev.type === 'toast'){ toast(ev.text); return; }
@@ -4384,6 +4398,78 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => { if (e.target.id === 'cwPtt' || e.target.id === 'cwCat') { CONN.collect(); CONN.wizRender(); } });
 $('#connAdd').onclick = async () => { if (!devLoaded) await loadDevices(); CONN.open(null); };
 
+/* ================================================ COMMSUNIT LINKS */
+const LINK = {
+  d:null, t:null, pairing:null,
+  NETS:{lan:'This network', amateur:'Amateur data network (AREDN, HamWAN)', vpn:'VPN', internet:'Internet'},
+  SHARE:{map:['Map picture', 'Stations, objects, aircraft, ships and weather heard here'], msgs:['Messages and bulletins', 'APRS messages and bulletins heard here'], forms:['ICS forms', 'Arrives with the ICS forms in a later version'], wx:['My Tempest', 'Your weather station\'s readings, once a minute']},
+  async load(){ try { this.d = await api('/api/links'); } catch(e){ return; } this.render(); },
+  render(){
+    const d = this.d; if (!d || !$('#lkList')) return;
+    if (document.activeElement && !document.activeElement.closest('#lkName,#lkPort')) { $('#lkOn').checked = d.on; $('#lkName').value = d.name || ''; $('#lkPort').value = d.port || ''; }
+    let h = d.peers.map(p => this.card(p)).join('');
+    if (d.on) h += d.found.map(f => `<div class="conn-card"><div class="cc-top"><b>${esc(f.name || f.call || 'CommsUnit')}</b><span class="hint">${esc(f.call || '')} · found on this network at ${esc(f.addr)}</span><div class="chips"><button class="btn sm" data-lkpair="${esc(f.addr)}:${f.port}">Pair</button></div></div></div>`).join('');
+    if (d.on) h += `<div class="conn-card"><div class="cc-top"><b>Add a CommsUnit by address</b></div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="lkAddr" class="mono" placeholder="Address or name, e.g. 10.54.12.7" style="flex:1;min-width:200px"><input id="lkAPort" class="mono" placeholder="7373" style="width:80px"><select id="lkNet">${Object.entries(this.NETS).filter(([k]) => k !== 'lan').map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button class="btn sm" id="lkGo" type="button">Pair</button></div></div>`;
+    else if (!d.peers.length) h += '<p class="hint" style="margin:0">Turn on linking above to find other CommsUnits.</p>';
+    $('#lkList').innerHTML = h;
+  },
+  card(p){
+    const net = this.NETS[p.network] || p.network, live = p.state === 'connected';
+    const st = live ? `<span class="ok">● Connected over ${esc(p.network === 'amateur' ? 'an amateur data network' : net.toLowerCase())}${p.rtt >= 0 ? ', ' + p.rtt + ' ms' : ''}</span>` : `<span>○ ${p.state === 'connecting' ? 'Connecting' : 'Not connected'}${p.error ? ': ' + esc(p.error) : ''}</span>`;
+    const ed = this.editing === p.id;
+    let edit = '';
+    if (ed) {
+      const dir = (k, v) => `<select data-lkshare="${k}" style="width:150px;flex:none" ${k === 'forms' ? 'disabled' : ''}>${[['both', 'Both ways'], ['send', 'Send only'], ['recv', 'Receive only'], ['off', 'Off']].map(([a, b]) => `<option value="${a}" ${v === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+      edit = `<div class="fields roomy" style="margin-top:10px"><div class="field"><label class="l">Network</label><select id="lkeNet">${Object.entries(this.NETS).map(([k, n]) => `<option value="${k}" ${p.network === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="field"><label class="l">Address</label><input id="lkeAddr" class="mono" value="${esc(p.addr)}"></div><div class="field"><label class="l">Port</label><input id="lkePort" class="mono" value="${p.port}"></div></div>
+        <h4 style="margin:12px 0 4px;font-size:12.5px;color:var(--muted)">Share with this station</h4>
+        ${Object.entries(this.SHARE).map(([k, [n, sub]]) => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line);gap:10px"><div style="flex:1"><b style="font-size:13px">${n}</b><div class="hint">${sub}</div></div>${dir(k, (p.share || {})[k] || 'both')}</div>`).join('')}
+        <h4 style="margin:12px 0 4px;font-size:12.5px;color:var(--muted)">Security</h4>
+        <div class="row" style="gap:10px;padding:4px 0"><span class="ok">✓</span><div><b style="font-size:13px">Signed</b><div class="hint">Always on. Each station can tell traffic really came from the other and wasn't changed or replayed.</div></div></div>
+        <label class="check" style="margin-top:6px;align-items:flex-start"><input type="checkbox" id="lkeEnc" ${p.encrypt ? 'checked' : ''}><span><b style="font-size:13px">Encrypt this connection</b><span class="hint" style="display:block">Off by default on amateur data networks: Part 97 doesn't allow encrypting traffic sent on amateur frequencies. Turn it on when this link runs on Part 15 channels or a tunnel. On by default for VPN and internet.</span></span></label>
+        <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm primary" data-lksave="${p.id}">Save</button><button class="btn sm ghost" data-lkcancel>Cancel</button></div>`;
+    }
+    return `<div class="conn-card"><div class="cc-top"><b>${esc(p.name || p.call)}</b><span class="hint">${esc(p.call || '')}</span><div class="chips"><span class="chip">CommsUnit</span><span class="chip">${esc(net)}</span>${p.encrypt ? '<span class="chip">Encrypted</span>' : '<span class="chip">Signed</span>'}</div></div>
+      <div class="cc-st">${st}<span class="hint">Security code ${esc(p.fingerprint)}</span>${live ? `<span class="hint">${p.in} in · ${p.out} out</span>` : ''}</div>
+      ${ed ? edit : `<div class="cc-acts"><button class="btn sm ghost" data-lkedit="${p.id}">Change</button><button class="btn sm ghost" data-lkunpair="${p.id}">Unpair</button></div>`}</div>`;
+  },
+  async pair(addr, port, network){
+    try { const r = await api('/api/links', {action:'pair', addr, port:+port || 7373, network}); this.pairing = {token:r.token, addr}; }
+    catch(e){ toast(e.message, true); return; }
+    $('#lkPair').hidden = false;
+    $('#lkPair').innerHTML = `<b>Type the code shown on the other station</b><p class="hint" style="margin:4px 0 8px">${esc(addr)} is showing a 6-digit code now.</p><div class="row" style="gap:8px"><input id="lkCode" class="mono" inputmode="numeric" maxlength="7" placeholder="123 456" style="width:120px;font-size:18px;letter-spacing:2px"><button class="btn primary" id="lkCodeGo" type="button">Pair</button><button class="btn ghost" id="lkCodeX" type="button">Cancel</button></div>`;
+    $('#lkCode').focus();
+  },
+  async code(){
+    const c = $('#lkCode').value.trim(); if (!c) return;
+    try { const r = await api('/api/links', {action:'code', token:this.pairing.token, code:c}); this.d = r; this.render();
+      $('#lkPair').innerHTML = `<b class="ok" style="color:var(--green)">Paired with ${esc(r.paired.name)}.</b><p class="hint" style="margin:4px 0 0">Security code <b class="mono">${esc(r.paired.fingerprint)}</b>. It should match the code shown for this station on ${esc(r.paired.name)}. If it doesn't, unpair and pair again.</p><button class="btn sm" style="margin-top:8px" id="lkCodeX" type="button">Done</button>`; }
+    catch(e){ toast(e.message, true); $('#lkPair').hidden = true; }
+    this.pairing = null;
+  },
+  showCode(ev){
+    let el = $('#lkCodeShow'); if (!el) { el = document.createElement('div'); el.id = 'lkCodeShow'; el.className = 'lk-code'; document.body.appendChild(el); }
+    el.innerHTML = `<div><div class="small muted">${esc(ev.who || 'Another CommsUnit')} wants to link with this station. Type this code there:</div><div class="mono" style="font-size:44px;letter-spacing:6px;margin:10px 0">${esc(ev.code)}</div><div class="hint">If you didn't expect this, ignore it: without the code, nothing is paired.</div></div>`;
+    el.hidden = false; clearTimeout(this.ct); this.ct = setTimeout(() => this.hideCode(), 120000);
+  },
+  hideCode(){ const el = $('#lkCodeShow'); if (el) el.hidden = true; }
+};
+document.addEventListener('click', async e => {
+  const t = e.target.closest('#lkSave,#lkGo,#lkCodeGo,#lkCodeX,[data-lkpair],[data-lkedit],[data-lkunpair],[data-lksave],[data-lkcancel]'); if (!t) return;
+  if (t.id === 'lkSave') { try { LINK.d = await api('/api/links', {action:'on', on:$('#lkOn').checked ? 'true' : 'false', name:$('#lkName').value.trim(), port:$('#lkPort').value.trim()}); LINK.render(); toast($('#lkOn').checked ? 'Linking is on.' : 'Linking is off.'); } catch(err){ toast(err.message, true); } return; }
+  if (t.id === 'lkGo') { const a = $('#lkAddr').value.trim(); if (!a) { toast('Type the other station\'s address.', true); return; } LINK.pair(a, $('#lkAPort').value.trim(), $('#lkNet').value); return; }
+  if (t.dataset.lkpair) { const [a, pt] = t.dataset.lkpair.split(':'); LINK.pair(a, pt, 'lan'); return; }
+  if (t.id === 'lkCodeGo') { LINK.code(); return; }
+  if (t.id === 'lkCodeX') { $('#lkPair').hidden = true; LINK.pairing = null; return; }
+  if (t.dataset.lkedit) { LINK.editing = t.dataset.lkedit; LINK.render(); return; }
+  if (t.hasAttribute('data-lkcancel')) { LINK.editing = null; LINK.render(); return; }
+  if (t.dataset.lksave) { const share = {}; $$('[data-lkshare]').forEach(s => share[s.dataset.lkshare] = s.value);
+    try { LINK.d = await api('/api/links', {action:'update', id:t.dataset.lksave, network:$('#lkeNet').value, addr:$('#lkeAddr').value.trim(), port:$('#lkePort').value.trim(), encrypt:$('#lkeEnc').checked ? 'true' : 'false', share}); LINK.editing = null; LINK.render(); toast('Saved.'); } catch(err){ toast(err.message, true); } return; }
+  if (t.dataset.lkunpair) { const p = LINK.d.peers.find(x => x.id === t.dataset.lkunpair); if (!confirm('Unpair ' + (p ? p.name : 'this station') + '? You\'ll need a new code to link again.')) return; try { LINK.d = await api('/api/links', {action:'unpair', id:t.dataset.lkunpair}); LINK.render(); } catch(err){ toast(err.message, true); } return; }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'lkCode') LINK.code(); });
+document.addEventListener('change', e => { if (e.target.id === 'lkeNet') { const enc = $('#lkeEnc'); if (enc) enc.checked = e.target.value === 'vpn' || e.target.value === 'internet'; } });
+
 /* ================================================ CONFIGURATION MENU */
 // Groups the Configuration sections behind a menu on the left, one group at a time, with a status line under each.
 const CFM = {
@@ -4420,7 +4506,7 @@ const CFM = {
       open.forEach(pid => this.dirty.delete(pid));
     }
     this.cur = id; try { localStorage.setItem('dws.cfgGroup', id); } catch(e){}
-    if (id === 'radio') setTimeout(() => CONN.load(), 0);
+    if (id === 'radio') setTimeout(() => { CONN.load(); LINK.load(); }, 0);
     $$('#cfForm .panel').forEach(p => { if (p.dataset.cfg) p.style.display = p.dataset.cfg === id ? '' : 'none'; });
     $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length) d.style.display = ps.some(p => p.dataset.cfg === id) ? '' : 'none'; });   // the "by hand" fold-out belongs to Radio
     $$('#cfForm > .grid').forEach(g => { const ps = [...g.children].filter(c => c.classList.contains('panel')); if (ps.length) g.style.display = ps.some(p => p.style.display !== 'none') ? '' : 'none'; });

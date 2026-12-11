@@ -984,3 +984,18 @@ What's new in 2.3.0
   straight to APRS-IS as well (needs the IGate login set up).
 - New radio: Icom IC-7300MK2 (CI-V B6, USB (A) RTS, its own USB driver),
   separate from the original IC-7300 (CI-V 94).
+
+What's new in 2.4.0
+- Link CommsUnits together over IP: this network, an amateur data network
+  (AREDN, HamWAN), a VPN or the internet. Configuration > Connections >
+  Other CommsUnits.
+  - Turn linking on at both stations. Stations on the same network show up on
+    their own; others are added by address and port.
+  - Pairing: the station being asked shows a 6-digit code to type on the
+    other. Both then show the same security code for the link.
+  - Shared per link and per direction: the map picture (APRS stations,
+    objects and weather heard by radio, plus aircraft and ships), messages and
+    bulletins, and your Tempest. ICS forms will follow with the forms.
+  - Always signed. Encryption is a switch: off by default on amateur data
+    networks (Part 97), on by default for VPN and internet.
+  - Uses TCP port 7373 for links and UDP port 7374 to find stations nearby.
