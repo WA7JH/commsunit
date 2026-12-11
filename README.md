@@ -1,12 +1,14 @@
 # CommsUnit
 
-A Windows interface for the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC by John Langner, WB2OSZ.
+An offline-first emergency communications station for amateur radio operators: situational awareness, messaging and digital modes in one Windows program, built on the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC by John Langner, WB2OSZ.
+
+Formerly **Dire Wolf Studio**. Version 2.0.0 brings the new name; field guides (NIFOG, AUXFOG), ICS forms and a Winlink client are coming next.
 
 *Imagined by WA7JH · Built by Claude*
 
-![Dire Wolf Studio's map over Puget Sound: APRS stations and objects, aircraft from ADS-B including a Coast Guard helicopter, and ships from AIS](docs/map.png)
+![CommsUnit's map over Puget Sound: APRS stations and objects, aircraft from ADS-B including a Coast Guard helicopter, and ships from AIS](docs/map.png)
 
-Dire Wolf Studio runs Dire Wolf for you and adds a full station console around it:
+CommsUnit runs Dire Wolf for you and adds a full station console around it:
 
 - **Station and TNC:** start/stop, live packet monitor, audio level meter with automatic recording level, CAT/PTT, auto-restart after audio dropouts.
 - **Map:** APRS stations with the full aprs.fi symbol set, objects and items, tracks, follow, focus, clustering, dark map, pop-out and full screen, offline tile cache.
@@ -18,17 +20,17 @@ Dire Wolf Studio runs Dire Wolf for you and adds a full station console around i
 
 ## User guide
 
-The **[Dire Wolf Studio user guide](docs/USER-GUIDE.md)** covers setup, the map, aircraft, ships, weather and lightning, messaging, APRS-IS, offline use and troubleshooting.
+The **[CommsUnit user guide](docs/USER-GUIDE.md)** covers setup, the map, aircraft, ships, weather and lightning, messaging, APRS-IS, offline use and troubleshooting.
 
 ## Download
 
-Get the latest zip from **[Releases](../../releases)**. Unzip it into your Dire Wolf folder (next to `direwolf.exe`) and run `DireWolfStudio.exe`. Dire Wolf itself is not included; get it from the [Dire Wolf project](https://github.com/wb2osz/direwolf/releases).
+Get the latest zip from **[Releases](../../releases)**. Unzip it into your Dire Wolf folder (next to `direwolf.exe`) and run `CommsUnit.exe` (`DireWolfStudio.exe` in releases before 2.0.0). Dire Wolf itself is not included; get it from the [Dire Wolf project](https://github.com/wb2osz/direwolf/releases).
 
 Requires Windows 10 or 11 (.NET Framework 4.x and Microsoft Edge are built in).
 
 ## Building
 
-- **Windows:** `powershell -ExecutionPolicy Bypass -File build.ps1` (needs Visual Studio or the free Build Tools).
+- **Windows:** `powershell -ExecutionPolicy Bypass -File build.ps1` (needs Visual CommsUnit or the free Build Tools).
 - **Linux/Mono:** `./build.sh` (needs `mono-devel`).
 
 Every push builds automatically on GitHub Actions. When a push to `main` carries a new version number, the build publishes it as a release (tag `v<version>`).
@@ -37,7 +39,7 @@ The program is a single C# file (`src/Host.cs`) that serves a local web page (`s
 
 ## License
 
-Dire Wolf Studio is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License version 3** (see `LICENSE`).
+CommsUnit is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License version 3** (see `LICENSE`).
 
 Copyright © 2026 Jamie Hughes, WA7JH.
 
