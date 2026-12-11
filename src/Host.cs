@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("2.4.0.0")]
+[assembly: AssemblyVersion("2.5.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("2.4.0.0")]
+[assembly: AssemblyFileVersion("2.5.0.0")]
 
 namespace CommsUnit
 {
@@ -2797,6 +2797,130 @@ namespace CommsUnit
         public static void Changed() { long n = Jobs.Now(); if (n - lastChanged < 200) return; lastChanged = n; Events.Publish(new Dictionary<string, object> { { "type", "links" } }); }
     }
 
+    // ---------------------------------------------------------------- digipeater and IGate, run by CommsUnit
+    // They work from what the TNC hears (Dire Wolf or a KISS TNC) and send through it, so they work with either.
+    class RfPkt
+    {
+        static readonly System.Text.RegularExpressions.Regex Line = new System.Text.RegularExpressions.Regex(@"^\[0(\.\d+)?\]\s+([A-Z0-9\-]+)>([A-Z0-9\-]+)((?:,[A-Za-z0-9\-]+\*?)*):(.*)$");
+        public string Src, Dst, Info; public List<string> Path; public int Used = -1;   // index of the last used digi
+        public static RfPkt Parse(string text)
+        {
+            var m = Line.Match(text.TrimEnd()); if (!m.Success) return null;
+            var p = new RfPkt { Src = m.Groups[2].Value.ToUpperInvariant(), Dst = m.Groups[3].Value.ToUpperInvariant(), Info = Unescape(m.Groups[5].Value), Path = new List<string>() };
+            foreach (var d in m.Groups[4].Value.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { if (d.EndsWith("*")) p.Used = p.Path.Count; p.Path.Add(d.TrimEnd('*').ToUpperInvariant()); }
+            return p;
+        }
+        // Dire Wolf shows unprintable bytes as <0xNN>; put them back.
+        static string Unescape(string s) { return System.Text.RegularExpressions.Regex.Replace(s, @"<0x([0-9a-fA-F]{2})>", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString()); }
+        public string PathText(bool withStar) { var o = new List<string>(); for (int i = 0; i < Path.Count; i++) o.Add(Path[i] + (withStar && i == Used ? "*" : "")); return string.Join(",", o); }
+        public byte[] Frame()
+        {
+            var ms = new MemoryStream();
+            ms.Write(ObjectBeacons.Addr(Dst, false, true), 0, 7);
+            ms.Write(ObjectBeacons.Addr(Src, Path.Count == 0, false), 0, 7);
+            for (int i = 0; i < Path.Count; i++) { var a = ObjectBeacons.Addr(Path[i], i == Path.Count - 1, false); if (i <= Used) a[6] |= 0x80; ms.Write(a, 0, 7); }   // H bit: already repeated
+            ms.WriteByte(0x03); ms.WriteByte(0xF0);
+            var ib = Encoding.GetEncoding(28591).GetBytes(Info); ms.Write(ib, 0, ib.Length);
+            return ms.ToArray();
+        }
+    }
+
+    static class Digi
+    {
+        public static string Mode { get { var v = Settings.Get("digiMode"); return v == "fill" || v == "wide" ? v : ""; } }
+        public static string Detail = ""; public static long Count; public static long LastAt;
+        static readonly Dictionary<string, long> seen = new Dictionary<string, long>();
+        static readonly System.Text.RegularExpressions.Regex Wide = new System.Text.RegularExpressions.Regex(@"^WIDE([1-7])-([1-7])$");
+        public static bool DireWolfDigiOn()
+        {
+            try { var p = Path.Combine(Program.ToolDir ?? "", "direwolf.conf"); return File.Exists(p) && File.ReadAllLines(p).Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*DIGIPEAT\s", System.Text.RegularExpressions.RegexOptions.IgnoreCase)); } catch { return false; }
+        }
+        public static void OnRf(string text)
+        {
+            string mode = Mode; if (mode == "") return;
+            var p = RfPkt.Parse(text); if (p == null) return;
+            string me = (Station.Call() ?? "").ToUpperInvariant(); if (me.Length == 0 || me == "N0CALL") return;
+            if (p.Src == me) return;
+            if (DireWolfDigiOn()) { Detail = "Dire Wolf's own digipeater is still on in direwolf.conf, so CommsUnit isn't repeating"; return; }
+            int next = p.Used + 1; if (next >= p.Path.Count) return;
+            string hop = p.Path[next];
+            var aliases = (Settings.Get("digiAliases") ?? "").ToUpperInvariant().Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            int maxN; if (!int.TryParse(Settings.Get("digiMaxHops"), out maxN) || maxN < 1) maxN = 2;
+            if (hop == me || aliases.Contains(hop)) { p.Path[next] = me; p.Used = next; }
+            else
+            {
+                var m = Wide.Match(hop); if (!m.Success) return;
+                int n = int.Parse(m.Groups[1].Value), left = int.Parse(m.Groups[2].Value);
+                if (left > n) return;                                      // not a valid New-N hop
+                if (mode == "fill" ? !(n == 1 && left == 1) : n > maxN) return;
+                if (p.Path.Count >= 8) return;
+                // Traced, as Dire Wolf's TRACE does: put our call in front, used; count the hop down.
+                p.Path.Insert(next, me);
+                if (left - 1 > 0) { p.Path[next + 1] = "WIDE" + n + "-" + (left - 1); p.Used = next; }
+                else { p.Path[next + 1] = "WIDE" + n; p.Used = next + 1; }
+            }
+            string key = p.Src + ">" + p.Dst + ":" + p.Info; long now = Jobs.Now();
+            lock (seen)
+            {
+                long t; if (seen.TryGetValue(key, out t) && now - t < 30000) return;
+                seen[key] = now; if (seen.Count > 500) foreach (var k in seen.Where(x => now - x.Value > 30000).Select(x => x.Key).ToList()) seen.Remove(k);
+            }
+            if (ObjectBeacons.SendFrame(p.Frame(), "a digipeated packet")) { Count++; LastAt = now; Detail = ""; Log.Write("Digipeated " + p.Src + ">" + p.Dst + "," + p.PathText(true)); Events.Publish(new Dictionary<string, object> { { "type", "digi" }, { "src", p.Src }, { "path", p.PathText(true) } }); }
+        }
+    }
+
+    static class Igate
+    {
+        public static bool On { get { return Settings.Get("igOn") == "true"; } }
+        public static bool TxOn { get { return Settings.Get("igTx") == "true"; } }
+        public static long Up, Down; public static string Detail = "";
+        static readonly Dictionary<string, long> seen = new Dictionary<string, long>(), heardRf = new Dictionary<string, long>(), sentRf = new Dictionary<string, long>();
+        static long lastRfTx;
+        public static bool DireWolfIgateOn()
+        {
+            try { var p = Path.Combine(Program.ToolDir ?? "", "direwolf.conf"); return File.Exists(p) && File.ReadAllLines(p).Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*IGSERVER\s", System.Text.RegularExpressions.RegexOptions.IgnoreCase)); } catch { return false; }
+        }
+        static readonly string[] NoGate = { "TCPIP", "TCPXX", "NOGATE", "RFONLY" };
+        public static void OnRf(string text)
+        {
+            var p = RfPkt.Parse(text); if (p == null) return;
+            long now = Jobs.Now();
+            lock (heardRf) heardRf[p.Src] = now;
+            if (!On) return;
+            if (DireWolfIgateOn()) { Detail = "Dire Wolf's own IGate is still on in direwolf.conf, so CommsUnit isn't gating"; return; }
+            if (p.Path.Any(d => NoGate.Contains(d) || d.StartsWith("Q"))) return;
+            if (p.Info.Length == 0 || p.Info[0] == '}' || p.Info[0] == '?') return;   // third-party and general queries stay on RF
+            string key = p.Src + ">" + p.Dst + ":" + p.Info;
+            lock (seen) { long t; if (seen.TryGetValue(key, out t) && now - t < 30000) return; seen[key] = now; if (seen.Count > 1000) foreach (var k in seen.Where(x => now - x.Value > 30000).Select(x => x.Key).ToList()) seen.Remove(k); }
+            string err = AprsIs.Gate(p.Src + ">" + p.Dst + (p.Path.Count > 0 ? "," + p.PathText(true) : "") + ":" + p.Info);
+            if (err == null) { Up++; Detail = ""; } else Detail = err;
+        }
+        // From the internet to radio: messages for stations heard here by radio in the last 30 minutes.
+        public static void OnIs(string line)
+        {
+            if (!On || !TxOn) return;
+            int gt = line.IndexOf('>'), colon = line.IndexOf(':'); if (gt <= 0 || colon < gt) return;
+            string src = line.Substring(0, gt).ToUpperInvariant(), info = line.Substring(colon + 1);
+            if (info.Length < 11 || info[0] != ':' || info[10] != ':') return;
+            string to = info.Substring(1, 9).Trim().ToUpperInvariant(); long now = Jobs.Now();
+            string me = (Station.Call() ?? "").ToUpperInvariant();
+            if (to == me || src == me || to.StartsWith("BLN") || to.StartsWith("NWS")) return;
+            lock (heardRf)
+            {
+                long t; if (!heardRf.TryGetValue(to, out t) || now - t > 30 * 60000) return;   // not near us
+                if (heardRf.TryGetValue(src, out t) && now - t < 30 * 60000) return;            // the sender is on RF too
+                if (sentRf.TryGetValue(line, out t) && now - t < 5 * 60000) return;
+                if (now - lastRfTx < 5000) return;                                              // at most one every 5 seconds
+                sentRf[line] = now; lastRfTx = now;
+            }
+            string path = (Settings.Get("igTxPath") ?? "").Trim(); if (path.Length == 0) path = "WIDE1-1";
+            // Third-party format: }SOURCE>DEST,TCPIP,OURCALL*:message
+            int comma = line.IndexOf(',', gt); string dst = line.Substring(gt + 1, (comma > 0 && comma < colon ? comma : colon) - gt - 1);
+            string third = "}" + src + ">" + dst + ",TCPIP," + me + "*:" + info;
+            if (ObjectBeacons.SendPacket(me, path, third)) { Down++; Log.Write("IGate sent to radio: " + third); }
+        }
+    }
+
     static class DwConf
     {
         static readonly System.Text.RegularExpressions.Regex IgLine = new System.Text.RegularExpressions.Regex(@"^\s*(IGSERVER|IGLOGIN)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -4283,6 +4407,17 @@ namespace CommsUnit
             catch (Exception ex) { Log.Write("Couldn't send by radio: " + ex.Message); return false; }
         }
         public static bool SendRaw(Dictionary<string, object> o) { return Send(o, false); }
+        // Send an AX.25 frame exactly as given (the digipeater keeps the source, destination and used digis).
+        public static bool SendFrame(byte[] ax25, string what)
+        {
+            if (Demo.Playing || !Jobs.TncRunning || KissPort == 0) return false;
+            try
+            {
+                using (var c = new TcpClient()) { c.Connect(IPAddress.Loopback, KissPort); var st = c.GetStream(); var f = Kiss(ax25); st.Write(f, 0, f.Length); st.Flush(); Thread.Sleep(150); }
+                return true;
+            }
+            catch (Exception ex) { Log.Write("Couldn't send " + what + " by radio: " + ex.Message); return false; }
+        }
 
         public static void TncReady() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); Tick(); }); }
 
@@ -4368,7 +4503,7 @@ namespace CommsUnit
             catch (Exception ex) { Log.Write("Couldn't send object " + S(o, "name") + ": " + ex.Message); return false; }
         }
 
-        static byte[] Addr(string call, bool last, bool cmd)
+        public static byte[] Addr(string call, bool last, bool cmd)
         {
             string c = call; int ssid = 0;
             int dash = call.IndexOf('-');
@@ -4505,11 +4640,22 @@ namespace CommsUnit
             return null;
         }
 
+        // Gate a packet heard by radio: sent as heard, with the q construct and our login (the IGate's callsign).
+        public static string Gate(string pkt)
+        {
+            if (!Verified) return State == "connected" ? "APRS-IS didn't accept the passcode" : "not connected to APRS-IS";
+            int cut = pkt.IndexOfAny(new[] { '\r', '\n' }); if (cut >= 0) pkt = pkt.Substring(0, cut);   // APRS-IS lines end at the first CR or LF
+            int c = pkt.IndexOf(':'); if (c < 0) return "bad packet";
+            string line = pkt.Substring(0, c) + ",qAR," + loginCall + pkt.Substring(c);
+            try { var b = Encoding.GetEncoding(28591).GetBytes(line + "\r\n"); lock (sendGate) { stream.Write(b, 0, b.Length); stream.Flush(); } }
+            catch (Exception ex) { return "couldn't send: " + ex.Message; }
+            return null;
+        }
         public static void Configure(bool on, string call, double lat, double lon, int km)
         {
             string filter = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}|{1:0.####}|{2:0.####}|{3}", call, lat, lon, km);
             // Reconnect only when something actually changed; settings pages re-send the same details often.
-            if (on && want && filter == Settings.Get("aprsisFilter") && (State == "connected" || State == "connecting") && loginKey == TxEnabled + Pass) return;
+            if (on && want && filter == Settings.Get("aprsisFilter") && (State == "connected" || State == "connecting") && loginKey == (TxEnabled || Igate.On) + Pass) return;
             if (!on && !want) return;
             Settings.Set("aprsis", on ? "true" : "false");
             if (on) { Settings.Set("aprsisFilter", filter); Restart(); }
@@ -4570,8 +4716,8 @@ namespace CommsUnit
                     var st = c.GetStream();
                     lock (sendGate) stream = st;
                     var rd = new StreamReader(st, new UTF8Encoding(false));
-                    string pass = TxEnabled && Pass.Length > 0 && call != "N0CALL-S" ? Pass : "-1";
-                    loginCall = call; loginKey = TxEnabled + Pass; Verified = false;
+                    string pass = (TxEnabled || Igate.On) && Pass.Length > 0 && call != "N0CALL-S" ? Pass : "-1";
+                    loginCall = call; loginKey = (TxEnabled || Igate.On) + Pass; Verified = false;
                     if (call != "N0CALL-S") filter += " g/" + call.Split('-')[0] + "*";   // messages addressed to you
                     foreach (var gn in Groups.Names()) filter += " g/" + gn;                  // and to the groups you host
                     var login = Encoding.ASCII.GetBytes("user " + call + " pass " + pass + " vers CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " filter " + filter + "\r\n");
@@ -4597,6 +4743,7 @@ namespace CommsUnit
                         long now = Jobs.Now();
                         IsCache.Add(line, now);
                         Events.Publish(new Dictionary<string, object> { { "type", "is" }, { "line", line }, { "ts", now } }, true);
+                        try { Igate.OnIs(line); } catch (Exception ex) { Log.Write("IGate: " + ex.Message); }
                         if (line.Contains("::")) MsgHost.OnIs(line);
                     }
                 }
@@ -7078,7 +7225,7 @@ namespace CommsUnit
                     if (km.Success) { ObjectBeacons.KissPort = int.Parse(km.Groups[1].Value); ObjectBeacons.TncReady(); }
                 }
                 if (text.Trim().Length > 0) lock (job.Tail) { job.Tail.Enqueue(text); while (job.Tail.Count > 20) job.Tail.Dequeue(); }
-                if (!job.IsCalibration && text.Length > 0 && text[0] == '[') { var t = text; ThreadPool.QueueUserWorkItem(_ => MsgHost.OnRf(t)); Links.OnRf(t); var rm = System.Text.RegularExpressions.Regex.Match(text, @"^\[\d+(\.\d+)?\]\s+(\S+>\S+?:.*)$"); if (rm.Success) { LastRx = DateTime.UtcNow; RfCache.Add(rm.Groups[2].Value.TrimEnd(), Now()); } }
+                if (!job.IsCalibration && text.Length > 0 && text[0] == '[') { var t = text; ThreadPool.QueueUserWorkItem(_ => MsgHost.OnRf(t)); Links.OnRf(t); ThreadPool.QueueUserWorkItem(_ => { try { Digi.OnRf(t); } catch (Exception ex) { Log.Write("Digipeater: " + ex.Message); } try { Igate.OnRf(t); } catch (Exception ex) { Log.Write("IGate: " + ex.Message); } }); var rm = System.Text.RegularExpressions.Regex.Match(text, @"^\[\d+(\.\d+)?\]\s+(\S+>\S+?:.*)$"); if (rm.Success) { LastRx = DateTime.UtcNow; RfCache.Add(rm.Groups[2].Value.TrimEnd(), Now()); } }
                 if (!job.IsCalibration)
                 {
                     if (text.IndexOf("Now connected to IGate server", StringComparison.OrdinalIgnoreCase) >= 0) Net.Ok("igate");
@@ -7798,6 +7945,28 @@ namespace CommsUnit
                                     Convert.ToDouble(b.ContainsKey("lon") ? b["lon"] : 0, System.Globalization.CultureInfo.InvariantCulture), Math.Max(5, Math.Min(20000, Int(b, "km"))));
                             }
                             SendJson(s, new Dictionary<string, object> { { "state", AprsIs.State }, { "server", AprsIs.Server } }); return;
+                        }
+                    case "/api/digi":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); bool wasOn = Igate.On; string wasPass = AprsIs.Pass;
+                                foreach (var k in new[] { "digiMode", "digiAliases", "digiMaxHops", "igOn", "igTx", "igTxPath" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? "");
+                                if (Igate.On && b.ContainsKey("pass")) { Settings.Set("isPass", Str(b, "pass") ?? ""); }
+                                if (Igate.On != wasOn && !Igate.On) AprsIs.Reconnect();   // log back in without the passcode if nothing else needs it
+                                if (Igate.On && (!wasOn || AprsIs.Pass != wasPass))
+                                {
+                                    // the IGate needs CommsUnit's APRS-IS connection, logged in with the passcode
+                                    var pos = Station.Pos(); string call = Station.Call() ?? "";
+                                    if (pos != null && call.Length > 0 && Settings.Get("aprsis") != "true") AprsIs.Configure(true, call, Convert.ToDouble(pos["lat"]), Convert.ToDouble(pos["lon"]), 50);
+                                    else AprsIs.Reconnect();
+                                }
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "digiMode", Digi.Mode }, { "digiAliases", Settings.Get("digiAliases") ?? "" }, { "digiMaxHops", Settings.Get("digiMaxHops") ?? "2" },
+                                { "digiCount", Digi.Count }, { "digiLast", Digi.LastAt }, { "digiDetail", Digi.Detail }, { "dwDigi", Digi.DireWolfDigiOn() },
+                                { "igOn", Igate.On }, { "igTx", Igate.TxOn }, { "igTxPath", Settings.Get("igTxPath") ?? "WIDE1-1" }, { "igUp", Igate.Up }, { "igDown", Igate.Down }, { "igDetail", Igate.Detail }, { "dwIgate", Igate.DireWolfIgateOn() },
+                                { "isState", AprsIs.State }, { "isVerified", AprsIs.Verified }, { "isServer", AprsIs.Server }, { "hasPass", AprsIs.Pass.Length > 0 } });
+                            return;
                         }
                     case "/api/links":
                         {

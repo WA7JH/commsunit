@@ -1146,7 +1146,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <label class="check"><input type="checkbox" id="kissParams" checked> Send these timing settings to the TNC when it starts</label>
           <div class="field" style="margin-top:8px"><label class="l" for="kissInit">Commands to send first (one per line)</label><textarea id="kissInit" rows="2" class="mono" placeholder="KISS ON&#10;RESTART"></textarea><span class="hint">Only for TNCs that need switching into KISS mode, such as some radios with a built-in TNC. A TinyTrak4 set to AMODE KISS needs none.</span></div>
         </details>
-        <div class="note" style="margin-top:10px">With a KISS TNC, CommsUnit does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's own features (digipeater, internet gateway, sound card and push to talk settings) don't apply; the TNC handles keying the radio.</div>
+        <div class="note" style="margin-top:10px">With a KISS TNC, CommsUnit does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's sound card and push to talk settings don't apply; the TNC handles keying the radio. CommsUnit's digipeater and IGate (under APRS) work with a KISS TNC too.</div>
       </div>
       <div class="row" style="margin-top:10px"><button class="btn sm primary" id="kissSave" type="button">Save TNC</button><span class="state" id="kissState"></span></div>
     </div>
@@ -1244,8 +1244,33 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
 
     <div class="grid g2">
-      <div class="panel">
+      <div class="panel" id="digiPanel">
         <h2>Digipeater</h2>
+        <div class="fields">
+          <div class="field"><label class="l" for="dgMode">Repeat</label>
+            <select id="dgMode"><option value="">Off</option><option value="fill">Fill-in: WIDE1-1 only</option><option value="wide">Wide area: WIDE1 and WIDE2</option></select>
+            <span class="hint">Use fill-in unless your local APRS coordinator asks for a wide-area digi.</span></div>
+          <div class="field"><label class="l" for="dgAlias">Also answer to</label><input id="dgAlias" placeholder="Optional aliases, e.g. SAR" class="mono"><span class="hint">Your own callsign always works.</span></div>
+        </div>
+        <div class="note" id="dgMove" hidden style="margin-top:10px"></div>
+        <div class="row" style="margin-top:10px;gap:10px"><button class="btn sm primary" id="dgSave" type="button">Save</button><span class="small muted" id="dgSt"></span></div>
+        <p class="hint" style="margin-top:8px">CommsUnit repeats what your TNC hears, with Dire Wolf or a KISS TNC, adding your callsign to the path. Duplicates within 30 seconds aren't repeated.</p>
+      </div>
+      <div class="panel" id="igPanel">
+        <h2>Internet gateway (IGate)</h2>
+        <div class="fields">
+          <div class="field"><label class="check" style="margin-top:20px"><input type="checkbox" id="igOn"> Gate what the radio hears to APRS-IS</label></div>
+          <div class="field"><label class="l" for="igPass">APRS-IS passcode</label><div class="inline"><input id="igPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"><button class="btn sm" id="igGen" type="button" title="Work out the passcode for your callsign">Generate</button></div></div>
+          <div class="field"><label class="check" style="margin-top:20px"><input type="checkbox" id="igTx"> Send internet messages to stations heard here by radio</label></div>
+          <div class="field"><label class="l" for="igPath">Radio path for those messages</label><input id="igPath" class="mono" placeholder="WIDE1-1"></div>
+        </div>
+        <div class="note" id="igMove" hidden style="margin-top:10px"></div>
+        <div class="row" style="margin-top:10px;gap:10px"><button class="btn sm primary" id="igSave" type="button">Save</button><span class="small muted" id="igSt"></span></div>
+        <p class="hint" style="margin-top:8px">Uses CommsUnit's own APRS-IS connection (the Internet group), logged in with your callsign and passcode. Packets marked NOGATE, RFONLY or TCPIP stay off the internet.</p>
+      </div>
+      <div hidden id="dwDigiOld">
+      <div class="panel">
+        <h2>Dire Wolf digipeater (old)</h2>
         <div class="field">
           <select id="cDigi">
             <option value="">Off</option>
@@ -1257,7 +1282,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         </div>
       </div>
       <div class="panel">
-        <h2>Internet gateway (IGate)</h2>
+        <h2>Dire Wolf IGate (old)</h2>
         <div class="fields">
           <div class="field"><label class="l" for="cIGSERVER">Server</label>
             <select id="cIGSERVER" data-key="IGSERVER"><option value="">Off</option><option>noam.aprs2.net</option><option>soam.aprs2.net</option><option>euro.aprs2.net</option><option>asia.aprs2.net</option><option>aunz.aprs2.net</option><option>rotate.aprs2.net</option></select></div>
@@ -1265,6 +1290,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <div class="field"><label class="l" for="cIgPass">Passcode</label><div class="inline"><input id="cIgPass"><button class="btn sm" id="cIgGen" title="Work out the APRS-IS passcode for the login callsign">Generate</button></div></div>
           <div class="field"><label class="check" style="margin-top:24px"><input type="checkbox" id="cIgTx"> Relay internet messages to radio</label></div>
         </div>
+      </div>
       </div>
     </div>
 
@@ -1868,6 +1894,7 @@ function connectEvents(){
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
     if (ev.type === 'aisWeb'){ SHIPS.webStatus(ev.state, ev.detail); return; }
     if (ev.type === 'wx' || ev.type === 'wxStatus' || ev.type === 'wxStrike'){ clearTimeout(WXS.tm); WXS.tm = setTimeout(() => WXS.load(false), 500); if (ev.type === 'wxStrike') { clearTimeout(WX.ltgT); WX.ltgT = setTimeout(() => WX.ltgSpots && WX.ltgSpots(), 800); } return; }
+    if (ev.type === 'digi'){ if (DG.d) { DG.d.digiCount++; DG.d.digiLast = Date.now(); DG.render(); } return; }
     if (ev.type === 'links'){ clearTimeout(LINK.t); LINK.t = setTimeout(() => LINK.load(), 300); return; }
     if (ev.type === 'linkPairCode'){ LINK.showCode(ev); return; }
     if (ev.type === 'linkPairDone'){ LINK.hideCode(); return; }
@@ -4398,6 +4425,53 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => { if (e.target.id === 'cwPtt' || e.target.id === 'cwCat') { CONN.collect(); CONN.wizRender(); } });
 $('#connAdd').onclick = async () => { if (!devLoaded) await loadDevices(); CONN.open(null); };
 
+/* ================================================ DIGIPEATER AND IGATE (run by CommsUnit) */
+const DG = {
+  d:null,
+  async load(){ try { this.d = await api('/api/digi'); } catch(e){ return; } this.render(); },
+  dwDigi(){ const dg = getAll(CF.text || '', 'DIGIPEAT'); return !dg.length ? '' : (dg.length === 1 && dg[0] === DIGI_FILL) ? 'fill' : (dg.length === 1 && dg[0] === DIGI_WIDE) ? 'wide' : 'custom'; },
+  render(full){
+    const d = this.d; if (!d || !$('#digiPanel')) return;
+    const dwd = this.dwDigi(), dwi = !!getDirective(CF.text || '', 'IGSERVER');
+    if (!document.activeElement || !document.activeElement.closest('#digiPanel,#igPanel') || full) {
+      $('#dgMode').value = d.digiMode || (dwd === 'fill' || dwd === 'wide' ? dwd : ''); $('#dgAlias').value = d.digiAliases || '';
+      $('#igOn').checked = d.igOn || (!d.igOn && dwi); $('#igTx').checked = d.igTx || (!d.igOn && !!getDirective(CF.text || '', 'IGTXVIA')); $('#igPath').value = d.igTxPath || 'WIDE1-1';
+      if (!$('#igPass').value) $('#igPass').value = (!d.hasPass && dwi) ? ($('#cIgPass').value || '') : '';
+      $('#igPass').placeholder = d.hasPass ? 'Saved (type to change)' : '12345';
+    }
+    $('#dgMove').hidden = !dwd; $('#dgMove').textContent = dwd === 'custom' ? 'Dire Wolf has its own digipeater rules in direwolf.conf. Saving here turns them off and lets CommsUnit digipeat instead.' : 'Dire Wolf is digipeating now (direwolf.conf). Save to move it to CommsUnit: Dire Wolf\'s digipeater is turned off so nothing is repeated twice.';
+    $('#igMove').hidden = !dwi; $('#igMove').textContent = 'Dire Wolf is running the IGate now (direwolf.conf). Save to move it to CommsUnit: Dire Wolf\'s IGate is turned off and CommsUnit gates through its own APRS-IS connection.';
+    $('#dgSt').textContent = d.digiDetail ? d.digiDetail : d.digiMode ? 'Repeating' + (d.digiCount ? ': ' + d.digiCount + ' packets, last ' + fmtTime(d.digiLast) : '. Nothing repeated yet.') : '';
+    $('#igSt').textContent = d.igDetail ? d.igDetail : d.igOn ? (d.isVerified ? 'Gating through ' + d.isServer + ': ' + d.igUp + ' up' + (d.igTx ? ', ' + d.igDown + ' messages down' : '') : 'APRS-IS: ' + (d.isState || 'off') + (d.isState === 'connected' ? ' (passcode not accepted)' : '')) : '';
+  },
+  async moveOff(digi, ig){
+    // turn Dire Wolf's own digipeater/IGate off in direwolf.conf, through the old fields, and save the file
+    if (!CF.loaded) return;
+    let changed = false;
+    if (digi && this.dwDigi()) { $('#cDigi').value = ''; $('#cDigi').dispatchEvent(new Event('change', {bubbles:true})); changed = true; }
+    if (ig && getDirective(CF.text, 'IGSERVER')) { $('#cIGSERVER').value = ''; $('#cIGSERVER').dispatchEvent(new Event('change', {bubbles:true})); $('#cIgTx').checked = false; $('#cIgTx').dispatchEvent(new Event('change', {bubbles:true}));
+      let t = CF.text; t = setDirective(t, 'IGSERVER', ''); t = setDirective(t, 'IGLOGIN', ''); t = setDirective(t, 'IGTXVIA', ''); CF.text = t; changed = true; }
+    if (changed) { try { $('#cfText').value = CF.text; } catch(e){} cfDirty(); await $('#cfSave').onclick(); }
+  }
+};
+$('#dgSave').onclick = async () => {
+  const mode = $('#dgMode').value;
+  try { DG.d = await api('/api/digi', {digiMode:mode, digiAliases:$('#dgAlias').value.trim().toUpperCase()}); } catch(e){ toast(e.message, true); return; }
+  if (mode) await DG.moveOff(true, false);
+  DG.render(true); toast(mode ? 'CommsUnit is digipeating.' : 'Digipeater off.');
+};
+$('#igSave').onclick = async () => {
+  const on = $('#igOn').checked, pass = $('#igPass').value.trim();
+  if (on && !pass && !(DG.d && DG.d.hasPass)) { toast('Enter your APRS-IS passcode (Generate works it out from your callsign).', true); return; }
+  const body = {igOn:on ? 'true' : 'false', igTx:$('#igTx').checked ? 'true' : 'false', igTxPath:$('#igPath').value.trim().toUpperCase() || 'WIDE1-1'};
+  if (pass) body.pass = pass;
+  try { DG.d = await api('/api/digi', body); } catch(e){ toast(e.message, true); return; }
+  if (on) await DG.moveOff(false, true);
+  $('#igPass').value = ''; DG.render(true); toast(on ? 'CommsUnit is gating to APRS-IS.' : 'IGate off.');
+  setTimeout(() => DG.load(), 4000);
+};
+$('#igGen').onclick = () => { const c = ($('#cMYCALL').value || TNC.mycall || '').trim(); if (!c) { toast('Set your callsign under Station first.', true); return; } $('#igPass').value = passcode(c); };
+
 /* ================================================ COMMSUNIT LINKS */
 const LINK = {
   d:null, t:null, pairing:null,
@@ -4507,6 +4581,7 @@ const CFM = {
     }
     this.cur = id; try { localStorage.setItem('dws.cfgGroup', id); } catch(e){}
     if (id === 'radio') setTimeout(() => { CONN.load(); LINK.load(); }, 0);
+    if (id === 'aprs') setTimeout(() => DG.load(), 0);
     $$('#cfForm .panel').forEach(p => { if (p.dataset.cfg) p.style.display = p.dataset.cfg === id ? '' : 'none'; });
     $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length) d.style.display = ps.some(p => p.dataset.cfg === id) ? '' : 'none'; });   // the "by hand" fold-out belongs to Radio
     $$('#cfForm > .grid').forEach(g => { const ps = [...g.children].filter(c => c.classList.contains('panel')); if (ps.length) g.style.display = ps.some(p => p.style.display !== 'none') ? '' : 'none'; });
@@ -4530,7 +4605,7 @@ const CFM = {
     const st = {
       station:MY.call || 'No callsign set yet',
       radio:cat ? 'PTT by CAT command' : ptt ? 'PTT: ' + ptt[1].trim().slice(0, 28) : 'No push to talk set',
-      aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
+      aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', (typeof DG !== 'undefined' && DG.d && DG.d.digiMode) || has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', (typeof DG !== 'undefined' && DG.d && DG.d.igOn) || has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
       internet:'Sending to APRS-IS: ' + (typeof ISTX !== 'undefined' && ISTX.ready() ? 'on' : 'off') + ' · answers ' + ((typeof GRP !== 'undefined' && GRP.st.autoAnswer) ? 'on' : 'off'),
       air:(() => { try { const n = (ADSB.cfg && ADSB.cfg.on ? 1 : 0) + ((ADSB.cfg && ADSB.cfg.feeds) || []).length; return (n ? n + ' aircraft source' + (n===1?'':'s') : 'No aircraft') + ' · ' + (SHIPS.cfg && SHIPS.cfg.on ? 'ships on' : 'ships off'); } catch(e){ return ''; } })()
     };

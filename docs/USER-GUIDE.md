@@ -201,6 +201,12 @@ Windows location has to be allowed for desktop apps: **Windows Settings > Privac
 
 The APRS group sets your beacon (comment, path and schedule), digipeating and Dire Wolf's IGate. The beacon sends the position and symbol set under **Station**. **Send to** picks where it goes: **Radio**, **Internet** (APRS-IS, through the IGate) or **Both**. Both writes a second beacon line that goes straight to APRS-IS, so your position shows on the internet even when no IGate hears you; it needs the IGate set up with its login and passcode. Every symbol picker shows the full APRS symbol set, with search and overlay letters.
 
+**Digipeater and IGate are run by CommsUnit** (since 2.5), so they work with Dire Wolf or a KISS TNC such as a TinyTrak4:
+
+- **Digipeater:** **Fill-in** repeats WIDE1-1 only; **Wide area** repeats WIDE1 and WIDE2. Each repeat puts your callsign in the path (as Dire Wolf's TRACE does), and the same packet isn't repeated twice within 30 seconds. **Also answer to** adds aliases such as SAR; your own callsign always works.
+- **IGate:** gates what your radio hears up to APRS-IS through CommsUnit's own APRS-IS connection, logged in with your callsign and passcode (**Generate** works it out). Packets marked NOGATE, RFONLY or TCPIP, third-party packets and general queries stay off the internet. **Send internet messages to stations heard here by radio** sends APRS messages from the internet to stations heard by your radio in the last 30 minutes, as third-party packets, at most one every 5 seconds.
+- **Moving from Dire Wolf:** if direwolf.conf already has a digipeater or IGate, the panel says so and fills in its settings. **Save** turns Dire Wolf's own lines off, so nothing is repeated or gated twice.
+
 ### Tactical names
 
 Show a station or object under a name such as **AID 3**, **NET CONTROL** or **SAG WAGON**, on the map, in its window and in the List window.

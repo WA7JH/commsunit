@@ -999,3 +999,16 @@ What's new in 2.4.0
   - Always signed. Encryption is a switch: off by default on amateur data
     networks (Part 97), on by default for VPN and internet.
   - Uses TCP port 7373 for links and UDP port 7374 to find stations nearby.
+
+What's new in 2.5.0
+- CommsUnit now runs the digipeater and IGate itself (Configuration > APRS),
+  so they work with Dire Wolf or a KISS TNC such as a TinyTrak4.
+  - Digipeater: fill-in (WIDE1-1) or wide area (WIDE1 and WIDE2), traced
+    with your callsign, no repeats of the same packet within 30 seconds,
+    optional aliases.
+  - IGate: gates what the radio hears to APRS-IS (q construct qAR, your
+    login), skipping NOGATE, RFONLY, TCPIP and third-party packets.
+    Optionally sends internet messages to stations heard by radio in the last
+    30 minutes, as third-party packets.
+  - If direwolf.conf already had a digipeater or IGate, its settings carry
+    over, and saving turns Dire Wolf's own lines off.
