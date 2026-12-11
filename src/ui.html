@@ -510,9 +510,8 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 #mapBox .marker-cluster-medium{background:rgba(240,176,60,.35)}
 #mapBox .marker-cluster-large{background:rgba(229,72,77,.35)}
 .aprs.stale{opacity:.45}
-@keyframes wxspin{to{transform:rotate(360deg)}}
-.wxa .wxrot{transform-origin:16px 16px;transform-box:view-box;animation:wxspin 1s linear infinite;animation-play-state:running}
-.wxa .wxrot:not([style]){animation:none}
+.wxa{color:#111820}
+#mapBox.dark .wxa{color:#fff}
 .pp-h{display:flex;gap:10px;align-items:center;padding-right:18px}
 .pp-i{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;background:var(--pp-btn)}
 .pp-hd{min-width:0}
@@ -855,7 +854,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
       <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>
       <label class="check small"><input type="checkbox" id="mapDark"> Dark map</label>
-      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapListBtn" aria-pressed="false" title="Show or hide the list of stations, aircraft and ships on the map">List</button> <button class="btn sm ghost" id="mapHideCtl" title="Hide these controls to make room for the map">Hide controls</button></span>
+      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapListBtn" aria-pressed="false" title="Show or hide the list of stations, aircraft and ships on the map">List</button> <button class="btn sm ghost" id="mapHideCtl" hidden>Hide controls</button></span>
     </div>
   </div>
   <div class="row small" id="mapFocusBar" style="display:none;margin-bottom:8px;gap:12px">
@@ -4385,20 +4384,28 @@ const WXKEY = {
       const seen = new Map(); WX.alertsLayer.eachLayer(l => { const ev = l.feature && l.feature.properties.event; if (ev && !seen.has(ev)) seen.set(ev, WX.color(ev)); });
       [...seen].sort((a, b) => a[0].localeCompare(b[0])).forEach(x => warns.push(x));
     }
-    if (!radar && !warns.length) { if (this.ctl) { this.ctl.remove(); this.ctl = null; } return; }
+    // Temperature key, while weather stations with a temperature are on the map.
+    const temps = Object.values(MAP.ents).some(e => (symKey(e) === '/_' || symKey(e) === '\\_') && e.wx && e.wx.tf != null && MAP.marks[e.key] && MAP.visible(e));
+    if (!radar && !warns.length && !temps) { if (this.ctl) { this.ctl.remove(); this.ctl = null; } return; }
     if (!this.ctl) {
       this.ctl = L.control({position:'bottomright'});
       this.ctl.onAdd = () => { const d = L.DomUtil.create('div', 'wxkey'); d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Weather color key'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
       this.ctl.addTo(MAP.map);
     }
     let h = '';
-    if (radar) h += `<h5>Radar</h5><div class="bar" aria-hidden="true">${this.bands.map(([c, z]) => `<span style="background:${c}" title="${z} dBZ"></span>`).join('')}</div>`
+    if (temps) { const km = UNITS === 'km', lab = f => km ? Math.round((f - 32) * 5 / 9) : f;
+      h += `<h5>Temperature</h5><div class="bar" aria-hidden="true">${Array.from({length:14}, (_, i) => `<span style="background:${wxTempColor(10 + i * 95 / 13)}"></span>`).join('')}</div>`
+        + `<div class="ticks" aria-hidden="true"><span>${lab(10)}</span><span>${lab(32)}</span><span>${lab(50)}</span><span>${lab(78)}</span><span>${lab(105)}${km ? '°C' : '°F'}</span></div>`; }
+    if (radar) h += (temps ? '<div class="wsep"></div>' : '') + `<h5>Radar</h5><div class="bar" aria-hidden="true">${this.bands.map(([c, z]) => `<span style="background:${c}" title="${z} dBZ"></span>`).join('')}</div>`
       + `<div class="ticks" aria-hidden="true"><span>5</span><span>20</span><span>35</span><span>50</span><span>65+ dBZ</span></div>`
       + `<div class="words"><span>Very light</span><span>Light</span><span>Moderate</span><span>Heavy</span><span>Hail</span></div>`;
-    if (warns.length) h += `<h5${radar ? ' class="wsep"' : ''}>Warnings in view</h5>` + warns.map(([ev, c]) => `<div class="wl"><i class="${/Watch/i.test(ev) ? 'dash' : ''}" style="border-color:${c}"></i>${esc(ev)}</div>`).join('');
+    if (warns.length) h += `<h5${radar || temps ? ' class="wsep"' : ''}>Warnings in view</h5>` + warns.map(([ev, c]) => `<div class="wl"><i class="${/Watch/i.test(ev) ? 'dash' : ''}" style="border-color:${c}"></i>${esc(ev)}</div>`).join('');
     this.ctl.getContainer().innerHTML = h;
   }
 };
+
+// Weather stations come and go without a radar change: keep the temperature key in step.
+setInterval(() => { try { WXKEY.update(); } catch(e){} }, 10000);
 
 /* ================================================ MAP LIST WINDOW */
 // A movable, resizable window listing what's on the map: stations by callsign, aircraft by tail number, ships by name or MMSI.
@@ -4536,7 +4543,7 @@ const MAP = {
   towerGroups(){
     if (!this.map) return;
     if (!this.tgLayer) { this.tgLayer = L.layerGroup().addTo(this.map); this.map.on('zoomend', () => this.towerGroups()); }
-    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)));
+    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && (!this.focusKey || e.key === this.focusKey));   // Focus shows only the focused station: no tower groups
     const pts = towers.map(e => ({e, p:this.map.project([e.lat, e.lon], z)})), groups = [], used = new Set();
     pts.forEach(a => { if (used.has(a.e.key)) return; const g = [a]; used.add(a.e.key); pts.forEach(b => { if (!used.has(b.e.key) && a.p.distanceTo(b.p) < px) { g.push(b); used.add(b.e.key); } }); groups.push(g); });
     const want = new Set();
@@ -4561,7 +4568,7 @@ const MAP = {
     $('#mapFocusBar').style.display = this.focusKey ? '' : 'none';
     $('#mapFocusName').textContent = e ? e.label : key;
     if (this.map) this.map.closePopup();
-    this.redrawAll();
+    this.redrawAll(); this.towerGroups(); try { WXKEY.update(); } catch(e){}
     if (this.focusKey) { const m = this.marks[key] || this.objMarks[key.slice(4)]; if (m) this.map.setView(m.getLatLng(), Math.max(this.map.getZoom(), 12)); }
   },
   load(){
@@ -4604,7 +4611,11 @@ const MAP = {
     $('#acKeyBox').style.display = $('#mapAc').checked ? '' : 'none';
     $('#shKeyBox').style.display = $('#mapShips').checked ? '' : 'none';
     $('section[data-page="map"]').classList.toggle('ctlhidden', !!MAP.ctlHidden);
-    if (this.map) { if (MAP.ctlHidden && !this.ctlBtn) { const C = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn'); b.type='button'; b.textContent='Show controls'; L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); setCtlHidden(false); }); return b; }}); this.ctlBtn = new C({position:'topright'}).addTo(this.map); } else if (!MAP.ctlHidden && this.ctlBtn) { this.ctlBtn.remove(); this.ctlBtn = null; } setTimeout(() => this.map.invalidateSize(), 50); }
+    if (this.map) {
+      // One button on the map, in the same spot, that hides and shows the controls.
+      if (!this.ctlBtn) { const C = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn'); b.type='button'; b.id='mapCtlToggle'; L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); setCtlHidden(!MAP.ctlHidden); }); return b; }}); this.ctlBtn = new C({position:'topright'}).addTo(this.map); }
+      const tb = this.ctlBtn.getContainer(); tb.textContent = MAP.ctlHidden ? 'Show controls' : 'Hide controls'; tb.title = MAP.ctlHidden ? 'Show the map controls' : 'Hide the map controls for a bigger map';
+      setTimeout(() => this.map.invalidateSize(), 50); }
   },
   // Record a position. key: callsign, or "obj:NAME" for objects and items. from: 'rf' or 'is'.
   regroupSoon(){ clearTimeout(this.tgT); this.tgT = setTimeout(() => this.towerGroups(), 300); },
@@ -5345,12 +5356,28 @@ function wxBarb(dir, mph){
   return `<g transform="rotate(${dir} 16 16)" stroke-linecap="round"><g stroke="#fff" stroke-width="3.6" fill="#fff">${core}</g><g stroke="#1b2630" stroke-width="1.5">${core}</g></g>`;
 }
 function wxStationSvg(e, z){
+  // A four-cup anemometer seen from the side (Robinson style). The cups carry the temperature color and circle faster
+  // with more wind; the post and arms are white on the dark map and black on the light one (currentColor, set in CSS).
   const w = e.wx || {}, old = e.stale || (Date.now() - (e.last || 0) > 2 * 3600e3);
   const col = old ? '#8a979f' : wxTempColor(w.tf), mph = old ? 0 : (w.spd || 0);
-  const dur = mph >= 1 && WXSPIN_OK ? Math.max(0.25, 3.2 / Math.pow(mph, 0.75)).toFixed(2) + 's' : '';
-  const cups = [0, 120, 240].map(a => `<g transform="rotate(${a} 16 16)"><line x1="16" y1="16" x2="16" y2="5.5" stroke="#1b2630" stroke-width="1.6"/><path d="M11.8 6 A4.2 4.2 0 0 0 20.2 6 Z" fill="${col}" stroke="#1b2630" stroke-width="1"/></g>`).join('');
+  const dur = mph >= 1 && WXSPIN_OK ? Math.max(0.35, 3.6 / Math.pow(mph, 0.75)) : 0;
+  const cx = 16, cy = 10, rx = 12, ry = 2.6, F = 36, f2 = v => v.toFixed(2);
+  const frames = ph => { const o = {x:[], y:[], dx:[], drx:[], irx:[], r:[]};
+    for (let i = 0; i <= F; i++) { const a = (ph + i * 360 / F) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), r = 3.3 * (1 + .15 * sn);
+      o.x.push(cx + rx * c); o.y.push(cy + ry * sn); o.r.push(r); o.drx.push(r * (.55 + .45 * Math.abs(c)));
+      o.dx.push(cx + rx * c - sn * (1 - Math.abs(c)) * r * .45); o.irx.push(r * .78 * Math.max(0, -c)); }
+    return o; };
+  const av = (att, vals, b) => dur ? `<animate attributeName="${att}" dur="${dur.toFixed(2)}s" begin="${b}" repeatCount="indefinite" values="${vals.map(f2).join(';')}"/>` : '';
+  let cups = '';
+  for (let k = 0; k < 4; k++) {
+    const f = frames(dur ? 0 : k * 90 + 30), b = '-' + (k / 4 * (dur || 1)).toFixed(2) + 's', ir = f.r.map(r => r * .78);
+    cups += `<line x1="${cx}" y1="${cy}" x2="${f2(f.x[0])}" y2="${f2(f.y[0])}" stroke="currentColor" stroke-width="1.1">${av('x2', f.x, b)}${av('y2', f.y, b)}</line>`
+      + `<ellipse cx="${f2(f.dx[0])}" cy="${f2(f.y[0])}" rx="${f2(f.drx[0])}" ry="${f2(f.r[0])}" fill="${col}" stroke="#1b2630" stroke-width=".9">${av('cx', f.dx, b)}${av('cy', f.y, b)}${av('rx', f.drx, b)}${av('ry', f.r, b)}</ellipse>`
+      + `<ellipse cx="${f2(f.x[0])}" cy="${f2(f.y[0])}" rx="${f2(f.irx[0])}" ry="${f2(ir[0])}" fill="#1b2630" fill-opacity=".6">${av('cx', f.x, b)}${av('cy', f.y, b)}${av('rx', f.irx, b)}${av('ry', ir, b)}</ellipse>`;
+  }
+  const post = '<path d="M16 10 L16 25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M13.2 29 L14.4 25 H17.6 L18.8 29 Z" fill="currentColor"/><rect x="11.5" y="28.6" width="9" height="1.8" rx=".9" fill="currentColor"/>';
   const dirMark = !old && w.spd >= 1 && w.dir != null ? wxBarb(w.dir, w.spd) : '';
-  return `<span class="sym wxa" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible">${dirMark}<circle cx="16" cy="16" r="13.5" fill="${col}" fill-opacity=".45"/><circle cx="16" cy="16" r="13.5" fill="none" stroke="#1b2630" stroke-opacity=".35"/><g class="wxrot"${dur ? ` style="animation-duration:${dur}"` : ''}>${cups}</g><circle cx="16" cy="16" r="2.6" fill="#1b2630"/></svg></span>`;
+  return `<span class="sym wxa" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible">${dirMark}${post}${cups}<rect x="15" y="8.6" width="2" height="2.6" rx=".6" fill="currentColor"/></svg></span>`;
 }
 function digiSvg(e, z){
   const t = symOf(e)[0], ov = t && t !== '/' && t !== '\\' ? t : '';

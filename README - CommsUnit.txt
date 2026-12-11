@@ -938,3 +938,13 @@ What's new in 2.0.0
     when hot, and a wind barb shows direction and speed. A station that hasn't
     reported for 2 hours turns gray.
   - An EOC shows lit windows and a lit door at night.
+
+What's new in 2.1.0
+- Weather stations are now a four-cup anemometer seen from the side, like a
+  real weather mast. The cups carry the temperature color and circle faster
+  with more wind. The post and arms are white on the dark map and black on
+  the light map. The wind barb stays.
+- A temperature color key shows above the Radar key while weather stations
+  are on the map (in °C when the map uses kilometers).
+- One button on the map hides and shows the map controls, in the same spot.
+- Focus on a station or object now hides grouped repeater towers too.
