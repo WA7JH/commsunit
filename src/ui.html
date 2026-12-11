@@ -510,6 +510,13 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 #mapBox .marker-cluster-medium{background:rgba(240,176,60,.35)}
 #mapBox .marker-cluster-large{background:rgba(229,72,77,.35)}
 .aprs.stale{opacity:.45}
+.cfg-addbar{display:flex;justify-content:flex-end;margin:0 0 10px}.cfg-addbar select{width:auto;min-width:220px;font-weight:600}
+.panel.cfg-rolled{padding-top:12px;padding-bottom:12px}
+.panel.cfg-rolled > :not(h2):not(.cfg-sum){display:none !important}
+.panel.cfg-rolled > h2{margin-bottom:2px}
+.cfg-sum{font-size:12.5px;color:var(--muted)}
+.panel > h2.cfg-tog{cursor:pointer}.panel > h2.cfg-tog:before{content:'▸';display:inline-block;width:14px;color:var(--faint);font-size:12px;transition:transform .15s}
+.panel:not(.cfg-rolled) > h2.cfg-tog:before{transform:rotate(90deg)}
 .conn-list{display:flex;flex-direction:column;gap:8px}
 .conn-card{background:var(--well);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px}
 .conn-card .cc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.conn-card .cc-top b{font-size:14px}
@@ -543,6 +550,17 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .pp-badge{display:inline-block;font:600 10.5px/1 var(--display, system-ui);padding:3px 6px;border-radius:999px;vertical-align:2px;color:#fff;background:#6A7780}
 .pp-badge.law{background:linear-gradient(90deg,#D9363E,#2F6FE0)}.pp-badge.fire{background:linear-gradient(90deg,#D9363E,#E8901A)}.pp-badge.med{background:#2F6FE0}.pp-badge.sar{background:#E66A12}.pp-badge.cg{background:linear-gradient(90deg,#E66A12 55%,#fff 55%);color:#3A1A05}.pp-badge.hl{background:#EAB308;color:#2A2000}.pp-badge.emg{background:#D91C1C;color:#fff}
 .pp-band{display:inline-block;vertical-align:2px;margin-left:6px;padding:0 6px;border-radius:4px;background:#62C6D3;color:#0E1B22;font:700 11px/1.5 var(--body)}.pp-band.rb{background:#B9C3C9}.pp-badge.aprs{background:#0B6E99}.pp-badge.mil{background:#6E7880}
+.ovl{position:absolute;z-index:900;display:none;min-width:200px;max-width:300px;max-height:60%;overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:9px;box-shadow:0 8px 28px rgba(0,0,0,.45);padding:6px;color:var(--ink)}
+.ovl-h{font-size:11.5px;color:var(--muted);padding:3px 6px 5px}
+.ovl a{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;color:var(--ink);text-decoration:none}
+.ovl a:hover,.ovl a:focus{background:var(--raised)}
+.ovl a b{display:block;font-size:13px;font-weight:600}.ovl a small{display:block;font-size:11.5px;color:var(--muted)}
+.ovl-i{width:20px;text-align:center;flex:none;display:inline-flex;justify-content:center}
+.wxp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0}
+.wxp-t{background:var(--pp-tile,rgba(127,127,127,.12));border-radius:8px;padding:8px 10px}
+.wxp-l{font-size:11.5px;color:var(--pp-mute)}.wxp-v{font-size:21px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}.wxp-v small{font-size:12px;font-weight:600;margin-left:2px;color:var(--pp-mute)}
+.wxp-w{display:inline-flex;align-items:center;gap:6px}.wxp-s{font-size:12px;color:var(--pp-mute);margin-top:1px}
+.wxp-ago{grid-column:1/-1;font-size:12px;color:var(--pp-mute)}.wxp-ago.old{color:var(--red)}
 .pp-g{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--pp-line)}
 .pp-g dt{color:var(--pp-mute);font-size:12px;padding-top:1px}
 .pp-g dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
@@ -1106,10 +1124,11 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
 
     <div class="panel" id="connPanel">
-      <h2>Connections <span class="act"><button class="btn sm" id="connAdd" type="button">Add a connection</button></span></h2>
+      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><option value="aprs">APRS radio</option><option value="data">Packet data radio (packet, VARA)</option><option value="internet">Internet (APRS-IS)</option><option value="link">Another CommsUnit</option></select></span></h2>
       <p class="muted small" style="margin:-4px 0 10px">APRS has its own radio, set up below. Data radios carry packet, VARA FM or VARA HF, and can share one radio between them: each answers in the mode it was called in, and CommsUnit keys the radio for one at a time.</p>
       <div id="connList" class="conn-list"></div>
       <div id="connWiz" class="conn-wiz" hidden></div>
+      <div id="lkBlock" hidden>
       <h3 style="margin:18px 0 6px;font-size:14px">Other CommsUnits</h3>
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
         <label class="check"><input type="checkbox" id="lkOn"> Let this station link with other CommsUnits</label>
@@ -1120,6 +1139,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <p class="hint" style="margin:6px 0 10px">Linked stations share what they hear: the map, messages and bulletins, and weather. Stations on this network show up on their own; others are added by address. Windows may ask to let CommsUnit through the firewall the first time.</p>
       <div id="lkList" class="conn-list"></div>
       <div id="lkPair" class="conn-wiz" hidden></div>
+      </div>
     </div>
 
     <div class="panel" id="tncPanel">
@@ -1305,7 +1325,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
     </div>
   <div class="panel" id="isTxPanel">
-    <h2>Sending to APRS-IS (internet)</h2>
+    <h2>Internet (APRS-IS)</h2>
     <p class="hint" style="margin-top:-4px">Lets CommsUnit send your position, your objects and messages over the internet, even with the radio off. APRS-IS needs your callsign's passcode before it accepts anything you send.</p>
     <label class="check"><input type="checkbox" id="isTx"> Transmit to APRS-IS</label>
     <div class="fields" style="grid-template-columns:1fr auto 2fr;align-items:end;margin-top:10px">
@@ -4098,7 +4118,30 @@ function aprsWx(s){
   if ((m = /t(-?\d{2,3})/.exec(s))) w.tf = +m[1];
   if ((m = /h(\d{2})/.exec(s))) w.hum = +m[1] || 100;
   if ((m = /b(\d{5})/.exec(s))) w.mb = +m[1] / 10;
+  if ((m = /r(\d{3})/.exec(s))) w.r1 = +m[1] / 100;          // rain, inches: last hour
+  if ((m = /p(\d{3})/.exec(s))) w.r24 = +m[1] / 100;         // last 24 hours
+  if ((m = /P(\d{3})/.exec(s))) w.rMid = +m[1] / 100;        // since midnight
+  if ((m = /[Ll](\d{3})/.exec(s))) w.lum = /L/.test(m[0]) ? +m[1] : +m[1] + 1000;
   return w.tf != null || w.spd != null ? w : null;
+}
+// The weather station pop-out: big, plain readings with their units.
+function wxTiles(e){
+  const w = e.wx || {}, km = UNITS === 'km', ago = Date.now() - (e.last || 0), old = ago > 2 * 3600e3;
+  const t = w.tf != null ? (km ? Math.round((w.tf - 32) * 5 / 9) + '°C' : Math.round(w.tf) + '°F') : '—';
+  const spd = v => v == null ? '' : km ? Math.round(v * 1.609) + ' km/h' : Math.round(v) + ' mph';
+  const wind = w.spd == null ? '—' : w.spd < 1 ? 'Calm' : (w.dir != null ? compass(w.dir) + ' ' : '') + spd(w.spd);
+  const arrow = w.spd >= 1 && w.dir != null ? `<svg viewBox="0 0 24 24" width="26" height="26" style="transform:rotate(${(w.dir + 180) % 360}deg)" aria-hidden="true"><path d="M12 2 L18 12 H14 V22 H10 V12 H6 Z" fill="currentColor"/></svg>` : '';
+  const pres = w.mb != null ? (km ? Math.round(w.mb) + ' hPa' : (w.mb * 0.02953).toFixed(2) + ' inHg') : null;
+  const rain = v => v == null ? null : km ? (v * 25.4).toFixed(1) + ' mm' : v.toFixed(2) + ' in';
+  const unit = v => String(v).replace(/(\d)\s?(°[CF]|mph|km\/h|inHg|hPa|in|mm)$/, '$1<small>$2</small>');
+  const tile = (label, big, small, style) => `<div class="wxp-t"${style ? ` style="${style}"` : ''}><div class="wxp-l">${label}</div><div class="wxp-v">${unit(big)}</div>${small ? `<div class="wxp-s">${small}</div>` : ''}</div>`;
+  let h = '<div class="wxp">';
+  h += tile('Temperature', t, w.hum != null ? 'Humidity ' + w.hum + '%' : '', w.tf != null && !old ? `border-left:4px solid ${wxTempColor(w.tf)}` : '');
+  h += tile('Wind', `<span class="wxp-w">${arrow}${unit(wind)}</span>`, w.gust != null && w.gust > (w.spd || 0) ? 'Gusts ' + spd(w.gust) : w.dir != null && w.spd >= 1 ? 'From ' + w.dir + '°' : '');
+  if (pres) h += tile('Pressure', pres, km ? '' : Math.round(w.mb) + ' hPa');
+  if (w.rMid != null || w.r1 != null || w.r24 != null) h += tile('Rain today', rain(w.rMid != null ? w.rMid : w.r24) || '—', [w.r1 != null ? 'Last hour ' + rain(w.r1) : '', w.r24 != null && w.rMid != null ? '24 h ' + rain(w.r24) : ''].filter(Boolean).join(' · '));
+  h += `<div class="wxp-ago${old ? ' old' : ''}">${old ? 'Last report ' : 'Reported '}${ago < 90000 ? 'just now' : Math.round(ago / 60000) < 120 ? Math.round(ago / 60000) + ' min ago' : fmtTime(e.last)}</div></div>`;
+  return h;
 }
 function wxLabel(w){
   if (!w) return '';
@@ -4288,9 +4331,24 @@ const CONN = {
   },
   render(){
     if (!$('#connList')) return;
-    $('#connList').innerHTML = this.aprsCard() + this.list.map(c => this.card(c)).join('') + (this.list.length ? '' : '<p class="hint" style="margin:2px 0 0">No data radios yet. Add one for packet, VARA FM or VARA HF (Winlink, chat, CommsUnit links by radio).</p>');
+    $('#connList').innerHTML = this.aprsCard() + this.isCard() + this.list.map(c => this.card(c)).join('') + (this.list.length ? '' : '<p class="hint" style="margin:2px 0 0">No data radios yet. Add one for packet, VARA FM or VARA HF (Winlink, chat, CommsUnit links by radio).</p>');
   },
   onData(ev){ const id = String(ev.key || '').split(':')[0]; this.logs[id] = (this.logs[id] || '') + ev.text; this.render(); },
+  aprsInfo(){
+    const set = CFM.aprsSet() && CFM.tncChosen();
+    $('#connWiz').hidden = false;
+    $('#connWiz').innerHTML = `<b>🔒 APRS radio</b><p style="margin:6px 0 10px">${set ? 'Your station has one APRS radio, and it\'s already set up: it\'s the APRS card above. It can\'t be shared with other modes. To change it, open the sections below.' : 'Your station has one APRS radio, locked to APRS. First, how does it connect?'}</p>
+      ${set ? '' : `<div class="conn-for"><button type="button" data-aprstnc="dw"><b>Sound card interface</b><span>Dire Wolf turns radio audio into packets (Digirig, SignaLink, a radio's built-in USB audio).</span></button><button type="button" data-aprstnc="kiss"><b>Serial KISS TNC</b><span>A TNC on a COM port, such as a TinyTrak4, Mobilinkd or a radio's built-in TNC.</span></button></div>`}
+      <div class="row"><button class="btn ghost" type="button" data-cwcancel>Close</button></div>`;
+    if (set) ['TNC', 'Radio and interface', 'Sound card', 'Push to talk'].forEach(k => CFM.opened.add(k)), CFM.roll();
+  },
+  isCard(){
+    const st = typeof ISTX !== 'undefined' && ISTX.st; if (!st || !st.tx) return '';
+    return `<div class="conn-card"><div class="cc-top"><b>Internet (APRS-IS)</b><div class="chips"><span class="chip">Internet</span></div></div>
+      <div class="cc-sub">Sends your position, objects and messages over the internet</div>
+      <div class="cc-st">${ISTX.ready() ? '<span class="ok">● Logged in and verified</span>' : '<span>○ ' + esc(st.state || 'Not connected') + (st.state === 'connected' ? ' (passcode not accepted)' : '') + '</span>'}</div>
+      <div class="cc-acts"><button class="btn sm ghost" type="button" data-isopen>Change</button></div></div>`;
+  },
   // ---- adding or changing a data radio: four steps
   open(c){
     this.wiz = {step: c ? 2 : 1, c: JSON.parse(JSON.stringify(c || {id:'c' + Date.now().toString(36), name:'', modes:['packet'], baud:'1200', ptt:'rts', fmPort:'', hfPort:''})), editing: !!c, aprsPick:false};
@@ -4303,10 +4361,7 @@ const CONN = {
     const names = ['What it\'s for', 'Radio and cable', 'Sound and push to talk', 'Check and save'];
     let h = `<div class="conn-steps">${names.map((n, i) => `<span class="${i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}"><i>${i + 1 < step ? '✓' : i + 1}</i>${n}</span>`).join('')}</div>`;
     if (step === 1) {
-      h += `<div class="conn-for"><button type="button" data-cfor="aprs" class="${w.aprsPick ? 'on' : ''}"><b>🔒 APRS</b><span>Position, messages and objects. Locked to APRS.</span></button>
-        <button type="button" data-cfor="data" class="${!w.aprsPick ? 'on' : ''}"><b>Packet data</b><span>Packet, VARA FM or VARA HF. Can be shared.</span></button></div>`;
-      if (w.aprsPick) h += `<p class="note">Your station has one APRS radio, and it's already here: it's the APRS card above, set up in the sections below this one. It can't be shared with other modes. To use a second radio for APRS, change the APRS radio below.</p>`;
-      else h += `<div class="small" style="margin-bottom:6px">Which modes does this radio carry? Tick more than one to share it.</div><div class="row" style="gap:14px;flex-wrap:wrap">${Object.entries(this.MODES).map(([k, n]) => `<label class="check"><input type="checkbox" data-cmode="${k}" ${c.modes.includes(k) ? 'checked' : ''}> ${n}${k === 'packet' ? ' (Dire Wolf)' : ''}</label>`).join('')}</div>`;
+      h += `<div class="small" style="margin-bottom:6px"><b>Packet data radio.</b> Which modes does it carry? Tick more than one to share the radio between them.</div><div class="row" style="gap:14px;flex-wrap:wrap">${Object.entries(this.MODES).map(([k, n]) => `<label class="check"><input type="checkbox" data-cmode="${k}" ${c.modes.includes(k) ? 'checked' : ''}> ${n}${k === 'packet' ? ' (Dire Wolf)' : ''}</label>`).join('')}</div>`;
     } else if (step === 2) {
       const opts = RADIOS.map(r => `<option value="${r.id}" ${c.radio === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
       h += `<div class="fields roomy"><div class="field"><label class="l" for="cwName">Name</label><input id="cwName" value="${esc(c.name || '')}" placeholder="HF station"></div>
@@ -4343,7 +4398,7 @@ const CONN = {
           <div class="row" style="margin-top:6px;gap:6px"><input id="cwPort_${k}" class="mono" value="${esc(c[k + 'Port'])}" style="width:90px" title="TCP command port"><span class="hint">TCP command port</span>${exe ? `<button class="btn sm" type="button" data-cwopen="${k}">Open ${nm} now</button>` : `<button class="btn sm" type="button" data-cwcheck>Check again</button>`}</div></div>`;
       }
     }
-    h += `<div class="row" style="margin-top:14px;gap:8px">${step > 1 ? '<button class="btn" type="button" data-cwback>Back</button>' : ''}${step === 1 && w.aprsPick ? '' : step < 4 ? '<button class="btn primary" type="button" data-cwnext>Next</button>' : `<button class="btn primary" type="button" data-cwsave>${w.editing ? 'Save changes' : 'Add this radio'}</button>`}<button class="btn ghost" type="button" data-cwcancel>Cancel</button></div>`;
+    h += `<div class="row" style="margin-top:14px;gap:8px">${step > 1 ? '<button class="btn" type="button" data-cwback>Back</button>' : ''}${step < 4 ? '<button class="btn primary" type="button" data-cwnext>Next</button>' : `<button class="btn primary" type="button" data-cwsave>${w.editing ? 'Save changes' : 'Add this radio'}</button>`}<button class="btn ghost" type="button" data-cwcancel>Cancel</button></div>`;
     $('#connWiz').innerHTML = h;
   },
   clash(c){
@@ -4406,9 +4461,11 @@ const CONN = {
   }
 };
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck]');
+  const t = e.target.closest('[data-aprstnc],[data-isopen],[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck]');
   if (!t || !t.closest('#connPanel')) return;
   const W = CONN.wiz;
+  if (t.dataset.aprstnc) { const r = $$('[name=tncType]').find(x => x.value === t.dataset.aprstnc); if (r) { r.checked = true; r.dispatchEvent(new Event('change', {bubbles:true})); } CONN.close(); CFM.openSection(t.dataset.aprstnc === 'kiss' ? 'TNC' : 'Radio and interface'); return; }
+  if (t.hasAttribute('data-isopen')) { CFM.openSection('Internet (APRS-IS)'); return; }
   if (t.dataset.cfor) { W.aprsPick = t.dataset.cfor === 'aprs'; CONN.wizRender(); return; }
   if (t.hasAttribute('data-cwcancel')) { CONN.close(); return; }
   if (t.hasAttribute('data-cwback')) { CONN.collect(); W.step--; CONN.wizRender(); return; }
@@ -4423,7 +4480,15 @@ document.addEventListener('click', async e => {
   if (t.dataset.cdisc) { try { await api('/api/connections', {action:'disconnect', key:t.dataset.cdisc}); } catch(err){ toast(err.message, true); } return; }
 });
 document.addEventListener('change', e => { if (e.target.id === 'cwPtt' || e.target.id === 'cwCat') { CONN.collect(); CONN.wizRender(); } });
-$('#connAdd').onclick = async () => { if (!devLoaded) await loadDevices(); CONN.open(null); };
+$('#connAdd').onchange = async () => {
+  const v = $('#connAdd').value; $('#connAdd').value = '';
+  if (v === 'data') { if (!devLoaded) await loadDevices(); CONN.open(null); return; }
+  if (v === 'aprs') { CONN.aprsInfo(); return; }
+  if (v === 'internet') { CFM.openSection('Internet (APRS-IS)'); return; }
+  if (v === 'link') { LINK.want = true; $('#lkBlock').hidden = false; $('#lkOn').scrollIntoView({block:'center', behavior:'smooth'}); if (!$('#lkOn').checked) { $('#lkOn').checked = true; toast('Give this station a name, then Save to turn linking on.'); } return; }
+};
+// Internet sending lives with the connections.
+try { $('#connPanel').after($('#isTxPanel')); } catch(e){}
 
 /* ================================================ DIGIPEATER AND IGATE (run by CommsUnit) */
 const DG = {
@@ -4472,6 +4537,17 @@ $('#igSave').onclick = async () => {
 };
 $('#igGen').onclick = () => { const c = ($('#cMYCALL').value || TNC.mycall || '').trim(); if (!c) { toast('Set your callsign under Station first.', true); return; } $('#igPass').value = passcode(c); };
 
+// Configuration: open or roll up a set-up section by its title; Add opens a section that isn't set up.
+document.addEventListener('click', e => {
+  const h = e.target.closest('#cfForm .panel > h2.cfg-tog'); if (!h || e.target.closest('.act, button, input, select, label, a')) return;
+  const p = h.parentElement, k = CFM.key(p); if (CFM.opened.has(k)) CFM.opened.delete(k); else CFM.opened.add(k); CFM.roll();
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'cfgAdd' && e.target.value) { CFM.openSection(e.target.value); e.target.value = ''; }
+  if (e.target.name === 'tncType') { const k = 'TNC'; CFM.opened.add(k); ['Radio and interface', 'Sound card', 'Push to talk'].forEach(x => CFM.opened.add(x)); CFM.roll(); }
+});
+setInterval(() => { try { if (CFM.ready && $('section[data-page="setup"]').classList.contains('on')) CFM.roll(); } catch(e){} }, 2000);
+
 /* ================================================ COMMSUNIT LINKS */
 const LINK = {
   d:null, t:null, pairing:null,
@@ -4480,6 +4556,7 @@ const LINK = {
   async load(){ try { this.d = await api('/api/links'); } catch(e){ return; } this.render(); },
   render(){
     const d = this.d; if (!d || !$('#lkList')) return;
+    $('#lkBlock').hidden = !(d.on || d.peers.length || this.want);
     if (document.activeElement && !document.activeElement.closest('#lkName,#lkPort')) { $('#lkOn').checked = d.on; $('#lkName').value = d.name || ''; $('#lkPort').value = d.port || ''; }
     let h = d.peers.map(p => this.card(p)).join('');
     if (d.on) h += d.found.map(f => `<div class="conn-card"><div class="cc-top"><b>${esc(f.name || f.call || 'CommsUnit')}</b><span class="hint">${esc(f.call || '')} · found on this network at ${esc(f.addr)}</span><div class="chips"><button class="btn sm" data-lkpair="${esc(f.addr)}:${f.port}">Pair</button></div></div></div>`).join('');
@@ -4549,9 +4626,8 @@ document.addEventListener('change', e => { if (e.target.id === 'lkeNet') { const
 const CFM = {
   groups:[
     {id:'station', name:'Station', h:['Station','Client ports','Backup and restore']},
-    {id:'radio', name:'Connections', h:['Connections','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
-    {id:'aprs', name:'APRS', h:['Beacon','Tactical names','Digipeater','Internet gateway']},
-    {id:'internet', name:'Internet', h:['Sending to APRS-IS','Answering queries']},
+    {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
+    {id:'aprs', name:'APRS', h:['Beacon','Answering queries','Tactical names','Digipeater','Internet gateway']},
     {id:'air', name:'Aircraft and ships', h:['Aircraft (ADS-B)','Ships (AIS)','SDR receivers']}
   ],
   cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel'],
@@ -4586,10 +4662,71 @@ const CFM = {
     $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length) d.style.display = ps.some(p => p.dataset.cfg === id) ? '' : 'none'; });   // the "by hand" fold-out belongs to Radio
     $$('#cfForm > .grid').forEach(g => { const ps = [...g.children].filter(c => c.classList.contains('panel')); if (ps.length) g.style.display = ps.some(p => p.style.display !== 'none') ? '' : 'none'; });
     $$('#cfgNav .cfgitem').forEach(b => b.classList.toggle('on', b.dataset.cfg === id));
-    this.status(); return true;
+    this.status(); this.roll(); return true;
   },
+  // ---- Tidy sections: set-up ones roll up to a one-line summary; optional ones not set up wait behind Add.
+  opened:new Set(),
+  key(p){ const h = p.querySelector('h2'); return h ? (h.firstChild ? h.firstChild.textContent : h.textContent).trim() : ''; },
+  dwAprs(){ return !$$('[name=tncType]').some(r => r.checked && r.value === 'kiss'); },
+  tncChosen(){ return $$('[name=tncType]').some(r => r.checked); },
+  aprsSet(){ const t = CF.text || ''; return !!(getDirective(t, 'ADEVICE') || getDirective(t, 'PTT') || /CAT PTT/.test(t)) || !this.dwAprs(); },
+  ROLL(){
+    const t = (typeof CF !== 'undefined' && CF.text) || '', act = k => !!getDirective(t, k);
+    const dw = this.dwAprs(), chosen = this.tncChosen();
+    const adsbOn = typeof ADSB !== 'undefined' && ADSB.cfg && (ADSB.cfg.on || (ADSB.cfg.feeds || []).length), aisOn = typeof SHIPS !== 'undefined' && SHIPS.cfg && SHIPS.cfg.on;
+    const pb = parseKV(getDirective(t, 'PBEACON') || ''), ad = splitQuoted(getDirective(t, 'ADEVICE') || '');
+    return {
+      'Station':{show:true, set:!!MY.call, sum:() => [MY.call, MY.lat != null ? (+MY.lat).toFixed(4) + ', ' + (+MY.lon).toFixed(4) : 'no position'].filter(Boolean).join(' · ')},
+      'Client ports':{opt:true, set:act('AGWPORT') || act('KISSPORT'), sum:() => 'AGW ' + (getDirective(t, 'AGWPORT') || '8000') + ' · KISS ' + (getDirective(t, 'KISSPORT') || '8001'), add:'Client ports for other programs'},
+      'Backup and restore':{show:true, set:true, sum:() => 'Download a backup, restore one, or open the daily copies'},
+      'Connections':{show:true, noroll:true},
+      'Internet (APRS-IS)':{opt:true, set:typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.tx, sum:() => ISTX.ready() ? 'Sending, logged in and verified' : 'Sending is on, not verified yet', add:'Internet (APRS-IS) sending'},
+      'TNC':{show:true, set:chosen && this.aprsSet(), sum:() => dw ? 'Dire Wolf with a sound card' : 'KISS TNC on ' + ((KTNC.cfg && KTNC.cfg.com) || 'a COM port')},
+      'Radio and interface':{show:chosen && dw, set:this.aprsSet(), sum:() => ($('#rsRadio') && $('#rsRadio').selectedOptions[0] ? $('#rsRadio').selectedOptions[0].textContent : 'Radio') + ($('#rsIface') && $('#rsIface').selectedOptions[0] ? ' · ' + $('#rsIface').selectedOptions[0].textContent : '')},
+      'Sound card':{show:chosen && dw, set:!!ad.length, sum:() => ad.length ? ad.join(' / ') : ''},
+      'Push to talk':{show:chosen && dw, set:act('PTT') || /CAT PTT/.test(t), sum:() => /CAT PTT/.test(t) ? 'CAT command' : getDirective(t, 'PTT') || ''},
+      'Transmit level calibration':{show:chosen && dw, set:true, sum:() => 'A steady tone for setting deviation, with the TNC stopped'},
+      'Beacon':{opt:true, set:act('PBEACON') || act('TBEACON'), sum:() => act('TBEACON') ? 'From GPS, SmartBeaconing' : 'Every ' + (pb.every || 10) + ' min' + (pb.via ? ' via ' + pb.via : '') + (getBothBeacon(t) ? ' · radio and internet' : pb.sendto ? ' · internet only' : ' · by radio'), add:'Position beacon'},
+      'Answering queries':{show:true, set:true, sum:() => $('#aaOn') && $('#aaOn').checked ? 'Answers queries to your callsign' : 'Off'},
+      'Tactical names':{opt:true, set:typeof TACT !== 'undefined' && !!(TACT.text || '').trim(), sum:() => (TACT.text || '').trim().split(/\r?\n/).length + ' names', add:'Tactical names'},
+      'Digipeater':{opt:true, set:typeof DG !== 'undefined' && DG.d && !!DG.d.digiMode, sum:() => (DG.d.digiMode === 'wide' ? 'Wide area' : 'Fill-in') + (DG.d.digiCount ? ' · ' + DG.d.digiCount + ' repeated' : ''), add:'Digipeater'},
+      'Internet gateway (IGate)':{opt:true, set:typeof DG !== 'undefined' && DG.d && DG.d.igOn, sum:() => 'Gating' + (DG.d.igUp ? ' · ' + DG.d.igUp + ' up' : '') + (DG.d.igTx ? ' · messages to radio on' : ''), add:'Internet gateway (IGate)'},
+      'Aircraft (ADS-B)':{opt:true, set:!!adsbOn, sum:() => ADSB.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (ADSB.cfg.host || 'the network') + ((ADSB.cfg.feeds || []).length ? ' + ' + ADSB.cfg.feeds.length + ' more' : ''), add:'Aircraft (ADS-B)'},
+      'Ships (AIS)':{opt:true, set:!!aisOn, sum:() => SHIPS.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From the network', add:'Ships (AIS)'},
+      'SDR receivers on this computer':{opt:true, set:!!((ADSB.cfg && ADSB.cfg.source === 'sdr') || (SHIPS.cfg && SHIPS.cfg.source === 'sdr')), sum:() => 'Feeding ' + [ADSB.cfg && ADSB.cfg.source === 'sdr' ? 'aircraft' : '', SHIPS.cfg && SHIPS.cfg.source === 'sdr' ? 'ships' : ''].filter(Boolean).join(' and '), add:'SDR receivers on this computer'}
+    };
+  },
+  roll(){
+    if (!this.ready) return;
+    if (!this.tncInit && CF.loaded && typeof KTNC !== 'undefined' && KTNC.cfg) { this.tncInit = true; if (KTNC.cfg.type !== 'kiss' && !this.aprsSet()) $$('[name=tncType]').forEach(r => r.checked = false); }
+    let R; try { R = this.ROLL(); } catch(e){ return; }
+    const adds = [];
+    (this.panels[this.cur] || []).forEach(p => {
+      const k = this.key(p), r = R[k] || Object.keys(R).map(x => x).filter(x => k.startsWith(x)).map(x => R[x])[0]; if (!r) return;
+      if (p.style.display === 'none' && p.dataset.cfg !== this.cur) return;
+      const visible = r.hideIf ? false : r.opt ? (r.set || this.opened.has(k)) : (r.show !== false);
+      p.style.display = visible ? '' : 'none';
+      if (r.opt && !r.set && !this.opened.has(k) && !r.hideIf) adds.push([k, r.add || k]);
+      const rolled = visible && !r.noroll && r.set && !this.opened.has(k);
+      p.classList.toggle('cfg-rolled', rolled);
+      let sm = p.querySelector(':scope > .cfg-sum'); if (!sm) { sm = document.createElement('div'); sm.className = 'cfg-sum'; p.querySelector('h2').after(sm); }
+      let sumText = ''; try { sumText = rolled && r.sum ? r.sum() : ''; } catch(e){}
+      sm.textContent = sumText; sm.hidden = !rolled;
+      const h = p.querySelector('h2'); h.classList.toggle('cfg-tog', !r.noroll && !!r.set);
+    });
+    // the "by hand" fold-out follows the Dire Wolf radio panels
+    $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length && ps.some(p => p.dataset.cfg === this.cur)) d.style.display = (R['Radio and interface'] || {}).show ? '' : 'none'; });
+    $$('#cfForm > .grid').forEach(g => { const ps = [...g.children].filter(c => c.classList.contains('panel')); if (ps.length) g.style.display = ps.some(p => p.style.display !== 'none') ? '' : 'none'; });
+    let bar = $('#cfgAddBar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'cfgAddBar'; bar.className = 'cfg-addbar'; $('#cfForm').prepend(bar); }
+    const sel = this.cur === 'radio' ? '' : adds.length ? `<select id="cfgAdd" aria-label="Add a section"><option value="">＋ Add…</option>${adds.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select>` : '';
+    if (bar.dataset.k !== this.cur + '|' + adds.map(a => a[0]).join(',')) { bar.innerHTML = sel; bar.dataset.k = this.cur + '|' + adds.map(a => a[0]).join(','); }
+    bar.hidden = !sel;
+  },
+  openSection(k){ this.opened.add(k); this.roll(); const p = (this.panels[this.cur] || []).find(x => this.key(x) === k || this.key(x).startsWith(k)); if (p) { p.scrollIntoView({block:'start', behavior:'smooth'}); p.classList.add('cfghit'); setTimeout(() => p.classList.remove('cfghit'), 1400); } },
   // Open the group holding an element (used by links elsewhere that point at a setting).
-  reveal(el){ const p = el && el.closest && el.closest('#cfForm .panel'); if (p && p.dataset.cfg && p.dataset.cfg !== this.cur) this.show(p.dataset.cfg, true); const d = el && el.closest && el.closest('#cfForm details'); if (d && !d.open) d.open = true; },
+  reveal(el){ const pp = el && el.closest && el.closest('#cfForm .panel'); if (pp) { const k = this.key(pp); if (k && !this.opened.has(k)) { this.opened.add(k); setTimeout(() => this.roll(), 0); } }
+    const p = el && el.closest && el.closest('#cfForm .panel'); if (p && p.dataset.cfg && p.dataset.cfg !== this.cur) this.show(p.dataset.cfg, true); const d = el && el.closest && el.closest('#cfForm details'); if (d && !d.open) d.open = true; },
   find(q, go2){
     q = (q||'').trim().toLowerCase(); $('#cfgFindNote').textContent = '';
     if (q.length < 2) return;
@@ -4604,7 +4741,7 @@ const CFM = {
     const ptt = /^\s*PTT\s+(.+)$/mi.exec(t), cat = /^# (?:CommsUnit|Dire Wolf Studio) CAT PTT/m.test(t), pb = /^\s*PBEACON\b.*every=(\d+)/mi.exec(t);
     const st = {
       station:MY.call || 'No callsign set yet',
-      radio:cat ? 'PTT by CAT command' : ptt ? 'PTT: ' + ptt[1].trim().slice(0, 28) : 'No push to talk set',
+      radio:['APRS' + (cat ? ' (PTT by CAT)' : ptt ? '' : ', not set up'), (typeof CONN !== 'undefined' && CONN.list.length) ? CONN.list.length + ' data radio' + (CONN.list.length === 1 ? '' : 's') : '', (typeof ISTX !== 'undefined' && ISTX.ready()) ? 'internet' : '', (typeof LINK !== 'undefined' && LINK.d && LINK.d.peers.length) ? LINK.d.peers.length + ' CommsUnit link' + (LINK.d.peers.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · '),
       aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', (typeof DG !== 'undefined' && DG.d && DG.d.digiMode) || has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', (typeof DG !== 'undefined' && DG.d && DG.d.igOn) || has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
       internet:'Sending to APRS-IS: ' + (typeof ISTX !== 'undefined' && ISTX.ready() ? 'on' : 'off') + ' · answers ' + ((typeof GRP !== 'undefined' && GRP.st.autoAnswer) ? 'on' : 'off'),
       air:(() => { try { const n = (ADSB.cfg && ADSB.cfg.on ? 1 : 0) + ((ADSB.cfg && ADSB.cfg.feeds) || []).length; return (n ? n + ' aircraft source' + (n===1?'':'s') : 'No aircraft') + ' · ' + (SHIPS.cfg && SHIPS.cfg.on ? 'ships on' : 'ships off'); } catch(e){ return ''; } })()
@@ -4802,6 +4939,52 @@ const WXKEY = {
 
 // Weather stations come and go without a radar change: keep the temperature key in step.
 setInterval(() => { try { WXKEY.update(); } catch(e){} }, 10000);
+
+/* ================================================ OVERLAPPING MARKERS */
+// Hovering a marker that sits on top of others lists them all, so any one can be picked.
+const OVL = {
+  t:null, h:null, el:null, PX:18,
+  hover(key){
+    clearTimeout(this.h); clearTimeout(this.t);
+    this.t = setTimeout(() => this.show(key), 350);
+  },
+  leave(){ clearTimeout(this.t); clearTimeout(this.h); this.h = setTimeout(() => this.hide(), 450); },
+  near(key){
+    const m0 = MAP.marks[key]; if (!m0 || !m0._icon || !MAP.map) return [];
+    const p0 = MAP.map.latLngToContainerPoint(m0.getLatLng());
+    return Object.entries(MAP.marks).filter(([k, m]) => m._icon && MAP.ents[k] && MAP.map.latLngToContainerPoint(m.getLatLng()).distanceTo(p0) <= this.PX).map(([k]) => k);
+  },
+  icon(e){
+    if (e.ac) return '<span class="ovl-i">✈</span>';
+    if (e.ship) return '<span class="ovl-i">⛴</span>';
+    try { return '<span class="ovl-i">' + symHtml(e.symT || '/', e.symC || '/', 16) + '</span>'; } catch(x){ return '<span class="ovl-i">•</span>'; }
+  },
+  kind(e){
+    if (e.ac) return 'Aircraft' + (e.alt != null ? ', ' + fmtAlt(e.alt) : '');
+    if (e.ship) return 'Ship';
+    if (e.aton) return 'Aid to navigation';
+    if (e.wx) return 'Weather station';
+    return e.obj ? 'Object' + (e.by ? ' from ' + e.by : '') : (e.kind || 'Station');
+  },
+  show(key){
+    const ks = this.near(key); if (ks.length < 2) { this.hide(); return; }
+    const m0 = MAP.marks[key], p = MAP.map.latLngToContainerPoint(m0.getLatLng());
+    if (!this.el) {
+      this.el = document.createElement('div'); this.el.className = 'ovl'; MAP.map.getContainer().appendChild(this.el);
+      this.el.addEventListener('mouseenter', () => clearTimeout(this.h)); this.el.addEventListener('mouseleave', () => this.leave());
+      this.el.addEventListener('click', ev => { const b = ev.target.closest('[data-ovl]'); if (!b) return; ev.preventDefault(); const mk = MAP.marks[b.dataset.ovl]; this.hide(); if (mk) mk.openPopup(); });
+      L.DomEvent.disableClickPropagation(this.el); L.DomEvent.disableScrollPropagation(this.el);
+    }
+    const sorted = ks.map(k => MAP.ents[k]).sort((a, b) => (TACT.label(a) || a.label || '').localeCompare(TACT.label(b) || b.label || ''));
+    this.el.innerHTML = `<div class="ovl-h">${ks.length} here. Pick one:</div>` + sorted.slice(0, 30).map(e => `<a href="#" data-ovl="${esc(e.key)}">${this.icon(e)}<span><b>${esc(TACT.label(e) || e.label || e.key)}</b><small>${esc(this.kind(e))}</small></span></a>`).join('') + (sorted.length > 30 ? `<div class="ovl-h">and ${sorted.length - 30} more: zoom in</div>` : '');
+    const W = MAP.map.getContainer().clientWidth, H = MAP.map.getContainer().clientHeight;
+    this.el.style.display = 'block';
+    const w = this.el.offsetWidth, h = this.el.offsetHeight;
+    this.el.style.left = Math.max(6, Math.min(W - w - 6, p.x + 18)) + 'px';
+    this.el.style.top = Math.max(6, Math.min(H - h - 6, p.y - 10)) + 'px';
+  },
+  hide(){ if (this.el) this.el.style.display = 'none'; }
+};
 
 /* ================================================ MAP LIST WINDOW */
 // A movable, resizable window listing what's on the map: stations by callsign, aircraft by tail number, ships by name or MMSI.
@@ -5124,7 +5307,7 @@ const MAP = {
     let m = this.marks[e.key];
     if (!this.visible(e) || e.lat==null) { if (m) this.unmark(e.key); this.drawTrack(e); return; }
     const ic = this.icon(e);
-    if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:ic, riseOnHover:true}); m._lamp = ic._lamp; if (e.aton) m.on('add', () => { const el = m.getElement(); if (el && m._lamp) LAMPS.add(el.querySelector('.lamp'), m._lamp, e.key); }); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => m.setPopupContent(this.popup(this.ents[e.key]))); }
+    if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:ic, riseOnHover:true}); { const k = e.key; m.on('mouseover', () => OVL.hover(k)); m.on('mouseout', () => OVL.leave()); } m._lamp = ic._lamp; if (e.aton) m.on('add', () => { const el = m.getElement(); if (el && m._lamp) LAMPS.add(el.querySelector('.lamp'), m._lamp, e.key); }); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => m.setPopupContent(this.popup(this.ents[e.key]))); }
     else {
       m.setLatLng([e.lat,e.lon]); m._lamp = ic._lamp;
       // Same picture as before (ignoring animation timing and generated ids): leave the icon alone so animations don't restart.
@@ -5210,6 +5393,9 @@ const MAP = {
     const ov = e.symT && e.symT !== '/' && e.symT !== '\\' ? e.symT : '', tbl = (e.symT||'/') === '/' ? '/' : '\\', sname = ((SYMNAMES[tbl] || {})[e.symC||''] || 'Unknown symbol').replace(/ \(overlay[^)]*\)$/, '');
     const symLine = `<span class="pp-sym">${symHtml(e.symT||'/', e.symC||'/', 16)} APRS symbol: ${esc(sname)} (${esc(tbl + (e.symC||''))}${ov ? ', overlay ' + esc(ov) : ''})</span>`;
     const tt = TACT.of(e);
+    if (e.wx) return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
+      (e.comment && !/^[\d.]{3}\/[\d.]{3}/.test(e.comment) ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + src + ', ' + fmtTime(e.last),
+      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name')).replace('<div class="pp-h">', '<div class="pp-h">').replace(/(<\/div><\/div>)(<dl class="pp-g">|<div class="pp-m">)/, '$1' + wxTiles(e) + '$2');
     return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
       (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + src + ', ' + fmtTime(e.last),
       common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));

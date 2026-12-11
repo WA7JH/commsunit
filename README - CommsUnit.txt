@@ -1012,3 +1012,17 @@ What's new in 2.5.0
     30 minutes, as third-party packets.
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
+
+What's new in 2.6.0
+- Configuration shows only what you use. Sections you've set up roll up to
+  one line each (click the title to open); sections you haven't set up wait
+  behind Add at the top of each group.
+- Connections: Add a connection is a list (APRS radio, packet data radio,
+  Internet (APRS-IS), another CommsUnit). A new APRS radio first asks sound
+  card (Dire Wolf) or serial KISS TNC, then shows only what that needs.
+- Internet (APRS-IS) moved under Connections, with its own card. Answering
+  queries moved to APRS. The Internet group is gone.
+- Weather station windows: large, plain readings for temperature, humidity,
+  wind (arrow, speed, gusts), pressure and rain, and how long ago it reported.
+- Stacked markers: hover over a spot where stations or objects overlap to
+  get a list, and pick the one you want.

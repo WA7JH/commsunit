@@ -96,8 +96,11 @@ Clicking a callsign almost anywhere opens it on the map.
 
 ## 3. Configuration
 
-**Configuration** has a menu on the left with five groups: **Station, Connections, APRS, Internet**, and **Aircraft and ships**. Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
+**Configuration** has a menu on the left with four groups: **Station, Connections, APRS**, and **Aircraft and ships**. Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
 
+- **Only what you use is shown.** Sections you've set up roll up to their title and a one-line summary; click the title to open one, and again to roll it up. Sections you haven't set up stay out of the way: **Add** at the top of the group lists them (for example a digipeater, an IGate, ADS-B or AIS). On the Connections page, **Add a connection** does the same: an APRS radio, a packet data radio, Internet (APRS-IS) or another CommsUnit.
+- **APRS radio, step by step:** for a new station, CommsUnit first asks how the APRS radio connects, by a **sound card interface** (Dire Wolf) or a **serial KISS TNC**, and then shows only the settings that choice needs.
+- **Internet (APRS-IS)** is a connection: sending to APRS-IS is set up under Connections, and shows as its own card there. **Answering queries** is under APRS.
 - **Find a setting:** type a word such as "PTT" or "passcode" to jump straight to it.
 - The page reopens on the group you used last. If you leave a group with unsaved changes, CommsUnit asks first.
 
@@ -419,6 +422,14 @@ Stations and objects use the full APRS symbol set (the aprs.fi set by OH7LZB). S
   - Each tower flashes on its own timing.
   - Towers that would overlap when you zoom out are drawn as one tower. Click it to see them all and pick one.
 - **Objects and items** appear under their own names, not as the station that sent them. Removed (killed) objects disappear.
+
+### Weather station details
+
+A weather station's window shows its readings in large, plain tiles: temperature (with humidity, and tinted like the station's icon), wind with an arrow pointing where it's blowing, speed and gusts, pressure, and rain today, in the last hour and over 24 hours, plus how long ago it reported. Old reports are marked.
+
+### Stacked markers
+
+When several stations or objects sit on top of each other, hover over the spot: a list shows every one of them, with its symbol and what it is. Pick one to open its window.
 
 ### Stations without a position
 
