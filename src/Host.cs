@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.1.0.0")]
+[assembly: AssemblyVersion("3.2.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.1.0.0")]
+[assembly: AssemblyFileVersion("3.2.0.0")]
 
 namespace CommsUnit
 {
@@ -2529,7 +2529,7 @@ namespace CommsUnit
             try { List<Dictionary<string, object>> l; lock (store) l = store.Values.ToList(); var tmp = StorePath + ".tmp"; File.WriteAllText(tmp, Program.Json.Serialize(l)); if (File.Exists(StorePath)) File.Delete(StorePath); File.Move(tmp, StorePath); }
             catch (Exception ex) { Log.Write("Links: couldn't save the mesh picture: " + ex.Message); }
         }
-        public static void Init() { Load(); LoadStore(); tick = new Timer(_ => { try { Tick(); } catch (Exception ex) { Log.Write("Links: " + ex.Message); } }, null, 3000, 15000); Apply(); }
+        public static void Init() { Load(); LoadStore(); RestoreNc(); tick = new Timer(_ => { try { Tick(); } catch (Exception ex) { Log.Write("Links: " + ex.Message); } }, null, 3000, 15000); Apply(); }
         public static void Apply()
         {
             bool want = Enabled;
@@ -2568,7 +2568,8 @@ namespace CommsUnit
                 ThreadPool.QueueUserWorkItem(_ => MeasureLatency());
             }
             if (Jobs.Now() - lastStatus > 28000) SendStatus();
-            Elect();
+            if ((HostSelf || HostChosen == MyId) && (Jobs.Now() - hostCheckedAt > 55000)) { try { CheckHost(); } catch (Exception ex) { Log.Write("Services host check: " + ex.Message); } }
+            Elect(); ElectNc();
             Expire(); SaveStore();
         }
         // Round trip to the APRS-IS servers: how close this station is to the internet (smoothed). -1: no internet.
@@ -2901,7 +2902,10 @@ namespace CommsUnit
                 { "tnc", Jobs.TncRunning || kt != null }, { "tncType", KissTnc.Enabled ? "KISS TNC" : "Dire Wolf" }, { "radios", Connections.List().Count },
                 { "internet", latency >= 0 }, { "latency", latency >= 0 ? (object)Math.Round(latency) : null }, { "aprsis", AprsIs.State }, { "links", links },
                 { "aircraft", Adsb.On }, { "ships", Ais.Source != "off" }, { "wx", Tempest.On },
-                { "gw", IsGateway }, { "gwDecline", GwDeclined } };
+                { "gw", IsGateway }, { "gwDecline", GwDeclined },
+                { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" },
+                { "objCall", IsNc ? (Settings.Get("ncObjCall") ?? "") : "" },
+                { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" } };
             Originate("status", "status", null, d, "s:" + MyId);
         }
         static Dictionary<string, object> Status(Dictionary<string, object> env, Dictionary<string, object> d, string via, int hops)
@@ -2946,13 +2950,14 @@ namespace CommsUnit
                     Events.Publish(new Dictionary<string, object> { { "type", "link" }, { "line", l }, { "ts", L(msg, "ts") }, { "via", J(msg, "on") ?? "" }, { "vid", origin }, { "src", "is" } }, true);
                     return;
                 case "chat": OnChat(msg, origin); return;
+                case "nc": OnNc(msg, origin); return;
                 case "chatAck": OnChatAck(msg); return;
                 case "sbs": if (l != null) { Relaying = true; try { Adsb.Sbs(l); } finally { Relaying = false; } } return;
                 case "ais": if (l != null) { Relaying = true; try { Ais.Line(l); } finally { Relaying = false; } } return;
                 case "status":
                     var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null) return;
                     lock (stations) stations[origin] = Status(msg, d, p.Name, Convert.ToInt32(msg["h"]));
-                    Changed(); ThreadPool.QueueUserWorkItem(_ => Elect()); return;
+                    Changed(); ThreadPool.QueueUserWorkItem(_ => { Elect(); ElectNc(); }); return;
             }
         }
         // Recent items for the map when the window opens (linked stations' radio traffic).
@@ -2984,11 +2989,57 @@ namespace CommsUnit
         static Dictionary<string, int> Hops() { return Bfs(Graph(), MyId); }
         static string NameOf(string id) { if (id == MyId) return MyName; Dictionary<string, object> st; lock (stations) stations.TryGetValue(id ?? "", out st); return st != null ? (J(st, "name") ?? J(st, "call") ?? "another CommsUnit") : "another CommsUnit"; }
 
+        // ---- Services host: the station that hosts everything shared between CommsUnits (today: APRS-IS). Chosen
+        // automatically (above) unless a station volunteers ("Host services here") or Net Control assigns one; Net
+        // Control's choice wins. A chosen station must pass its own checks, rechecked every minute: internet works, an
+        // APRS-IS login works, and it can reach every linked CommsUnit. If a check fails, the automatic choice takes over.
+        public static bool HostSelf { get { return Settings.Get("hostSelf") == "true"; } }
+        static volatile bool hostOk; static volatile string hostCheck = ""; static long hostCheckedAt; static List<Dictionary<string, object>> hostChecks = new List<Dictionary<string, object>>();
+        static string lastHostFail = "";
+        static void CheckHost()
+        {
+            var cs = new List<Dictionary<string, object>>(); Action<string, bool, string> add = (what, ok, detail) => cs.Add(new Dictionary<string, object> { { "what", what }, { "ok", ok }, { "detail", detail } });
+            add("Internet", latency >= 0, latency >= 0 ? Math.Round(latency) + " ms to the APRS-IS servers" : "can't reach the internet");
+            string srv; string err = AprsIs.TestLogin(out srv);
+            add("APRS-IS login", err == null, err == null ? "logged in to " + srv : err);
+            var g = Graph(); var reach = Bfs(g, MyId); int fresh = 0, missing = 0;
+            lock (stations) foreach (var st in stations.Values) { if (!Fresh(st, 90000)) continue; fresh++; if (!reach.ContainsKey(J(st, "id"))) missing++; }
+            add("Reaches every station", fresh > 0 && missing == 0, fresh == 0 ? "no linked CommsUnits heard from" : missing == 0 ? "all " + fresh + " linked CommsUnit" + (fresh == 1 ? "" : "s") : missing + " of " + fresh + " can't be reached");
+            add("Location", Station.Pos() != null, Station.Pos() != null ? "set" : "set the station's location (APRS-IS sends the traffic around it)");
+            hostChecks = cs; hostOk = cs.All(c => (bool)c["ok"]); hostCheckedAt = Jobs.Now();
+            hostCheck = hostOk ? "" : string.Join("; ", cs.Where(c => !(bool)c["ok"]).Select(c => c["what"] + ": " + c["detail"]));
+        }
+        // The station chosen to host, if any: Net Control's pick, else a volunteer (the best-placed one if several).
+        static string ChosenHost(out string by)
+        {
+            by = "";
+            string ncPick = null;
+            if (IsNc) ncPick = Settings.Get("hostPick");
+            else if (NcId != null) { Dictionary<string, object> st; lock (stations) stations.TryGetValue(NcId, out st); if (st != null) ncPick = J(st, "hostPick"); }
+            if (!string.IsNullOrEmpty(ncPick)) { by = "nc"; return ncPick; }
+            var vols = new List<string>(); if (HostSelf) vols.Add(MyId);
+            lock (stations) foreach (var st in stations.Values) if (J(st, "hostSelf") == "True" && Fresh(st, 90000)) vols.Add(J(st, "id"));
+            if (vols.Count == 0) return null;
+            by = "self"; return vols.OrderBy(v => HostPasses(v) ? 0 : 1).ThenBy(v => v, StringComparer.Ordinal).First();   // a volunteer that passes its checks first
+        }
+        static bool HostPasses(string id)
+        {
+            if (id == MyId) return hostOk && !GwDeclined;
+            Dictionary<string, object> st; lock (stations) stations.TryGetValue(id, out st);
+            return st != null && Fresh(st, 90000) && J(st, "hostOk") == "True" && J(st, "gwDecline") != "True" && Hops().ContainsKey(id);
+        }
+        public static void SetHostSelf(bool on) { Settings.Set("hostSelf", on ? "true" : "false"); if (on) Settings.Set("gwDecline", "false"); if (on) ThreadPool.QueueUserWorkItem(_ => { CheckHost(); SendStatus(); Elect(); Changed(); }); else { SendStatus(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(1500); Elect(); Changed(); }); } }
+        public static void SetHostPick(string id)
+        {
+            if (!IsNc) throw new Exception("Only Net Control assigns the services host.");
+            Settings.Set("hostPick", id ?? ""); SendStatus(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(1500); Elect(); Changed(); });
+        }
+
         // ---- APRS-IS gateway: exactly one station takes in APRS-IS and shares it with the mesh.
         // Every station runs the same election from the same shared status: lowest latency to the internet (within 20%
         // counts as a tie), then fewest hops to every other CommsUnit, then station ID. A sitting gateway stays until it
         // goes away, declines, or another station has been clearly better for 5 minutes.
-        public static volatile string GatewayId;
+        public static volatile string GatewayId, HostChosen, HostChosenBy;
         static volatile bool iAmGw; static long betterSince, onSince; static readonly object electGate = new object();
         public static bool IsGateway { get { return on && iAmGw; } }
         public static bool GwDeclined { get { return Settings.Get("gwDecline") == "true"; } }
@@ -3016,7 +3067,17 @@ namespace CommsUnit
                 var ranked = Rank(cands);
                 var claims = ranked.Where(c => c.Claims).ToList();
                 string cur = claims.Count > 0 ? claims[0].Id : ranked.Count > 0 ? ranked[0].Id : null;
-                if (iAmGw && cur == MyId && ranked.Count > 0 && ranked[0].Id != MyId)
+                string by, chosen = ChosenHost(out by); HostChosen = chosen; HostChosenBy = by;
+                if (chosen != null)
+                {
+                    if (HostPasses(chosen)) { cur = chosen; betterSince = 0; lastHostFail = ""; }
+                    else if (chosen == MyId && lastHostFail != hostCheck && hostCheckedAt > 0)
+                    {
+                        lastHostFail = hostCheck;
+                        Events.Publish(new Dictionary<string, object> { { "type", "gateway" }, { "state", "hostFailed" }, { "why", hostCheck } });
+                    }
+                }
+                if (iAmGw && cur == MyId && ranked.Count > 0 && ranked[0].Id != MyId && cur != chosen)
                 {
                     var me = ranked.First(c => c.Id == MyId); var best = ranked[0];
                     if (best.Lat < me.Lat * 0.8 || best.HopSum < me.HopSum) { if (betterSince == 0) betterSince = now; else if (now - betterSince > 300000) { cur = best.Id; betterSince = 0; } }
@@ -3064,6 +3125,152 @@ namespace CommsUnit
             int c = line.IndexOf(':'), gt = line.IndexOf('>'); if (c < 0 || gt < 0) return;
             if (line.Substring(c + 1).StartsWith(":")) return;
             Originate("is", "map", line, null, "i:" + line.Substring(0, gt));
+        }
+
+        // ---- Net Control: any CommsUnit can claim it while nobody holds it; after that it changes hands only by a request
+        // and a confirmed release. A backup is elected automatically and takes over if Net Control can't be reached for
+        // 2 minutes (then a new backup is elected). Every claim carries a term: a takeover or handoff starts a new term, so a
+        // Net Control that comes back after a takeover sees the newer term and steps aside instead of taking it back.
+        static volatile bool iAmNc, iAmBk;
+        // Net Control is remembered across a restart (a newer claim elsewhere still wins).
+        static void SaveNc() { Settings.Set("ncHeld", iAmNc ? ncTerm + "|" + ncSince : ""); }
+        public static void RestoreNc() { var v = Settings.Get("ncHeld") ?? ""; var p = v.Split('|'); long t, si; if (p.Length == 2 && long.TryParse(p[0], out t) && long.TryParse(p[1], out si)) { iAmNc = true; ncTerm = t; ncSince = si; NcId = MyId; } }
+        static long ncSince, ncTerm; static volatile string pendingReq, myReqTo;
+        public static volatile string NcId, BkId;
+        static readonly object ncGate = new object();
+        public static bool IsNc { get { return on && iAmNc; } }
+        static bool Fresh(Dictionary<string, object> st, long ms) { return Jobs.Now() - L(st, "heard") < ms; }
+        static void NcNotice(string state, Dictionary<string, object> more)
+        {
+            var ev = new Dictionary<string, object> { { "type", "nc" }, { "state", state } }; if (more != null) foreach (var kv in more) ev[kv.Key] = kv.Value;
+            Events.Publish(ev);
+        }
+        static long MaxTerm() { long m = ncTerm; lock (stations) foreach (var st in stations.Values) m = Math.Max(m, L(st, "ncTerm")); return m; }
+        static void ElectNc()
+        {
+            if (!on) return;
+            lock (ncGate)
+            {
+                long now = Jobs.Now(); if (now - onSince < 45000) return;      // let every station's status arrive first
+                var g = Graph(); var reach = Bfs(g, MyId);
+                List<Dictionary<string, object>> all; lock (stations) all = stations.Values.ToList();
+                // who holds Net Control: the newest term, then the earliest claim, then station ID
+                var claims = all.Where(st => J(st, "nc") == "True" && Fresh(st, 120000) && reach.ContainsKey(J(st, "id")))
+                    .Select(st => new { Id = J(st, "id"), Term = L(st, "ncTerm"), Since = L(st, "ncSince") }).ToList();
+                if (iAmNc) claims.Add(new { Id = MyId, Term = ncTerm, Since = ncSince });
+                var best = claims.OrderByDescending(c => c.Term).ThenBy(c => c.Since).ThenBy(c => c.Id, StringComparer.Ordinal).FirstOrDefault();
+                if (iAmNc && best != null && best.Id != MyId)
+                {
+                    iAmNc = false; pendingReq = null; SaveNc();
+                    bool took = best.Term > ncTerm;
+                    Log.Write("Links: " + NameOf(best.Id) + " holds Net Control" + (took ? " (it took over while this station couldn't be reached)" : ""));
+                    NcNotice(took ? "takenOver" : "yielded", new Dictionary<string, object> { { "by", NameOf(best.Id) } });
+                    ThreadPool.QueueUserWorkItem(_ => SendStatus());
+                }
+                string oldNc = NcId; NcId = best != null ? best.Id : null;
+                // the backup takes over when Net Control has been out of reach for 2 minutes
+                if (NcId == null && iAmBk)
+                {
+                    var gone = all.Where(st => J(st, "nc") == "True" && L(st, "ncTerm") >= MaxTerm() && !Fresh(st, 120000)).OrderByDescending(st => L(st, "heard")).FirstOrDefault();
+                    if (gone != null)   // only when Net Control went quiet; not when it handed off or stepped down
+                    {
+                        string was = J(gone, "name") ?? "Net Control"; Settings.Set("ncObjCall", J(gone, "objCall") ?? "");   // keep its callsign choice
+                        iAmBk = false; iAmNc = true; ncTerm = MaxTerm() + 1; ncSince = now; NcId = MyId; SaveNc();
+                        Log.Write("Links: took over Net Control from " + was + " (not reachable for 2 minutes)");
+                        NcNotice("tookOver", new Dictionary<string, object> { { "from", was } });
+                        ThreadPool.QueueUserWorkItem(_ => SendStatus());
+                    }
+                }
+                if (NcId != oldNc) Changed();
+                // the backup: elected while there's a Net Control; it stays until it goes away or declines
+                if (NcId == null) { BkId = iAmBk ? MyId : null; return; }
+                Func<string, int> hopSum = id => Bfs(g, id).Values.Sum();
+                var cands = new List<Tuple<string, int, double, bool>>();   // id, hop sum, latency (or big), claims
+                if (NcId != MyId && Settings.Get("bkDecline") != "true") cands.Add(Tuple.Create(MyId, hopSum(MyId), latency >= 0 ? latency : 1e9, iAmBk));
+                foreach (var st in all)
+                {
+                    string id = J(st, "id"); if (id == null || id == NcId || !reach.ContainsKey(id) || !Fresh(st, 90000) || J(st, "bkDecline") == "True") continue;
+                    object lo; double lt = st.TryGetValue("latency", out lo) && lo != null ? Convert.ToDouble(lo, System.Globalization.CultureInfo.InvariantCulture) : 1e9;
+                    cands.Add(Tuple.Create(id, hopSum(id), lt, J(st, "bk") == "True"));
+                }
+                var ranked = cands.OrderBy(c => c.Item2).ThenBy(c => c.Item3 >= 1e9 ? 1 : 0).ThenBy(c => c.Item3).ThenBy(c => c.Item1, StringComparer.Ordinal).ToList();
+                var bclaim = ranked.FirstOrDefault(c => c.Item4);
+                string bk = bclaim != null ? bclaim.Item1 : ranked.Count > 0 ? ranked[0].Item1 : null;
+                if (bk == MyId && !iAmBk) { iAmBk = true; Log.Write("Links: this station is now the Backup Net Control"); NcNotice("backup", null); ThreadPool.QueueUserWorkItem(_ => SendStatus()); }
+                else if (bk != MyId && iAmBk) { iAmBk = false; ThreadPool.QueueUserWorkItem(_ => SendStatus()); }
+                if (BkId != bk) { BkId = bk; Changed(); }
+            }
+        }
+        // ---- Net Control actions (from this station's operator)
+        public static void NcAction(string act, string note)
+        {
+            if (!on) throw new Exception("Turn on linking first (Configuration, Connections).");
+            lock (ncGate)
+            {
+                switch (act)
+                {
+                    case "become":
+                        if (NcId != null && NcId != MyId) throw new Exception(NameOf(NcId) + " holds Net Control. Use Request Net Control.");
+                        iAmNc = true; iAmBk = false; ncTerm = MaxTerm() + 1; ncSince = Jobs.Now(); NcId = MyId; SaveNc();
+                        Log.Write("Links: this station is now Net Control");
+                        NcNotice("became", null); break;
+                    case "request":
+                        if (NcId == null || NcId == MyId) throw new Exception("Nobody else holds Net Control.");
+                        myReqTo = NcId;
+                        Originate("nc", "status", null, new Dictionary<string, object> { { "op", "req" }, { "to", NcId }, { "name", MyName } }, null);
+                        NcNotice("requested", new Dictionary<string, object> { { "to", NameOf(NcId) } }); break;
+                    case "release":
+                        if (!iAmNc) throw new Exception("This station isn't Net Control.");
+                        if (pendingReq == null) throw new Exception("No station has asked for Net Control.");
+                        string to = pendingReq; pendingReq = null; iAmNc = false; NcId = to; SaveNc();
+                        Originate("nc", "status", null, new Dictionary<string, object> { { "op", "give" }, { "to", to }, { "term", ncTerm + 1 }, { "call", Settings.Get("ncObjCall") ?? "" } }, null);
+                        Log.Write("Links: handed Net Control to " + NameOf(to));
+                        NcNotice("released", new Dictionary<string, object> { { "to", NameOf(to) } }); break;
+                    case "keep":
+                        if (!iAmNc || pendingReq == null) return;
+                        Originate("nc", "status", null, new Dictionary<string, object> { { "op", "deny" }, { "to", pendingReq }, { "name", MyName } }, null);
+                        pendingReq = null; break;
+                    case "stepDown":
+                        if (!iAmNc) return; iAmNc = false; NcId = null; pendingReq = null; SaveNc();
+                        Log.Write("Links: this station stopped being Net Control"); NcNotice("steppedDown", null); break;
+                    case "bkDecline": Settings.Set("bkDecline", note == "true" ? "true" : "false"); if (note == "true" && iAmBk) iAmBk = false; break;
+                    default: throw new Exception("Unknown Net Control action.");
+                }
+            }
+            SendStatus(); Changed(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(1200); ElectNc(); Changed(); });
+        }
+        static void OnNc(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            switch (J(d, "op"))
+            {
+                case "req": if (!iAmNc) return; pendingReq = origin; NcNotice("request", new Dictionary<string, object> { { "from", J(d, "name") ?? NameOf(origin) } }); Changed(); return;
+                case "give":
+                    lock (ncGate) { iAmNc = true; iAmBk = false; ncTerm = Math.Max(MaxTerm(), L(d, "term")); ncSince = Jobs.Now(); NcId = MyId; myReqTo = null; SaveNc(); Settings.Set("ncObjCall", J(d, "call") ?? ""); }   // the callsign carries over
+                    Log.Write("Links: Net Control handed to this station by " + NameOf(origin));
+                    NcNotice("given", new Dictionary<string, object> { { "from", NameOf(origin) } }); SendStatus(); Changed(); return;
+                case "deny": myReqTo = null; NcNotice("denied", new Dictionary<string, object> { { "by", J(d, "name") ?? NameOf(origin) } }); return;
+            }
+        }
+        // The callsign objects go out under: Net Control's choice, else this station's own choice, else the object's own.
+        public static string ObjectCall()
+        {
+            string nc = null;
+            if (NcId == MyId && iAmNc) nc = Settings.Get("ncObjCall");
+            else if (NcId != null) { Dictionary<string, object> st; lock (stations) stations.TryGetValue(NcId, out st); if (st != null) nc = J(st, "objCall"); }
+            if (!string.IsNullOrEmpty(nc)) return nc.ToUpperInvariant();
+            var own = Settings.Get("objCall"); return string.IsNullOrEmpty(own) ? null : own.ToUpperInvariant();
+        }
+        static string ObjectCallSource() { string nc = null; if (NcId == MyId && iAmNc) nc = Settings.Get("ncObjCall"); else if (NcId != null) { Dictionary<string, object> st; lock (stations) stations.TryGetValue(NcId, out st); if (st != null) nc = J(st, "objCall"); } return !string.IsNullOrEmpty(nc) ? "nc" : !string.IsNullOrEmpty(Settings.Get("objCall")) ? "own" : ""; }
+        public static void SetObjectCall(string which, string call)
+        {
+            call = (call ?? "").Trim().ToUpperInvariant();
+            if (call.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(call, @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("That doesn't look like a callsign (for example KC7Z or KC7Z-3).");
+            if (call.Length > 0 && !License.LooksAmateur(call)) throw new Exception(call + " isn't an amateur callsign.");
+            if (which == "nc") { if (!iAmNc) throw new Exception("Only Net Control sets the callsign for every station."); Settings.Set("ncObjCall", call); }
+            else Settings.Set("objCall", call);
+            SendStatus(); Changed();
+            if (which == "nc") Events.Publish(new Dictionary<string, object> { { "type", "nc" }, { "state", "call" }, { "call", call } });
         }
 
         // ---- operator chat between linked CommsUnits: to one station or to everyone, with receipts, kept 7 days
@@ -3137,6 +3344,13 @@ namespace CommsUnit
             return new Dictionary<string, object> { { "on", Enabled }, { "listening", on }, { "port", MyPort }, { "name", MyName }, { "id", MyId }, { "peers", ps }, { "found", fs },
                 { "gateway", GatewayId == null ? null : new Dictionary<string, object> { { "id", GatewayId }, { "name", NameOf(GatewayId) }, { "me", GatewayId == MyId } } },
                 { "gwDecline", GwDeclined }, { "gwAlone", GwAlone },
+                { "hostSelf", HostSelf }, { "hostChosen", HostChosen == null ? null : new Dictionary<string, object> { { "id", HostChosen }, { "name", NameOf(HostChosen) }, { "me", HostChosen == MyId }, { "by", HostChosenBy }, { "ok", HostPasses(HostChosen) } } },
+                { "hostChecks", hostChecks }, { "hostCheckedAt", hostCheckedAt }, { "hostPick", Settings.Get("hostPick") ?? "" },
+                { "nc", NcId == null ? null : new Dictionary<string, object> { { "id", NcId }, { "name", NameOf(NcId) }, { "me", NcId == MyId }, { "term", ncTerm } } },
+                { "backup", BkId == null ? null : new Dictionary<string, object> { { "id", BkId }, { "name", NameOf(BkId) }, { "me", BkId == MyId } } },
+                { "ncRequest", pendingReq == null ? null : NameOf(pendingReq) }, { "ncRequested", myReqTo != null && myReqTo == NcId },
+                { "bkDecline", Settings.Get("bkDecline") == "true" }, { "objCall", ObjectCall() ?? "" }, { "objCallFrom", ObjectCallSource() },
+                { "ownObjCall", Settings.Get("objCall") ?? "" }, { "ncObjCall", Settings.Get("ncObjCall") ?? "" },
                 { "stations", ms.OrderBy(x => x["reach"] == null ? 99 : Convert.ToInt32(x["reach"])).ThenBy(x => J(x, "name")).ToList() }, { "latency", latency >= 0 ? (object)Math.Round(latency) : null } };
         }
         public static void Update(string id, Dictionary<string, object> b)
@@ -4818,7 +5032,7 @@ namespace CommsUnit
         static bool Send(Dictionary<string, object> o, bool kill)
         {
             if (Demo.Playing) return false;   // presentation mode: nothing is transmitted
-            string from = S(o, "from"), path = S(o, "path"), via = S(o, "via");
+            string from = Links.ObjectCall() ?? S(o, "from"), path = S(o, "path"), via = S(o, "via");   // Net Control's (or this station's) object callsign
             string info = Info(o, kill);
             bool toIs = via == "is" || via == "both", toRf = via != "is";
             bool isOk = false;
@@ -5115,6 +5329,27 @@ namespace CommsUnit
             gwHold = hold;
             if (hold) { if (!want) { if (string.IsNullOrEmpty(Settings.Get("aprsisFilter"))) Settings.Set("aprsisFilter", string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}|{1:0.####}|{2:0.####}|{3}", call, lat, lon, 80)); Restart(); } }
             else if (want && Settings.Get("aprsis") != "true" && !TxEnabled && !Igate.On) Stop();
+        }
+        // Can this station log in to APRS-IS? Uses the running connection if there is one, else a short test login.
+        public static string TestLogin(out string server)
+        {
+            server = "";
+            if (State == "connected" && !string.IsNullOrEmpty(Server)) { server = Server; return null; }
+            if (Net.OfflineMode) return "working offline";
+            string host = "rotate.aprs2.net"; int port = 14580; var ov = Settings.Get("aprsisServer");
+            if (!string.IsNullOrEmpty(ov) && ov.Contains(":")) { host = ov.Substring(0, ov.LastIndexOf(':')); int.TryParse(ov.Substring(ov.LastIndexOf(':') + 1), out port); }
+            try
+            {
+                using (var c = new TcpClient())
+                {
+                    var ar = c.BeginConnect(host, port, null, null); if (!ar.AsyncWaitHandle.WaitOne(6000) || !c.Connected) return "no APRS-IS server answered";
+                    c.EndConnect(ar); c.ReceiveTimeout = 8000; var st = c.GetStream(); var rd = new StreamReader(st, Encoding.ASCII);
+                    var login = Encoding.ASCII.GetBytes("user N0CALL-T pass -1 vers CommsUnit-check 1 filter r/0/0/1\r\n"); st.Write(login, 0, login.Length);
+                    for (int i = 0; i < 6; i++) { var l = rd.ReadLine(); if (l == null) break; var m = System.Text.RegularExpressions.Regex.Match(l, @"logresp \S+ \S+, server (\S+)"); if (m.Success) { server = m.Groups[1].Value; return null; } }
+                    return "the APRS-IS server didn't answer the login";
+                }
+            }
+            catch (Exception ex) { return "APRS-IS: " + ex.Message; }
         }
         public static int FilterKm() { var p = (Settings.Get("aprsisFilter") ?? "").Split('|'); int k; return p.Length >= 4 && int.TryParse(p[3], out k) ? k : 0; }
         public static void Reconnect() { if (want) Restart(); }
@@ -8473,6 +8708,10 @@ namespace CommsUnit
                                 else if (act == "unpair") Links.Unpair(Str(b, "id"));
                                 else if (act == "testRf") { Links.TestRf(Str(b, "line") ?? ""); SendJson(s, Ok()); return; }
                                 else if (act == "gwDecline") Links.SetDecline(Str(b, "on") == "true");
+                                else if (act == "nc") Links.NcAction(Str(b, "op"), Str(b, "on"));
+                                else if (act == "objCall") Links.SetObjectCall(Str(b, "which"), Str(b, "call"));
+                                else if (act == "hostSelf") Links.SetHostSelf(Str(b, "on") == "true");
+                                else if (act == "hostPick") Links.SetHostPick(Str(b, "id"));
                             }
                             if (r.Q.ContainsKey("recent")) { SendJson(s, new Dictionary<string, object> { { "items", Links.Recent() } }); return; }
                             SendJson(s, Links.Get()); return;

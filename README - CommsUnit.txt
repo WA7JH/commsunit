@@ -1013,6 +1013,23 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.2.0
+- Net Control: a button at the top of every page. Become Net Control while
+  nobody holds it; Request Net Control when another station does; on Net
+  Control it turns into Release Net Control when someone asks. A Backup Net
+  Control is chosen automatically and takes over if Net Control can't be
+  reached for 2 minutes (then a new backup is chosen). A Net Control that
+  comes back after a takeover can request it, but doesn't grab it back.
+  Net Control is remembered across restarts.
+- Object callsign: Net Control can set the callsign every station's objects
+  go out under (for example the club call KC7Z). Each station's object list
+  says so. With no Net Control, each station can choose its own.
+- Services host (formerly APRS-IS gateway): a station can volunteer (Host
+  services here) or Net Control can assign one. The chosen station must pass
+  its checks, rechecked every minute: internet, an APRS-IS login, reaching
+  every linked CommsUnit, and a location. If a check fails, the automatic
+  choice takes over.
+
 What's new in 3.1.0
 - APRS-IS gateway: exactly one linked CommsUnit takes in APRS-IS and shares
   it with the rest, chosen automatically (fastest to the internet, then

@@ -382,7 +382,9 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .aprs .lab .band.rb{background:#B9C3C9}
 .aprs .lab .band.tx{background:#0B6E99;color:#fff}
 .aprs .lab .band.sq{background:#D91C1C;color:#fff}
-.gwnote{position:fixed;right:16px;bottom:16px;z-index:3400;max-width:560px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.ncbtn{cursor:pointer;font-weight:600}.ncbtn.held{border-color:#F0B03C;color:#F0B03C}.ncbtn.req{border-color:var(--amber-dim)}.ncbtn.release{background:#F0B03C;color:#10161B;border-color:#F0B03C}
+.notestack{position:fixed;right:16px;bottom:16px;z-index:3400;display:flex;flex-direction:column;gap:8px;max-width:560px}
+.notestack .note{margin:0;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .conv.on{background:var(--raised)}
 .emgbar{position:fixed;left:0;right:0;top:0;z-index:3500;display:none;background:#B3121B;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35);font:600 14px var(--body, system-ui, sans-serif)}
 .emgbar.on{display:block}
@@ -719,6 +721,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
       <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
       <button class="chip netpill ok" id="chipNet" title="Internet: working. Click to work offline."><i></i><span>Online</span></button>
+      <button class="chip ncbtn" id="ncBtn" hidden type="button"></button>
       <span class="chip" id="chipTnc"><i></i><span>TNC stopped</span></span>
     </div>
   </header>
@@ -931,6 +934,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="panel" id="objPanel" style="margin-top:12px">
     <h2>My objects <span class="act"><button class="btn sm ghost" id="objExport" type="button">Export CSV</button><button class="btn sm ghost" id="objImport" type="button">Import CSV…</button><input type="file" id="objFile" accept=".csv,text/csv,text/plain" style="display:none"></span></h2>
     <p class="hint" style="margin-top:-4px">Objects you place are sent on the air with your callsign, then repeated on a schedule while the TNC runs, even with this window closed. Stations and APRS-IS gateways that hear them put them on everyone's map. Drag an object on the map to move it.</p>
+    <div class="note tip small" id="objCallLine" hidden style="margin-bottom:8px"></div>
     <div id="objList"></div>
   </div>
   <p class="hint" style="margin-top:6px">Map data © OpenStreetMap contributors. APRS symbols from the aprs.fi symbol set by Heikki Hannikainen, OH7LZB. The map needs an internet connection.</p>
@@ -1689,7 +1693,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 
   </div>
 </main>
-<div class="note tip gwnote" id="gwNote" hidden></div>
+<div class="notestack"><div class="note tip ncnote" id="ncNote" hidden></div><div class="note tip gwnote" id="gwNote" hidden></div></div>
 <div class="emgbar" id="emgBar" role="alert" aria-live="assertive"><div class="row1"><span class="lamp" aria-hidden="true"></span><div class="who" id="emgWho"></div><button id="emgSilence">Silence alarm</button></div></div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -1917,6 +1921,7 @@ function connectEvents(){
     if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
     if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
+    if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     if (ev.type === 'tncBlocked'){ ERR.add('nosound', 'The TNC didn\'t start: no sound card is chosen', 'Dire Wolf needs the radio\'s sound card. Without one it would use the Windows default devices and <b>transmit into the PC speakers instead of the radio</b>, so CommsUnit doesn\'t start it. Choose the sound card under Radio and interface, then start the TNC.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){} }, 80); }); return; }
     if (ev.type === 'isStatus'){ ISF.onStatus(ev); return; }
     if (ev.type === 'object'){ OBJ.load(); return; }
@@ -1955,6 +1960,7 @@ function connectEvents(){
     else if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
     else if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
+    else if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     else if (ev.type === 'tncBlocked'){ ERR.add('nosound', 'The TNC didn\'t start: no sound card is chosen', 'Dire Wolf needs the radio\'s sound card. Without one it would use the Windows default devices and <b>transmit into the PC speakers instead of the radio</b>, so CommsUnit doesn\'t start it. Choose the sound card under Radio and interface, then start the TNC.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){} }, 80); }); return; }
     else if (ev.type === 'isStatus'){ ISF.onStatus(ev); return; }
     else if (ev.type === 'object'){ OBJ.load(); return; }
@@ -4646,31 +4652,104 @@ const MESH = {
   render(d){
     const el = $('#lkMesh'); if (!el) return;
     const st = (d && d.stations) || [];
-    if (!d || !d.on || !st.length) { el.innerHTML = ''; GW.show(d); return; }
-    GW.show(d);
+    NC.show(d); GW.show(d);
+    if (!d || !d.on || !st.length) { el.innerHTML = d && d.on ? NC.panel(d) : ''; return; }
     const row = x => {
       const reach = x.reach == null ? '<span class="bad">Not reachable</span>' : x.reach === 1 ? 'Direct' : 'Via ' + esc(x.via || 'another station') + ' · ' + x.reach + ' hops';
       const fresh = x.age < 90000;
       const net = x.internet ? 'Internet' + (x.latency != null ? ' ' + x.latency + ' ms' : '') : 'No internet';
       const what = [x.tnc ? (x.tncType || 'TNC') + ' running' : 'TNC stopped', x.radios ? x.radios + ' data radio' + (x.radios === 1 ? '' : 's') : '', x.aircraft ? 'aircraft' : '', x.ships ? 'ships' : '', x.wx ? 'weather station' : ''].filter(Boolean).join(' · ');
-      const gwTag = d.gateway && d.gateway.id === x.id ? ' <span class="chip">APRS-IS gateway</span>' : '';
+      const gwTag = (d.hostChosen && d.hostChosen.id === x.id && !d.hostChosen.ok ? ' <span class="chip bad">host checks failing</span>' : '') + (d.nc && d.nc.id === x.id ? ' <span class="chip" style="border-color:#F0B03C;color:#F0B03C">Net Control</span>' : '') + (d.backup && d.backup.id === x.id ? ' <span class="chip">Backup Net Control</span>' : '') + (d.gateway && d.gateway.id === x.id ? ' <span class="chip">Services host</span>' : '');
       return `<tr><td><b>${esc(x.name || x.call || 'CommsUnit')}</b>${gwTag}<div class="hint">${esc(x.call || '')}${x.ver ? ' · ' + esc(x.ver) : ''}</div></td><td>${reach}</td><td>${fresh ? '<span class="ok">●</span> ' : '○ '}${this.ago(x.age)}</td><td>${net}</td><td>${esc(what)}</td></tr>`;
     };
     el.innerHTML = `<h3 style="margin:16px 0 6px;font-size:14px">Linked stations <span class="hint" style="font-weight:400">every CommsUnit in this mesh, including ones reached through another</span></h3>
       <div class="tablewrap"><table class="tbl small"><thead><tr><th>Station</th><th>Path</th><th>Status</th><th>Internet</th><th>Running</th></tr></thead><tbody>${st.map(row).join('')}</tbody></table></div>
       <p class="hint" style="margin:6px 0 0">This station: ${d.latency != null ? 'internet ' + d.latency + ' ms' : 'no internet'}. Stations share their status every 30 seconds; what they hear by radio shows on your map, labeled with who heard it.</p>
-      ${GW.panel(d)}`;
+      ${NC.panel(d)}${GW.panel(d)}`;
   }
 };
 /* ---- APRS-IS gateway: one linked CommsUnit takes in APRS-IS and shares it; chosen automatically */
+/* ---- Net Control: one linked CommsUnit coordinates; any can claim it, it changes hands by request and release */
+const NC = {
+  d:null,
+  async act(op, on){ try { LINK.d = await api('/api/links', {action:'nc', op, on:on ? 'true' : 'false'}); LINK.render(); } catch(e){ toast(e.message, true); } },
+  btn(d){
+    const b = $('#ncBtn'); if (!b) return;
+    const linked = d && d.on && (d.peers || []).some(p => p.state === 'connected');
+    b.hidden = !(d && d.on) || (!linked && !(d.nc && d.nc.me));
+    const n = d && d.nc;
+    let text, cls = '', title;
+    if (n && n.me && d.ncRequest) { text = 'Release Net Control'; cls = 'release'; title = d.ncRequest + ' asks for Net Control. Click to hand it over.'; b.dataset.op = 'release'; }
+    else if (n && n.me) { text = '★ Net Control'; cls = 'held'; title = 'This station is Net Control.'; b.dataset.op = 'panel'; }
+    else if (n) { text = d.ncRequested ? 'Net Control requested…' : 'Request Net Control'; cls = 'req'; title = n.name + ' is Net Control. Click to ask for it.'; b.dataset.op = d.ncRequested ? 'panel' : 'request'; }
+    else { text = 'Become Net Control'; title = 'No linked CommsUnit is Net Control. Click to take it.'; b.dataset.op = 'become'; }
+    b.textContent = text; b.className = 'chip ncbtn ' + cls; b.title = title;
+  },
+  panel(d){
+    if (!d || !d.on) return '';
+    const n = d.nc, bk = d.backup;
+    const who = n ? (n.me ? '<b>This station is Net Control.</b>' : '<b>' + esc(n.name) + '</b> is Net Control.') : 'No station is Net Control. Everything works without one; use <b>Become Net Control</b> at the top to coordinate.';
+    const bkTxt = n ? (bk ? (bk.me ? ' <b>This station</b> is the backup: it takes over if Net Control can\'t be reached for 2 minutes.' : ' Backup: <b>' + esc(bk.name) + '</b>.') : ' No backup yet: chosen automatically from the linked stations.') : '';
+    const acts = [n && n.me ? '<button class="btn sm ghost" data-ncop="stepDown">Stop being Net Control</button>' : '', d.bkDecline ? '<button class="btn sm ghost" data-ncbk="false">Let this station be the backup again</button>' : bk && bk.me ? '<button class="btn sm ghost" data-ncbk="true">Decline being the backup</button>' : ''].filter(Boolean).join('');
+    const callRow = n && n.me
+      ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="ncCall">Objects from every station go out as</label><input id="ncCall" class="mono" style="width:130px" placeholder="each station's own" value="${esc(d.ncObjCall || '')}"><button class="btn sm" data-ncsetcall="nc">Set</button><span class="hint">A club or organization call such as KC7Z, or blank for each station's own.</span></div>`
+      : !n ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="ownCall">This station's objects go out as</label><input id="ownCall" class="mono" style="width:130px" placeholder="${esc(MY.call || 'your call')}" value="${esc(d.ownObjCall || '')}"><button class="btn sm" data-ncsetcall="own">Set</button><span class="hint">Your own call, or a club call you're authorized to use. Net Control's choice replaces this while there is one.</span></div>` : '';
+    return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><h4 style="margin:0 0 4px;font-size:13px">Net Control</h4><div class="small">${who}${bkTxt}</div>${acts ? `<div class="row" style="gap:8px;margin-top:6px">${acts}</div>` : ''}${callRow}</div>`;
+  },
+  // notices that need the operator: a request to this Net Control, or this station chosen as the backup
+  show(d){
+    this.d = d; this.btn(d); this.callLine(d);
+    const el = $('#ncNote'); if (!el || !d) return;
+    if (d.nc && d.nc.me && d.ncRequest) {
+      el.className = 'note tip ncnote'; el.hidden = false;
+      el.innerHTML = `<b>${esc(d.ncRequest)} asks for Net Control.</b> <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm primary" data-ncop="release">Release Net Control</button><button class="btn sm ghost" data-ncop="keep">Keep it</button></span>`;
+    } else if (d.backup && d.backup.me && sessionStorage.getItem('dws.bkSeen') !== '1') {
+      el.className = 'note tip ncnote'; el.hidden = false;
+      el.innerHTML = `<b>This station is the Backup Net Control.</b> It was chosen automatically, as the linked station best placed to reach the others. If ${d.nc ? esc(d.nc.name) : 'Net Control'} can't be reached for 2 minutes, this station takes over. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-ncbkok>OK</button><button class="btn sm ghost" data-ncbk="true">Decline</button></span>`;
+    } else el.hidden = true;
+  },
+  // "Your objects are being sent as …" on the object list
+  callLine(d){
+    const el = $('#objCallLine'); if (!el) return;
+    if (d && d.objCall) { el.hidden = false; el.innerHTML = `Your objects are being sent as <b>${esc(d.objCall)}</b>${d.objCallFrom === 'nc' ? ' (chosen by Net Control' + (d.nc && !d.nc.me ? ', ' + esc(d.nc.name) : '') + ')' : ''}.`; }
+    else el.hidden = true;
+  },
+  onEvent(ev){
+    const m = {became:'This station is now Net Control.', requested:'Asked ' + (ev.to || 'Net Control') + ' for Net Control.', released:'Net Control handed to ' + (ev.to || 'the other station') + '.',
+      given:'This station is now Net Control (handed over by ' + (ev.from || 'the previous Net Control') + ').', denied:(ev.by || 'Net Control') + ' kept Net Control.',
+      tookOver:'This station took over Net Control: ' + (ev.from || 'Net Control') + ' couldn\'t be reached for 2 minutes.', takenOver:(ev.by || 'Another station') + ' took over Net Control while this station couldn\'t be reached. Use Request Net Control to take it back.',
+      yielded:(ev.by || 'Another station') + ' holds Net Control.', steppedDown:'This station stopped being Net Control.', backup:'This station is now the Backup Net Control.', request:(ev.from || 'A station') + ' asks for Net Control.',
+      call:ev.call ? 'Objects from every linked station now go out as ' + ev.call + '.' : 'Each station now sends objects under its own call.'}[ev.state];
+    if (ev.state === 'backup') sessionStorage.removeItem('dws.bkSeen');
+    if (m) toast(m, ev.state === 'takenOver' || ev.state === 'denied');
+    LINK.load();
+  }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('#ncBtn');
+  if (b) { const op = b.dataset.op; if (op === 'panel') { go('setup'); CFM.show('radio'); setTimeout(() => { const m = $('#lkMesh'); if (m) m.scrollIntoView({block:'center'}); }, 300); } else if (op === 'release') NC.act('release'); else NC.act(op); return; }
+  const t = e.target.closest('[data-ncop],[data-ncbk],[data-ncbkok],[data-ncsetcall]'); if (!t) return;
+  if (t.dataset.ncop) NC.act(t.dataset.ncop);
+  else if (t.hasAttribute('data-ncbkok')) { sessionStorage.setItem('dws.bkSeen', '1'); NC.show(NC.d); }
+  else if (t.dataset.ncbk) { sessionStorage.setItem('dws.bkSeen', '1'); NC.act('bkDecline', t.dataset.ncbk === 'true'); }
+  else if (t.dataset.ncsetcall) { const w = t.dataset.ncsetcall, v = $(w === 'nc' ? '#ncCall' : '#ownCall').value;
+    api('/api/links', {action:'objCall', which:w, call:v}).then(r => { LINK.d = r; LINK.render(); toast(v.trim() ? 'Objects will go out as ' + v.trim().toUpperCase() + '.' : 'Objects go out under each station\'s own call.'); }).catch(x => toast(x.message, true)); }
+});
+
 const GW = {
   d:null,
   panel(d){
-    const g = d.gateway;
-    const who = g ? (g.me ? '<b>This station</b> is the APRS-IS gateway: it takes in APRS-IS and shares it with every linked CommsUnit.' : '<b>' + esc(g.name) + '</b> is the APRS-IS gateway: it shares APRS-IS with every linked CommsUnit.')
-      : d.gwAlone ? '<span class="bad">No APRS-IS gateway: this station declined, and no other linked CommsUnit has internet.</span>' : 'No APRS-IS gateway yet: chosen automatically once a linked station has internet.';
-    const act = d.gwDecline ? '<button class="btn sm ghost" data-gwallow>Let this station be the gateway again</button>' : g && g.me ? '<button class="btn sm ghost" data-gwdecline>Decline</button>' : '';
-    return `<div class="row" style="gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap"><span class="small">${who}</span>${act}</div>`;
+    const g = d.gateway, hc = d.hostChosen;
+    const how = g && hc && hc.id === g.id && hc.ok ? (hc.by === 'nc' ? ' (assigned by Net Control)' : ' (volunteered)') : g ? ' (chosen automatically: fastest to the internet, then fewest hops)' : '';
+    const who = g ? (g.me ? '<b>This station</b> is the services host' : '<b>' + esc(g.name) + '</b> is the services host') + how + '. It takes in APRS-IS and shares it with every linked CommsUnit.'
+      : d.gwAlone ? '<span class="bad">No services host: this station declined, and no other linked CommsUnit has internet.</span>' : 'No services host yet: chosen automatically once a linked station has internet.';
+    const fail = hc && !hc.ok ? `<div class="small bad" style="margin-top:4px">${esc(hc.name)} was ${hc.by === 'nc' ? 'assigned by Net Control' : 'volunteered'} but hasn't passed its checks, so the automatic choice hosts for now.</div>` : '';
+    const checks = (d.hostSelf || (hc && hc.me)) && (d.hostChecks || []).length ? `<ul class="small" style="margin:6px 0 0 18px;padding:0">${d.hostChecks.map(c => `<li>${c.ok ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'} ${esc(c.what)}: ${esc(c.detail)}</li>`).join('')}</ul>` : (d.hostSelf ? '<div class="hint">Checking this station…</div>' : '');
+    const self = `<label class="check small" style="margin-top:8px"><input type="checkbox" data-hostself ${d.hostSelf ? 'checked' : ''}> Host services here</label><span class="hint" style="margin-left:6px">This station asks to host. It must have internet, log in to APRS-IS and reach every linked CommsUnit; it's checked every minute.</span>`;
+    const st = (d.stations || []).filter(x => x.reach != null);
+    const pick = d.nc && d.nc.me ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="hostPick">Net Control: services host</label><select id="hostPick" class="sm" style="width:auto"><option value="">Automatic</option><option value="${esc(d.id)}" ${d.hostPick === d.id ? 'selected' : ''}>This station (${esc(d.name)})</option>${st.map(x => `<option value="${esc(x.id)}" ${d.hostPick === x.id ? 'selected' : ''}>${esc(x.name || x.call)}</option>`).join('')}</select></div>` : '';
+    const act = d.gwDecline ? '<button class="btn sm ghost" data-gwallow>Let this station host again</button>' : g && g.me ? '<button class="btn sm ghost" data-gwdecline>Decline</button>' : '';
+    return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><h4 style="margin:0 0 4px;font-size:13px">Services host</h4><div class="small">${who}</div>${fail}${act ? `<div class="row" style="margin-top:6px">${act}</div>` : ''}${self}${checks}${pick}</div>`;
   },
   // A notice on the station that's chosen, with Decline; a warning when it declined and nobody else can do it.
   show(d){
@@ -4678,21 +4757,28 @@ const GW = {
     const g = d.gateway, dismissed = sessionStorage.getItem('dws.gwSeen') === '1';
     if (g && g.me && !dismissed) {
       el.className = 'note tip gwnote'; el.hidden = false;
-      el.innerHTML = '<b>This station is the APRS-IS gateway.</b> It was chosen automatically, because it reaches the internet fastest of the linked CommsUnits. It takes in APRS-IS and shares it with all of them. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-gwok>OK</button><button class="btn sm ghost" data-gwdecline>Decline</button></span>';
+      const hc = d.hostChosen, why = hc && hc.me && hc.ok ? (hc.by === 'nc' ? 'Net Control assigned it' : 'you asked to host here') : 'it was chosen automatically, because it reaches the internet fastest of the linked CommsUnits';
+      el.innerHTML = '<b>This station is the services host.</b> ' + why.charAt(0).toUpperCase() + why.slice(1) + '. It takes in APRS-IS and shares it with all the linked CommsUnits. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-gwok>OK</button><button class="btn sm ghost" data-gwdecline>Decline</button></span>';
     } else if (d.gwAlone && sessionStorage.getItem('dws.gwAloneSeen') !== '1') {
       el.className = 'note warn gwnote'; el.hidden = false;
       el.innerHTML = '<b>No other internet connections are available.</b> This station declined to be the APRS-IS gateway, and no other linked CommsUnit has internet, so the linked stations get no APRS-IS. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-gwallow>Be the gateway</button><button class="btn sm ghost" data-gwalonedismiss>Keep it off</button></span>';
     } else el.hidden = true;
   },
   onEvent(ev){
-    if (ev.state === 'elected') { sessionStorage.removeItem('dws.gwSeen'); toast('This station is now the APRS-IS gateway for the linked CommsUnits.'); }
-    if (ev.state === 'stepped' && ev.to) toast('APRS-IS gateway moved to ' + ev.to + '.');
+    if (ev.state === 'elected') { sessionStorage.removeItem('dws.gwSeen'); toast('This station is now the services host for the linked CommsUnits.'); }
+    if (ev.state === 'stepped' && ev.to) toast('Services host moved to ' + ev.to + '.');
+    if (ev.state === 'hostFailed') toast('This station can\'t host services right now: ' + ev.why + '. The automatic choice hosts until it passes.', true);
     LINK.load();
   },
   async decline(on){ try { LINK.d = await api('/api/links', {action:'gwDecline', on:on ? 'true' : 'false'}); sessionStorage.removeItem('dws.gwAloneSeen'); toast(on ? 'Declined. Another linked station with internet takes over, if there is one.' : 'This station can be the gateway again.'); setTimeout(() => LINK.load(), 2500); LINK.render(); } catch(e){ toast(e.message, true); } }
 };
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-hostself]')) api('/api/links', {action:'hostSelf', on:e.target.checked ? 'true' : 'false'}).then(r => { LINK.d = r; LINK.render(); toast(e.target.checked ? 'Checking whether this station can host. It takes over once the checks pass.' : 'This station no longer asks to host.'); setTimeout(() => LINK.load(), 4000); }).catch(x => toast(x.message, true));
+  if (e.target.id === 'hostPick') api('/api/links', {action:'hostPick', id:e.target.value}).then(r => { LINK.d = r; LINK.render(); toast(e.target.value ? 'Services host assigned. It takes over once its checks pass.' : 'The services host is chosen automatically again.'); }).catch(x => toast(x.message, true));
+});
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-gwdecline],[data-gwallow],[data-gwok],[data-gwalonedismiss]'); if (!t) return;
+  e.preventDefault();
   if (t.hasAttribute('data-gwdecline')) GW.decline(true);
   else if (t.hasAttribute('data-gwallow')) GW.decline(false);
   else if (t.hasAttribute('data-gwok')) { sessionStorage.setItem('dws.gwSeen', '1'); GW.show(GW.d); }
