@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.2.0.0")]
+[assembly: AssemblyVersion("3.3.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.2.0.0")]
+[assembly: AssemblyFileVersion("3.3.0.0")]
 
 namespace CommsUnit
 {
@@ -2827,7 +2827,7 @@ namespace CommsUnit
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
         static bool Live(string k) { return k == "sbs" || k == "ais"; }   // relayed as they come, not kept for catch-up
-        static bool Chatty(string k) { return k == "chat" || k == "chatAck"; }   // kept 7 days, so a station away for days still gets them
+        static bool Chatty(string k) { return k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
             lock (seen) { if (seen.ContainsKey(id)) return false; seen[id] = Jobs.Now() + (Live(kind) ? 120000L : Chatty(kind) ? 8 * 86400000L : 3 * 3600000L); return true; }
@@ -2932,7 +2932,7 @@ namespace CommsUnit
             msg["h"] = hops;
             Deliver(p, msg, kind, origin);
             if (kind == "is") { string l = J(msg, "l") ?? ""; int gt = l.IndexOf('>'); Keep(msg, "i:" + (gt > 0 ? l.Substring(0, gt) : id)); }
-            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : "x:" + id);
+            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
             if (kind == "aprs") { string l = J(msg, "l") ?? ""; int c = l.IndexOf(':'); bool m = c >= 0 && l.Substring(c + 1).StartsWith(":"); Keep(msg, m ? "m:" + id : KeyFor(origin, kind, l)); }
             Forward(p, msg);
         }
@@ -2951,6 +2951,9 @@ namespace CommsUnit
                     return;
                 case "chat": OnChat(msg, origin); return;
                 case "nc": OnNc(msg, origin); return;
+                case "objReq": OnObjReq(msg, origin); return;
+                case "objResp": OnObjResp(msg); return;
+                case "objPub": { var pd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (pd != null) ApplyPub(pd); return; }
                 case "chatAck": OnChatAck(msg); return;
                 case "sbs": if (l != null) { Relaying = true; try { Adsb.Sbs(l); } finally { Relaying = false; } } return;
                 case "ais": if (l != null) { Relaying = true; try { Ais.Line(l); } finally { Relaying = false; } } return;
@@ -3181,7 +3184,7 @@ namespace CommsUnit
                         ThreadPool.QueueUserWorkItem(_ => SendStatus());
                     }
                 }
-                if (NcId != oldNc) Changed();
+                if (NcId != oldNc) { Changed(); if (NcId != null) ThreadPool.QueueUserWorkItem(_ => ResendPending()); }
                 // the backup: elected while there's a Net Control; it stays until it goes away or declines
                 if (NcId == null) { BkId = iAmBk ? MyId : null; return; }
                 Func<string, int> hopSum = id => Bfs(g, id).Values.Sum();
@@ -3271,6 +3274,160 @@ namespace CommsUnit
             else Settings.Set("objCall", call);
             SendStatus(); Changed();
             if (which == "nc") Events.Publish(new Dictionary<string, object> { { "type", "nc" }, { "state", "call" }, { "call", call } });
+        }
+
+        // ---- objects through Net Control (3.3). While there's a Net Control, an object made at another station goes to it
+        // as a request. Net Control decides per station: publish automatically, or wait for its approval (a pop-up on its
+        // map with Approve and Deny; a denial goes back with a note for correction). Net Control publishes by its own
+        // settings: by radio, to APRS-IS (through the services host), both, or only on the shared map; and which station
+        // transmits it on the air. The published object is the official version on every map.
+        static readonly object objGate = new object(); static List<Dictionary<string, object>> objReqs;
+        static string ObjReqPath { get { return Path.Combine(Program.AppDataDir, "object-requests.json"); } }
+        static List<Dictionary<string, object>> Reqs()
+        {
+            lock (objGate)
+            {
+                if (objReqs != null) return objReqs; objReqs = new List<Dictionary<string, object>>();
+                try { if (File.Exists(ObjReqPath)) { var arr = Program.Json.DeserializeObject(File.ReadAllText(ObjReqPath)) as System.Collections.IEnumerable; if (arr != null) foreach (var x in arr) { var d = x as Dictionary<string, object>; if (d != null) objReqs.Add(d); } } } catch { }
+                return objReqs;
+            }
+        }
+        static void SaveReqs() { lock (objGate) { try { var now = Jobs.Now(); objReqs.RemoveAll(x => now - L(x, "ts") > 7 * 86400000L); File.WriteAllText(ObjReqPath, Program.Json.Serialize(objReqs)); } catch { } } }
+        static void ReqEvent() { Events.Publish(new Dictionary<string, object> { { "type", "objReq" } }); }
+        public static bool ObjectsGoToNc { get { return on && NcId != null && NcId != MyId && !IsNc; } }
+        public static bool NcPublishes { get { bool linked; lock (gate) linked = peers.Values.Any(x => x.Sess != null); return IsNc && linked; } }
+        static Dictionary<string, object> ObjOf(Dictionary<string, object> o)
+        {
+            var keys = new[] { "name", "oldName", "lat", "lon", "sym", "comment", "path", "every", "via" }; var d = new Dictionary<string, object>();
+            foreach (var k in keys) if (o.ContainsKey(k)) d[k] = o[k];
+            string n = (J(d, "name") ?? "").Trim(); if (n.Length == 0 || n.Length > 9) throw new Exception("Give the object a name of 1 to 9 letters, numbers or symbols.");
+            d["name"] = n; return d;
+        }
+        // From this station's object window, while another station is Net Control.
+        public static Dictionary<string, object> RequestObject(Dictionary<string, object> o, bool kill)
+        {
+            var obj = ObjOf(o); string id = MyId + ":r" + Jobs.Now().ToString("x");
+            var req = new Dictionary<string, object> { { "id", id }, { "dir", "out" }, { "name", J(obj, "name") }, { "obj", obj }, { "kill", kill }, { "state", "pending" }, { "ts", Jobs.Now() }, { "to", NcId }, { "toName", NameOf(NcId) } };
+            lock (objGate) { Reqs().RemoveAll(x => J(x, "dir") == "out" && J(x, "name") == J(obj, "name") && J(x, "state") == "pending"); Reqs().Add(req); } SaveReqs();
+            Originate("objReq", "status", null, new Dictionary<string, object> { { "to", NcId }, { "id", id }, { "obj", obj }, { "kill", kill }, { "name", MyName } }, "q:");
+            ReqEvent(); return req;
+        }
+        public static void CancelRequest(string id)
+        {
+            Dictionary<string, object> r; lock (objGate) r = Reqs().FirstOrDefault(x => J(x, "id") == id && J(x, "dir") == "out"); if (r == null) return;
+            r["state"] = "cancelled"; SaveReqs();
+            Originate("objResp", "status", null, new Dictionary<string, object> { { "to", J(r, "to") }, { "id", id }, { "state", "cancelled" } }, "r:");
+            ReqEvent();
+        }
+        static void ResendPending()
+        {
+            List<Dictionary<string, object>> l; lock (objGate) l = Reqs().Where(x => J(x, "dir") == "out" && J(x, "state") == "pending").ToList();
+            foreach (var r in l)
+            {
+                if (IsNc) { r["state"] = "approved"; Publish(r["obj"] as Dictionary<string, object>, MyId, J(r, "kill") == "True"); continue; }   // this station is Net Control now
+                r["to"] = NcId; r["toName"] = NameOf(NcId);
+                Originate("objReq", "status", null, new Dictionary<string, object> { { "to", NcId }, { "id", J(r, "id") }, { "obj", r["obj"] }, { "kill", J(r, "kill") == "True" }, { "name", MyName } }, "q:");
+            }
+            if (l.Count > 0) { SaveReqs(); ReqEvent(); }
+        }
+        static string Policy(string station) { try { var d = Program.Json.DeserializeObject(Settings.Get("ncObjPolicy") ?? "{}") as Dictionary<string, object>; object v; return d != null && d.TryGetValue(station, out v) && Convert.ToString(v) == "auto" ? "auto" : "approve"; } catch { return "approve"; } }
+        public static void SetPolicy(string station, string p)
+        {
+            Dictionary<string, object> d; try { d = Program.Json.DeserializeObject(Settings.Get("ncObjPolicy") ?? "{}") as Dictionary<string, object> ?? new Dictionary<string, object>(); } catch { d = new Dictionary<string, object>(); }
+            d[station] = p == "auto" ? "auto" : "approve"; Settings.Set("ncObjPolicy", Program.Json.Serialize(d)); Changed();
+        }
+        static void OnObjReq(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId || !IsNc) return;
+            string id = J(d, "id");
+            Dictionary<string, object> rec;
+            lock (objGate)
+            {
+                if (Reqs().Any(x => J(x, "id") == id && J(x, "dir") == "in")) return;
+                rec = new Dictionary<string, object> { { "id", id }, { "dir", "in" }, { "from", origin }, { "fromName", J(d, "name") ?? NameOf(origin) }, { "obj", d["obj"] }, { "kill", J(d, "kill") == "True" }, { "name", J(d["obj"] as Dictionary<string, object>, "name") }, { "state", "pending" }, { "ts", Jobs.Now() } };
+                Reqs().RemoveAll(x => J(x, "dir") == "in" && J(x, "from") == origin && J(x, "name") == J(rec, "name") && J(x, "state") == "pending");
+                Reqs().Add(rec);
+            }
+            SaveReqs();
+            if (Policy(origin) == "auto") { Decide(id, true, null, true); return; }
+            Log.Write("Objects: " + J(rec, "fromName") + " asks to " + (J(rec, "kill") == "True" ? "remove " : "publish ") + J(rec, "name"));
+            Events.Publish(new Dictionary<string, object> { { "type", "objReq" }, { "new", true }, { "from", J(rec, "fromName") }, { "name", J(rec, "name") } });
+        }
+        public static void Decide(string id, bool approve, string note, bool auto)
+        {
+            if (!IsNc) throw new Exception("Only Net Control approves objects.");
+            Dictionary<string, object> r; lock (objGate) r = Reqs().FirstOrDefault(x => J(x, "id") == id && J(x, "dir") == "in"); if (r == null) throw new Exception("That request is gone.");
+            if (J(r, "state") != "pending") return;
+            r["state"] = approve ? "approved" : "denied"; r["note"] = note ?? ""; r["auto"] = auto; SaveReqs();
+            if (approve) Publish(r["obj"] as Dictionary<string, object>, J(r, "from"), J(r, "kill") == "True");
+            Originate("objResp", "status", null, new Dictionary<string, object> { { "to", J(r, "from") }, { "id", id }, { "state", approve ? "approved" : "denied" }, { "note", note ?? "" }, { "auto", auto }, { "by", MyName } }, "r:");
+            Log.Write("Objects: " + (approve ? (auto ? "published automatically " : "approved ") : "denied ") + J(r, "name") + " from " + J(r, "fromName") + (string.IsNullOrEmpty(note) ? "" : " (" + note + ")"));
+            ReqEvent();
+        }
+        static void OnObjResp(Dictionary<string, object> msg)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            string id = J(d, "id"), st = J(d, "state");
+            Dictionary<string, object> r;
+            lock (objGate) r = Reqs().FirstOrDefault(x => J(x, "id") == id && J(x, "dir") == (st == "cancelled" ? "in" : "out"));
+            if (r == null || J(r, "state") == st) return;
+            if (J(r, "state") != "pending") return;   // decided already
+            r["state"] = st; r["note"] = J(d, "note") ?? ""; r["auto"] = J(d, "auto") == "True"; SaveReqs();
+            if (st != "cancelled") Events.Publish(new Dictionary<string, object> { { "type", "objReq" }, { "decided", st }, { "name", J(r, "name") }, { "note", J(d, "note") ?? "" }, { "by", J(d, "by") ?? "" }, { "auto", J(d, "auto") == "True" } });
+            else ReqEvent();
+        }
+        // Net Control publishes: decides how it goes out and which station transmits it, and tells every station.
+        public static void Publish(Dictionary<string, object> obj, string requester, bool kill)
+        {
+            string via = Settings.Get("ncPubVia") ?? "rf", txRule = Settings.Get("ncPubTx") ?? "nearest";
+            string name = J(obj, "name"), tx = MyId;
+            if (txRule == "requester" && !string.IsNullOrEmpty(requester)) tx = requester;
+            else if (txRule == "nearest")
+            {
+                double la = Convert.ToDouble(obj["lat"], System.Globalization.CultureInfo.InvariantCulture), lo = Convert.ToDouble(obj["lon"], System.Globalization.CultureInfo.InvariantCulture);
+                Func<double, double, double> dist = (a, b) => { double dx = (b - lo) * Math.Cos(la * Math.PI / 180), dy = a - la; return dx * dx + dy * dy; };
+                double best = double.MaxValue; var mp = Station.Pos();
+                if (mp != null && Jobs.TncRunning) { best = dist(Convert.ToDouble(mp["lat"]), Convert.ToDouble(mp["lon"])); tx = MyId; }
+                lock (stations) foreach (var st in stations.Values)
+                {
+                    if (!Fresh(st, 120000) || J(st, "tnc") != "True" || st["lat"] == null) continue;
+                    double dd = dist(Convert.ToDouble(st["lat"], System.Globalization.CultureInfo.InvariantCulture), Convert.ToDouble(st["lon"], System.Globalization.CultureInfo.InvariantCulture));
+                    if (dd < best) { best = dd; tx = J(st, "id"); }
+                }
+            }
+            var pub = new Dictionary<string, object>(obj); pub["kill"] = kill; pub["pubVia"] = via; pub["tx"] = tx; pub["host"] = GatewayId ?? ""; pub["by"] = MyName; pub["requester"] = requester ?? MyId; pub["pts"] = Jobs.Now();
+            Originate("objPub", "status", null, pub, "p:" + name);
+            ApplyPub(pub);
+        }
+        // Every station: show the official object, and transmit it if this station's part of publishing it.
+        static readonly object pubGate = new object();
+        static void ApplyPub(Dictionary<string, object> p)
+        {
+            lock (pubGate)
+            {
+                string name = J(p, "name"), via = J(p, "pubVia") ?? "rf"; bool kill = J(p, "kill") == "True";
+                bool rf = (via == "rf" || via == "both") && J(p, "tx") == MyId, isx = (via == "is" || via == "both") && J(p, "host") == MyId;
+                if (!string.IsNullOrEmpty(J(p, "oldName")) && J(p, "oldName") != name) ObjectBeacons.Forget(J(p, "oldName"));
+                var mine = ObjectBeacons.List().FirstOrDefault(x => S2(x, "name") == name && S2(x, "nc") == "1");
+                if (kill) { if (mine != null) ObjectBeacons.Delete(name); }
+                else if (rf || isx)
+                {
+                    var rec = new Dictionary<string, object> { { "name", name }, { "oldName", name }, { "lat", p["lat"] }, { "lon", p["lon"] }, { "sym", J(p, "sym") ?? "/r" }, { "comment", J(p, "comment") ?? "" },
+                        { "path", J(p, "path") ?? "WIDE2-1" }, { "every", p.ContainsKey("every") ? p["every"] : 10 }, { "via", rf && isx ? "both" : rf ? "rf" : "is" }, { "from", Station.Call() ?? "" }, { "nc", "1" } };
+                    try { ObjectBeacons.Save(rec); } catch (Exception ex) { Log.Write("Objects: couldn't send " + name + " for Net Control: " + ex.Message); }
+                }
+                else if (mine != null) ObjectBeacons.Forget(name);                // another station sends it now
+                Events.Publish(new Dictionary<string, object> { { "type", "objPub" }, { "pub", p } });
+            }
+        }
+        public static string S2(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : ""; }
+        public static Dictionary<string, object> ObjState()
+        {
+            List<Dictionary<string, object>> l; lock (objGate) l = Reqs().ToList();
+            List<Dictionary<string, object>> pubs; lock (store) pubs = store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).Where(x => x != null).ToList();
+            var pol = new Dictionary<string, object>(); lock (stations) foreach (var st in stations.Values) pol[J(st, "id")] = Policy(J(st, "id"));
+            return new Dictionary<string, object> { { "reqs", l }, { "official", pubs }, { "policy", pol }, { "pubVia", Settings.Get("ncPubVia") ?? "rf" }, { "pubTx", Settings.Get("ncPubTx") ?? "nearest" },
+                { "toNc", ObjectsGoToNc }, { "ncName", NcId == null ? null : NameOf(NcId) }, { "isNc", IsNc } };
         }
 
         // ---- operator chat between linked CommsUnits: to one station or to everyone, with receipts, kept 7 days
@@ -4926,6 +5083,7 @@ namespace CommsUnit
                 { "name", name }, { "lat", Math.Round(lat, 5) }, { "lon", Math.Round(lon, 5) }, { "sym", sym }, { "comment", comment },
                 { "path", path }, { "every", every }, { "from", from }, { "last", Jobs.Now() }, { "step", 0 },   // being sent now; the timer mustn't send it again
                 { "via", S(o, "via") == "is" || S(o, "via") == "both" ? S(o, "via") : "rf" } };
+            if (S(o, "nc") == "1") rec["nc"] = "1";   // sent for Net Control
             Dictionary<string, object> killed = null;
             KillQueue.Cancel(name);
             lock (gate)
@@ -4960,6 +5118,8 @@ namespace CommsUnit
             KillQueue.Add(o);
         }
         public static bool SendKill(Dictionary<string, object> o) { return Send(o, true); }
+        // Stop sending an object without removing it from maps (another station sends it now).
+        public static void Forget(string name) { lock (gate) { var l = List(); int i = l.FindIndex(x => S(x, "name") == name); if (i < 0) return; l.RemoveAt(i); SaveList(l); } }
         // Any packet by radio through Dire Wolf's KISS port.
         public static bool SendPacket(string from, string path, string info)
         {
@@ -8546,7 +8706,28 @@ namespace CommsUnit
                                     if (!System.Text.RegularExpressions.Regex.IsMatch((Str(b, "from") ?? "").ToUpperInvariant(), @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("That object wasn't sent by a callsign CommsUnit can send as.");
                                     KillQueue.Add(new Dictionary<string, object> { { "name", kn }, { "lat", Convert.ToDouble(b["lat"]) }, { "lon", Convert.ToDouble(b["lon"]) }, { "sym", sym }, { "from", Str(b, "from") ?? "" }, { "path", "WIDE2-1" }, { "via", via == "is" || via == "both" ? via : "rf" }, { "comment", "" } });
                                 }
+                                else if (b.ContainsKey("delete") && Links.ObjectsGoToNc)
+                                {
+                                    var o = ObjectBeacons.List().FirstOrDefault(x => Links.S2(x, "name") == Str(b, "delete"));
+                                    if (o != null && Links.S2(o, "nc") != "1") ObjectBeacons.Delete(Str(b, "delete"));   // this station's own, sent before Net Control
+                                    else { var rq = Links.RequestObject(o ?? new Dictionary<string, object> { { "name", Str(b, "delete") }, { "lat", b.ContainsKey("lat") ? b["lat"] : 0 }, { "lon", b.ContainsKey("lon") ? b["lon"] : 0 } }, true); SendJson(s, new Dictionary<string, object> { { "requested", rq }, { "objects", ObjectBeacons.List() } }); return; }
+                                }
+                                else if (b.ContainsKey("delete") && Links.NcPublishes && ObjectBeacons.List().Any(x => Links.S2(x, "name") == Str(b, "delete") && Links.S2(x, "nc") == "1"))
+                                {
+                                    var o = ObjectBeacons.List().First(x => Links.S2(x, "name") == Str(b, "delete")); Links.Publish(o, null, true);
+                                }
                                 else if (b.ContainsKey("delete")) ObjectBeacons.Delete(Str(b, "delete"));
+                                else if (b.ContainsKey("objRequest"))
+                                {
+                                    string act = Str(b, "objRequest");
+                                    if (act == "approve") Links.Decide(Str(b, "id"), true, null, false);
+                                    else if (act == "deny") Links.Decide(Str(b, "id"), false, Str(b, "note"), false);
+                                    else if (act == "cancel") Links.CancelRequest(Str(b, "id"));
+                                    else if (act == "policy") Links.SetPolicy(Str(b, "station"), Str(b, "policy"));
+                                    else if (act == "pubVia") Settings.Set("ncPubVia", Str(b, "value") ?? "rf");
+                                    else if (act == "pubTx") Settings.Set("ncPubTx", Str(b, "value") ?? "nearest");
+                                    var st = Links.ObjState(); st["objects"] = ObjectBeacons.List(); SendJson(s, st); return;
+                                }
                                 else if (b.ContainsKey("import"))
                                 {
                                     var rows = ((System.Collections.IEnumerable)b["import"]).Cast<object>().OfType<Dictionary<string, object>>().ToList();
@@ -8554,8 +8735,11 @@ namespace CommsUnit
                                     res["objects"] = ObjectBeacons.List(); res["tnc"] = Jobs.TncRunning && ObjectBeacons.KissPort > 0;
                                     SendJson(s, res); return;
                                 }
+                                else if (Links.ObjectsGoToNc) { var rq = Links.RequestObject(b, false); SendJson(s, new Dictionary<string, object> { { "requested", rq }, { "objects", ObjectBeacons.List() } }); return; }
+                                else if (Links.NcPublishes) { Links.Publish(b, null, false); SendJson(s, new Dictionary<string, object> { { "published", true }, { "objects", ObjectBeacons.List() }, { "tnc", Jobs.TncRunning && ObjectBeacons.KissPort > 0 } }); return; }
                                 else ObjectBeacons.Save(b);
                             }
+                            if (r.Q.ContainsKey("nc")) { var st = Links.ObjState(); st["objects"] = ObjectBeacons.List(); SendJson(s, st); return; }
                             SendJson(s, new Dictionary<string, object> { { "objects", ObjectBeacons.List() }, { "tnc", Jobs.TncRunning && ObjectBeacons.KissPort > 0 } }); return;
                         }
                     case "/api/acreg":

@@ -1013,6 +1013,18 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.3.0
+- Objects through Net Control: while there's a Net Control, objects made or
+  changed at other stations go to it as requests. Net Control chooses per
+  station: publish automatically, or need approval. Requests show on its map
+  with Approve and Deny (with a note); a denied object goes back with the
+  note to change and resend, and a waiting one can be cancelled.
+- Net Control chooses how published objects go out (radio, APRS-IS through
+  the services host, both, or only on the linked maps) and which station
+  sends them on the air (nearest the object, the one that asked, or Net
+  Control). Every linked map shows the published version.
+- The TNC chip at the top starts and stops the TNC.
+
 What's new in 3.2.0
 - Net Control: a button at the top of every page. Become Net Control while
   nobody holds it; Request Net Control when another station does; on Net

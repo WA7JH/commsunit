@@ -383,6 +383,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .aprs .lab .band.tx{background:#0B6E99;color:#fff}
 .aprs .lab .band.sq{background:#D91C1C;color:#fff}
 .ncbtn{cursor:pointer;font-weight:600}.ncbtn.held{border-color:#F0B03C;color:#F0B03C}.ncbtn.req{border-color:var(--amber-dim)}.ncbtn.release{background:#F0B03C;color:#10161B;border-color:#F0B03C}
+.oreq{background:none;border:0}@keyframes oreqpulse{0%,100%{outline-color:#F0B03C}50%{outline-color:rgba(240,176,60,.2)}}
 .notestack{position:fixed;right:16px;bottom:16px;z-index:3400;display:flex;flex-direction:column;gap:8px;max-width:560px}
 .notestack .note{margin:0;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .conv.on{background:var(--raised)}
@@ -722,7 +723,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
       <button class="chip netpill ok" id="chipNet" title="Internet: working. Click to work offline."><i></i><span>Online</span></button>
       <button class="chip ncbtn" id="ncBtn" hidden type="button"></button>
-      <span class="chip" id="chipTnc"><i></i><span>TNC stopped</span></span>
+      <button class="chip" id="chipTnc" type="button" style="cursor:pointer" title="Start the TNC"><i></i><span>TNC stopped</span></button>
     </div>
   </header>
 
@@ -935,6 +936,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <h2>My objects <span class="act"><button class="btn sm ghost" id="objExport" type="button">Export CSV</button><button class="btn sm ghost" id="objImport" type="button">Import CSV…</button><input type="file" id="objFile" accept=".csv,text/csv,text/plain" style="display:none"></span></h2>
     <p class="hint" style="margin-top:-4px">Objects you place are sent on the air with your callsign, then repeated on a schedule while the TNC runs, even with this window closed. Stations and APRS-IS gateways that hear them put them on everyone's map. Drag an object on the map to move it.</p>
     <div class="note tip small" id="objCallLine" hidden style="margin-bottom:8px"></div>
+    <div id="objReqs"></div>
     <div id="objList"></div>
   </div>
   <p class="hint" style="margin-top:6px">Map data © OpenStreetMap contributors. APRS symbols from the aprs.fi symbol set by Heikki Hannikainen, OH7LZB. The map needs an internet connection.</p>
@@ -1922,6 +1924,8 @@ function connectEvents(){
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
     if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
     if (ev.type === 'nc'){ NC.onEvent(ev); return; }
+    if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
+    if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
     if (ev.type === 'tncBlocked'){ ERR.add('nosound', 'The TNC didn\'t start: no sound card is chosen', 'Dire Wolf needs the radio\'s sound card. Without one it would use the Windows default devices and <b>transmit into the PC speakers instead of the radio</b>, so CommsUnit doesn\'t start it. Choose the sound card under Radio and interface, then start the TNC.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){} }, 80); }); return; }
     if (ev.type === 'isStatus'){ ISF.onStatus(ev); return; }
     if (ev.type === 'object'){ OBJ.load(); return; }
@@ -1961,6 +1965,8 @@ function connectEvents(){
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
     else if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
     else if (ev.type === 'nc'){ NC.onEvent(ev); return; }
+    else if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
+    else if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
     else if (ev.type === 'tncBlocked'){ ERR.add('nosound', 'The TNC didn\'t start: no sound card is chosen', 'Dire Wolf needs the radio\'s sound card. Without one it would use the Windows default devices and <b>transmit into the PC speakers instead of the radio</b>, so CommsUnit doesn\'t start it. Choose the sound card under Radio and interface, then start the TNC.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){} }, 80); }); return; }
     else if (ev.type === 'isStatus'){ ISF.onStatus(ev); return; }
     else if (ev.type === 'object'){ OBJ.load(); return; }
@@ -2013,7 +2019,7 @@ function go(page){
   if (page==='heard') renderHeard();
   if (page==='chat') CHAT.open(CHAT.cur);
   if (page==='weather') WXS.load(true);
-  if (page==='map') { MAP.show(); setTimeout(() => WXS.badge(), 300); }
+  if (page==='map') { MAP.show(); setTimeout(() => { WXS.badge(); OREQ.drawPending(); }, 300); }
   if (page==='messages') MSG.render();
   if (page==='apps') renderApps();
 }
@@ -2141,7 +2147,7 @@ function setRunning(on){
   $('#tncBtnSub').textContent = kt ? (on ? 'Running ' : 'Uses ') + kt : on ? 'Running with '+(TNC.conf||'direwolf.conf') : 'Uses '+($('#optConf').value||'direwolf.conf');
   $('#dotTnc').classList.toggle('show', on);
   $('#chipTnc').className = 'chip'+(on?' run':'');
-  $('#chipTnc span').textContent = on ? 'TNC running' : 'TNC stopped';
+  $('#chipTnc span').textContent = on ? 'TNC running' : 'TNC stopped'; $('#chipTnc').title = on ? 'Stop the TNC' : 'Start the TNC';
   $('#sendOff').style.display = on ? 'none' : '';
   $('#cfRestart').style.display = on && CF.savedSinceStart ? '' : 'none';
   renderFacts();
@@ -2162,6 +2168,7 @@ function renderFacts(){
 }
 
 $('#tncToggle').onclick = async () => { if (TNC.running && TNC.job) stopTnc(); else startTnc(); };
+$('#chipTnc').onclick = () => $('#tncToggle').click();   // the chip at the top starts and stops it too
 async function stopTnc(){
   if (!TNC.running || !TNC.job) return;
   TNC.stopping = true;
@@ -4670,6 +4677,70 @@ const MESH = {
 };
 /* ---- APRS-IS gateway: one linked CommsUnit takes in APRS-IS and shares it; chosen automatically */
 /* ---- Net Control: one linked CommsUnit coordinates; any can claim it, it changes hands by request and release */
+/* ---- objects through Net Control: requests from this station, approvals on Net Control, the official objects */
+const OREQ = {
+  st:null, marks:{},
+  async load(){ try { this.st = await api('/api/objects?nc=1'); } catch(e){ return; } this.render(); (this.st.official || []).forEach(p => this.onPub(p, true)); },
+  onEvent(ev){
+    if (ev.new) toast(ev.from + ' asks to publish ' + ev.name + '. Approve or deny it on the map.');
+    if (ev.decided === 'approved') toast((ev.auto ? 'Published ' : 'Net Control approved ') + ev.name + '.');
+    if (ev.decided === 'denied') toast('Net Control denied ' + ev.name + (ev.note ? ': ' + ev.note : '') + '. Change it and send it again.', true);
+    this.load();
+  },
+  // the official version on every map, as an object labeled with Net Control
+  onPub(p, quiet){
+    if (!p || !p.name || p.lat == null) return;
+    const lat = +p.lat, lon = +p.lon, la = Math.abs(lat), lo = Math.abs(lon), d2 = (n, w) => String(Math.floor(n)).padStart(w, '0'), mm = n => ((n % 1) * 60).toFixed(2).padStart(5, '0');
+    const pos = d2(la, 2) + mm(la) + (lat < 0 ? 'S' : 'N') + (p.sym || '/r')[0] + d2(lo, 3) + mm(lo) + (lon < 0 ? 'W' : 'E') + (p.sym || '/r')[1];
+    const t = new Date(+p.pts || Date.now()), ts = String(t.getUTCDate()).padStart(2, '0') + String(t.getUTCHours()).padStart(2, '0') + String(t.getUTCMinutes()).padStart(2, '0') + 'z';
+    const line = 'NETCTL>APDW18:;' + String(p.name).padEnd(9).slice(0, 9) + (p.kill ? '_' : '*') + ts + pos + (p.comment || '');
+    const ap = aprsParse(line); if (!ap) return;
+    MAP.feed(ap, 'rf', {ts:+p.pts || Date.now(), via:'Net Control (' + (p.by || '') + ')'});
+  },
+  settings(d){
+    const st = this.st || {}, pol = st.policy || {}, stations = (d.stations || []);
+    const rows = stations.map(x => `<div class="row" style="gap:8px;align-items:center"><span class="small" style="min-width:140px">${esc(x.name || x.call)}</span><select class="sm" data-objpol="${esc(x.id)}" style="width:auto"><option value="approve" ${pol[x.id] !== 'auto' ? 'selected' : ''}>Needs approval</option><option value="auto" ${pol[x.id] === 'auto' ? 'selected' : ''}>Publishes automatically</option></select></div>`).join('');
+    return `<h4 style="margin:12px 0 4px;font-size:13px">Objects from linked stations</h4><div class="hint" style="margin-bottom:6px">Objects made at other stations come here first. Choose who needs your approval, and how published objects go out.</div>${rows || '<div class="hint">No linked stations yet.</div>'}
+      <div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="pubVia">Publish objects</label><select id="pubVia" class="sm" style="width:auto">${[['rf','By radio'],['is','To APRS-IS (through the services host)'],['both','Both'],['map','Only on the linked maps']].map(([k, n]) => `<option value="${k}" ${st.pubVia === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <label class="small" for="pubTx">sent on the air by</label><select id="pubTx" class="sm" style="width:auto">${[['nearest','The station nearest the object (with its TNC running)'],['requester','The station that asked'],['nc','This station (Net Control)']].map(([k, n]) => `<option value="${k}" ${st.pubTx === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+  },
+  render(){
+    const st = this.st; if (!st) return;
+    const el = $('#objReqs'); const out = (st.reqs || []).filter(r => r.dir === 'out' && r.state !== 'cancelled').slice(-12).reverse();
+    const lbl = r => r.state === 'pending' ? '<span class="chip">Waiting for Net Control</span>' : r.state === 'approved' ? '<span class="chip ok">' + (r.auto ? 'Published' : 'Approved') + '</span>' : '<span class="chip bad">Denied</span>';
+    const top = st.toNc ? `<div class="note tip small" style="margin-bottom:8px">Net Control (${esc(st.ncName || '')}) publishes objects for every linked station. Objects you add or change go to it first.</div>` : '';
+    el.innerHTML = top + (out.length ? `<div style="margin-bottom:10px"><b class="small">Sent to Net Control</b>${out.map(r => `<div class="objrow"><span class="nm">${esc(r.name)}${r.kill ? ' (remove)' : ''}</span> ${lbl(r)}<span class="meta">${r.state === 'denied' && r.note ? 'Net Control: ' + esc(r.note) : ''}</span>${r.state === 'pending' ? `<button class="btn sm ghost" data-oreqcancel="${esc(r.id)}">Cancel</button>` : r.state === 'denied' && !r.kill ? `<button class="btn sm ghost" data-oreqedit="${esc(r.id)}">Change and resend</button>` : ''}</div>`).join('')}</div>` : '');
+    this.drawPending();
+    if (typeof LINK !== 'undefined' && LINK.d && LINK.d.nc && LINK.d.nc.me) MESH.render(LINK.d);
+  },
+  // Net Control: each request waiting for approval is a marker on the map with Approve and Deny
+  drawPending(){
+    if (!MAP.map) return;
+    const pend = ((this.st && this.st.reqs) || []).filter(r => r.dir === 'in' && r.state === 'pending');
+    Object.keys(this.marks).forEach(k => { if (!pend.some(r => r.id === k)) { this.marks[k].remove(); delete this.marks[k]; } });
+    pend.forEach(r => {
+      if (this.marks[r.id]) return; const o = r.obj || {}, z = MAP.sz();
+      const icon = L.divIcon({className:'aprs oreq', html:`<div style="outline:3px solid #F0B03C;outline-offset:2px;border-radius:50%;animation:oreqpulse 1.4s infinite">${symHtml((o.sym || '/r')[0], (o.sym || '/r')[1], z)}</div>`, iconSize:[z, z], iconAnchor:[z/2, z/2], popupAnchor:[0, -z/2]});
+      const m = L.marker([+o.lat, +o.lon], {icon, zIndexOffset:2000}).addTo(MAP.map);
+      m.bindPopup(`<div class="pp"><div class="pp-t">${esc(r.fromName)} asks to ${r.kill ? 'remove' : 'publish'} <b>${esc(r.name)}</b></div><div class="pp-m">${esc(o.comment || '')}</div><input class="mono" data-oreqnote="${esc(r.id)}" placeholder="Note if you deny (what to change)" style="width:100%;margin:6px 0"><div class="pp-a"><a href="#" class="pp-b" data-oreqok="${esc(r.id)}">Approve</a><a href="#" class="pp-b" data-oreqno="${esc(r.id)}">Deny</a></div></div>`);
+      this.marks[r.id] = m;
+    });
+  },
+  async act(body, msg){ try { this.st = await api('/api/objects', body); this.render(); if (msg) toast(msg); MAP.map && MAP.map.closePopup(); } catch(e){ toast(e.message, true); } }
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-oreqok],[data-oreqno],[data-oreqcancel],[data-oreqedit]'); if (!t) return; e.preventDefault();
+  if (t.dataset.oreqok) OREQ.act({objRequest:'approve', id:t.dataset.oreqok}, 'Approved and published.');
+  else if (t.dataset.oreqno) { const n = document.querySelector(`[data-oreqnote="${t.dataset.oreqno}"]`); OREQ.act({objRequest:'deny', id:t.dataset.oreqno, note:n ? n.value : ''}, 'Denied. The station can change it and send it again.'); }
+  else if (t.dataset.oreqcancel) OREQ.act({objRequest:'cancel', id:t.dataset.oreqcancel}, 'Request cancelled.');
+  else { const r = ((OREQ.st && OREQ.st.reqs) || []).find(x => x.id === t.dataset.oreqedit); if (r) { const o = r.obj || {}; OBJ.open(null, +o.lat, +o.lon); setTimeout(() => { $('#oName').value = o.name || ''; $('#oComment').value = o.comment || ''; if (o.sym) OBJ.setSym(o.sym); }, 0); } }
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset && e.target.dataset.objpol) OREQ.act({objRequest:'policy', station:e.target.dataset.objpol, policy:e.target.value}, 'Saved.');
+  else if (e.target.id === 'pubVia') OREQ.act({objRequest:'pubVia', value:e.target.value}, 'Saved.');
+  else if (e.target.id === 'pubTx') OREQ.act({objRequest:'pubTx', value:e.target.value}, 'Saved.');
+});
+
 const NC = {
   d:null,
   async act(op, on){ try { LINK.d = await api('/api/links', {action:'nc', op, on:on ? 'true' : 'false'}); LINK.render(); } catch(e){ toast(e.message, true); } },
@@ -4694,7 +4765,7 @@ const NC = {
     const callRow = n && n.me
       ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="ncCall">Objects from every station go out as</label><input id="ncCall" class="mono" style="width:130px" placeholder="each station's own" value="${esc(d.ncObjCall || '')}"><button class="btn sm" data-ncsetcall="nc">Set</button><span class="hint">A club or organization call such as KC7Z, or blank for each station's own.</span></div>`
       : !n ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="ownCall">This station's objects go out as</label><input id="ownCall" class="mono" style="width:130px" placeholder="${esc(MY.call || 'your call')}" value="${esc(d.ownObjCall || '')}"><button class="btn sm" data-ncsetcall="own">Set</button><span class="hint">Your own call, or a club call you're authorized to use. Net Control's choice replaces this while there is one.</span></div>` : '';
-    return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><h4 style="margin:0 0 4px;font-size:13px">Net Control</h4><div class="small">${who}${bkTxt}</div>${acts ? `<div class="row" style="gap:8px;margin-top:6px">${acts}</div>` : ''}${callRow}</div>`;
+    return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><h4 style="margin:0 0 4px;font-size:13px">Net Control</h4><div class="small">${who}${bkTxt}</div>${acts ? `<div class="row" style="gap:8px;margin-top:6px">${acts}</div>` : ''}${callRow}${n && n.me ? OREQ.settings(d) : ''}</div>`;
   },
   // notices that need the operator: a request to this Net Control, or this station chosen as the backup
   show(d){
@@ -7065,6 +7136,8 @@ const OBJ = {
       const r = await api('/api/objects', Object.assign({from:MY.call||''}, o));
       MAP.objs = r.objects; this.render(); MAP.drawObjs();
       if (!quiet) this.close();
+      if (r.requested) { toast('Sent ' + o.name + ' to Net Control (' + (r.requested.toName || 'Net Control') + '). It goes out once Net Control publishes it.'); OREQ.load(); return; }
+      if (r.published) { toast('Published ' + o.name + ' to every linked CommsUnit.'); OREQ.load(); return; }
       toast(r.tnc ? 'Sent '+o.name : 'Saved '+o.name+'. It goes out when the TNC is running.');
     } catch(e){ if (quiet) { toast(e.message, true); MAP.drawObjs(); } else { $('#objState').className = 'state bad'; $('#objState').textContent = e.message; } }
   }
@@ -7098,7 +7171,7 @@ $('#objSave').onclick = () => {
 };
 $('#objDelete').onclick = async () => {
   const o = OBJ.cur; if (!o) return;
-  try { const r = await api('/api/objects', {delete:o.name}); MAP.objs = r.objects; OBJ.render(); MAP.drawObjs(); OBJ.close(); toast(r.tnc ? 'Deleted '+o.name+' and told other stations to remove it' : 'Deleted '+o.name+'. Start the TNC next time first so other maps remove it too.'); }
+  try { const r = await api('/api/objects', {delete:o.name, lat:o.lat, lon:o.lon}); MAP.objs = r.objects; OBJ.render(); MAP.drawObjs(); OBJ.close(); if (r.requested) { toast('Asked Net Control to remove ' + o.name + '.'); OREQ.load(); return; } toast(r.tnc ? 'Deleted '+o.name+' and told other stations to remove it' : 'Deleted '+o.name+'. Start the TNC next time first so other maps remove it too.'); }
   catch(e){ $('#objState').className='state bad'; $('#objState').textContent = e.message; }
 };
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#objDlg').classList.contains('show')) OBJ.close(); });
@@ -7689,7 +7762,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); LINK.load(); CHAT.load(); ISTX.load();
+  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');
   let done = false; try { done = localStorage.getItem('dws.setupDone') === '1'; } catch(e){}
