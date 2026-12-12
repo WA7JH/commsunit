@@ -153,7 +153,9 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **Object callsign (3.2).** Net Control can set the callsign every station's objects go out under, such as the club call KC7Z; each station's object list then says "Your objects are being sent as KC7Z". It carries over when Net Control changes hands. With no Net Control, each station can choose its own (Linked stations, Net Control). Sending to APRS-IS still needs the station's own callsign and passcode, so objects sent there under another call are refused by APRS-IS.
 - **Objects to APRS-IS through the services host (3.5).** A linked station that can't reach APRS-IS itself (no internet, or not logged in) hands its APRS-IS objects to the services host. If the host has a club or group call under **Also send as**, they go out under that call. Otherwise they go out under the station's own call, using the passcode saved in that station's Internet (APRS-IS) section; without one, the station gets a message asking for it. Radio isn't affected.
 - **Objects through Net Control (3.3).** While a station is Net Control, an object made or changed at any other station goes to Net Control as a request, and the object list says so. Net Control chooses, per station (Linked stations, Net Control), whether that station's objects **publish automatically** or **need approval**. A request needing approval shows on Net Control's map as a pulsing marker at the object's spot: open it to **Approve** or **Deny** (with a note saying what to change). A denied object comes back to the station that sent it with the note and a **Change and resend** button; a waiting one can be **cancelled**. Removing a published object is a request too. Net Control also chooses how published objects go out (by radio, to APRS-IS through the services host, both, or only on the linked maps) and which station sends them on the air: the station nearest the object with its TNC running, the station that asked, or Net Control itself. Every linked map shows the published object as Net Control's. Requests and published objects are kept for 7 days and catch up after an outage; if Net Control changes, waiting requests go to the new one. With no Net Control, objects work as before.
-- **Not yet:** APRS messages heard at other stations aren't shown (operators use Station chat). ICS forms, and internet data (map tiles, radar, warnings, lightning) passed to stations without internet come in the next versions.
+- **APRS messages across linked stations (3.6).** A message addressed to a linked station reaches it wherever it was heard: by its own radio, by another linked station's radio, or from APRS-IS through the services host (which adds the linked stations' calls to its APRS-IS filter). The ack goes back the way the message came: by radio from the linked station that heard it (as third-party traffic from that station's own call, carrying yours inside), or to APRS-IS through the host (under your call with your passcode, or as third-party traffic). Replies in that conversation go back the same way; if that route goes away, they fall back to your own radio, then APRS-IS.
+- **Services host chip (3.6).** The top bar on every linked station shows the host: **Host: WA7JH** (green when reachable, amber when its last answer was a problem, red when it can't be reached or nobody can host), or **Hosting for 2 stations** on the host. An arrow flashes when data goes to (or arrives at) the host; hovering shows what was sent last, how much in the last 10 minutes, and the last answer. Clicking it opens the Services host section.
+- **Not yet:** ICS forms, and internet data (map tiles, radar, warnings, lightning) passed to stations without internet come in the next versions.
 
 ### Your radio and interface
 
@@ -402,6 +404,20 @@ The controls above the map come in five panels. The **Hide controls** button at 
 | Dark map | The same map in dark colors. |
 | Pop out | Opens the map in its own window. |
 
+### Finding things, and showing only what you searched for
+
+The **List** button on the map opens a window listing stations, objects, aircraft and ships. Type in its box to find a callsign, object name, tail number, ship name or MMSI; click a result to go to it. Tick **Show only matches on the map** to hide everything that doesn't match the search, for example every unit except the ones you're tracking. Untick it, or clear the search, to show everything again.
+
+### History playback
+
+CommsUnit keeps every position it hears (from its radio, APRS-IS and linked stations), with each object's symbol and comment, for 7 days. Aircraft and ships are kept every 15 and 30 seconds.
+
+1. Click a station, object, aircraft or ship and choose **History**. A time bar opens at the top of the map.
+2. **Play** moves it along its track as it happened, at 1× to 300×. Its label shows its comment at that moment, and "removed" when it was killed. Drag the slider to jump to a time.
+3. Add more with **History** in other windows to watch them together, for example a road-closure object and the unit responding to it. **×** takes one out.
+4. Choose how far back (last hour to 7 days). **GPX** and **CSV** save what's shown.
+5. **Close** returns to the live map. While something is being played back, its live marker is hidden so the two don't overlap.
+
 ### Info windows
 
 Click anything on the map to open its window. Depending on what it is, you'll find:
@@ -415,6 +431,8 @@ Click anything on the map to open its window. Depending on what it is, you'll fi
 - **Time rings:** see [Time rings](#time-rings).
 - **Send to APRS:** see [Sending aircraft to APRS](#sending-aircraft-to-aprs) and [Sending ships to APRS](#sending-ships-to-aprs).
 - **Kill:** removes an object your station sent (see [Your own objects](#your-own-objects)).
+- **Edit** and **Remove everywhere** (objects from other stations): see [Changing other stations' objects](#changing-other-stations-objects).
+- **History:** plays back where it went and what changed. See [History playback](#history-playback).
 - **Flash lights:** turns a vehicle's light bar on or off by hand.
 - **Name this ship:** for a ship that's only showing its MMSI number.
 
@@ -508,6 +526,17 @@ What happens after that:
 - **Kill:** this button appears in the window of any object your station sent. That includes objects your callsign sent from another program, which get a one-off removal with the same name.
 
 ---
+
+### Changing other stations' objects
+
+Any station can update or remove any object, for example to mark a blocked road as cleared.
+
+- **Edit** in the object's window changes its comment, symbol, position or schedule. **Remove everywhere** takes it off every map, with an optional note for the log; one last update with "CLEARED" in front of the comment goes out first, for maps such as aprs.fi that keep showing a killed object for a while, then the kill.
+- **A linked CommsUnit's object:** the change goes to that station over the links, and it sends it under its own callsign. If it's offline, the change waits and is sent when it comes back; until then the object's window says the change is pending.
+- **Anything else (heard on the air or from APRS-IS):** this station takes the object over and sends it under your callsign (or the object callsign Net Control set), with the same name. APRS allows this: the last station to send an object owns it. Other programs vary in whether they stop sending their own version.
+- **When someone takes over one of yours:** a CommsUnit that hears another station (not a linked one) send or kill one of its objects nearby stops sending it, so the two don't fight. The object shows "Taken over by …, not being sent" in My objects. A same-name object far away (frequency objects are reused) doesn't count.
+- **The log:** **Changes and removed objects** in My objects lists who created, changed, removed or took over each object in the last 7 days, and what changed ("comment 'Road blocked' → 'Cleared 07:10'"). It's shared with linked stations.
+- **Restore** puts an object back the way it was before a change, and sends it. The owner, the station that made the change and Net Control can restore.
 
 ### Digipeaters, weather stations and EOCs
 

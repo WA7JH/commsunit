@@ -382,9 +382,13 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .aprs .lab .band.rb{background:#B9C3C9}
 .aprs .lab .band.tx{background:#0B6E99;color:#fff}
 .aprs .lab .band.sq{background:#D91C1C;color:#fff}
+.playbar{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:900;background:var(--panel,#1b232b);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:min(820px,calc(100% - 260px));box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.playbar select{width:auto;flex:0 0 auto}.playbar .pt{font:600 18px/1.1 var(--mono,monospace);min-width:13ch;text-align:center}.playbar input[type=range]{flex:1;min-width:200px}.playbar .pk{display:flex;gap:6px;flex-wrap:wrap;width:100%;font-size:12px}.playbar .pk span{border:1px solid var(--line);border-radius:999px;padding:1px 8px}.playbar .pk button{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 4px}
+.playmk{position:relative}.playmk .pl{position:absolute;left:100%;top:-4px;margin-left:4px;white-space:nowrap;font:600 11px/1.25 system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}.playmk .pl i{display:block;font-weight:400;font-style:normal;opacity:.85;max-width:240px;overflow:hidden;text-overflow:ellipsis}.playmk.dead{opacity:.35}
+.hostchip{cursor:pointer;gap:6px}.hostchip .hdot{width:8px;height:8px;border-radius:50%;background:var(--ok,#3fb950);display:inline-block}.hostchip.amber .hdot{background:#F0B03C}.hostchip.red .hdot{background:#E5484D}.hostchip .harr{display:inline-block;width:10px;opacity:0;font-size:11px;transition:opacity .25s}.hostchip.flash .harr{opacity:1}
 .ncbtn{cursor:pointer;font-weight:600}.ncbtn.held{border-color:#F0B03C;color:#F0B03C}.ncbtn.req{border-color:var(--amber-dim)}.ncbtn.release{background:#F0B03C;color:#10161B;border-color:#F0B03C}
 .oreq{background:none;border:0}@keyframes oreqpulse{0%,100%{outline-color:#F0B03C}50%{outline-color:rgba(240,176,60,.2)}}
-.notestack{position:fixed;right:16px;bottom:16px;z-index:3400;display:flex;flex-direction:column;gap:8px;max-width:560px}
+.notestack{position:fixed;right:16px;bottom:16px;z-index:1900;display:flex;flex-direction:column;gap:8px;max-width:560px}
 .notestack .note{margin:0;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .conv.on{background:var(--raised)}
 .emgbar{position:fixed;left:0;right:0;top:0;z-index:3500;display:none;background:#B3121B;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35);font:600 14px var(--body, system-ui, sans-serif)}
@@ -723,6 +727,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
       <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
       <button class="chip netpill ok" id="chipNet" title="Internet: working. Click to work offline."><i></i><span>Online</span></button>
+      <button class="chip hostchip" id="hostChip" hidden type="button" title="Services host"><span class="hdot"></span><span class="htxt"></span><span class="harr" aria-hidden="true"></span></button>
       <button class="chip ncbtn" id="ncBtn" hidden type="button"></button>
       <button class="chip" id="chipTnc" type="button" style="cursor:pointer" title="Start the TNC"><i></i><span>TNC stopped</span></button>
     </div>
@@ -940,6 +945,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="note tip small" id="objCallLine" hidden style="margin-bottom:8px"></div>
     <div id="objReqs"></div>
     <div id="objList"></div>
+    <details id="objLogBox" class="more" style="margin-top:10px"><summary>Changes and removed objects <span class="muted small" id="objLogN"></span></summary><div id="objLog" class="small" style="margin-top:6px"></div></details>
   </div>
   <p class="hint" style="margin-top:6px">Map data © OpenStreetMap contributors. APRS symbols from the aprs.fi symbol set by Heikki Hannikainen, OH7LZB. The map needs an internet connection.</p>
 </section>
@@ -1778,7 +1784,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
       <div class="state" id="objState" style="margin-top:10px"></div>
     </div>
-    <footer><button class="btn ghost" id="objDelete" style="display:none">Delete and remove from maps</button><span style="margin-left:auto"></span><button class="btn" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary" id="objSave">Save and send</button></footer>
+    <footer><button class="btn ghost" id="objDelete" style="display:none">Delete and remove from maps</button><span style="margin-left:auto"></span><button class="btn ghost" id="objHist" style="display:none" title="Play back this object's history">History</button><button class="btn" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary" id="objSave">Save and send</button></footer>
   </div>
 </div>
 
@@ -1967,10 +1973,12 @@ function connectEvents(){
     if (ev.seq <= lastSeq) return;
     lastSeq = ev.seq;
     if (ev.type === 'is'){ ISF.onLine(ev.line, ev.ts); return; }
-    if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src); return; }
+    if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
     if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
+    if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
+    if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
     if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
@@ -2009,10 +2017,12 @@ function connectEvents(){
     if (ev.type === 'start'){ j.cmd = ev.cmd; j.ts = ev.ts; j.auto = !!ev.auto; startHooks.forEach(f=>f(j)); }
     else if (ev.type === 'restart' || ev.type === 'restartGaveUp'){ restartHooks.forEach(f=>f(ev)); }
     else if (ev.type === 'is'){ ISF.onLine(ev.line, ev.ts); return; }
-    else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src); return; }
+    else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     else if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
     else if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
+    else if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
+    else if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     else if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     else if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
     else if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
@@ -3692,7 +3702,8 @@ const MSG = {
       const k = from+'|'+no;
       if (!this.lastAck[k] || Date.now()-this.lastAck[k] > 10000) {
         this.lastAck[k] = Date.now(); const ack = `:${from.padEnd(9,' ')}:ack${no}`;
-        if (p.viaIs) api('/api/istx', {src:MY.call, send:ack, what:'ack to '+from}).catch(()=>{});
+        if (p.route) api('/api/links', {action:'msgVia', vid:p.route.vid, route:p.route.kind, to:from, info:ack}).then(r => { if (r && !r.ok) console.warn('Ack through ' + p.route.name + ': ' + r.error); }).catch(()=>{});   // back the way it came
+        else if (p.viaIs) api('/api/istx', {src:MY.call, send:ack, what:'ack to '+from}).catch(()=>{});
         else sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${ack}`).catch(()=>{});
       }
     }
@@ -3711,7 +3722,8 @@ const MSG = {
     if (dup) return;
     c.items.push(isQuery ? {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs, note:'Answered automatically'} : {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs});
     if (isQuery) { if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1; this.save(); this.badge(); this.render(); return; }
-    if (p.viaIs && !c.via && ISTX.ready()) c.via = 'is';   // reply the way it came
+    if (p.route) c.route = p.route; else c.route = null;   // replies go back the way the last message came
+    if (p.viaIs && !p.route && !c.via && ISTX.ready()) c.via = 'is';   // reply the way it came
     if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1;
     this.save(); this.badge(); this.render();
     if (fresh) toast('Message from '+from+': '+text);
@@ -3754,6 +3766,11 @@ const MSG = {
       else { it.tries--; it.status = 'wait'; it.note = 'Waiting for the internet'; it.waitSince = it.waitSince || Date.now(); this.save(); this.render(); return; }
     }
     if (via === 'both' && !NET.online) via = 'rf';
+    const c0 = this.convs[to];
+    if (c0 && c0.route && !c0.via) {   // the conversation came in through a linked station: answer through it
+      try { const r = await api('/api/links', {action:'msgVia', vid:c0.route.vid, route:c0.route.kind, to, info}); if (r.ok) { it.note = 'Sent through ' + (c0.route.kind === 'is' ? 'the services host (APRS-IS)' : c0.route.name); this.save(); this.render(); return; } err = r.error; } catch(e){ err = e.message; }
+      c0.route = null;   // that route is gone: fall back to this station's own radio, then APRS-IS
+    }
     if (via !== 'is' && TNC.running) { try { await sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${info}`); sent++; } catch(e){ err = e.message; } }
     if (via !== 'rf') { try { await api('/api/istx', {src:MY.call, send:info, what:'message to '+to}); sent++; } catch(e){ err = e.message; } }
     if (!sent) { it.status = 'fail'; it.note = err || 'Nothing to send it with'; }
@@ -4765,18 +4782,21 @@ setInterval(() => { try { if (CFM.ready && $('section[data-page="setup"]').class
 /* ================================================ COMMSUNIT LINKS */
 /* ---- what linked CommsUnits hear by radio: one shared picture, each item labeled with the stations that heard it */
 const MESH = {
-  onLine(line, ts, via, src){
+  onLine(line, ts, via, src, vid){
     const ap = aprsParse(line); if (!ap) return;
-    if (ap.info && ap.info[0] === ':' && ap.info[10] === ':') return;   // APRS messages heard elsewhere aren't shown (operators use Station chat)
+    if (ap.info && ap.info[0] === ':' && ap.info[10] === ':') {   // an APRS message heard at a linked station, or from APRS-IS through the host
+      try { MSG.onPacket({info:ap.info, src:ap.src, ts:ts || Date.now(), dir:'rx', viaIs:src === 'is', route:{vid:vid || '', kind:src === 'is' ? 'is' : 'rf', name:via || ''}}); } catch(e){ console.error(e); }
+      return;
+    }
     if (src === 'is') MAP.feed(ap, 'is', {ts:ts || Date.now(), isVia:via || '?'});   // APRS-IS through the mesh's gateway
     else MAP.feed(ap, 'rf', {ts:ts || Date.now(), via:via || '?'});
   },
-  async loadRecent(){ try { const r = await api('/api/links?recent=1'); (r.items || []).forEach(it => this.onLine(it.line, it.ts, it.via, it.src)); } catch(e){} },
+  async loadRecent(){ try { const r = await api('/api/links?recent=1'); (r.items || []).forEach(it => this.onLine(it.line, it.ts, it.via, it.src, it.vid)); } catch(e){} },
   ago(ms){ const s = Math.round(ms / 1000); return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; },
   render(d){
     const el = $('#lkMesh'); if (!el) return;
     const st = (d && d.stations) || [];
-    NC.show(d); GW.show(d);
+    NC.show(d); GW.show(d); HOSTCHIP.show(d);
     if (!d || !d.on || !st.length) { el.innerHTML = d && d.on ? NC.panel(d) : ''; return; }
     const row = x => {
       const reach = x.reach == null ? '<span class="bad">Not reachable</span>' : x.reach === 1 ? 'Direct' : 'Via ' + esc(x.via || 'another station') + ' · ' + x.reach + ' hops';
@@ -4927,6 +4947,35 @@ document.addEventListener('click', e => {
     api('/api/links', {action:'objCall', which:w, call:v}).then(r => { LINK.d = r; LINK.render(); toast(v.trim() ? 'Objects will go out as ' + v.trim().toUpperCase() + '.' : 'Objects go out under each station\'s own call.'); }).catch(x => toast(x.message, true)); }
 });
 
+// Top-bar chip on every linked station: who the services host is, whether it's reachable, and data going to it.
+const HOSTCHIP = {
+  d:null, flashT:null, reloadT:null,
+  show(d){
+    this.d = d; const b = $('#hostChip'); if (!b) return;
+    const g = d && d.gateway, linked = d && d.on && (d.linkedCount || 0) > 0;
+    b.hidden = !linked; if (!linked) return;
+    const a = d.hostAct || {}, bad = a.result === 'err';
+    let txt, cls, tip;
+    if (!g) { txt = d.gwAlone ? 'No services host' : 'Host: choosing…'; cls = d.gwAlone ? 'red' : 'amber'; tip = d.gwAlone ? 'No linked station with internet can host services.' : 'A services host is chosen once a linked station has internet.'; }
+    else if (g.me) { txt = 'Hosting for ' + d.linkedCount + ' station' + (d.linkedCount === 1 ? '' : 's'); cls = bad ? 'amber' : ''; }
+    else { txt = 'Host: ' + g.name; cls = !g.reach ? 'red' : bad ? 'amber' : ''; }
+    if (g) {
+      const when = a.lastAt ? new Date(a.lastAt).toLocaleTimeString() : '';
+      tip = g.me ? (a.lastAt ? 'Received from ' + (a.lastFrom || 'a linked station') + ' ' + when + ' (' + a.lastWhat + ')' : 'Nothing received from linked stations yet') + ' · ' + (a.count10 || 0) + ' items in the last 10 minutes · ' + (a.relayed10 || 0) + ' objects sent to APRS-IS for others since start'
+        : (!g.reach ? g.name + ' can\'t be reached right now. ' : '') + (a.lastAt ? 'Last sent toward ' + g.name + ' ' + when + ' (' + a.lastWhat + ')' : 'Nothing sent to ' + g.name + ' yet') + ' · ' + (a.count10 || 0) + ' items in the last 10 minutes'
+          + (a.result ? ' · last answer: ' + (a.result === 'ok' ? 'sent' : a.err) : '');
+      if (g.me && a.result === 'err') tip += ' · last problem: ' + a.err;
+    }
+    b.className = 'chip hostchip' + (cls ? ' ' + cls : '') + (b.classList.contains('flash') ? ' flash' : '');
+    b.querySelector('.htxt').textContent = txt; b.querySelector('.harr').textContent = g && g.me ? '⬇' : '⬆'; b.title = tip;
+  },
+  act(ev){
+    const b = $('#hostChip'); if (b && !b.hidden && ev.dir !== 'result') { b.classList.add('flash'); clearTimeout(this.flashT); this.flashT = setTimeout(() => b.classList.remove('flash'), 600); }
+    if (!this.reloadT) this.reloadT = setTimeout(async () => { this.reloadT = null; try { const d = await api('/api/links'); this.show(d); } catch(e){} }, ev.dir === 'result' ? 200 : 3000);
+  }
+};
+setInterval(async () => { if (!HOSTCHIP.d || !HOSTCHIP.d.on) return; try { HOSTCHIP.show(await api('/api/links')); } catch(e){} }, 30000);
+$('#hostChip').addEventListener('click', () => { go('setup'); try { CFM.show('radio', true); } catch(e){} setTimeout(() => { const h = [...document.querySelectorAll('#lkMesh h4')].find(x => /Services host/.test(x.textContent)); if (h) h.scrollIntoView({block:'center'}); }, 200); });
 const GW = {
   d:null,
   panel(d){
@@ -5485,7 +5534,7 @@ const OVL = {
 /* ================================================ MAP LIST WINDOW */
 // A movable, resizable window listing what's on the map: stations by callsign, aircraft by tail number, ships by name or MMSI.
 const MLIST = {
-  el:null, sig:'', prefs:{show:false, open:{st:true, ac:true, sh:true}},
+  el:null, sig:'', prefs:{show:false, open:{st:true, ob:true, ac:true, sh:true}},
   load(){ try { Object.assign(this.prefs, JSON.parse(localStorage.getItem('dws.mapList') || '{}')); } catch(e){} },
   save(){ try { const el = this.el; if (el) Object.assign(this.prefs, {x:el.offsetLeft, y:el.offsetTop, w:el.offsetWidth, h:el.offsetHeight}); localStorage.setItem('dws.mapList', JSON.stringify(this.prefs)); } catch(e){} },
   init(){
@@ -5493,7 +5542,8 @@ const MLIST = {
     const box = $('#mapBox'), el = this.el = document.createElement('div');
     el.className = 'maplist'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Stations, aircraft and ships on the map');
     el.innerHTML = `<div class="mlh" title="Drag to move"><b>On the map</b><button type="button" class="mlx" aria-label="Hide the list" title="Hide">×</button></div>
-      <input class="mlq" type="search" placeholder="Find a callsign, tail number, name or MMSI" aria-label="Find on the map">
+      <input class="mlq" type="search" placeholder="Find a callsign, object, tail number, name or MMSI" aria-label="Find on the map">
+      <label class="check small mlonly"><input type="checkbox" class="mlo"> Show only matches on the map</label>
       <div class="mlb"></div>`;
     box.appendChild(el); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
     const p = this.prefs; if (p.w) { el.style.width = p.w + 'px'; el.style.height = p.h + 'px'; }
@@ -5508,7 +5558,8 @@ const MLIST = {
       hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); ev.preventDefault();
     });
     el.querySelector('.mlx').onclick = () => this.show(false);
-    el.querySelector('.mlq').addEventListener('input', () => { this.sig = ''; this.render(); });
+    el.querySelector('.mlq').addEventListener('input', () => { this.sig = ''; this.render(); this.applyOnly(); });
+    el.querySelector('.mlo').addEventListener('change', () => this.applyOnly());
     el.querySelector('.mlb').addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (b) this.go(b.dataset.k); });
     el.querySelector('.mlb').addEventListener('toggle', ev => { const d = ev.target; if (d.dataset && d.dataset.g) { this.prefs.open[d.dataset.g] = d.open; this.save(); } }, true);
     new ResizeObserver(() => { clearTimeout(this.rt); this.rt = setTimeout(() => this.save(), 300); }).observe(el);
@@ -5520,6 +5571,18 @@ const MLIST = {
     setInterval(() => { if (!el.hidden) this.render(); }, 2000);
     this.show(!!p.show, true);
   },
+  // Show only matches: hide everything on the map that doesn't match the search.
+  applyOnly(){
+    const q = this.el.querySelector('.mlq').value.trim().toUpperCase(), on = this.el.querySelector('.mlo').checked && !!q;
+    const nq = on ? q : ''; if (nq === (MAP.onlyQ || '')) return;
+    MAP.onlyQ = nq; MAP.redrawAll(); try { MAP.towerGroups(); } catch(e){}
+  },
+  findOf(e){
+    if (e.ac) return [e.n, e.label, e.call, e.hex].join(' ');
+    if (e.ship) return [e.name, e.mmsi, e.call, e.label].join(' ');
+    return [e.label, e.key, e.by, e.comment, typeof TACT !== 'undefined' ? TACT.label(e) : ''].join(' ');
+  },
+  matches(e, q){ return String(this.findOf(e)).toUpperCase().includes(q); },
   place(x, y){ const el = this.el, box = $('#mapBox'); x = Math.max(0, Math.min(x, box.clientWidth - el.offsetWidth)); y = Math.max(0, Math.min(y, box.clientHeight - el.offsetHeight));
     el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; },
   show(on, quiet){
@@ -5529,7 +5592,7 @@ const MLIST = {
   },
   ago(t){ const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'now' : s < 3600 ? Math.round(s/60) + ' min' : s < 86400 ? Math.round(s/3600) + ' h' : Math.round(s/86400) + ' d'; },
   rows(){
-    const st = [], ac = [], sh = [];
+    const st = [], ac = [], sh = [], ob = [];
     Object.values(MAP.ents).forEach(e => {
       if (e.lat == null || e.dead || e.aton || !MAP.visible(e)) return;
       if (e.ac) {
@@ -5540,14 +5603,17 @@ const MLIST = {
         const name = e.name || String(e.mmsi || e.label);
         const c = shipColor(e), t = this.shTag(c, isWsf(e));
         sh.push({k:e.key, name, find:[e.name, e.mmsi, e.call, e.label, t && t.text].join(' '), meta:e.sog == null ? '' : e.sog < 0.5 ? 'at anchor' : (Math.round(e.sog*10)/10) + ' kn', sub:e.name ? String(e.mmsi||'') : '', sw:c, ico:`<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${(SHIP_ICONS[shipKind(e, SHTAGS.of(e) || c.role)] || SHIP_ICONS.other).b}</svg>`, ferry:isWsf(e), tag:t, rank:t ? t.rank : 9});
-      } else if (!e.obj) {
+      } else if (e.obj) {
+        ob.push({k:e.key, name:e.label, find:this.findOf(e), meta:e.last ? this.ago(e.last) : '', sub:e.by ? 'by ' + e.by : '', ico:symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : null});
+      } else {
         const vk3 = VEH_SYM[symKey(e)];
         st.push({k:e.key, name:TACT.label(e), ico:vk3 ? `<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${VEH[vk3].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : symHtml(symOf(e)[0], symOf(e)[1], 18), find:e.label + ' ' + TACT.label(e), meta:this.ago(e.last) + ' · ' + (e.rf && e.is ? 'radio + internet' : e.rf ? 'radio' : 'internet'), sub:''});
       }
     });
     // Tagged aircraft and ships first (emergencies at the very top), then by name.
     const by = (a, b) => (a.rank ?? 9) - (b.rank ?? 9) || a.name.localeCompare(b.name, undefined, {numeric:true});
-    return {st:st.sort(by), ac:ac.sort(by), sh:sh.sort(by)};
+    (MAP.objs || []).forEach(o => { if (!ob.some(x => x.name === o.name)) ob.push({k:'mine:' + o.name, name:o.name, find:o.name + ' ' + (o.comment || ''), meta:'yours', sub:o.comment || ''}); });
+    return {st:st.sort(by), ob:ob.sort(by), ac:ac.sort(by), sh:sh.sort(by)};
   },
   // The same tags and colors the map uses.
   acTag(c, em){
@@ -5573,7 +5639,7 @@ const MLIST = {
     if (!this.el || this.el.hidden) return;
     const q = this.el.querySelector('.mlq').value.trim().toUpperCase(), r = this.rows();
     const f = l => q ? l.filter(x => String(x.find).toUpperCase().includes(q)) : l;
-    const groups = [['st', 'Stations', f(r.st), 'No stations'], ['ac', 'Aircraft', f(r.ac), $('#mapAc').checked ? 'No aircraft' : 'Aircraft are turned off'], ['sh', 'Ships', f(r.sh), $('#mapShips').checked ? 'No ships' : 'Ships are turned off']];
+    const groups = [['st', 'Stations', f(r.st), 'No stations'], ['ob', 'Objects', f(r.ob), 'No objects'], ['ac', 'Aircraft', f(r.ac), $('#mapAc').checked ? 'No aircraft' : 'Aircraft are turned off'], ['sh', 'Ships', f(r.sh), $('#mapShips').checked ? 'No ships' : 'Ships are turned off']];
     const html = groups.map(([g, t, l, none]) => `<details data-g="${g}"${this.prefs.open[g] !== false ? ' open' : ''}><summary>${t}<span class="n">(${l.length})</span></summary>`
       + (l.length ? l.map(x => `<button type="button" class="mlr${x.sw ? ' sw' : ''}" data-k="${esc(x.k)}" title="${esc(x.tag && x.tag.title ? x.tag.title + ': show on the map' : 'Show on the map')}">${this.swatch(x)}<span class="c">${esc(x.name)}${x.tag ? ` <span class="mltag ${x.tag.cls}">${esc(x.tag.text)}</span>` : ''}${x.sub ? ` <span class="m">${esc(x.sub)}</span>` : ''}</span><span class="m">${esc(x.meta)}</span></button>`).join('') : `<div class="mle">${q ? 'No matches' : none}</div>`)
       + '</details>').join('');
@@ -5583,12 +5649,113 @@ const MLIST = {
     if (foc) { const n = b.querySelector(`[data-k="${CSS.escape(foc)}"]`); if (n) n.focus(); }
   },
   go(k){
+    if (k.startsWith('mine:')) { const m = MAP.objMarks[k.slice(5)]; if (m) { MAP.map.setView(m.getLatLng(), Math.max(MAP.map.getZoom(), 12)); setTimeout(() => m.openPopup(), 250); } return; }
     const e = MAP.ents[k], m = MAP.marks[k]; if (!e || e.lat == null) return;
     MAP.map.setView([e.lat, e.lon], Math.max(MAP.map.getZoom(), 12));
     if (m) setTimeout(() => MAP.reveal(m, () => m.openPopup()), 250);
   }
 };
 
+// History playback: where stations, objects, aircraft and ships went, and how their symbol and comment changed.
+const PLAY = {
+  keys:new Set(), data:{}, t:0, t0:0, t1:0, playing:false, speed:10, timer:null, layer:null, marks:{}, lines:{}, el:null, range:24,
+  name(k){ return k.startsWith('ac:') ? 'Aircraft ' + k.slice(3).toUpperCase() : k.startsWith('sh:') ? 'Ship ' + k.slice(3) : k.startsWith('obj:') ? k.slice(4) : k; },
+  async add(k){
+    if (!MAP.map) return;
+    if (k.startsWith('mine:')) k = 'obj:' + k.slice(5);
+    this.ui(); this.keys.add(k); MAP.redrawAll(); await this.load(); this.chips();
+    if (!this.playing) this.seek(this.t1);
+    MAP.map.closePopup();
+  },
+  remove(k){ this.keys.delete(k); delete this.data[k]; if (this.marks[k]) { this.marks[k].remove(); delete this.marks[k]; } if (this.lines[k]) { this.lines[k].remove(); delete this.lines[k]; } MAP.redrawAll(); if (!this.keys.size) this.close(); else { this.chips(); this.bounds(); this.render(); } },
+  close(){ this.pause(); this.keys.clear(); this.data = {}; Object.values(this.marks).forEach(m => m.remove()); Object.values(this.lines).forEach(m => m.remove()); this.marks = {}; this.lines = {}; if (this.el) this.el.hidden = true; MAP.redrawAll(); },
+  async load(){
+    const to = Date.now(), from = to - this.range * 3600000;
+    try {
+      const r = await api('/api/history?keys=' + encodeURIComponent([...this.keys].join('\n')) + '&from=' + from + '&to=' + to);
+      this.data = {}; [...this.keys].forEach(k => this.data[k] = []);
+      (r.entries || []).forEach(([ms, k, d]) => { const p = this.parse(k, d, ms); if (p && this.data[k]) this.data[k].push(p); });
+      if (r.cut) toast('That\'s a lot of history: showing the first part. Choose a shorter time range to see the rest.', true);
+      this.oldest = r.oldest;
+    } catch(e){ toast(e.message, true); }
+    this.bounds(); 
+  },
+  parse(k, d, ms){
+    if (d.startsWith('a ')) {
+      const ap = aprsParse(d.slice(2)); if (!ap) return null;
+      if (ap.lat == null && !ap.kill) return null;
+      return {ms, lat:ap.lat, lon:ap.lon, symT:ap.symT, symC:ap.symC, comment:ap.comment || '', kill:!!ap.kill, by:ap.src, speed:ap.speed, course:ap.course};
+    }
+    if (d.startsWith('j ')) { let j; try { j = JSON.parse(d.slice(2)); } catch(e){ return null; } if (j.lat == null) return null;
+      return {ms, lat:j.lat, lon:j.lon, course:j.trk != null ? j.trk : j.cog != null ? j.cog : j.hdg, speed:j.spd != null ? j.spd : j.sog, alt:j.alt, comment:k.startsWith('ac:') ? [j.n || j.call, j.alt != null ? Number(j.alt).toLocaleString() + ' ft' : '', j.spd != null ? Math.round(j.spd) + ' kn' : ''].filter(Boolean).join(' · ') : [j.name, j.sog != null ? (Math.round(j.sog*10)/10) + ' kn' : ''].filter(Boolean).join(' · ') }; }
+    return null;
+  },
+  bounds(){
+    const all = Object.values(this.data).flat();
+    this.t1 = Date.now(); this.t0 = all.length ? Math.min(...all.map(p => p.ms)) : this.t1 - this.range * 3600000;
+    if (this.t < this.t0 || this.t > this.t1) this.t = this.t1;
+    const sl = this.el && this.el.querySelector('.ps'); if (sl) { sl.min = this.t0; sl.max = this.t1; sl.value = this.t; }
+    const none = !all.length; const em = this.el && this.el.querySelector('.pe'); if (em) em.textContent = none ? 'No history stored for ' + (this.keys.size === 1 ? 'this' : 'these') + ' in the last ' + (this.range >= 24 ? this.range / 24 + ' day' + (this.range > 24 ? 's' : '') : this.range + ' hours') + '.' : '';
+  },
+  ui(){
+    if (this.el) { this.el.hidden = false; return; }
+    const el = this.el = document.createElement('div'); el.className = 'playbar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'History playback');
+    el.innerHTML = `<button class="btn sm primary pp" type="button">Play</button>
+      <select class="psp sm" aria-label="Playback speed" title="Playback speed"><option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="30">30×</option><option value="60">60×</option><option value="300">300×</option></select>
+      <input class="ps" type="range" step="1000" aria-label="Time">
+      <span class="pt" aria-live="off"></span>
+      <select class="prg sm" aria-label="How far back" title="How far back"><option value="1">Last hour</option><option value="6">6 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option><option value="168">7 days</option></select>
+      <button class="btn sm ghost pxg" type="button" title="Save this stretch as GPX">GPX</button><button class="btn sm ghost pxc" type="button" title="Save this stretch as CSV">CSV</button>
+      <button class="btn sm ghost px" type="button" aria-label="Close playback" title="Close playback">Close</button>
+      <div class="pk"></div><div class="pe small muted" style="width:100%"></div>`;
+    $('#mapBox').appendChild(el); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
+    if (!this.layer) this.layer = L.layerGroup().addTo(MAP.map);
+    el.querySelector('.pp').onclick = () => this.playing ? this.pause() : this.play();
+    el.querySelector('.psp').onchange = e => { this.speed = +e.target.value; };
+    el.querySelector('.ps').oninput = e => { this.seek(+e.target.value); };
+    el.querySelector('.prg').onchange = async e => { this.range = +e.target.value; await this.load(); this.seek(this.t0); };
+    el.querySelector('.px').onclick = () => this.close();
+    el.querySelector('.pxg').onclick = () => this.export('gpx'); el.querySelector('.pxc').onclick = () => this.export('csv');
+    el.querySelector('.pk').addEventListener('click', e => { const b = e.target.closest('[data-prm]'); if (b) this.remove(b.dataset.prm); });
+  },
+  chips(){ if (!this.el) return; this.el.querySelector('.pk').innerHTML = [...this.keys].map(k => `<span>${esc(this.name(k))} <small class="muted">${(this.data[k] || []).length} reports</small><button type="button" data-prm="${esc(k)}" aria-label="Remove ${esc(this.name(k))} from playback" title="Remove from playback">×</button></span>`).join('') + '<span class="muted" style="border:0">Add more with History in any station, object, aircraft or ship.</span>'; },
+  play(){ if (this.t >= this.t1) this.t = this.t0; this.playing = true; this.el.querySelector('.pp').textContent = 'Pause'; let last = performance.now();
+    clearInterval(this.timer); this.timer = setInterval(() => { const now = performance.now(); this.seek(this.t + (now - last) * this.speed); last = now; if (this.t >= this.t1) this.pause(); }, 100); },
+  pause(){ this.playing = false; clearInterval(this.timer); this.timer = null; if (this.el) this.el.querySelector('.pp').textContent = 'Play'; },
+  seek(t){ this.t = Math.max(this.t0, Math.min(this.t1, t)); const sl = this.el.querySelector('.ps'); if (document.activeElement !== sl) sl.value = this.t;
+    const d = new Date(this.t); this.el.querySelector('.pt').textContent = d.toLocaleDateString(undefined, {month:'short', day:'numeric'}) + ' ' + d.toLocaleTimeString(); this.render(); },
+  render(){
+    if (!this.layer) return; const z = MAP.sz();
+    for (const k of this.keys) {
+      const l = this.data[k] || [], upto = l.filter(p => p.ms <= this.t), p = upto[upto.length - 1];
+      const pts = upto.filter(x => x.lat != null).map(x => [x.lat, x.lon]);
+      if (pts.length > 1) { if (!this.lines[k]) this.lines[k] = L.polyline(pts, {color:'#F0B03C', weight:3, opacity:.85, dashArray:'6 4', interactive:false}).addTo(this.layer); else this.lines[k].setLatLngs(pts); }
+      else if (this.lines[k]) { this.lines[k].remove(); delete this.lines[k]; }
+      if (!p || p.lat == null) { if (this.marks[k]) { this.marks[k].remove(); delete this.marks[k]; } continue; }
+      const ent = Object.assign({}, MAP.ents[k] || {}, {key:'play:' + k, label:this.name(k), lat:p.lat, lon:p.lon, course:p.course, speed:p.speed}, p.symT ? {symT:p.symT, symC:p.symC} : {});
+      let pic;
+      try { pic = k.startsWith('ac:') ? `<svg viewBox="0 0 24 24" width="${z}" height="${z}" style="transform:rotate(${p.course || 0}deg)"><path d="M12 2l2 8 7 4v2l-7-2-1 5 3 2v1l-4-1-4 1v-1l3-2-1-5-7 2v-2l7-4z" fill="#fff" stroke="#000" stroke-width=".8"/></svg>`
+        : k.startsWith('sh:') ? `<svg viewBox="0 0 24 24" width="${z}" height="${z}" style="transform:rotate(${p.course || 0}deg)"><path d="M12 2l5 10-1 10H8L7 12z" fill="#7cc4ff" stroke="#000" stroke-width=".8"/></svg>`
+        : MAP.symPic(ent, z); } catch(e){ pic = '<span>●</span>'; }
+      const ago = Math.round((this.t - p.ms) / 60000);
+      const html = `<div class="playmk${p.kill ? ' dead' : ''}">${pic}<span class="pl">${esc(this.name(k))}${p.kill ? ' (removed)' : ''}<i>${esc(p.comment || '')}</i><i>${ago <= 0 ? 'reported now' : ago + ' min since its last report'}${p.by && !k.startsWith('ac:') && !k.startsWith('sh:') ? ' · from ' + esc(p.by) : ''}</i></span></div>`;
+      const icon = L.divIcon({className:'aprs play', html, iconSize:[z, z], iconAnchor:[z/2, z/2]});
+      if (!this.marks[k]) this.marks[k] = L.marker([p.lat, p.lon], {icon, interactive:false, zIndexOffset:900}).addTo(this.layer);
+      else { this.marks[k].setLatLng([p.lat, p.lon]); if (this.marks[k]._h !== html) this.marks[k].setIcon(icon); }
+      this.marks[k]._h = html;
+    }
+  },
+  export(kind){
+    const rows = []; for (const k of this.keys) (this.data[k] || []).forEach(p => rows.push(Object.assign({k}, p))); rows.sort((a, b) => a.ms - b.ms);
+    if (!rows.length) { toast('Nothing to save in this time range.', true); return; }
+    let text, name;
+    if (kind === 'csv') { const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      text = 'Time (UTC),Name,Latitude,Longitude,Symbol,Comment,Removed\n' + rows.map(r => [new Date(r.ms).toISOString(), this.name(r.k), r.lat, r.lon, (r.symT || '') + (r.symC || ''), r.comment, r.kill ? 'yes' : ''].map(q).join(',')).join('\n'); name = 'history.csv'; }
+    else { text = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="CommsUnit" xmlns="http://www.topografix.com/GPX/1/1">\n' + [...this.keys].map(k => '<trk><name>' + esc(this.name(k)) + '</name><trkseg>\n' + (this.data[k] || []).filter(p => p.lat != null).map(p => `<trkpt lat="${p.lat}" lon="${p.lon}"><time>${new Date(p.ms).toISOString()}</time>${p.comment ? '<desc>' + esc(p.comment) + '</desc>' : ''}</trkpt>`).join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>\n'; name = 'history.gpx'; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:'text/plain'})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Saved ' + name + ' to your Downloads folder.');
+  }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-hist]'); if (!b) return; e.preventDefault(); PLAY.add(b.dataset.hist); });
 /* ================================================ MAP */
 const FULL_ICON = {
   on:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>',
@@ -5729,6 +5896,8 @@ const MAP = {
     return d && distKm(d.lat, d.lon, e.lat, e.lon) < (d.ac ? 40 : 8) ? d : null;
   },
   visible(e){ if (this.focusKey && e.key !== this.focusKey) return false;
+    if (typeof PLAY !== 'undefined' && PLAY.keys.has(e.key)) return false;   // being played back: the playback marker stands in for it
+    if (this.onlyQ && this.focusKey !== e.key && !MLIST.matches(e, this.onlyQ)) return false;   // Show only matches
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
     if (!e.ac && !e.ship && !e.aton && this.focusKey !== e.key && !$('#mapAprs').checked) return false;   // all of APRS turned off on the map
@@ -5848,7 +6017,8 @@ const MAP = {
     const row = (k, v) => v!=null && v!=='' ? `<dt>${k}</dt><dd>${v}</dd>` : '';
     const btn = (attr, text) => `<a href="#" class="pp-b" ${attr}>${text}</a>`;
     const common = btn(`data-follow="${esc(e.key)}"`, this.follow===e.key?'Stop following':'Follow') + btn(`data-focus="${esc(e.key)}"`, this.focusKey===e.key?'Show all':'Focus')
-      + btn(`data-track="${esc(e.key)}" role="button" aria-pressed="${this.tracked.has(e.key)}"`, this.tracked.has(e.key)?'Hide track':'Show track');
+      + btn(`data-track="${esc(e.key)}" role="button" aria-pressed="${this.tracked.has(e.key)}"`, this.tracked.has(e.key)?'Hide track':'Show track')
+      + btn(`data-hist="${esc(e.key)}" title="Play back where it went and what changed"`, PLAY.keys.has(e.key) ? 'In playback' : 'History');
     const card = (icon, title, sub, badge, rows, muted, actions) =>
       `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
       + (rows ? `<dl class="pp-g">${rows}</dl>` : '') + (muted ? `<div class="pp-m">${muted}</div>` : '') + `<div class="pp-a">${actions}</div></div>`;
@@ -5893,7 +6063,7 @@ const MAP = {
     const src = hb.length && (hb.length > 1 || hb[0] !== 'this station') ? 'Heard by ' + esc(hb.join(', ')) + (e.is ? ', and ' + isTxt : '') : e.rf && e.is ? 'Radio and ' + isTxt : e.rf ? 'Heard on the radio' : 'From ' + isTxt;
     const call = e.obj ? e.by : e.label;
     const rows = row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
-      + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '');
+      + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '') + row('Pending', e.pending ? '<span class="bad">' + esc(e.pending) + ' sent to its station, not on the air yet</span>' : '');
     const sub = e.obj ? (e.dead ? 'Removed object' : e.kind || 'Object') : e.kind ? esc(e.kind) : '';
     const vk2 = VEH_SYM[symKey(e)], apf2 = APAC_SYM[symKey(e)], pic = apf2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible"><path d="${AC_SHAPES[apf2].d}" fill="#F0B03C" stroke="#10161B" stroke-width="1"/></svg>` : vk2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${VEH[vk2].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${TOWER.body}</svg>` : symHtml(e.symT||'/', e.symC||'/', 26);
     const ov = e.symT && e.symT !== '/' && e.symT !== '\\' ? e.symT : '', tbl = (e.symT||'/') === '/' ? '/' : '\\', sname = ((SYMNAMES[tbl] || {})[e.symC||''] || 'Unknown symbol').replace(/ \(overlay[^)]*\)$/, '');
@@ -5904,7 +6074,7 @@ const MAP = {
       common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name')).replace('<div class="pp-h">', '<div class="pp-h">').replace(/(<\/div><\/div>)(<dl class="pp-g">|<div class="pp-m">)/, '$1' + wxTiles(e) + '$2');
     return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
       (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + src + ', ' + fmtTime(e.last),
-      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
+      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !OBJ.byName(e.label) && !isMyCall(e.by) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
   },
   setFollow(key){
     if (key !== this.follow && !this.ents[key]) return;
@@ -5935,15 +6105,16 @@ const MAP = {
   objMarks:{},
   drawObjs(){
     if (!this.map) return;
-    const names = new Set(this.objs.map(o => o.name));
+    const shown = this.objs.filter(o => !this.onlyQ || String(o.name + ' ' + (o.comment || '')).toUpperCase().includes(this.onlyQ));
+    const names = new Set(shown.map(o => o.name));
     Object.keys(this.objMarks).forEach(n => { if (!names.has(n)) { this.objMarks[n].remove(); delete this.objMarks[n]; } });
-    this.objs.forEach(o => {
+    shown.forEach(o => {
       const z = this.sz();
       const oe = {key:'mine:' + o.name, name:o.name, label:o.name, lat:+o.lat, lon:+o.lon, symT:o.sym[0], symC:o.sym[1], obj:true, rf:true, comment:o.comment || ''};
       const vk = VEH_SYM[symKey(oe)], apf = APAC_SYM[symKey(oe)];
       const icon = L.divIcon({className:'aprs obj mine' + (vk && VEH[vk] ? ' veh' : '') + (apf ? ' apac' : ''), html:this.symPic(oe, z)+this.lab(esc(o.name), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
       const sig = icon.options.className + '|' + String(icon.options.html||'').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
-      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !$('#mapAprs').checked);   // Focus, or APRS turned off
+      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !$('#mapAprs').checked) || (typeof PLAY !== 'undefined' && PLAY.keys.has('obj:'+o.name));   // Focus, APRS turned off, or being played back
       let m = this.objMarks[o.name];
       if (hidden) { if (m) { m.remove(); delete this.objMarks[o.name]; } return; }
       if (!m) {
@@ -6005,6 +6176,14 @@ document.addEventListener('click', async ev => { const k = ev.target.closest('[d
       else await api('/api/objects', {killName:name, lat:e.lat, lon:e.lon, sym:(e.symT||'/') + (e.symC||'/'), from:e.by, via:e.rf && e.is ? 'both' : e.is ? 'is' : 'rf'}); }
     MAP.killed(name); MAP.map.closePopup(); toast('Kill sent for ' + name + '.');
   } catch(x){ toast(x.message, true); } });
+document.addEventListener('click', ev => {
+  const ed = ev.target.closest('[data-fedit]'), rm = ev.target.closest('[data-fremove]'); if (!ed && !rm) return; ev.preventDefault();
+  const e = MAP.ents[(ed || rm).dataset[ed ? 'fedit' : 'fremove']]; if (!e) return; MAP.map.closePopup();
+  if (ed) { OBJ.openForeign(e); return; }
+  const note = prompt('Remove ' + e.label + ' from every map? A last update marked CLEARED goes out, then the kill.\n\nNote for the log (optional), for example "Road cleared":', '');
+  if (note === null) return;
+  OBJ.foreignChange('remove', {key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''}, {note});
+});
 document.addEventListener('click', ev => { const a = ev.target.closest('[data-tgopen]'); if (!a) return; ev.preventDefault();
   const e = MAP.ents[a.dataset.tgopen]; if (!e) return; MAP.map.closePopup();
   MAP.map.setView([e.lat, e.lon], Math.min(18, MAP.map.getZoom() + 4)); setTimeout(() => { MAP.towerGroups(); const m = MAP.marks[e.key]; if (m) MAP.reveal(m, () => m.openPopup()); }, 600); });
@@ -7318,25 +7497,44 @@ const OBJ = {
     } catch(e){ toast(e.message, true); }
   },
   byName(n){ return MAP.objs.find(o => o.name===n); },
+  async foreignChange(op, f, o){
+    const body = Object.assign({foreign:op, target:f.name, owner:f.owner, oldLat:f.lat, oldLon:f.lon, oldSym:f.sym, oldComment:f.comment, lat:f.lat, lon:f.lon, sym:f.sym, comment:f.comment, from:MY.call || ''}, o || {}, {name:f.name});
+    try {
+      const r = await api('/api/objects', body); MAP.objs = r.objects || MAP.objs; this.render(); MAP.drawObjs(); this.close();
+      const e = MAP.ents[f.key];
+      if (r.routed) { if (e) { e.pending = op === 'remove' ? 'removal' : 'update'; MAP.draw(e); } toast((op === 'remove' ? 'Removal' : 'Change') + ' for ' + f.name + ' sent to ' + r.routed + ', which sends it under its own call.'); }
+      else toast(op === 'remove' ? 'Removed ' + f.name + ': a kill is going out under your call.' : 'Took ' + f.name + ' over: it now goes out under your call with your change.');
+      if (op === 'remove' && e && !r.routed) MAP.killed(f.name);
+      LOGV.load();
+    } catch(x){ $('#objState').className = 'state bad'; $('#objState').textContent = x.message; toast(x.message, true); }
+  },
   async sendNow(name){ try { const r = await api('/api/objects', {sendNow:name}); toast(r.message, /^Couldn't/.test(r.message)); setTimeout(() => this.load(), 1500); } catch(e){ toast(e.message, true); } },
-  async load(){ try { const r = await api('/api/objects'); MAP.objs = r.objects||[]; this.render(); MAP.drawObjs(); } catch(e){} },
+  async load(){ try { const r = await api('/api/objects'); MAP.objs = r.objects||[]; this.render(); MAP.drawObjs(); LOGV.load(); } catch(e){} },
   render(){
     const l = MAP.objs;
-    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symHtml(o.sym[0], o.sym[1])}<span class="nm">${esc(o.name)}</span><span class="meta">${esc(o.comment||'')}${o.comment?' · ':''}${o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${o.last?', last sent '+fmtTime(o.last):', not sent yet'}</span><button class="btn sm" data-osend="${esc(o.name)}" title="Send this object now instead of waiting for its schedule">Send now</button><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
+    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symHtml(o.sym[0], o.sym[1])}<span class="nm">${esc(o.name)}</span><span class="meta">${o.paused === '1' ? '<span class="bad">' + (o.takenBy ? 'Taken over by ' + esc(o.takenBy) + ', not being sent' : 'Not being sent') + '</span> · ' : ''}${o.taken ? '<span class="muted">taken over from ' + esc(o.taken) + '</span> · ' : ''}${esc(o.comment||'')}${o.comment?' · ':''}${o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${o.last?', last sent '+fmtTime(o.last):', not sent yet'}</span><button class="btn sm" data-osend="${esc(o.name)}" title="Send this object now instead of waiting for its schedule">Send now</button><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
       : '<div class="empty">No objects yet. Press Add object, then click the map.</div>';
     $$('[data-oedit]').forEach(b => b.onclick = () => this.open(this.byName(b.dataset.oedit)));
     $$('[data-osend]').forEach(b => b.onclick = () => this.sendNow(b.dataset.osend));
     $('#objSendAll').hidden = !l.length;
   },
+  // Edit another station's object (heard on the map): the change goes to its owner if linked, else this station takes it over.
+  openForeign(e){
+    this.open({name:e.label, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || '', every:10, path:'WIDE2-1', via:e.is && !e.rf ? 'is' : 'rf'});
+    this.foreign = {key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
+    $('#objTitle').textContent = 'Edit ' + e.label + ' (from ' + (e.by || 'another station') + ')';
+    $('#oName').disabled = true; $('#objDelete').style.display = 'none'; $('#objSendNow').style.display = 'none';
+    $('#objWhere').textContent = 'Your change goes to the station that sends it if it\'s linked; otherwise this station takes the object over and sends it as ' + (MY.call || 'your call') + '.';
+  },
   open(o, lat, lon){
-    this.cur = o;
+    this.cur = o; this.foreign = null; $('#oName').disabled = false;
     $('#objTitle').textContent = o ? 'Edit '+o.name : 'Add an object';
     $('#oName').value = o ? o.name : ''; $('#oComment').value = o ? o.comment : '';
     $('#oLat').value = (o ? o.lat : lat).toFixed(5); $('#oLon').value = (o ? o.lon : lon).toFixed(5);
     $('#oEvery').value = o ? String(o.every) : '10'; $('#oPath').value = o ? o.path : 'WIDE2-1'; $('#oVia').value = o && o.via ? o.via : 'rf';
     $('#oSymFind').value = '';
     this.setSym(o ? o.sym : '/o');
-    $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none';
+    $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none';
     $('#objWhere').textContent = MY.call ? 'Sent as '+MY.call+' through the TNC.' : 'Set your callsign in Configuration first.';
     $('#objState').className = 'state'; $('#objState').textContent = '';
     $('#objDlg').classList.add('show'); setTimeout(() => $('#oName').focus(), 50);
@@ -7366,6 +7564,29 @@ const OBJ = {
     } catch(e){ if (quiet) { toast(e.message, true); MAP.drawObjs(); } else { $('#objState').className = 'state bad'; $('#objState').textContent = e.message; } }
   }
 };
+// The object change log: who created, changed, removed or took over an object, with Restore.
+const LOGV = {
+  d:null,
+  async load(){ try { this.d = await api('/api/objects?log=1'); } catch(e){ return; } this.render(); },
+  verb(a){ return {created:'created', changed:'changed', removed:'removed', takenOver:'taken over', restored:'restored'}[a] || a; },
+  render(){
+    const d = this.d; if (!d) return; const me = d.me, mine = new Set(MAP.objs.map(o => o.name));
+    const rel = (d.log || []).filter(x => d.nc || x.ownerId === me || x.byId === me || mine.has(x.name) || x.action === 'takenOver').slice(0, 60);
+    $('#objLogN').textContent = rel.length ? '(' + rel.length + ' in the last 7 days)' : '';
+    $('#objLog').innerHTML = rel.length ? rel.map(x => {
+      const can = x.before && (d.nc || x.ownerId === me || x.byId === me || (mine.has(x.name) && x.action === 'takenOver'));
+      const t = new Date(+x.ts), when = t.toLocaleDateString(undefined, {month:'short', day:'numeric'}) + ' ' + t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      return `<div class="row" style="gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line)"><span class="muted" style="min-width:8.5em">${esc(when)}</span><span style="flex:1"><b>${esc(x.name)}</b> ${esc(this.verb(x.action))} by ${esc(x.byName || x.byCall)}${x.byCall && x.byName !== x.byCall ? ' (' + esc(x.byCall) + ')' : ''}${x.changes ? ': ' + esc(x.changes) : ''}${x.note ? ' <span class="muted">· ' + esc(x.note) + '</span>' : ''}</span>${can ? `<button class="btn sm ghost" type="button" data-orestore="${esc(x.id)}" title="Put it back the way it was before this change">Restore</button>` : ''}</div>`;
+    }).join('') : '<div class="muted">No changes yet.</div>';
+  },
+  onEntry(e){ if (!this.d) return this.load(); if (!(this.d.log || []).some(x => x.id === e.id)) this.d.log.unshift(e); this.render();
+    const en = MAP.ents['obj:' + e.name]; if (en && en.pending) { en.pending = null; MAP.draw(en); }
+    if (e.ownerId === this.d.me && e.byId !== this.d.me) { toast(e.name + ' ' + this.verb(e.action) + ' by ' + (e.byName || e.byCall) + (e.changes ? ': ' + e.changes : '') + '.'); OBJ.load(); }
+  }
+};
+document.addEventListener('click', async ev => { const b = ev.target.closest('[data-orestore]'); if (!b) return; ev.preventDefault();
+  if (!confirm('Restore this object the way it was before that change? It goes out right away.')) return;
+  try { const r = await api('/api/objects', {restore:b.dataset.orestore}); MAP.objs = r.objects || MAP.objs; OBJ.render(); MAP.drawObjs(); toast(r.routed ? 'Asked ' + r.routed + ' to restore it.' : 'Restored.'); LOGV.load(); } catch(e){ toast(e.message, true); } });
 const SYMNAMES = {"/": {"!": "Police station", "#": "Digipeater", "$": "Phone", "%": "DX cluster", "&": "HF gateway", "'": "Small aircraft", "(": "Mobile satellite station", ")": "Wheelchair", "*": "Snowmobile", "+": "Red Cross", ",": "Boy Scouts", "-": "House", ".": "X", "/": "Red dot", "0": "Numbered circle 0", "1": "Numbered circle 1", "2": "Numbered circle 2", "3": "Numbered circle 3", "4": "Numbered circle 4", "5": "Numbered circle 5", "6": "Numbered circle 6", "7": "Numbered circle 7", "8": "Numbered circle 8", "9": "Numbered circle 9", ":": "Fire", ";": "Campground", "<": "Motorcycle", "=": "Railroad engine", ">": "Car", "?": "File server", "@": "Hurricane predicted path", "A": "Aid station", "B": "BBS", "C": "Canoe", "E": "Eyeball (event)", "F": "Farm vehicle (tractor)", "G": "Grid square (6 character)", "H": "Hotel", "I": "TCP/IP", "K": "School", "L": "PC user", "M": "Mac APRS", "N": "NTS station", "O": "Balloon", "P": "Police", "R": "RV", "S": "Space shuttle", "T": "SSTV", "U": "Bus", "V": "ATV", "W": "National Weather Service site", "X": "Helicopter", "Y": "Yacht (sailboat)", "Z": "WinAPRS", "[": "Person (jogger)", "\\": "Triangle (DF station)", "]": "Mailbox (PBBS)", "^": "Large aircraft", "_": "Weather station", "`": "Dish antenna", "a": "Ambulance", "b": "Bicycle", "c": "Incident command post", "d": "Fire station", "e": "Horse", "f": "Fire truck", "g": "Glider", "h": "Hospital", "i": "IOTA (islands on the air)", "j": "Jeep", "k": "Truck", "l": "Laptop", "m": "Mic-E repeater", "n": "Node", "o": "Emergency operations center", "p": "Rover (dog)", "q": "Grid square (4 character)", "r": "Repeater", "s": "Ship (power boat)", "t": "Truck stop", "u": "Semi truck", "v": "Van", "w": "Water station", "x": "X APRS (Unix)", "y": "Yagi antenna at home", "z": "Shelter"}, "\\": {"!": "Emergency", "#": "Digipeater (overlay)", "$": "Bank or ATM", "%": "Power plant", "&": "Gateway (overlay: I = IGate, R = receive only)", "'": "Crash site", "(": "Cloudy", ")": "Fire detection (MEO/MODIS)", "*": "Snow", "+": "Church", ",": "Girl Scouts", "-": "House (HF)", ".": "Unknown position", "/": "Waypoint destination", "0": "Circle (overlay: E = EchoLink, I = IRLP, S = AllStar)", "8": "Network node (802.11)", "9": "Gas station", ":": "Hail", ";": "Park or picnic area", "<": "Advisory (flag)", "=": "APRStt (touch tone)", ">": "Car (overlay)", "?": "Information kiosk", "@": "Hurricane or tropical storm", "A": "Box (overlay)", "B": "Blowing snow", "C": "Coast Guard", "D": "Drizzle", "E": "Smoke", "F": "Freezing rain", "G": "Snow shower", "H": "Haze", "I": "Rain shower", "J": "Lightning", "K": "Kenwood radio", "L": "Lighthouse", "M": "MARS", "N": "Navigation buoy", "O": "Rocket or balloon (overlay)", "P": "Parking", "Q": "Earthquake", "R": "Restaurant", "S": "Satellite", "T": "Thunderstorm", "U": "Sunny", "V": "VORTAC navigation aid", "W": "NWS site (overlay)", "X": "Pharmacy", "Y": "Radios and devices", "[": "Wall cloud", "^": "Aircraft (overlay)", "_": "Weather site (overlay)", "`": "Rain", "a": "ARRL, ARES or Winlink (overlay)", "b": "Blowing dust or sand", "c": "CERT, RACES or civil defense (overlay)", "d": "DX spot", "e": "Sleet", "f": "Funnel cloud", "g": "Gale flags", "h": "Ham store or hamfest", "i": "Point of interest (box)", "j": "Work zone", "k": "SUV or ATV (overlay)", "l": "Area symbol", "m": "Value sign", "n": "Triangle (overlay)", "o": "Small circle", "p": "Partly cloudy", "r": "Restrooms", "s": "Boat (overlay)", "t": "Tornado", "u": "Truck (overlay)", "v": "Van (overlay)", "w": "Flooding", "x": "Wreck or obstruction", "y": "Skywarn", "z": "Shelter (overlay)", "{": "Fog"}};
 const BSL = String.fromCharCode(92);   // the alternate-table character
 const SYMPICK = {tab:'/'};
@@ -7391,9 +7612,11 @@ $('#objSave').onclick = () => {
   if (!o.name) { $('#objState').className='state bad'; $('#objState').textContent = 'Give the object a name.'; return; }
   if (o.sym.length !== 2) { $('#objState').className='state bad'; $('#objState').textContent = 'The symbol code is two characters, like /r.'; return; }
   if (isNaN(o.lat) || isNaN(o.lon) || Math.abs(o.lat)>90 || Math.abs(o.lon)>180) { $('#objState').className='state bad'; $('#objState').textContent = 'Check the latitude and longitude.'; return; }
+  if (OBJ.foreign) { OBJ.foreignChange('edit', OBJ.foreign, o); return; }
   OBJ.save(o);
 };
 $('#objSendNow').onclick = () => { if (OBJ.cur) OBJ.sendNow(OBJ.cur.name); };
+$('#objHist').onclick = () => { if (!OBJ.cur) return; const n = OBJ.cur.name; OBJ.close(); go('map'); setTimeout(() => PLAY.add('obj:' + n), 200); };
 $('#objSendAll').onclick = async () => { if (!confirm('Send all ' + MAP.objs.length + ' objects now, 3 seconds apart?')) return; try { const r = await api('/api/objects', {sendNow:'*'}); toast(r.message); setTimeout(() => OBJ.load(), 4000); } catch(e){ toast(e.message, true); } };
 $('#objDelete').onclick = async () => {
   const o = OBJ.cur; if (!o) return;

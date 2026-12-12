@@ -1013,6 +1013,29 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.6.0
+- Change any object: Edit and Remove everywhere in an object's window, for
+  objects from linked CommsUnits or heard on the air.
+  - A linked station's object: the change goes to that station, which sends
+    it under its own call (waiting if it's offline).
+  - Anything else: this station takes it over and sends it under your call.
+  - Remove everywhere sends one last update marked CLEARED, then the kill.
+  - A CommsUnit that hears one of its objects taken over nearby stops
+    sending it and says so.
+  - Changes and removed objects (in My objects) lists who changed what over
+    the last 7 days, shared with linked stations, with Restore for the owner,
+    the station that made the change and Net Control.
+- Services host chip in the top bar of every linked station: who hosts,
+  whether it's reachable, an arrow when data goes to it, and the last answer.
+- APRS messages across linked stations: a message to a linked station
+  reaches it however it was heard, and the ack (and replies) go back the way
+  it came: through the linked station's radio, or APRS-IS through the host.
+- Map search: Show only matches on the map, and objects in the list.
+- History playback: History in any station, object, aircraft or ship window
+  plays back its track and changes (7 days kept), at up to 300x, several at
+  once, with GPX and CSV export.
+- The services host notice no longer covers the Save button in windows.
+
 What's new in 3.5.0
 - Linked CommsUnits no longer drop their link every few seconds under busy
   traffic. (Two parts of CommsUnit sending at the same moment could number
