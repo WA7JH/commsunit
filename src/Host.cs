@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("2.7.3.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("2.7.3.0")]
+[assembly: AssemblyFileVersion("3.0.0.0")]
 
 namespace CommsUnit
 {
@@ -2443,6 +2443,9 @@ namespace CommsUnit
     // internet). Pairing: the station being asked shows a 6-digit code that is typed on the other; the two then hold a
     // shared key. Every frame is signed (HMAC-SHA256, numbered, so it can't be forged or replayed); encryption (AES) is a
     // per-connection switch. Each station decides what it sends and what it accepts.
+    // 3.0 mesh: every item carries its origin and a unique id, is relayed to every other link (so A-B-C works), and is
+    // dropped when seen again, so nothing loops or arrives twice. Recent items are kept and sent again when a link comes
+    // up, so a station catches up after an outage. Each station shares its status (and what it's linked to) every 30 s.
     static class Links
     {
         public class Peer
@@ -2474,7 +2477,35 @@ namespace CommsUnit
             }
         }
         static void SavePeers() { lock (gate) Settings.Set("linkPeers", Program.Json.Serialize(peers.Values.ToList())); }
-        public static void Init() { Load(); tick = new Timer(_ => { try { Tick(); } catch (Exception ex) { Log.Write("Links: " + ex.Message); } }, null, 3000, 15000); Apply(); }
+        // ---- mesh state
+        public const int Proto = 3;
+        static readonly Dictionary<string, long> seen = new Dictionary<string, long>();                       // item id -> forget after
+        static readonly Dictionary<string, Dictionary<string, object>> store = new Dictionary<string, Dictionary<string, object>>();   // latest item per key
+        static readonly Dictionary<string, Dictionary<string, object>> stations = new Dictionary<string, Dictionary<string, object>>(); // origin id -> status
+        static long seqN; static volatile bool storeDirty; static double latency = -1; static long lastStatus;
+        static string StorePath { get { return Path.Combine(Program.AppDataDir, "mesh-store.json"); } }
+        static void LoadStore()
+        {
+            try
+            {
+                if (!File.Exists(StorePath)) return;
+                var arr = Program.Json.DeserializeObject(File.ReadAllText(StorePath)) as System.Collections.IEnumerable; if (arr == null) return;
+                lock (store) foreach (var x in arr)
+                {
+                    var e = x as Dictionary<string, object>; if (e == null || J(e, "id") == null || J(e, "key") == null) continue;
+                    store[J(e, "key")] = e; lock (seen) seen[J(e, "id")] = Jobs.Now() + 3 * 3600000L;
+                    if (J(e, "k") == "status" && J(e, "o") != MyId) { var d = e.ContainsKey("d") ? e["d"] as Dictionary<string, object> : null; if (d != null) lock (stations) stations[J(e, "o")] = Status(e, d, "", 0); }
+                }
+            }
+            catch (Exception ex) { Log.Write("Links: couldn't read the saved mesh picture: " + ex.Message); }
+        }
+        static void SaveStore()
+        {
+            if (!storeDirty) return; storeDirty = false;
+            try { List<Dictionary<string, object>> l; lock (store) l = store.Values.ToList(); var tmp = StorePath + ".tmp"; File.WriteAllText(tmp, Program.Json.Serialize(l)); if (File.Exists(StorePath)) File.Delete(StorePath); File.Move(tmp, StorePath); }
+            catch (Exception ex) { Log.Write("Links: couldn't save the mesh picture: " + ex.Message); }
+        }
+        public static void Init() { Load(); LoadStore(); tick = new Timer(_ => { try { Tick(); } catch (Exception ex) { Log.Write("Links: " + ex.Message); } }, null, 3000, 15000); Apply(); }
         public static void Apply()
         {
             bool want = Enabled;
@@ -2506,9 +2537,37 @@ namespace CommsUnit
                 if (string.CompareOrdinal(MyId, p.Id) < 0 && !string.IsNullOrEmpty(p.Addr)) { var pp = p; ThreadPool.QueueUserWorkItem(_ => Dial(pp)); }   // one side dials
             }
             lock (gate) foreach (var k in found.Where(f => Jobs.Now() - f.Value.Seen > 60000).Select(f => f.Key).ToList()) found.Remove(k);
-            // your Tempest, as an APRS weather report, once a minute
-            if (++ticks % 4 == 0) try { var pk = Tempest.On ? Tempest.Packet() : null; if (pk != null && Tempest.WxCall().Length > 0) SendAll("wx", "aprs", Tempest.WxCall() + ">APDW18,TCPIP*:" + pk); } catch { }
+            // your Tempest, as an APRS weather report, once a minute; latency to the internet, once a minute
+            if (++ticks % 4 == 0)
+            {
+                try { var pk = Tempest.On ? Tempest.Packet() : null; if (pk != null && Tempest.WxCall().Length > 0) Originate("wx", "wx", Tempest.WxCall() + ">APDW18,TCPIP*:" + pk, null, "w:" + MyId); } catch { }
+                ThreadPool.QueueUserWorkItem(_ => MeasureLatency());
+            }
+            if (Jobs.Now() - lastStatus > 28000) SendStatus();
+            Expire(); SaveStore();
         }
+        // Round trip to the APRS-IS servers: how close this station is to the internet (smoothed). -1: no internet.
+        static void MeasureLatency()
+        {
+            if (Net.OfflineMode) { latency = -1; return; }
+            string host = "rotate.aprs2.net"; int port = 14580; var ov = Settings.Get("aprsisServer");
+            if (!string.IsNullOrEmpty(ov) && ov.Contains(":")) { host = ov.Substring(0, ov.LastIndexOf(':')); int.TryParse(ov.Substring(ov.LastIndexOf(':') + 1), out port); }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                using (var c = new TcpClient()) { var ar = c.BeginConnect(host, port, null, null); if (!ar.AsyncWaitHandle.WaitOne(4000) || !c.Connected) { latency = -1; return; } c.EndConnect(ar); }
+                double ms = sw.Elapsed.TotalMilliseconds; latency = latency < 0 ? ms : latency * 0.7 + ms * 0.3;
+            }
+            catch { latency = -1; }
+        }
+        static void Expire()
+        {
+            long now = Jobs.Now();
+            lock (seen) foreach (var k in seen.Where(x => x.Value < now).Select(x => x.Key).ToList()) seen.Remove(k);
+            lock (store) foreach (var k in store.Where(x => now - L(x.Value, "ts") > (J(x.Value, "k") == "status" ? 24 * 3600000L : 2 * 3600000L)).Select(x => x.Key).ToList()) { store.Remove(k); storeDirty = true; }
+            lock (stations) foreach (var k in stations.Where(x => now - L(x.Value, "heard") > 24 * 3600000L).Select(x => x.Key).ToList()) stations.Remove(k);
+        }
+        static long L(Dictionary<string, object> d, string k) { long v; return long.TryParse(J(d, k), out v) ? v : 0; }
         static void Announce()
         {
             try
@@ -2664,8 +2723,9 @@ namespace CommsUnit
                     byte[] nA, nB;
                     if (dialer)
                     {
-                        WriteJson(st, new Dictionary<string, object> { { "op", "hello" }, { "id", MyId }, { "n", Convert.ToBase64String(nMine) } });
+                        WriteJson(st, new Dictionary<string, object> { { "op", "hello" }, { "id", MyId }, { "v", Proto }, { "n", Convert.ToBase64String(nMine) } });
                         var r = ReadJson(st); if (r == null || J(r, "op") != "hello2") throw new Exception(J(r, "error") ?? "the other station didn't accept the link");
+                        int rv; int.TryParse(J(r, "v"), out rv); if (rv < Proto) throw new Exception("that station runs an older CommsUnit; both need 3.0 or newer to link");
                         nA = nMine; nB = Convert.FromBase64String(J(r, "n"));
                         if (J(r, "m") != Convert.ToBase64String(Hmac(key, nA, nB, U("B")))) throw new Exception("the other station couldn't prove it holds the link key (pair again)");
                         WriteJson(st, new Dictionary<string, object> { { "op", "hello3" }, { "m", Convert.ToBase64String(Hmac(key, nA, nB, U("A"))) } });
@@ -2673,13 +2733,15 @@ namespace CommsUnit
                     else
                     {
                         nA = Convert.FromBase64String(J(hello, "n")); nB = nMine;
-                        WriteJson(st, new Dictionary<string, object> { { "op", "hello2" }, { "n", Convert.ToBase64String(nB) }, { "m", Convert.ToBase64String(Hmac(key, nA, nB, U("B"))) } });
+                        int hv; int.TryParse(J(hello, "v"), out hv); if (hv < Proto) { try { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "this station runs CommsUnit 3.0 or newer; update to link with it" } }); } catch { } throw new Exception("that station runs an older CommsUnit; both need 3.0 or newer to link"); }
+                        WriteJson(st, new Dictionary<string, object> { { "op", "hello2" }, { "v", Proto }, { "n", Convert.ToBase64String(nB) }, { "m", Convert.ToBase64String(Hmac(key, nA, nB, U("B"))) } });
                         var r = ReadJson(st); if (r == null || J(r, "m") != Convert.ToBase64String(Hmac(key, nA, nB, U("A")))) throw new Exception("the other station couldn't prove it holds the link key (pair again)");
                     }
                     var sk = Hmac(key, nA, nB, U("session")); mac = Hmac(sk, U("mac")); enc = Hmac(sk, U("enc"));
                     lock (p) { if (p.Sess != null) { p.Sess.Close("replaced by a new connection"); } p.Sess = this; p.State = "connected"; p.Error = ""; p.Since = Jobs.Now(); p.In = p.Out = 0; }
                     Changed(); Log.Write("Link to " + p.Name + " up (" + (p.Encrypt ? "signed and encrypted" : "signed") + ")");
                     c.ReceiveTimeout = 60000; Ping();
+                    var me = this; ThreadPool.QueueUserWorkItem(_ => { SendStatus(); SyncTo(p, me); });
                     while (!closed) { var f = Read(st); if (f == null) break; OnFrame(f); }
                     Close("the other station closed the link");
                 }
@@ -2689,8 +2751,9 @@ namespace CommsUnit
             {
                 if (closed) return; closed = true;
                 try { c.Close(); } catch { }
-                lock (p) { if (p.Sess == this) { p.Sess = null; p.State = "offline"; p.Error = why ?? ""; } }
-                Changed();
+                // also when the link never came up (refused, wrong key, older CommsUnit), so the reason shows
+                bool was; lock (p) { was = p.Sess == this; if (was || p.Sess == null) { p.Sess = null; p.State = "offline"; p.Error = why ?? ""; } }
+                Changed(); if (was) ThreadPool.QueueUserWorkItem(_ => SendStatus());
             }
             // frame: 8-byte sequence | 1 flag (1 = encrypted) | [16-byte IV] | body | 32-byte HMAC over everything before it
             public void Send(Dictionary<string, object> msg)
@@ -2729,16 +2792,60 @@ namespace CommsUnit
             }
             public void Ping() { if (closed) return; pingAt = Jobs.Now(); Send(new Dictionary<string, object> { { "t", "ping" }, { "at", pingAt } }); }
             public void Pong(long at) { p.Rtt = Jobs.Now() - at; Changed(); }
+            public bool Closed { get { return closed; } }
         }
 
-        // ---- what's shared
-        static bool Sends(Peer p, string what) { string v; return p.Share.TryGetValue(what, out v) && (v == "both" || v == "send"); }
-        static bool Takes(Peer p, string what) { string v; return p.Share.TryGetValue(what, out v) && (v == "both" || v == "recv"); }
-        static void SendAll(string what, string t, string line)
+        // ---- what's shared, as a mesh
+        static bool Sends(Peer p, string what) { if (what == "status") return true; string v; return p.Share.TryGetValue(what, out v) && (v == "both" || v == "send"); }
+        static bool Takes(Peer p, string what) { if (what == "status") return true; string v; return p.Share.TryGetValue(what, out v) && (v == "both" || v == "recv"); }
+        const int MaxHops = 8;
+        static bool Live(string k) { return k == "sbs" || k == "ais"; }   // relayed as they come, not kept for catch-up
+        static bool FirstTime(string id, string kind)
+        {
+            lock (seen) { if (seen.ContainsKey(id)) return false; seen[id] = Jobs.Now() + (Live(kind) ? 120000L : 3 * 3600000L); return true; }
+        }
+        // Something this station has (heard, measured or made) goes out to every link.
+        static void Originate(string kind, string share, string line, Dictionary<string, object> data, string key)
         {
             if (!on || Relaying) return;
-            List<Peer> ps; lock (gate) ps = peers.Values.Where(x => x.Sess != null && Sends(x, what)).ToList();
-            foreach (var p in ps) p.Sess.Send(new Dictionary<string, object> { { "t", t }, { "l", line } });
+            var env = new Dictionary<string, object> { { "t", "item" }, { "k", kind }, { "s", share }, { "id", MyId + ":" + Jobs.Now().ToString("x") + ":" + Interlocked.Increment(ref seqN).ToString("x") },
+                { "o", MyId }, { "on", MyName }, { "oc", Station.Call() ?? "" }, { "ts", Jobs.Now() }, { "h", 0 } };
+            if (line != null) env["l"] = line; if (data != null) env["d"] = data;
+            FirstTime(J(env, "id"), kind);
+            if (key != null) Keep(env, key);
+            Forward(null, env);
+        }
+        static void Keep(Dictionary<string, object> env, string key)
+        {
+            var e = new Dictionary<string, object>(env); e["key"] = key;
+            lock (store) { Dictionary<string, object> old; if (store.TryGetValue(key, out old) && L(old, "ts") > L(e, "ts")) return; store[key] = e; } storeDirty = true;
+        }
+        static void Forward(Peer from, Dictionary<string, object> env)
+        {
+            string share = J(env, "s") ?? "map";
+            List<Peer> ps; lock (gate) ps = peers.Values.Where(x => x != from && x.Sess != null && Sends(x, share)).ToList();
+            foreach (var q in ps) q.Sess.Send(env);
+        }
+        // When a link comes up, send everything recent; the other side drops what it already has. That's the catch-up.
+        static void SyncTo(Peer p, Session s)
+        {
+            List<Dictionary<string, object>> l; lock (store) l = store.Values.OrderBy(x => L(x, "ts")).ToList();
+            int n = 0;
+            foreach (var e in l)
+            {
+                if (s.Closed) return;
+                if (!Sends(p, J(e, "s") ?? "map")) continue;
+                var env = new Dictionary<string, object>(e); env.Remove("key"); s.Send(env); n++;
+            }
+            if (n > 0) Log.Write("Link to " + p.Name + ": caught it up with " + n + " recent item" + (n == 1 ? "" : "s"));
+        }
+        static string KeyFor(string origin, string kind, string pkt)
+        {
+            int c = pkt.IndexOf(':'); string src = c > 0 ? pkt.Substring(0, pkt.IndexOf('>') > 0 ? pkt.IndexOf('>') : c) : pkt; string info = c >= 0 ? pkt.Substring(c + 1) : "";
+            if (info.StartsWith(":")) return null;                                  // messages: no key, kept as they are (below)
+            if (info.Length >= 11 && info[0] == ';') return "a:" + origin + ":obj:" + info.Substring(1, 9).TrimEnd();
+            if (info.Length >= 4 && info[0] == ')') { int e = info.IndexOfAny(new[] { '!', '_' }, 1); if (e > 1) return "a:" + origin + ":obj:" + info.Substring(1, e - 1); }
+            return "a:" + origin + ":" + src;
         }
         static readonly System.Text.RegularExpressions.Regex RfLine = new System.Text.RegularExpressions.Regex(@"^\[0(L|\.\d+)?\]\s+(\S+>\S+?:.*)$");
         public static void OnRf(string text)
@@ -2746,27 +2853,93 @@ namespace CommsUnit
             if (!on) return;
             var m = RfLine.Match(text); if (!m.Success) return;
             string pkt = m.Groups[2].Value.TrimEnd(); int c = pkt.IndexOf(':'); string info = c >= 0 ? pkt.Substring(c + 1) : "";
-            SendAll(info.StartsWith(":") ? "msgs" : "map", "aprs", pkt);
+            bool msg = info.StartsWith(":");
+            Originate("aprs", msg ? "msgs" : "map", pkt, null, msg ? "m:" + MyId + ":" + Jobs.Now().ToString("x") + ":" + Interlocked.Increment(ref seqN).ToString("x") : KeyFor(MyId, "aprs", pkt));
         }
-        public static void OnSbs(string line) { if (on && !Relaying) SendAll("map", "sbs", line); }
-        public static void OnAis(string line) { if (on && !Relaying) SendAll("map", "ais", line); }
+        public static void OnSbs(string line) { if (on && !Relaying) Originate("sbs", "map", line, null, null); }
+        public static void OnAis(string line) { if (on && !Relaying) Originate("ais", "map", line, null, null); }
+        // A test hook (fake devices only): treat a line as heard by this station's radio.
+        public static void TestRf(string text) { if (!Devices.Fake) return; var m = RfLine.Match(text); if (m.Success) RfCache.Add(m.Groups[2].Value.TrimEnd(), Jobs.Now()); OnRf(text); }
+
+        // ---- station status
+        static void SendStatus()
+        {
+            if (!on) return; lastStatus = Jobs.Now();
+            var pos = Station.Pos(); List<string> links; lock (gate) links = peers.Values.Where(x => x.Sess != null).Select(x => x.Id).ToList();
+            var kt = KissTnc.Current;
+            var d = new Dictionary<string, object> {
+                { "call", Station.Call() ?? "" }, { "name", MyName }, { "ver", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) },
+                { "lat", pos != null ? pos["lat"] : null }, { "lon", pos != null ? pos["lon"] : null },
+                { "tnc", Jobs.TncRunning || kt != null }, { "tncType", KissTnc.Enabled ? "KISS TNC" : "Dire Wolf" }, { "radios", Connections.List().Count },
+                { "internet", latency >= 0 }, { "latency", latency >= 0 ? (object)Math.Round(latency) : null }, { "aprsis", AprsIs.State }, { "links", links },
+                { "aircraft", Adsb.On }, { "ships", Ais.Source != "off" }, { "wx", Tempest.On } };
+            Originate("status", "status", null, d, "s:" + MyId);
+        }
+        static Dictionary<string, object> Status(Dictionary<string, object> env, Dictionary<string, object> d, string via, int hops)
+        {
+            var s = new Dictionary<string, object>(d); s["id"] = J(env, "o"); s["heard"] = L(env, "ts"); s["via"] = via; s["hops"] = hops; return s;
+        }
+
+        // ---- receiving
         static void Receive(Peer p, Dictionary<string, object> msg, Session s)
         {
-            string t = J(msg, "t"), l = J(msg, "l");
+            string t = J(msg, "t");
             switch (t)
             {
                 case "ping": s.Send(new Dictionary<string, object> { { "t", "pong" }, { "at", msg.ContainsKey("at") ? msg["at"] : 0 } }); return;
                 case "pong": long at; if (long.TryParse(J(msg, "at"), out at)) s.Pong(at); return;
-                case "aprs":
-                    if (string.IsNullOrEmpty(l)) return;
-                    int c = l.IndexOf(':'); string info = c >= 0 ? l.Substring(c + 1) : "";
-                    bool isWx = l.Contains(">APDW18,TCPIP*:") && info.Length > 0 && (info[0] == '@' || info[0] == '!') && info.Contains("_");
-                    if (!Takes(p, info.StartsWith(":") ? "msgs" : isWx ? "wx" : "map") && !(isWx && Takes(p, "map"))) return;
-                    Events.Publish(new Dictionary<string, object> { { "type", "is" }, { "line", l }, { "ts", Jobs.Now() }, { "via", "link:" + p.Name } }, true);
-                    return;
-                case "sbs": if (Takes(p, "map") && l != null) { Relaying = true; try { Adsb.Sbs(l); } finally { Relaying = false; } } return;
-                case "ais": if (Takes(p, "map") && l != null) { Relaying = true; try { Ais.Line(l); } finally { Relaying = false; } } return;
+                case "item": break;
+                default: return;
             }
+            string id = J(msg, "id"), kind = J(msg, "k") ?? "", share = J(msg, "s") ?? "map", origin = J(msg, "o") ?? "";
+            if (id == null || origin == MyId) return;
+            if (!FirstTime(id, kind)) return;                                      // seen it already: a relayed copy
+            int hops; int.TryParse(J(msg, "h"), out hops); hops++; if (hops > MaxHops) return;
+            if (!Takes(p, share)) return;
+            msg["h"] = hops;
+            Deliver(p, msg, kind, origin);
+            if (!Live(kind) && kind != "aprs") Keep(msg, kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : "x:" + id);
+            if (kind == "aprs") { string l = J(msg, "l") ?? ""; int c = l.IndexOf(':'); bool m = c >= 0 && l.Substring(c + 1).StartsWith(":"); Keep(msg, m ? "m:" + id : KeyFor(origin, kind, l)); }
+            Forward(p, msg);
+        }
+        static void Deliver(Peer p, Dictionary<string, object> msg, string kind, string origin)
+        {
+            string l = J(msg, "l");
+            switch (kind)
+            {
+                case "aprs": case "wx":
+                    if (string.IsNullOrEmpty(l)) return;
+                    Events.Publish(new Dictionary<string, object> { { "type", "link" }, { "line", l }, { "ts", L(msg, "ts") }, { "via", J(msg, "on") ?? "" }, { "vid", origin }, { "hops", msg["h"] } }, true);
+                    return;
+                case "sbs": if (l != null) { Relaying = true; try { Adsb.Sbs(l); } finally { Relaying = false; } } return;
+                case "ais": if (l != null) { Relaying = true; try { Ais.Line(l); } finally { Relaying = false; } } return;
+                case "status":
+                    var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null) return;
+                    lock (stations) stations[origin] = Status(msg, d, p.Name, Convert.ToInt32(msg["h"]));
+                    Changed(); return;
+            }
+        }
+        // Recent items for the map when the window opens (linked stations' radio traffic).
+        public static List<Dictionary<string, object>> Recent()
+        {
+            List<Dictionary<string, object>> l; lock (store) l = store.Values.Where(x => (J(x, "k") == "aprs" || J(x, "k") == "wx") && J(x, "o") != MyId).OrderBy(x => L(x, "ts")).ToList();
+            return l.Select(x => new Dictionary<string, object> { { "line", J(x, "l") }, { "ts", L(x, "ts") }, { "via", J(x, "on") ?? "" } }).ToList();
+        }
+        // Hops from this station to every other, from the link lists each station shares.
+        static Dictionary<string, int> Hops()
+        {
+            var g = new Dictionary<string, HashSet<string>>();
+            Action<string, string> edge = (a, b) => { if (!g.ContainsKey(a)) g[a] = new HashSet<string>(); if (!g.ContainsKey(b)) g[b] = new HashSet<string>(); g[a].Add(b); g[b].Add(a); };
+            lock (gate) foreach (var q in peers.Values) if (q.Sess != null) edge(MyId, q.Id);
+            lock (stations) foreach (var st in stations.Values)
+            {
+                var ls = st.ContainsKey("links") ? st["links"] as System.Collections.IEnumerable : null; if (ls == null) continue;
+                if (Jobs.Now() - L(st, "heard") > 120000) continue;               // stale: its links may be gone
+                foreach (var x in ls) edge(J(st, "id"), Convert.ToString(x));
+            }
+            var dist = new Dictionary<string, int> { { MyId, 0 } }; var qq = new Queue<string>(); qq.Enqueue(MyId);
+            while (qq.Count > 0) { var a = qq.Dequeue(); HashSet<string> ns; if (!g.TryGetValue(a, out ns)) continue; foreach (var b in ns) if (!dist.ContainsKey(b)) { dist[b] = dist[a] + 1; qq.Enqueue(b); } }
+            return dist;
         }
 
         // ---- for the Connections page
@@ -2780,7 +2953,15 @@ namespace CommsUnit
                     { "fingerprint", string.IsNullOrEmpty(p.Key) ? "" : Fingerprint(p.Key) } }).ToList();
                 fs = found.Values.Where(f => !peers.ContainsKey(f.Id)).Select(f => new Dictionary<string, object> { { "id", f.Id }, { "call", f.Call }, { "name", f.Name }, { "addr", f.Addr }, { "port", f.Port } }).ToList();
             }
-            return new Dictionary<string, object> { { "on", Enabled }, { "listening", on }, { "port", MyPort }, { "name", MyName }, { "id", MyId }, { "peers", ps }, { "found", fs } };
+            // every CommsUnit in the mesh, with how far away it is and what it's doing
+            var hops = Hops(); var ms = new List<Dictionary<string, object>>();
+            lock (stations) foreach (var st in stations.Values)
+            {
+                var x = new Dictionary<string, object>(st); int h; x["reach"] = hops.TryGetValue(J(st, "id"), out h) ? (object)h : null;
+                x["age"] = Jobs.Now() - L(st, "heard"); ms.Add(x);
+            }
+            return new Dictionary<string, object> { { "on", Enabled }, { "listening", on }, { "port", MyPort }, { "name", MyName }, { "id", MyId }, { "peers", ps }, { "found", fs },
+                { "stations", ms.OrderBy(x => x["reach"] == null ? 99 : Convert.ToInt32(x["reach"])).ThenBy(x => J(x, "name")).ToList() }, { "latency", latency >= 0 ? (object)Math.Round(latency) : null } };
         }
         public static void Update(string id, Dictionary<string, object> b)
         {
@@ -8076,7 +8257,9 @@ namespace CommsUnit
                                 else if (act == "code") { var res = Links.Get(); res["paired"] = Links.FinishPair(Str(b, "token"), Str(b, "code")); SendJson(s, res); return; }
                                 else if (act == "update") Links.Update(Str(b, "id"), b);
                                 else if (act == "unpair") Links.Unpair(Str(b, "id"));
+                                else if (act == "testRf") { Links.TestRf(Str(b, "line") ?? ""); SendJson(s, Ok()); return; }
                             }
+                            if (r.Q.ContainsKey("recent")) { SendJson(s, new Dictionary<string, object> { { "items", Links.Recent() } }); return; }
                             SendJson(s, Links.Get()); return;
                         }
                     case "/api/connections":

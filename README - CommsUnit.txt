@@ -1013,6 +1013,25 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.0.0
+- Linked CommsUnits form a mesh. Each one passes along what it gets, so
+  stations that aren't linked directly still share one picture (A to B to C).
+- One picture, no duplicates: every item carries the station it came from
+  and its own ID, and a copy arriving again by another path is dropped.
+  Something heard by several stations is one item; its window says
+  "Heard by" and lists them.
+- What linked stations hear by radio shows as radio traffic on the map (Heard
+  on the radio, here and linked), not as APRS-IS.
+- Catch-up: each station keeps the last 2 hours (status for 24 hours), even
+  across restarts. When a link comes back or a new station joins, it's sent
+  everything recent and keeps only what it hadn't got.
+- Linked stations table (Configuration, Connections): every CommsUnit in the
+  mesh, how it's reached and in how many hops, when it was last heard from,
+  its internet and how quickly it reaches it, and what it's running.
+- Linking changed: all linked stations need 3.0 or newer. An older station is
+  refused, with the reason on its card.
+- A link that never comes up now shows why on its card.
+
 What's new in 2.7.3 (includes 2.7.2)
 - Map: one APRS switch shows or hides everything from APRS at once:
   stations, gateways, digipeaters, weather stations, objects and tracks.

@@ -139,6 +139,15 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **Encrypt this connection** is a switch per link. It's off by default on amateur data networks, because Part 97 doesn't allow encrypting traffic sent on amateur frequencies; turn it on when the link runs over Part 15 channels or a tunnel. It's on by default for VPN and internet links.
 - **Unpair** ends a link for good; pairing again needs a new code.
 
+**Linked CommsUnits form a mesh (3.0).** Each station only needs a link to one other; everything is passed along, so a field station linked to a relay station that's linked to the EOC still shares one picture with the EOC.
+
+- **One picture, no duplicates.** Every item carries the station it came from and its own ID. A copy that arrives again by another path is dropped, so nothing loops or shows twice. A station heard by several CommsUnits is one item on the map; its window says **Heard by** and lists them (this station first).
+- **Shown as radio traffic.** What linked stations hear by radio shows with **Heard on the radio (here and linked)** on the map, not as APRS-IS.
+- **Catching up.** Each station keeps the last 2 hours of what it has (and status for 24 hours). When a link comes back after an outage, or a new station joins, it's sent everything recent and keeps what it hadn't got. This survives restarts.
+- **Linked stations.** The table under Other CommsUnits lists every CommsUnit in the mesh, including ones reached through another: how it's reached (direct, or via which station and how many hops), when it was last heard from, its internet (and how quickly it reaches the internet), and what it's running. Stations share this every 30 seconds.
+- **3.0 and newer only.** Linking changed in 3.0. A station on an older version is refused, and its card says both need 3.0 or newer.
+- **Not yet:** messages heard at other stations, operator chat, ICS forms, Net Control and the single APRS-IS gateway come in the next versions. APRS-IS is never passed between CommsUnits.
+
 ### Your radio and interface
 
 Pick your radio and how it connects. The sound card and push to talk fill in for you, with a checklist and the radio settings to change.

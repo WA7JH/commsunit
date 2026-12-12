@@ -848,7 +848,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="mapview mapsec mapsec-aprs small" role="group" aria-labelledby="msAprs">
       <h4 id="msAprs">APRS</h4>
       <label class="small muted" for="mapSrc">Show</label>
-      <select id="mapSrc" class="sm"><option value="rf">Heard on the radio</option><option value="is">From APRS-IS (internet)</option><option value="both">Both</option></select>
+      <select id="mapSrc" class="sm"><option value="rf">Heard on the radio (here and linked)</option><option value="is">From APRS-IS (internet)</option><option value="both">Both</option></select>
       <select id="mapIsKm" class="sm" aria-label="APRS-IS area" title="How far around your station to show APRS-IS traffic"></select>
       <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
       <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
@@ -1139,6 +1139,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
       <p class="hint" style="margin:6px 0 10px">Linked stations share what they hear: the map, messages and bulletins, and weather. Stations on this network show up on their own; others are added by address. Windows may ask to let CommsUnit through the firewall the first time.</p>
       <div id="lkList" class="conn-list"></div>
+      <div id="lkMesh"></div>
       <div id="lkPair" class="conn-wiz" hidden></div>
       </div>
     </div>
@@ -1896,6 +1897,7 @@ function connectEvents(){
     if (ev.seq <= lastSeq) return;
     lastSeq = ev.seq;
     if (ev.type === 'is'){ ISF.onLine(ev.line, ev.ts); return; }
+    if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via); return; }
     if (ev.type === 'isStatus'){ ISF.onStatus(ev); return; }
     if (ev.type === 'object'){ OBJ.load(); return; }
     if (ev.type === 'isTx'){ isTxPacket(ev); return; }
@@ -1929,6 +1931,7 @@ function connectEvents(){
     if (ev.type === 'start'){ j.cmd = ev.cmd; j.ts = ev.ts; j.auto = !!ev.auto; startHooks.forEach(f=>f(j)); }
     else if (ev.type === 'restart' || ev.type === 'restartGaveUp'){ restartHooks.forEach(f=>f(ev)); }
     else if (ev.type === 'is'){ ISF.onLine(ev.line, ev.ts); return; }
+    else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via); return; }
     else if (ev.type === 'isStatus'){ ISF.onStatus(ev); return; }
     else if (ev.type === 'object'){ OBJ.load(); return; }
     else if (ev.type === 'line'){
@@ -4591,10 +4594,35 @@ document.addEventListener('change', e => {
 setInterval(() => { try { if (CFM.ready && $('section[data-page="setup"]').classList.contains('on')) CFM.roll(); } catch(e){} }, 2000);
 
 /* ================================================ COMMSUNIT LINKS */
+/* ---- what linked CommsUnits hear by radio: one shared picture, each item labeled with the stations that heard it */
+const MESH = {
+  onLine(line, ts, via){
+    const ap = aprsParse(line); if (!ap) return;
+    if (ap.info && ap.info[0] === ':' && ap.info[10] === ':') return;   // messages heard elsewhere: operator chat and forms come in a later version
+    MAP.feed(ap, 'rf', {ts:ts || Date.now(), via:via || '?'});
+  },
+  async loadRecent(){ try { const r = await api('/api/links?recent=1'); (r.items || []).forEach(it => this.onLine(it.line, it.ts, it.via)); } catch(e){} },
+  ago(ms){ const s = Math.round(ms / 1000); return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; },
+  render(d){
+    const el = $('#lkMesh'); if (!el) return;
+    const st = (d && d.stations) || [];
+    if (!d || !d.on || !st.length) { el.innerHTML = ''; return; }
+    const row = x => {
+      const reach = x.reach == null ? '<span class="bad">Not reachable</span>' : x.reach === 1 ? 'Direct' : 'Via ' + esc(x.via || 'another station') + ' · ' + x.reach + ' hops';
+      const fresh = x.age < 90000;
+      const net = x.internet ? 'Internet' + (x.latency != null ? ' ' + x.latency + ' ms' : '') : 'No internet';
+      const what = [x.tnc ? (x.tncType || 'TNC') + ' running' : 'TNC stopped', x.radios ? x.radios + ' data radio' + (x.radios === 1 ? '' : 's') : '', x.aircraft ? 'aircraft' : '', x.ships ? 'ships' : '', x.wx ? 'weather station' : ''].filter(Boolean).join(' · ');
+      return `<tr><td><b>${esc(x.name || x.call || 'CommsUnit')}</b><div class="hint">${esc(x.call || '')}${x.ver ? ' · ' + esc(x.ver) : ''}</div></td><td>${reach}</td><td>${fresh ? '<span class="ok">●</span> ' : '○ '}${this.ago(x.age)}</td><td>${net}</td><td>${esc(what)}</td></tr>`;
+    };
+    el.innerHTML = `<h3 style="margin:16px 0 6px;font-size:14px">Linked stations <span class="hint" style="font-weight:400">every CommsUnit in this mesh, including ones reached through another</span></h3>
+      <div class="tablewrap"><table class="tbl small"><thead><tr><th>Station</th><th>Path</th><th>Status</th><th>Internet</th><th>Running</th></tr></thead><tbody>${st.map(row).join('')}</tbody></table></div>
+      <p class="hint" style="margin:6px 0 0">This station: ${d.latency != null ? 'internet ' + d.latency + ' ms' : 'no internet'}. Stations share their status every 30 seconds; what they hear by radio shows on your map, labeled with who heard it.</p>`;
+  }
+};
 const LINK = {
   d:null, t:null, pairing:null,
   NETS:{lan:'This network', amateur:'Amateur data network (AREDN, HamWAN)', vpn:'VPN', internet:'Internet'},
-  SHARE:{map:['Map picture', 'Stations, objects, aircraft, ships and weather heard here'], msgs:['Messages and bulletins', 'APRS messages and bulletins heard here'], forms:['ICS forms', 'Arrives with the ICS forms in a later version'], wx:['My Tempest', 'Your weather station\'s readings, once a minute']},
+  SHARE:{map:['Map picture', 'Stations, objects, aircraft and ships heard here, and passed on from other linked stations'], msgs:['Messages and bulletins', 'APRS messages and bulletins heard here (shown on their map in a later version)'], forms:['ICS forms', 'Arrives with the ICS forms in a later version'], wx:['My Tempest', 'Your weather station\'s readings, once a minute']},
   async load(){ try { this.d = await api('/api/links'); } catch(e){ return; } this.render(); },
   render(){
     const d = this.d; if (!d || !$('#lkList')) return;
@@ -4606,6 +4634,7 @@ const LINK = {
     if (d.on) h += `<div class="conn-card"><div class="cc-top"><b>Add a CommsUnit by address</b></div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="lkAddr" class="mono" placeholder="Address or name, e.g. 10.54.12.7" style="flex:1;min-width:200px"><input id="lkAPort" class="mono" placeholder="7373" style="width:80px"><select id="lkNet">${Object.entries(this.NETS).filter(([k]) => k !== 'lan').map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button class="btn sm" id="lkGo" type="button">Pair</button></div></div>`;
     else if (!d.peers.length) h += '<p class="hint" style="margin:0">Turn on linking above to find other CommsUnits.</p>';
     $('#lkList').innerHTML = h;
+    MESH.render(d);
   },
   card(p){
     const net = this.NETS[p.network] || p.network, live = p.state === 'connected';
@@ -5244,10 +5273,11 @@ const MAP = {
   regroupSoon(){ clearTimeout(this.tgT); this.tgT = setTimeout(() => this.towerGroups(), 300); },
   upd(key, d, from){
     let e = this.ents[key];
-    if (e && d.ts && e.last && d.ts < e.last) { e[from] = true; return; }
+    if (e && d.ts && e.last && d.ts < e.last) { e[from] = true; if (from === 'rf') { e.heard = e.heard || {}; e.heard[d.via || ''] = Math.max(e.heard[d.via || ''] || 0, d.ts); } return; }
     const isNew = !e;
     if (!e) e = this.ents[key] = {key, label:d.label, track:[], rf:false, is:false};
     e[from] = true;
+    if (from === 'rf') { e.heard = e.heard || {}; e.heard[d.via || ''] = d.ts || Date.now(); }   // '' = this station's radio; otherwise the linked station that heard it
     Object.assign(e, {label:d.label, lat:d.lat, lon:d.lon, symT:d.symT||e.symT, symC:d.symC||e.symC, comment:d.comment!=null?d.comment:e.comment,
       kind:d.kind||e.kind, by:d.by||e.by, obj:!!d.obj, dead:!!d.kill, last:d.ts||Date.now(), level:d.level!=null?d.level:e.level, speed:d.speed, course:d.course, wx:d.wx||e.wx, emerg:!!d.emerg, approx:!!d.approx, near:d.near||null});
     if (symKey(e) === '/r') this.regroupSoon();
@@ -5429,7 +5459,8 @@ const MAP = {
         common + btn(`data-acsend="${esc(e.hex)}"`, tx ? 'Stop sending to APRS' : 'Send to APRS') + (e.hex.length===6 ? btn(`data-achl="${esc(e.hex)}"`, hlOn ? 'Remove highlight' : 'Highlight') : '') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings')
         + btn(`data-url="https://globe.adsbexchange.com/?icao=${esc(e.hex.replace(/^~/,'').toLowerCase())}"`, 'ADS-B Exchange'));
     }
-    const src = e.rf && e.is ? 'Radio and APRS-IS' : e.rf ? 'Heard on the radio' : 'From APRS-IS';
+    const hb = e.heard ? Object.keys(e.heard).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))).map(k => k === '' ? 'this station' : k) : [];
+    const src = hb.length && (hb.length > 1 || hb[0] !== 'this station') ? 'Heard by ' + esc(hb.join(', ')) + (e.is ? ', and APRS-IS' : '') : e.rf && e.is ? 'Radio and APRS-IS' : e.rf ? 'Heard on the radio' : 'From APRS-IS';
     const call = e.obj ? e.by : e.label;
     const rows = row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
       + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '');
@@ -7447,7 +7478,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); ISTX.load();
+  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); ISTX.load();
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');
   let done = false; try { done = localStorage.getItem('dws.setupDone') === '1'; } catch(e){}
