@@ -51,7 +51,7 @@ CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2o
 If your configuration still has the placeholder callsign `N0CALL`, a short setup guide opens. It walks you through:
 
 - your callsign,
-- your radio and how it connects,
+- how your radio connects: a USB cable straight to the radio (an IC-7300, IC-705, FT-991A and similar, which have their own sound card), a sound card interface (Digirig, SignaLink, AIOC), or a hardware TNC (TinyTrak4, Mobilinkd, a Kenwood's built-in TNC). Then only the matching radios, or the TNC's COM port and baud rate, are asked for,
 - your location,
 - a receive test and a transmit test.
 
@@ -179,6 +179,16 @@ With a KISS TNC, **Start TNC** on the Station page runs it in place of Dire Wolf
 - Other programs can use it on the **KISS TCP port** (8001). With **remote access** on, programs on other computers on your network can too.
 - **Timing and start-up commands** set TX delay, persistence and slot time, and send text commands first for TNCs that need switching into KISS mode.
 - The sound card, push to talk, digipeater and internet gateway settings don't apply; the TNC keys the radio.
+- **It starts on its own:** saving the KISS TNC settings starts it right away, and it starts every time CommsUnit does. If the COM port won't open (unplugged, or another program has it), a card on the Station page says which.
+
+**Test** (next to Save TNC) checks a serial KISS TNC in about 30 seconds:
+
+1. **Port:** that the COM port opens, or why not (not on this computer, or in use by another program).
+2. **KISS mode:** a TNC in its text command mode answers with text such as `cmd:`. If it does, **Switch to KISS** sends the commands for it (KISS ON and RESTART for most TNCs and Kenwood radios, INTFACE KISS and RESET for Kantronics, AMODE KISS for a TinyTrak4).
+3. **Receive:** listens for 30 seconds and shows the packets it decoded. Most KISS TNCs don't answer KISS commands, so hearing traffic is the real proof. Nothing heard usually means a wrong baud rate, squelch, or a quiet channel.
+4. **Transmit (optional):** **Send a test packet** keys the radio once with a short status packet from your callsign.
+
+If the TNC is already running, the test listens through it.
 
 ### Push to talk
 
@@ -361,6 +371,8 @@ The controls above the map come in five panels. The **Hide controls** button at 
 
 **The show/hide switches only change what's on the map.** Hidden APRS stations, aircraft and ships keep being collected, so turning a switch back on shows everything at once, and the List and alerts still see them. To stop collecting aircraft or ships, choose **Off** for them in Configuration.
 
+**Windows animation effects.** When Settings > Accessibility > Visual effects > Animation effects is off in Windows, lights and flashing symbols stand still, and a note at the top of the map's controls says so. **Animate anyway** turns the motion back on in CommsUnit only.
+
 **Aircraft:** Aircraft, Aircraft lights, Navigation lights, Contrails. See [Aircraft](#8-aircraft).
 
 **Marine:** Ships, Running lights, Buoys and lights, Light flashing, Light brightness. See [Ships](#9-ships-ferries-buoys-and-lights).
@@ -504,7 +516,10 @@ Set this under **Configuration > Aircraft and ships**:
   - Use the address `127.0.0.1` if the receiver runs on this computer.
 - **Use an SDR plugged into this computer:** see [SDR receivers](#11-sdr-receivers-on-this-computer).
 - **More aircraft sources:** up to 8 more, used at the same time as the main one.
+  - **Add a source** starts from your main receiver's address and looks for an aircraft list there: the usual `aircraft.json` places (skyaware978, dump978-fa, tar1090, readsb), then dump978-fa's JSON port 30979. What it finds is filled in; if nothing is found, the address is started for you to finish.
   - Add an `aircraft.json` address from dump1090-fa, dump978-fa/skyaware978, readsb or tar1090.
+  - **978 decoded JSON (dump978-fa, usually port 30979)** reads dump978-fa directly, so skyaware978 isn't needed.
+  - If an address answers "404 Not Found" (often a typo in the path), CommsUnit looks on the same receiver and offers the right address with **Use this**.
   - Tick **978 MHz UAT** for a UAT receiver; those aircraft get a small UAT tag.
   - A plane heard by more than one source shows once.
   - Rebroadcasts (TIS-B and ADS-R) of a plane you already hear directly are ignored.
@@ -748,6 +763,14 @@ Add **Internet, send and receive**, or press **Add sending** on a receive-only c
 - **Other countries** get the callsign format check only; there's no free shared license database for them.
 - **If the check fails,** CommsUnit stays connected receive-only, and the card says why ("Sending blocked: ... isn't an active US amateur license"). Nothing is sent or gated until it passes.
 - **If callook.info can't be reached,** a callsign that passed in the last 30 days keeps working, and the card says when it was last checked. A callsign that has never passed waits until the lookup works.
+
+**Also send as** (a club or group callsign). APRS-IS takes packets only from the callsign that logged in, so objects sent under a club call such as KC7Z need that call's own login:
+
+1. Enter the club or group callsign you're authorized to use.
+2. Enter its passcode, or press **Generate passcode** (amateur callsigns only).
+3. **Save.** The call gets the same license check as yours; an active US club license counts ("Active US club license").
+
+CommsUnit then logs in to APRS-IS a second time as that call, only when an object under it goes out, and keeps that connection open. It's used for objects only: your position beacon always uses your own call. Without it, objects under the club call still go out by radio, and the object list says APRS-IS needs its passcode.
 
 Once it's verified:
 

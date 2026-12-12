@@ -519,7 +519,8 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .panel.cfg-rolled{padding-top:12px;padding-bottom:12px}
 .panel.cfg-rolled > :not(h2):not(.cfg-sum){display:none !important}
 .panel.cfg-rolled > h2{margin-bottom:2px}
-.cfg-sum{font-size:12.5px;color:var(--muted)}
+.kisstest{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}.kisstest .kt{display:flex;gap:8px;align-items:flex-start;margin:4px 0}.kisstest .kt b{min-width:7.5em}.kisstest .kt .ok{color:var(--ok,#3fb950)}.kisstest .kt .bad{color:var(--bad,#E5484D)}.kisstest pre{margin:4px 0 0;font-size:12px;white-space:pre-wrap}
+.cfg-cancel{float:right;margin-left:8px;font-weight:500}.cfg-sum{font-size:12.5px;color:var(--muted)}
 .panel > h2.cfg-tog{cursor:pointer}.panel > h2.cfg-tog:before{content:'▸';display:inline-block;width:14px;color:var(--faint);font-size:12px;transition:transform .15s}
 .panel:not(.cfg-rolled) > h2.cfg-tog:before{transform:rotate(90deg)}
 .conn-list{display:flex;flex-direction:column;gap:8px}
@@ -864,6 +865,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 <!-- ======================================================= MAP -->
 <section data-page="map" data-title="Map" data-sub="Stations and objects with a position, and your own">
   <div class="mapctl">
+    <div class="note tip small" id="mapAnimNote" hidden style="grid-column:1/-1;margin:0;display:none;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:240px">Windows animation effects are off, so aircraft lights, lighthouses and other flashing symbols stand still. To change it for everything, turn on Settings &gt; Accessibility &gt; Visual effects &gt; Animation effects.</span><label class="check small" style="margin:0"><input type="checkbox" id="mapAnimate"> Animate anyway</label></div>
     <div class="mapview mapsec mapsec-aprs small" role="group" aria-labelledby="msAprs">
       <h4 id="msAprs">APRS</h4>
       <label class="small muted" for="mapSrc">Show</label>
@@ -1191,7 +1193,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         </details>
         <div class="note" style="margin-top:10px">With a KISS TNC, CommsUnit does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's sound card and push to talk settings don't apply; the TNC handles keying the radio. CommsUnit's digipeater and IGate (under APRS) work with a KISS TNC too.</div>
       </div>
-      <div class="row" style="margin-top:10px"><button class="btn sm primary" id="kissSave" type="button">Save TNC</button><span class="state" id="kissState"></span></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm primary" id="kissSave" type="button">Save TNC</button><button class="btn sm" id="kissTest" type="button" title="Check the port, that the TNC is in KISS mode, and that it hears packets">Test</button><span class="state" id="kissState"></span></div>
+      <div id="kissTestBox" class="kisstest" hidden></div>
     </div>
 
     <div class="panel" id="rsPanel">
@@ -1363,6 +1366,14 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="small" id="isIgNote" style="margin-top:6px;display:none"></div>
     <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" id="isTxSave">Save</button><span class="state" id="isTxState"></span></div>
     <p class="hint" style="margin-top:8px">Safeguards: at most 20 packets a minute, the same packet at most once every 20 seconds, and every packet sent is shown on the Station page and written to the log.</p>
+    <h3 style="margin:16px 0 4px;font-size:14px">Also send as</h3>
+    <p class="hint" style="margin:0 0 8px">For objects sent under a club or group callsign you're authorized to use, such as your club's call. APRS-IS only takes packets from the callsign that logged in, so CommsUnit logs in a second time as that call. Used for objects only; your position beacon always uses your own call.</p>
+    <div class="fields" style="grid-template-columns:1fr 1fr auto;align-items:end">
+      <div class="field"><label class="l" for="isAlsoCall">Club or group callsign</label><input id="isAlsoCall" class="mono" maxlength="9" placeholder="KC7Z" autocapitalize="characters"></div>
+      <div class="field"><label class="l" for="isAlsoPass">Its APRS-IS passcode</label><input id="isAlsoPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
+      <div class="field"><button class="btn" id="isAlsoGen" type="button">Generate passcode</button></div>
+    </div>
+    <div class="row" style="margin-top:8px;gap:8px;align-items:center"><button class="btn sm" id="isAlsoSave" type="button">Save</button><button class="btn sm ghost" id="isAlsoRemove" type="button">Remove</button><span class="state" id="isAlsoState"></span></div>
   </div>
   <div class="panel" id="aaPanel">
     <h2>Answering queries</h2>
@@ -1852,7 +1863,20 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         </div>
         <p class="hint" style="margin-top:8px">It will be saved as <b class="mono" id="wCallOut">N0CALL</b>.</p>
       </div>
-      <div class="wpage" data-w="1"><h2>Radio and connection</h2><p class="lead">Pick your radio and how it connects. The sound card and push to talk are filled in for you.</p><div id="wizRadioSlot"></div></div>
+      <div class="wpage" data-w="1"><h2>Radio and connection</h2><p class="lead">How does your radio connect to this computer?</p>
+        <div class="srcpick" role="radiogroup" aria-label="How the radio connects" id="wConn">
+          <label><input type="radio" name="wConn" value="usb"> <b>A USB cable straight to the radio</b><span>The radio has its own sound card and COM port, like the Icom IC-7300, IC-705 or IC-9700, Yaesu FT-991A or Kenwood TS-890. CommsUnit's sound modem (Dire Wolf) does the rest.</span></label>
+          <label><input type="radio" name="wConn" value="iface"> <b>A sound card interface between the radio and the computer</b><span>A Digirig, SignaLink, AIOC or USB sound adapter. CommsUnit's sound modem (Dire Wolf) does the rest.</span></label>
+          <label><input type="radio" name="wConn" value="tnc"> <b>A hardware TNC</b><span>A TinyTrak4, Mobilinkd, NinoTNC, TNC-Pi or a radio's built-in TNC in KISS mode, such as the Kenwood TM-D710 or TH-D74. The TNC makes the packets; CommsUnit talks to it over a COM port.</span></label>
+        </div>
+        <div id="wTncBox" style="display:none;margin-top:12px">
+          <div class="fields" style="grid-template-columns:2fr 1fr">
+            <div class="field"><label class="l" for="wKissCom">The TNC's COM port</label><select id="wKissCom"></select></div>
+            <div class="field"><label class="l" for="wKissBaud">Baud rate</label><select id="wKissBaud"><option>1200</option><option>4800</option><option>9600</option><option selected>19200</option><option>38400</option><option>57600</option><option>115200</option></select></div>
+          </div>
+          <p class="hint" style="margin:6px 0 0">The baud rate is the TNC's serial setting (19200 for a TinyTrak4, 9600 for many others). The TNC must be in KISS mode; the <b>Test</b> button in Configuration &gt; TNC checks it and can switch it.</p>
+        </div>
+        <div id="wizRadioSlot" style="margin-top:12px"></div></div>
       <div class="wpage" data-w="2">
         <h2>Your location <span class="muted" style="font-size:14px;font-weight:400">(optional)</span></h2><p class="lead">Used for distances to other stations, and for a position beacon if you want one.</p>
         <div class="field"><label class="l" for="wFind">Grid square, address or place</label><div class="inline"><input id="wFind" placeholder="CN87sn or Bremerton, WA"><button class="btn sm" id="wFindGo">Look up</button></div><div id="wFindOut"></div></div>
@@ -2222,7 +2246,9 @@ startHooks.push(j => {
   ERR.clear();
   if (j.auto && TNC.restart) {
     TNC.restart.count++;
-    ERR.add('restarted', 'Dire Wolf lost the sound card and was restarted',
+    if (typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss')
+      ERR.add('restarted', 'The KISS TNC stopped and was restarted', 'CommsUnit has started it again '+TNC.restart.count+(TNC.restart.count===1?' time':' times')+' since '+fmtTime(TNC.restart.since)+'. Check the TNC is plugged in and powered, and that no other program has its COM port.', '', 'Open TNC settings', () => { go('setup'); setTimeout(() => { const p = $('#tncPanel'); if (p) p.scrollIntoView({block:'start'}); }, 50); });
+    else ERR.add('restarted', 'Dire Wolf lost the sound card and was restarted',
       'It has restarted itself '+TNC.restart.count+(TNC.restart.count===1?' time':' times')+' since '+fmtTime(TNC.restart.since)+'. '+AUDIO_LOST_WHY, TNC.restart.last||'', 'Show Dire Wolf\'s log', openDwLog);
   } else if (!j.auto) TNC.restart = null;
   conLine('— '+fmtTime(j.ts)+'  '+j.cmd+(j.auto?'   (automatic restart)':''), 'l-cmd');
@@ -2653,9 +2679,14 @@ const IFACES = [
     steps:['Choose the computer\'s sound card under <i>Adjust sound card and push to talk by hand</i>.', 'Turn on VOX on the radio or your interface.']},
 ];
 const RS = {port:''};
-$('#rsRadio').innerHTML = '<option value="">Choose your radio</option>' +
-  '<optgroup label="Built-in USB audio">' + RADIOS.filter(r=>r.group==='usb').map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('') + '</optgroup>' +
-  '<optgroup label="Connect with an interface">' + RADIOS.filter(r=>r.group==='iface').map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('') + '</optgroup>';
+// The radio list, optionally narrowed to radios with their own USB audio ('usb') or ones that need an interface ('iface').
+function rsRadioOptions(kind){
+  const sel = $('#rsRadio'), cur = sel.value;
+  const grp = (g, label) => !kind || kind === g ? '<optgroup label="' + label + '">' + RADIOS.filter(r=>r.group===g).map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('') + '</optgroup>' : '';
+  sel.innerHTML = '<option value="">Choose your radio</option>' + grp('usb', 'Built-in USB audio') + grp('iface', 'Connect with an interface');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+rsRadioOptions();
 function rsIfaceOptions(){
   const r = RADIOS.find(x => x.id===$('#rsRadio').value), cur = $('#rsIface').value;
   const list = IFACES.filter(f => !f.usbOnly || (r && r.usb));
@@ -2871,7 +2902,7 @@ CF.load = async function(){
     $('#cfState').textContent = r.exists ? '' : 'This file does not exist yet. Saving creates it.';
   } catch(e){ toast(e.message, true); }
 };
-function cfDirty(){ const d = CF.text !== CF.saved; $('#cfSave').disabled = !d; if (d) $('#cfState').textContent = 'Unsaved changes'; }
+function cfDirty(){ const d = CF.text !== CF.saved, p = typeof PEND !== 'undefined' && PEND.btns.size; $('#cfSave').disabled = !(d || p); if (d || p) $('#cfState').textContent = 'Unsaved changes'; }
 
 function cfToForm(){
   const t = CF.text;
@@ -3044,7 +3075,7 @@ function cfActiveView(){
 $('#cfHideComments').onchange = cfActiveView;
 $('#cfReload').onclick = () => { if (CF.text!==CF.saved && !confirm('Discard unsaved changes?')) return; CF.load(); };
 $('#cfFile').onchange = () => { if (CF.text!==CF.saved && !confirm('Discard unsaved changes?')) { $('#cfFile').value = CF.file; return; } CF.load(); };
-$('#cfSave').onclick = async () => {
+CF.saveFile = async () => {
   try {
     await api('/api/write', {path:CF.file, text:CF.text, backup:true});
     CF.saved = CF.text; cfDirty(); $('#cfState').textContent = 'Saved. The previous version is in '+CF.file+'.bak';
@@ -3053,6 +3084,34 @@ $('#cfSave').onclick = async () => {
     if (TNC.running) { CF.savedSinceStart = true; $('#cfRestart').style.display=''; }
   } catch(e){ toast(e.message, true); }
 };
+// The Save at the top saves everything on the Configuration page that has unsaved changes:
+// the Dire Wolf file, and any section that saves with its own button (ships, aircraft sources, linking...).
+var PEND = {
+  btns:new Set(),
+  sel:'button[id$="Save"]:not(#cfSave):not(#bkSave), #acSave, #shSave',
+  // The save button for a field: the first one after it in the same section (each part of a section has its Save below or beside it).
+  buttonFor(el){
+    const panel = el.closest('#cfForm .panel'); if (!panel) return null;
+    return [...panel.querySelectorAll(this.sel)].find(b => el.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) || null;
+  },
+  mark(el){
+    if (!el || el.closest('[data-key]') || el.dataset.key || el.id === 'cfText' || el.id === 'cfgFind' || el.type === 'file' || el.type === 'search') return;
+    if (!el.closest('#cfForm .panel')) return;
+    const b = this.buttonFor(el); if (!b) return;
+    this.btns.add(b); cfDirty();
+  },
+  done(b){ if (this.btns.delete(b)) cfDirty(); },
+  async saveAll(){
+    if (CF.text !== CF.saved) await CF.saveFile();
+    const list = [...this.btns]; this.btns.clear();
+    for (const b of list) { try { b.click(); } catch(e){} await new Promise(r => setTimeout(r, 150)); }
+    if (list.length && CF.text === CF.saved) $('#cfState').textContent = 'Saved.';
+    cfDirty();
+  }
+};
+['input', 'change'].forEach(ev => $('#cfForm').addEventListener(ev, e => { if (e.isTrusted) PEND.mark(e.target); }));
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#cfForm button'); if (b && PEND.btns.has(b) && e.isTrusted) PEND.done(b); }, true);
+$('#cfSave').onclick = () => PEND.saveAll();
 $('#cfOpenFolder').onclick = () => openThing(CF.file, true);
 $('#cfNew').onclick = async () => {
   const name = prompt('Name for the new configuration file', CF.file.replace(/\.conf$/,'')+'-2.conf');
@@ -3397,6 +3456,14 @@ const ERR = {
   check(t){
     let m;
     const toSetup = () => { go('setup'); setTimeout(() => $('#rsPanel').scrollIntoView({block:'start'}), 50); };
+    if ((m = /^KISS TNC: couldn't open (\S+): (.*)$/i.exec(t))) {
+      m[2] = m[2].replace(/\.?\s*Check the COM port.*$/, '');
+      const busy = /denied|in use|busy/i.test(m[2]), gone = /does not exist|not found|cannot find|no such/i.test(m[2]);
+      this.add('kissopen', 'The KISS TNC on ' + m[1] + ' didn\'t open', (gone ? m[1] + ' isn\'t on this computer right now: check the TNC is plugged in and its driver is installed, or pick another COM port.'
+        : busy ? 'Another program has ' + m[1] + ' open (YAAC, a terminal program like PuTTY, or a second CommsUnit). Close it, then start the TNC again.'
+        : 'Windows said: ' + esc(m[2]) + '. Check the COM port and baud rate.'), '', 'Open TNC settings', () => { go('setup'); setTimeout(() => { const p = $('#tncPanel'); if (p) p.scrollIntoView({block:'start'}); }, 50); });
+      return;
+    }
     // Dire Wolf lists the sound devices and stars the ones it uses. A list with no star means no sound card is set,
     // so it's using the Windows default devices: usually the PC speakers and a webcam microphone.
     if (/^Available audio (input|output) devices for (receive|transmit)/i.test(t)) { this.devList = /output/i.test(t) ? 'out' : 'in'; this.devStar = this.devStar || {}; this.devStar[this.devList] = false; return; }
@@ -4524,7 +4591,7 @@ const CONN = {
   async commit(list){
     try { const r = await api('/api/connections', {list}); this.list = r.list || []; this.status = r.status || {}; } catch(e){ toast(e.message, true); return; }
     // packet radios: Dire Wolf channels at the end of direwolf.conf
-    if (CF.loaded) { const before = CF.text; CF.text = this.dwBlock(CF.text, this.list); if (CF.text !== before) { try { $('#cfText').value = CF.text; } catch(e){} await $('#cfSave').onclick(); } }
+    if (CF.loaded) { const before = CF.text; CF.text = this.dwBlock(CF.text, this.list); if (CF.text !== before) { try { $('#cfText').value = CF.text; } catch(e){} await CF.saveFile(); } }
     this.render();
   },
   dwBlock(text, list){
@@ -4609,7 +4676,7 @@ const DG = {
     if (digi && this.dwDigi()) { $('#cDigi').value = ''; $('#cDigi').dispatchEvent(new Event('change', {bubbles:true})); changed = true; }
     if (ig && getDirective(CF.text, 'IGSERVER')) { $('#cIGSERVER').value = ''; $('#cIGSERVER').dispatchEvent(new Event('change', {bubbles:true})); $('#cIgTx').checked = false; $('#cIgTx').dispatchEvent(new Event('change', {bubbles:true}));
       let t = CF.text; t = setDirective(t, 'IGSERVER', ''); t = setDirective(t, 'IGLOGIN', ''); t = setDirective(t, 'IGTXVIA', ''); CF.text = t; changed = true; }
-    if (changed) { try { $('#cfText').value = CF.text; } catch(e){} cfDirty(); await $('#cfSave').onclick(); }
+    if (changed) { try { $('#cfText').value = CF.text; } catch(e){} cfDirty(); await CF.saveFile(); }
   }
 };
 $('#dgSave').onclick = async () => {
@@ -4635,10 +4702,11 @@ document.addEventListener('click', e => {
   const h = e.target.closest('#cfForm .panel > h2.cfg-tog'); if (!h || e.target.closest('.act, button, input, select, label, a')) return;
   const p = h.parentElement, k = CFM.key(p), r = CFM.rollFor(k);
   if (r.set) { if (CFM.opened.has(k)) CFM.opened.delete(k); else CFM.opened.add(k); }
-  else if (r.opt) CFM.opened.delete(k);                                  // a section being added and not saved: back behind Add
+  else if (r.opt) { if (CFM.closed.has(k)) CFM.closed.delete(k); else CFM.closed.add(k); }   // being added: the caret only rolls it up; Remove takes it away
   else { if (CFM.closed.has(k)) CFM.closed.delete(k); else CFM.closed.add(k); }
   CFM.roll();
 });
+document.addEventListener('click', e => { const b = e.target.closest('[data-cfgcancel]'); if (!b) return; e.preventDefault(); const k = b.dataset.cfgcancel; CFM.opened.delete(k); CFM.closed.delete(k); CFM.roll(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'cfgAdd' && e.target.value) { CFM.openSection(e.target.value); e.target.value = ''; }
   if (e.target.name === 'tncType') { const k = 'TNC'; CFM.opened.add(k); ['Radio and interface', 'Sound card', 'Push to talk'].forEach(x => CFM.opened.add(x)); CFM.roll(); }
@@ -4782,7 +4850,10 @@ const NC = {
   // "Your objects are being sent as …" on the object list
   callLine(d){
     const el = $('#objCallLine'); if (!el) return;
-    if (d && d.objCall) { el.hidden = false; el.innerHTML = `Your objects are being sent as <b>${esc(d.objCall)}</b>${d.objCallFrom === 'nc' ? ' (chosen by Net Control' + (d.nc && !d.nc.me ? ', ' + esc(d.nc.name) : '') + ')' : ''}.`; }
+    if (d && d.objCall) {
+      const oc = String(d.objCall).toUpperCase().split('-')[0], mine = String(MY.call || '').toUpperCase().split('-')[0], al = (typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.also) || {};
+      const isNote = oc && oc !== mine && !(al.call === oc && al.hasPass) ? ` By radio they go out as usual; APRS-IS needs ${esc(oc)}'s passcode (Configuration, Internet (APRS-IS), Also send as).` : '';
+      el.hidden = false; el.innerHTML = `Your objects are being sent as <b>${esc(d.objCall)}</b>${d.objCallFrom === 'nc' ? ' (chosen by Net Control' + (d.nc && !d.nc.me ? ', ' + esc(d.nc.name) : '') + ')' : ''}.${isNote}`; }
     else el.hidden = true;
   },
   onEvent(ev){
@@ -5027,7 +5098,7 @@ const CFM = {
   ROLL(){
     const t = (typeof CF !== 'undefined' && CF.text) || '', act = k => !!getDirective(t, k);
     const dw = this.dwAprs(), aprs = this.aprsOn(), chosen = aprs && this.tncChosen();
-    const adsbOn = typeof ADSB !== 'undefined' && ADSB.cfg && (ADSB.cfg.on || (ADSB.cfg.feeds || []).length), aisOn = typeof SHIPS !== 'undefined' && SHIPS.cfg && SHIPS.cfg.on;
+    const adsbOn = typeof ADSB !== 'undefined' && ADSB.cfg && (ADSB.cfg.on || (ADSB.cfg.feeds || []).length), aisOn = typeof SHIPS !== 'undefined' && SHIPS.cfg && (SHIPS.cfg.on || (SHIPS.cfg.source && SHIPS.cfg.source !== 'off'));
     const pb = parseKV(getDirective(t, 'PBEACON') || ''), ad = splitQuoted(getDirective(t, 'ADEVICE') || '');
     return {
       'Station':{show:true, set:!!MY.call, sum:() => [MY.call, MY.lat != null ? (+MY.lat).toFixed(4) + ', ' + (+MY.lon).toFixed(4) : 'no position'].filter(Boolean).join(' · ')},
@@ -5067,6 +5138,10 @@ const CFM = {
       let sumText = ''; try { sumText = rolled && r.sum ? r.sum() : ''; } catch(e){}
       sm.textContent = sumText; sm.hidden = !rolled;
       const h = p.querySelector('h2'); h.classList.toggle('cfg-tog', !r.noroll);
+      // A section being added and not set up yet gets a Remove button to put it back behind Add.
+      let cx = h.querySelector(':scope > .cfg-cancel'); const adding = visible && r.opt && !r.set;
+      if (adding && !cx) { cx = document.createElement('button'); cx.type = 'button'; cx.className = 'btn sm ghost cfg-cancel'; cx.textContent = 'Remove'; cx.title = 'Take this section away; add it again any time'; cx.dataset.cfgcancel = k; h.appendChild(cx); }
+      if (cx) cx.hidden = !adding;
     });
     // the "by hand" fold-out follows the Dire Wolf radio panels
     $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length && ps.some(p => p.dataset.cfg === this.cur)) d.style.display = (R['Radio and interface'] || {}).show ? '' : 'none'; });
@@ -5098,7 +5173,7 @@ const CFM = {
       radio:[CFM.aprsOn() ? 'APRS' + (cat ? ' (PTT by CAT)' : ptt ? '' : ', not set up') : '', (typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.rxConn && !ISTX.st.tx) ? 'internet (receive only)' : '', (typeof CONN !== 'undefined' && CONN.list.length) ? CONN.list.length + ' data radio' + (CONN.list.length === 1 ? '' : 's') : '', (typeof ISTX !== 'undefined' && ISTX.ready()) ? 'internet' : '', (typeof LINK !== 'undefined' && LINK.d && LINK.d.peers.length) ? LINK.d.peers.length + ' CommsUnit link' + (LINK.d.peers.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') || 'Nothing set up yet',
       aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', (typeof DG !== 'undefined' && DG.d && DG.d.digiMode) || has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', (typeof DG !== 'undefined' && DG.d && DG.d.igOn) || has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
       internet:'Sending to APRS-IS: ' + (typeof ISTX !== 'undefined' && ISTX.ready() ? 'on' : 'off') + ' · answers ' + ((typeof GRP !== 'undefined' && GRP.st.autoAnswer) ? 'on' : 'off'),
-      air:(() => { try { const n = (ADSB.cfg && ADSB.cfg.on ? 1 : 0) + ((ADSB.cfg && ADSB.cfg.feeds) || []).length; return (n ? n + ' aircraft source' + (n===1?'':'s') : 'No aircraft') + ' · ' + (SHIPS.cfg && SHIPS.cfg.on ? 'ships on' : 'ships off'); } catch(e){ return ''; } })()
+      air:(() => { try { const n = (ADSB.cfg && ADSB.cfg.on ? 1 : 0) + ((ADSB.cfg && ADSB.cfg.feeds) || []).length; return (n ? n + ' aircraft source' + (n===1?'':'s') : 'No aircraft') + ' · ' + (SHIPS.cfg && (SHIPS.cfg.on || (SHIPS.cfg.source && SHIPS.cfg.source !== 'off')) ? 'ships on' : 'ships off'); } catch(e){ return ''; } })()
     };
     this.groups.forEach(g => { const el = document.getElementById('cfgSt_'+g.id); if (el) el.textContent = st[g.id] || ''; });
   }
@@ -5210,8 +5285,26 @@ function atonSvg(st, z, virt){
   return `<svg viewBox="0 0 24 24" style="width:${z}px;height:${z}px">${body}</svg>`;
 }
 // One clock drives every visible light (about 10 times a second), so hundreds of lights cost very little.
+// Windows "Animation effects" off makes the browser ask for reduced motion, which stops every flashing symbol.
+// The map says so, and "Animate anyway" turns the page's reduced-motion rules off for this computer.
+const MOTION = {
+  mq:window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null, saved:[],
+  pref(){ try { return localStorage.getItem('dws.animate') === '1'; } catch(e){ return false; } },
+  apply(){
+    const reduced = !!(this.mq && this.mq.matches), force = this.pref();
+    const note = $('#mapAnimNote'); if (note) { note.hidden = !reduced; note.style.display = reduced ? 'flex' : 'none'; }
+    if ($('#mapAnimate')) $('#mapAnimate').checked = force;
+    if (force && reduced && !this.saved.length) {
+      for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules; } catch(e){ continue; }
+        for (let i = rs.length - 1; i >= 0; i--) { const r = rs[i]; if (r.media && /prefers-reduced-motion/.test(r.media.mediaText)) { this.saved.push([sh, r.cssText, i]); sh.deleteRule(i); } } }
+    } else if ((!force || !reduced) && this.saved.length) {
+      this.saved.slice().reverse().forEach(([sh, txt, i]) => { try { sh.insertRule(txt, Math.min(i, sh.cssRules.length)); } catch(e){} }); this.saved = [];
+    }
+    if (typeof LAMPS !== 'undefined') LAMPS.reduced = reduced && !force;
+  }
+};
 const LAMPS = {
-  list:new Map(), timer:null, reduced:window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  list:new Map(), timer:null, reduced:window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches && localStorage.getItem('dws.animate') !== '1',
   // Each light gets its own random place in its cycle (real buoys aren't synchronized), picked once and kept.
   phase:new Map(),
   add(el, ch, id){ if (!el || !ch) return; let f = this.phase.get(id); if (f == null) { f = Math.random(); this.phase.set(id, f); } this.list.set(el, {ch, off:Math.floor(f * ch.period)}); this.start(); },
@@ -5654,8 +5747,14 @@ const MAP = {
     const cls = 'aprs' + (e.approx?' approx':'') + (e.obj?' obj':'') + (e.dead?' dead':'') + (!e.rf?' is':'') + (this.follow===e.key?' followed':'') + (e.stale?' stale':'');
     const z = this.sz(), vk = VEH_SYM[symKey(e)], vv = vk && VEH[vk];
     const apf = APAC_SYM[symKey(e)];
-    const symh = vv ? vehSvg(e, vv, z) : apf ? apAcSvg(e, apf, z) : symKey(e) === '/r' ? towerSvg(e, z) : customSym(e, z) || symHtml(symOf(e)[0], symOf(e)[1], z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
+    const symh = this.symPic(e, z);
     return L.divIcon({className:cls + (vv ? ' veh' : '') + (apf ? ' apac' : '') + (e.wx && $('#mapWxLab').checked ? ' keeplab' : ''), html:symh+this.lab(esc(TACT.label(e)) + (e.wx && $('#mapWxLab').checked ? `<span class="wxl">${esc(wxLabel(e.wx))}</span>` : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+  },
+  // The picture for a symbol: painted vehicles, aircraft and repeater towers where we have them, else the APRS symbol.
+  // Used for everything on the map, including our own objects.
+  symPic(e, z){
+    const vk = VEH_SYM[symKey(e)], vv = vk && VEH[vk], apf = APAC_SYM[symKey(e)];
+    return vv ? vehSvg(e, vv, z) : apf ? apAcSvg(e, apf, z) : symKey(e) === '/r' ? towerSvg(e, z) : customSym(e, z) || symHtml(symOf(e)[0], symOf(e)[1], z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
   },
   draw(e){
     if (!this.map) return;
@@ -5791,7 +5890,10 @@ const MAP = {
     Object.keys(this.objMarks).forEach(n => { if (!names.has(n)) { this.objMarks[n].remove(); delete this.objMarks[n]; } });
     this.objs.forEach(o => {
       const z = this.sz();
-      const icon = L.divIcon({className:'aprs obj mine', html:symHtml(o.sym[0], o.sym[1], z)+this.lab(esc(o.name), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+      const oe = {key:'mine:' + o.name, name:o.name, label:o.name, lat:+o.lat, lon:+o.lon, symT:o.sym[0], symC:o.sym[1], obj:true, rf:true, comment:o.comment || ''};
+      const vk = VEH_SYM[symKey(oe)], apf = APAC_SYM[symKey(oe)];
+      const icon = L.divIcon({className:'aprs obj mine' + (vk && VEH[vk] ? ' veh' : '') + (apf ? ' apac' : ''), html:this.symPic(oe, z)+this.lab(esc(o.name), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+      const sig = icon.options.className + '|' + String(icon.options.html||'').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
       const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !$('#mapAprs').checked);   // Focus, or APRS turned off
       let m = this.objMarks[o.name];
       if (hidden) { if (m) { m.remove(); delete this.objMarks[o.name]; } return; }
@@ -5799,7 +5901,8 @@ const MAP = {
         m = this.objMarks[o.name] = L.marker([o.lat,o.lon], {icon, draggable:true, zIndexOffset:500}).addTo(this.map);
         m.on('click', () => OBJ.open(OBJ.byName(o.name)));
         m.on('dragend', () => { const p = m.getLatLng(), x = OBJ.byName(o.name); if (x) OBJ.save(Object.assign({}, x, {oldName:x.name, lat:p.lat, lon:p.lng}), true); });
-      } else { m.setLatLng([o.lat,o.lon]); m.setIcon(icon); }
+        m._sig = sig;
+      } else { m.setLatLng([o.lat,o.lon]); if (m._sig !== sig) { m.setIcon(icon); m._sig = sig; } }   // same picture: leave it, so lights keep flashing
       // our own copy hides the one heard back from the air
       const heard = this.marks['obj:'+o.name]; if (heard) heard.setOpacity(0);
     });
@@ -5968,16 +6071,16 @@ const ADSB = {
   feeds:[],
   feedAddr(f){ return f.type==='json' ? (f.url||'') : f.host ? f.host + (f.port ? ':'+f.port : '') : ''; },
   renderFeeds(){
-    const types = [['json','Decoded aircraft list (aircraft.json over HTTP)'],['sbs','Decoded positions (BaseStation)'],['raw','Raw messages']];
+    const types = [['json','Decoded aircraft list (aircraft.json over HTTP)'],['uat978','978 decoded JSON (dump978-fa, usually port 30979)'],['sbs','Decoded positions (BaseStation)'],['raw','Raw messages']];
     $('#acFeeds').innerHTML = this.feeds.length ? this.feeds.map((f, i) => `<div class="feedrow" data-i="${i}">
       <select aria-label="Source type" data-k="type">${types.map(([v,t]) => `<option value="${v}"${f.type===v?' selected':''}>${t}</option>`).join('')}</select>
-      <input class="mono" data-k="addr" aria-label="Address" value="${esc(this.feedAddr(f))}" placeholder="${f.type==='json' ? 'http://192.168.1.20/skyaware978/data/aircraft.json' : f.type==='raw' ? '192.168.1.20:30002' : '192.168.1.20:30003'}">
+      <input class="mono" data-k="addr" aria-label="Address" value="${esc(this.feedAddr(f))}" placeholder="${f.type==='json' ? 'http://192.168.1.20/skyaware978/data/aircraft.json' : f.type==='raw' ? '192.168.1.20:30002' : f.type==='uat978' ? '192.168.1.20:30979' : '192.168.1.20:30003'}">
       <label class="check small" title="Tick for a 978 MHz UAT receiver, so its aircraft get a UAT tag"><input type="checkbox" data-k="uat"${f.uat?' checked':''}> 978 MHz UAT</label>
       <button class="btn sm ghost" data-feeddel="${i}">Remove</button>
-      <div class="state" data-feedst="${esc(f.id||'')}"></div></div>`).join('') : '<p class="small muted" style="margin:0">None yet.</p>';
+      <div class="state" data-feedst="${esc(f.id||'')}">${f.hint ? esc(f.hint) : ''}</div><div class="small" data-feedfix="${i}"></div></div>`).join('') : '<p class="small muted" style="margin:0">None yet.</p>';
     $$('#acFeeds .feedrow').forEach(row => {
       const f = this.feeds[+row.dataset.i];
-      row.querySelector('[data-k=type]').onchange = e => { this.readFeeds(); f.type = e.target.value; this.renderFeeds(); };
+      row.querySelector('[data-k=type]').onchange = e => { this.readFeeds(); f.type = e.target.value; if (f.type === 'uat978') f.uat = true; this.renderFeeds(); };
       row.querySelector('[data-k=addr]').oninput = e => { if (f.type==='json' && /978/.test(e.target.value) && !f.uatTouched) { f.uat = true; row.querySelector('[data-k=uat]').checked = true; } };
       row.querySelector('[data-k=uat]').onchange = e => { f.uat = e.target.checked; f.uatTouched = true; };
       row.querySelector('[data-feeddel]').onclick = () => { this.readFeeds(); this.feeds.splice(+row.dataset.i, 1); this.renderFeeds(); };
@@ -5998,7 +6101,37 @@ const ADSB = {
       el.className = 'state' + (f.state==='connected' ? ' ok' : f.state==='error' ? ' bad' : '');
       el.textContent = f.state==='connected' ? `Receiving: ${f.count} aircraft with positions${f.uat ? ' on 978 MHz' : ''}.`
         : f.state==='connecting' ? 'Connecting…' : f.state==='error' ? 'Can\'t read it: '+f.detail+'. Trying again.' : 'Off. Tick Aircraft on the Map page to start.';
+      if (f.state === 'error' && f.type === 'json' && /\b404\b/.test(f.detail || '')) this.offerFix(f);
     });
+  },
+  // A source that answers 404 (usually a typo in the path): look on the same host for the real list and offer it.
+  fixed:{},
+  async offerFix(f){
+    const i = this.feeds.findIndex(x => x.id === f.id); if (i < 0) return;
+    const show = () => { const el = document.querySelector(`[data-feedfix="${i}"]`), r = this.fixed[f.url]; if (!el || !r || !r.found) return;
+      const fnd = r.found, addr = fnd.type === 'json' ? fnd.url : fnd.host + ':' + fnd.port;
+      el.innerHTML = `Found an aircraft list at <span class="mono">${esc(addr)}</span>. <button class="btn sm" type="button" data-feeduse="${i}">Use this</button>`;
+      el.querySelector('[data-feeduse]').onclick = () => { this.readFeeds(); const t = this.feeds[i]; t.type = fnd.type; t.url = fnd.url || ''; t.host = fnd.host || ''; t.port = fnd.port || 0; t.uat = !!fnd.uat; this.renderFeeds(); this.saveFeeds(); }; };
+    if (this.fixed[f.url] !== undefined) { show(); return; }
+    this.fixed[f.url] = null;
+    try { this.fixed[f.url] = await api('/api/adsb', {action:'probe', host:f.url, skip:f.url, main:(this.cfg && this.cfg.host) || ''}); } catch(e){ return; }
+    show();
+  },
+  // Add a source: start from the main receiver's address and look for its 978 (or other) aircraft list.
+  async addSource(){
+    this.readFeeds();
+    const host = (this.cfg && this.cfg.source !== 'sdr' && this.cfg.host) || (this.feeds.find(f => f.url || f.host) || {}).url || (this.feeds.find(f => f.host) || {}).host || '';
+    const f = {type:'json', url:'', uat:false, hint:''}; this.feeds.push(f);
+    const h = String(host).replace(/^[a-z]+:\/\//i, '').split(/[\/:]/)[0];
+    if (!h) { this.renderFeeds(); const r = $$('#acFeeds .feedrow').at(-1); r && r.querySelector('[data-k=addr]').focus(); return; }
+    f.url = 'http://' + h + '/'; f.hint = 'Looking for an aircraft list on ' + h + '…'; this.renderFeeds();
+    const skip = this.feeds.filter(x => x !== f).map(x => x.type === 'json' ? x.url : x.host + ':' + (x.port || '')).join('\n');
+    let r = null; try { r = await api('/api/adsb', {action:'probe', host:h, skip, main:(this.cfg && this.cfg.host) || ''}); } catch(e){}
+    this.readFeeds();
+    if (r && r.found) { const fnd = r.found; f.type = fnd.type; f.url = fnd.url || ''; f.host = fnd.host || ''; f.port = fnd.port || 0; f.uat = !!fnd.uat; f.hint = 'Found at ' + (fnd.url || fnd.host + ':' + fnd.port) + '. Save sources to start reading it.'; }
+    else f.hint = 'No aircraft list found on ' + h + '. Finish the address, for example http://' + h + '/skyaware978/data/aircraft.json.';
+    this.renderFeeds();
+    const row = $$('#acFeeds .feedrow').at(-1), inp = row && row.querySelector('[data-k=addr]'); if (inp && !(r && r.found)) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
   },
   async saveFeeds(){
     const feeds = this.readFeeds().filter(f => (f.type==='json' ? f.url : f.host));
@@ -6043,7 +6176,7 @@ const ADSB = {
     });
   }
 };
-$('#acFeedAdd').onclick = () => { ADSB.readFeeds(); ADSB.feeds.push({type:'json', url:'', uat:false}); ADSB.renderFeeds(); const r = $$('#acFeeds .feedrow').at(-1); r && r.querySelector('[data-k=addr]').focus(); };
+$('#acFeedAdd').onclick = () => ADSB.addSource();
 $('#acFeedSave').onclick = () => ADSB.saveFeeds();
 $('#mapAc').onchange = () => { if ($('#mapAc').checked && ADSB.cfg && ADSB.cfg.source === 'off' && !(ADSB.cfg.feeds||[]).length) toast('Aircraft aren\'t set up yet. Choose where they come from on the Configuration page.'); saveMapPrefs(); MAP.applyView(); MAP.redrawAll(); };   // show or hide only: collection keeps running
 $('#acSave').onclick = () => { $('#mapAc').checked = true; saveMapPrefs(); $$('[name=acSrc]').forEach(r => r.checked = r.value==='remote'); srcVis(); ADSB.save(true); };
@@ -6052,6 +6185,9 @@ $('#acMode').onchange = () => acPortUi();
 
 /* ---- map view: names, dark, size, pop out, full screen */
 ['#mapNames','#mapDark','#mapLights','#mapNavLights','#mapAcNav','#mapContrails'].forEach(id => $(id).addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); }));
+$('#mapAnimate').addEventListener('change', () => { try { localStorage.setItem('dws.animate', $('#mapAnimate').checked ? '1' : '0'); } catch(e){} MOTION.apply(); MAP.redrawAll && MAP.redrawAll(); });
+if (MOTION.mq) { const f = () => MOTION.apply(); MOTION.mq.addEventListener ? MOTION.mq.addEventListener('change', f) : MOTION.mq.addListener(f); }
+MOTION.apply();
 $('#mapNightLights').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
 ['#mapSize','#mapScale'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(MAP.st); MAP.st = setTimeout(() => { saveMapPrefs(); MAP.redrawAll(); }, 80); }));
 $('#mapMyLabel').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
@@ -7008,6 +7144,15 @@ const ISTX = {
     $('#isGen').hidden = !ham; $('#isGenHint').textContent = ham ? 'For your own licensed callsign only (Station callsign in Configuration).' : 'A passcode can be made once your Station callsign is an amateur callsign.';
     el.className = 'state' + (s.tx && s.verified ? ' ok' : s.tx ? ' bad' : '');
     el.textContent = !s.tx ? 'Off. Nothing is sent to APRS-IS.' : s.licBlock ? 'Receiving only: ' + s.licBlock + '.' : s.verified ? 'Connected and verified with '+s.server+'. Ready to send.' + (s.lic ? ' ' + s.lic + '.' : '') : s.state === 'connected' ? 'Connected, but APRS-IS didn\'t accept the passcode for '+(MY.call||'your callsign')+'.' : 'Connecting to APRS-IS…';
+    const al = s.also || {}, ae = $('#isAlsoState');
+    if (document.activeElement !== $('#isAlsoCall') && !this.alsoEditing) $('#isAlsoCall').value = al.call || '';
+    $('#isAlsoPass').placeholder = al.hasPass ? 'Saved' : '12345'; $('#isAlsoRemove').hidden = !al.call;
+    ae.className = 'state' + (al.state === 'connected' ? ' ok' : al.state === 'error' || al.state === 'blocked' || al.state === 'nopass' ? ' bad' : '');
+    ae.textContent = !al.call ? 'Objects go to APRS-IS only under your own call.'
+      : al.state === 'nopass' ? 'APRS-IS needs ' + al.call + '\'s passcode before objects under it can go out there. By radio they go out fine.'
+      : al.licBlock ? 'Not sending as ' + al.call + ': ' + al.licBlock + '.'
+      : al.state === 'connected' ? 'Logged in as ' + al.call + '. Objects under ' + al.call + ' go to APRS-IS.' + (al.lic ? ' ' + al.lic + '.' : '')
+      : al.state === 'error' ? al.detail + '.' : 'Ready: CommsUnit logs in as ' + al.call + ' when an object under it goes out.' + (al.lic ? ' ' + al.lic + '.' : '');
     if (document.activeElement !== $('#isBcn')) { const e = +s.beaconEvery || 0; const sameV = +$('#bEvery').value || 10; const cur = localStorage.getItem('dws.isBcnMode'); $('#isBcn').value = cur === 'same' && e ? 'same' : ['10','20','30','60'].includes(String(e)) ? String(e) : e ? 'same' : '0'; }
     this.igNote();
   },
@@ -7024,6 +7169,16 @@ const ISTX = {
     catch(e){ $('#isTxState').className = 'state bad'; $('#isTxState').textContent = e.message; }
   }
 };
+$('#isAlsoGen').onclick = () => { const c = $('#isAlsoCall').value.trim().toUpperCase().split('-')[0]; if (!c) { toast('Enter the club or group callsign first.', true); return; } if (!hamCall(c)) { toast(c + ' isn\'t an amateur callsign.', true); return; } $('#isAlsoPass').value = passcode(c); };
+$('#isAlsoCall').addEventListener('input', () => { ISTX.alsoEditing = true; });
+$('#isAlsoSave').onclick = async () => {
+  const c = $('#isAlsoCall').value.trim().toUpperCase().split('-')[0], p = $('#isAlsoPass').value.trim();
+  if (c && !hamCall(c)) { toast(c + ' isn\'t an amateur callsign.', true); return; }
+  if (c && !p && !(ISTX.st && ISTX.st.also && ISTX.st.also.call === c && ISTX.st.also.hasPass)) { toast('Enter ' + c + '\'s passcode, or press Generate passcode.', true); return; }
+  try { ISTX.st = await api('/api/istx', {alsoCall:c, alsoPass:p || (ISTX.st && ISTX.st.also && ISTX.st.also.call === c ? '__keep' : '')}); ISTX.alsoEditing = false; $('#isAlsoPass').value = ''; ISTX.show(); toast(c ? 'Saved. Checking ' + c + '\'s license and logging in…' : 'Removed.'); setTimeout(() => ISTX.load(), 4000); }
+  catch(e){ toast(e.message, true); }
+};
+$('#isAlsoRemove').onclick = async () => { try { ISTX.st = await api('/api/istx', {alsoCall:'', alsoPass:''}); ISTX.alsoEditing = false; $('#isAlsoCall').value = ''; $('#isAlsoPass').value = ''; ISTX.show(); toast('Removed. Objects go to APRS-IS only under your own call.'); } catch(e){ toast(e.message, true); } };
 $('#isTxSave').onclick = () => ISTX.save();
 $('#isGen').onclick = async () => {
   if (!MY.call) { toast('Set your callsign (MYCALL) in Configuration first.', true); return; }
@@ -7339,13 +7494,52 @@ const KTNC = {
       this.cfg = await api('/api/kisstnc', {tncType:type, kissCom:com, kissBaud:$('#kissBaud').value, kissTcp:String(+$('#kissTcp').value || 8001), kissRemote:$('#kissRemote').checked ? 'true' : 'false',
         kissTxDelay:$('#kissTxDelay').value, kissPersist:$('#kissPersist').value, kissSlot:$('#kissSlot').value, kissParams:$('#kissParams').checked ? 'true' : 'false', kissInit:$('#kissInit').value});
       this.show();
-      toast(type === 'kiss' ? 'Saved. Start the TNC on the Station page to use the KISS TNC' + (was === type ? ' (restart it if it\'s running).' : '.') : 'Saved. The Station page starts Dire Wolf again.');
+      // Start (or restart) the TNC right away so the new settings are in use.
+      if (type === 'kiss') { toast('Saved. Starting the KISS TNC on ' + com + '…'); if (TNC.running) await restartTnc(); else await startTnc(); }
+      else { toast('Saved.' + (was === 'kiss' && TNC.running ? ' Restarting with Dire Wolf…' : '')); if (was === 'kiss' && TNC.running) await restartTnc(); }
     } catch(e){ toast(e.message, true); }
   }
 };
 $$('[name=tncType]').forEach(r => r.addEventListener('change', () => KTNC.vis()));
 $('#kissCom').addEventListener('change', () => { $('#kissCom').dataset.value = $('#kissCom').value; });
 $('#kissSave').onclick = () => KTNC.save();
+// Test a serial KISS TNC: port, KISS mode, 30 seconds of listening; transmit only when asked.
+const KTEST = {
+  timer:null, st:null,
+  args(){ return {com:$('#kissCom').value || (KTNC.cfg && KTNC.cfg.com) || '', baud:+$('#kissBaud').value || 19200}; },
+  async start(){
+    const a = this.args(); if (!a.com) { toast('Choose the TNC\'s COM port first.', true); return; }
+    try { this.st = await api('/api/kisstnc', Object.assign({action:'test', listen:30}, a)); } catch(e){ toast(e.message, true); return; }
+    this.render(); clearInterval(this.timer); this.timer = setInterval(() => this.poll(), 1000);
+  },
+  async poll(){ try { this.st = await api('/api/kisstnc?test=1'); } catch(e){ return; } this.render(); if (this.st.phase !== 'running') { clearInterval(this.timer); this.timer = null; } },
+  row(label, state, text){ const ic = state === 'ok' ? '<span class="ok">✓</span>' : state === 'bad' || state === 'text' || state === 'none' ? '<span class="bad">✗</span>' : state === 'wait' ? '…' : '•';
+    return `<div class="kt">${ic}<b>${esc(label)}</b><span>${text}</span></div>`; },
+  render(){
+    const d = this.st || {}, box = $('#kissTestBox'); box.hidden = false;
+    const running = d.phase === 'running';
+    let h = this.row('Port', d.port || (running ? 'wait' : ''), esc(d.portDetail || 'Opening ' + (d.com || '') + '…'));
+    if (d.port === 'ok') h += this.row('KISS mode', d.mode === 'skip' ? 'ok' : d.mode || 'wait', esc(d.modeDetail || 'Checking…') + (d.modeText ? `<pre class="mono">${esc(d.modeText)}</pre>` : '')
+      + (d.mode === 'text' ? ` <button class="btn sm primary" type="button" data-kisson="${esc(d.fix || 'tnc2')}">Switch to KISS</button>` : ''));
+    if (d.mode === 'ok' || d.mode === 'skip') h += this.row('Receive', d.listenResult || 'wait', d.listenResult ? esc(d.listenDetail) : 'Listening… ' + (d.left != null ? d.left + ' s left' : '') + (d.count ? ' · ' + d.count + ' heard' : ''))
+      + ((d.heard || []).length ? `<pre class="mono">${(d.heard || []).map(esc).join('\n')}</pre>` : '');
+    if (d.error) h += this.row('Error', 'bad', esc(d.error));
+    if (!running && d.port === 'ok' && d.mode !== 'text') h += this.row('Transmit', d.tx === 'sent' ? 'ok' : '', d.tx === 'sent' ? esc(d.txDetail) : 'Optional: <button class="btn sm" type="button" data-kisstx>Send a test packet</button> <span class="hint">Keys your radio once with a short status packet from your callsign.</span>');
+    box.innerHTML = h;
+    $('#kissTest').disabled = running; $('#kissTest').textContent = running ? 'Testing…' : 'Test';
+  }
+};
+$('#kissTest').onclick = () => KTEST.start();
+document.addEventListener('click', async e => {
+  const k = e.target.closest('[data-kisson]');
+  if (k) { const kind = k.dataset.kisson, cmds = kind === 'tt4' ? 'AMODE KISS' : kind === 'kantronics' ? 'INTFACE KISS, then RESET' : 'KISS ON, then RESTART';
+    if (!confirm('Send ' + cmds + ' to the TNC on ' + KTEST.args().com + '?')) return;
+    try { KTEST.st = await api('/api/kisstnc', Object.assign({action:'kisson', kind}, KTEST.args())); KTEST.render(); toast('Sent. Test again to check it\'s in KISS mode.'); } catch(err){ toast(err.message, true); } return; }
+  if (e.target.closest('[data-kisstx]')) {
+    if (!confirm('Send a test packet? This keys your radio once.')) return;
+    try { KTEST.st = await api('/api/kisstnc', Object.assign({action:'tx'}, KTEST.args())); KTEST.render(); } catch(err){ toast(err.message, true); }
+  }
+});
 setTimeout(() => KTNC.load(), 1500);
 // Backup and restore
 const BK = {
@@ -7686,15 +7880,32 @@ const WIZ = {
     $('#wBeacon').checked = !!getDirective(CF.text,'PBEACON');
     const panel = $('#rsPanel'); this.home = {parent:panel.parentNode, next:panel.nextSibling}; $('#wizRadioSlot').appendChild(panel);
     loadDevices();
+    // How the radio connects: from what's set up already, else asked.
+    const r0 = RADIOS.find(x => x.id === $('#rsRadio').value), kissNow = KTNC.cfg && KTNC.cfg.type === 'kiss';
+    const conn = kissNow ? 'tnc' : r0 ? r0.group : '';
+    $$('[name=wConn]').forEach(x => x.checked = x.value === conn);
+    if (KTNC.cfg) { $('#wKissBaud').value = String(KTNC.cfg.baud || 19200); }
+    this.conn();
     this.go(0); $('#wiz').classList.add('show'); setTimeout(() => $('#wCall').focus(), 50);
   },
   close(){
     if (HOLD.active) holdToggle($('#wTxMode'));
     $('#wiz').classList.remove('show');
-    if (this.home) { this.home.parent.insertBefore($('#rsPanel'), this.home.next); this.home = null; }
+    if (this.home) { this.home.parent.insertBefore($('#rsPanel'), this.home.next); this.home = null; rsRadioOptions(); }
     try { localStorage.setItem('dws.setupDone', '1'); } catch(e){}
   },
   callOut(){ const c = $('#wCall').value.trim().toUpperCase(), s = $('#wSsid').value; return c ? c + (s ? '-'+s : '') : ''; },
+  connKind(){ return ($$('[name=wConn]').find(x => x.checked) || {}).value || ''; },
+  conn(){
+    const k = this.connKind();
+    $('#wizRadioSlot').style.display = k === 'usb' || k === 'iface' ? '' : 'none';
+    $('#wTncBox').style.display = k === 'tnc' ? '' : 'none';
+    if (k === 'usb' || k === 'iface') rsRadioOptions(k);
+    if (k === 'tnc' && !DEV.ports.length && !this._lp) { this._lp = true; Promise.resolve(loadDevices()).then(() => { if (this.connKind() === 'tnc') this.conn(); }); }
+    if (k === 'tnc') { const sel = $('#wKissCom'), cur = sel.value || (KTNC.cfg && KTNC.cfg.com) || '';
+      sel.innerHTML = '<option value="">' + (DEV.ports.length ? 'Choose the TNC\'s COM port' : 'No COM ports found: plug in the TNC') + '</option>' + DEV.ports.map(p => `<option value="${esc(p.port)}">${esc(p.port + (p.desc && p.desc !== p.port ? ': ' + p.desc.replace(/\s*\((COM\d+)\)\s*$/, '') : ''))}</option>`).join('');
+      if ([...sel.options].some(o => o.value === cur)) sel.value = cur; }
+  },
   go(n){
     this.step = n;
     $$('.wpage').forEach(p => p.classList.toggle('on', +p.dataset.w === n));
@@ -7708,6 +7919,16 @@ const WIZ = {
       const c = this.callOut();
       if (!/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(c) || !/\d/.test(c)) { toast('Enter your callsign, like N0CALL.', true); $('#wCall').focus(); return; }
       $('#cMYCALL').value = c; formToText();
+    }
+    if (this.step===1) {
+      const k = this.connKind();
+      if (!k) { toast('Choose how your radio connects.', true); return; }
+      if (k === 'tnc') {
+        const com = $('#wKissCom').value; if (!com) { toast('Choose the TNC\'s COM port.', true); return; }
+        try { KTNC.cfg = await api('/api/kisstnc', {tncType:'kiss', kissCom:com, kissBaud:$('#wKissBaud').value}); KTNC.show(); } catch(e){ toast(e.message, true); return; }
+      } else if (KTNC.cfg && KTNC.cfg.type === 'kiss') {
+        try { KTNC.cfg = await api('/api/kisstnc', {tncType:'direwolf'}); KTNC.show(); } catch(e){ toast(e.message, true); return; }
+      }
     }
     if (this.step===2) {
       const la = parseCoord($('#wLat').value, true), lo = parseCoord($('#wLon').value, false), has = !isNaN(la) && !isNaN(lo);
@@ -7727,6 +7948,7 @@ const WIZ = {
 };
 $('#wCall').oninput = $('#wSsid').onchange = () => { $('#wCallOut').textContent = WIZ.callOut() || 'N0CALL'; };
 $('#wNext').onclick = () => WIZ.next();
+$$('[name=wConn]').forEach(x => x.addEventListener('change', () => WIZ.conn()));
 $('#wBack').onclick = () => WIZ.go(Math.max(0, WIZ.step-1));
 $('#wSkip').onclick = () => { if (CF.text !== CF.saved && !confirm('Leave setup without saving?')) return; WIZ.close(); if (CF.text !== CF.saved) CF.load(); };
 $('#wizAgain').onclick = () => WIZ.open();

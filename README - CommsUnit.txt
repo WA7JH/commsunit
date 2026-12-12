@@ -1013,6 +1013,38 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.4.0
+- Also send as: objects under a club or group callsign (for example KC7Z)
+  can go to APRS-IS. Under Internet (APRS-IS), enter the call and its
+  passcode (Generate passcode works for any amateur call). It gets the same
+  license check as yours, and active club licenses count. CommsUnit logs in
+  a second time as that call, for objects only.
+- First-time setup asks how the radio connects: a USB cable straight to the
+  radio (IC-7300 and similar), a sound card interface, or a hardware TNC.
+  Only the matching radios or settings are shown.
+- Serial KISS TNC:
+  - Test button: checks the COM port, that the TNC is in KISS mode (with
+    Switch to KISS if it isn't), listens for 30 seconds, and can send one
+    test packet.
+  - Starts right away when its settings are saved, and at every launch. A
+    card says why if the COM port won't open.
+- Aircraft sources:
+  - Add a source fills in the address from your main receiver and finds
+    its 978 aircraft list.
+  - A 404 offers the right address.
+  - New source type reads dump978-fa's JSON on port 30979, so skyaware978
+    isn't needed.
+- Configuration:
+  - Ships counts as set up once connected. It no longer says "ships off" or
+    disappears when you roll it up.
+  - The Save at the top saves every section with unsaved changes.
+  - The caret only rolls a section up or down; a section being added has its
+    own Remove button.
+- Your own objects use the same map drawings as everything else, so
+  repeaters show as lit towers.
+- The map says when Windows animation effects are off (lights and flashing
+  symbols stand still), with an Animate anyway switch.
+
 What's new in 3.3.0
 - Objects through Net Control: while there's a Net Control, objects made or
   changed at other stations go to it as requests. Net Control chooses per

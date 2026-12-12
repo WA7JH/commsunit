@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.3.0.0")]
+[assembly: AssemblyVersion("3.4.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.3.0.0")]
+[assembly: AssemblyFileVersion("3.4.0.0")]
 
 namespace CommsUnit
 {
@@ -179,7 +179,8 @@ namespace CommsUnit
             }
             else Log.Write("Self-test OK");
 
-            if (Background || Settings.Get("autoStart") == "true")
+            // A serial KISS TNC that's been set up starts on its own, like Dire Wolf with a sound card.
+            if (Background || Settings.Get("autoStart") == "true" || (KissTnc.Enabled && !string.IsNullOrEmpty(Settings.Get("kissCom")) && Settings.Get("kissAuto") != "false"))
             {
                 try { Jobs.StartTnc(); Log.Write("Started the TNC automatically"); }
                 catch (Exception ex) { Log.Write("Automatic TNC start failed: " + ex.Message); }
@@ -5365,13 +5366,15 @@ namespace CommsUnit
                 string st = d != null && d.ContainsKey("status") ? Convert.ToString(d["status"]).ToUpperInvariant() : "";
                 if (st == "VALID")
                 {
-                    ok = true; detail = "Active US license";
+                    ok = true; detail = "Active US license"; bool club = d.ContainsKey("type") && Convert.ToString(d["type"]).ToUpperInvariant() == "CLUB";
                     var oi = d.ContainsKey("otherInfo") ? d["otherInfo"] as Dictionary<string, object> : null;
                     DateTime exp;
                     if (oi != null && oi.ContainsKey("expiryDate") && DateTime.TryParseExact(Convert.ToString(oi["expiryDate"]), "MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out exp))
                     {
                         if (exp.Date < DateTime.Today) { ok = false; detail = c + "'s license expired " + exp.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture); }
                         else detail = "Active US license, expires " + exp.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    if (club && ok == true) { detail = detail.Replace("Active US license", "Active US club license");
                     }
                 }
                 else if (st == "INVALID") { ok = false; detail = c + " isn't an active US amateur license"; }
@@ -5390,6 +5393,99 @@ namespace CommsUnit
             Log.Write("License check for " + c + " couldn't be done: " + err);
             return "the license lookup couldn't be reached (" + err + "), so " + c + " can't be checked yet";
         }
+    }
+
+    // A second APRS-IS login for a club or group callsign (for example KC7Z), used only for objects sent under that call.
+    // APRS-IS takes packets only from the callsign that logged in, so this call needs its own passcode.
+    static class AlsoIs
+    {
+        static readonly object gate = new object();
+        static TcpClient client; static Stream stream; static string loggedAs = ""; static bool verified;
+        public static string State = "off", Detail = "", LicenseNote = "", LicenseBlock = "";
+        static DateTime lastLic = DateTime.MinValue, lastTry = DateTime.MinValue;
+        static readonly Dictionary<string, DateTime> recent = new Dictionary<string, DateTime>();
+        public static string Call { get { return License.Base(Settings.Get("isAlsoCall") ?? ""); } }
+        public static string Pass { get { return (Settings.Get("isAlsoPass") ?? "").Trim(); } }
+        public static bool Set_ { get { return Call.Length > 0; } }
+        public static bool Matches(string src) { return Call.Length > 0 && License.Base(src) == Call; }
+        public static string Configure(string call, string pass)
+        {
+            call = License.Base(call); pass = (pass ?? "").Trim();
+            if (pass == "__keep") pass = call == Call ? Pass : "";
+            if (call.Length > 0 && !License.LooksAmateur(call)) return call + " isn't an amateur callsign";
+            if (call.Length > 0 && pass.Length > 0 && pass != AprsIs.Passcode(call).ToString()) return "that passcode isn't the one for " + call;
+            Settings.Set("isAlsoCall", call); Settings.Set("isAlsoPass", call.Length > 0 ? pass : "");
+            Close(); lastLic = DateTime.MinValue; LicenseNote = ""; LicenseBlock = "";
+            State = call.Length == 0 ? "off" : pass.Length == 0 ? "nopass" : "idle"; Detail = "";
+            if (call.Length > 0 && pass.Length > 0) ThreadPool.QueueUserWorkItem(_ => { lock (gate) Ensure(); });
+            return null;
+        }
+        static void Close() { lock (gate) { try { if (client != null) client.Close(); } catch { } client = null; stream = null; verified = false; loggedAs = ""; } }
+        // Connect and log in when needed; the connection stays open and is reused.
+        static string Ensure()
+        {
+            string call = Call, pass = Pass;
+            if (call.Length == 0) return "no club callsign is set";
+            if (pass.Length == 0) return "APRS-IS needs " + call + "'s passcode";
+            if ((DateTime.UtcNow - lastLic).TotalHours >= 12 || lastLic == DateTime.MinValue)
+            {
+                string note; var why = License.Check(call, out note); lastLic = DateTime.UtcNow;
+                LicenseNote = note; LicenseBlock = why ?? "";
+                if (why != null) { State = "blocked"; Detail = why; return "sending as " + call + " is blocked: " + why; }
+            }
+            else if (LicenseBlock.Length > 0) return "sending as " + call + " is blocked: " + LicenseBlock;
+            if (client != null && client.Connected && verified && loggedAs == call) return null;
+            if ((DateTime.UtcNow - lastTry).TotalSeconds < 20 && !verified) return Detail.Length > 0 ? Detail : "connecting to APRS-IS as " + call;
+            lastTry = DateTime.UtcNow;
+            if (Net.OfflineMode) { State = "error"; Detail = "working offline"; return Detail; }
+            try
+            {
+                try { if (client != null) client.Close(); } catch { }
+                string host = "rotate.aprs2.net"; int port = 14580; var ov = Settings.Get("aprsisServer");
+                if (!string.IsNullOrEmpty(ov) && ov.Contains(":")) { host = ov.Substring(0, ov.LastIndexOf(':')); int.TryParse(ov.Substring(ov.LastIndexOf(':') + 1), out port); }
+                State = "connecting"; Detail = host;
+                var c = new TcpClient(); var ar = c.BeginConnect(host, port, null, null);
+                if (!ar.AsyncWaitHandle.WaitOne(10000)) { try { c.Close(); } catch { } throw new Exception("no APRS-IS server answered"); }
+                c.EndConnect(ar); c.ReceiveTimeout = 10000;
+                var st = c.GetStream(); var rd = new StreamReader(st, Encoding.ASCII);
+                var login = Encoding.ASCII.GetBytes("user " + call + " pass " + pass + " vers CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + "\r\n");
+                st.Write(login, 0, login.Length);
+                bool ok = false, got = false;
+                for (int i = 0; i < 8; i++) { var l = rd.ReadLine(); if (l == null) break; if (l.Contains("logresp")) { got = true; ok = l.Contains(" verified") && !l.Contains("unverified"); break; } }
+                if (!got) { c.Close(); throw new Exception("the APRS-IS server didn't answer the login"); }
+                if (!ok) { c.Close(); State = "error"; Detail = "APRS-IS didn't accept the passcode for " + call; return Detail; }
+                client = c; stream = st; verified = true; loggedAs = call; State = "connected"; Detail = "Logged in to APRS-IS as " + call;
+                Log.Write("APRS-IS: logged in as " + call + " (verified) for objects sent under that call");
+                // Keep reading so the connection stays healthy; when it drops, the next object reconnects.
+                new Thread(() => { try { c.ReceiveTimeout = 0; while (rd.ReadLine() != null) { } } catch { } lock (gate) { if (client == c) { client = null; stream = null; verified = false; State = "idle"; Detail = "Disconnected; reconnects for the next object"; } } }) { IsBackground = true, Name = "aprsis-also" }.Start();
+                return null;
+            }
+            catch (Exception ex) { State = "error"; Detail = ex.Message; return "APRS-IS as " + call + ": " + ex.Message; }
+        }
+        public static string Send(string src, string info, string what)
+        {
+            if (string.IsNullOrEmpty(info) || info.IndexOfAny(new[] { '\r', '\n' }) >= 0 || info.Length > 256) return "that packet isn't valid";
+            src = src.Trim().ToUpperInvariant();
+            string line = src + ">APDW18,TCPIP*:" + info;
+            lock (gate)
+            {
+                var e = Ensure(); if (e != null) return e;
+                var now = DateTime.UtcNow; DateTime last;
+                if (recent.TryGetValue(line, out last) && (now - last).TotalSeconds < 20) return null;
+                try { var b = Encoding.UTF8.GetBytes(line + "\r\n"); stream.Write(b, 0, b.Length); stream.Flush(); }
+                catch (Exception ex) { try { client.Close(); } catch { } client = null; stream = null; verified = false; return "couldn't send as " + Call + ": " + ex.Message; }
+                recent[line] = now; foreach (var k in recent.Where(x => (now - x.Value).TotalMinutes > 5).Select(x => x.Key).ToList()) recent.Remove(k);
+            }
+            Log.Write("APRS-IS sent as " + Call + " (" + what + "): " + line);
+            Events.Publish(new Dictionary<string, object> { { "type", "isTx" }, { "line", line }, { "what", what }, { "ts", Jobs.Now() } });
+            return null;
+        }
+        public static Dictionary<string, object> Status()
+        {
+            return new Dictionary<string, object> { { "call", Call }, { "hasPass", Pass.Length > 0 }, { "state", Call.Length == 0 ? "off" : Pass.Length == 0 ? "nopass" : State }, { "detail", Detail }, { "lic", LicenseNote }, { "licBlock", LicenseBlock } };
+        }
+        // Check now (from the page): license and login.
+        public static Dictionary<string, object> CheckNow() { lock (gate) { lastLic = DateTime.MinValue; lastTry = DateTime.MinValue; Close(); Ensure(); } return Status(); }
     }
 
     static class AprsIs
@@ -5428,10 +5524,13 @@ namespace CommsUnit
         public static string Send(string src, string info, string what)
         {
             if (!TxEnabled) return "sending to APRS-IS is turned off";
+            // Objects under a club or group call go through that call's own APRS-IS login (Also send as).
+            string srcBase = License.Base(src), mine = License.Base(string.IsNullOrEmpty(loginCall) ? Station.Call() : loginCall);
+            if (srcBase.Length > 0 && srcBase != mine && what != null && (what.StartsWith("object ") || what.StartsWith("removed object ")))
+                return AlsoIs.Matches(src) ? AlsoIs.Send(src, info, what) : "APRS-IS needs " + srcBase + "'s passcode: add it under Internet (APRS-IS), Also send as";
             if (LicenseBlock.Length > 0) return "sending is blocked: " + LicenseBlock;
             if (!Verified) return State == "connected" ? "APRS-IS didn't accept the passcode" : "not connected to APRS-IS";
             src = (src ?? "").Trim().ToUpperInvariant();
-            if (src.Split('-')[0] != loginCall.Split('-')[0]) return "packets must come from your own callsign";
             if (string.IsNullOrEmpty(info) || info.IndexOfAny(new[] { '\r', '\n' }) >= 0 || info.Length > 256) return "that packet isn't valid";
             string line = src + ">APDW18,TCPIP*:" + info;
             lock (sendGate)
@@ -7258,7 +7357,7 @@ namespace CommsUnit
             {
                 if (d == null) return null;
                 Func<string, string> str = k => { object v; return d.TryGetValue(k, out v) && v != null ? v.ToString().Trim() : ""; };
-                var f = new Feed { Id = str("id"), Type = str("type") == "sbs" || str("type") == "raw" ? str("type") : "json", Url = str("url"), Host = str("host"), Uat = str("uat") == "True" || str("uat") == "true", Enabled = str("on") != "False" && str("on") != "false" };
+                var f = new Feed { Id = str("id"), Type = str("type") == "sbs" || str("type") == "raw" || str("type") == "uat978" ? str("type") : "json", Url = str("url"), Host = str("host"), Uat = str("uat") == "True" || str("uat") == "true", Enabled = str("on") != "False" && str("on") != "false" };
                 int p; int.TryParse(str("port"), out p); f.Port = p;
                 if (f.Id == "") f.Id = Guid.NewGuid().ToString("N").Substring(0, 8);
                 if (f.Type == "json")
@@ -7273,7 +7372,8 @@ namespace CommsUnit
                     var h = f.Host;
                     int c = h.LastIndexOf(':'); if (c > 0 && f.Port == 0 && int.TryParse(h.Substring(c + 1), out p)) { f.Host = h.Substring(0, c); f.Port = p; }
                     if (f.Host == "") return null;
-                    if (f.Port <= 0 || f.Port > 65535) f.Port = f.Type == "raw" ? 30002 : 30003;
+                    if (f.Port <= 0 || f.Port > 65535) f.Port = f.Type == "raw" ? 30002 : f.Type == "uat978" ? 30979 : 30003;
+                    if (f.Type == "uat978") f.Uat = true;
                 }
                 return f;
             }
@@ -7294,7 +7394,7 @@ namespace CommsUnit
             {
                 List<Feed> run; int g;
                 lock (fg) { g = ++runGen; run = Load().Where(f => f.Enabled).ToList(); foreach (var f in run) f.Gen = g; }
-                foreach (var f in run) { var ff = f; new Thread(() => { if (ff.Type == "json") PollLoop(ff, g); else TcpLoop(ff, g); }) { IsBackground = true, Name = "adsb-feed" }.Start(); }
+                foreach (var f in run) { var ff = f; new Thread(() => { if (ff.Type == "json") PollLoop(ff, g); else if (ff.Type == "uat978") UatLoop(ff, g); else TcpLoop(ff, g); }) { IsBackground = true, Name = "adsb-feed" }.Start(); }
                 Changed();
             }
             static bool Alive(int g) { return runGen == g; }
@@ -7347,6 +7447,135 @@ namespace CommsUnit
                 if (!IPAddress.TryParse(host, out ip)) return false;
                 var b = ip.GetAddressBytes();
                 return IPAddress.IsLoopback(ip) || b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] < 32) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+            }
+            // Find an extra aircraft source on a host: the usual aircraft.json places (978 first), then dump978-fa's JSON port.
+            // skip: addresses already in use (the main source and other rows), so the same list isn't added twice.
+            public static Dictionary<string, object> Probe(string host, string skip, string main)
+            {
+                host = (host ?? "").Trim();
+                var m = System.Text.RegularExpressions.Regex.Match(host, @"^(?:[a-z]+://)?([^/:\s]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                var res = new Dictionary<string, object> { { "host", m.Success ? m.Groups[1].Value : "" } };
+                if (!m.Success) { res["found"] = null; return res; }
+                string h = m.Groups[1].Value;
+                var skipSet = new HashSet<string>((skip ?? "").Split('\n').Select(x => x.Trim().TrimEnd('/').ToLowerInvariant()).Where(x => x.Length > 0));
+                var paths = new[] { "/skyaware978/data/aircraft.json", "/dump978-fa/data/aircraft.json", "/978/data/aircraft.json", "/tar1090/data/aircraft.json", "/skyaware/data/aircraft.json", "/dump1090-fa/data/aircraft.json", "/data/aircraft.json" };
+                var urls = new List<string>();
+                foreach (var pth in paths) urls.Add("http://" + h + pth);
+                foreach (var pth in new[] { "/data/aircraft.json" }) { urls.Add("http://" + h + ":8978" + pth); urls.Add("http://" + h + ":8080" + pth); }
+                var tried = new List<object>(); string other = null;
+                bool sameAsMain = string.Equals(h, (main ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+                foreach (var u in urls)
+                {
+                    if (skipSet.Contains(u.ToLowerInvariant())) continue;
+                    try
+                    {
+                        var rq = (HttpWebRequest)WebRequest.Create(u); rq.Timeout = 2500; rq.ReadWriteTimeout = 2500; rq.UserAgent = "CommsUnit";
+                        if (IsLocal(h)) rq.Proxy = null;
+                        string text; using (var rs = (HttpWebResponse)rq.GetResponse()) using (var rd = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) text = rd.ReadToEnd();
+                        var root = Program.Json.DeserializeObject(text) as Dictionary<string, object>;
+                        if (root == null || !root.ContainsKey("aircraft")) { tried.Add(u + ": not an aircraft list"); continue; }
+                        object al; bool uat = u.Contains("978") || (root.TryGetValue("aircraft", out al) && al is object[] && ((object[])al).OfType<Dictionary<string, object>>().Any(x => { object t; return x.TryGetValue("type", out t) && "uat".Equals(t); }));
+                        if (uat) { res["found"] = new Dictionary<string, object> { { "type", "json" }, { "url", u }, { "uat", true } }; res["tried"] = tried; return res; }
+                        if (other == null) other = u;   // a 1090 list: used only if there's no 978 one and it isn't the main receiver's
+                    }
+                    catch (WebException ex) { var hr = ex.Response as HttpWebResponse; tried.Add(u + ": " + (hr != null ? ((int)hr.StatusCode).ToString() : ex.Status.ToString())); if (ex.Status == WebExceptionStatus.ConnectFailure && u == urls[0]) break; }
+                    catch (Exception ex) { tried.Add(u + ": " + ex.Message); }
+                }
+                // dump978-fa's own JSON port
+                if (!skipSet.Contains((h + ":30979").ToLowerInvariant()))
+                {
+                    try
+                    {
+                        using (var c = new TcpClient())
+                        {
+                            var ar = c.BeginConnect(h, 30979, null, null);
+                            if (ar.AsyncWaitHandle.WaitOne(2500)) { c.EndConnect(ar); res["found"] = new Dictionary<string, object> { { "type", "uat978" }, { "host", h }, { "port", 30979 }, { "uat", true } }; res["tried"] = tried; return res; }
+                        }
+                    }
+                    catch { }
+                    tried.Add(h + ":30979: nothing listening");
+                }
+                res["found"] = other != null && !sameAsMain ? new Dictionary<string, object> { { "type", "json" }, { "url", other }, { "uat", false } } : null;
+                res["tried"] = tried; return res;
+            }
+            // dump978-fa's decoded JSON (one aircraft report per line, usually port 30979): no skyaware978 needed.
+            // Reports are gathered into an aircraft.json-style list and read once a second, like the other sources.
+            public static string Uat978ToJson(IEnumerable<string> lines, Dictionary<string, Dictionary<string, object>> keep, DateTime now)
+            {
+                foreach (var line in lines)
+                {
+                    var d = Program.Json.DeserializeObject(line) as Dictionary<string, object>; if (d == null) continue;
+                    object av; if (!d.TryGetValue("address", out av) || av == null) continue;
+                    string hex = av.ToString().Trim().ToLowerInvariant(); if (hex.Length != 6) continue;
+                    object qv; string q = d.TryGetValue("address_qualifier", out qv) && qv != null ? qv.ToString() : "";
+                    if (q != "" && q != "adsb_icao" && q != "tisb_icao" && q != "adsr_icao" && q != "adsb_icao_nt") continue;   // self-assigned addresses change every flight
+                    Dictionary<string, object> a; if (!keep.TryGetValue(hex, out a)) keep[hex] = a = new Dictionary<string, object> { { "hex", hex } };
+                    a["type"] = q.StartsWith("tisb") ? "tisb_icao" : q.StartsWith("adsr") ? "adsr_icao" : "uat";
+                    a["_t"] = now;
+                    object pv; var pos = d.TryGetValue("position", out pv) ? pv as Dictionary<string, object> : null;
+                    if (pos != null && pos.ContainsKey("lat") && pos.ContainsKey("lon")) { a["lat"] = pos["lat"]; a["lon"] = pos["lon"]; a["_p"] = now; }
+                    Action<string, string> cp = (from, to) => { object v; if (d.TryGetValue(from, out v) && v != null) a[to] = v; };
+                    cp("pressure_altitude", "alt_baro"); cp("geometric_altitude", "alt_geom"); cp("ground_speed", "gs");
+                    cp("true_track", "track"); cp("vertical_velocity_barometric", "baro_rate"); cp("vertical_velocity_geometric", "geom_rate");
+                    cp("callsign", "flight"); cp("emergency", "emergency");
+                    object ev; if (d.TryGetValue("emitter_category", out ev) && ev != null) a["category"] = ev;
+                    object fp; if (d.TryGetValue("flightplan_id", out fp) && fp != null && System.Text.RegularExpressions.Regex.IsMatch(fp.ToString(), @"^[0-7]{4}$")) a["squawk"] = fp.ToString();
+                    object ag; if (d.TryGetValue("airground_state", out ag) && ag != null && ag.ToString() == "ground") a["alt_baro"] = "ground";
+                }
+                var list = new List<object>();
+                foreach (var k in keep.Keys.ToList())
+                {
+                    var a = keep[k]; double age = (now - (DateTime)a["_t"]).TotalSeconds;
+                    if (age > 300) { keep.Remove(k); continue; }
+                    var o = new Dictionary<string, object>();
+                    foreach (var kv in a) if (!kv.Key.StartsWith("_") && (kv.Key != "lat" && kv.Key != "lon" || (now - (DateTime)a["_p"]).TotalSeconds < 60)) o[kv.Key] = kv.Value;
+                    o["seen"] = Math.Round(age, 1);
+                    if (a.ContainsKey("_p")) o["seen_pos"] = Math.Round((now - (DateTime)a["_p"]).TotalSeconds, 1);
+                    list.Add(o);
+                }
+                return Program.Json.Serialize(new Dictionary<string, object> { { "now", (now - new DateTime(1970, 1, 1)).TotalSeconds }, { "aircraft", list } });
+            }
+            static void UatLoop(Feed f, int g)
+            {
+                int wait = 3;
+                while (Alive(g))
+                {
+                    TcpClient c = null;
+                    try
+                    {
+                        St(f, "connecting", f.Host + ":" + f.Port);
+                        c = new TcpClient();
+                        var ar = c.BeginConnect(f.Host, f.Port, null, null);
+                        if (!ar.AsyncWaitHandle.WaitOne(8000)) throw new Exception("no answer from " + f.Host + ":" + f.Port);
+                        c.EndConnect(ar); c.ReceiveTimeout = 0;
+                        var rd = new StreamReader(c.GetStream(), Encoding.ASCII);
+                        St(f, "connected", f.Host + ":" + f.Port); Log.Write("ADS-B: connected to dump978-fa JSON at " + f.Host + ":" + f.Port);
+                        wait = 3; var keep = new Dictionary<string, Dictionary<string, object>>(); var batch = new List<string>(); bool any = false;
+                        // Once a second, whatever arrived is added to the map (also when nothing did, so old aircraft age out).
+                        using (var flush = new Timer(_ => {
+                            string text; lock (batch) { text = Uat978ToJson(batch, keep, DateTime.UtcNow); batch.Clear(); }
+                            try { if (Alive(g)) f.Count = Adsb.Json(text, 1, "uat978:" + f.Id); } catch { }
+                        }, null, 1000, 1000))
+                        {
+                            string line;
+                            while (Alive(g) && (line = rd.ReadLine()) != null)
+                            {
+                                line = line.Trim();
+                                if (line.StartsWith("{")) { lock (batch) batch.Add(line); Messages++; f.LastOk = DateTime.UtcNow; any = true; }
+                                else if (!any && line.Length > 0 && (line[0] == '-' || line[0] == '+'))
+                                    throw new Exception("that port sends raw UAT messages, not JSON: dump978-fa's JSON port is usually 30979");
+                            }
+                        }
+                        if (Alive(g)) throw new Exception("the feeder closed the connection");
+                    }
+                    catch (Exception ex)
+                    {
+                        if (Alive(g)) { string msg = ex is SocketException ? "nothing is listening on " + f.Host + ":" + f.Port : ex.Message; St(f, "error", msg); Log.Write("ADS-B: " + msg); }
+                    }
+                    finally { try { if (c != null) c.Close(); } catch { } }
+                    for (int i = 0; i < wait * 10 && Alive(g); i++) Thread.Sleep(100);
+                    wait = Math.Min(wait * 2, 60);
+                }
             }
             static void TcpLoop(Feed f, int g)
             {
@@ -7653,6 +7882,159 @@ namespace CommsUnit
     // KISS TCP port so CommsUnit and other programs (APRSIS32, YAAC, Winlink Express...) can send and receive
     // through it, on this computer or, with remote access on, from other computers too. CommsUnit sends the
     // station's position beacon itself, from the beacon settings in Configuration.
+    // Test for a serial KISS TNC: does the port open, is the TNC in KISS mode (not its text command mode),
+    // does it hear packets, and (only when asked) does it transmit. Runs in the background; the page polls State().
+    static class KissTest
+    {
+        static readonly object gate = new object();
+        static Dictionary<string, object> st = new Dictionary<string, object> { { "phase", "idle" } };
+        static List<object> heard = new List<object>(); static int heardCount; static volatile bool listening;
+        static string banner = "";
+        public static Dictionary<string, object> State()
+        {
+            lock (gate) { var d = new Dictionary<string, object>(st); d["heard"] = heard.ToList(); d["count"] = heardCount; return d; }
+        }
+        static void Set(string k, object v) { lock (gate) st[k] = v; }
+        public static void Heard(string tnc2)
+        {
+            if (!listening) return;
+            lock (gate) { heardCount++; heard.Add(tnc2); if (heard.Count > 5) heard.RemoveAt(0); }
+        }
+        static System.IO.Ports.SerialPort Open(string com, int baud, out string err)
+        {
+            err = null;
+            foreach (bool lines in new[] { true, false })
+            {
+                var sp = new System.IO.Ports.SerialPort(com, baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
+                { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 300, WriteTimeout = 2000, DtrEnable = lines, RtsEnable = lines };
+                try { sp.Open(); return sp; } catch (Exception ex) { err = ex.Message; try { sp.Dispose(); } catch { } }
+            }
+            return null;
+        }
+        public static string PortProblem(string com, string msg)
+        {
+            msg = msg ?? "";
+            if (System.Text.RegularExpressions.Regex.IsMatch(msg, "denied|in use|busy", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "Another program has " + com + " open (YAAC, PuTTY or another CommsUnit). Close it and test again.";
+            if (System.Text.RegularExpressions.Regex.IsMatch(msg, "does not exist|not found|cannot find|no such|isn't|invalid", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return com + " isn't on this computer right now. Check the TNC is plugged in and its USB driver is installed, or pick another port.";
+            return "Windows said: " + msg.TrimEnd('.') + ".";
+        }
+        static string ReadText(System.IO.Ports.SerialPort sp, int ms)
+        {
+            var sb = new StringBuilder(); var t0 = DateTime.UtcNow; var buf = new byte[512];
+            while ((DateTime.UtcNow - t0).TotalMilliseconds < ms)
+            {
+                try { int n = sp.Read(buf, 0, buf.Length); for (int i = 0; i < n; i++) sb.Append((char)buf[i]); } catch (TimeoutException) { } catch { break; }
+            }
+            return sb.ToString();
+        }
+        // Text a TNC sends in its command mode: mostly printable characters, often a "cmd:" prompt.
+        static bool LooksLikeText(string t)
+        {
+            if (t.Length < 2) return false;
+            if (t.IndexOf("cmd:", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            int printable = t.Count(c => c == '\r' || c == '\n' || (c >= 32 && c < 127)), letters = t.Count(char.IsLetter);
+            return t.IndexOf((char)0xC0) < 0 && printable >= t.Length * 0.9 && letters >= 3;
+        }
+        public static string Start(string com, int baud, int listenSec)
+        {
+            lock (gate)
+            {
+                if ((st["phase"] as string) == "running") return "A test is already running.";
+                st = new Dictionary<string, object> { { "phase", "running" }, { "com", com }, { "baud", baud }, { "step", "port" }, { "listen", listenSec }, { "t0", Jobs.Now() } };
+                heard.Clear(); heardCount = 0; banner = "";
+            }
+            new Thread(() => Run(com, baud, listenSec)) { IsBackground = true, Name = "kiss-test" }.Start();
+            return null;
+        }
+        static void Run(string com, int baud, int listenSec)
+        {
+            System.IO.Ports.SerialPort sp = null;
+            try
+            {
+                var cur = KissTnc.Current; bool viaTnc = cur != null && string.Equals(KissTnc.Com, com, StringComparison.OrdinalIgnoreCase);
+                if (viaTnc) { Set("port", "ok"); Set("portDetail", com + " is open: the TNC is running on it, so the test listens through it."); Set("mode", "skip"); Set("modeDetail", "The TNC is running in KISS mode."); }
+                else
+                {
+                    string err = null; sp = Devices.Fake && com.StartsWith("fake") ? null : Open(com, baud, out err);
+                    if (sp == null && !(Devices.Fake && com.StartsWith("fake"))) { Set("port", "bad"); Set("portDetail", PortProblem(com, err)); Set("phase", "done"); return; }
+                    Set("port", "ok"); Set("portDetail", com + " opened at " + baud + " baud.");
+                    Set("step", "mode");
+                    string text = sp == null ? (com == "fakecmd" ? "\r\ncmd:" : "") : null;
+                    if (sp != null) { try { sp.DiscardInBuffer(); sp.Write("\r"); } catch { } text = ReadText(sp, 1500); }
+                    if (LooksLikeText(text))
+                    {
+                        banner = text; string clean = System.Text.RegularExpressions.Regex.Replace(text, @"[^\x20-\x7E\r\n]", "").Trim();
+                        Set("mode", "text"); Set("modeText", clean.Length > 120 ? clean.Substring(clean.Length - 120) : clean);
+                        Set("modeDetail", "The TNC answered in text, so it's in its command mode, not KISS. CommsUnit needs it in KISS mode.");
+                        Set("fix", Kind(text));
+                        Set("phase", "done"); return;
+                    }
+                    Set("mode", "ok"); Set("modeDetail", "No text reply, which is what a TNC in KISS mode does.");
+                }
+                Set("step", "listen"); listening = true;
+                var t0 = DateTime.UtcNow; var frame = new MemoryStream(); bool inFrame = false, esc = false; var buf = new byte[512];
+                while ((DateTime.UtcNow - t0).TotalSeconds < listenSec)
+                {
+                    Set("left", listenSec - (int)(DateTime.UtcNow - t0).TotalSeconds);
+                    if (sp == null) { Thread.Sleep(250); continue; }
+                    int n = 0; try { n = sp.Read(buf, 0, buf.Length); } catch (TimeoutException) { continue; }
+                    for (int i = 0; i < n; i++)
+                    {
+                        byte x = buf[i];
+                        if (x == 0xC0) { if (inFrame && frame.Length > 1 && (frame.GetBuffer()[0] & 0x0F) == 0) { var d = frame.ToArray(); var data = new byte[d.Length - 1]; Array.Copy(d, 1, data, 0, data.Length); var t = KissTnc.Tnc2(data); if (t != null) Heard(t); } frame.SetLength(0); inFrame = true; esc = false; continue; }
+                        if (!inFrame) continue;
+                        if (esc) { frame.WriteByte(x == 0xDC ? (byte)0xC0 : x == 0xDD ? (byte)0xDB : x); esc = false; } else if (x == 0xDB) esc = true; else frame.WriteByte(x);
+                        if (frame.Length > 4096) { frame.SetLength(0); inFrame = false; }
+                    }
+                }
+                listening = false;
+                int c; lock (gate) c = heardCount;
+                Set("listenResult", c > 0 ? "ok" : "none");
+                Set("listenDetail", c > 0 ? "Heard " + c + " packet" + (c == 1 ? "" : "s") + " in " + listenSec + " seconds: receive works."
+                    : "Nothing heard in " + listenSec + " seconds. Check the baud rate matches the TNC's serial setting (often 9600 or 19200), the radio's squelch and volume, and that the channel has traffic (144.390 MHz for APRS).");
+                Set("phase", "done");
+            }
+            catch (Exception ex) { listening = false; Set("error", ex.Message); Set("phase", "done"); }
+            finally { try { if (sp != null) sp.Close(); } catch { } }
+        }
+        // Which commands switch this TNC to KISS, from what it printed.
+        static string Kind(string text)
+        {
+            if (System.Text.RegularExpressions.Regex.IsMatch(text, "TinyTrak|TT4", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "tt4";
+            if (System.Text.RegularExpressions.Regex.IsMatch(text, "Kantronics|KPC|KAM", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "kantronics";
+            return "tnc2";
+        }
+        public static string[] FixCommands(string kind)
+        {
+            return kind == "tt4" ? new[] { "AMODE KISS" } : kind == "kantronics" ? new[] { "INTFACE KISS", "RESET" } : new[] { "KISS ON", "RESTART" };
+        }
+        public static string SwitchToKiss(string com, int baud, string kind)
+        {
+            if (KissTnc.Current != null && string.Equals(KissTnc.Com, com, StringComparison.OrdinalIgnoreCase)) return "The TNC is running on " + com + ". Stop it first.";
+            string err; var sp = Open(com, baud, out err); if (sp == null) return PortProblem(com, err);
+            try { foreach (var cmd in FixCommands(kind)) { sp.Write(cmd + "\r"); Thread.Sleep(600); } Thread.Sleep(1500); }
+            catch (Exception ex) { return ex.Message; }
+            finally { try { sp.Close(); } catch { } }
+            Set("mode", "switched"); Set("modeDetail", "Sent " + string.Join(", then ", FixCommands(kind)) + ". Test again to check it's in KISS mode now.");
+            return null;
+        }
+        // A short status packet from your callsign, no path (heard locally only). Keys the radio.
+        public static string Transmit(string com, int baud)
+        {
+            var call = Station.Call(); if (string.IsNullOrEmpty(call) || call == "N0CALL") return "Set your callsign under Station first.";
+            var frame = ObjectBeacons.Kiss(ObjectBeacons.Ax25(call, "APDW18", "", ">CommsUnit KISS TNC test"));
+            var cur = KissTnc.Current;
+            if (cur != null && string.Equals(KissTnc.Com, com, StringComparison.OrdinalIgnoreCase)) { cur.SendRaw(frame); }
+            else
+            {
+                string err; var sp = Open(com, baud, out err); if (sp == null) return PortProblem(com, err);
+                try { sp.Write(frame, 0, frame.Length); Thread.Sleep(300); } finally { try { sp.Close(); } catch { } }
+            }
+            Set("tx", "sent"); Set("txDetail", "Sent \"" + call + ">APDW18:>CommsUnit KISS TNC test\" to the TNC. Your radio should have keyed for about a second. If it didn't, check the TNC's PTT wiring and its transmit settings.");
+            return null;
+        }
+    }
+
     class KissTnc
     {
         public static bool Enabled { get { return Settings.Get("tncType") == "kiss"; } }
@@ -7686,7 +8068,7 @@ namespace CommsUnit
                         { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 500, WriteTimeout = 2000, DtrEnable = lines, RtsEnable = lines };
                         try { sp.Open(); openErr = null; break; } catch (Exception ex) { openErr = ex; try { sp.Dispose(); } catch { } }
                     }
-                    if (openErr != null) { say("KISS TNC: couldn't open " + Com + ": " + openErr.Message.TrimEnd('.') + ". Check the COM port in Configuration > Radio, and that no other program has it open."); code = 1; return; }
+                    if (openErr != null) { say("KISS TNC: couldn't open " + Com + ": " + openErr.Message.TrimEnd('.') + ". Check the COM port in Configuration > TNC, and that no other program has it open."); code = 1; return; }
                     say("CommsUnit KISS TNC on " + Com + " at " + Baud + " baud.");
                     // Optional text commands first, for TNCs that need switching into KISS mode (one per line).
                     var init = Settings.Get("kissInit") ?? "";
@@ -7723,6 +8105,7 @@ namespace CommsUnit
         }
         public void Stop() { stopping = true; try { if (sp != null) sp.Close(); } catch { } try { if (io != null) io.Close(); } catch { } try { if (lst != null) lst.Stop(); } catch { } done.WaitOne(3000); }
 
+        public void SendRaw(byte[] kissFrame) { WriteSerial(kissFrame); }
         void WriteSerial(byte[] b) { lock (wgate) { if (io != null) io.Write(b, 0, b.Length); else sp.Write(b, 0, b.Length); } }
         bool PortOpen { get { return io != null || (sp != null && sp.IsOpen); } }
 
@@ -7752,7 +8135,7 @@ namespace CommsUnit
         {
             if ((k[0] & 0x0F) != 0) return;   // only data frames
             var data = new byte[k.Length - 1]; Array.Copy(k, 1, data, 0, data.Length);
-            var t = Tnc2(data); if (t != null) { say("[0] " + t); Jobs.LastRx = DateTime.UtcNow; }
+            var t = Tnc2(data); if (t != null) { say("[0] " + t); Jobs.LastRx = DateTime.UtcNow; KissTest.Heard(t); }
             var wire = ObjectBeacons.Kiss(data);
             lock (clients)
                 foreach (var c in clients.ToList())
@@ -8648,6 +9031,19 @@ namespace CommsUnit
                         }
                     case "/api/kisstnc":
                         {
+                            if (r.Method == "POST")
+                            {
+                                var tb = Body(r); string ta = Str(tb, "action") ?? "";
+                                string tcom = Str(tb, "com"); if (string.IsNullOrEmpty(tcom)) tcom = KissTnc.Com;
+                                int tbaud = tb.ContainsKey("baud") ? Int(tb, "baud") : KissTnc.Baud; if (tbaud <= 0) tbaud = 19200;
+                                string terr = null; bool isTest = true;
+                                if (ta == "test") terr = KissTest.Start(tcom, tbaud, tb.ContainsKey("listen") ? Math.Max(5, Math.Min(120, Int(tb, "listen"))) : 30);
+                                else if (ta == "kisson") terr = KissTest.SwitchToKiss(tcom, tbaud, Str(tb, "kind") ?? "tnc2");
+                                else if (ta == "tx") terr = KissTest.Transmit(tcom, tbaud);
+                                else isTest = false;
+                                if (isTest) { if (terr != null) { SendJson(s, new Dictionary<string, object> { { "error", terr } }, 400); return; } SendJson(s, KissTest.State()); return; }
+                            }
+                            else if (r.Q.ContainsKey("test")) { SendJson(s, KissTest.State()); return; }
                             var keys = new[] { "tncType", "kissCom", "kissBaud", "kissTcp", "kissRemote", "kissTxDelay", "kissPersist", "kissSlot", "kissParams", "kissInit" };
                             if (r.Method == "POST") { var b = Body(r); foreach (var k in keys) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? ""); }
                             var o = new Dictionary<string, object>();
@@ -8775,7 +9171,7 @@ namespace CommsUnit
                                 if (b.ContainsKey("aisPort")) Settings.Set("aisPort", Int(b, "aisPort").ToString());
                                 Ais.Apply();
                             }
-                            SendJson(s, new Dictionary<string, object> { { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "on", (Ais.Source ?? "off") != "off" }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" } }); return;
                         }
                     case "/api/sdr":
                         {
@@ -8814,6 +9210,7 @@ namespace CommsUnit
                             {
                                 var b = Body(r);
                                 if (b.ContainsKey("testFile") && Devices.Fake) { SendJson(s, Adsb.DecodeFile(Str(b, "testFile"), Str(b, "mode") ?? "raw")); return; }
+                                if (Str(b, "action") == "probe") { SendJson(s, Adsb.Feeds.Probe(Str(b, "host") ?? "", Str(b, "skip") ?? "", Str(b, "main") ?? "")); return; }
                                 if (b.ContainsKey("source")) Settings.Set("adsbSource", Str(b, "source"));
                                 if (b.ContainsKey("feeds")) { var fl = b["feeds"] as System.Collections.IEnumerable; Adsb.Feeds.Set(fl == null ? new object[0] : fl.Cast<object>().ToArray()); }
                                 Adsb.Configure(Bool(b, "on"), Str(b, "host"), b.ContainsKey("port") ? Int(b, "port") : 0, Str(b, "mode"));
@@ -8832,6 +9229,8 @@ namespace CommsUnit
                                     if (err != null) throw new Exception("Not sent to APRS-IS: " + err + ".");
                                     SendJson(s, Ok()); return;
                                 }
+                                if (b.ContainsKey("alsoCall")) { var err = AlsoIs.Configure(Str(b, "alsoCall"), Str(b, "alsoPass")); if (err != null) throw new Exception(err[0].ToString().ToUpperInvariant() + err.Substring(1) + "."); }
+                                if (b.ContainsKey("alsoCheck")) AlsoIs.CheckNow();
                                 if (b.ContainsKey("beaconNow")) { var err = IsBeacon.SendNow(); if (err != null) throw new Exception("Not sent: " + err + "."); SendJson(s, Ok()); return; }
                                 bool changed = false;
                                 if (b.ContainsKey("tx")) { string v = Bool(b, "tx") ? "true" : "false"; if (v != Settings.Get("isTx")) { Settings.Set("isTx", v); changed = true; } }
@@ -8840,7 +9239,7 @@ namespace CommsUnit
                                 if (changed) AprsIs.Reconnect();
                             }
                             var bc = IsBeacon.Cfg(); object every; bc.TryGetValue("every", out every);
-                            SendJson(s, new Dictionary<string, object> { { "tx", AprsIs.TxEnabled }, { "hasPass", AprsIs.Pass.Length > 0 }, { "verified", AprsIs.Verified }, { "state", AprsIs.State }, { "server", AprsIs.Server }, { "lic", AprsIs.LicenseNote }, { "licBlock", AprsIs.LicenseBlock }, { "rx", Settings.Get("aprsis") == "true" }, { "rxConn", AprsIs.RxConn }, { "rxKm", AprsIs.FilterKm() }, { "igOn", Igate.On }, { "beaconEvery", every ?? 0 } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "also", AlsoIs.Status() }, { "tx", AprsIs.TxEnabled }, { "hasPass", AprsIs.Pass.Length > 0 }, { "verified", AprsIs.Verified }, { "state", AprsIs.State }, { "server", AprsIs.Server }, { "lic", AprsIs.LicenseNote }, { "licBlock", AprsIs.LicenseBlock }, { "rx", Settings.Get("aprsis") == "true" }, { "rxConn", AprsIs.RxConn }, { "rxKm", AprsIs.FilterKm() }, { "igOn", Igate.On }, { "beaconEvery", every ?? 0 } }); return;
                         }
                     case "/api/aprsis":
                         {
