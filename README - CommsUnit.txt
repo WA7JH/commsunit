@@ -1013,6 +1013,26 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.1.0
+- APRS-IS gateway: exactly one linked CommsUnit takes in APRS-IS and shares
+  it with the rest, chosen automatically (fastest to the internet, then
+  fewest hops to the others, then station ID). The chosen station can
+  Decline; another takes over, or it's warned if no other has internet.
+  APRS-IS on the map says which station it came through.
+- Station chat: a new page for typed messages between the operators at
+  linked CommsUnits, to everyone or one station, with delivery receipts.
+  Kept 7 days and delivered to stations that were away when they link again.
+- Settings are saved safely: a crash or power cut while saving can no longer
+  wipe them, and a damaged settings file falls back to the last good copy.
+- Configuration: every section has the roll-up arrow, including Connections
+  and a section you've just added (which goes back behind Add).
+- Station: a warning when Dire Wolf is using the Windows default sound
+  devices, because no sound card is chosen or the chosen one isn't found.
+  Packets would go to the PC speakers instead of the radio.
+- The TNC won't start until the radio's sound card is chosen (when you start
+  it, at launch, and on automatic restarts). Without one, Dire Wolf would
+  transmit into the PC speakers. A card on the Station page says so.
+
 What's new in 3.0.0
 - Linked CommsUnits form a mesh. Each one passes along what it gets, so
   stations that aren't linked directly still share one picture (A to B to C).
