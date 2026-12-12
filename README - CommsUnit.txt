@@ -1013,6 +1013,28 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.5.0
+- Linked CommsUnits no longer drop their link every few seconds under busy
+  traffic. (Two parts of CommsUnit sending at the same moment could number
+  messages out of order, and the other station refused one as a replay.)
+  The log now says why a link closed.
+- Objects to APRS-IS through the services host: a linked station that can't
+  reach APRS-IS itself hands its APRS-IS objects to the services host. They
+  go out under the host's club call (Also send as) if it has one, else under
+  the station's own call with the passcode saved at that station.
+- The TNC restarts on its own after a saved change it needs, never in the
+  middle of a packet or during a calibration tone or test.
+- Serial terminal (KISS terminal page, or Open terminal in Configuration >
+  TNC) for a TNC's own command mode: Esc x3 for a TinyTrak4, DISP, Back to
+  KISS, KISS ON/RESTART, INTFACE KISS/RESET, Save to file. A KISS TNC on the
+  same port is paused while connected and started again afterward.
+- Send now for each object, and Send all now (3 seconds apart).
+- The "Dire Wolf's IGate already sends a beacon" message only shows when
+  that beacon can really reach APRS-IS. Otherwise CommsUnit offers to move
+  it to its own internet beacon.
+- The APRS connection card names the TNC that's actually running (KISS TNC
+  on COM3, or Dire Wolf) and flags a TNC choice that isn't saved yet.
+
 What's new in 3.4.0
 - Also send as: objects under a club or group callsign (for example KC7Z)
   can go to APRS-IS. Under Internet (APRS-IS), enter the call and its

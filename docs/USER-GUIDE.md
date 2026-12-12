@@ -75,7 +75,7 @@ The left side bar has every page:
 | **Weather station** | Your Tempest weather station's readings and graphs, and APRS weather reports. |
 | **Heard stations** | Every station decoded, with distance and direction from you. |
 | **Send** | Send a message, status, position or raw packet. |
-| **KISS terminal** | Talk to any KISS TNC over TCP or a COM port (kissutil). |
+| **KISS terminal** | Talk to any KISS TNC over TCP or a COM port (kissutil), and a serial terminal for a TNC's own command mode. |
 | **Connect apps** | The host and port settings for APRSIS32, YAAC, PinPoint, Winlink Express, Xastir, UI-View32, Outpost and others. |
 | **Configuration** | Your station, radio, APRS, internet, and aircraft and ship settings. |
 | **Tools** | Decode packets, Test signals, Touch tone, Coordinates, Track export, Command line, Presentation, Network and Documentation. |
@@ -151,6 +151,7 @@ Once paired, the two stations connect by themselves whenever both are running, a
   - **Choosing the host yourself (3.2).** A station can tick **Host services here**, or Net Control can assign one (Net Control's choice wins). The chosen station checks itself every minute: internet works, an APRS-IS login works, it can reach every linked CommsUnit, and its location is set. While it passes, it hosts; if a check fails, the automatic choice takes over and the Linked stations table says the chosen host's checks are failing.
 - **Net Control (3.2).** The button at the top of every page shows where Net Control stands: **Become Net Control** while nobody holds it, **Request Net Control** when another station does, and **★ Net Control** on the station that holds it. When someone asks, Net Control's button turns into **Release Net Control** (with **Keep it** in a notice); releasing hands it over. A **Backup Net Control** is chosen automatically (the station that reaches the others in the fewest hops) and can decline. If Net Control can't be reached for 2 minutes, the backup takes over, every station is told, and a new backup is chosen. A Net Control that comes back after a takeover doesn't take it back; it can request it. Net Control is remembered across a restart.
 - **Object callsign (3.2).** Net Control can set the callsign every station's objects go out under, such as the club call KC7Z; each station's object list then says "Your objects are being sent as KC7Z". It carries over when Net Control changes hands. With no Net Control, each station can choose its own (Linked stations, Net Control). Sending to APRS-IS still needs the station's own callsign and passcode, so objects sent there under another call are refused by APRS-IS.
+- **Objects to APRS-IS through the services host (3.5).** A linked station that can't reach APRS-IS itself (no internet, or not logged in) hands its APRS-IS objects to the services host. If the host has a club or group call under **Also send as**, they go out under that call. Otherwise they go out under the station's own call, using the passcode saved in that station's Internet (APRS-IS) section; without one, the station gets a message asking for it. Radio isn't affected.
 - **Objects through Net Control (3.3).** While a station is Net Control, an object made or changed at any other station goes to Net Control as a request, and the object list says so. Net Control chooses, per station (Linked stations, Net Control), whether that station's objects **publish automatically** or **need approval**. A request needing approval shows on Net Control's map as a pulsing marker at the object's spot: open it to **Approve** or **Deny** (with a note saying what to change). A denied object comes back to the station that sent it with the note and a **Change and resend** button; a waiting one can be **cancelled**. Removing a published object is a request too. Net Control also chooses how published objects go out (by radio, to APRS-IS through the services host, both, or only on the linked maps) and which station sends them on the air: the station nearest the object with its TNC running, the station that asked, or Net Control itself. Every linked map shows the published object as Net Control's. Requests and published objects are kept for 7 days and catch up after an outage; if Net Control changes, waiting requests go to the new one. With no Net Control, objects work as before.
 - **Not yet:** APRS messages heard at other stations aren't shown (operators use Station chat). ICS forms, and internet data (map tiles, radar, warnings, lightning) passed to stations without internet come in the next versions.
 
@@ -180,6 +181,15 @@ With a KISS TNC, **Start TNC** on the Station page runs it in place of Dire Wolf
 - **Timing and start-up commands** set TX delay, persistence and slot time, and send text commands first for TNCs that need switching into KISS mode.
 - The sound card, push to talk, digipeater and internet gateway settings don't apply; the TNC keys the radio.
 - **It starts on its own:** saving the KISS TNC settings starts it right away, and it starts every time CommsUnit does. If the COM port won't open (unplugged, or another program has it), a card on the Station page says which.
+
+**Open terminal** (next to Test) opens the **Serial terminal** on the KISS terminal page, for the TNC's own text command mode:
+
+- Pick the COM port and baud rate, then **Connect**. What you type goes to the TNC with a carriage return, and what it prints shows live. **Save to file** keeps the session, handy for recording a TinyTrak4's settings.
+- **TinyTrak4:** press **Esc ×3**, then power-cycle the TT4: Esc is sent for 10 seconds so its start-up prompt is caught. **DISP** shows its settings, and **Back to KISS** sends AMODE KISS and SOFTRST TRUE.
+- **Other TNCs:** buttons for KISS ON and RESTART (TNC2-style and Kenwood) and INTFACE KISS and RESET (Kantronics).
+- If the KISS TNC is running on that COM port, it's stopped while you're connected (only one program can use a port) and started again when you disconnect.
+
+**Changes restart the TNC.** When you save a change the running TNC uses (Dire Wolf's settings, or the KISS TNC's settings), CommsUnit restarts it about 3 seconds after the last save, never in the middle of sending a packet or during a calibration tone or test. A message says when it's back.
 
 **Test** (next to Save TNC) checks a serial KISS TNC in about 30 seconds:
 
@@ -491,6 +501,7 @@ What happens after that:
 
 - **Sending:** objects go out with your callsign by **radio**, **internet** or **both**. They repeat on the schedule you pick, even with the window closed. Internet objects repeat even with the radio and TNC off.
 - **Schedule:** after you create or change an object, it's sent right away, then after 2, 4, 8 and 16 minutes, then at the rate you chose.
+- **Send now:** each object in My objects, and the object's own window, has **Send now** to send it right away instead of waiting for its schedule. **Send all now** sends every object, 3 seconds apart. Each object can be sent at most once every 30 seconds. With Net Control, Send now asks Net Control to send it.
 - **Moving:** drag an object on the map to move it.
 - **Export CSV and Import CSV:** back up your objects or build a set for an event in a spreadsheet. The columns are Name, Latitude, Longitude, Symbol, Comment, Every (minutes), Path and Send by. Imported objects with the same name as one you have update it, and they go out one a minute rather than all at once.
 - **Deleting or renaming:** CommsUnit sends the removal three times: right away, after about 1 minute and after about 5 minutes. If the TNC is stopped, radio removals wait and go out when it starts.
@@ -774,7 +785,7 @@ CommsUnit then logs in to APRS-IS a second time as that call, only when an objec
 
 Once it's verified:
 
-- **Position beacon over the internet:** off, the same schedule as your radio beacon, or every 10 to 60 minutes. If Dire Wolf's IGate already sends a beacon to APRS-IS, CommsUnit won't send a second one.
+- **Position beacon over the internet:** off, the same schedule as your radio beacon, or every 10 to 60 minutes. If Dire Wolf's IGate already sends a beacon to APRS-IS (a `sendto=IG` beacon, with Dire Wolf as the TNC and logged in to APRS-IS itself), CommsUnit won't send a second one. If the settings file has a `sendto=IG` beacon that can't get there (CommsUnit runs the IGate, or the TNC is a KISS TNC), **Use CommsUnit's internet beacon instead** moves it over: same schedule, and the old line is commented out.
 - **Objects and messages** each have **radio**, **internet** or **both**.
 - **Safeguards:**
   - Nothing is sent until Transmit is on, the license check has passed and the passcode is verified.

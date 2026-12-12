@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.4.0.0")]
+[assembly: AssemblyVersion("3.5.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.4.0.0")]
+[assembly: AssemblyFileVersion("3.5.0.0")]
 
 namespace CommsUnit
 {
@@ -2740,7 +2740,7 @@ namespace CommsUnit
         public class Session
         {
             readonly Peer p; readonly TcpClient c; readonly Stream st; readonly bool dialer; Dictionary<string, object> hello;
-            byte[] mac, enc; long sendSeq, recvSeq = -1; long pingAt; volatile bool closed;
+            byte[] mac, enc; long sendSeq, recvSeq = -1; long pingAt; volatile bool closed; readonly object sendLock = new object(); ulong recvWin;
             public Session(Peer p, TcpClient c, bool dialer, Dictionary<string, object> hello) { this.p = p; this.c = c; st = c.GetStream(); this.dialer = dialer; this.hello = hello; }
             public void Run()
             {
@@ -2780,6 +2780,7 @@ namespace CommsUnit
                 try { c.Close(); } catch { }
                 // also when the link never came up (refused, wrong key, older CommsUnit), so the reason shows
                 bool was; lock (p) { was = p.Sess == this; if (was || p.Sess == null) { p.Sess = null; p.State = "offline"; p.Error = why ?? ""; } }
+                if (was) Log.Write("Link to " + p.Name + " closed: " + (why ?? "no reason given"));
                 Changed(); if (was) ThreadPool.QueueUserWorkItem(_ => SendStatus());
             }
             // frame: 8-byte sequence | 1 flag (1 = encrypted) | [16-byte IV] | body | 32-byte HMAC over everything before it
@@ -2788,7 +2789,10 @@ namespace CommsUnit
                 if (closed) return;
                 try
                 {
-                    var body = Encoding.UTF8.GetBytes(Program.Json.Serialize(msg)); long seq = Interlocked.Increment(ref sendSeq);
+                    // Numbered and written under one lock: frames sent from two threads at once must leave in number order,
+                    // or the other station refuses the lower number as a replay and drops the link.
+                    lock (sendLock) {
+                    var body = Encoding.UTF8.GetBytes(Program.Json.Serialize(msg)); long seq = ++sendSeq;
                     var ms = new MemoryStream(); ms.Write(BitConverter.GetBytes(seq), 0, 8); ms.WriteByte((byte)(p.Encrypt ? 1 : 0));
                     if (p.Encrypt)
                         using (var aes = new System.Security.Cryptography.AesManaged { Key = enc, Mode = System.Security.Cryptography.CipherMode.CBC })
@@ -2796,6 +2800,7 @@ namespace CommsUnit
                     else ms.Write(body, 0, body.Length);
                     var head = ms.ToArray(); var m = Hmac(mac, head); var all = new byte[head.Length + 32]; Buffer.BlockCopy(head, 0, all, 0, head.Length); Buffer.BlockCopy(m, 0, all, head.Length, 32);
                     Write(st, all); p.Out++;
+                    }
                 }
                 catch (Exception ex) { Close(ex.Message); }
             }
@@ -2805,7 +2810,11 @@ namespace CommsUnit
                 var head = new byte[f.Length - 32]; Buffer.BlockCopy(f, 0, head, 0, head.Length);
                 var m = new byte[32]; Buffer.BlockCopy(f, head.Length, m, 0, 32);
                 if (!Hmac(mac, head).SequenceEqual(m)) throw new Exception("a frame failed its signature check, so the link was closed");
-                long seq = BitConverter.ToInt64(head, 0); if (seq <= recvSeq) throw new Exception("a replayed frame was refused"); recvSeq = seq;
+                // Replays are refused with a 64-frame window, so a frame that arrives just after a later one (as 3.4 and older
+                // can send them) is still taken once.
+                long seq = BitConverter.ToInt64(head, 0);
+                if (seq > recvSeq) { int sh = (int)Math.Min(64, seq - recvSeq); recvWin = sh >= 64 ? 0 : recvWin << sh; recvWin |= 1; recvSeq = seq; }
+                else { long back = recvSeq - seq; if (back >= 64 || (recvWin & (1UL << (int)back)) != 0) throw new Exception("a replayed frame was refused"); recvWin |= 1UL << (int)back; }
                 byte[] body;
                 if (head[8] == 1)
                 {
@@ -2827,7 +2836,7 @@ namespace CommsUnit
         static bool Sends(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "send"; }
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
-        static bool Live(string k) { return k == "sbs" || k == "ais"; }   // relayed as they come, not kept for catch-up
+        static bool Live(string k) { return k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck"; }   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
         static bool Chatty(string k) { return k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
@@ -2956,6 +2965,8 @@ namespace CommsUnit
                 case "objResp": OnObjResp(msg); return;
                 case "objPub": { var pd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (pd != null) ApplyPub(pd); return; }
                 case "chatAck": OnChatAck(msg); return;
+                case "isRel": OnIsRel(msg, origin); return;
+                case "isRelAck": OnIsRelAck(msg); return;
                 case "sbs": if (l != null) { Relaying = true; try { Adsb.Sbs(l); } finally { Relaying = false; } } return;
                 case "ais": if (l != null) { Relaying = true; try { Ais.Line(l); } finally { Relaying = false; } } return;
                 case "status":
@@ -3295,6 +3306,7 @@ namespace CommsUnit
         }
         static void SaveReqs() { lock (objGate) { try { var now = Jobs.Now(); objReqs.RemoveAll(x => now - L(x, "ts") > 7 * 86400000L); File.WriteAllText(ObjReqPath, Program.Json.Serialize(objReqs)); } catch { } } }
         static void ReqEvent() { Events.Publish(new Dictionary<string, object> { { "type", "objReq" } }); }
+        public static bool CanRelayIs { get { if (!on || IsGateway) return false; string gw = GatewayId; return !string.IsNullOrEmpty(gw) && gw != MyId && Hops().ContainsKey(gw); } }
         public static bool ObjectsGoToNc { get { return on && NcId != null && NcId != MyId && !IsNc; } }
         public static bool NcPublishes { get { bool linked; lock (gate) linked = peers.Values.Any(x => x.Sess != null); return IsNc && linked; } }
         static Dictionary<string, object> ObjOf(Dictionary<string, object> o)
@@ -3447,6 +3459,37 @@ namespace CommsUnit
         }
         static void SaveChat() { lock (chatGate) { try { while (chat.Count > 3000) chat.RemoveAt(0); File.WriteAllText(ChatPath, Program.Json.Serialize(chat)); } catch (Exception ex) { Log.Write("Chat: couldn't save the log: " + ex.Message); } } }
         public static List<Dictionary<string, object>> ChatLog() { lock (chatGate) return Chat().ToList(); }
+        // ---- objects to APRS-IS through the services host, for a station that can't reach APRS-IS itself.
+        // Returns null when handed to the host, else why not (the caller then reports its own error).
+        public static string RelayIs(string src, string info, string what)
+        {
+            if (!on) return "linking is off";
+            string gw = GatewayId; if (string.IsNullOrEmpty(gw) || gw == MyId) return "no services host";
+            if (!Hops().ContainsKey(gw)) return "the services host can't be reached";
+            string sb = License.Base(src), pass = sb == License.Base(Station.Call() ?? "") ? AprsIs.Pass : AlsoIs.Matches(src) ? AlsoIs.Pass : "";
+            Originate("isRel", "chat", null, new Dictionary<string, object> { { "to", gw }, { "src", src }, { "info", info }, { "what", what }, { "pass", pass }, { "fn", MyName } }, null);
+            Log.Write("APRS-IS: " + what + " handed to the services host (" + NameOf(gw) + ") to send");
+            return null;
+        }
+        static void OnIsRel(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            string what = J(d, "what") ?? "object", fn = J(d, "fn") ?? NameOf(origin);
+            string err = !IsGateway ? "this station isn't the services host any more" : IsRelay.Send(J(d, "src"), J(d, "info"), what, J(d, "pass"), fn);
+            if (err != null) Log.Write("APRS-IS: couldn't send " + what + " for " + fn + ": " + err);
+            Originate("isRelAck", "chat", null, new Dictionary<string, object> { { "to", origin }, { "what", what }, { "err", err ?? "" }, { "host", MyName } }, null);
+        }
+        static readonly Dictionary<string, DateTime> relayErrShown = new Dictionary<string, DateTime>();
+        static void OnIsRelAck(Dictionary<string, object> msg)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            string err = J(d, "err") ?? "", what = J(d, "what") ?? "object", host = J(d, "host") ?? "the services host";
+            if (err.Length == 0) { Log.Write("APRS-IS: " + host + " sent " + what); Events.Publish(new Dictionary<string, object> { { "type", "isRelay" }, { "what", what }, { "host", host }, { "ok", true } }); return; }
+            Log.Write("APRS-IS: " + host + " couldn't send " + what + ": " + err);
+            lock (relayErrShown) { DateTime t; if (relayErrShown.TryGetValue(err, out t) && (DateTime.UtcNow - t).TotalMinutes < 10) return; relayErrShown[err] = DateTime.UtcNow; }
+            Events.Publish(new Dictionary<string, object> { { "type", "isRelay" }, { "what", what }, { "host", host }, { "ok", false }, { "err", err } });
+        }
+
         public static Dictionary<string, object> SendChat(string to, string text)
         {
             if (!on) throw new Exception("Turn on linking first (Configuration, Connections).");
@@ -5155,7 +5198,7 @@ namespace CommsUnit
 
         static void Tick()
         {
-            bool rf = Jobs.TncRunning && KissPort != 0, inet = AprsIs.Verified && AprsIs.TxEnabled;
+            bool rf = Jobs.TncRunning && KissPort != 0, inet = (AprsIs.Verified && AprsIs.TxEnabled) || Links.CanRelayIs;
             if (!rf && !inet) return;
             List<Dictionary<string, object>> due;
             long now = Jobs.Now();
@@ -5188,6 +5231,28 @@ namespace CommsUnit
             if (la.Contains("60.00")) la = la.Replace("60.00", "59.99");
             if (lo.Contains("60.00")) lo = lo.Replace("60.00", "59.99");
             return ";" + S(o, "name").PadRight(9) + (kill ? "_" : "*") + t.ToString("ddHHmm") + "z" + la + sym[0] + lo + sym[1] + S(o, "comment");
+        }
+
+        // Send now: one object right away (at most once every 30 seconds each), or all of them a few seconds apart.
+        static readonly Dictionary<string, DateTime> sentNow = new Dictionary<string, DateTime>();
+        public static string SendNow(string name)
+        {
+            Dictionary<string, object> o; lock (gate) o = List().FirstOrDefault(x => S(x, "name") == name);
+            if (o == null) throw new Exception("There's no object named " + name + ".");
+            lock (sentNow) { DateTime t; if (sentNow.TryGetValue(name, out t) && (DateTime.UtcNow - t).TotalSeconds < 30) return name + " was sent " + (int)(DateTime.UtcNow - t).TotalSeconds + " seconds ago; it can go again in " + (30 - (int)(DateTime.UtcNow - t).TotalSeconds) + " seconds."; sentNow[name] = DateTime.UtcNow; }
+            if (Links.ObjectsGoToNc && S(o, "nc") != "1") { Links.RequestObject(o, false); return "Asked Net Control to send " + name + "."; }
+            string via = S(o, "via");
+            bool ok = Send(o, false);
+            string how = via == "is" ? "to APRS-IS" : via == "both" ? "by radio and APRS-IS" : "by radio";
+            if (ok) return "Sent " + name + " " + how + ".";
+            return "Couldn't send " + name + " now: " + (via != "is" && !(Jobs.TncRunning && KissPort != 0) ? "the TNC isn't running" : "APRS-IS isn't available") + ". It goes out as soon as it can.";
+        }
+        public static string SendAllNow()
+        {
+            List<string> names; lock (gate) names = List().Select(x => S(x, "name")).ToList();
+            if (names.Count == 0) return "There are no objects to send.";
+            new Thread(() => { foreach (var n in names) { try { Log.Write("Send all now: " + SendNow(n)); } catch { } Thread.Sleep(3000); } }) { IsBackground = true, Name = "objects-sendall" }.Start();
+            return "Sending " + names.Count + " object" + (names.Count == 1 ? "" : "s") + ", 3 seconds apart.";
         }
 
         static bool Send(Dictionary<string, object> o, bool kill)
@@ -5395,52 +5460,43 @@ namespace CommsUnit
         }
     }
 
-    // A second APRS-IS login for a club or group callsign (for example KC7Z), used only for objects sent under that call.
-    // APRS-IS takes packets only from the callsign that logged in, so this call needs its own passcode.
-    static class AlsoIs
+    // An extra APRS-IS login for one callsign, used only to send: a club or group call (Also send as), or, on the
+    // services host, a linked station's own call for objects it relays. APRS-IS takes packets only from the call that
+    // logged in, so each call needs its own login. The connection opens when needed and stays open.
+    class IsLogin
     {
-        static readonly object gate = new object();
-        static TcpClient client; static Stream stream; static string loggedAs = ""; static bool verified;
-        public static string State = "off", Detail = "", LicenseNote = "", LicenseBlock = "";
-        static DateTime lastLic = DateTime.MinValue, lastTry = DateTime.MinValue;
-        static readonly Dictionary<string, DateTime> recent = new Dictionary<string, DateTime>();
-        public static string Call { get { return License.Base(Settings.Get("isAlsoCall") ?? ""); } }
-        public static string Pass { get { return (Settings.Get("isAlsoPass") ?? "").Trim(); } }
-        public static bool Set_ { get { return Call.Length > 0; } }
-        public static bool Matches(string src) { return Call.Length > 0 && License.Base(src) == Call; }
-        public static string Configure(string call, string pass)
+        readonly object gate = new object();
+        public readonly string Call; string pass;
+        TcpClient client; Stream stream; bool verified;
+        public string State = "idle", Detail = "", LicenseNote = "", LicenseBlock = "";
+        DateTime lastLic = DateTime.MinValue, lastTry = DateTime.MinValue;
+        readonly Dictionary<string, DateTime> recent = new Dictionary<string, DateTime>();
+        public DateTime LastUse = DateTime.UtcNow;
+        public IsLogin(string call, string pass) { Call = License.Base(call); this.pass = (pass ?? "").Trim(); }
+        public string Pass { get { return pass; } }
+        public void SetPass(string p) { lock (gate) { if (p != pass) { pass = p ?? ""; CloseLocked(); } } }
+        public void Close() { lock (gate) CloseLocked(); }
+        void CloseLocked() { try { if (client != null) client.Close(); } catch { } client = null; stream = null; verified = false; }
+        public void Recheck() { lock (gate) { lastLic = DateTime.MinValue; lastTry = DateTime.MinValue; CloseLocked(); Ensure(); } }
+        string Ensure()
         {
-            call = License.Base(call); pass = (pass ?? "").Trim();
-            if (pass == "__keep") pass = call == Call ? Pass : "";
-            if (call.Length > 0 && !License.LooksAmateur(call)) return call + " isn't an amateur callsign";
-            if (call.Length > 0 && pass.Length > 0 && pass != AprsIs.Passcode(call).ToString()) return "that passcode isn't the one for " + call;
-            Settings.Set("isAlsoCall", call); Settings.Set("isAlsoPass", call.Length > 0 ? pass : "");
-            Close(); lastLic = DateTime.MinValue; LicenseNote = ""; LicenseBlock = "";
-            State = call.Length == 0 ? "off" : pass.Length == 0 ? "nopass" : "idle"; Detail = "";
-            if (call.Length > 0 && pass.Length > 0) ThreadPool.QueueUserWorkItem(_ => { lock (gate) Ensure(); });
-            return null;
-        }
-        static void Close() { lock (gate) { try { if (client != null) client.Close(); } catch { } client = null; stream = null; verified = false; loggedAs = ""; } }
-        // Connect and log in when needed; the connection stays open and is reused.
-        static string Ensure()
-        {
-            string call = Call, pass = Pass;
-            if (call.Length == 0) return "no club callsign is set";
-            if (pass.Length == 0) return "APRS-IS needs " + call + "'s passcode";
-            if ((DateTime.UtcNow - lastLic).TotalHours >= 12 || lastLic == DateTime.MinValue)
+            if (Call.Length == 0) return "no callsign";
+            if (pass.Length == 0) return "APRS-IS needs " + Call + "'s passcode";
+            if (pass != AprsIs.Passcode(Call).ToString()) return "the passcode for " + Call + " isn't right";
+            if (lastLic == DateTime.MinValue || (DateTime.UtcNow - lastLic).TotalHours >= 12)
             {
-                string note; var why = License.Check(call, out note); lastLic = DateTime.UtcNow;
+                string note; var why = License.Check(Call, out note); lastLic = DateTime.UtcNow;
                 LicenseNote = note; LicenseBlock = why ?? "";
-                if (why != null) { State = "blocked"; Detail = why; return "sending as " + call + " is blocked: " + why; }
+                if (why != null) { State = "blocked"; Detail = why; }
             }
-            else if (LicenseBlock.Length > 0) return "sending as " + call + " is blocked: " + LicenseBlock;
-            if (client != null && client.Connected && verified && loggedAs == call) return null;
-            if ((DateTime.UtcNow - lastTry).TotalSeconds < 20 && !verified) return Detail.Length > 0 ? Detail : "connecting to APRS-IS as " + call;
+            if (LicenseBlock.Length > 0) return "sending as " + Call + " is blocked: " + LicenseBlock;
+            if (client != null && client.Connected && verified) return null;
+            if ((DateTime.UtcNow - lastTry).TotalSeconds < 20) return Detail.Length > 0 && State == "error" ? Detail : "connecting to APRS-IS as " + Call;
             lastTry = DateTime.UtcNow;
             if (Net.OfflineMode) { State = "error"; Detail = "working offline"; return Detail; }
             try
             {
-                try { if (client != null) client.Close(); } catch { }
+                CloseLocked();
                 string host = "rotate.aprs2.net"; int port = 14580; var ov = Settings.Get("aprsisServer");
                 if (!string.IsNullOrEmpty(ov) && ov.Contains(":")) { host = ov.Substring(0, ov.LastIndexOf(':')); int.TryParse(ov.Substring(ov.LastIndexOf(':') + 1), out port); }
                 State = "connecting"; Detail = host;
@@ -5448,44 +5504,95 @@ namespace CommsUnit
                 if (!ar.AsyncWaitHandle.WaitOne(10000)) { try { c.Close(); } catch { } throw new Exception("no APRS-IS server answered"); }
                 c.EndConnect(ar); c.ReceiveTimeout = 10000;
                 var st = c.GetStream(); var rd = new StreamReader(st, Encoding.ASCII);
-                var login = Encoding.ASCII.GetBytes("user " + call + " pass " + pass + " vers CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + "\r\n");
+                var login = Encoding.ASCII.GetBytes("user " + Call + " pass " + pass + " vers CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + "\r\n");
                 st.Write(login, 0, login.Length);
                 bool ok = false, got = false;
                 for (int i = 0; i < 8; i++) { var l = rd.ReadLine(); if (l == null) break; if (l.Contains("logresp")) { got = true; ok = l.Contains(" verified") && !l.Contains("unverified"); break; } }
                 if (!got) { c.Close(); throw new Exception("the APRS-IS server didn't answer the login"); }
-                if (!ok) { c.Close(); State = "error"; Detail = "APRS-IS didn't accept the passcode for " + call; return Detail; }
-                client = c; stream = st; verified = true; loggedAs = call; State = "connected"; Detail = "Logged in to APRS-IS as " + call;
-                Log.Write("APRS-IS: logged in as " + call + " (verified) for objects sent under that call");
-                // Keep reading so the connection stays healthy; when it drops, the next object reconnects.
-                new Thread(() => { try { c.ReceiveTimeout = 0; while (rd.ReadLine() != null) { } } catch { } lock (gate) { if (client == c) { client = null; stream = null; verified = false; State = "idle"; Detail = "Disconnected; reconnects for the next object"; } } }) { IsBackground = true, Name = "aprsis-also" }.Start();
+                if (!ok) { c.Close(); State = "error"; Detail = "APRS-IS didn't accept the passcode for " + Call; return Detail; }
+                client = c; stream = st; verified = true; State = "connected"; Detail = "Logged in to APRS-IS as " + Call;
+                Log.Write("APRS-IS: logged in as " + Call + " (verified), to send objects under that call");
+                new Thread(() => { try { c.ReceiveTimeout = 0; while (rd.ReadLine() != null) { } } catch { } lock (gate) { if (client == c) { client = null; stream = null; verified = false; State = "idle"; Detail = "Disconnected; reconnects for the next object"; } } }) { IsBackground = true, Name = "aprsis-extra" }.Start();
                 return null;
             }
-            catch (Exception ex) { State = "error"; Detail = ex.Message; return "APRS-IS as " + call + ": " + ex.Message; }
+            catch (Exception ex) { State = "error"; Detail = ex.Message; return "APRS-IS as " + Call + ": " + ex.Message; }
         }
-        public static string Send(string src, string info, string what)
+        public string Send(string src, string info, string what)
         {
             if (string.IsNullOrEmpty(info) || info.IndexOfAny(new[] { '\r', '\n' }) >= 0 || info.Length > 256) return "that packet isn't valid";
-            src = src.Trim().ToUpperInvariant();
+            src = (src ?? "").Trim().ToUpperInvariant(); if (License.Base(src) != Call) return "packets must come from " + Call;
             string line = src + ">APDW18,TCPIP*:" + info;
             lock (gate)
             {
+                LastUse = DateTime.UtcNow;
                 var e = Ensure(); if (e != null) return e;
                 var now = DateTime.UtcNow; DateTime last;
                 if (recent.TryGetValue(line, out last) && (now - last).TotalSeconds < 20) return null;
                 try { var b = Encoding.UTF8.GetBytes(line + "\r\n"); stream.Write(b, 0, b.Length); stream.Flush(); }
-                catch (Exception ex) { try { client.Close(); } catch { } client = null; stream = null; verified = false; return "couldn't send as " + Call + ": " + ex.Message; }
+                catch (Exception ex) { CloseLocked(); return "couldn't send as " + Call + ": " + ex.Message; }
                 recent[line] = now; foreach (var k in recent.Where(x => (now - x.Value).TotalMinutes > 5).Select(x => x.Key).ToList()) recent.Remove(k);
             }
             Log.Write("APRS-IS sent as " + Call + " (" + what + "): " + line);
             Events.Publish(new Dictionary<string, object> { { "type", "isTx" }, { "line", line }, { "what", what }, { "ts", Jobs.Now() } });
             return null;
         }
+    }
+
+    // Also send as: a club or group callsign (for example KC7Z) set under Internet (APRS-IS), for objects only.
+    static class AlsoIs
+    {
+        static IsLogin club;
+        public static string Call { get { return License.Base(Settings.Get("isAlsoCall") ?? ""); } }
+        public static string Pass { get { return (Settings.Get("isAlsoPass") ?? "").Trim(); } }
+        public static bool Ready { get { return Call.Length > 0 && Pass.Length > 0; } }
+        public static bool Matches(string src) { return Call.Length > 0 && License.Base(src) == Call; }
+        static IsLogin Login() { var c = club; if (c == null || c.Call != Call) { if (c != null) c.Close(); club = c = new IsLogin(Call, Pass); } else c.SetPass(Pass); return c; }
+        public static string Configure(string call, string pass)
+        {
+            call = License.Base(call); pass = (pass ?? "").Trim();
+            if (pass == "__keep") pass = call == Call ? Pass : "";
+            if (call.Length > 0 && !License.LooksAmateur(call)) return call + " isn't an amateur callsign";
+            if (call.Length > 0 && pass.Length > 0 && pass != AprsIs.Passcode(call).ToString()) return "that passcode isn't the one for " + call;
+            Settings.Set("isAlsoCall", call); Settings.Set("isAlsoPass", call.Length > 0 ? pass : "");
+            if (club != null) { club.Close(); club = null; }
+            if (call.Length > 0 && pass.Length > 0) { var l = Login(); ThreadPool.QueueUserWorkItem(_ => l.Recheck()); }
+            return null;
+        }
+        public static string Send(string src, string info, string what) { if (!Ready) return "APRS-IS needs " + Call + "'s passcode"; return Login().Send(src, info, what); }
         public static Dictionary<string, object> Status()
         {
-            return new Dictionary<string, object> { { "call", Call }, { "hasPass", Pass.Length > 0 }, { "state", Call.Length == 0 ? "off" : Pass.Length == 0 ? "nopass" : State }, { "detail", Detail }, { "lic", LicenseNote }, { "licBlock", LicenseBlock } };
+            var l = Ready ? Login() : null;
+            return new Dictionary<string, object> { { "call", Call }, { "hasPass", Pass.Length > 0 }, { "state", Call.Length == 0 ? "off" : Pass.Length == 0 ? "nopass" : l.State }, { "detail", l != null ? l.Detail : "" }, { "lic", l != null ? l.LicenseNote : "" }, { "licBlock", l != null ? l.LicenseBlock : "" } };
         }
-        // Check now (from the page): license and login.
-        public static Dictionary<string, object> CheckNow() { lock (gate) { lastLic = DateTime.MinValue; lastTry = DateTime.MinValue; Close(); Ensure(); } return Status(); }
+        public static Dictionary<string, object> CheckNow() { if (Ready) Login().Recheck(); return Status(); }
+    }
+
+    // On the services host: objects from linked stations that can't reach APRS-IS themselves.
+    // Under the host's club call when one is set (Also send as), else under the station's own call with its passcode.
+    static class IsRelay
+    {
+        static readonly Dictionary<string, IsLogin> logins = new Dictionary<string, IsLogin>();
+        public static string Send(string src, string info, string what, string pass, string fromName)
+        {
+            src = (src ?? "").Trim().ToUpperInvariant();
+            if (AlsoIs.Ready)
+            {
+                // Sent under the club call: the object keeps its name; only the packet's source changes.
+                string club = AlsoIs.Call; string csrc = License.Base(src) == club ? src : club;
+                return AlsoIs.Send(csrc, info, what + " for " + fromName);
+            }
+            string call = License.Base(src);
+            if (!License.LooksAmateur(call)) return call + " isn't an amateur callsign";
+            if (call == License.Base(Station.Call() ?? "") && AprsIs.TxEnabled && AprsIs.Verified) return AprsIs.Send(src, info, what + " for " + fromName);   // same call as the host's own login
+            if (string.IsNullOrEmpty(pass)) return "APRS-IS needs " + call + "'s passcode: enter it under Internet (APRS-IS) at " + fromName;
+            IsLogin l;
+            lock (logins)
+            {
+                foreach (var k in logins.Where(x => (DateTime.UtcNow - x.Value.LastUse).TotalHours > 2).Select(x => x.Key).ToList()) { logins[k].Close(); logins.Remove(k); }
+                if (!logins.TryGetValue(call, out l)) logins[call] = l = new IsLogin(call, pass); else l.SetPass(pass);
+            }
+            return l.Send(src, info, what + " for " + fromName);
+        }
     }
 
     static class AprsIs
@@ -5523,10 +5630,13 @@ namespace CommsUnit
         // Send one packet we originated. src must be our login callsign (any SSID). Returns an error or null.
         public static string Send(string src, string info, string what)
         {
+            bool isObj = what != null && (what.StartsWith("object ") || what.StartsWith("removed object "));
+            string srcBase = License.Base(src), mine = License.Base(string.IsNullOrEmpty(loginCall) ? Station.Call() : loginCall);
+            // A linked station that can't reach APRS-IS itself hands its objects to the services host.
+            if (isObj && !Links.IsGateway && !(TxEnabled && State == "connected" && Verified && LicenseBlock.Length == 0) && Links.RelayIs(src, info, what) == null) return null;
             if (!TxEnabled) return "sending to APRS-IS is turned off";
             // Objects under a club or group call go through that call's own APRS-IS login (Also send as).
-            string srcBase = License.Base(src), mine = License.Base(string.IsNullOrEmpty(loginCall) ? Station.Call() : loginCall);
-            if (srcBase.Length > 0 && srcBase != mine && what != null && (what.StartsWith("object ") || what.StartsWith("removed object ")))
+            if (srcBase.Length > 0 && srcBase != mine && isObj)
                 return AlsoIs.Matches(src) ? AlsoIs.Send(src, info, what) : "APRS-IS needs " + srcBase + "'s passcode: add it under Internet (APRS-IS), Also send as";
             if (LicenseBlock.Length > 0) return "sending is blocked: " + LicenseBlock;
             if (!Verified) return State == "connected" ? "APRS-IS didn't accept the passcode" : "not connected to APRS-IS";
@@ -7882,6 +7992,91 @@ namespace CommsUnit
     // KISS TCP port so CommsUnit and other programs (APRSIS32, YAAC, Winlink Express...) can send and receive
     // through it, on this computer or, with remote access on, from other computers too. CommsUnit sends the
     // station's position beacon itself, from the beacon settings in Configuration.
+    // A plain text terminal on a COM port, for a TNC's own command mode (a TinyTrak4's settings, KISS ON, and so on).
+    // If the KISS TNC is running on that port it's stopped first (only one program can hold a port) and started again on Disconnect.
+    static class SerialTerm
+    {
+        static readonly object gate = new object();
+        static System.IO.Ports.SerialPort sp; static Stream fakeIo;
+        static readonly StringBuilder buf = new StringBuilder(); static long baseOff;   // text received, and how much was dropped from the front
+        static bool resumeTnc; static string com = ""; static int baud;
+        static volatile bool escRun;
+        public static bool Open { get { return sp != null || fakeIo != null; } }
+        public static string Connect(string port, int rate)
+        {
+            lock (gate)
+            {
+                if (Open) Disconnect();
+                com = port; baud = rate > 0 ? rate : 19200; resumeTnc = false;
+                if (KissTnc.Current != null && string.Equals(KissTnc.Com, com, StringComparison.OrdinalIgnoreCase)) { resumeTnc = true; Jobs.StopTnc(); Thread.Sleep(700); }
+                try
+                {
+                    if (Devices.Fake && com.StartsWith("tcp:")) { var tc = new TcpClient(); var hp = com.Substring(4).Split(':'); tc.Connect(hp[0], int.Parse(hp[1])); fakeIo = tc.GetStream(); }
+                    else
+                    {
+                        string err = null;
+                        foreach (bool lines in new[] { true, false })
+                        {
+                            var p = new System.IO.Ports.SerialPort(com, baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One) { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 300, WriteTimeout = 2000, DtrEnable = lines, RtsEnable = lines };
+                            try { p.Open(); sp = p; break; } catch (Exception ex) { err = ex.Message; try { p.Dispose(); } catch { } }
+                        }
+                        if (sp == null) { if (resumeTnc) { resumeTnc = false; ThreadPool.QueueUserWorkItem(_ => Jobs.StartTnc()); } return KissTest.PortProblem(com, err); }
+                    }
+                }
+                catch (Exception ex) { if (resumeTnc) { resumeTnc = false; ThreadPool.QueueUserWorkItem(_ => Jobs.StartTnc()); } return ex.Message; }
+                Add("\r\n[Connected to " + com + " at " + baud + " baud" + (resumeTnc ? "; the KISS TNC was stopped and starts again when you disconnect" : "") + "]\r\n");
+                Log.Write("Serial terminal: opened " + com + " at " + baud);
+                var myPort = sp; var myIo = fakeIo;
+                new Thread(() => ReadLoop(myPort, myIo)) { IsBackground = true, Name = "serial-term" }.Start();
+                return null;
+            }
+        }
+        static void ReadLoop(System.IO.Ports.SerialPort p, Stream io)
+        {
+            var b = new byte[512];
+            while (true)
+            {
+                int n;
+                try { n = p != null ? p.Read(b, 0, b.Length) : io.Read(b, 0, b.Length); if (n <= 0 && io != null) break; }
+                catch (TimeoutException) { continue; }
+                catch { break; }
+                var sb = new StringBuilder();
+                for (int i = 0; i < n; i++) { char c = (char)b[i]; if (c == '\r' || c == '\n' || c == '\t' || (c >= 32 && c < 127)) sb.Append(c); else if (c == 0xC0) sb.Append("·"); }
+                Add(sb.ToString());
+            }
+            lock (gate) { if ((p != null && p == sp) || (io != null && io == fakeIo)) { Add("\r\n[" + com + " closed]\r\n"); sp = null; fakeIo = null; Resume(); } }
+        }
+        static void Add(string t) { lock (buf) { buf.Append(t); if (buf.Length > 200000) { int cut = buf.Length - 150000; buf.Remove(0, cut); baseOff += cut; } } }
+        static void Write(byte[] b) { lock (gate) { if (sp != null) sp.Write(b, 0, b.Length); else if (fakeIo != null) fakeIo.Write(b, 0, b.Length); else throw new Exception("Not connected."); } }
+        public static void Send(string line) { Write(Encoding.ASCII.GetBytes((line ?? "") + "\r")); Add(""); }
+        // TinyTrak4: Esc three times during its start-up prompt opens command mode. Esc is sent every 300 ms for 10 seconds
+        // so the prompt is caught while the TT4 is power-cycled.
+        public static void EscBurst()
+        {
+            if (!Open) throw new Exception("Not connected.");
+            if (escRun) return; escRun = true;
+            Add("\r\n[Sending Esc for 10 seconds: power-cycle the TinyTrak4 now]\r\n");
+            new Thread(() => { try { var t0 = DateTime.UtcNow; while ((DateTime.UtcNow - t0).TotalSeconds < 10 && Open) { try { Write(new byte[] { 27 }); } catch { break; } Thread.Sleep(300); } } finally { escRun = false; } }) { IsBackground = true }.Start();
+        }
+        static void Resume() { if (resumeTnc) { resumeTnc = false; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Jobs.StartTnc(); Log.Write("Serial terminal: started the KISS TNC again"); } catch { } }); } }
+        public static void Disconnect()
+        {
+            lock (gate)
+            {
+                try { if (sp != null) sp.Close(); } catch { } try { if (fakeIo != null) fakeIo.Close(); } catch { }
+                bool was = Open; sp = null; fakeIo = null;
+                if (was) { Add("\r\n[Disconnected]\r\n"); Log.Write("Serial terminal: closed " + com); }
+                Resume();
+            }
+        }
+        public static Dictionary<string, object> Read(long since)
+        {
+            string text; long end;
+            lock (buf) { end = baseOff + buf.Length; long from = Math.Max(since, baseOff); text = from >= end ? "" : buf.ToString((int)(from - baseOff), (int)(end - from)); }
+            return new Dictionary<string, object> { { "open", Open }, { "com", com }, { "baud", baud }, { "resume", resumeTnc }, { "text", text }, { "next", end } };
+        }
+    }
+
     // Test for a serial KISS TNC: does the port open, is the TNC in KISS mode (not its text command mode),
     // does it hear packets, and (only when asked) does it transmit. Runs in the background; the page polls State().
     static class KissTest
@@ -9029,6 +9224,19 @@ namespace CommsUnit
                             if (r.Q.ContainsKey("make")) { SendJson(s, Backup.Make()); return; }
                             SendJson(s, new Dictionary<string, object> { { "list", Backup.List() }, { "dir", Backup.Dir } }); return;
                         }
+                    case "/api/serterm":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action") ?? "";
+                                if (a == "connect") { var e = SerialTerm.Connect(Str(b, "com") ?? "", Int(b, "baud")); if (e != null) { SendJson(s, new Dictionary<string, object> { { "error", e } }, 400); return; } }
+                                else if (a == "send") SerialTerm.Send(Str(b, "line"));
+                                else if (a == "esc") SerialTerm.EscBurst();
+                                else if (a == "disconnect") SerialTerm.Disconnect();
+                            }
+                            long since = 0; string sq; if (r.Q.TryGetValue("since", out sq)) long.TryParse(sq, out since);
+                            SendJson(s, SerialTerm.Read(since)); return;
+                        }
                     case "/api/kisstnc":
                         {
                             if (r.Method == "POST")
@@ -9112,6 +9320,7 @@ namespace CommsUnit
                                 {
                                     var o = ObjectBeacons.List().First(x => Links.S2(x, "name") == Str(b, "delete")); Links.Publish(o, null, true);
                                 }
+                                else if (b.ContainsKey("sendNow")) { string sn = Str(b, "sendNow") ?? ""; SendJson(s, new Dictionary<string, object> { { "message", sn == "*" ? ObjectBeacons.SendAllNow() : ObjectBeacons.SendNow(sn) } }); return; }
                                 else if (b.ContainsKey("delete")) ObjectBeacons.Delete(Str(b, "delete"));
                                 else if (b.ContainsKey("objRequest"))
                                 {

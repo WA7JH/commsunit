@@ -935,7 +935,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <details class="small" id="acKeyBox" style="margin-top:6px;display:none"><summary class="muted">Aircraft colors and filter</summary><div class="ackey" id="acKey"></div></details>
   <details class="small" id="shKeyBox" style="margin-top:6px;display:none"><summary class="muted">Ship colors</summary><div class="ackey" id="shKey"></div></details>
   <div class="panel" id="objPanel" style="margin-top:12px">
-    <h2>My objects <span class="act"><button class="btn sm ghost" id="objExport" type="button">Export CSV</button><button class="btn sm ghost" id="objImport" type="button">Import CSV…</button><input type="file" id="objFile" accept=".csv,text/csv,text/plain" style="display:none"></span></h2>
+    <h2>My objects <span class="act"><button class="btn sm" id="objSendAll" type="button" hidden title="Send every object now, a few seconds apart">Send all now</button><button class="btn sm ghost" id="objExport" type="button">Export CSV</button><button class="btn sm ghost" id="objImport" type="button">Import CSV…</button><input type="file" id="objFile" accept=".csv,text/csv,text/plain" style="display:none"></span></h2>
     <p class="hint" style="margin-top:-4px">Objects you place are sent on the air with your callsign, then repeated on a schedule while the TNC runs, even with this window closed. Stations and APRS-IS gateways that hear them put them on everyone's map. Drag an object on the map to move it.</p>
     <div class="note tip small" id="objCallLine" hidden style="margin-bottom:8px"></div>
     <div id="objReqs"></div>
@@ -1045,6 +1045,30 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 
 <!-- ======================================================= KISS -->
 <section data-page="kiss" data-title="KISS terminal" data-sub="kissutil: talk to any KISS TNC over TCP or a serial port">
+  <div class="panel" id="stPanel">
+    <h2>Serial terminal <span class="hint" style="font-weight:400">a TNC's own text command mode, for settings</span></h2>
+    <p class="hint" style="margin-top:-4px">Type commands to a TNC on a COM port, such as a TinyTrak4's settings or KISS ON. If the KISS TNC is running on that port, it's stopped while you're connected and started again when you disconnect.</p>
+    <div class="fields" style="grid-template-columns:2fr 1fr auto;align-items:end">
+      <div class="field"><label class="l" for="stCom">COM port</label><select id="stCom"></select></div>
+      <div class="field"><label class="l" for="stBaud">Baud rate</label><select id="stBaud"><option>1200</option><option>4800</option><option>9600</option><option selected>19200</option><option>38400</option><option>57600</option><option>115200</option></select></div>
+      <div class="field"><button class="btn primary" id="stConnect" type="button">Connect</button></div>
+    </div>
+    <pre class="out mono" id="stOut" style="max-height:340px;min-height:180px;margin-top:10px;white-space:pre-wrap" data-empty="Connect to see what the TNC prints."></pre>
+    <div class="inline" style="margin-top:8px"><input id="stIn" class="mono" placeholder="Type a command, for example HELP" disabled><button class="btn" id="stSend" type="button" disabled>Send</button></div>
+    <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center">
+      <span class="small muted">TinyTrak4:</span>
+      <button class="btn sm" type="button" id="stEsc" disabled title="Sends Esc for 10 seconds: power-cycle the TT4 meanwhile to enter its command mode">Esc ×3 (then power-cycle)</button>
+      <button class="btn sm ghost stcmd" type="button" data-c="HELP" disabled>HELP</button>
+      <button class="btn sm ghost stcmd" type="button" data-c="DISP" disabled>DISP (show settings)</button>
+      <button class="btn sm ghost stcmd" type="button" data-c="AMODE KISS|SOFTRST TRUE" disabled>Back to KISS (AMODE KISS, SOFTRST TRUE)</button>
+    </div>
+    <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap;align-items:center">
+      <span class="small muted">Other TNCs:</span>
+      <button class="btn sm ghost stcmd" type="button" data-c="KISS ON|RESTART" disabled>KISS ON, RESTART (TNC2, Kenwood)</button>
+      <button class="btn sm ghost stcmd" type="button" data-c="INTFACE KISS|RESET" disabled>INTFACE KISS, RESET (Kantronics)</button>
+      <span style="margin-left:auto"></span><button class="btn sm ghost" type="button" id="stSave">Save to file</button><button class="btn sm ghost" type="button" id="stClear">Clear</button>
+    </div>
+  </div>
   <div class="panel">
     <h2>Connection</h2>
     <div class="fields">
@@ -1089,7 +1113,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="tabs"><button class="tab on" data-cftab="form">Guided</button><button class="tab" data-cftab="raw">File text</button></div>
 
   <div id="cfForm">
-    <div class="note tip" id="cfRestart" style="display:none">The TNC is running. Restart it from Station to use the saved changes.</div>
+    <div class="note tip" id="cfRestart" style="display:none">The TNC restarts in a moment to use the saved changes.</div>
     <div class="grid g2">
       <div class="panel" style="grid-column:1/-1">
         <h2>Station</h2>
@@ -1193,7 +1217,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         </details>
         <div class="note" style="margin-top:10px">With a KISS TNC, CommsUnit does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's sound card and push to talk settings don't apply; the TNC handles keying the radio. CommsUnit's digipeater and IGate (under APRS) work with a KISS TNC too.</div>
       </div>
-      <div class="row" style="margin-top:10px"><button class="btn sm primary" id="kissSave" type="button">Save TNC</button><button class="btn sm" id="kissTest" type="button" title="Check the port, that the TNC is in KISS mode, and that it hears packets">Test</button><span class="state" id="kissState"></span></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm primary" id="kissSave" type="button">Save TNC</button><button class="btn sm" id="kissTest" type="button" title="Check the port, that the TNC is in KISS mode, and that it hears packets">Test</button><button class="btn sm ghost" id="kissTerm" type="button" title="Talk to the TNC's own command mode">Open terminal</button><span class="state" id="kissState"></span></div>
       <div id="kissTestBox" class="kisstest" hidden></div>
     </div>
 
@@ -1754,7 +1778,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
       <div class="state" id="objState" style="margin-top:10px"></div>
     </div>
-    <footer><button class="btn ghost" id="objDelete" style="display:none">Delete and remove from maps</button><span style="margin-left:auto"></span><button class="btn primary" id="objSave">Save and send</button></footer>
+    <footer><button class="btn ghost" id="objDelete" style="display:none">Delete and remove from maps</button><span style="margin-left:auto"></span><button class="btn" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary" id="objSave">Save and send</button></footer>
   </div>
 </div>
 
@@ -1954,6 +1978,7 @@ function connectEvents(){
     if (ev.type === 'isStatus'){ ISF.onStatus(ev); return; }
     if (ev.type === 'object'){ OBJ.load(); return; }
     if (ev.type === 'isTx'){ isTxPacket(ev); return; }
+    if (ev.type === 'isRelay'){ if (!ev.ok) toast('APRS-IS through ' + (ev.host || 'the services host') + ': ' + ev.err + '.', true); return; }
     if (ev.type === 'adsb'){ ADSB.onEvent(ev); return; }
     if (ev.type === 'acSend'){ ACS.set(ev.list); return; }
     if (ev.type === 'groups'){ GRP.set(ev.state); return; }
@@ -2387,7 +2412,7 @@ function finishPacket(){
   p.comment = p.desc.length>1 ? p.desc[p.desc.length-1] : '';
   p.ap = aprsParse(p.raw);
   if (p.ap && p.ap.lat!=null && p.lat==null) { p.lat = p.ap.lat; p.lon = p.ap.lon; }
-  if (p.dir==='tx') TNC.tx++; else TNC.rx++;
+  if (p.dir==='tx') { TNC.tx++; TNC.lastTxAt = Date.now(); } else TNC.rx++;
   TNC.packets.unshift(p); if (TNC.packets.length > 1500) TNC.packets.pop();
   if (p.dir!=='tx') {
     const h = TNC.heard[p.src] || (TNC.heard[p.src] = {call:p.src, count:0, first:p.ts});
@@ -3075,13 +3100,33 @@ function cfActiveView(){
 $('#cfHideComments').onchange = cfActiveView;
 $('#cfReload').onclick = () => { if (CF.text!==CF.saved && !confirm('Discard unsaved changes?')) return; CF.load(); };
 $('#cfFile').onchange = () => { if (CF.text!==CF.saved && !confirm('Discard unsaved changes?')) { $('#cfFile').value = CF.file; return; } CF.load(); };
+// Saved changes the running TNC needs: restart it on its own, about 3 seconds after the last save,
+// never while a packet is going out or a calibration tone or other test has the radio.
+const AUTORS = {
+  timer:null, why:'',
+  soon(why){
+    this.why = why || 'Restarting the TNC to use your changes…';
+    clearTimeout(this.timer); this.timer = setTimeout(() => this.go(), 3000);
+  },
+  busy(){ return (typeof HOLD !== 'undefined' && HOLD.active) || (typeof calJob !== 'undefined' && calJob) || (typeof KTEST !== 'undefined' && KTEST.timer) || (typeof STERM !== 'undefined' && STERM.open) || (Date.now() - (TNC.lastTxAt || 0) < 2500); },
+  async go(){
+    this.timer = null;
+    if (!TNC.running) { $('#cfRestart').style.display = 'none'; return; }
+    if (this.busy()) { this.timer = setTimeout(() => this.go(), 1500); return; }
+    toast(this.why);
+    try { await restartTnc(); } catch(e){ toast(e.message, true); return; }
+    const st = await tncReady(20000);
+    if (st === 'ready') toast('TNC running with your changes.'); else if (st === 'exited') toast('The TNC stopped after restarting. See Station.', true);
+    $('#cfRestart').style.display = 'none';
+  }
+};
 CF.saveFile = async () => {
   try {
     await api('/api/write', {path:CF.file, text:CF.text, backup:true});
     CF.saved = CF.text; cfDirty(); $('#cfState').textContent = 'Saved. The previous version is in '+CF.file+'.bak';
     readStation(CF.text);
     toast('Saved '+CF.file);
-    if (TNC.running) { CF.savedSinceStart = true; $('#cfRestart').style.display=''; }
+    if (TNC.running) { CF.savedSinceStart = true; AUTORS.soon(); }
   } catch(e){ toast(e.message, true); }
 };
 // The Save at the top saves everything on the Configuration page that has unsaved changes:
@@ -4420,9 +4465,13 @@ const CONN = {
   aprsCard(){
     const t = CF.text || '', ad = getDirective(t, 'ADEVICE') || '', ptt = getDirective(t, 'PTT') || '', p = typeof rsProfile === 'function' ? rsProfile() : null;
     const radio = p && p.r ? p.r.name : ($('#rsRadio') && $('#rsRadio').selectedOptions[0] ? $('#rsRadio').selectedOptions[0].textContent : '');
-    const kiss = !!($$('[name=tncType]').find(r => r.checked && r.value === 'kiss'));
-    const sub = kiss ? 'KISS TNC' : [radio && !/^Pick|^Other/i.test(radio) ? radio : '', ad ? 'sound card ' + splitQuoted(ad)[0] : 'no sound card chosen yet', ptt ? 'PTT ' + ptt : /CAT PTT/.test(t) ? 'PTT by CAT' : ''].filter(Boolean).join(' · ');
-    const st = TNC.running ? '<span class="ok">● Dire Wolf running</span>' : '<span>○ TNC stopped</span>';
+    // What's saved decides what runs; a different choice ticked below is flagged as not saved yet.
+    const savedKiss = !!(typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss'), picked = ($$('[name=tncType]').find(r => r.checked) || {}).value;
+    const kiss = savedKiss, unsaved = picked && picked !== (savedKiss ? 'kiss' : 'direwolf');
+    const kcom = savedKiss ? (KTNC.cfg.com || 'a COM port') : '';
+    const sub = kiss ? 'KISS TNC on ' + kcom + (KTNC.cfg.baud ? ' at ' + KTNC.cfg.baud + ' baud' : '') : [radio && !/^Pick|^Other/i.test(radio) ? radio : '', ad ? 'sound card ' + splitQuoted(ad)[0] : 'no sound card chosen yet', ptt ? 'PTT ' + ptt : /CAT PTT/.test(t) ? 'PTT by CAT' : ''].filter(Boolean).join(' · ');
+    const st = (TNC.running ? '<span class="ok">● ' + (kiss ? 'KISS TNC on ' + esc(kcom) + ' running' : 'Dire Wolf running') + '</span>' : '<span>○ TNC stopped</span>')
+      + (unsaved ? ' <span class="bad">' + (picked === 'kiss' ? 'KISS TNC' : 'Dire Wolf') + ' chosen below, not saved yet</span>' : '');
     return `<div class="conn-card"><div class="cc-top"><b>APRS</b><div class="chips"><span class="chip lock" title="APRS has its own radio. It can't carry other modes.">🔒 APRS only</span></div></div>
       <div class="cc-sub">${esc(sub)}</div><div class="cc-st">${st}<span class="hint">Set up in the sections below.</span></div></div>`;
   },
@@ -7129,13 +7178,30 @@ const ISTX = {
     const v = $('#isBcn').value, every = v === 'same' ? (+$('#bEvery').value || 10) : +v;
     return {every, mode:v, call:MY.call||'', lat:MY.lat, lon:MY.lon, sym:($('#bSym').value||'/-'), comment:($('#bComment').value||'').slice(0,43)};
   },
+  // A beacon in Dire Wolf's file with sendto=IG only reaches APRS-IS when Dire Wolf is the TNC and is itself logged in
+  // to APRS-IS (IGSERVER and IGLOGIN). Only then does CommsUnit hold its own internet beacon back; otherwise it offers to take it over.
   igNote(){
-    const dwIg = /^\s*PBEACON\b.*sendto\s*=\s*IG/mi.test(CF.text || '');
-    const el = $('#isIgNote');
-    el.style.display = dwIg ? '' : 'none';
-    el.textContent = dwIg ? 'Dire Wolf\'s IGate already sends a beacon to APRS-IS (a beacon with "sendto=IG" in Configuration), so CommsUnit won\'t send a second one. Choose Off here, or remove that beacon.' : '';
-    if (dwIg) $('#isBcn').value = '0';
-    $('#isBcn').disabled = dwIg;
+    const t = CF.text || '', el = $('#isIgNote');
+    const m = /^\s*PBEACON\b.*sendto\s*=\s*IG.*$/mi.exec(t);
+    const dw = !(typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss');
+    const dwLogin = /^\s*IGSERVER\s+\S/mi.test(t) && /^\s*IGLOGIN\s+\S/mi.test(t);
+    const real = !!m && dw && dwLogin;
+    el.style.display = m ? '' : 'none';
+    $('#isBcn').disabled = real;
+    if (!m) { el.textContent = ''; return; }
+    if (real) { el.textContent = 'Dire Wolf\'s IGate already sends a beacon to APRS-IS (a beacon with "sendto=IG" in Configuration), so CommsUnit won\'t send a second one. Choose Off here, or remove that beacon.'; $('#isBcn').value = '0'; return; }
+    const ev = /every\s*=\s*(\d+)/i.exec(m[0]), every = ev ? +ev[1] : 0;
+    el.innerHTML = 'Your Dire Wolf settings have a beacon meant for APRS-IS ("sendto=IG"), but it never gets there: ' + (dw ? 'Dire Wolf isn\'t logged in to APRS-IS (CommsUnit runs the IGate itself).' : 'with a KISS TNC, Dire Wolf doesn\'t run.')
+      + ' <button class="btn sm" type="button" id="isIgMove">Use CommsUnit\'s internet beacon instead</button>';
+    $('#isIgMove').onclick = async () => {
+      CF.text = CF.text.replace(m[0], '# Moved to CommsUnit\'s internet beacon: ' + m[0].trim());
+      try { $('#cfText').value = CF.text; } catch(e){}
+      try { await CF.saveFile(); } catch(e){ toast(e.message, true); return; }
+      const opt = [...$('#isBcn').options].map(o => o.value).includes(String(every)) ? String(every) : every ? 'same' : '10';
+      $('#isBcn').disabled = false; $('#isBcn').value = opt;
+      if (this.st && this.st.tx) await this.save(); else toast('Moved. Tick Transmit to APRS-IS and Save to start the internet beacon.');
+      this.igNote();
+    };
   },
   show(){
     const s = this.st || {}, el = $('#isTxState');
@@ -7252,12 +7318,15 @@ const OBJ = {
     } catch(e){ toast(e.message, true); }
   },
   byName(n){ return MAP.objs.find(o => o.name===n); },
+  async sendNow(name){ try { const r = await api('/api/objects', {sendNow:name}); toast(r.message, /^Couldn't/.test(r.message)); setTimeout(() => this.load(), 1500); } catch(e){ toast(e.message, true); } },
   async load(){ try { const r = await api('/api/objects'); MAP.objs = r.objects||[]; this.render(); MAP.drawObjs(); } catch(e){} },
   render(){
     const l = MAP.objs;
-    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symHtml(o.sym[0], o.sym[1])}<span class="nm">${esc(o.name)}</span><span class="meta">${esc(o.comment||'')}${o.comment?' · ':''}${o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${o.last?', last sent '+fmtTime(o.last):', not sent yet'}</span><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
+    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symHtml(o.sym[0], o.sym[1])}<span class="nm">${esc(o.name)}</span><span class="meta">${esc(o.comment||'')}${o.comment?' · ':''}${o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${o.last?', last sent '+fmtTime(o.last):', not sent yet'}</span><button class="btn sm" data-osend="${esc(o.name)}" title="Send this object now instead of waiting for its schedule">Send now</button><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
       : '<div class="empty">No objects yet. Press Add object, then click the map.</div>';
     $$('[data-oedit]').forEach(b => b.onclick = () => this.open(this.byName(b.dataset.oedit)));
+    $$('[data-osend]').forEach(b => b.onclick = () => this.sendNow(b.dataset.osend));
+    $('#objSendAll').hidden = !l.length;
   },
   open(o, lat, lon){
     this.cur = o;
@@ -7267,7 +7336,7 @@ const OBJ = {
     $('#oEvery').value = o ? String(o.every) : '10'; $('#oPath').value = o ? o.path : 'WIDE2-1'; $('#oVia').value = o && o.via ? o.via : 'rf';
     $('#oSymFind').value = '';
     this.setSym(o ? o.sym : '/o');
-    $('#objDelete').style.display = o ? '' : 'none';
+    $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none';
     $('#objWhere').textContent = MY.call ? 'Sent as '+MY.call+' through the TNC.' : 'Set your callsign in Configuration first.';
     $('#objState').className = 'state'; $('#objState').textContent = '';
     $('#objDlg').classList.add('show'); setTimeout(() => $('#oName').focus(), 50);
@@ -7324,6 +7393,8 @@ $('#objSave').onclick = () => {
   if (isNaN(o.lat) || isNaN(o.lon) || Math.abs(o.lat)>90 || Math.abs(o.lon)>180) { $('#objState').className='state bad'; $('#objState').textContent = 'Check the latitude and longitude.'; return; }
   OBJ.save(o);
 };
+$('#objSendNow').onclick = () => { if (OBJ.cur) OBJ.sendNow(OBJ.cur.name); };
+$('#objSendAll').onclick = async () => { if (!confirm('Send all ' + MAP.objs.length + ' objects now, 3 seconds apart?')) return; try { const r = await api('/api/objects', {sendNow:'*'}); toast(r.message); setTimeout(() => OBJ.load(), 4000); } catch(e){ toast(e.message, true); } };
 $('#objDelete').onclick = async () => {
   const o = OBJ.cur; if (!o) return;
   try { const r = await api('/api/objects', {delete:o.name, lat:o.lat, lon:o.lon}); MAP.objs = r.objects; OBJ.render(); MAP.drawObjs(); OBJ.close(); if (r.requested) { toast('Asked Net Control to remove ' + o.name + '.'); OREQ.load(); return; } toast(r.tnc ? 'Deleted '+o.name+' and told other stations to remove it' : 'Deleted '+o.name+'. Start the TNC next time first so other maps remove it too.'); }
@@ -7472,6 +7543,7 @@ const KTNC = {
     $('#kissTxDelay').value = c.kissTxDelay || ''; $('#kissPersist').value = c.kissPersist || ''; $('#kissSlot').value = c.kissSlot || '';
     $('#kissParams').checked = c.kissParams !== 'false'; $('#kissInit').value = c.kissInit || '';
     $('#kissCom').dataset.value = c.com; this.fillPorts(); this.vis();
+    try { CONN.render(); } catch(e){}
   },
   vis(){
     const k = ($$('[name=tncType]').find(r => r.checked) || {}).value === 'kiss';
@@ -7500,7 +7572,7 @@ const KTNC = {
     } catch(e){ toast(e.message, true); }
   }
 };
-$$('[name=tncType]').forEach(r => r.addEventListener('change', () => KTNC.vis()));
+$$('[name=tncType]').forEach(r => r.addEventListener('change', () => { KTNC.vis(); try { CONN.render(); } catch(e){} }));
 $('#kissCom').addEventListener('change', () => { $('#kissCom').dataset.value = $('#kissCom').value; });
 $('#kissSave').onclick = () => KTNC.save();
 // Test a serial KISS TNC: port, KISS mode, 30 seconds of listening; transmit only when asked.
@@ -7530,6 +7602,39 @@ const KTEST = {
   }
 };
 $('#kissTest').onclick = () => KTEST.start();
+// Serial terminal
+var STERM = {
+  open:false, next:0, timer:null,
+  ports(){ const sel = $('#stCom'), cur = sel.value || (KTNC.cfg && KTNC.cfg.com) || '';
+    sel.innerHTML = DEV.ports.map(p => `<option value="${esc(p.port)}">${esc(p.port + (p.desc && p.desc !== p.port ? ': ' + p.desc.replace(/\s*\((COM\d+)\)\s*$/, '') : ''))}</option>`).join('') || '<option value="">No COM ports found</option>';
+    if (cur && ![...sel.options].some(o => o.value === cur)) sel.add(new Option(cur, cur));
+    if (cur) sel.value = cur; },
+  ui(){ const o = this.open; $('#stConnect').textContent = o ? 'Disconnect' : 'Connect'; ['#stIn','#stSend','#stEsc'].forEach(x => $(x).disabled = !o); $$('.stcmd').forEach(b => b.disabled = !o); $('#stCom').disabled = $('#stBaud').disabled = o; },
+  async poll(){
+    let r; try { r = await api('/api/serterm?since=' + this.next); } catch(e){ return; }
+    if (r.text) { const out = $('#stOut'); const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 30; out.textContent += r.text.replace(/\r\n?/g, '\n'); if (atEnd) out.scrollTop = out.scrollHeight; }
+    this.next = r.next; if (this.open !== r.open) { this.open = r.open; this.ui(); if (!r.open) this.stop(); }
+  },
+  start(){ clearInterval(this.timer); this.timer = setInterval(() => this.poll(), 400); },
+  stop(){ clearInterval(this.timer); this.timer = null; },
+  async connect(){
+    if (this.open) { try { await api('/api/serterm', {action:'disconnect'}); } catch(e){} await this.poll(); this.open = false; this.ui(); this.stop(); return; }
+    const com = $('#stCom').value; if (!com) { toast('Choose the COM port first.', true); return; }
+    try { const r = await api('/api/serterm', {action:'connect', com, baud:+$('#stBaud').value}); this.open = true; this.ui(); this.start(); this.poll(); setTimeout(() => $('#stIn').focus(), 50); }
+    catch(e){ toast(e.message, true); }
+  },
+  async send(line){ try { await api('/api/serterm', {action:'send', line}); } catch(e){ toast(e.message, true); } }
+};
+$('#stConnect').onclick = () => STERM.connect();
+$('#stSend').onclick = () => { const v = $('#stIn').value; STERM.send(v); $('#stIn').value = ''; $('#stIn').focus(); };
+$('#stIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#stSend').click(); } };
+$('#stEsc').onclick = async () => { try { await api('/api/serterm', {action:'esc'}); } catch(e){ toast(e.message, true); } };
+$$('.stcmd').forEach(b => b.onclick = async () => { for (const c of b.dataset.c.split('|')) { await STERM.send(c); await new Promise(r => setTimeout(r, 600)); } });
+$('#stClear').onclick = () => { $('#stOut').textContent = ''; };
+$('#stSave').onclick = () => { const blob = new Blob([$('#stOut').textContent], {type:'text/plain'}), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tnc-terminal.txt'; document.body.appendChild(a); a.click(); a.remove(); toast('Saved tnc-terminal.txt to your Downloads folder.'); };
+$('#kissTerm').onclick = () => { go('kiss'); STERM.ports(); const c = $('#kissCom').value || (KTNC.cfg && KTNC.cfg.com); if (c) { if (![...$('#stCom').options].some(o => o.value === c)) $('#stCom').add(new Option(c, c)); $('#stCom').value = c; } $('#stBaud').value = $('#kissBaud').value || '19200'; setTimeout(() => $('#stPanel').scrollIntoView({block:'start'}), 50); };
+document.addEventListener('click', e => { if (e.target.closest('[data-go="kiss"]')) setTimeout(() => { if (!STERM.open) STERM.ports(); }, 50); });
+setTimeout(async () => { try { const r = await api('/api/serterm'); STERM.next = r.next; if (r.open) { STERM.open = true; STERM.ui(); STERM.start(); } } catch(e){} }, 2000);
 document.addEventListener('click', async e => {
   const k = e.target.closest('[data-kisson]');
   if (k) { const kind = k.dataset.kisson, cmds = kind === 'tt4' ? 'AMODE KISS' : kind === 'kantronics' ? 'INTFACE KISS, then RESET' : 'KISS ON, then RESTART';
