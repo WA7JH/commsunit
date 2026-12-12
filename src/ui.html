@@ -5668,7 +5668,7 @@ const PLAY = {
     MAP.map.closePopup();
   },
   remove(k){ this.keys.delete(k); delete this.data[k]; if (this.marks[k]) { this.marks[k].remove(); delete this.marks[k]; } if (this.lines[k]) { this.lines[k].remove(); delete this.lines[k]; } MAP.redrawAll(); if (!this.keys.size) this.close(); else { this.chips(); this.bounds(); this.render(); } },
-  close(){ this.pause(); this.keys.clear(); this.data = {}; Object.values(this.marks).forEach(m => m.remove()); Object.values(this.lines).forEach(m => m.remove()); this.marks = {}; this.lines = {}; if (this.el) this.el.hidden = true; MAP.redrawAll(); },
+  close(){ this.pause(); this.keys.clear(); this.data = {}; Object.values(this.marks).forEach(m => m.remove()); Object.values(this.lines).forEach(m => m.remove()); this.marks = {}; this.lines = {}; if (this.el) { this.el.hidden = true; this.el.style.display = 'none'; } MAP.redrawAll(); },   // .playbar sets display:flex, which beats the hidden attribute
   async load(){
     const to = Date.now(), from = to - this.range * 3600000;
     try {
@@ -5698,7 +5698,7 @@ const PLAY = {
     const none = !all.length; const em = this.el && this.el.querySelector('.pe'); if (em) em.textContent = none ? 'No history stored for ' + (this.keys.size === 1 ? 'this' : 'these') + ' in the last ' + (this.range >= 24 ? this.range / 24 + ' day' + (this.range > 24 ? 's' : '') : this.range + ' hours') + '.' : '';
   },
   ui(){
-    if (this.el) { this.el.hidden = false; return; }
+    if (this.el) { this.el.hidden = false; this.el.style.display = ''; return; }
     const el = this.el = document.createElement('div'); el.className = 'playbar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'History playback');
     el.innerHTML = `<button class="btn sm primary pp" type="button">Play</button>
       <select class="psp sm" aria-label="Playback speed" title="Playback speed"><option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="30">30×</option><option value="60">60×</option><option value="300">300×</option></select>

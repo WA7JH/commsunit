@@ -1013,6 +1013,10 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.6.1
+- History playback: Close (and removing the last item) closes the time bar
+  again.
+
 What's new in 3.6.0
 - Change any object: Edit and Remove everywhere in an object's window, for
   objects from linked CommsUnits or heard on the air.
