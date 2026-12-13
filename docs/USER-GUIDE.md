@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.13. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.14. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -60,7 +60,14 @@ You can run it again any time from **Configuration**.
 
 ### Updating
 
-Download the new zip and unzip it over the old one. Your settings live in `%LOCALAPPDATA%\CommsUnit`, so an update doesn't touch them. The **What's new** sections at the end of `README - CommsUnit.txt` list the changes in each version.
+From 3.14, CommsUnit updates itself:
+
+- **Checks automatically** about once a day against the project's GitHub releases. When a newer version is ready, an amber **Update** chip appears in the top bar (and a note on the tray icon when it's running as a service). Click it to read what's new and **Install now**.
+- **Installing** puts the new version in place and restarts CommsUnit, which takes about 15 seconds. The TNC stops while it does, and open windows reconnect by themselves. As a service, Windows starts the service again; nothing to do in Services.
+- **Linked stations** get the update from the services host over the links, so a field station without internet can update too.
+- **Configuration > Updates** has **Check now**, **Go back to the previous version** (the one before the last update is kept), and two settings: check automatically (on), and install automatically (off, so an update never happens mid-net unless you choose that).
+
+By hand, or for versions before 3.14: download the new zip and unzip it over the old one. If CommsUnit runs as a Windows service, stop the service in Windows **Services** first, then start it again afterward. Your settings live in `%LOCALAPPDATA%\CommsUnit`, so an update doesn't touch them. The **What's new** sections at the end of `README - CommsUnit.txt` list the changes in each version.
 
 ---
 
@@ -991,13 +998,14 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 For a station nobody sits at, CommsUnit can run as a Windows service: it starts when the computer boots, before anyone signs in, and Windows restarts it if it stops.
 
 1. In **Configuration**, find **Windows service** and click **Run as a Windows service…**. Windows asks once for administrator permission.
-2. The running copy hands over to the service and closes. The service comes up with the same settings, station and connections.
+2. The running copy hands over to the service and closes. The service comes up with the same settings, station and connections, and the window you had open moves over to it by itself.
 3. The CommsUnit shortcut still works: it opens a window onto the service.
 
 Things to know:
 
 - The service runs as the Windows system account but keeps using your files in `%LOCALAPPDATA%\CommsUnit`, so no password is needed.
-- There's no tray icon. Messages that would pop up go to the log and to the window instead.
+- **Tray icon (3.14):** while you're signed in to Windows, a CommsUnit icon in the tray shows the service is running. Its tooltip shows the service's state and any waiting update. Right-click it to open CommsUnit, show the log, install an update, or **Restart the service**. **Hide this icon** only hides the icon; the station keeps running. **Show a tray icon when I sign in** (on once the service is installed) brings the icon back at each sign-in. With nobody signed in there's no tray, but the station still runs.
+- Messages that would pop up go to the log and to the window instead.
 - If Windows blocks the sound card for the service, the **Windows service** section says so and how to fix it. Usually it means turning on **Let desktop apps access your microphone** in Windows privacy settings.
 - While a window is connected to the service, the top bar shows a green **Service** chip. Click it to go to the Windows service settings.
 - **Open the window when I sign in, minimized** (shown once the service is installed) puts a shortcut in your Startup folder, so the window opens on the taskbar when you sign in to Windows. The station runs either way.

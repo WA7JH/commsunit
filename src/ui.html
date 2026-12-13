@@ -388,7 +388,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .playbar{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:900;background:var(--panel,#1b232b);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:min(820px,calc(100% - 260px));box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .playbar select{width:auto;flex:0 0 auto}.playbar .pt{font:600 18px/1.1 var(--mono,monospace);min-width:13ch;text-align:center}.playbar input[type=range]{flex:1;min-width:200px}.playbar .pk{display:flex;gap:6px;flex-wrap:wrap;width:100%;font-size:12px}.playbar .pk span{border:1px solid var(--line);border-radius:999px;padding:1px 8px}.playbar .pk button{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 4px}
 .playmk{position:relative}.playmk .pl{position:absolute;left:100%;top:-4px;margin-left:4px;white-space:nowrap;font:600 11px/1.25 system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}.playmk .pl i{display:block;font-weight:400;font-style:normal;opacity:.85;max-width:240px;overflow:hidden;text-overflow:ellipsis}.playmk.dead{opacity:.35}
-.hostchip{cursor:pointer;gap:6px}.sochip{cursor:pointer;margin-left:6px}.svcchip{cursor:pointer}.svcchip i{background:var(--ok,#3fb950)}.sochip.rejoin{border-color:var(--accent);color:var(--accent)}.hostchip .hdot{width:8px;height:8px;border-radius:50%;background:var(--ok,#3fb950);display:inline-block}.hostchip.amber .hdot{background:#F0B03C}.hostchip.red .hdot{background:#E5484D}.hostchip .harr{display:inline-block;width:10px;opacity:0;font-size:11px;transition:opacity .25s}.hostchip.flash .harr{opacity:1}
+.hostchip{cursor:pointer;gap:6px}.sochip{cursor:pointer;margin-left:6px}.svcchip{cursor:pointer}.chip.updchip{cursor:pointer;border-color:#F0B03C;color:#F0B03C}.chip.updchip i{background:#F0B03C}#restartCover{position:fixed;inset:0;z-index:99999;background:rgba(10,14,18,.82);display:flex;align-items:center;justify-content:center}#restartCover[hidden]{display:none}.svcchip i{background:var(--ok,#3fb950)}.sochip.rejoin{border-color:var(--accent);color:var(--accent)}.hostchip .hdot{width:8px;height:8px;border-radius:50%;background:var(--ok,#3fb950);display:inline-block}.hostchip.amber .hdot{background:#F0B03C}.hostchip.red .hdot{background:#E5484D}.hostchip .harr{display:inline-block;width:10px;opacity:0;font-size:11px;transition:opacity .25s}.hostchip.flash .harr{opacity:1}
 .ncbtn{cursor:pointer;font-weight:600}.ncbtn.held{border-color:#F0B03C;color:#F0B03C}.ncbtn.req{border-color:var(--amber-dim)}.ncbtn.release{background:#F0B03C;color:#10161B;border-color:#F0B03C}
 .oreq{background:none;border:0}@keyframes oreqpulse{0%,100%{outline-color:#F0B03C}50%{outline-color:rgba(240,176,60,.2)}}
 .notestack{position:fixed;right:16px;bottom:16px;z-index:1900;display:flex;flex-direction:column;gap:8px;max-width:560px}
@@ -821,6 +821,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <button class="chip netpill ok" id="chipNet" title="Internet: working. Click to work offline."><i></i><span>Online</span></button>
       <button class="chip hostchip" id="hostChip" hidden type="button" title="Services host"><span class="hdot"></span><span class="htxt"></span><span class="harr" aria-hidden="true"></span></button><button class="chip sochip" id="soChip" hidden type="button"></button>
       <button class="chip ncbtn" id="ncBtn" hidden type="button"></button>
+      <button class="chip updchip" id="updChip" hidden type="button" title="A newer CommsUnit is ready to install"><i></i><span></span></button>
       <button class="chip svcchip" id="svcChip" hidden type="button" title="CommsUnit is running as a Windows service. This window is a view onto it; closing it leaves the station running."><i></i><span>Service</span></button>
       <button class="chip" id="chipTnc" type="button" style="cursor:pointer" title="Start the TNC"><i></i><span>TNC stopped</span></button>
     </div>
@@ -1325,8 +1326,17 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div id="svcState" class="small" style="margin-bottom:10px"></div>
         <div class="note warn small" id="svcAudio" hidden style="margin-bottom:10px"></div>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm primary" id="svcInstall" type="button">Run as a Windows service…</button><button class="btn sm" id="svcRemove" type="button" hidden>Stop running as a service…</button></div>
-        <label class="check" id="svcSignInBox" hidden style="margin-top:10px"><input type="checkbox" id="svcSignIn"> Open the window when I sign in, minimized</label>
-        <p class="hint" style="margin-top:8px">Windows asks an administrator to allow it. While it's a service there's no tray icon: open CommsUnit from its shortcut, and closing the window leaves the station running.</p>
+        <label class="check" id="svcTrayBox" hidden style="margin-top:10px"><input type="checkbox" id="svcTray"> Show a tray icon when I sign in</label>
+        <label class="check" id="svcSignInBox" hidden style="margin-top:6px"><input type="checkbox" id="svcSignIn"> Open the window when I sign in, minimized</label>
+        <p class="hint" style="margin-top:8px">Windows asks an administrator to allow it. Closing the window leaves the station running; the tray icon or the CommsUnit shortcut opens it again.</p>
+      </div>
+      <div class="panel" id="updPanel">
+        <h2>Updates</h2>
+        <div id="updState" class="small" style="margin-bottom:10px"></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn sm" id="updCheck" type="button">Check now</button><button class="btn sm primary" id="updInstall" type="button" hidden>Install…</button><button class="btn sm ghost" id="updBack" type="button" hidden>Go back to the previous version…</button></div>
+        <label class="check"><input type="checkbox" id="updAutoCheck"> Check for updates automatically, about once a day</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="updAutoInstall"> Install updates automatically</label>
+        <p class="hint" style="margin-top:8px">Updates come from the project's GitHub releases. A linked station gets them from the services host over the links, so a station without internet can update too. Installing restarts CommsUnit for about 15 seconds.</p>
       </div>
     </div>
 
@@ -1877,6 +1887,14 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <table class="tbl"><thead><tr><th>Source</th><th>Status</th><th>Last data</th><th>Details</th><th><span class="sr">Reconnect</span></th></tr></thead><tbody id="netLocal"></tbody></table>
     <p class="hint" style="margin-top:8px">Feeders on your own network (dump1090, dump978, AIS-catcher), an SDR on this computer and the radio don't need the internet, and working offline doesn't pause them. A source is "Quiet" when it's connected but nothing has arrived for a while: 2 minutes for 1090 aircraft, 1 minute for an aircraft list, 10 minutes for ships.</p></div>
 </section>
+<dialog id="updDlg" class="offdlg" aria-labelledby="updDlgT" style="max-width:560px">
+  <h2 id="updDlgT" style="margin:0 0 6px">CommsUnit update</h2>
+  <p class="muted small" id="updDlgFrom" style="margin:0 0 10px"></p>
+  <div id="updDlgNotes" class="small" style="white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--chassis);border:1px solid var(--line);border-radius:8px;padding:10px 12px"></div>
+  <p class="muted small" style="margin:10px 0 0">Installing restarts CommsUnit, which takes about 15 seconds. The TNC stops while it does, and this window reconnects by itself. The version you have now is kept, so you can go back to it in Configuration, Updates.</p>
+  <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn" id="updDlgNo" type="button">Later</button><button class="btn primary" id="updDlgYes" type="button">Install now</button></div>
+</dialog>
+<div id="restartCover" hidden><div class="panel" style="max-width:420px;text-align:center"><h2 style="margin:0 0 8px" id="restartT">Restarting CommsUnit</h2><p class="muted small" style="margin:0" id="restartP">This window reconnects by itself in a few seconds.</p></div></div>
 <dialog id="offDlg" class="offdlg" aria-labelledby="offDlgT">
   <h2 id="offDlgT" style="margin:0 0 10px">Go offline?</h2>
   <p id="offDlgP" style="margin:0 0 8px"></p>
@@ -2154,6 +2172,9 @@ function connectEvents(){
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     if (ev.type === 'service'){ WSVC.load(); return; }
+    if (ev.type === 'update'){ UPD.onEvent(ev); return; }
+    if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
+    if (ev.type === 'moved'){ UPD.moved(ev.url); return; }
     if (ev.type === 'addr'){ ADDRCFG.onEvent(ev); return; }
     if (ev.type === 'tags'){ TAGS.load(); return; }
     if (ev.type === 'ref'){ REF.onEvent(ev); return; }
@@ -2207,6 +2228,9 @@ function connectEvents(){
     else if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     else if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     else if (ev.type === 'service'){ WSVC.load(); return; }
+    else if (ev.type === 'update'){ UPD.onEvent(ev); return; }
+    else if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
+    else if (ev.type === 'moved'){ UPD.moved(ev.url); return; }
     else if (ev.type === 'addr'){ ADDRCFG.onEvent(ev); return; }
     else if (ev.type === 'tags'){ TAGS.load(); return; }
     else if (ev.type === 'ref'){ REF.onEvent(ev); return; }
@@ -5388,7 +5412,7 @@ const KEPT = (() => {
     'Radio and interface': 'Radio settings are saved in direwolf.conf; which radio you picked is kept in CommsUnit\'s settings.',
     'Push to talk': 'PTT lines are saved in direwolf.conf; CAT push to talk is kept in CommsUnit\'s settings.',
     'Connections': 'Kept in CommsUnit\'s settings. Packet radios also add their channels to direwolf.conf.',
-    'TNC': CU, 'Backup and restore': 'Backups hold both CommsUnit\'s settings and direwolf.conf.', 'Windows service': 'Set up in Windows; nothing is saved in direwolf.conf.',
+    'TNC': CU, 'Backup and restore': 'Backups hold both CommsUnit\'s settings and direwolf.conf.', 'Windows service': 'Set up in Windows; nothing is saved in direwolf.conf.', 'Updates': CU,
     'Tactical names': CU, 'Digipeater': CU, 'Internet gateway (IGate)': CU, 'Internet (APRS-IS)': CU, 'Answering queries': CU,
     'Aircraft (ADS-B)': CU, 'Ships (AIS)': CU, 'Address search': CU
   };
@@ -5402,9 +5426,56 @@ const KEPT = (() => {
   }
   return {mark};
 })();
+// Updates (3.14): the chip, the dialog, the Configuration panel, and reconnecting after a restart or a move to the service.
+const UPD = {
+  st:null, waiting:false,
+  async load(){ try { this.st = await api('/api/update'); } catch(e){ return; } this.render(); },
+  onEvent(ev){ if (ev.error) toast('Update: ' + ev.error, true); this.load(); },
+  render(){
+    const st = this.st || {}, c = $('#updChip');
+    if (c) { c.hidden = !st.available; c.querySelector('span').textContent = st.available ? 'Update ' + st.available : ''; }
+    if (!$('#updPanel')) return;
+    const when = st.last ? new Date(st.last).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}) : 'not yet';
+    $('#updState').innerHTML = `This is CommsUnit <b>${esc(st.current || '')}</b>. `
+      + (st.detail ? esc(st.detail) + '…' : st.available ? `<b>CommsUnit ${esc(st.available)}</b> is ready to install${st.from ? ' (from ' + esc(st.from) + ')' : ''}.` : st.error ? '<span class="bad">Last check didn\'t work: ' + esc(st.error) + '</span>' : 'You have the latest version.')
+      + `<div class="hint">Last checked: ${esc(when)}.${st.previous ? ' The previous version (' + esc(st.previous) + ') is kept.' : ''}</div>`;
+    $('#updInstall').hidden = !st.available; $('#updBack').hidden = !st.previous;
+    $('#updCheck').disabled = !!st.checking;
+    $('#updAutoCheck').checked = st.autoCheck !== false; $('#updAutoInstall').checked = !!st.autoInstall;
+  },
+  open(){
+    const st = this.st || {}; if (!st.available) return;
+    $('#updDlgT').textContent = 'CommsUnit ' + st.available;
+    $('#updDlgFrom').textContent = 'You have ' + st.current + '.' + (st.from ? ' This update came from ' + st.from + '.' : '');
+    $('#updDlgNotes').textContent = st.notes || 'No notes came with this update.';
+    $('#updDlg').showModal();
+  },
+  async install(){ $('#updDlg').close(); try { await api('/api/update', {action:'install'}); this.restarting('Updating to CommsUnit ' + (this.st && this.st.available || '')); } catch(e){ toast(e.message, true); } },
+  // CommsUnit is restarting: cover the page, wait for it to answer again, then reload (it may be a new version).
+  restarting(why){
+    if (this.waiting) return; this.waiting = true;
+    $('#restartT').textContent = why || 'Restarting CommsUnit'; $('#restartCover').hidden = false;
+    let down = false; const t0 = Date.now();
+    const poll = async () => {
+      try { const r = await fetch('/api/ping?t=' + TOKEN, {cache:'no-store'}); if (r.ok && (down || Date.now() - t0 > 20000)) { location.reload(); return; } if (!r.ok) down = true; } catch(e){ down = true; }
+      if (Date.now() - t0 > 180000) { $('#restartP').textContent = 'CommsUnit hasn\'t come back after 3 minutes. Open it again from its shortcut or the tray icon; the log has details.'; return; }
+      setTimeout(poll, 1500);
+    };
+    setTimeout(poll, 2500);
+  },
+  // The station moved to the Windows service: follow it there.
+  moved(url){ if (!url || this.waiting) return; this.waiting = true; $('#restartT').textContent = 'Moving to the Windows service'; $('#restartP').textContent = 'This window connects to the service in a moment.'; $('#restartCover').hidden = false; setTimeout(() => { location.href = url; }, 800); }
+};
+$('#updChip').onclick = () => UPD.open();
+$('#updDlgNo').onclick = () => $('#updDlg').close();
+$('#updDlgYes').onclick = () => UPD.install();
+$('#updInstall').onclick = () => UPD.open();
+$('#updCheck').onclick = async () => { $('#updCheck').disabled = true; try { const r = await api('/api/update', {action:'check'}); UPD.st = r; UPD.render(); if (r.message) toast(r.message); } catch(e){ toast(e.message, true); UPD.load(); } };
+$('#updBack').onclick = async () => { if (!confirm('Go back to CommsUnit ' + (UPD.st && UPD.st.previous) + '?\n\nCommsUnit restarts, which takes about 15 seconds.')) return; try { await api('/api/update', {action:'rollback'}); UPD.restarting('Going back to CommsUnit ' + UPD.st.previous); } catch(e){ toast(e.message, true); } };
+['#updAutoCheck', '#updAutoInstall'].forEach(id => $(id).onchange = async () => { try { UPD.st = await api('/api/update', {action:'settings', autoCheck:$('#updAutoCheck').checked, autoInstall:$('#updAutoInstall').checked}); UPD.render(); } catch(e){ toast(e.message, true); } });
 const CFM = {
   groups:[
-    {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Windows service']},
+    {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Windows service','Updates']},
     {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
     {id:'aprs', name:'APRS', h:['Beacon','Answering queries','Tactical names','Digipeater','Internet gateway']},
     {id:'air', name:'Aircraft and ships', h:['Aircraft (ADS-B)','Ships (AIS)','SDR receivers']},
@@ -6728,6 +6799,7 @@ const WSVC = {
     $('#svcInstall').hidden = !!st.installed || !st.windows; $('#svcRemove').hidden = !st.installed;
     $('#svcAudio').hidden = !st.audio; $('#svcAudio').textContent = st.audio || '';
     $('#svcSignInBox').hidden = !st.installed; $('#svcSignIn').checked = !!st.signin;
+    $('#svcTrayBox').hidden = !st.installed; $('#svcTray').checked = !!st.tray;
     const c = $('#svcChip'); if (c) c.hidden = !st.thisIsService;
   },
   async install(){
@@ -6744,6 +6816,7 @@ const WSVC = {
 };
 $('#svcInstall').onclick = () => WSVC.install();
 $('#svcSignIn').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'signin', on}); WSVC.render(); toast(on ? 'The window will open minimized when you sign in to Windows.' : 'The window won\'t open at sign-in.'); } catch(x){ e.target.checked = !on; toast(x.message, true); } };
+$('#svcTray').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'tray', on}); WSVC.render(); toast(on ? 'The tray icon will show when you sign in to Windows.' : 'No tray icon at sign-in.'); } catch(x){ e.target.checked = !on; toast(x.message, true); } };
 $('#svcChip').onclick = () => { go('setup'); try { CFM.show('station', true); } catch(e){} setTimeout(() => { const p = $('#svcPanel'); if (p) p.scrollIntoView({block:'center', behavior:'smooth'}); }, 150); };
 $('#svcRemove').onclick = () => WSVC.remove();
 /* ================================================ MAP */
@@ -9430,7 +9503,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); try { KEPT.mark(); } catch(e){} setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); try { KEPT.mark(); } catch(e){} setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');
   let done = false; try { done = localStorage.getItem('dws.setupDone') === '1'; } catch(e){}

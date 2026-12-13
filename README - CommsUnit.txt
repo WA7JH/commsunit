@@ -1013,6 +1013,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.14.0
+- Built-in updates. CommsUnit checks GitHub about once a day; when a newer
+  version is ready, an amber Update chip shows at the top. Click it to see
+  what's new and Install now: CommsUnit restarts in about 15 seconds and
+  open windows reconnect by themselves. As a service, Windows starts the
+  service again by itself.
+- Linked stations get updates from the services host over the links, so a
+  station without internet can update too.
+- Configuration > Updates: Check now, Go back to the previous version, and
+  settings for checking (on) and installing (off) automatically.
+- A tray icon while CommsUnit runs as a Windows service and you're signed
+  in: open the window, show the log, install an update, or restart the
+  service. "Show a tray icon when I sign in" brings it back each sign-in.
+- Installing the service now moves the window you have open over to the
+  service, instead of leaving a stopped window behind.
+
 What's new in 3.13.0
 - Address search: once you have areas saved, + Add an area opens the
   download and file sections again to add more (a neighboring county,

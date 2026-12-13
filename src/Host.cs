@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.13.0.0")]
+[assembly: AssemblyVersion("3.14.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.13.0.0")]
+[assembly: AssemblyFileVersion("3.14.0.0")]
 
 namespace CommsUnit
 {
@@ -54,7 +54,7 @@ namespace CommsUnit
         public static void ClientConnected() { Interlocked.Increment(ref sseClients); everConnected = true; lastClientSeen = DateTime.UtcNow; }
         public static void ClientDisconnected() { Interlocked.Decrement(ref sseClients); lastClientSeen = DateTime.UtcNow; }
 
-        public static bool ServiceMode, StartMinimized; public static string ToolDirArg, MyUrl;
+        public static bool ServiceMode, StartMinimized, TrayOnly; public static string ToolDirArg, MyUrl;
         public static int RunPublic(string[] a) { return Run(a); }
         public static bool SelfTestPublic(string url) { return SelfTest(url); }
         [STAThread]
@@ -121,6 +121,7 @@ namespace CommsUnit
                 else if (args[i] == "--fake-devices") Devices.Fake = true;
                 else if (args[i] == "--background") Background = true;
                 else if (args[i] == "--minimized") StartMinimized = true;
+                else if (args[i] == "--tray") TrayOnly = true;
                 else if (args[i] == "--service") { ServiceMode = true; Background = true; openBrowser = false; }
                 else if (args[i] == "--data" && i + 1 < args.Length) i++;
             }
@@ -133,22 +134,31 @@ namespace CommsUnit
                 try { System.Windows.Forms.Application.EnableVisualStyles(); } catch { }
             }
 
-            // If another copy is already running and answering, just show its window.
+            // Just restarted (an update, or Restart the service): the same address and token as before.
+            bool restarted = Updater.TakeRestart(ref fixedPort);
+            if (restarted) Log.Write("Restarted: taking back port " + fixedPort);
+
+            // If another copy is already running and answering, just show its window. When that copy is the Windows
+            // service, this one stays as its tray icon (one per signed-in person).
             string instFile = Path.Combine(AppDataDir, "instance.txt");
-            if (openBrowser && File.Exists(instFile))
+            if (!restarted && (openBrowser || TrayOnly || Background) && !ServiceMode && File.Exists(instFile))
             {
                 string old = "";
                 try { old = File.ReadAllText(instFile).Trim(); } catch { }
                 if (old.Length > 0 && SelfTest(old))
                 {
-                    if (Background) { Log.Write("Already running; background start skipped."); return 0; }
+                    bool svc = false;
+                    try { var u = new Uri(old); using (var wc = new WebClient()) svc = wc.DownloadString("http://127.0.0.1:" + u.Port + "/api/service" + u.Query).Contains("\"thisIsService\":true"); } catch { }
+                    if (svc && IsWindows && Settings.Get("svcTray") != "false") { Log.Write("The Windows service is running; showing its tray icon" + (TrayOnly || Background ? "" : " and opening its window")); ServiceTray.Run(!(TrayOnly || Background)); return 0; }
+                    if (Background || TrayOnly) { Log.Write("Already running; background start skipped."); return 0; }
                     Log.Write("Another copy is running at " + old + "; opening its window.");
                     Ui.Launch(old);
                     return 0;
                 }
+                if (TrayOnly) { Log.Write("--tray: CommsUnit isn't running; nothing to show"); return 0; }
             }
 
-            if (ServiceMode && File.Exists(instFile))
+            if (ServiceMode && !restarted && File.Exists(instFile))
             {
                 string old = ""; try { old = File.ReadAllText(instFile).Trim(); } catch { }
                 if (old.Length > 0 && SelfTest(old))
@@ -178,7 +188,12 @@ namespace CommsUnit
             }
 
             var server = new HttpServer();
-            Port = server.Start(fixedPort);
+            if (restarted)
+            {
+                // the old copy may still be letting go of the port
+                for (int t = 0; ; t++) { try { Port = server.Start(fixedPort); break; } catch (Exception ex) { if (t >= 40) { Log.Write("Couldn't take back port " + fixedPort + ": " + ex.Message); Port = server.Start(0); break; } Thread.Sleep(500); } }
+            }
+            else Port = server.Start(fixedPort);
             string url = "http://127.0.0.1:" + Port + "/?t=" + Token; MyUrl = url;
             Log.Write("Listening on 127.0.0.1:" + Port);
             ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init(); MsgHost.Init(); Net.Init(); LightList.Init();
@@ -226,6 +241,7 @@ namespace CommsUnit
 
         // Should the app exit? True a few seconds after the last window closes.
         public static bool KeepRunning { get { return Background || ServiceMode || Settings.Get("keepRunning") == "true"; } }
+        public static bool WindowsOpen { get { return sseClients > 0; } }
         public static bool WindowClosed
         {
             get { return everConnected && sseClients <= 0 && (DateTime.UtcNow - lastClientSeen).TotalSeconds > 8; }
@@ -805,10 +821,12 @@ namespace CommsUnit
     // ---------------------------------------------------------------- tray icon (Windows)
     static class Tray
     {
+        static System.Windows.Forms.NotifyIcon current;
+        public static void Hide() { var i = current; if (i != null) try { i.Visible = false; } catch { } }
         public static void Run(string url)
         {
             var ctx = new System.Windows.Forms.ApplicationContext();
-            var icon = new System.Windows.Forms.NotifyIcon();
+            var icon = new System.Windows.Forms.NotifyIcon(); current = icon;
             try { icon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location); } catch { icon.Icon = System.Drawing.SystemIcons.Application; }
             icon.Text = "CommsUnit";
             var menu = new System.Windows.Forms.ContextMenuStrip();
@@ -3789,9 +3807,9 @@ namespace CommsUnit
         class Prep { public long Ts; public byte[] Gz; public string Sha, Districts; public int Chunks; public long Raw; }
         static readonly Dictionary<string, Prep> preps = new Dictionary<string, Prep>();
         const int ChunkSize = 393216;
-        public static string FilePathOf(string name) { if (name.StartsWith("addr:")) return Addr.FileOf(name.Substring(5)); return Path.Combine(Program.AppDataDir, name == "faa" ? "faa-registry.tsv" : "lightlist.json"); }
-        public static string WhatOf(string name) { if (name.StartsWith("addr:")) { var m = Addr.SourceMeta(name.Substring(5)); var pm = PendingAddr(name.Substring(5)); return "addresses for " + (m != null ? Convert.ToString(m["name"]) : pm != null ? Convert.ToString(pm["name"]) : name.Substring(5)); } return name == "faa" ? "FAA registry" : "Light List"; }
-        static bool FileName(string n) { return n == "faa" || n == "lightlist" || System.Text.RegularExpressions.Regex.IsMatch(n ?? "", @"^addr:[a-z0-9-]{3,80}$"); }
+        public static string FilePathOf(string name) { if (name == "update") return Updater.ZipPath; if (name.StartsWith("addr:")) return Addr.FileOf(name.Substring(5)); return Path.Combine(Program.AppDataDir, name == "faa" ? "faa-registry.tsv" : "lightlist.json"); }
+        public static string WhatOf(string name) { if (name == "update") return "CommsUnit update"; if (name.StartsWith("addr:")) { var m = Addr.SourceMeta(name.Substring(5)); var pm = PendingAddr(name.Substring(5)); return "addresses for " + (m != null ? Convert.ToString(m["name"]) : pm != null ? Convert.ToString(pm["name"]) : name.Substring(5)); } return name == "faa" ? "FAA registry" : "Light List"; }
+        static bool FileName(string n) { return n == "faa" || n == "lightlist" || n == "update" || System.Text.RegularExpressions.Regex.IsMatch(n ?? "", @"^addr:[a-z0-9-]{3,80}$"); }
         static readonly Dictionary<string, Dictionary<string, object>> addrPending = new Dictionary<string, Dictionary<string, object>>();
         static Dictionary<string, object> PendingAddr(string id) { lock (addrPending) { Dictionary<string, object> m; return addrPending.TryGetValue(id, out m) ? m : null; } }
         public static List<string> XferNames() { lock (xfers) return xfers.Keys.ToList(); }
@@ -3820,6 +3838,8 @@ namespace CommsUnit
                 Originate("fileQ", "chat", null, new Dictionary<string, object> { { "to", GatewayId }, { "name", name }, { "have", FileTs(name) }, { "districts", name == "lightlist" ? LightList.WantDistricts() : "" } }, null);
             }
             Originate("addrList", "chat", null, new Dictionary<string, object> { { "to", GatewayId } }, null);
+            var ux = XferOf("update");
+            if (ux == null || ux.State != "copying") Originate("fileQ", "chat", null, new Dictionary<string, object> { { "to", GatewayId }, { "name", "update" }, { "have", FileTs("update") }, { "districts", "" }, { "ver", Updater.CurrentText }, { "hasVer", Updater.ZipVersion ?? "" } }, null);
         }
         static void OnFileQ(Dictionary<string, object> msg, string origin)
         {
@@ -3828,7 +3848,14 @@ namespace CommsUnit
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Prep p; try { p = Prepare(name); } catch (Exception ex) { Log.Write("Sharing " + name + ": " + ex.Message); return; }
-                if (p == null || p.Ts <= L(d, "have") + 60000) return;
+                if (name == "update")
+                {
+                    // only a newer CommsUnit than the station has, and than the one it already has waiting
+                    Version zv, sv, hv; if (!Version.TryParse(Updater.ZipVersion ?? "", out zv) || !Version.TryParse(J(d, "ver") ?? "", out sv) || zv <= sv) return;
+                    if (Version.TryParse(J(d, "hasVer") ?? "", out hv) && hv >= zv) return;
+                }
+                else if (p == null || p.Ts <= L(d, "have") + 60000) return;
+                if (p == null) return;
                 if (name == "lightlist") { var want = (J(d, "districts") ?? "").Split(',').Where(x => x.Length > 0); var have = (p.Districts ?? "").Split(','); if (want.Any(w => !have.Contains(w))) return; }
                 Originate("fileInfo", "chat", null, new Dictionary<string, object> { { "to", origin }, { "name", name }, { "ts", p.Ts }, { "size", p.Gz.Length }, { "raw", p.Raw }, { "chunks", p.Chunks }, { "sha", p.Sha }, { "host", MyName } }, null);
             });
@@ -3923,7 +3950,7 @@ namespace CommsUnit
                 if (File.Exists(target)) File.Delete(target); File.Move(tmp, target);
                 File.SetLastWriteTimeUtc(target, new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(x.Ts));
                 File.Delete(part); File.Delete(meta);
-                if (x.Name == "faa") AcRegistry.Reload(); else if (x.Name == "lightlist") LightList.Reload(); else Addr.Adopt(x.Name.Substring(5), PendingAddr(x.Name.Substring(5)));
+                if (x.Name == "update") Updater.Adopt(target, "the services host, " + x.From); else if (x.Name == "faa") AcRegistry.Reload(); else if (x.Name == "lightlist") LightList.Reload(); else Addr.Adopt(x.Name.Substring(5), PendingAddr(x.Name.Substring(5)));
                 x.State = "done"; x.Done = DateTime.UtcNow;
                 Log.Write("Copied the " + WhatOf(x.Name) + " from " + x.From + " (" + (x.Size / 1048576.0).ToString("0.0") + " MB over the links)");
             }
@@ -6121,7 +6148,7 @@ namespace CommsUnit
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -8358,6 +8385,299 @@ namespace CommsUnit
         }
     }
 
+    // ---------------------------------------------------------------- Updates (3.14): checks GitHub about once a day, or gets the
+    // update from the services host over the links. Installing swaps the program file (Windows lets a running .exe be renamed),
+    // keeps the old one for Roll back, and restarts on the same address so open windows reconnect by themselves.
+    static class Updater
+    {
+        const string Latest = "https://api.github.com/repos/WA7JH/commsunit/releases/latest";
+        public static string Dir { get { return Path.Combine(Program.AppDataDir, "updates"); } }
+        public static string ZipPath { get { return Path.Combine(Dir, "CommsUnit-update.zip"); } }
+        static string InfoPath { get { return Path.Combine(Dir, "update.json"); } }
+        static string Staged { get { return Path.Combine(Dir, "staged"); } }
+        static readonly object gate = new object();
+        static Timer timer; static volatile bool busy; static string lastErr = "", detail = "";
+        public static Version Current { get { return Assembly.GetExecutingAssembly().GetName().Version; } }
+        public static string CurrentText { get { return Current.ToString(3); } }
+        public static bool AutoCheck { get { return Settings.Get("updCheck") != "false"; } }
+        public static bool AutoInstall { get { return Settings.Get("updAuto") == "true"; } }
+        static Version V(string s) { try { s = (s ?? "").Trim().TrimStart('v', 'V'); var v = new Version(s); return new Version(v.Major, v.Minor, Math.Max(0, v.Build)); } catch { return null; } }
+        static Version Cur3 { get { var c = Current; return new Version(c.Major, c.Minor, Math.Max(0, c.Build)); } }
+
+        public static Dictionary<string, object> Info()
+        {
+            try { return File.Exists(InfoPath) ? Program.Json.DeserializeObject(File.ReadAllText(InfoPath)) as Dictionary<string, object> : null; } catch { return null; }
+        }
+        // The version waiting in the update file, whether or not it's newer than this one (the services host shares it either way).
+        public static string ZipVersion { get { var i = Info(); return i != null && File.Exists(ZipPath) ? Convert.ToString(i["ver"]) : null; } }
+        public static string Available
+        {
+            get { var z = ZipVersion; var v = V(z); return v != null && v > Cur3 ? z : null; }
+        }
+
+        public static void Init()
+        {
+            try { var exe = Assembly.GetExecutingAssembly().Location; if (File.Exists(exe + ".bad")) File.Delete(exe + ".bad"); } catch { }
+            timer = new Timer(_ => Tick(), null, 120000, 3600000);
+        }
+        static void Tick()
+        {
+            try
+            {
+                long last; long.TryParse(Settings.Get("updLast") ?? "0", out last);
+                if (AutoCheck && Jobs.Now() - last > 23L * 3600000) Check(false);
+                if (AutoInstall && Available != null && !busy) { Log.Write("Updates: installing " + Available + " automatically"); Install(); }
+            }
+            catch (Exception ex) { Log.Write("Updates: " + ex.Message); }
+        }
+
+        static void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "update" }, { "ts", Jobs.Now() } }); }
+        static WebResponse Get(string url, int timeoutMs)
+        {
+            var rq = (HttpWebRequest)WebRequest.Create(url);
+            rq.UserAgent = "CommsUnit/" + CurrentText + " (+https://github.com/WA7JH/commsunit)"; rq.Accept = url.Contains("api.github.com") ? "application/vnd.github+json" : "*/*";
+            rq.Timeout = timeoutMs; rq.ReadWriteTimeout = timeoutMs; rq.AllowAutoRedirect = true;
+            return rq.GetResponse();
+        }
+
+        // Ask GitHub for the latest release; download it when it's newer than this version.
+        public static string Check(bool manual)
+        {
+            if (busy) return "Already checking.";
+            busy = true; detail = "Checking for updates"; Pub();
+            try
+            {
+                if (Net.OfflineMode) throw new Exception("working offline");
+                string json; using (var r = Get(Settings.Get("updBase") ?? Latest, 20000)) using (var sr = new StreamReader(r.GetResponseStream())) json = sr.ReadToEnd();
+                var rel = Program.Json.DeserializeObject(json) as Dictionary<string, object>;
+                string tag = Convert.ToString(rel["tag_name"]); var ver = V(tag);
+                Settings.Set("updLast", Jobs.Now().ToString()); lastErr = "";
+                if (ver == null) throw new Exception("GitHub's latest release has no version number");
+                Settings.Set("updLatest", ver.ToString(3));
+                if (!(ver > Cur3)) { Log.Write("Updates: " + CurrentText + " is the latest"); return "CommsUnit " + CurrentText + " is the latest version."; }
+                var i = Info(); if (i != null && Convert.ToString(i["ver"]) == ver.ToString(3) && File.Exists(ZipPath)) return "CommsUnit " + ver.ToString(3) + " is ready to install.";
+                Dictionary<string, object> asset = null;
+                foreach (var a in ((System.Collections.IEnumerable)rel["assets"]).OfType<Dictionary<string, object>>())
+                    if (Convert.ToString(a["name"]).EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) { asset = a; break; }
+                if (asset == null) throw new Exception("the " + ver.ToString(3) + " release has no zip");
+                detail = "Downloading CommsUnit " + ver.ToString(3); Pub();
+                Directory.CreateDirectory(Dir); string tmp = ZipPath + ".part";
+                using (var r = Get(Convert.ToString(asset["browser_download_url"]), 120000)) using (var o = File.Create(tmp)) r.GetResponseStream().CopyTo(o);
+                object dg; string digest = asset.TryGetValue("digest", out dg) ? Convert.ToString(dg) : "";
+                if (digest.StartsWith("sha256:"))
+                {
+                    string have; using (var h = System.Security.Cryptography.SHA256.Create()) using (var f = File.OpenRead(tmp)) have = BitConverter.ToString(h.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
+                    if (have != digest.Substring(7).ToLowerInvariant()) { File.Delete(tmp); throw new Exception("the download didn't match GitHub's checksum; it will try again later"); }
+                }
+                Adopt(tmp, "GitHub");
+                return Available != null ? "CommsUnit " + Available + " is ready to install." : "Checked.";
+            }
+            catch (Exception ex) { lastErr = ex.Message; Log.Write("Updates: couldn't check: " + ex.Message); if (manual) throw new Exception("Couldn't check for updates: " + ex.Message); return null; }
+            finally { busy = false; detail = ""; Pub(); }
+        }
+
+        // A downloaded (or copied) zip: unpack it, make sure it's CommsUnit and newer, and keep it ready.
+        public static void Adopt(string zip, string from)
+        {
+            lock (gate)
+            {
+                string ver = Stage(zip);
+                string notes = Notes(ver);
+                if (Path.GetFullPath(zip) != Path.GetFullPath(ZipPath)) { if (File.Exists(ZipPath)) File.Delete(ZipPath); File.Move(zip, ZipPath); }
+                File.WriteAllText(InfoPath, Program.Json.Serialize(new Dictionary<string, object> { { "ver", ver }, { "from", from }, { "notes", notes }, { "got", Jobs.Now() } }));
+                var v = V(ver);
+                Log.Write("Updates: CommsUnit " + ver + " from " + from + (v > Cur3 ? " is ready to install" : " saved (this station already has " + CurrentText + ")"));
+            }
+            Pub();
+            if (AutoInstall && Available != null) ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(5000); try { Install(); } catch (Exception ex) { Log.Write("Updates: " + ex.Message); } });
+        }
+        static string Stage(string zip)
+        {
+            if (Directory.Exists(Staged)) Directory.Delete(Staged, true);
+            Directory.CreateDirectory(Staged);
+            using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
+                foreach (var e in z.Entries)
+                {
+                    if (string.IsNullOrEmpty(e.Name) || e.FullName.Contains("..")) continue;
+                    using (var src = e.Open()) using (var o = File.Create(Path.Combine(Staged, e.Name))) src.CopyTo(o);   // flat: the release zip has no folders
+                }
+            string exe = Path.Combine(Staged, "CommsUnit.exe");
+            if (!File.Exists(exe)) throw new Exception("the update has no CommsUnit.exe");
+            var an = AssemblyName.GetAssemblyName(exe);
+            if (an.Name != "CommsUnit") throw new Exception("the update isn't CommsUnit");
+            return new Version(an.Version.Major, an.Version.Minor, Math.Max(0, an.Version.Build)).ToString(3);
+        }
+        static string Notes(string ver)
+        {
+            try
+            {
+                var lines = File.ReadAllLines(Path.Combine(Staged, "README - CommsUnit.txt")).ToList();
+                int a = lines.IndexOf("What's new in " + ver); if (a < 0) return "";
+                var o = new List<string>(); for (int i = a + 1; i < lines.Count && !lines[i].StartsWith("What's new in "); i++) o.Add(lines[i]);
+                return string.Join("\n", o).Trim();
+            }
+            catch { return ""; }
+        }
+
+        public static Dictionary<string, object> Status()
+        {
+            var i = Info(); long last; long.TryParse(Settings.Get("updLast") ?? "0", out last);
+            string exe = Assembly.GetExecutingAssembly().Location; string prev = null;
+            try { if (File.Exists(exe + ".old")) { var an = AssemblyName.GetAssemblyName(exe + ".old"); prev = new Version(an.Version.Major, an.Version.Minor, Math.Max(0, an.Version.Build)).ToString(3); } } catch { }
+            var x = Links.XferOf("update");
+            return new Dictionary<string, object> {
+                { "current", CurrentText }, { "available", Available }, { "notes", Available != null && i != null ? i["notes"] : "" }, { "from", Available != null && i != null ? i["from"] : "" },
+                { "checking", busy }, { "detail", x != null && x.State == "copying" ? "Copying the update from " + x.From : detail }, { "last", last }, { "latest", Settings.Get("updLatest") ?? "" }, { "error", lastErr },
+                { "autoCheck", AutoCheck }, { "autoInstall", AutoInstall }, { "previous", prev }, { "service", Program.ServiceMode } };
+        }
+
+        // ---- installing, rolling back and restarting
+        public static void Install()
+        {
+            lock (gate)
+            {
+                var avail = Available; if (avail == null) throw new Exception("No update is waiting.");
+                Stage(ZipPath);   // unpack again: the staged copy may be from an earlier check
+                string exe = Assembly.GetExecutingAssembly().Location, dir = Path.GetDirectoryName(exe);
+                if (File.Exists(exe + ".old")) File.Delete(exe + ".old");
+                File.Move(exe, exe + ".old");
+                try
+                {
+                    foreach (var f in Directory.GetFiles(Staged))
+                    {
+                        string name = Path.GetFileName(f), dest = Path.Combine(dir, name);
+                        if (name == "CommsUnit.exe") File.Copy(f, exe, true); else try { File.Copy(f, dest, true); } catch { }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    try { if (File.Exists(exe)) File.Delete(exe); File.Move(exe + ".old", exe); } catch { }
+                    throw new Exception("Couldn't put the new version in " + dir + ": " + ex.Message);
+                }
+                Log.Write("Updates: installed CommsUnit " + avail + " (the previous version is kept as " + Path.GetFileName(exe) + ".old); restarting");
+                Restart("Updating to CommsUnit " + avail);
+            }
+        }
+        public static void Rollback()
+        {
+            lock (gate)
+            {
+                string exe = Assembly.GetExecutingAssembly().Location;
+                if (!File.Exists(exe + ".old")) throw new Exception("There's no previous version to go back to.");
+                if (File.Exists(exe + ".bad")) File.Delete(exe + ".bad");
+                File.Move(exe, exe + ".bad"); File.Move(exe + ".old", exe);
+                Log.Write("Updates: went back to the previous version; restarting");
+                Restart("Going back to the previous version");
+            }
+        }
+        // Restart on the same address and token, so windows (and the tray icon) reconnect on their own. As a service,
+        // Windows starts it again (the service's recovery setting, and a scheduled "sc start" as a backup).
+        public static void Restart(string why)
+        {
+            try { File.WriteAllText(RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() } })); } catch { }
+            Events.Publish(new Dictionary<string, object> { { "type", "restarting" }, { "why", why }, { "ts", Jobs.Now() } });
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Thread.Sleep(1200);
+                try { Jobs.KillAll(); } catch { }
+                string exe = Assembly.GetExecutingAssembly().Location;
+                try
+                {
+                    if (Program.ServiceMode)
+                    {
+                        if (Program.IsWindows) Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 9 127.0.0.1 >nul & sc.exe start " + WinService.Name) { UseShellExecute = false, CreateNoWindow = true });
+                    }
+                    else
+                    {
+                        var args = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Where((a, k) => true).Select(a => a.Contains(" ") ? "\"" + a + "\"" : a));
+                        args = System.Text.RegularExpressions.Regex.Replace(args, @"--(port|token) \S+", "").Trim();
+                        if (Program.IsWindows) Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true });   // ShellExecute: the new copy mustn't inherit this one's listening socket
+                        else Process.Start(new ProcessStartInfo("mono", "\"" + exe + "\" " + args) { UseShellExecute = false });
+                    }
+                }
+                catch (Exception ex) { Log.Write("Restart: " + ex.Message); }
+                try { Tray.Hide(); } catch { }
+                Log.Write("Restarting: " + why);
+                Environment.Exit(Program.ServiceMode ? 1 : 0);   // a service ending this way is restarted by Windows
+            });
+        }
+        public static string RestartFile { get { return Path.Combine(Program.AppDataDir, "restart.json"); } }
+        // At start: just restarted? Take the same address and token back.
+        public static bool TakeRestart(ref int port)
+        {
+            try
+            {
+                if (!File.Exists(RestartFile)) return false;
+                var d = Program.Json.DeserializeObject(File.ReadAllText(RestartFile)) as Dictionary<string, object>; File.Delete(RestartFile);
+                if (d == null || Jobs.Now() - Convert.ToInt64(d["ts"]) > 120000) return false;
+                port = Convert.ToInt32(d["port"]); Program.Token = Convert.ToString(d["token"]);
+                return true;
+            }
+            catch { return false; }
+        }
+    }
+
+    // ---------------------------------------------------------------- tray icon for the Windows service (3.14)
+    // A service can't show anything on the desktop, so a small helper runs in the signed-in person's session: an icon
+    // in the tray that opens the window and shows how the service is doing. Closing it never stops the station.
+    static class ServiceTray
+    {
+        public static void Run(bool openWindow)
+        {
+            bool mine; var mx = new Mutex(true, "Local\\CommsUnitTray", out mine);
+            if (!mine) { if (openWindow) { var u = Url(); if (u != null) Ui.Launch(u); } return; }
+            if (openWindow) { var u = Url(); if (u != null) Ui.Launch(u); }
+            var ctx = new System.Windows.Forms.ApplicationContext();
+            var icon = new System.Windows.Forms.NotifyIcon();
+            try { icon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { icon.Icon = System.Drawing.SystemIcons.Application; }
+            icon.Text = "CommsUnit (Windows service)";
+            var menu = new System.Windows.Forms.ContextMenuStrip();
+            menu.Items.Add("Open CommsUnit", null, (s, e) => { var u = Url(); if (u != null) Ui.Launch(u); });
+            menu.Items.Add("Show log file", null, (s, e) => { try { Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true }); } catch { } });
+            var upd = new System.Windows.Forms.ToolStripMenuItem("Install the update") { Visible = false };
+            upd.Click += (s, e) => { if (System.Windows.Forms.MessageBox.Show("Install " + upd.Tag + " now? CommsUnit restarts, which takes about 15 seconds. The TNC stops while it does.", "CommsUnit", System.Windows.Forms.MessageBoxButtons.OKCancel) == System.Windows.Forms.DialogResult.OK) Post("/api/update", "{\"action\":\"install\"}"); };
+            menu.Items.Add(upd);
+            menu.Items.Add("Restart the service", null, (s, e) => { if (System.Windows.Forms.MessageBox.Show("Restart the CommsUnit service? It takes about 15 seconds. The TNC stops while it does.", "CommsUnit", System.Windows.Forms.MessageBoxButtons.OKCancel) == System.Windows.Forms.DialogResult.OK) Post("/api/service", "{\"action\":\"restart\"}"); });
+            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            menu.Items.Add("Hide this icon (the station keeps running)", null, (s, e) => ctx.ExitThread());
+            icon.ContextMenuStrip = menu;
+            icon.DoubleClick += (s, e) => { var u = Url(); if (u != null) Ui.Launch(u); };
+            icon.Visible = true;
+            var timer = new System.Windows.Forms.Timer { Interval = 15000 };
+            string told = null;
+            Action refresh = () =>
+            {
+                try
+                {
+                    var st = GetJson("/api/service"); var up = GetJson("/api/update");
+                    string state = st == null ? "not answering" : Convert.ToString(st["state"]) == "running" ? "running" : Convert.ToString(st["state"]);
+                    string av = up != null && up["available"] != null ? Convert.ToString(up["available"]) : null;
+                    string tip = "CommsUnit service: " + state + (av != null ? ". Update " + av + " ready" : "");
+                    icon.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
+                    upd.Visible = av != null; upd.Text = av != null ? "Install CommsUnit " + av : ""; upd.Tag = "CommsUnit " + av;
+                    if (av != null && told != av) { told = av; try { icon.ShowBalloonTip(8000, "CommsUnit " + av + " is available", "Right-click this icon, or open CommsUnit, to install it.", System.Windows.Forms.ToolTipIcon.Info); } catch { } }
+                }
+                catch { }
+            };
+            timer.Tick += (s, e) => refresh();
+            timer.Start(); refresh();
+            Log.Write("Tray icon for the service is showing");
+            System.Windows.Forms.Application.Run(ctx);
+            timer.Stop(); icon.Visible = false; icon.Dispose(); mx.ReleaseMutex();
+        }
+        static string Url() { try { var u = File.ReadAllText(Path.Combine(Program.AppDataDir, "instance.txt")).Trim(); return u.Length > 0 ? u : null; } catch { return null; } }
+        static Dictionary<string, object> GetJson(string path)
+        {
+            var u = Url(); if (u == null) return null; var uri = new Uri(u);
+            using (var wc = new WebClient()) { return Program.Json.DeserializeObject(wc.DownloadString("http://127.0.0.1:" + uri.Port + path + uri.Query)) as Dictionary<string, object>; }
+        }
+        static void Post(string path, string body)
+        {
+            try { var u = Url(); if (u == null) return; var uri = new Uri(u); using (var wc = new WebClient()) { wc.Headers["Content-Type"] = "application/json"; wc.UploadString("http://127.0.0.1:" + uri.Port + path + uri.Query, body); } }
+            catch (Exception ex) { System.Windows.Forms.MessageBox.Show("The service didn't answer: " + ex.Message, "CommsUnit"); }
+        }
+    }
+
     static class WinService
     {
         public const string Name = "CommsUnit";
@@ -8372,7 +8692,33 @@ namespace CommsUnit
             catch (Exception ex) { return "ERROR " + ex.Message; }
         }
                 // "Open the window at sign-in, minimized": a shortcut in the Startup folder of the person whose files these are.
-        static string StartupLink()
+        static string StartupLink() { return StartupLink("CommsUnit window.lnk"); }
+        static string TrayLink() { return StartupLink("CommsUnit tray.lnk"); }
+        public static bool TrayOn { get { try { var l = TrayLink(); return l != null && File.Exists(l); } catch { return false; } } }
+        // The tray icon at sign-in: a shortcut that starts CommsUnit with --tray, which shows the icon and nothing else.
+        public static void SetTray(bool on)
+        {
+            if (!Program.IsWindows) return;
+            var link = TrayLink(); if (link == null) throw new Exception("Couldn't find your Startup folder.");
+            if (!on) { if (File.Exists(link)) File.Delete(link); Log.Write("Service: no tray icon at sign-in"); return; }
+            MakeLink(link, "--tray", 1, "Shows the CommsUnit tray icon when you sign in");
+            Log.Write("Service: the tray icon shows at sign-in (" + link + ")");
+        }
+        static void MakeLink(string link, string args, int style, string desc)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(link));
+            string exe = Assembly.GetExecutingAssembly().Location;
+            var t = Type.GetTypeFromProgID("WScript.Shell"); var sh = Activator.CreateInstance(t);
+            var sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { link });
+            var st = sc.GetType();
+            st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { exe });
+            st.InvokeMember("Arguments", BindingFlags.SetProperty, null, sc, new object[] { args });
+            st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { Path.GetDirectoryName(exe) });
+            st.InvokeMember("WindowStyle", BindingFlags.SetProperty, null, sc, new object[] { style });
+            st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { desc });
+            st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+        }
+        static string StartupLink(string file)
         {
             string startup;
             if (Program.ServiceMode)
@@ -8383,7 +8729,7 @@ namespace CommsUnit
                 startup = Path.Combine(profile.FullName, @"AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup");
             }
             else startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-            return string.IsNullOrEmpty(startup) ? null : Path.Combine(startup, "CommsUnit window.lnk");
+            return string.IsNullOrEmpty(startup) ? null : Path.Combine(startup, file);
         }
         public static bool SignInOn { get { try { var l = StartupLink(); return l != null && File.Exists(l); } catch { return false; } } }
         public static void SetSignIn(bool on)
@@ -8391,17 +8737,7 @@ namespace CommsUnit
             if (!Program.IsWindows) throw new Exception("Available on Windows.");
             var link = StartupLink(); if (link == null) throw new Exception("Couldn't find your Startup folder.");
             if (!on) { if (File.Exists(link)) File.Delete(link); Log.Write("Service: the window no longer opens at sign-in"); return; }
-            Directory.CreateDirectory(Path.GetDirectoryName(link));
-            string exe = Assembly.GetExecutingAssembly().Location;
-            var t = Type.GetTypeFromProgID("WScript.Shell"); var sh = Activator.CreateInstance(t);
-            var sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { link });
-            var st = sc.GetType();
-            st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { exe });
-            st.InvokeMember("Arguments", BindingFlags.SetProperty, null, sc, new object[] { "--minimized" });
-            st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { Path.GetDirectoryName(exe) });
-            st.InvokeMember("WindowStyle", BindingFlags.SetProperty, null, sc, new object[] { 7 });
-            st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "Opens the CommsUnit window, minimized, when you sign in" });
-            st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+            MakeLink(link, "--minimized", 7, "Opens the CommsUnit window, minimized, when you sign in");
             Log.Write("Service: the window opens at sign-in, minimized (" + link + ")");
         }
         public static Dictionary<string, object> Status()
@@ -8412,7 +8748,7 @@ namespace CommsUnit
                 var q = Sc("query " + Name);
                 if (q.Contains("RUNNING")) state = "running"; else if (q.Contains("STOPPED")) state = "stopped"; else if (q.Contains("START_PENDING")) state = "starting"; else if (q.Contains("STOP_PENDING")) state = "stopping"; else if (q.Contains("1060") || q.Contains("does not exist")) state = "none"; else if (q.Length > 0 && !q.StartsWith("ERROR")) state = "other";
             }
-            return new Dictionary<string, object> { { "installed", state != "none" }, { "state", state }, { "thisIsService", Program.ServiceMode }, { "signin", SignInOn }, { "windows", Program.IsWindows }, { "audio", AudioProblem }, { "dataDir", Program.AppDataDir } };
+            return new Dictionary<string, object> { { "installed", state != "none" }, { "state", state }, { "thisIsService", Program.ServiceMode }, { "signin", SignInOn }, { "tray", TrayOn }, { "windows", Program.IsWindows }, { "audio", AudioProblem }, { "dataDir", Program.AppDataDir } };
         }
         // Runs the given sc.exe lines elevated (one administrator prompt) and waits for them.
         static void Elevated(IEnumerable<string> lines, string what)
@@ -8439,10 +8775,12 @@ namespace CommsUnit
                 "sc.exe failure " + Name + " reset= 86400 actions= restart/5000/restart/15000/restart/60000",
                 "sc.exe start " + Name }, "installed and started");
             if (!(bool)Status()["installed"]) throw new Exception("The service wasn't created. The log has details.");
+            if (Settings.Get("svcTray") != "false") try { SetTray(true); } catch (Exception ex) { Log.Write("Service: tray icon at sign-in: " + ex.Message); }
         }
         public static void Uninstall()
         {
             Elevated(new[] { "sc.exe stop " + Name, "ping -n 4 127.0.0.1 >nul", "sc.exe delete " + Name }, "stopped and removed");
+            try { SetTray(false); SetSignIn(false); } catch { }
         }
         // A copy started by hand hands the station over to the service: it stops the TNC and links, then opens a
         // window onto the service once it's up, and exits.
@@ -8458,7 +8796,21 @@ namespace CommsUnit
                 {
                     Thread.Sleep(1000);
                     string now = ""; try { now = File.ReadAllText(inst).Trim(); } catch { }
-                    if (now.Length > 0 && now != mine && Program.SelfTestPublic(now)) { if (!Program.ServiceMode) Ui.Launch(now); Thread.Sleep(1500); Environment.Exit(0); }
+                    if (now.Length > 0 && now != mine && Program.SelfTestPublic(now))
+                    {
+                        // Open windows move over to the service by themselves; open one only if none was open.
+                        bool windows = Program.WindowsOpen;
+                        Events.Publish(new Dictionary<string, object> { { "type", "moved" }, { "url", now }, { "ts", Jobs.Now() } });
+                        Thread.Sleep(2500);
+                        if (!Program.ServiceMode && Program.IsWindows)
+                        {
+                            // this copy's tray icon goes; the service's tray icon takes its place
+                            try { Tray.Hide(); } catch { }
+                            try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, windows ? "--tray" : "") { UseShellExecute = true }); } catch (Exception ex) { Log.Write("Service: tray icon: " + ex.Message); if (!windows) Ui.Launch(now); }
+                        }
+                        else if (!Program.ServiceMode && !windows) Ui.Launch(now);
+                        Environment.Exit(0);
+                    }
                 }
                 Log.Write("The service didn't come up within 2 minutes; this copy keeps running");
                 Links.Resume();
@@ -10758,7 +11110,7 @@ namespace CommsUnit
                     catch (Exception ex) { Log.Write("Port " + p + " unavailable: " + ex.Message); }
                 }
             }
-            if (listener == null) { listener = new TcpListener(IPAddress.Loopback, port); listener.Start(); }
+            if (listener == null) { var l = new TcpListener(IPAddress.Loopback, port); l.Start(); listener = l; }
             int actual = ((IPEndPoint)listener.LocalEndpoint).Port;
             new Thread(AcceptLoop) { IsBackground = true }.Start();
             return actual;
@@ -10894,6 +11246,19 @@ namespace CommsUnit
                 {
                     case "/": Log.Write("Window loaded the page"); ServeIndex(s); return;
                     case "/api/ping": SendJson(s, Ok()); return;
+                    case "/api/update":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action") ?? "";
+                                if (a == "check") { string msg = Updater.Check(true); var st = Updater.Status(); st["message"] = msg; SendJson(s, st); return; }
+                                if (a == "install") { SendJson(s, Ok()); ThreadPool.QueueUserWorkItem(_ => { try { Updater.Install(); } catch (Exception ex) { Log.Write("Updates: " + ex.Message); Events.Publish(new Dictionary<string, object> { { "type", "update" }, { "error", ex.Message } }); } }); return; }
+                                if (a == "rollback") { Updater.Rollback(); SendJson(s, Ok()); return; }
+                                if (a == "settings") { if (b.ContainsKey("autoCheck")) Settings.Set("updCheck", Bool(b, "autoCheck") ? "true" : "false"); if (b.ContainsKey("autoInstall")) Settings.Set("updAuto", Bool(b, "autoInstall") ? "true" : "false"); SendJson(s, Updater.Status()); return; }
+                                throw new Exception("Unknown action.");
+                            }
+                            SendJson(s, Updater.Status()); return;
+                        }
                     case "/api/service":
                         {
                             try
@@ -10903,6 +11268,8 @@ namespace CommsUnit
                                     var b = Body(r); string a = Str(b, "action") ?? "";
                                     if (a == "install") { WinService.Install(); var st = WinService.Status(); st["handover"] = true; SendJson(s, st); return; }
                                     if (a == "uninstall") { WinService.Uninstall(); SendJson(s, WinService.Status()); return; }
+                                    if (a == "restart") { if (!Program.ServiceMode) throw new Exception("This copy isn't the service."); SendJson(s, Ok()); Updater.Restart("Restarting the service"); return; }
+                                    if (a == "tray") { Settings.Set("svcTray", Bool(b, "on") ? "true" : "false"); WinService.SetTray(Bool(b, "on")); SendJson(s, WinService.Status()); return; }
                                     if (a == "signin") { WinService.SetSignIn(Bool(b, "on")); SendJson(s, WinService.Status()); return; }
                                     if (a == "handover") { if (Program.ServiceMode) throw new Exception("This is the service."); SendJson(s, Ok()); WinService.HandOver(); return; }
                                     throw new Exception("Unknown action");

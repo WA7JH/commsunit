@@ -62,7 +62,7 @@ Without internet, CommsUnit keeps working on radio alone and uses the map pieces
 | Connected-mode packet to a BBS or node | **Operate > Packet terminal** |
 | Link with other CommsUnits, such as an EOC and field stations | **Configuration > Connections > Other CommsUnits** |
 | Let other programs use the TNC (YAAC, APRSIS32, Winlink Express) | **Connect apps** |
-| Run an unattended station that starts with Windows | **Configuration > Windows service** |
+| Run an unattended station that starts with Windows, with a tray icon | **Configuration > Windows service** |
 
 ## Linking two stations, in short
 
@@ -78,4 +78,4 @@ Without internet, CommsUnit keeps working on radio alone and uses the map pieces
 
 ## Updating
 
-Download the new zip and unzip it over the old one. Your settings carry over. The **What's new** sections in `README - CommsUnit.txt` and on each [release](https://github.com/WA7JH/commsunit/releases) list the changes.
+CommsUnit checks for updates about once a day. When one is ready, an amber **Update** chip appears at the top: click it, read what's new, and **Install now**. CommsUnit restarts in about 15 seconds and your settings carry over. Linked stations get the update from the services host, even without internet. (Before 3.14, download the new zip and unzip it over the old one.) The **What's new** sections in `README - CommsUnit.txt` and on each [release](https://github.com/WA7JH/commsunit/releases) list the changes.
