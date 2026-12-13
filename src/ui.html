@@ -388,7 +388,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .playbar{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:900;background:var(--panel,#1b232b);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:min(820px,calc(100% - 260px));box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .playbar select{width:auto;flex:0 0 auto}.playbar .pt{font:600 18px/1.1 var(--mono,monospace);min-width:13ch;text-align:center}.playbar input[type=range]{flex:1;min-width:200px}.playbar .pk{display:flex;gap:6px;flex-wrap:wrap;width:100%;font-size:12px}.playbar .pk span{border:1px solid var(--line);border-radius:999px;padding:1px 8px}.playbar .pk button{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 4px}
 .playmk{position:relative}.playmk .pl{position:absolute;left:100%;top:-4px;margin-left:4px;white-space:nowrap;font:600 11px/1.25 system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}.playmk .pl i{display:block;font-weight:400;font-style:normal;opacity:.85;max-width:240px;overflow:hidden;text-overflow:ellipsis}.playmk.dead{opacity:.35}
-.hostchip{cursor:pointer;gap:6px}.hostchip .hdot{width:8px;height:8px;border-radius:50%;background:var(--ok,#3fb950);display:inline-block}.hostchip.amber .hdot{background:#F0B03C}.hostchip.red .hdot{background:#E5484D}.hostchip .harr{display:inline-block;width:10px;opacity:0;font-size:11px;transition:opacity .25s}.hostchip.flash .harr{opacity:1}
+.hostchip{cursor:pointer;gap:6px}.sochip{cursor:pointer;margin-left:6px}.sochip.rejoin{border-color:var(--accent);color:var(--accent)}.hostchip .hdot{width:8px;height:8px;border-radius:50%;background:var(--ok,#3fb950);display:inline-block}.hostchip.amber .hdot{background:#F0B03C}.hostchip.red .hdot{background:#E5484D}.hostchip .harr{display:inline-block;width:10px;opacity:0;font-size:11px;transition:opacity .25s}.hostchip.flash .harr{opacity:1}
 .ncbtn{cursor:pointer;font-weight:600}.ncbtn.held{border-color:#F0B03C;color:#F0B03C}.ncbtn.req{border-color:var(--amber-dim)}.ncbtn.release{background:#F0B03C;color:#10161B;border-color:#F0B03C}
 .oreq{background:none;border:0}@keyframes oreqpulse{0%,100%{outline-color:#F0B03C}50%{outline-color:rgba(240,176,60,.2)}}
 .notestack{position:fixed;right:16px;bottom:16px;z-index:1900;display:flex;flex-direction:column;gap:8px;max-width:560px}
@@ -818,7 +818,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
       <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
       <button class="chip netpill ok" id="chipNet" title="Internet: working. Click to work offline."><i></i><span>Online</span></button>
-      <button class="chip hostchip" id="hostChip" hidden type="button" title="Services host"><span class="hdot"></span><span class="htxt"></span><span class="harr" aria-hidden="true"></span></button>
+      <button class="chip hostchip" id="hostChip" hidden type="button" title="Services host"><span class="hdot"></span><span class="htxt"></span><span class="harr" aria-hidden="true"></span></button><button class="chip sochip" id="soChip" hidden type="button"></button>
       <button class="chip ncbtn" id="ncBtn" hidden type="button"></button>
       <button class="chip" id="chipTnc" type="button" style="cursor:pointer" title="Start the TNC"><i></i><span>TNC stopped</span></button>
     </div>
@@ -5160,12 +5160,21 @@ const HOSTCHIP = {
   show(d){
     this.d = d; const b = $('#hostChip'); if (!b) return;
     const g = d && d.gateway, linked = d && d.on && (d.linkedCount || 0) > 0;
+    const so = $('#soChip');
+    if (so) {   // Sign off while linked; Rejoin after signing off
+      const off = !!(d && (d.on || d.linkOn) && d.signedOff);
+      so.hidden = !(off || (linked && !d.signedOff));
+      so.textContent = off ? 'Rejoin' : 'Sign off';
+      so.className = 'chip sochip' + (off ? ' rejoin' : '');
+      so.title = off ? 'Reconnect to the linked network and catch up on what you missed' : 'Disconnect from the linked network, for when you\'re leaving for somewhere off it';
+    }
+    if (d && d.signedOff) { b.hidden = true; return; }
     b.hidden = !linked; if (!linked) return;
     const a = d.hostAct || {}, bad = a.result === 'err';
     let txt, cls, tip;
-    if (!g) { txt = d.gwAlone ? 'No services host' : 'Host: choosing…'; cls = d.gwAlone ? 'red' : 'amber'; tip = d.gwAlone ? 'No linked station with internet can host services.' : 'A services host is chosen once a linked station has internet.'; }
+    if (!g) { txt = d.gwAlone ? 'No services host' : 'Connected: choosing a host…'; cls = d.gwAlone ? 'red' : 'amber'; tip = d.gwAlone ? 'No linked station with internet can host services.' : 'A services host is chosen once a linked station has internet.'; }
     else if (g.me) { txt = 'Hosting for ' + d.linkedCount + ' station' + (d.linkedCount === 1 ? '' : 's'); cls = bad ? 'amber' : ''; }
-    else { txt = 'Host: ' + g.name; cls = !g.reach ? 'red' : bad ? 'amber' : ''; }
+    else { txt = 'Connected to: ' + g.name; cls = !g.reach ? 'red' : bad ? 'amber' : ''; }
     if (g) {
       const when = a.lastAt ? new Date(a.lastAt).toLocaleTimeString() : '';
       tip = g.me ? (a.lastAt ? 'Received from ' + (a.lastFrom || 'a linked station') + ' ' + when + ' (' + a.lastWhat + ')' : 'Nothing received from linked stations yet') + ' · ' + (a.count10 || 0) + ' items in the last 10 minutes · ' + (a.relayed10 || 0) + ' objects sent to APRS-IS for others since start'
@@ -5181,7 +5190,8 @@ const HOSTCHIP = {
     if (!this.reloadT) this.reloadT = setTimeout(async () => { this.reloadT = null; try { const d = await api('/api/links'); this.show(d); } catch(e){} }, ev.dir === 'result' ? 200 : 3000);
   }
 };
-setInterval(async () => { if (!HOSTCHIP.d || !HOSTCHIP.d.on) return; try { HOSTCHIP.show(await api('/api/links')); } catch(e){} }, 30000);
+setInterval(async () => { if (!HOSTCHIP.d || !(HOSTCHIP.d.on || HOSTCHIP.d.linkOn)) return; try { HOSTCHIP.show(await api('/api/links')); } catch(e){} }, 30000);
+$('#soChip').addEventListener('click', async () => { if (LINK.d && LINK.d.signedOff) await LINK.rejoin(); else { LINK.d = LINK.d || HOSTCHIP.d; await LINK.signOff(); } try { HOSTCHIP.show(LINK.d); } catch(e){} });
 $('#hostChip').addEventListener('click', () => { go('setup'); try { CFM.show('radio', true); } catch(e){} setTimeout(() => { const h = [...document.querySelectorAll('#lkMesh h4')].find(x => /Services host/.test(x.textContent)); if (h) h.scrollIntoView({block:'center'}); }, 200); });
 const GW = {
   d:null,

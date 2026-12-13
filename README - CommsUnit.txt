@@ -1013,6 +1013,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.12.0
+- The host chip in the top bar reads "Connected to: <host>" instead of
+  "Host: <host>".
+- A Sign off chip in the top bar, shown only while linked. It hands on Net
+  Control or backup first and asks before disconnecting. After signing off
+  it becomes Rejoin.
+
 What's new in 3.11.0
 - Run as a Windows service, for unattended stations: Configuration >
   Windows service > Install (one administrator prompt). Starts at boot,
