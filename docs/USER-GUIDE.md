@@ -448,6 +448,21 @@ Editing a drawing keeps its shape; drag its marker to move it.
 
 Drawing works on the full screen map too. While you draw, clicks on stations and objects add a point instead of opening them.
 
+### Finding an address
+
+**Address** on the map (top left, under Weather) finds a street address and marks it, even with no internet.
+
+- **Type** a number and street, in any order, with or without the city: `6962 Treemont Ln NE`, `treemont 6962`. "Avenue" finds AVE, "northeast" finds NE, and directions (N, NE, SW…) are ignored when the address file doesn't have them. Results come as you type.
+- **Click a result** (or press Enter for the first one) to zoom there and mark it. The marker's window has **Place an object here**, which opens a new object at that spot with the address as its comment, and **Clear**.
+- **Search online** (or Enter when nothing is saved for it) asks OpenStreetMap's Nominatim, one search at a time, never as you type, as its usage policy asks. A linked station without internet asks through the services host. Don't type anything confidential: online searches go to OpenStreetMap's server.
+
+The addresses come from **Configuration, Address search**:
+
+- **Download from OpenAddresses.** OpenAddresses gathers the address points that counties and cities publish. It needs your own free key: make an account at batch.openaddresses.io and copy a key from Profile, Tokens. Choose your state and **Show areas**: counties within about 40 km of your station are ticked. **Download the ticked areas.** Each area keeps the license its county or city publishes it under; the list shows it. Saved areas are checked for newer versions monthly.
+- **Add your own file:** a county's or agency's address points as GeoJSON or CSV (a .gz is fine), with latitude and longitude. Match the columns (full address, or number and street; unit, city, ZIP); if the file has a status column, untick historical or retired addresses. Kitsap County's Site Address Points, from its open data site, works this way.
+- **Linked stations** get the services host's address files over the links in the background, like the FAA registry. **Remove** on one of those keeps it from coming back.
+- **Coverage:** some counties don't publish address points, and OpenStreetMap's own addresses are thin in rural areas. Search for a few addresses you know before relying on it.
+
 ### History playback
 
 CommsUnit keeps every position it hears (from its radio, APRS-IS and linked stations), with each object's symbol and comment, for 7 days. Aircraft and ships are kept every 15 and 30 seconds.
@@ -1032,6 +1047,7 @@ Everything is in `%LOCALAPPDATA%\CommsUnit`:
 | `forms.json` | ICS forms sent, received and drafted. |
 | `highlights.json` | Highlights shared with linked CommsUnits. |
 | `reference\` | The NIFOG, AUXFOG and documents you added. |
+| `addresses\` | Saved address points for Find an address. |
 
 Your radio settings are in Dire Wolf's own `direwolf.conf`, in the Dire Wolf folder. CommsUnit edits it for you and saves a few settings of its own there as comment lines.
 

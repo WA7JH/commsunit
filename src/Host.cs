@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.9.0.0")]
+[assembly: AssemblyVersion("3.10.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.9.0.0")]
+[assembly: AssemblyFileVersion("3.10.0.0")]
 
 namespace CommsUnit
 {
@@ -158,7 +158,7 @@ namespace CommsUnit
             string url = "http://127.0.0.1:" + Port + "/?t=" + Token;
             Log.Write("Listening on 127.0.0.1:" + Port);
             ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init(); MsgHost.Init(); Net.Init(); LightList.Init();
-            IsCache.Init(); RfCache.Init(); History.Init(); AcTypes.Init();
+            IsCache.Init(); RfCache.Init(); History.Init(); AcTypes.Init(); Addr.Init();
             IsBeacon.Init();
             AprsIs.AutoStart();
             Adsb.AutoStart();
@@ -2838,7 +2838,7 @@ namespace CommsUnit
         static bool Sends(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "send"; }
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
-        static bool Live(string k) { return k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
+        static bool Live(string k) { return k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
         static bool Chatty(string k) { return k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
@@ -3013,6 +3013,8 @@ namespace CommsUnit
                 case "fileInfo": OnFileInfo(msg, origin); return;
                 case "fileGet": OnFileGet(msg, origin); return;
                 case "fileChunk": OnFileChunk(msg); return;
+                case "addrList": OnAddrList(msg, origin); return;
+                case "addrListR": OnAddrListR(msg); return;
                 case "formAck": case "formRead": case "formReply": OnFormReceipt(msg, kind); return;
                 case "netResp": OnNetResp(msg); return;
                 case "isRelAck": OnIsRelAck(msg); return;
@@ -3560,8 +3562,8 @@ namespace CommsUnit
         static bool NetAllowed(string url)
         {
             Uri u; if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) return false;
-            var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tile.openstreetmap.org", "mesonet.agron.iastate.edu", "nowcoast.noaa.gov", "api.weather.gov" };
-            foreach (var k in new[] { "wxRadarBase", "wxNwsBase", "wxLtgBase", "tileBase", "netRelayAllow" }) { var v = Settings.Get(k); Uri b; if (!string.IsNullOrEmpty(v) && Uri.TryCreate(v, UriKind.Absolute, out b)) hosts.Add(b.Host); }
+            var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tile.openstreetmap.org", "mesonet.agron.iastate.edu", "nowcoast.noaa.gov", "api.weather.gov", "nominatim.openstreetmap.org" };
+            foreach (var k in new[] { "wxRadarBase", "wxNwsBase", "wxLtgBase", "tileBase", "nominatimBase", "netRelayAllow" }) { var v = Settings.Get(k); Uri b; if (!string.IsNullOrEmpty(v) && Uri.TryCreate(v, UriKind.Absolute, out b)) hosts.Add(b.Host); }
             return hosts.Contains(u.Host);
         }
         public static byte[] NetGet(string url, string accept)
@@ -3757,7 +3759,12 @@ namespace CommsUnit
         class Prep { public long Ts; public byte[] Gz; public string Sha, Districts; public int Chunks; public long Raw; }
         static readonly Dictionary<string, Prep> preps = new Dictionary<string, Prep>();
         const int ChunkSize = 393216;
-        public static string FilePathOf(string name) { return Path.Combine(Program.AppDataDir, name == "faa" ? "faa-registry.tsv" : "lightlist.json"); }
+        public static string FilePathOf(string name) { if (name.StartsWith("addr:")) return Addr.FileOf(name.Substring(5)); return Path.Combine(Program.AppDataDir, name == "faa" ? "faa-registry.tsv" : "lightlist.json"); }
+        public static string WhatOf(string name) { if (name.StartsWith("addr:")) { var m = Addr.SourceMeta(name.Substring(5)); var pm = PendingAddr(name.Substring(5)); return "addresses for " + (m != null ? Convert.ToString(m["name"]) : pm != null ? Convert.ToString(pm["name"]) : name.Substring(5)); } return name == "faa" ? "FAA registry" : "Light List"; }
+        static bool FileName(string n) { return n == "faa" || n == "lightlist" || System.Text.RegularExpressions.Regex.IsMatch(n ?? "", @"^addr:[a-z0-9-]{3,80}$"); }
+        static readonly Dictionary<string, Dictionary<string, object>> addrPending = new Dictionary<string, Dictionary<string, object>>();
+        static Dictionary<string, object> PendingAddr(string id) { lock (addrPending) { Dictionary<string, object> m; return addrPending.TryGetValue(id, out m) ? m : null; } }
+        public static List<string> XferNames() { lock (xfers) return xfers.Keys.ToList(); }
         static long FileTs(string name) { var p = FilePathOf(name); try { return File.Exists(p) ? (long)(File.GetLastWriteTimeUtc(p) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds : 0; } catch { return 0; } }
         static Prep Prepare(string name)
         {
@@ -3782,11 +3789,12 @@ namespace CommsUnit
                 var x = XferOf(name); if (x != null && x.State == "copying") continue;
                 Originate("fileQ", "chat", null, new Dictionary<string, object> { { "to", GatewayId }, { "name", name }, { "have", FileTs(name) }, { "districts", name == "lightlist" ? LightList.WantDistricts() : "" } }, null);
             }
+            Originate("addrList", "chat", null, new Dictionary<string, object> { { "to", GatewayId } }, null);
         }
         static void OnFileQ(Dictionary<string, object> msg, string origin)
         {
             var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId || !IsGateway) return;
-            string name = J(d, "name"); if (name != "faa" && name != "lightlist") return;
+            string name = J(d, "name"); if (!FileName(name)) return;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Prep p; try { p = Prepare(name); } catch (Exception ex) { Log.Write("Sharing " + name + ": " + ex.Message); return; }
@@ -3794,6 +3802,27 @@ namespace CommsUnit
                 if (name == "lightlist") { var want = (J(d, "districts") ?? "").Split(',').Where(x => x.Length > 0); var have = (p.Districts ?? "").Split(','); if (want.Any(w => !have.Contains(w))) return; }
                 Originate("fileInfo", "chat", null, new Dictionary<string, object> { { "to", origin }, { "name", name }, { "ts", p.Ts }, { "size", p.Gz.Length }, { "raw", p.Raw }, { "chunks", p.Chunks }, { "sha", p.Sha }, { "host", MyName } }, null);
             });
+        }
+        // The host's address files: the station asks for the ones it hasn't got (or has older), unless it removed them.
+        static void OnAddrList(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId || !IsGateway) return;
+            var list = Addr.Sources().Select(x => { var m = new Dictionary<string, object>(x); m["ts"] = FileTs("addr:" + J(x, "id")); return m; }).Where(m => L(m, "ts") > 0).ToList();
+            if (list.Count > 0) Originate("addrListR", "chat", null, new Dictionary<string, object> { { "to", origin }, { "list", list } }, null);
+        }
+        static void OnAddrListR(Dictionary<string, object> msg)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            var list = (d.ContainsKey("list") ? d["list"] as System.Collections.IEnumerable : null)?.Cast<object>().ToList() ?? new List<object>();
+            foreach (var m in list.OfType<Dictionary<string, object>>())
+            {
+                string id = J(m, "id"); if (string.IsNullOrEmpty(id) || !FileName("addr:" + id) || Addr.Ignored(id)) continue;
+                var mine = Addr.SourceMeta(id); if (mine != null && J(mine, "fromHost") != "True" && J(mine, "kind") != "oa") continue;   // one of this station's own files
+                lock (addrPending) addrPending[id] = m;
+                var x = XferOf("addr:" + id); if (x != null && x.State == "copying") continue;
+                if (FileTs("addr:" + id) + 60000 >= L(m, "ts")) continue;
+                Originate("fileQ", "chat", null, new Dictionary<string, object> { { "to", GatewayId }, { "name", "addr:" + id }, { "have", FileTs("addr:" + id) }, { "districts", "" } }, null);
+            }
         }
         static void OnFileGet(Dictionary<string, object> msg, string origin)
         {
@@ -3818,7 +3847,7 @@ namespace CommsUnit
         static void OnFileInfo(Dictionary<string, object> msg, string origin)
         {
             var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
-            string name = J(d, "name"); if (name != "faa" && name != "lightlist") return;
+            string name = J(d, "name"); if (!FileName(name)) return;
             var x = new Xfer { Name = name, From = J(d, "host") ?? NameOf(origin), Ts = L(d, "ts"), Size = L(d, "size"), Chunks = (int)L(d, "chunks"), Sha = J(d, "sha"), State = "copying" };
             lock (xfers) { Xfer cur; if (xfers.TryGetValue(name, out cur) && cur.State == "copying") return; xfers[name] = x; }
             new Thread(() => Copy(x, origin)) { IsBackground = true, Name = "file-" + name }.Start();
@@ -3836,7 +3865,7 @@ namespace CommsUnit
                 using (var fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write))
                 {
                     fs.SetLength((long)x.Next * ChunkSize); fs.Position = fs.Length;
-                    Log.Write("Copying the " + (x.Name == "faa" ? "FAA registry" : "Light List") + " from " + x.From + (x.Next > 0 ? " (picking up at " + (x.Next * 100 / Math.Max(1, x.Chunks)) + "%)" : ""));
+                    Log.Write("Copying the " + WhatOf(x.Name) + " from " + x.From + (x.Next > 0 ? " (picking up at " + (x.Next * 100 / Math.Max(1, x.Chunks)) + "%)" : ""));
                     DateTime lastPub = DateTime.MinValue;
                     while (x.Next < x.Chunks)
                     {
@@ -3859,16 +3888,16 @@ namespace CommsUnit
                 }
                 byte[] gz = File.ReadAllBytes(part); string sha; using (var h = System.Security.Cryptography.SHA256.Create()) sha = Convert.ToBase64String(h.ComputeHash(gz));
                 if (sha != x.Sha) { File.Delete(part); File.Delete(meta); throw new Exception("the copy didn't check out; it will start over later"); }
-                string target = FilePathOf(x.Name), tmp = target + ".new";
+                string target = FilePathOf(x.Name), tmp = target + ".new"; Directory.CreateDirectory(Path.GetDirectoryName(target));
                 using (var src = new System.IO.Compression.GZipStream(new MemoryStream(gz), System.IO.Compression.CompressionMode.Decompress)) using (var o = File.Create(tmp)) src.CopyTo(o);
                 if (File.Exists(target)) File.Delete(target); File.Move(tmp, target);
                 File.SetLastWriteTimeUtc(target, new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(x.Ts));
                 File.Delete(part); File.Delete(meta);
-                if (x.Name == "faa") AcRegistry.Reload(); else LightList.Reload();
+                if (x.Name == "faa") AcRegistry.Reload(); else if (x.Name == "lightlist") LightList.Reload(); else Addr.Adopt(x.Name.Substring(5), PendingAddr(x.Name.Substring(5)));
                 x.State = "done"; x.Done = DateTime.UtcNow;
-                Log.Write("Copied the " + (x.Name == "faa" ? "FAA registry" : "Light List") + " from " + x.From + " (" + (x.Size / 1048576.0).ToString("0.0") + " MB over the links)");
+                Log.Write("Copied the " + WhatOf(x.Name) + " from " + x.From + " (" + (x.Size / 1048576.0).ToString("0.0") + " MB over the links)");
             }
-            catch (Exception ex) { x.State = "stopped: " + ex.Message; Log.Write("Copying the " + (x.Name == "faa" ? "FAA registry" : "Light List") + " from " + x.From + " stopped: " + ex.Message); fileAskAt = DateTime.UtcNow.AddMinutes(-8); }
+            catch (Exception ex) { x.State = "stopped: " + ex.Message; Log.Write("Copying the " + WhatOf(x.Name) + " from " + x.From + " stopped: " + ex.Message); fileAskAt = DateTime.UtcNow.AddMinutes(-8); }
             Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", Net.Online } });
         }
         // ---- APRS messages across linked stations: the addressed station sends its ack (and replies) back the way the
@@ -4447,9 +4476,9 @@ namespace CommsUnit
             var faa = Path.Combine(Program.AppDataDir, "faa-registry.tsv");
             rows.Add(Row("faa", "FAA aircraft registry", Svc2("faa", AcRegistry.State == "downloading" || File.Exists(faa)), AcRegistry.State == "downloading" ? "Downloading" : "Checked monthly", File.Exists(faa) ? "Saved " + Age(File.GetLastWriteTimeUtc(faa)) + ", " + (new FileInfo(faa).Length / 1048576.0).ToString("0") + " MB" : ""));
             rows.Add(Row("lightlist", "Coast Guard Light List (buoys and lights)", Svc2("lightlist", LightList.Count > 0 || LightList.State == "downloading"), LightList.State == "downloading" ? "Downloading " + LightList.Detail : LightList.Districts.Length > 0 ? "District " + LightList.Districts + ", checked weekly" : "", LightList.Count > 0 ? LightList.Count.ToString("N0") + " aids, saved " + Age(LightList.Fetched) : ""));
-            foreach (var nm in new[] { "faa", "lightlist" })
+            foreach (var nm in Links.XferNames())
             {
-                var x = Links.XferOf(nm); if (x == null) continue; string what = nm == "faa" ? "FAA registry" : "Light List";
+                var x = Links.XferOf(nm); if (x == null) continue; string what = nm == "faa" ? "FAA registry" : nm == "lightlist" ? "Light List" : "A" + Links.WhatOf(nm).Substring(1);
                 string det = x.State == "copying" ? (x.Next * 100 / Math.Max(1, x.Chunks)) + "% of " + (x.Size / 1048576.0).ToString("0.0") + " MB over the links"
                     : x.State == "done" ? "Copy of " + new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(x.Ts).ToLocalTime().ToString("d MMM yyyy") + " received " + x.Done.ToLocalTime().ToString("HH:mm") : x.State.Replace("stopped: ", "Stopped: ");
                 rows.Add(Row("share:" + nm, what + " from " + x.From, x.State == "copying" ? "copying" : x.State == "done" ? "ok" : "down", det, ""));
@@ -7894,6 +7923,308 @@ namespace CommsUnit
             HttpServer.Send(s, 200, "application/pdf", File.ReadAllBytes(FileOf(m.Groups[1].Value)));
         }
     }
+    // ---------------------------------------------------------------- Address search (3.10)
+    // Address points kept on this computer and searched offline: county files from OpenAddresses (each user's own free
+    // key), files the operator adds, and copies from the services host. Online lookups (OpenStreetMap's Nominatim) only
+    // when asked, one at a time, cached, following its usage policy.
+    static class Addr
+    {
+        static readonly object gate = new object();
+        static string Dir { get { return Path.Combine(Program.AppDataDir, "addresses"); } }
+        static string IndexPath { get { return Path.Combine(Dir, "index.json"); } }
+        public static string FileOf(string id) { return Path.Combine(Dir, id + ".tsv"); }
+        const string OaHost = "https://batch.openaddresses.io";
+        static string OaBase { get { var v = Settings.Get("oaBase"); return string.IsNullOrEmpty(v) ? OaHost : v.TrimEnd('/'); } }
+        public static string State = "", Detail = "";
+        class Rec { public double Lat, Lon; public string A, City, Zip, T; public string Src; }
+        static List<Rec> recs; static List<Dictionary<string, object>> idx;
+        static string S(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : null; }
+        static long L(Dictionary<string, object> d, string k) { long v; long.TryParse(S(d, k) ?? "", out v); return v; }
+        static List<Dictionary<string, object>> Index()
+        {
+            if (idx != null) return idx; idx = new List<Dictionary<string, object>>();
+            try { if (File.Exists(IndexPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(IndexPath)) as object[]; if (a != null) idx = a.OfType<Dictionary<string, object>>().ToList(); } } catch { }
+            return idx;
+        }
+        static void SaveIndex() { try { Directory.CreateDirectory(Dir); File.WriteAllText(IndexPath, Program.Json.Serialize(idx)); } catch (Exception e) { Log.Write("Addresses: couldn't save the list: " + e.Message); } }
+        public static List<Dictionary<string, object>> Sources() { lock (gate) return Index().Select(x => new Dictionary<string, object>(x)).ToList(); }
+        public static Dictionary<string, object> SourceMeta(string id) { lock (gate) { var e = Index().FirstOrDefault(x => S(x, "id") == id); return e == null ? null : new Dictionary<string, object>(e); } }
+
+        // ---- the words of an address, one spelling each, so "Avenue" finds "AVE"
+        static readonly Dictionary<string, string> Abbr = new Dictionary<string, string> {
+            {"STREET","ST"},{"AVENUE","AVE"},{"AV","AVE"},{"ROAD","RD"},{"DRIVE","DR"},{"LANE","LN"},{"COURT","CT"},{"PLACE","PL"},{"BOULEVARD","BLVD"},{"HIGHWAY","HWY"},{"PARKWAY","PKWY"},{"CIRCLE","CIR"},
+            {"TERRACE","TER"},{"TRAIL","TRL"},{"POINT","PT"},{"NORTH","N"},{"SOUTH","S"},{"EAST","E"},{"WEST","W"},{"NORTHEAST","NE"},{"NORTHWEST","NW"},{"SOUTHEAST","SE"},{"SOUTHWEST","SW"},
+            {"APARTMENT","APT"},{"SUITE","STE"},{"MOUNT","MT"},{"FIRST","1ST"},{"SECOND","2ND"},{"THIRD","3RD"},{"FOURTH","4TH"},{"FIFTH","5TH"},{"SIXTH","6TH"},{"SEVENTH","7TH"},{"EIGHTH","8TH"},{"NINTH","9TH"},{"TENTH","10TH"},
+            {"SQUARE","SQ"},{"EXPRESSWAY","EXPY"},{"FREEWAY","FWY"},{"CROSSING","XING"},{"HEIGHTS","HTS"},{"JUNCTION","JCT"},{"LOOP","LOOP"},{"WAY","WAY"},{"KEY","KY"},{"CANYON","CYN"},{"CREEK","CRK"},{"LAKE","LK"},{"VIEW","VW"}};
+        static readonly HashSet<string> Dirs = new HashSet<string> { "N", "S", "E", "W", "NE", "NW", "SE", "SW" };
+        static List<string> Norm(string s)
+        {
+            var l = new List<string>();
+            foreach (var w in System.Text.RegularExpressions.Regex.Split((s ?? "").ToUpperInvariant(), @"[\s,.#]+")) { if (w.Length == 0) continue; string a; l.Add(Abbr.TryGetValue(w, out a) ? a : w); }
+            return l;
+        }
+        static List<Rec> Recs()
+        {
+            if (recs != null) return recs;
+            var all = new List<Rec>();
+            foreach (var e in Sources())
+            {
+                string id = S(e, "id"), f = FileOf(id); if (!File.Exists(f)) continue;
+                try
+                {
+                    foreach (var line in File.ReadLines(f))
+                    {
+                        var p = line.Split('\t'); if (p.Length < 3) continue; double la, lo;
+                        if (!double.TryParse(p[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out la) || !double.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lo)) continue;
+                        var r = new Rec { Lat = la, Lon = lo, A = p[2], City = p.Length > 3 ? p[3] : "", Zip = p.Length > 4 ? p[4] : "", Src = id };
+                        r.T = " " + string.Join(" ", Norm(r.A + " " + r.City + " " + r.Zip)) + " ";
+                        all.Add(r);
+                    }
+                }
+                catch (Exception ex) { Log.Write("Addresses: couldn't read " + id + ": " + ex.Message); }
+            }
+            lock (gate) recs = all;
+            return all;
+        }
+        static void Reload() { lock (gate) recs = null; ThreadPool.QueueUserWorkItem(_ => { try { Recs(); } catch { } }); Events.Publish(new Dictionary<string, object> { { "type", "addr" } }); }
+        public static void Init() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(8000); try { Recs(); } catch { } }); new Timer(_ => { try { AutoUpdate(); } catch { } }, null, 120000, 6 * 3600000); }
+
+        // Every word typed has to start a word of the address (a house number has to match exactly), except directions
+        // (N, NE...), which match when they're there and are ignored when the file doesn't have them.
+        public static Dictionary<string, object> Search(string q, int max)
+        {
+            var words = Norm(q); var list = Recs(); var hits = new List<Tuple<double, Rec>>();
+            var sw = System.Diagnostics.Stopwatch.StartNew(); int found = 0;
+            if (words.Count > 0)
+                foreach (var r in list)
+                {
+                    bool ok = true; double score = 0;
+                    foreach (var w in words)
+                    {
+                        bool num = w.All(char.IsDigit) && w.Length > 0;
+                        bool m = num ? r.T.Contains(" " + w + " ") : r.T.Contains(" " + w);
+                        if (m) { if (r.T.Contains(" " + w + " ")) score += 1; continue; }
+                        if (Dirs.Contains(w)) { score -= 0.2; continue; }
+                        ok = false; break;
+                    }
+                    if (!ok) continue;
+                    found++; if (hits.Count < 4000) hits.Add(Tuple.Create(score - r.T.Length * 0.002, r));
+                }
+            var pos = Station.Pos(); double plat = pos != null ? Convert.ToDouble(pos["lat"]) : double.NaN, plon = pos != null ? Convert.ToDouble(pos["lon"]) : double.NaN;
+            var top = hits.OrderByDescending(h => h.Item1).ThenBy(h => double.IsNaN(plat) ? 0 : Math.Abs(h.Item2.Lat - plat) + Math.Abs(h.Item2.Lon - plon)).Take(max)
+                .Select(h => new Dictionary<string, object> { { "a", h.Item2.A }, { "city", h.Item2.City }, { "zip", h.Item2.Zip }, { "lat", h.Item2.Lat }, { "lon", h.Item2.Lon }, { "src", h.Item2.Src } }).ToList();
+            return new Dictionary<string, object> { { "results", top }, { "found", found }, { "ms", sw.ElapsedMilliseconds }, { "total", list.Count }, { "loading", recs == null } };
+        }
+
+        // ---- sources the operator adds: the page reads the file and sends rows "lat lon address city zip"
+        public static Dictionary<string, object> Import(string name, string rows, string license)
+        {
+            name = (name ?? "").Trim(); if (name.Length == 0) name = "My addresses";
+            var lines = (rows ?? "").Split('\n').Where(l => l.Split('\t').Length >= 3).ToList();
+            if (lines.Count == 0) throw new Exception("No addresses with a position in that file.");
+            string id = "my-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            Directory.CreateDirectory(Dir); File.WriteAllText(FileOf(id), string.Join("\n", lines));
+            var bb = Bbox(lines);
+            Record(new Dictionary<string, object> { { "id", id }, { "name", name }, { "kind", "file" }, { "count", lines.Count }, { "updated", Jobs.Now() }, { "added", Jobs.Now() }, { "license", license ?? "" }, { "bbox", bb } });
+            Log.Write("Addresses: added " + name + " (" + lines.Count + " addresses)");
+            return SourceMeta(id);
+        }
+        static object Bbox(IEnumerable<string> lines)
+        {
+            double a = 90, b = 180, c = -90, d = -180; var ci = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (var l in lines) { var p = l.Split('\t'); double la, lo; if (p.Length < 2 || !double.TryParse(p[0], System.Globalization.NumberStyles.Float, ci, out la) || !double.TryParse(p[1], System.Globalization.NumberStyles.Float, ci, out lo)) continue; a = Math.Min(a, la); c = Math.Max(c, la); b = Math.Min(b, lo); d = Math.Max(d, lo); }
+            return new object[] { Math.Round(b, 4), Math.Round(a, 4), Math.Round(d, 4), Math.Round(c, 4) };
+        }
+        static void Record(Dictionary<string, object> e) { lock (gate) { Index().RemoveAll(x => S(x, "id") == S(e, "id")); Index().Add(e); SaveIndex(); } Reload(); }
+        public static void Remove(string id)
+        {
+            lock (gate) { Index().RemoveAll(x => S(x, "id") == id); SaveIndex(); }
+            try { if (File.Exists(FileOf(id))) File.Delete(FileOf(id)); } catch { }
+            var ig = (Settings.Get("addrIgnore") ?? "").Split(',').Where(x => x.Length > 0).ToList(); if (!ig.Contains(id)) { ig.Add(id); Settings.Set("addrIgnore", string.Join(",", ig)); }   // not copied back from the host
+            Reload();
+        }
+        public static bool Ignored(string id) { return (Settings.Get("addrIgnore") ?? "").Split(',').Contains(id); }
+
+        // ---- OpenAddresses: the list of sources (anyone can read it), and downloads (with the operator's free key)
+        static List<Dictionary<string, object>> oaList; static DateTime oaListAt;
+        static readonly Dictionary<string, double[]> bboxes = new Dictionary<string, double[]>();
+        static byte[] Get(string url, bool auth, int timeout)
+        {
+            Net.Guard(); ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+            var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = "CommsUnit/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " (github.com/WA7JH/commsunit)"; rq.Timeout = timeout; rq.ReadWriteTimeout = timeout;
+            if (rq.RequestUri.IsLoopback) rq.Proxy = null;
+            if (auth) { var k = (Settings.Get("oaToken") ?? "").Trim(); if (k.Length == 0) throw new Exception("Paste your OpenAddresses key first."); rq.Headers["Authorization"] = "Bearer " + k; }
+            try { using (var rs = (HttpWebResponse)rq.GetResponse()) using (var ms = new MemoryStream()) { rs.GetResponseStream().CopyTo(ms); return ms.ToArray(); } }
+            catch (WebException wex) { var hr = wex.Response as HttpWebResponse; if (hr != null && (hr.StatusCode == HttpStatusCode.Unauthorized || hr.StatusCode == HttpStatusCode.Forbidden)) throw new Exception("OpenAddresses didn't accept the key. Check it on batch.openaddresses.io (Profile, Tokens)."); throw; }
+        }
+        static List<Dictionary<string, object>> OaList()
+        {
+            lock (gate) if (oaList != null && (DateTime.UtcNow - oaListAt).TotalHours < 12) return oaList;
+            var a = Program.Json.DeserializeObject(Encoding.UTF8.GetString(Get(OaBase + "/api/data?layer=addresses", false, 60000))) as object[];
+            var l = (a ?? new object[0]).OfType<Dictionary<string, object>>().Where(x => (S(x, "source") ?? "").StartsWith("us/") && S(x, "layer") == "addresses").ToList();
+            lock (gate) { oaList = l; oaListAt = DateTime.UtcNow; }
+            return l;
+        }
+        static double[] BboxOf(string map)
+        {
+            if (string.IsNullOrEmpty(map)) return null;
+            lock (bboxes) { double[] b; if (bboxes.TryGetValue(map, out b)) return b; }
+            var cache = Path.Combine(Dir, "coverage.json"); Dictionary<string, object> c = null;
+            try { if (File.Exists(cache)) c = Program.Json.DeserializeObject(File.ReadAllText(cache)) as Dictionary<string, object>; } catch { }
+            c = c ?? new Dictionary<string, object>();
+            double[] r = null;
+            if (c.ContainsKey(map)) r = (c[map] as object[] ?? new object[0]).Select(Convert.ToDouble).ToArray();
+            else
+            {
+                try
+                {
+                    var m = Program.Json.DeserializeObject(Encoding.UTF8.GetString(Get(OaBase + "/api/map/" + map, false, 20000))) as Dictionary<string, object>;
+                    var bb = m != null && m.ContainsKey("bbox") ? m["bbox"] as object[] : null; if (bb != null && bb.Length == 4) r = bb.Select(Convert.ToDouble).ToArray();
+                }
+                catch { }
+                if (r != null) { c[map] = r; try { Directory.CreateDirectory(Dir); File.WriteAllText(cache, Program.Json.Serialize(c)); } catch { } }
+            }
+            if (r != null) lock (bboxes) bboxes[map] = r;
+            return r;
+        }
+        // The state's sources, with which ones cover (or neighbor, within ~40 km) this station: those are suggested.
+        public static Dictionary<string, object> Available(string state)
+        {
+            state = (state ?? "").Trim().ToLowerInvariant(); if (!System.Text.RegularExpressions.Regex.IsMatch(state, "^[a-z]{2}$")) throw new Exception("Choose a state.");
+            var list = OaList().Where(x => S(x, "source").StartsWith("us/" + state + "/")).ToList();
+            var pos = Station.Pos(); double la = pos != null ? Convert.ToDouble(pos["lat"]) : double.NaN, lo = pos != null ? Convert.ToDouble(pos["lon"]) : double.NaN;
+            var have = Sources().Where(x => S(x, "kind") == "oa").ToDictionary(x => S(x, "source"), x => x);
+            var outL = new List<Dictionary<string, object>>();
+            System.Threading.Tasks.Parallel.ForEach(list, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, x => { BboxOf(S(x, "map")); });
+            foreach (var x in list.OrderBy(x => S(x, "name") == "state" ? 2 : S(x, "name") == "county" ? 0 : 1).ThenBy(x => S(x, "source")))
+            {
+                var bb = BboxOf(S(x, "map")); double km = double.NaN;
+                if (bb != null && !double.IsNaN(la)) { double dy = la < bb[1] ? bb[1] - la : la > bb[3] ? la - bb[3] : 0, dx = lo < bb[0] ? bb[0] - lo : lo > bb[2] ? lo - bb[2] : 0; km = Math.Sqrt(Math.Pow(dy * 111, 2) + Math.Pow(dx * 111 * Math.Cos(la * Math.PI / 180), 2)); }
+                Dictionary<string, object> h; have.TryGetValue(S(x, "source"), out h);
+                outL.Add(new Dictionary<string, object> { { "source", S(x, "source") }, { "kind", S(x, "name") }, { "label", Label(S(x, "source"), S(x, "name")) }, { "count", L(x, "count") }, { "size", L(x, "size") }, { "updated", S(x, "updated") }, { "job", L(x, "job") },
+                    { "km", double.IsNaN(km) ? null : (object)Math.Round(km) }, { "suggested", S(x, "name") == "county" && !double.IsNaN(km) && km <= 40 }, { "have", h != null }, { "haveJob", h != null ? L(h, "job") : 0 } });
+            }
+            return new Dictionary<string, object> { { "sources", outL }, { "state", state } };
+        }
+        static string Label(string source, string kind)
+        {
+            var p = source.Split('/'); string n = p.Length > 2 ? p[2] : source; n = n.Replace("city_of_", "").Replace("_county", "").Replace('_', ' ');
+            n = System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(n);
+            return kind == "county" ? n + " County" : kind == "state" ? "Whole state (" + p[1].ToUpperInvariant() + ")" : kind == "city" ? "City of " + n : n;
+        }
+        static readonly HashSet<string> busy = new HashSet<string>();
+        public static void Download(IEnumerable<string> sources)
+        {
+            if (string.IsNullOrEmpty(Settings.Get("oaToken"))) throw new Exception("Paste your OpenAddresses key first.");
+            var want = sources.Where(s => !string.IsNullOrEmpty(s)).ToList(); if (want.Count == 0) throw new Exception("Tick at least one area.");
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                foreach (var s in want)
+                {
+                    lock (busy) { if (busy.Contains(s)) continue; busy.Add(s); }
+                    try { Fetch(s); } catch (Exception ex) { Log.Write("Addresses: couldn't download " + s + ": " + ex.Message); Events.Publish(new Dictionary<string, object> { { "type", "addr" }, { "error", "Couldn't download " + s + ": " + ex.Message } }); }
+                    finally { lock (busy) busy.Remove(s); State = ""; Detail = ""; Events.Publish(new Dictionary<string, object> { { "type", "addr" } }); }
+                }
+            });
+        }
+        static void Fetch(string source)
+        {
+            var x = OaList().FirstOrDefault(e => S(e, "source") == source); if (x == null) throw new Exception("OpenAddresses no longer lists it");
+            string label = Label(source, S(x, "name")); State = "downloading"; Detail = label; Events.Publish(new Dictionary<string, object> { { "type", "addr" } });
+            var gz = Get(OaBase + "/api/job/" + L(x, "job") + "/output/source.geojson.gz", true, 300000);
+            Detail = label + ": indexing"; Events.Publish(new Dictionary<string, object> { { "type", "addr" } });
+            var sb = new StringBuilder(); int n = 0; var ci = System.Globalization.CultureInfo.InvariantCulture; var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            using (var z = new System.IO.Compression.GZipStream(new MemoryStream(gz), System.IO.Compression.CompressionMode.Decompress)) using (var rd = new StreamReader(z, Encoding.UTF8))
+            {
+                string line;
+                while ((line = rd.ReadLine()) != null)
+                {
+                    line = line.Trim().TrimEnd(','); if (!line.StartsWith("{") || line.Contains("\"FeatureCollection\"")) continue;
+                    Dictionary<string, object> f; try { f = ser.DeserializeObject(line) as Dictionary<string, object>; } catch { continue; }
+                    var g = f != null && f.ContainsKey("geometry") ? f["geometry"] as Dictionary<string, object> : null; var c = g != null && g.ContainsKey("coordinates") ? g["coordinates"] as object[] : null;
+                    while (c != null && c.Length > 0 && c[0] is object[]) c = (object[])c[0];
+                    var p = f != null && f.ContainsKey("properties") ? f["properties"] as Dictionary<string, object> : null; if (c == null || c.Length < 2 || p == null) continue;
+                    string num = S(p, "number") ?? "", st = S(p, "street") ?? "", unit = S(p, "unit") ?? "";
+                    string a = (num + " " + st + (unit.Length > 0 ? " #" + unit : "")).Trim(); if (a.Length == 0) continue;
+                    sb.Append(Convert.ToDouble(c[1]).ToString("0.######", ci)).Append('\t').Append(Convert.ToDouble(c[0]).ToString("0.######", ci)).Append('\t').Append(Clean(a)).Append('\t').Append(Clean(S(p, "city") ?? "")).Append('\t').Append(Clean(S(p, "postcode") ?? "")).Append('\n'); n++;
+                }
+            }
+            if (n == 0) throw new Exception("the file had no addresses");
+            string id = "oa-" + source.Replace("/", "-"); Directory.CreateDirectory(Dir);
+            File.WriteAllText(FileOf(id) + ".tmp", sb.ToString()); if (File.Exists(FileOf(id))) File.Delete(FileOf(id)); File.Move(FileOf(id) + ".tmp", FileOf(id));
+            string lic = "";
+            try
+            {
+                var def = Program.Json.DeserializeObject(Encoding.UTF8.GetString(Get("https://raw.githubusercontent.com/openaddresses/openaddresses/master/sources/" + source + ".json", false, 20000))) as Dictionary<string, object>;
+                var layers = def != null && def.ContainsKey("layers") ? def["layers"] as Dictionary<string, object> : null; var al = layers != null && layers.ContainsKey("addresses") ? (layers["addresses"] as object[] ?? new object[0]).OfType<Dictionary<string, object>>().FirstOrDefault() : null;
+                var li = al != null && al.ContainsKey("license") ? al["license"] : null;
+                if (li is string) lic = (string)li; else if (li is Dictionary<string, object>) { var ld = (Dictionary<string, object>)li; lic = string.Join(" · ", new[] { S(ld, "text"), S(ld, "attribution"), S(ld, "url") }.Where(v => !string.IsNullOrEmpty(v))); }
+            }
+            catch { }
+            Record(new Dictionary<string, object> { { "id", id }, { "name", label }, { "kind", "oa" }, { "source", source }, { "job", L(x, "job") }, { "count", n }, { "updated", Jobs.Now() }, { "oaUpdated", S(x, "updated") ?? "" }, { "added", Jobs.Now() },
+                { "license", lic.Length > 0 ? lic : "See the source on github.com/openaddresses/openaddresses" }, { "bbox", Bbox(sb.ToString().Split('\n')) } });
+            Log.Write("Addresses: saved " + label + " from OpenAddresses (" + n + " addresses, " + (gz.Length / 1048576.0).ToString("0.0") + " MB)");
+        }
+        static string Clean(string s) { return (s ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ').Trim(); }
+        // Monthly: a newer OpenAddresses run for any county saved here is downloaded again.
+        static void AutoUpdate()
+        {
+            if (Net.OfflineMode || string.IsNullOrEmpty(Settings.Get("oaToken"))) return;
+            long last; long.TryParse(Settings.Get("addrChecked") ?? "0", out last); if (Jobs.Now() - last < 30L * 86400000) return;
+            var mine = Sources().Where(x => S(x, "kind") == "oa").ToList(); if (mine.Count == 0) return;
+            List<Dictionary<string, object>> list; try { list = OaList(); } catch { return; }
+            Settings.Set("addrChecked", Jobs.Now().ToString());
+            var newer = mine.Where(m => { var x = list.FirstOrDefault(e => S(e, "source") == S(m, "source")); return x != null && L(x, "job") != L(m, "job"); }).Select(m => S(m, "source")).ToList();
+            if (newer.Count > 0) { Log.Write("Addresses: newer OpenAddresses files for " + string.Join(", ", newer)); Download(newer); }
+        }
+        // A copy that came over the links from the services host.
+        public static void Adopt(string id, Dictionary<string, object> meta)
+        {
+            if (meta == null) return; var m = new Dictionary<string, object>(meta); m["id"] = id; m["fromHost"] = true;
+            Record(m);
+        }
+
+        // ---- online lookups (Nominatim), when the operator asks: one at a time, at most one a second, remembered
+        static readonly object nomGate = new object(); static DateTime nomLast = DateTime.MinValue;
+        static readonly Dictionary<string, Dictionary<string, object>> nomCache = new Dictionary<string, Dictionary<string, object>>();
+        public static Dictionary<string, object> Online(string q)
+        {
+            q = (q ?? "").Trim(); if (q.Length < 3) throw new Exception("Type more of the address.");
+            if (Net.OfflineMode) throw new Exception("You're working offline.");
+            string key = q.ToUpperInvariant(); lock (nomCache) { Dictionary<string, object> c; if (nomCache.TryGetValue(key, out c)) return c; }
+            var pos = Station.Pos(); string vb = "";
+            if (pos != null) { double la = Convert.ToDouble(pos["lat"]), lo = Convert.ToDouble(pos["lon"]); vb = "&viewbox=" + (lo - 1.5).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "," + (la + 1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "," + (lo + 1.5).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "," + (la - 1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture); }
+            string b = Settings.Get("nominatimBase"); if (string.IsNullOrEmpty(b)) b = "https://nominatim.openstreetmap.org";
+            string url = b.TrimEnd('/') + "/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=us&q=" + Uri.EscapeDataString(q) + vb;
+            byte[] data;
+            lock (nomGate)
+            {
+                var wait = 1100 - (DateTime.UtcNow - nomLast).TotalMilliseconds; if (wait > 0) Thread.Sleep((int)wait);
+                try
+                {
+                    if (!Net.Online && Links.CanRelayNet) data = Links.NetGet(url, "application/json");
+                    else { try { data = Get(url, false, 15000); } catch { if (!Links.CanRelayNet) throw; data = Links.NetGet(url, "application/json"); } }
+                }
+                finally { nomLast = DateTime.UtcNow; }
+            }
+            var arr = Program.Json.DeserializeObject(Encoding.UTF8.GetString(data)) as object[] ?? new object[0];
+            var res = arr.OfType<Dictionary<string, object>>().Select(x =>
+            {
+                var ad = x.ContainsKey("address") ? x["address"] as Dictionary<string, object> : null;
+                string a = ad != null ? ((S(ad, "house_number") ?? "") + " " + (S(ad, "road") ?? "")).Trim() : ""; if (a.Length == 0) a = (S(x, "display_name") ?? "").Split(',')[0];
+                string city = ad != null ? S(ad, "city") ?? S(ad, "town") ?? S(ad, "village") ?? S(ad, "hamlet") ?? S(ad, "county") ?? "" : "";
+                return new Dictionary<string, object> { { "a", a.ToUpperInvariant() }, { "city", city.ToUpperInvariant() }, { "zip", ad != null ? S(ad, "postcode") ?? "" : "" }, { "lat", Convert.ToDouble(S(x, "lat"), System.Globalization.CultureInfo.InvariantCulture) }, { "lon", Convert.ToDouble(S(x, "lon"), System.Globalization.CultureInfo.InvariantCulture) }, { "src", "online" }, { "full", S(x, "display_name") ?? "" } };
+            }).ToList();
+            var r = new Dictionary<string, object> { { "results", res }, { "found", res.Count }, { "online", true } };
+            lock (nomCache) { nomCache[key] = r; if (nomCache.Count > 500) nomCache.Remove(nomCache.Keys.First()); }
+            return r;
+        }
+        public static Dictionary<string, object> Status()
+        {
+            List<string> b; lock (busy) b = busy.ToList();
+            return new Dictionary<string, object> { { "sources", Sources() }, { "total", recs == null ? -1 : recs.Count }, { "hasKey", !string.IsNullOrEmpty(Settings.Get("oaToken")) }, { "busy", b }, { "state", State }, { "detail", Detail }, { "position", Station.Pos() != null } };
+        }
+    }
     static class Highlights
     {
         static readonly object gate = new object();
@@ -10385,6 +10716,26 @@ namespace CommsUnit
                                 }
                             }
                             SendJson(s, Tempest.Now()); return;
+                        }
+                    case "/api/addr":
+                        {
+                            try
+                            {
+                                if (r.Method == "POST")
+                                {
+                                    var b = Body(r); string a = Str(b, "action") ?? "";
+                                    if (a == "key") { Settings.Set("oaToken", (Str(b, "key") ?? "").Trim()); SendJson(s, Addr.Status()); return; }
+                                    if (a == "available") { SendJson(s, Addr.Available(Str(b, "state"))); return; }
+                                    if (a == "download") { var l = (b.ContainsKey("sources") ? b["sources"] as System.Collections.IEnumerable : null)?.Cast<object>().ToList() ?? new List<object>(); Addr.Download(l.Select(Convert.ToString)); SendJson(s, Addr.Status()); return; }
+                                    if (a == "import") { Addr.Import(Str(b, "name"), Str(b, "rows"), Str(b, "license")); SendJson(s, Addr.Status()); return; }
+                                    if (a == "remove") { Addr.Remove(Str(b, "id")); SendJson(s, Addr.Status()); return; }
+                                    if (a == "online") { SendJson(s, Addr.Online(Str(b, "q"))); return; }
+                                    throw new Exception("Unknown action");
+                                }
+                                string q; if (r.Q.TryGetValue("q", out q)) { SendJson(s, Addr.Search(q, 30)); return; }
+                                SendJson(s, Addr.Status()); return;
+                            }
+                            catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; }
                         }
                     case "/api/tags":
                         {

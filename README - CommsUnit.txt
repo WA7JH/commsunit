@@ -1013,6 +1013,18 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.10.0
+- Find an address (Address, on the map): searches address points saved on
+  this computer, with no internet. Any word order, partial words, and
+  Avenue/AVE-style spellings; directions like NE are optional. Place an
+  object at the address in one click.
+- Configuration, Address search: download your counties from OpenAddresses
+  (your own free key; the counties around your station are suggested and
+  checked for updates monthly), or add your own GeoJSON or CSV address file.
+- Linked stations get the services host's address files over the links.
+- Search online asks OpenStreetMap's Nominatim, one search at a time, when an
+  address isn't saved; through the services host when there's no internet.
+
 What's new in 3.9.0
 - FAA registry and Light List from the services host: a linked station
   without them, or with an older copy, gets the host's over the links in the
