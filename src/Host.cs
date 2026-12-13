@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.7.2.0")]
+[assembly: AssemblyVersion("3.8.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.7.2.0")]
+[assembly: AssemblyFileVersion("3.8.0.0")]
 
 namespace CommsUnit
 {
@@ -2836,7 +2836,7 @@ namespace CommsUnit
         static bool Sends(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "send"; }
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
-        static bool Live(string k) { return k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
+        static bool Live(string k) { return k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
         static bool Chatty(string k) { return k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
@@ -2863,7 +2863,7 @@ namespace CommsUnit
         static string ActWhat(string kind, string what)
         {
             if (!string.IsNullOrEmpty(what) && (kind == "isRel" || kind == "objReq" || kind == "objPub")) return what;
-            switch (kind) { case "aprs": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; default: return kind; }
+            switch (kind) { case "aprs": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; default: return kind; }
         }
         static void HostAct(bool sent, string kind, string what, string from)
         {
@@ -3004,6 +3004,10 @@ namespace CommsUnit
                 case "objPub": { var pd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (pd != null) ApplyPub(pd); return; }
                 case "chatAck": OnChatAck(msg); return;
                 case "isRel": OnIsRel(msg, origin); return;
+                case "netReq": OnNetReq(msg, origin); return;
+                case "form": OnForm(msg, origin); return;
+                case "formAck": case "formRead": case "formReply": OnFormReceipt(msg, kind); return;
+                case "netResp": OnNetResp(msg); return;
                 case "isRelAck": OnIsRelAck(msg); return;
                 case "msgVia": OnMsgVia(msg, origin); return;
                 case "objEdit": OnObjEdit(msg, origin); return;
@@ -3537,6 +3541,79 @@ namespace CommsUnit
             HostResult(err);
             Originate("isRelAck", "chat", null, new Dictionary<string, object> { { "to", origin }, { "what", what }, { "err", err ?? "" }, { "host", MyName } }, null);
         }
+        // ---- Internet data for linked stations without internet (3.8): map tiles, radar, lightning and warnings are
+        // fetched by the services host and passed back over the links. Only these services, never arbitrary addresses.
+        [ThreadStatic] public static bool NetRelayed;
+        class NetWait { public readonly ManualResetEventSlim Ev = new ManualResetEventSlim(false); public byte[] Data; public string Err; }
+        static readonly Dictionary<string, NetWait> netWaits = new Dictionary<string, NetWait>();
+        static readonly SemaphoreSlim netAsk = new SemaphoreSlim(8), netServe = new SemaphoreSlim(6);
+        public static DateTime NetRelayOkAt = DateTime.MinValue; public static string NetRelayHost = ""; public static int NetRelayCount; public static long NetRelayBytes; public static string NetRelayErr = "";
+        public static bool CanRelayNet { get { string gw = GatewayId; return on && !string.IsNullOrEmpty(gw) && gw != MyId && Hops().ContainsKey(gw); } }
+        public static bool NetViaHost { get { return (DateTime.UtcNow - NetRelayOkAt).TotalMinutes < 3; } }
+        static bool NetAllowed(string url)
+        {
+            Uri u; if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) return false;
+            var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tile.openstreetmap.org", "mesonet.agron.iastate.edu", "nowcoast.noaa.gov", "api.weather.gov" };
+            foreach (var k in new[] { "wxRadarBase", "wxNwsBase", "wxLtgBase", "tileBase", "netRelayAllow" }) { var v = Settings.Get(k); Uri b; if (!string.IsNullOrEmpty(v) && Uri.TryCreate(v, UriKind.Absolute, out b)) hosts.Add(b.Host); }
+            return hosts.Contains(u.Host);
+        }
+        public static byte[] NetGet(string url, string accept)
+        {
+            if (!CanRelayNet) throw new Exception("no services host to fetch it");
+            if (!netAsk.Wait(20000)) throw new Exception("too many requests waiting on the services host");
+            string rid = Guid.NewGuid().ToString("N").Substring(0, 12), gw = GatewayId; var w = new NetWait();
+            try
+            {
+                lock (netWaits) netWaits[rid] = w;
+                Originate("netReq", "chat", null, new Dictionary<string, object> { { "to", gw }, { "rid", rid }, { "url", url }, { "accept", accept ?? "" }, { "fn", MyName } }, null);
+                HostAct(true, "netReq", null, null);
+                if (!w.Ev.Wait(25000)) { NetRelayErr = "the services host didn't answer"; throw new Exception(NetRelayErr); }
+                if (!string.IsNullOrEmpty(w.Err)) { NetRelayErr = w.Err; throw new Exception("services host: " + w.Err); }
+                bool first = !NetViaHost; NetRelayOkAt = DateTime.UtcNow; NetRelayHost = NameOf(gw); NetRelayErr = ""; Interlocked.Increment(ref NetRelayCount); Interlocked.Add(ref NetRelayBytes, w.Data.Length);
+                if (first) { Log.Write("Internet data now comes through the services host (" + NetRelayHost + ")"); Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", Net.Online }, { "viaHost", NetRelayHost }, { "ts", Jobs.Now() } }); }
+                return w.Data;
+            }
+            finally { lock (netWaits) netWaits.Remove(rid); netAsk.Release(); }
+        }
+        static void OnNetReq(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            string rid = J(d, "rid"), url = J(d, "url") ?? "", accept = J(d, "accept"), fn = J(d, "fn") ?? NameOf(origin);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string err = null; byte[] data = null;
+                if (!IsGateway) err = "this station isn't the services host any more";
+                else if (Net.OfflineMode) err = "the services host is working offline";
+                else if (!NetAllowed(url)) err = "not a service the host fetches for other stations";
+                else
+                {
+                    if (!netServe.Wait(20000)) err = "the services host is busy";
+                    else try
+                    {
+                        Net.Guard(); ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+                        var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = Tiles.UserAgent; rq.Timeout = 15000; rq.ReadWriteTimeout = 15000;
+                        rq.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate; if (!string.IsNullOrEmpty(accept)) rq.Accept = accept;
+                        using (var rs = (HttpWebResponse)rq.GetResponse()) using (var ms = new MemoryStream())
+                        {
+                            var src = rs.GetResponseStream(); var buf = new byte[65536]; int n;
+                            while ((n = src.Read(buf, 0, buf.Length)) > 0) { ms.Write(buf, 0, n); if (ms.Length > 2500000) throw new Exception("too large to pass over the links"); }
+                            data = ms.ToArray();
+                        }
+                    }
+                    catch (Exception ex) { err = ex.Message; }
+                    finally { netServe.Release(); }
+                }
+                HostAct(false, "netReq", null, fn);
+                Originate("netResp", "chat", null, new Dictionary<string, object> { { "to", origin }, { "rid", rid }, { "err", err ?? "" }, { "b", data == null ? "" : Convert.ToBase64String(data) } }, null);
+            });
+        }
+        static void OnNetResp(Dictionary<string, object> msg)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            NetWait w; lock (netWaits) netWaits.TryGetValue(J(d, "rid") ?? "", out w); if (w == null) return;
+            w.Err = J(d, "err"); if (string.IsNullOrEmpty(w.Err)) { try { w.Data = Convert.FromBase64String(J(d, "b") ?? ""); } catch { w.Err = "garbled reply"; } }
+            w.Ev.Set();
+        }
         // ---- APRS messages across linked stations: the addressed station sends its ack (and replies) back the way the
         // message came, through the linked station that heard it by radio, or through the services host for APRS-IS.
         // On the radio it goes out as third-party traffic from that station's own callsign, carrying the addressed call inside.
@@ -3644,6 +3721,108 @@ namespace CommsUnit
             Events.Publish(new Dictionary<string, object> { { "type", "isRelay" }, { "what", what }, { "host", host }, { "ok", false }, { "err", err } });
         }
 
+        // ---- ICS forms between linked stations (3.8): delivered once each, with delivery and read receipts, and the
+        // ICS-213 reply. Kept for catch-up like chat. Drafts stay on this station.
+        static readonly object formGate = new object(); static List<Dictionary<string, object>> forms;
+        static string FormsPath { get { return Path.Combine(Program.AppDataDir, "forms.json"); } }
+        static List<Dictionary<string, object>> Forms()
+        {
+            if (forms != null) return forms;
+            forms = new List<Dictionary<string, object>>();
+            try { if (File.Exists(FormsPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(FormsPath)) as object[]; if (a != null) forms = a.OfType<Dictionary<string, object>>().ToList(); } } catch { }
+            return forms;
+        }
+        static void SaveForms() { lock (formGate) { try { while (forms.Count > 2000) forms.RemoveAt(0); var tmp = FormsPath + ".tmp"; File.WriteAllText(tmp, Program.Json.Serialize(forms)); if (File.Exists(FormsPath)) File.Replace(tmp, FormsPath, null); else File.Move(tmp, FormsPath); } catch (Exception ex) { Log.Write("Forms: couldn't save: " + ex.Message); } } }
+        static Dictionary<string, object> FormById(string id) { lock (formGate) return Forms().FirstOrDefault(x => J(x, "id") == id); }
+        static void FormEvent(Dictionary<string, object> f) { Events.Publish(new Dictionary<string, object> { { "type", "form" }, { "form", f } }); }
+        static List<string> StrList(Dictionary<string, object> f, string k) { return (f.ContainsKey(k) ? f[k] as System.Collections.IEnumerable : null)?.Cast<object>().Select(Convert.ToString).ToList() ?? new List<string>(); }
+        public static List<Dictionary<string, object>> FormList() { lock (formGate) return Forms().ToList(); }
+        // Save a draft (no "to"), or send it.
+        public static Dictionary<string, object> FormSave(Dictionary<string, object> b, bool send)
+        {
+            string type = J(b, "type") ?? ""; if (!System.Text.RegularExpressions.Regex.IsMatch(type, @"^[0-9A-Za-z]{2,6}$")) throw new Exception("Which form?");
+            var data = b.ContainsKey("data") ? b["data"] as Dictionary<string, object> : null; if (data == null) throw new Exception("The form is empty.");
+            string to = J(b, "to"); if (send && string.IsNullOrEmpty(to)) throw new Exception("Choose who it goes to.");
+            if (send && !on) throw new Exception("Turn on linking first (Configuration, Connections): forms go to linked CommsUnits.");
+            if (Program.Json.Serialize(data).Length > 200000) throw new Exception("The form is too large.");
+            string id = J(b, "id"); Dictionary<string, object> f = string.IsNullOrEmpty(id) ? null : FormById(id);
+            if (f != null && J(f, "dir") != "draft") { f = null; id = null; }       // a sent form is never changed: sending again makes a new one
+            if (string.IsNullOrEmpty(id)) id = Guid.NewGuid().ToString("N").Substring(0, 16);
+            long now = Jobs.Now();
+            lock (formGate)
+            {
+                if (f == null) { f = new Dictionary<string, object> { { "id", id } }; Forms().Add(f); }
+                f["type"] = type; f["data"] = data; f["ts"] = now; f["subject"] = J(b, "subject") ?? ""; f["from"] = MyId; f["fromName"] = MyName; f["fromCall"] = Station.Call() ?? "";
+                f["dir"] = send ? "out" : "draft"; f["to"] = to ?? ""; f["toName"] = string.IsNullOrEmpty(to) ? "" : to == "*" ? "Everyone" : NameOf(to); f["acks"] = new List<string>(); f["reads"] = new List<string>();
+            }
+            SaveForms();
+            if (send)
+            {
+                Originate("form", "chat", null, new Dictionary<string, object> { { "fid", id }, { "to", to }, { "type", type }, { "subject", J(f, "subject") }, { "data", data }, { "fn", MyName }, { "fc", Station.Call() ?? "" }, { "fts", now } }, "f:" + id);
+                Log.Write("Forms: ICS-" + type + " \"" + J(f, "subject") + "\" sent to " + J(f, "toName"));
+            }
+            FormEvent(f); return f;
+        }
+        public static void FormDelete(string id) { lock (formGate) Forms().RemoveAll(x => J(x, "id") == id); SaveForms(); Events.Publish(new Dictionary<string, object> { { "type", "formGone" }, { "id", id } }); }
+        public static Dictionary<string, object> FormRead(string id)
+        {
+            var f = FormById(id); if (f == null) throw new Exception("That form is gone.");
+            if (J(f, "dir") != "in" || J(f, "readAt") != null) return f;
+            lock (formGate) f["readAt"] = Jobs.Now(); SaveForms();
+            if (on) Originate("formRead", "chat", null, new Dictionary<string, object> { { "fid", id }, { "to", J(f, "from") }, { "by", MyName } }, "fr:" + id + ":" + MyId);
+            FormEvent(f); return f;
+        }
+        public static Dictionary<string, object> FormReply(string id, Dictionary<string, object> reply)
+        {
+            var f = FormById(id); if (f == null) throw new Exception("That form is gone.");
+            if (J(f, "dir") != "in") throw new Exception("Only a form you received can be replied to.");
+            if (reply == null || Program.Json.Serialize(reply).Length > 50000) throw new Exception("The reply is empty or too large.");
+            if (!on) throw new Exception("Turn on linking first.");
+            lock (formGate) { f["reply"] = reply; f["replyBy"] = MyName; f["replyAt"] = Jobs.Now(); }
+            SaveForms();
+            Originate("formReply", "chat", null, new Dictionary<string, object> { { "fid", id }, { "to", J(f, "from") }, { "reply", reply }, { "by", MyName }, { "at", Jobs.Now() } }, "fy:" + id + ":" + MyId);
+            FormRead(id); FormEvent(f); return f;
+        }
+        static void OnForm(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null) return;
+            string to = J(d, "to") ?? "*", id = J(d, "fid"); if ((to != "*" && to != MyId) || string.IsNullOrEmpty(id) || origin == MyId) return;
+            Dictionary<string, object> f;
+            lock (formGate)
+            {
+                if (Forms().Any(x => J(x, "id") == id)) f = null;
+                else
+                {
+                    f = new Dictionary<string, object> { { "id", id }, { "type", J(d, "type") ?? "" }, { "subject", J(d, "subject") ?? "" }, { "data", d.ContainsKey("data") ? d["data"] : new Dictionary<string, object>() },
+                        { "ts", L(d, "fts") > 0 ? L(d, "fts") : L(msg, "ts") }, { "got", Jobs.Now() }, { "from", origin }, { "fromName", J(d, "fn") ?? NameOf(origin) }, { "fromCall", J(d, "fc") ?? "" },
+                        { "to", to }, { "toName", to == "*" ? "Everyone" : MyName }, { "dir", "in" } };
+                    Forms().Add(f);
+                }
+            }
+            if (f != null) { SaveForms(); Log.Write("Forms: ICS-" + J(f, "type") + " \"" + J(f, "subject") + "\" received from " + J(f, "fromName")); FormEvent(f); }
+            Originate("formAck", "chat", null, new Dictionary<string, object> { { "fid", id }, { "to", origin }, { "by", MyName } }, "fk:" + id + ":" + MyId);   // delivered (again, if the first receipt was lost)
+        }
+        static void OnFormReceipt(Dictionary<string, object> msg, string kind)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            var f = FormById(J(d, "fid") ?? ""); if (f == null) return;
+            string by = J(d, "by") ?? "?"; bool changed = false;
+            lock (formGate)
+            {
+                if (kind == "formReply")
+                {
+                    if (!f.ContainsKey("replies")) f["replies"] = new List<object>();
+                    var rs = (f["replies"] as System.Collections.IEnumerable).Cast<object>().ToList();
+                    if (!rs.OfType<Dictionary<string, object>>().Any(x => J(x, "by") == by && L(x, "at") == L(d, "at"))) { rs.Add(new Dictionary<string, object> { { "by", by }, { "at", L(d, "at") }, { "reply", d.ContainsKey("reply") ? d["reply"] : null } }); f["replies"] = rs; changed = true; }
+                    var reads = StrList(f, "reads"); if (!reads.Contains(by)) { reads.Add(by); f["reads"] = reads; }
+                }
+                if (J(f, "to") != "*" && J(f, "to") == J(msg, "o") && by != "?") f["toName"] = by;   // the name may not have been known when it was sent
+                string k = kind == "formAck" ? "acks" : "reads";
+                var l = StrList(f, k); if (!l.Contains(by)) { l.Add(by); f[k] = l; changed = true; }
+                if (kind != "formAck") { var a = StrList(f, "acks"); if (!a.Contains(by)) { a.Add(by); f["acks"] = a; } }
+            }
+            if (changed) { SaveForms(); FormEvent(f); if (kind == "formReply") Log.Write("Forms: " + by + " replied to \"" + J(f, "subject") + "\""); }
+        }
         public static Dictionary<string, object> SendChat(string to, string text)
         {
             if (!on) throw new Exception("Turn on linking first (Configuration, Connections).");
@@ -3939,7 +4118,7 @@ namespace CommsUnit
             throw new Exception("Unknown action");
         }
         static Svc Get(string n) { Svc s; if (!svcs.TryGetValue(n, out s)) svcs[n] = s = new Svc(); return s; }
-        public static void Ok(string name) { lock (gate) Get(name).Ok = DateTime.UtcNow; SetOnline(true); }
+        public static void Ok(string name) { if (Links.NetRelayed) { lock (gate) Get(name).Err = "through the services host"; return; } lock (gate) Get(name).Ok = DateTime.UtcNow; SetOnline(true); }   // relayed data doesn't mean this station's internet works
         public static void Fail(string name, string err) { lock (gate) { var s = Get(name); s.Fail = DateTime.UtcNow; s.Err = err ?? ""; } }
         public static bool Online { get { return online; } }
         static DateTime LastAnyOk() { lock (gate) return svcs.Values.Select(s => s.Ok).DefaultIfEmpty(DateTime.MinValue).Max(); }
@@ -4000,6 +4179,8 @@ namespace CommsUnit
             rows.Add(Row("aprsis", "APRS-IS (stations, objects, messages by internet)", !isOn ? "unused" : AprsIs.State == "offline" ? "paused" : AprsIs.State == "connected" ? "ok" : AprsIs.State == "connecting" ? "idle" : "down",
                 isOn ? (AprsIs.State == "connected" ? "Connected to " + AprsIs.Server + (AprsIs.Verified ? ", can send" : ", receive only") : AprsIs.Detail) : "Turned off",
                 File.Exists(Path.Combine(Program.AppDataDir, "aprsis-cache.txt")) ? File.ReadAllLines(Path.Combine(Program.AppDataDir, "aprsis-cache.txt")).Length + " stations and objects, saved " + Age(File.GetLastWriteTimeUtc(Path.Combine(Program.AppDataDir, "aprsis-cache.txt"))) : ""));
+            if (Links.NetViaHost || (!online && Links.CanRelayNet)) rows.Add(Row("relay", "Through the services host (" + (Links.NetRelayHost.Length > 0 ? Links.NetRelayHost : "linked") + ")", Links.NetViaHost ? "ok" : Links.NetRelayErr.Length > 0 ? "down" : "idle",
+                Links.NetViaHost ? "Map tiles, radar, lightning and warnings come through it: " + Links.NetRelayCount + " items, " + (Links.NetRelayBytes / 1048576.0).ToString("0.0") + " MB" : Links.NetRelayErr.Length > 0 ? Links.NetRelayErr : "Used when this station has no internet", ""));
             rows.Add(Row("tiles", "Map tiles (OpenStreetMap)", Svc2("tiles", true), "", TileStat()));
             rows.Add(Row("radar", "Weather radar (NWS, through Iowa Environmental Mesonet)", Svc2("radar", Weather.RadarUsed), Weather.RadarUsed ? "" : "Weather is off on the map", Weather.RadarSaved()));
             bool ltgUsed = (DateTime.UtcNow - Weather.LtgAt).TotalMinutes < 30;
@@ -4030,7 +4211,7 @@ namespace CommsUnit
                 local.Add(L("feed:" + f["id"], "Aircraft" + (Convert.ToBoolean(f["uat"]) ? " (978)" : "") + ": " + (Convert.ToString(f["type"]) == "json" ? Convert.ToString(f["url"]) : Convert.ToString(f["host"]) + ":" + Convert.ToString(f["port"])), Convert.ToString(f["state"]), Convert.ToString(f["state"]) == "connected" ? "" : Convert.ToString(f["detail"]), last, 60, "feed:" + f["id"]));
             }
             if (Ais.Source != "off") local.Add(L("ais", "Ships: " + (Ais.Source == "sdr" ? "SDR on this computer" : "AIS"), Ais.State, Ais.State == "connected" ? "" : Ais.Detail, Ais.LastData, 600, "ais"));
-            return new Dictionary<string, object> { { "online", online }, { "offline", OfflineMode }, { "igate", ig }, { "tnc", tnc }, { "since", Jobs.Epoch(since) }, { "services", rows }, { "local", local }, { "demo", Demo.Status() } };
+            return new Dictionary<string, object> { { "online", online }, { "offline", OfflineMode }, { "viaHost", Links.NetViaHost ? Links.NetRelayHost : "" }, { "igate", ig }, { "tnc", tnc }, { "since", Jobs.Epoch(since) }, { "services", rows }, { "local", local }, { "demo", Demo.Status() } };
         }
     }
 
@@ -4047,8 +4228,15 @@ namespace CommsUnit
         static string Ua { get { return "CommsUnit/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " (github.com/WA7JH/commsunit)"; } }
         static byte[] Http(string url, string accept)
         {
+            Links.NetRelayed = false;
             if (url.StartsWith("file:")) return File.ReadAllBytes(new Uri(url).LocalPath);
             Net.Guard();
+            if (!Net.Online && Links.CanRelayNet) { var rd = Links.NetGet(url, accept); Links.NetRelayed = true; return rd; }   // no internet here: through the services host
+            try { return HttpHere(url, accept); }
+            catch { if (!Links.CanRelayNet) throw; var rd = Links.NetGet(url, accept); Links.NetRelayed = true; return rd; }
+        }
+        static byte[] HttpHere(string url, string accept)
+        {
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
             var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = Ua; rq.Timeout = 15000; rq.ReadWriteTimeout = 15000;
             if (rq.RequestUri.IsLoopback) rq.Proxy = null;
@@ -6090,11 +6278,26 @@ namespace CommsUnit
             TimeSpan keep = maxAge > MinAge ? maxAge : MinAge;
             if (cached != null && DateTime.UtcNow - fetched < keep && !fresh) { HttpServer.Send(s, 200, "image/png", cached); return; }
             if (Net.OfflineMode) { if (cached != null) HttpServer.Send(s, 200, "image/png", cached); else HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("working offline")); return; }
+            string osm = (string.IsNullOrEmpty(Settings.Get("tileBase")) ? "https://tile.openstreetmap.org/" : Settings.Get("tileBase")) + z + "/" + x + "/" + y + ".png";
+            // No internet here: the services host fetches it (an hour's freshness is enough over the links).
+            bool triedHost = false;
+            Func<bool> viaHost = () =>
+            {
+                if (triedHost || !Links.CanRelayNet) return false; triedHost = true;
+                try
+                {
+                    var d = Links.NetGet(osm, "image/png");
+                    try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file + ".tmp", d); if (File.Exists(file)) File.Delete(file); File.Move(file + ".tmp", file); WriteMeta(meta, null, null, 3600); } catch { }
+                    HttpServer.Send(s, 200, "image/png", d); return true;
+                }
+                catch { return false; }
+            };
+            if (!Net.Online && Links.CanRelayNet) { if (cached != null && DateTime.UtcNow - fetched < TimeSpan.FromHours(1)) { HttpServer.Send(s, 200, "image/png", cached); return; } if (viaHost()) return; if (cached != null) { HttpServer.Send(s, 200, "image/png", cached); return; } }
 
             try
             {
                 ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
-                var req = (HttpWebRequest)WebRequest.Create("https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png");
+                var req = (HttpWebRequest)WebRequest.Create(osm);
                 req.UserAgent = UserAgent; req.Timeout = 15000; req.ReadWriteTimeout = 15000;
                 if (cached != null && etag != null) req.Headers[HttpRequestHeader.IfNoneMatch] = etag;
                 if (cached != null && lastMod != null) req.Headers[HttpRequestHeader.IfModifiedSince] = lastMod;
@@ -6129,6 +6332,7 @@ namespace CommsUnit
             catch (Exception ex)
             {
                 Net.Fail("tiles", ex.Message);
+                if (cached == null && viaHost()) return;
                 if (cached != null) { HttpServer.Send(s, 200, "image/png", cached); return; }   // offline: an old copy beats a blank square
                 HttpServer.Send(s, 502, "text/plain", Encoding.ASCII.GetBytes("tile unavailable: " + ex.Message));
             }
@@ -7120,6 +7324,292 @@ namespace CommsUnit
     // can be restored. Shared with linked stations (7 days), so the owner, the station that made the change and Net Control all see it.
     // Highlights shared by every linked CommsUnit: who highlighted what, when, and an optional note.
     // Cleared highlights are kept for a day so a station coming back online learns they were cleared, and by whom.
+    // Packet terminal: connected-mode AX.25 through Dire Wolf's AGW port (AGWPE protocol). Several sessions at once;
+    // optionally accepts incoming connections to the station's call. Everything shown is kept for the session.
+    static class Agw
+    {
+        public static volatile int Port = 0;           // learned from Dire Wolf's "Ready to accept AGW client" line
+        static readonly object gate = new object();
+        static TcpClient cli; static NetworkStream ns; static Thread rd;
+        static string registered = "";
+        static long seq = 0;
+        public static bool Accept = false;
+        public class Sess { public string Id, Remote, Local, Via; public int RadioPort; public string State = "connecting"; public long Started, Ended; public List<Dictionary<string, object>> Lines = new List<Dictionary<string, object>>(); public bool Incoming; }
+        static readonly Dictionary<string, Sess> sessions = new Dictionary<string, Sess>();
+        static readonly List<Dictionary<string, object>> radioPorts = new List<Dictionary<string, object>>();
+        static string lastError = "";
+        static byte[] Hdr(int port, char kind, byte pid, string from, string to, int len)
+        {
+            var h = new byte[36]; h[0] = (byte)port; h[4] = (byte)kind; h[6] = pid;
+            var f = Encoding.ASCII.GetBytes((from ?? "").ToUpperInvariant()); Array.Copy(f, 0, h, 8, Math.Min(9, f.Length));
+            var t = Encoding.ASCII.GetBytes((to ?? "").ToUpperInvariant()); Array.Copy(t, 0, h, 18, Math.Min(9, t.Length));
+            BitConverter.GetBytes(len).CopyTo(h, 28); return h;
+        }
+        static string Cs(byte[] b, int off) { int n = 0; while (n < 10 && b[off + n] != 0) n++; return Encoding.ASCII.GetString(b, off, n).Trim().ToUpperInvariant(); }
+        static void Write(int port, char kind, byte pid, string from, string to, byte[] data)
+        {
+            data = data ?? new byte[0]; var h = Hdr(port, kind, pid, from, to, data.Length);
+            lock (gate) { if (ns == null) throw new IOException("not connected to Dire Wolf's AGW port"); ns.Write(h, 0, 36); if (data.Length > 0) ns.Write(data, 0, data.Length); ns.Flush(); }
+        }
+        static bool Ensure()
+        {
+            lock (gate)
+            {
+                if (cli != null && cli.Connected && ns != null) return true;
+                int p = Port; if (p == 0) { lastError = "Start the TNC first: the terminal uses Dire Wolf's AGW port."; return false; }
+                try
+                {
+                    cli = new TcpClient(); var ar = cli.BeginConnect("127.0.0.1", p, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(3000) || !cli.Connected) { cli.Close(); cli = null; lastError = "Dire Wolf's AGW port " + p + " didn't answer."; return false; }
+                    cli.EndConnect(ar); cli.NoDelay = true; ns = cli.GetStream(); registered = ""; lastError = "";
+                    rd = new Thread(Reader) { IsBackground = true, Name = "agw" }; rd.Start();
+                }
+                catch (Exception e) { cli = null; ns = null; lastError = "Couldn't reach Dire Wolf's AGW port: " + e.Message; return false; }
+            }
+            try { Write(0, 'G', 0, "", "", null); } catch { }
+            Register();
+            return true;
+        }
+        static void Register()
+        {
+            string me = Station.Call(); if (string.IsNullOrEmpty(me) || registered == me) return;
+            try { if (registered.Length > 0) Write(0, 'x', 0, registered, "", null); Write(0, 'X', 0, me, "", null); registered = me; } catch { }
+        }
+        public static void Reset() { lock (gate) { try { if (cli != null) cli.Close(); } catch { } cli = null; ns = null; registered = ""; } lock (sessions) foreach (var s in sessions.Values) if (s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed"); } Push(null); }
+        static string Key(int port, string remote, string local) { return port + ":" + remote + ":" + local; }
+        static void Line(Sess s, string dir, string text)
+        {
+            var l = new Dictionary<string, object> { { "n", Interlocked.Increment(ref seq) }, { "ts", Jobs.Now() }, { "dir", dir }, { "text", text } };
+            lock (sessions) { s.Lines.Add(l); if (s.Lines.Count > 4000) s.Lines.RemoveRange(0, 500); }
+            Events.Publish(new Dictionary<string, object> { { "type", "agwLine" }, { "id", s.Id }, { "line", l } });
+        }
+        static void Push(Sess s) { Events.Publish(new Dictionary<string, object> { { "type", "agwState" }, { "state", State(false) } }); }
+        static void Reader()
+        {
+            var h = new byte[36];
+            try
+            {
+                while (true)
+                {
+                    NetworkStream st; lock (gate) st = ns; if (st == null) return;
+                    if (!ReadAll(st, h, 36)) break;
+                    int len = BitConverter.ToInt32(h, 28); if (len < 0 || len > 65536) break;
+                    var data = new byte[len]; if (len > 0 && !ReadAll(st, data, len)) break;
+                    try { OnFrame((int)h[0], (char)h[4], Cs(h, 8), Cs(h, 18), data); } catch (Exception e) { Log.Write("Packet terminal: " + e.Message); }
+                }
+            }
+            catch { }
+            lock (gate) { try { if (cli != null) cli.Close(); } catch { } cli = null; ns = null; registered = ""; }
+            lock (sessions) foreach (var s in sessions.Values.ToList()) if (s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed (the TNC stopped?)"); }
+            Push(null);
+        }
+        static bool ReadAll(NetworkStream st, byte[] b, int n) { int got = 0; while (got < n) { int r = st.Read(b, got, n - got); if (r <= 0) return false; got += r; } return true; }
+        static string Text(byte[] d) { return Encoding.GetEncoding(28591).GetString(d).Replace("\r\n", "\n").Replace('\r', '\n'); }
+        static void OnFrame(int port, char kind, string from, string to, byte[] data)
+        {
+            switch (kind)
+            {
+                case 'G':
+                    {
+                        var t = Text(data).Split(';'); lock (radioPorts) { radioPorts.Clear(); int n; if (int.TryParse(t[0], out n)) for (int i = 0; i < n && i + 1 < t.Length; i++) radioPorts.Add(new Dictionary<string, object> { { "n", i }, { "name", t[i + 1].Trim() } }); }
+                        Push(null); return;
+                    }
+                case 'X': if (data.Length > 0 && data[0] != 1) Log.Write("Packet terminal: Dire Wolf refused callsign " + from); return;
+                case 'C':
+                    {
+                        // Dire Wolf sends 'C' both for our own connects (from = remote) and incoming ones (from = remote, to = us)
+                        string remote = from, local = to; Sess s;
+                        bool known; lock (sessions) known = sessions.ContainsKey(Key(port, remote, local));
+                        if (!known && !Accept) { try { Write(port, 'd', 0, local, remote, null); } catch { } Log.Write("Packet terminal: turned away " + remote + " (incoming connections are off)"); return; }
+                        lock (sessions)
+                        {
+                            sessions.TryGetValue(Key(port, remote, local), out s);
+                            if (s == null) { s = new Sess { Id = Guid.NewGuid().ToString("N").Substring(0, 10), Remote = remote, Local = local, RadioPort = port, Started = Jobs.Now(), Incoming = true }; sessions[Key(port, remote, local)] = s; }
+                            s.State = "connected";
+                        }
+                        Line(s, "sys", Text(data).Trim().Length > 0 ? Text(data).Trim() : "*** CONNECTED with " + remote);
+                        if (s.Incoming) Log.Write("Packet terminal: " + remote + " connected to " + local);
+                        Push(s); return;
+                    }
+                case 'D':
+                    {
+                        Sess s; lock (sessions) sessions.TryGetValue(Key(port, from, to), out s); if (s == null) return;
+                        Line(s, "rx", Text(data)); return;
+                    }
+                case 'd':
+                    {
+                        Sess s; lock (sessions) sessions.TryGetValue(Key(port, from, to), out s); if (s == null) return;
+                        lock (sessions) { s.State = "closed"; s.Ended = Jobs.Now(); }
+                        Line(s, "sys", Text(data).Trim().Length > 0 ? Text(data).Trim() : "*** DISCONNECTED from " + from); Push(s); return;
+                    }
+                case 'y': return;
+            }
+        }
+        static readonly System.Text.RegularExpressions.Regex callRe = new System.Text.RegularExpressions.Regex(@"^[A-Z0-9]{1,6}(-([0-9]|1[0-5]))?$");
+        public static Dictionary<string, object> Connect(string to, string via, int port)
+        {
+            to = (to ?? "").Trim().ToUpperInvariant(); var digis = (via ?? "").ToUpperInvariant().Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (!callRe.IsMatch(to)) return Err("Type the call to connect to, for example W7XYZ-1.");
+            if (digis.Count > 7 || digis.Any(d => !callRe.IsMatch(d))) return Err("Via: up to 7 calls, separated by commas or spaces.");
+            string me = Station.Call(); if (string.IsNullOrEmpty(me)) return Err("Set your callsign in Configuration first.");
+            if (!Ensure()) return Err(lastError);
+            Register();
+            Sess s; string k = Key(port, to, me);
+            lock (sessions)
+            {
+                if (sessions.TryGetValue(k, out s) && s.State != "closed") return Err("Already connected to " + to + " on that port.");
+                s = new Sess { Id = Guid.NewGuid().ToString("N").Substring(0, 10), Remote = to, Local = me, Via = string.Join(",", digis), RadioPort = port, Started = Jobs.Now() };
+                sessions[k] = s;
+            }
+            Line(s, "sys", "*** Connecting to " + to + (digis.Count > 0 ? " via " + string.Join(",", digis) : "") + "…");
+            try
+            {
+                if (digis.Count == 0) Write(port, 'C', 0xF0, me, to, null);
+                else { var b = new byte[1 + 10 * digis.Count]; b[0] = (byte)digis.Count; for (int i = 0; i < digis.Count; i++) { var d = Encoding.ASCII.GetBytes(digis[i]); Array.Copy(d, 0, b, 1 + 10 * i, Math.Min(9, d.Length)); } Write(port, 'v', 0xF0, me, to, b); }
+            }
+            catch (Exception e) { lock (sessions) s.State = "closed"; Line(s, "sys", "*** Couldn't connect: " + e.Message); }
+            Log.Write("Packet terminal: connecting to " + to + (digis.Count > 0 ? " via " + string.Join(",", digis) : ""));
+            Push(s); return Ok(s);
+        }
+        static Sess Find(string id) { lock (sessions) return sessions.Values.FirstOrDefault(x => x.Id == id); }
+        public static Dictionary<string, object> Send(string id, string text)
+        {
+            var s = Find(id); if (s == null) return Err("That session is gone.");
+            if (s.State != "connected") return Err("Not connected. Connect again first.");
+            var lines = (text ?? "").Replace("\r\n", "\n").Split('\n');
+            try { foreach (var ln in lines) { var b = Encoding.GetEncoding(28591).GetBytes(ln + "\r"); for (int i = 0; i < b.Length; i += 256) { int n = Math.Min(256, b.Length - i); var part = new byte[n]; Array.Copy(b, i, part, 0, n); Write(s.RadioPort, 'D', 0xF0, s.Local, s.Remote, part); } } }
+            catch (Exception e) { return Err("Couldn't send: " + e.Message); }
+            Line(s, "tx", string.Join("\n", lines)); return Ok(s);
+        }
+        public static Dictionary<string, object> Disconnect(string id)
+        {
+            var s = Find(id); if (s == null) return Err("That session is gone.");
+            if (s.State == "closed") return Ok(s);
+            try { Write(s.RadioPort, 'd', 0, s.Local, s.Remote, null); lock (sessions) s.State = "disconnecting"; Line(s, "sys", "*** Disconnecting…"); }
+            catch { lock (sessions) { s.State = "closed"; s.Ended = Jobs.Now(); } Line(s, "sys", "*** Disconnected"); }
+            Push(s); return Ok(s);
+        }
+        public static Dictionary<string, object> Forget(string id) { var s = Find(id); if (s != null && s.State == "closed") lock (sessions) { foreach (var k in sessions.Where(x => x.Value == s).Select(x => x.Key).ToList()) sessions.Remove(k); } Push(null); return new Dictionary<string, object> { { "ok", true } }; }
+        public static Dictionary<string, object> SetAccept(bool on)
+        {
+            Accept = on;
+            if (on) { if (!Ensure()) return Err(lastError); Register(); }
+            Push(null); return new Dictionary<string, object> { { "ok", true }, { "state", State(false) } };
+        }
+        static Dictionary<string, object> Err(string m) { return new Dictionary<string, object> { { "error", m } }; }
+        static Dictionary<string, object> Ok(Sess s) { return new Dictionary<string, object> { { "ok", true }, { "id", s.Id }, { "state", State(false) } }; }
+        static Dictionary<string, object> SessInfo(Sess s, bool lines)
+        {
+            var d = new Dictionary<string, object> { { "id", s.Id }, { "remote", s.Remote }, { "local", s.Local }, { "via", s.Via ?? "" }, { "port", s.RadioPort }, { "state", s.State }, { "started", s.Started }, { "ended", s.Ended }, { "incoming", s.Incoming } };
+            if (lines) lock (sessions) d["lines"] = s.Lines.ToList();
+            return d;
+        }
+        public static Dictionary<string, object> State(bool lines)
+        {
+            bool up; lock (gate) up = cli != null && ns != null;
+            List<Dictionary<string, object>> ss; lock (sessions) ss = sessions.Values.OrderBy(x => x.Started).Select(x => SessInfo(x, lines)).ToList();
+            List<Dictionary<string, object>> rp; lock (radioPorts) rp = radioPorts.ToList();
+            return new Dictionary<string, object> { { "agwPort", Port }, { "linked", up }, { "tnc", Jobs.TncRunning }, { "call", Station.Call() ?? "" }, { "accept", Accept }, { "radioPorts", rp }, { "sessions", ss }, { "error", lastError } };
+        }
+    }
+    // Reference documents kept on this computer for use without internet: the NIFOG and AUXFOG (downloaded from
+    // CISA when there's internet) and any PDF the operator adds, such as a state FOG or a county TICP.
+    static class RefDocs
+    {
+        static readonly object gate = new object();
+        static string Dir { get { return Path.Combine(Program.AppDataDir, "reference"); } }
+        static string IndexPath { get { return Path.Combine(Dir, "index.json"); } }
+        public class Preset { public string Id, Title, Desc, Url, Version, Page; }
+        public static readonly Preset[] Presets = {
+            new Preset { Id = "nifog", Title = "NIFOG: National Interoperability Field Operations Guide", Desc = "Nationwide interoperability channels and frequencies, programming, and radio references (CISA).",
+                Url = "https://www.cisa.gov/sites/default/files/2023-02/NIFOG%202.01%20508%20FINAL.pdf", Version = "2.01", Page = "https://www.cisa.gov/safecom/field-operations-guides" },
+            new Preset { Id = "auxfog", Title = "AUXFOG: Auxiliary Communications Field Operations Guide", Desc = "Amateur and auxiliary communications references for supporting public safety (CISA).",
+                Url = "https://www.cisa.gov/sites/default/files/publications/AUXFOG%20June%202016%20-%20508%20Reviewed%20-%20Final%20(2-16-17).pdf", Version = "1.1", Page = "https://www.cisa.gov/safecom/field-operations-guides" } };
+        static List<Dictionary<string, object>> idx;
+        static string S(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : null; }
+        static List<Dictionary<string, object>> Index()
+        {
+            if (idx != null) return idx; idx = new List<Dictionary<string, object>>();
+            try { if (File.Exists(IndexPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(IndexPath)) as object[]; if (a != null) idx = a.OfType<Dictionary<string, object>>().ToList(); } } catch { }
+            return idx;
+        }
+        static void Save() { try { Directory.CreateDirectory(Dir); File.WriteAllText(IndexPath, Program.Json.Serialize(idx)); } catch (Exception e) { Log.Write("Reference: couldn't save the list: " + e.Message); } }
+        static readonly Dictionary<string, string> busy = new Dictionary<string, string>();
+        static string FileOf(string id) { return Path.Combine(Dir, id + ".pdf"); }
+        public static Dictionary<string, object> List()
+        {
+            var docs = new List<object>();
+            lock (gate)
+            {
+                foreach (var p in Presets)
+                {
+                    var e = Index().FirstOrDefault(x => S(x, "id") == p.Id); string b; busy.TryGetValue(p.Id, out b);
+                    docs.Add(new Dictionary<string, object> { { "id", p.Id }, { "title", p.Title }, { "desc", p.Desc }, { "preset", true }, { "page", p.Page }, { "saved", e != null && File.Exists(FileOf(p.Id)) },
+                        { "version", S(e, "version") ?? p.Version }, { "size", e != null ? e["size"] : 0 }, { "added", e != null ? e["added"] : 0 }, { "source", S(e, "source") ?? "" }, { "busy", b ?? "" } });
+                }
+                foreach (var e in Index().Where(x => !Presets.Any(p => p.Id == S(x, "id"))))
+                    if (File.Exists(FileOf(S(e, "id")))) docs.Add(new Dictionary<string, object> { { "id", S(e, "id") }, { "title", S(e, "title") }, { "desc", S(e, "desc") ?? "" }, { "preset", false }, { "saved", true }, { "version", S(e, "version") ?? "" }, { "size", e["size"] }, { "added", e["added"] }, { "source", S(e, "source") ?? "" }, { "busy", "" } });
+            }
+            return new Dictionary<string, object> { { "docs", docs } };
+        }
+        static void Record(string id, string title, string version, string source, long size, string desc)
+        {
+            lock (gate)
+            {
+                Index().RemoveAll(x => S(x, "id") == id);
+                Index().Add(new Dictionary<string, object> { { "id", id }, { "title", title }, { "version", version ?? "" }, { "source", source ?? "" }, { "size", size }, { "added", Jobs.Now() }, { "desc", desc ?? "" } });
+                Save();
+            }
+            Events.Publish(new Dictionary<string, object> { { "type", "ref" } });
+        }
+        static void Busy(string id, string what) { lock (gate) { if (what == null) busy.Remove(id); else busy[id] = what; } Events.Publish(new Dictionary<string, object> { { "type", "ref" } }); }
+        public static void Download(string id)
+        {
+            var p = Presets.FirstOrDefault(x => x.Id == id); if (p == null) throw new Exception("Unknown document.");
+            if (Net.OfflineMode) throw new Exception("Not available while you're working offline.");
+            lock (gate) if (busy.ContainsKey(id)) return;
+            Busy(id, "Downloading");
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string url = Settings.Get("refUrl." + id); if (string.IsNullOrEmpty(url)) url = p.Url;
+                try
+                {
+                    ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+                    var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " + Tiles.UserAgent; rq.Timeout = 30000; rq.ReadWriteTimeout = 60000;
+                    if (rq.RequestUri.IsLoopback) rq.Proxy = null;
+                    byte[] data; using (var rs = (HttpWebResponse)rq.GetResponse()) using (var ms = new MemoryStream()) { var src = rs.GetResponseStream(); var buf = new byte[65536]; int n; while ((n = src.Read(buf, 0, buf.Length)) > 0) { ms.Write(buf, 0, n); if (ms.Length > 60L * 1024 * 1024) throw new Exception("too large"); } data = ms.ToArray(); }
+                    if (data.Length < 5 || Encoding.ASCII.GetString(data, 0, 5) != "%PDF-") throw new Exception("CISA's site didn't send a PDF (the address may have changed)");
+                    Directory.CreateDirectory(Dir); File.WriteAllBytes(FileOf(id) + ".tmp", data); if (File.Exists(FileOf(id))) File.Delete(FileOf(id)); File.Move(FileOf(id) + ".tmp", FileOf(id));
+                    Record(id, p.Title, p.Version, url, data.Length, p.Desc); Log.Write("Reference: saved " + p.Title.Split(':')[0] + " (" + (data.Length / 1048576.0).ToString("0.0") + " MB)");
+                    Busy(id, null);
+                }
+                catch (Exception ex) { Log.Write("Reference: couldn't download " + p.Title.Split(':')[0] + ": " + ex.Message); Busy(id, null); Events.Publish(new Dictionary<string, object> { { "type", "ref" }, { "error", "Couldn't download " + p.Title.Split(':')[0] + ": " + ex.Message } }); }
+            });
+        }
+        // A PDF the operator chose. For a preset (a newer NIFOG, say) it replaces the saved copy.
+        public static void Import(string id, string title, string version, string name, string b64)
+        {
+            byte[] data; try { data = Convert.FromBase64String(b64 ?? ""); } catch { throw new Exception("Couldn't read that file."); }
+            if (data.Length < 5 || Encoding.ASCII.GetString(data, 0, 5) != "%PDF-") throw new Exception("That isn't a PDF.");
+            var p = Presets.FirstOrDefault(x => x.Id == id);
+            if (p == null) { id = "doc-" + Guid.NewGuid().ToString("N").Substring(0, 8); title = string.IsNullOrWhiteSpace(title) ? Path.GetFileNameWithoutExtension(name ?? "Document") : title.Trim(); }
+            Directory.CreateDirectory(Dir); File.WriteAllBytes(FileOf(id), data);
+            Record(id, p != null ? p.Title : title, string.IsNullOrWhiteSpace(version) ? (p != null ? "" : "") : version.Trim(), "Added from " + (name ?? "a file"), data.Length, p != null ? p.Desc : "");
+            Log.Write("Reference: added " + (p != null ? p.Title.Split(':')[0] : title));
+        }
+        public static void Delete(string id)
+        {
+            lock (gate) { Index().RemoveAll(x => S(x, "id") == id); Save(); }
+            try { if (File.Exists(FileOf(id))) File.Delete(FileOf(id)); } catch { }
+            Events.Publish(new Dictionary<string, object> { { "type", "ref" } });
+        }
+        public static void Serve(string path, Stream s)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(path, @"^/ref/([a-z0-9-]{2,20})\.pdf$");
+            if (!m.Success || !File.Exists(FileOf(m.Groups[1].Value))) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not saved on this computer")); return; }
+            HttpServer.Send(s, 200, "application/pdf", File.ReadAllBytes(FileOf(m.Groups[1].Value)));
+        }
+    }
     static class Highlights
     {
         static readonly object gate = new object();
@@ -9073,6 +9563,8 @@ namespace CommsUnit
                 {
                     var km = System.Text.RegularExpressions.Regex.Match(text, @"Ready to accept KISS TCP client.* on port (\d+)");
                     if (km.Success) { ObjectBeacons.KissPort = int.Parse(km.Groups[1].Value); ObjectBeacons.TncReady(); }
+                    var am = System.Text.RegularExpressions.Regex.Match(text, @"Ready to accept AGW client.* on port (\d+)");
+                    if (am.Success) { Agw.Port = int.Parse(am.Groups[1].Value); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); Agw.Reset(); if (Agw.Accept) Agw.SetAccept(true); }); }
                 }
                 if (text.Trim().Length > 0) lock (job.Tail) { job.Tail.Enqueue(text); while (job.Tail.Count > 20) job.Tail.Dequeue(); }
                 if (!job.IsCalibration && text.Length > 0 && text[0] == '[') { var t = text; ThreadPool.QueueUserWorkItem(_ => MsgHost.OnRf(t)); Links.OnRf(t); ThreadPool.QueueUserWorkItem(_ => { try { Digi.OnRf(t); } catch (Exception ex) { Log.Write("Digipeater: " + ex.Message); } try { Igate.OnRf(t); } catch (Exception ex) { Log.Write("IGate: " + ex.Message); } }); var rm = System.Text.RegularExpressions.Regex.Match(text, @"^\[\d+(\.\d+)?\]\s+(\S+>\S+?:.*)$"); if (rm.Success) { LastRx = DateTime.UtcNow; RfCache.Add(rm.Groups[2].Value.TrimEnd(), Now()); } }
@@ -9527,6 +10019,7 @@ namespace CommsUnit
             try
             {
                 if (r.Path.StartsWith("/tile/")) { Tiles.Serve(r.Path, s, r.Q.ContainsKey("fresh")); return; }
+                if (r.Path.StartsWith("/ref/")) { RefDocs.Serve(r.Path, s); return; }
                 if (r.Path.StartsWith("/wx/")) { Weather.Tile(r.Path, s); return; }
                 if (r.Path.StartsWith("/wxl/")) { Weather.LightningTile(r.Path, s); return; }
                 switch (r.Path)
@@ -9624,6 +10117,23 @@ namespace CommsUnit
                             }
                             if (r.Q.ContainsKey("make")) { SendJson(s, Backup.Make()); return; }
                             SendJson(s, new Dictionary<string, object> { { "list", Backup.List() }, { "dir", Backup.Dir } }); return;
+                        }
+                    case "/api/agw":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action") ?? ""; int rp; int.TryParse(Str(b, "port") ?? "0", out rp);
+                                Dictionary<string, object> res;
+                                if (a == "connect") res = Agw.Connect(Str(b, "call"), Str(b, "via"), rp);
+                                else if (a == "send") res = Agw.Send(Str(b, "id"), Str(b, "text"));
+                                else if (a == "disconnect") res = Agw.Disconnect(Str(b, "id"));
+                                else if (a == "forget") res = Agw.Forget(Str(b, "id"));
+                                else if (a == "accept") res = Agw.SetAccept(Str(b, "on") == "True" || Str(b, "on") == "true");
+                                else if (a == "testPort") { Agw.Port = rp; Agw.Reset(); res = new Dictionary<string, object> { { "ok", true } }; }
+                                else res = new Dictionary<string, object> { { "error", "Unknown action" } };
+                                SendJson(s, res, res.ContainsKey("error") ? 400 : 200); return;
+                            }
+                            SendJson(s, Agw.State(true)); return;
                         }
                     case "/api/highlights":
                         {
@@ -9955,6 +10465,39 @@ namespace CommsUnit
                                 { "igOn", Igate.On }, { "igTx", Igate.TxOn }, { "igTxPath", Settings.Get("igTxPath") ?? "WIDE1-1" }, { "igUp", Igate.Up }, { "igDown", Igate.Down }, { "igDetail", Igate.Detail }, { "dwIgate", Igate.DireWolfIgateOn() },
                                 { "isState", AprsIs.State }, { "isVerified", AprsIs.Verified }, { "isServer", AprsIs.Server }, { "hasPass", AprsIs.Pass.Length > 0 } });
                             return;
+                        }
+                    case "/api/ref":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action") ?? "";
+                                try
+                                {
+                                    if (a == "download") RefDocs.Download(Str(b, "id"));
+                                    else if (a == "import") RefDocs.Import(Str(b, "id"), Str(b, "title"), Str(b, "version"), Str(b, "name"), Str(b, "data"));
+                                    else if (a == "delete") RefDocs.Delete(Str(b, "id"));
+                                    else throw new Exception("Unknown action");
+                                }
+                                catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; }
+                            }
+                            SendJson(s, RefDocs.List()); return;
+                        }
+                    case "/api/forms":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action") ?? "";
+                                try
+                                {
+                                    if (a == "send" || a == "save") { SendJson(s, Links.FormSave(b, a == "send")); return; }
+                                    if (a == "read") { SendJson(s, Links.FormRead(Str(b, "id"))); return; }
+                                    if (a == "reply") { SendJson(s, Links.FormReply(Str(b, "id"), b.ContainsKey("reply") ? b["reply"] as Dictionary<string, object> : null)); return; }
+                                    if (a == "delete") { Links.FormDelete(Str(b, "id")); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; }
+                                    SendJson(s, new Dictionary<string, object> { { "error", "Unknown action" } }, 400); return;
+                                }
+                                catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; }
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "list", Links.FormList() }, { "me", Links.MyId }, { "myName", Links.MyNamePublic ?? "" } }); return;
                         }
                     case "/api/chat":
                         {

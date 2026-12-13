@@ -617,6 +617,50 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .maplist{position:absolute;z-index:800;top:12px;right:12px;width:280px;height:420px;min-width:220px;min-height:160px;max-width:90%;max-height:calc(100% - 24px);
   display:flex;flex-direction:column;background:var(--panel,#1E2930);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.4);resize:both;overflow:hidden;font-size:13px}
 .maplist[hidden]{display:none}
+.reflist{display:flex;flex-direction:column;gap:10px}
+.refdoc{display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px;flex-wrap:wrap}
+.refdoc .ri{width:38px;height:46px;border-radius:5px;background:var(--well);display:flex;align-items:center;justify-content:center;font:700 10px var(--mono);color:var(--muted);border:1px solid var(--line)}
+.refdoc.saved .ri{color:#F0B03C;border-color:#F0B03C}
+.refdoc .rt{flex:1;min-width:240px}.refdoc .rt b{display:block}.refdoc .rt span{font-size:12.5px;color:var(--muted)}
+.refdoc .rb{display:flex;gap:6px;flex-wrap:wrap}.refdoc .rb a.btn{text-decoration:none}
+.formwrap{grid-template-columns:300px 1fr}
+.fnew{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line)}.fnew select{flex:1;min-width:0}
+.ftabs{display:flex;border-bottom:1px solid var(--line)}.ftabs button{flex:1;padding:8px 4px;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.ftabs button.on{color:var(--ink);border-bottom-color:#F0B03C;font-weight:600}.ftabs i{font-style:normal;color:#F0B03C}
+.fitem .ft{font-family:var(--mono);font-size:11.5px;color:var(--muted)}.fitem.unread b{color:#F0B03C}
+.fpane{overflow:auto;padding:0}
+.fempty{padding:40px;color:var(--muted)}
+.fhead{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:var(--panel);z-index:2}
+.fhead h2{margin:0;font-size:17px}.fhead .st{font-size:12.5px;color:var(--muted)}
+.fbody{padding:16px 18px}
+.fgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 12px;align-items:end}
+.fgrid .fh{grid-column:1/-1;font-size:12px;color:var(--muted);margin:4px 0 -6px}
+.fgrid .ff{display:flex;flex-direction:column;gap:4px;min-width:0}.fgrid .ff>span{font-size:12px;color:var(--muted)}
+.fgrid input,.fgrid textarea,.fgrid select{width:100%;box-sizing:border-box}
+.fgrid textarea{resize:vertical;font:inherit}
+.fgrid .ro{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--well);min-height:34px;white-space:pre-wrap;word-break:break-word;font-size:13.5px}
+.fchk{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 0;font-size:13px}
+.ftbl{overflow:auto;border:1px solid var(--line);border-radius:7px}
+.ftbl table{border-collapse:collapse;width:100%;font-size:12.5px}
+.ftbl th{background:var(--well);font-weight:600;color:var(--muted);text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-align:bottom;font-size:11.5px;min-width:70px}
+.ftbl td{border-top:1px solid var(--line);padding:0}.ftbl td+td,.ftbl th+th{border-left:1px solid var(--line)}
+.ftbl td input{border:0;border-radius:0;background:transparent;padding:6px;min-width:70px;height:32px}
+.ftbl td .rc{padding:6px;white-space:pre-wrap;font-size:12.5px}
+.ftbl .rowbtns{display:flex;gap:6px;padding:6px}
+.fsec{margin:18px 0 8px;font-size:13px;font-weight:600;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+.ffoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--panel)}
+.ffoot select{width:auto}
+.frcpt{font-size:12.5px;color:var(--muted);padding:10px 18px 0}.frcpt b{color:var(--ink);font-weight:600}
+.pttabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.pttab{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.pttab small{color:var(--muted);font-size:11.5px}
+.pttab i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.pttab.connected i{background:#3fb950}.pttab.connecting i,.pttab.disconnecting i{background:#F0B03C}
+.pttab.on{background:var(--well);border-color:#F0B03C}
+.pttab.new{box-shadow:inset 0 -2px 0 #F0B03C}
+.pttab .x{margin-left:2px;color:var(--muted);font-weight:400;padding:0 3px}.pttab .x:hover{color:var(--ink)}
+.ptout{height:min(56vh,560px);min-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0}
+.ptout .pt-tx{color:#F0B03C}.ptout .pt-sys{color:var(--muted);font-style:italic}
 .pp-hl{margin:6px 0 2px;padding:6px 9px;border-radius:7px;background:rgba(255,214,10,.14);border-left:3px solid #FFD60A;font-size:12.5px}.pp-hl div{margin-top:2px;color:var(--ink)}
 .hlring{pointer-events:none}
 .wxlist{position:absolute;z-index:1001;top:60px;left:60px;width:min(1150px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--panel,#22303A);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;min-width:360px;min-height:180px;resize:both;overflow:hidden}
@@ -715,12 +759,15 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="navgroup">Operate</div>
   <button class="nav on" data-go="station"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Station</span><i class="dot" id="dotTnc"></i></button>
   <button class="nav" data-go="chat" hidden id="navChat"><svg viewBox="0 0 24 24"><path d="M4 6h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2.5h-6v-1"/></svg><span>Station chat</span><i class="badge" id="chatBadge"></i></button>
+  <button class="nav" data-go="forms"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span>ICS forms</span><i class="badge" id="formBadge"></i></button>
   <button class="nav" data-go="messages"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Messages</span><i class="badge" id="msgBadge"></i></button>
   <button class="nav" data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4l6 2 5-2v14l-5 2-6-2-5 2V6z"/><path d="M9 4v14M15 6v14"/></svg><span>Map</span></button>
   <button class="nav" data-go="weather"><svg viewBox="0 0 24 24"><path d="M12 3v11"/><circle cx="12" cy="17" r="3.2"/><path d="M15 6h3M15 9h2M15 12h3"/></svg><span>Weather station</span></button>
   <button class="nav" data-go="heard"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Heard stations</span></button>
   <button class="nav" data-go="send"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg><span>Send</span></button>
+  <button class="nav" data-go="packet"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10h4M7 14h8"/><path d="M15 9l2 1-2 1"/></svg><span>Packet terminal</span><i class="badge" id="ptBadge" style="display:none"></i></button>
   <button class="nav" data-go="kiss"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg><span>KISS terminal</span><i class="dot" id="dotKiss"></i></button>
+  <button class="nav" data-go="ref"><svg viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10M9 8h6"/></svg><span>Reference</span></button>
   <button class="nav" data-go="apps"><svg viewBox="0 0 24 24"><path d="M9 7H6a4 4 0 0 0 0 8h3M15 7h3a4 4 0 0 1 0 8h-3M8 11h8"/></svg><span>Connect apps</span></button>
 
   <div class="navgroup">Set up</div>
@@ -882,6 +929,16 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   </div>
 </section>
 
+<section data-page="forms" data-title="ICS forms" data-sub="Fill in ICS forms and send them to linked CommsUnits, with delivery and read receipts">
+  <div class="msgwrap formwrap">
+    <div class="convs">
+      <div class="fnew"><select id="fmType" aria-label="Form to start"></select><button class="btn primary sm" id="fmNew" type="button">New</button></div>
+      <div class="ftabs" role="tablist"><button type="button" data-fbox="in" class="on">Received <i id="fmInN"></i></button><button type="button" data-fbox="out">Sent</button><button type="button" data-fbox="draft">Drafts</button></div>
+      <div id="fmList"></div>
+    </div>
+    <div class="thread fpane" id="fmPane"><div class="fempty">Choose a form on the left, or start a new one.</div></div>
+  </div>
+</section>
 <section data-page="messages" data-title="Messages" data-sub="APRS messages to and from your callsign">
   <div class="demohide note tip">Messages are hidden during presentation mode, so private conversations stay private. <button class="btn sm" id="demoShowMsgs" type="button" style="margin-left:8px">Show messages</button></div>
   <div id="msgOff" class="note warn" style="display:none">The TNC isn't running. Start it from Station to send and receive messages.</div>
@@ -982,6 +1039,17 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 </section>
 
 <!-- ======================================================= APPS -->
+<section data-page="ref" data-title="Reference" data-sub="Field guides and plans kept on this computer, for when there's no internet">
+  <div class="panel">
+    <h2>Field operations guides and documents</h2>
+    <p class="hint" style="margin-top:-4px">Save these while you have internet; they open from this computer after that. CISA updates the NIFOG from time to time: if a newer one is out, download it from <a href="https://www.cisa.gov/safecom/field-operations-guides" target="_blank" rel="noopener">cisa.gov</a> and use <b>Use my copy</b>.</p>
+    <div id="refList" class="reflist"></div>
+    <div class="row" style="gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap">
+      <button class="btn" id="refAdd" type="button">Add a document…</button><input type="file" id="refFile" accept="application/pdf,.pdf" hidden>
+      <span class="small muted">Any PDF: a state or county FOG, the TICP, a net plan, a repeater list.</span>
+    </div>
+  </div>
+</section>
 <section data-page="apps" data-title="Connect apps" data-sub="Settings for programs that use Dire Wolf as their TNC">
   <p class="intro">Dire Wolf works as a TNC for other programs on this computer. Use these settings in the program you want to connect. They come from the running TNC, or from your configuration if it isn't running.</p>
   <div class="grid g2" style="margin-bottom:16px">
@@ -1081,6 +1149,36 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 </section>
 
 <!-- ======================================================= KISS -->
+<section data-page="packet" data-title="Packet terminal" data-sub="Connected-mode packet through Dire Wolf: BBSes, nodes and other stations">
+  <div class="panel">
+    <h2>Connect</h2>
+    <div class="fields" style="grid-template-columns:1.2fr 2fr 1fr auto;align-items:end">
+      <div class="field"><label class="l" for="ptCall">Station</label><input id="ptCall" class="mono" placeholder="W7XYZ-1" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label class="l" for="ptVia">Via (optional)</label><input id="ptVia" class="mono" placeholder="Digipeaters or node calls, for example K7ABC-7" autocomplete="off" spellcheck="false"></div>
+      <div class="field" id="ptPortF"><label class="l" for="ptPort">Radio</label><select id="ptPort"><option value="0">Radio 1</option></select></div>
+      <div class="field"><button class="btn primary" id="ptGo" type="button">Connect</button></div>
+    </div>
+    <div class="row small" style="gap:14px;margin-top:8px;flex-wrap:wrap;align-items:center">
+      <label class="check"><input type="checkbox" id="ptAccept"> Let stations connect to me as <b class="mono" id="ptMe">your call</b></label>
+      <span class="muted" id="ptRecent"></span>
+    </div>
+    <div class="note warn small" id="ptNote" hidden style="margin-top:10px"></div>
+  </div>
+  <div class="panel">
+    <div class="pttabs" id="ptTabs" role="tablist" aria-label="Sessions"></div>
+    <pre class="out mono ptout" id="ptOut" data-empty="Connect to a station to start. Everything it sends shows here."></pre>
+    <div class="inline" style="margin-top:8px"><input id="ptIn" class="mono" placeholder="Type and press Enter to send" disabled autocomplete="off" spellcheck="false"><button class="btn" id="ptSend" type="button" disabled>Send</button><button class="btn ghost" id="ptBye" type="button" disabled>Disconnect</button></div>
+    <div class="row small muted" style="margin-top:8px;gap:10px;flex-wrap:wrap;align-items:center">
+      <span>Common commands:</span>
+      <button class="btn sm ghost ptcmd" type="button" data-c="?" disabled>? (help)</button>
+      <button class="btn sm ghost ptcmd" type="button" data-c="L" disabled>L (list messages)</button>
+      <button class="btn sm ghost ptcmd" type="button" data-c="N" disabled>N (nodes)</button>
+      <button class="btn sm ghost ptcmd" type="button" data-c="B" disabled>B (bye)</button>
+      <span style="flex:1"></span>
+      <button class="btn sm ghost" id="ptSave" type="button" disabled>Save session as text</button>
+    </div>
+  </div>
+</section>
 <section data-page="kiss" data-title="KISS terminal" data-sub="kissutil: talk to any KISS TNC over TCP or a serial port">
   <div class="panel" id="stPanel">
     <h2>Serial terminal <span class="hint" style="font-weight:400">a TNC's own text command mode, for settings</span></h2>
@@ -2011,6 +2109,11 @@ function connectEvents(){
     if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
+    if (ev.type === 'ref'){ REF.onEvent(ev); return; }
+    if (ev.type === 'form'){ FORMS.onEvent(ev.form); return; }
+    else if (ev.type === 'formGone'){ FORMS.onGone(ev.id); return; }
+    if (ev.type === 'agwLine'){ PT.onLine(ev.id, ev.line); return; }
+    else if (ev.type === 'agwState'){ PT.onState(ev.state); return; }
     if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
     if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
@@ -2022,7 +2125,7 @@ function connectEvents(){
     if (ev.type === 'adsb'){ ADSB.onEvent(ev); return; }
     if (ev.type === 'acSend'){ ACS.set(ev.list); return; }
     if (ev.type === 'groups'){ GRP.set(ev.state); return; }
-    if (ev.type === 'net'){ NET.set(ev.online, ev.offline); if (ev.online && !ev.offline) MSG.tick(); NET.load(); return; }
+    if (ev.type === 'net'){ if (ev.viaHost != null) NET.viaHost = ev.viaHost; NET.set(ev.online, ev.offline); if (ev.online && !ev.offline) MSG.tick(); NET.load(); return; }
     if (ev.type === 'objKill'){ try { MAP.killed(ev.name); } catch(e){} return; }
     if (ev.type === 'demo'){ DEMO.set(ev.state); return; }
     if (ev.type === 'demoLoop'){ if (DEMO.sim) DEMO.simView(); return; }
@@ -2056,6 +2159,11 @@ function connectEvents(){
     else if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     else if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     else if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
+    else if (ev.type === 'ref'){ REF.onEvent(ev); return; }
+    else if (ev.type === 'form'){ FORMS.onEvent(ev.form); return; }
+    else if (ev.type === 'formGone'){ FORMS.onGone(ev.id); return; }
+    else if (ev.type === 'agwLine'){ PT.onLine(ev.id, ev.line); return; }
+    else if (ev.type === 'agwState'){ PT.onState(ev.state); return; }
     else if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     else if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
     else if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
@@ -4454,14 +4562,16 @@ const NET = {
     this.online = on; if (off != null) this.offline = off;
     const c = $('#chipNet');
     c.className = 'chip netpill ' + (this.offline ? 'offline' : on ? 'ok' : 'warn');
-    c.querySelector('span').textContent = this.offline ? 'Offline (your choice)' : on ? 'Online' : 'No internet · using saved data';
+    const vh = !on && !this.offline && this.viaHost;
+    c.className = 'chip netpill ' + (this.offline ? 'offline' : on ? 'ok' : vh ? 'ok' : 'warn');
+    c.querySelector('span').textContent = this.offline ? 'Offline (your choice)' : on ? 'Online' : vh ? 'Internet through ' + this.viaHost : 'No internet · using saved data';
     c.title = this.offline ? 'You chose to work offline. Click to go back online.' : on ? 'Internet: working. Click to work offline.' : 'The internet isn\'t reachable. Radio, maps you\'ve viewed and saved data still work. Click to work offline.';
     const sw = $('#offSwitch'); sw.setAttribute('aria-checked', this.offline ? 'true' : 'false'); $('#offCard').classList.toggle('on', this.offline);
     $('#offText').innerHTML = this.offline ? '<b style="color:var(--amber)">CommsUnit is offline because you chose it.</b> Nothing goes to or comes from the internet. Messages and objects set to go by internet wait here and go out when you turn this off.'
       : 'Turn this on and CommsUnit makes no internet connections until you turn it off. Your radio, your Pi\'s aircraft and ship feeds, and saved maps keep working. CommsUnit remembers this setting after a restart.';
     if ($('section[data-page="net"]').classList.contains('on')) this.render();
   },
-  async load(){ try { this.st = await api('/api/net'); this.set(this.st.online, this.st.offline); this.local(); this.render(); } catch(e){} },
+  async load(){ try { this.st = await api('/api/net'); this.viaHost = this.st.viaHost || ''; this.set(this.st.online, this.st.offline); this.local(); this.render(); } catch(e){} },
   // The Local pill: green when every local source is delivering, amber when one is quiet, red when one can't be reached.
   local(){
     const rows = (this.st && this.st.local || []).filter(r => r.state !== 'unused' && r.key !== 'tnc'), c = $('#chipLocal');
@@ -6044,6 +6154,283 @@ const HL = {
 };
 function LINKS_ON(){ try { const d = HOSTCHIP.d; return !!(d && d.on && (d.linkedCount || 0) > 0); } catch(e){ return false; } }
 setInterval(() => { try { HL.paint(); } catch(e){} }, 1500);
+// Packet terminal: connected-mode AX.25 through Dire Wolf's AGW port.
+const PT = {
+  st:null, cur:null, lines:{}, hist:[], hi:-1,
+  async load(){ try { const r = await api('/api/agw'); this.st = r; (r.sessions || []).forEach(s => { this.lines[s.id] = s.lines || []; }); if (!this.cur && r.sessions && r.sessions.length) this.cur = r.sessions[r.sessions.length - 1].id; this.render(); } catch(e){} },
+  onState(st){ const had = new Set(((this.st || {}).sessions || []).map(s => s.id)); this.st = st; (st.sessions || []).forEach(s => { if (!this.lines[s.id]) this.lines[s.id] = []; if (!had.has(s.id) && s.incoming) { this.cur = s.id; toast(s.remote + ' connected to you on the packet terminal.'); } }); if (this.cur && !(st.sessions || []).some(s => s.id === this.cur)) this.cur = st.sessions && st.sessions.length ? st.sessions[st.sessions.length - 1].id : null; this.render(); },
+  onLine(id, l){ const a = this.lines[id] || (this.lines[id] = []); if (a.some(x => x.n === l.n)) return; a.push(l); if (a.length > 4000) a.splice(0, 500); if (id === this.cur) this.addLine(l); else { const t = document.querySelector(`#ptTabs [data-id="${id}"]`); if (t) t.classList.add('new'); } this.badge(); },
+  sess(id){ return ((this.st || {}).sessions || []).find(s => s.id === id); },
+  badge(){ const n = ((this.st || {}).sessions || []).filter(s => s.state === 'connected').length; const b = $('#ptBadge'); if (b) { b.textContent = n || ''; b.style.display = n ? '' : 'none'; } },
+  addLine(l){ const o = $('#ptOut'), stick = o.scrollTop + o.clientHeight >= o.scrollHeight - 30, d = document.createElement('div'); d.className = 'pt-' + l.dir; d.textContent = (l.dir === 'tx' ? '> ' : '') + (l.text || '').replace(/\n$/, ''); d.title = new Date(l.ts).toLocaleTimeString(); o.appendChild(d); if (stick || l.dir === 'tx') o.scrollTop = o.scrollHeight; },
+  render(){
+    const st = this.st || {}, ss = st.sessions || [];
+    $('#ptMe').textContent = st.call || 'your call'; $('#ptAccept').checked = !!st.accept;
+    const ports = st.radioPorts || []; $('#ptPortF').style.display = ports.length > 1 ? '' : 'none';
+    if (ports.length && $('#ptPort').options.length !== ports.length) { const v = $('#ptPort').value; $('#ptPort').innerHTML = ports.map(p => `<option value="${p.n}">${esc(p.name || 'Radio ' + (p.n + 1))}</option>`).join(''); $('#ptPort').value = v in ports ? v : '0'; }
+    const note = !st.tnc ? 'Start the TNC on the Station page first: the terminal uses Dire Wolf\'s AGW port' + (st.agwPort ? ' (' + st.agwPort + ').' : '.') : st.error && !st.linked ? st.error : '';
+    $('#ptNote').hidden = !note; $('#ptNote').textContent = note;
+    const lbl = {connecting:'connecting', connected:'connected', disconnecting:'disconnecting', closed:'closed'};
+    $('#ptTabs').innerHTML = ss.map(s => `<button type="button" role="tab" class="pttab ${s.state}${s.id === this.cur ? ' on' : ''}" data-id="${s.id}" aria-selected="${s.id === this.cur}"><i></i><span class="mono">${esc(s.remote)}</span><small>${s.incoming ? 'called you · ' : ''}${lbl[s.state] || s.state}</small>${s.state === 'closed' ? `<b class="x" data-forget="${s.id}" title="Close this tab" aria-label="Close tab">×</b>` : ''}</button>`).join('') || '<span class="small muted">No sessions yet.</span>';
+    const s = this.sess(this.cur), live = !!(s && s.state === 'connected');
+    const o = $('#ptOut'); if (o.dataset.cur !== String(this.cur)) { o.dataset.cur = this.cur || ''; o.innerHTML = ''; (this.lines[this.cur] || []).forEach(l => this.addLine(l)); o.scrollTop = o.scrollHeight; }
+    ['#ptIn', '#ptSend'].forEach(x => $(x).disabled = !live); document.querySelectorAll('.ptcmd').forEach(b => b.disabled = !live);
+    $('#ptBye').disabled = !(s && (s.state === 'connected' || s.state === 'connecting')); $('#ptSave').disabled = !s;
+    this.badge();
+  },
+  async connect(){
+    const call = $('#ptCall').value.trim().toUpperCase(), via = $('#ptVia').value.trim().toUpperCase();
+    if (!call) { $('#ptCall').focus(); return; }
+    try { const r = await api('/api/agw', {action:'connect', call, via, port:$('#ptPort').value || '0'}); this.cur = r.id; this.onState(r.state);
+      try { const rec = JSON.parse(localStorage.getItem('dws.ptRecent') || '[]').filter(x => x.call !== call); rec.unshift({call, via}); localStorage.setItem('dws.ptRecent', JSON.stringify(rec.slice(0, 6))); } catch(e){}
+      this.recent(); $('#ptIn').focus(); }
+    catch(e){ toast(e.message, true); }
+  },
+  recent(){ let rec = []; try { rec = JSON.parse(localStorage.getItem('dws.ptRecent') || '[]'); } catch(e){} $('#ptRecent').innerHTML = rec.length ? 'Recent: ' + rec.map((r, i) => `<a href="#" data-rec="${i}" class="mono">${esc(r.call)}${r.via ? ' via ' + esc(r.via) : ''}</a>`).join(', ') : ''; this._rec = rec; },
+  async send(text){
+    const s = this.sess(this.cur); if (!s) return;
+    try { await api('/api/agw', {action:'send', id:s.id, text}); if (text) { this.hist.unshift(text); this.hist = this.hist.slice(0, 50); } this.hi = -1; } catch(e){ toast(e.message, true); }
+  },
+  save(){ const s = this.sess(this.cur); if (!s) return; const txt = (this.lines[s.id] || []).map(l => new Date(l.ts).toLocaleTimeString() + ' ' + (l.dir === 'tx' ? '> ' : l.dir === 'sys' ? '' : '  ') + l.text.replace(/\n+$/, '')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'})); a.download = 'packet-' + s.remote + '-' + new Date(s.started).toISOString().slice(0, 16).replace(/[:T-]/g, '') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); }
+};
+$('#ptGo').onclick = () => PT.connect();
+['#ptCall', '#ptVia'].forEach(x => $(x).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); PT.connect(); } }));
+$('#ptIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); const t = $('#ptIn').value; $('#ptIn').value = ''; PT.send(t); }
+  else if (e.key === 'ArrowUp' && PT.hist.length) { e.preventDefault(); PT.hi = Math.min(PT.hist.length - 1, PT.hi + 1); $('#ptIn').value = PT.hist[PT.hi]; }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); PT.hi = Math.max(-1, PT.hi - 1); $('#ptIn').value = PT.hi < 0 ? '' : PT.hist[PT.hi]; }
+});
+$('#ptSend').onclick = () => { const t = $('#ptIn').value; $('#ptIn').value = ''; PT.send(t); $('#ptIn').focus(); };
+document.querySelectorAll('.ptcmd').forEach(b => b.onclick = () => PT.send(b.dataset.c));
+$('#ptBye').onclick = async () => { const s = PT.sess(PT.cur); if (s) try { await api('/api/agw', {action:'disconnect', id:s.id}); } catch(e){ toast(e.message, true); } };
+$('#ptSave').onclick = () => PT.save();
+$('#ptAccept').onchange = async () => { try { const r = await api('/api/agw', {action:'accept', on:$('#ptAccept').checked}); PT.onState(r.state); toast($('#ptAccept').checked ? 'Stations can connect to ' + (PT.st.call || 'you') + ' now.' : 'Incoming connections are off.'); } catch(e){ $('#ptAccept').checked = false; toast(e.message, true); } };
+$('#ptTabs').addEventListener('click', async e => {
+  const f = e.target.closest('[data-forget]'); if (f) { e.stopPropagation(); try { const r = await api('/api/agw', {action:'forget', id:f.dataset.forget}); delete PT.lines[f.dataset.forget]; await PT.load(); } catch(x){} return; }
+  const t = e.target.closest('.pttab'); if (t) { PT.cur = t.dataset.id; t.classList.remove('new'); PT.render(); $('#ptIn').disabled || $('#ptIn').focus(); }
+});
+$('#ptRecent').addEventListener('click', e => { const a = e.target.closest('[data-rec]'); if (!a) return; e.preventDefault(); const r = PT._rec[+a.dataset.rec]; $('#ptCall').value = r.call; $('#ptVia').value = r.via || ''; });
+PT.recent();
+// ICS form definitions (FEMA ICS forms). Field keys follow the form's own block numbers.
+// t: text, area (multi-line), date, time, dt (date and time), sel, table (cols, rows), check (choices). w: columns of 6.
+const FORMDEFS = {
+  '213':{name:'General Message', title:'ICS 213 General Message', subj:'4', fields:[
+    {k:'1', l:'Incident Name (optional)', w:6},
+    {k:'2', l:'To (Name and Position)', w:3}, {k:'3', l:'From (Name and Position)', w:3},
+    {k:'4', l:'Subject', w:4}, {k:'5', l:'Date', t:'date', w:1}, {k:'6', l:'Time', t:'time', w:1},
+    {k:'7', l:'Message', t:'area', rows:9, w:6},
+    {k:'8n', l:'8. Approved by: Name', w:2, n:''}, {k:'8s', l:'Signature', w:2, n:''}, {k:'8p', l:'Position/Title', w:2, n:''}],
+    reply:[{k:'9', l:'Reply', t:'area', rows:6, w:6}, {k:'10n', l:'10. Replied by: Name', w:2, n:''}, {k:'10p', l:'Position/Title', w:2, n:''}, {k:'10s', l:'Signature', w:2, n:''}, {k:'10dt', l:'Date/Time', t:'dt', w:3, n:''}]},
+  '205':{name:'Incident Radio Communications Plan', title:'ICS 205 Incident Radio Communications Plan', subj:'1', fields:[
+    {k:'1', l:'Incident Name', w:2}, {k:'2', l:'Date/Time Prepared', t:'dt', w:2},
+    {t:'head', l:'3. Operational Period', k:'h3'}, {k:'3df', l:'Date From', t:'date', w:1, n:''}, {k:'3dt', l:'Date To', t:'date', w:1, n:''}, {k:'3tf', l:'Time From', t:'time', w:1, n:''}, {k:'3tt', l:'Time To', t:'time', w:1, n:''},
+    {k:'4', l:'Basic Radio Channel Use', t:'table', w:6, rows:8, cols:['Zone Grp.', 'Ch #', 'Function', 'Channel Name/Trunked Radio System Talkgroup', 'Assignment', 'RX Freq N or W', 'RX Tone/NAC', 'TX Freq N or W', 'TX Tone/NAC', 'Mode (A, D, or M)', 'Remarks']},
+    {k:'5', l:'Special Instructions', t:'area', rows:3, w:6},
+    {k:'6n', l:'6. Prepared by (Communications Unit Leader): Name', w:2, n:''}, {k:'6s', l:'Signature', w:2, n:''}, {k:'6dt', l:'Date/Time', t:'dt', w:2, n:''}]},
+  '205A':{name:'Communications List', title:'ICS 205A Communications List', subj:'1', fields:[
+    {k:'1', l:'Incident Name', w:2},
+    {t:'head', l:'2. Operational Period', k:'h2'}, {k:'2df', l:'Date From', t:'date', w:1, n:''}, {k:'2dt', l:'Date To', t:'date', w:1, n:''}, {k:'2tf', l:'Time From', t:'time', w:1, n:''}, {k:'2tt', l:'Time To', t:'time', w:1, n:''},
+    {k:'3', l:'Basic Local Communications Information', t:'table', w:6, rows:10, cols:['Incident Assigned Position', 'Name (Alphabetized)', 'Method(s) of Contact (phone, pager, cell, etc.)']},
+    {k:'4n', l:'4. Prepared by: Name', w:2, n:''}, {k:'4p', l:'Position/Title', w:2, n:''}, {k:'4s', l:'Signature', w:1, n:''}, {k:'4dt', l:'Date/Time', t:'dt', w:1, n:''}]},
+  '211':{name:'Incident Check-In List', title:'ICS 211 Incident Check-In List', subj:'1', fields:[
+    {k:'1', l:'Incident Name', w:2}, {k:'2', l:'Incident Number', w:1},
+    {k:'3', l:'Check-In Location', t:'check', opts:['Base', 'Camp', 'Staging Area', 'ICP', 'Helibase', 'Other'], w:2}, {k:'4', l:'Start Date/Time', t:'dt', w:1},
+    {k:'tbl', l:'Check-In Information (use reverse of form for remarks or comments)', t:'table', w:6, rows:8, n:'', cols:['5. Resource (State, Agency, Category, Kind, Type, Name or Identifier, ST or TF)', '6. Order Request #', '7. Date/Time Check-In', "8. Leader's Name", '9. Total Number of Personnel', '10. Incident Contact Information', '11. Home Unit or Agency', '12. Departure Point, Date and Time', '13. Method of Travel', '14. Incident Assignment', '15. Other Qualifications', '16. Data Provided to Resources Unit']},
+    {k:'17n', l:'17. Prepared by: Name', w:2, n:''}, {k:'17p', l:'Position/Title', w:2, n:''}, {k:'17s', l:'Signature', w:1, n:''}, {k:'17dt', l:'Date/Time', t:'dt', w:1, n:''}]},
+  '214':{name:'Activity Log', title:'ICS 214 Activity Log', subj:'1', fields:[
+    {k:'1', l:'Incident Name', w:2},
+    {t:'head', l:'2. Operational Period', k:'h2'}, {k:'2df', l:'Date From', t:'date', w:1, n:''}, {k:'2dt', l:'Date To', t:'date', w:1, n:''}, {k:'2tf', l:'Time From', t:'time', w:1, n:''}, {k:'2tt', l:'Time To', t:'time', w:1, n:''},
+    {k:'3', l:'Name', w:2}, {k:'4', l:'ICS Position', w:2}, {k:'5', l:'Home Agency (and Unit)', w:2},
+    {k:'6', l:'Resources Assigned', t:'table', w:6, rows:5, cols:['Name', 'ICS Position', 'Home Agency (and Unit)']},
+    {k:'7', l:'Activity Log', t:'table', w:6, rows:12, cols:['Date/Time', 'Notable Activities'], now:0},
+    {k:'8n', l:'8. Prepared by: Name', w:2, n:''}, {k:'8p', l:'Position/Title', w:2, n:''}, {k:'8s', l:'Signature', w:1, n:''}, {k:'8dt', l:'Date/Time', t:'dt', w:1, n:''}]},
+  '309':{name:'Communications Log', title:'ICS 309 Communications Log', subj:'1', fields:[
+    {k:'1', l:'Incident Name', w:2},
+    {k:'2f', l:'2. Operational Period (Date/Time): From', t:'dt', w:2, n:''}, {k:'2t', l:'To', t:'dt', w:2, n:''},
+    {k:'3', l:'Radio Net Name or Position/Tactical Call', w:2}, {k:'4n', l:'4. Radio Operator: Name', w:2, n:''}, {k:'4c', l:'Call Sign', w:2, n:''},
+    {k:'5', l:'Communications Log', t:'table', w:6, rows:15, cols:['Time', 'From: Call Sign/ID', 'From: Msg #', 'To: Call Sign/ID', 'To: Msg #', 'Message'], now:0},
+    {k:'6', l:'Prepared By', w:3}, {k:'7', l:'Date & Time Prepared', t:'dt', w:3}]}
+};
+// ICS forms: fill in, save as drafts, send to linked CommsUnits with delivery and read receipts, reply to an ICS 213, print.
+const FORMS = {
+  list:[], box:'in', cur:null, draft:null, loaded:false,
+  async load(){ try { const r = await api('/api/forms'); this.list = r.list || []; this.me = r.me; this.myName = r.myName; this.loaded = true; } catch(e){ return; } this.render(); },
+  label(f){ return 'ICS ' + f.type + (FORMDEFS[f.type] ? ' ' + FORMDEFS[f.type].name : ''); },
+  unread(){ return this.list.filter(f => f.dir === 'in' && !f.readAt).length; },
+  badge(){ const n = this.unread(), b = $('#formBadge'); if (b) { b.textContent = n; b.classList.toggle('show', n > 0); } const i = $('#fmInN'); if (i) i.textContent = n ? n : ''; },
+  onEvent(f){ const i = this.list.findIndex(x => x.id === f.id); if (i >= 0) this.list[i] = f; else { this.list.push(f); if (f.dir === 'in') toast('ICS ' + f.type + ' from ' + (f.fromName || 'a linked station') + (f.subject ? ': ' + f.subject : '')); } this.render(); if (this.cur && this.cur.id === f.id && !this.draft) this.open(f.id, true); },
+  onGone(id){ this.list = this.list.filter(x => x.id !== id); if (this.cur && this.cur.id === id) { this.cur = null; this.draft = null; this.pane(); } this.render(); },
+  when(t){ if (!t) return ''; const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); },
+  render(){
+    this.badge();
+    if (!$('#fmType').options.length) $('#fmType').innerHTML = Object.entries(FORMDEFS).map(([k, d]) => `<option value="${k}">ICS ${k} ${esc(d.name)}</option>`).join('');
+    document.querySelectorAll('[data-fbox]').forEach(b => b.classList.toggle('on', b.dataset.fbox === this.box));
+    const items = this.list.filter(f => f.dir === this.box).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    $('#fmList').innerHTML = items.map(f => `<button class="conv fitem${f.dir === 'in' && !f.readAt ? ' unread' : ''}${this.cur && this.cur.id === f.id ? ' on' : ''}" data-fid="${esc(f.id)}"><span class="ft">ICS ${esc(f.type)}</span> <b>${esc(f.subject || '(no subject)')}</b>`
+      + `<span class="svcname">${f.dir === 'in' ? 'From ' + esc(f.fromName) : f.dir === 'out' ? 'To ' + esc(f.toName) : 'Draft'} · ${this.when(f.ts)}</span>`
+      + (f.dir === 'out' ? `<span class="svcname">${this.rcptShort(f)}</span>` : f.dir === 'in' && (f.replies || f.reply) ? '<span class="svcname">Replied</span>' : '') + '</button>').join('')
+      || `<div class="fempty" style="padding:18px">${{in:'No forms received yet.', out:'No forms sent yet.', draft:'No drafts.'}[this.box]}</div>`;
+  },
+  rcptShort(f){ const a = (f.acks || []).length, r = (f.reads || []).length, rp = (f.replies || []).length; return rp ? 'Replied' : r ? 'Read' + (f.to === '*' ? ' by ' + r : '') : a ? 'Delivered' + (f.to === '*' ? ' to ' + a : '') : 'Sent, not delivered yet'; },
+  stations(){ try { return CHAT.stations(); } catch(e){ return []; } },
+  newForm(type, from){
+    const def = FORMDEFS[type]; if (!def) return;
+    const d = {}; const now = new Date(), ds = now.toISOString().slice(0, 10), ts = now.toTimeString().slice(0, 5), inc = localStorage.getItem('dws.formIncident') || '';
+    def.fields.forEach(f => { if (f.k === '1' && inc) d[f.k] = inc; if (f.t === 'date' && /^(5|2df|3df)$/.test(f.k)) d[f.k] = ds; if (f.t === 'time' && f.k === '6') d[f.k] = ts; if (f.t === 'dt' && /^(2|4|7)$/.test(f.k)) d[f.k] = ds + ' ' + ts; });
+    if (type === '309') d['4c'] = MY.call || '';
+    if (from) Object.assign(d, JSON.parse(JSON.stringify(from)));
+    this.cur = {id:null, type, dir:'draft', data:d}; this.draft = true; this.box = 'draft'; this.render(); this.pane();
+  },
+  async open(id, keep){
+    const f = this.list.find(x => x.id === id); if (!f) return;
+    this.cur = JSON.parse(JSON.stringify(f)); this.draft = f.dir === 'draft'; this.render(); this.pane();
+    if (f.dir === 'in' && !f.readAt && !keep) try { const r = await api('/api/forms', {action:'read', id}); this.onEvent(r); } catch(e){}
+  },
+  // one field, editable or not
+  field(f, data, edit, pre){
+    if (f.t === 'head') return `<div class="fh">${esc(f.l)}</div>`;
+    const v = data[f.k] != null ? data[f.k] : (f.t === 'table' ? [] : ''), lab = (f.n === '' ? '' : f.k.replace(/\D.*$/, '') + '. ') + f.l, id = (pre || 'ff') + '_' + f.k;
+    const wrap = h => `<div class="ff" style="grid-column:span ${f.w || 6}"><span>${esc(lab)}</span>${h}</div>`;
+    if (f.t === 'table') {
+      const rows = Math.max(f.rows || 5, v.length + (edit ? 1 : 0)), body = [];
+      for (let r = 0; r < rows; r++) { const row = v[r] || []; if (!edit && !row.some(x => x)) continue; body.push('<tr>' + f.cols.map((c, ci) => edit ? `<td><input data-tk="${f.k}" data-r="${r}" data-c="${ci}" value="${esc(row[ci] || '')}" aria-label="${esc(c)}, row ${r + 1}"></td>` : `<td><div class="rc">${esc(row[ci] || '')}</div></td>`).join('') + '</tr>'); }
+      return wrap(`<div class="ftbl"><table><thead><tr>${f.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${body.join('') || `<tr><td colspan="${f.cols.length}"><div class="rc muted">Nothing entered.</div></td></tr>`}</tbody></table>${edit ? `<div class="rowbtns"><button class="btn sm ghost" type="button" data-addrows="${f.k}">Add 5 rows</button>${f.now != null ? `<button class="btn sm ghost" type="button" data-addnow="${f.k}">Add a line now</button>` : ''}${this.cur.type === '309' && f.k === '5' ? '<button class="btn sm ghost" type="button" id="fm309fill" title="Adds APRS messages, station chat and ICS forms from the operational period (the last 12 hours if it\'s blank)">Add this station\'s traffic</button>' : ''}</div>` : ''}</div>`);
+    }
+    if (!edit) return wrap(f.t === 'check' ? `<div class="fchk">${f.opts.map(o => `<span>${(v || '').split('|').includes(o) ? '☒' : '☐'} ${esc(o)}</span>`).join('')}</div>` : `<div class="ro">${esc(v) || '&nbsp;'}</div>`);
+    if (f.t === 'area') return wrap(`<textarea id="${id}" data-k="${f.k}" rows="${f.rows || 4}">${esc(v)}</textarea>`);
+    if (f.t === 'check') return wrap(`<div class="fchk">${f.opts.map(o => `<label class="check"><input type="checkbox" data-ck="${f.k}" value="${esc(o)}"${(v || '').split('|').includes(o) ? ' checked' : ''}> ${esc(o)}</label>`).join('')}</div>`);
+    const type = f.t === 'date' ? 'date' : f.t === 'time' ? 'time' : 'text', ph = f.t === 'dt' ? 'YYYY-MM-DD HH:MM' : '';
+    return wrap(`<input id="${id}" data-k="${f.k}" type="${type}" value="${esc(v)}"${ph ? ` placeholder="${ph}"` : ''}>`);
+  },
+  grid(fields, data, edit, pre){ return `<div class="fgrid">${fields.map(f => this.field(f, data, edit, pre)).join('')}</div>`; },
+  pane(){
+    const f = this.cur, p = $('#fmPane');
+    if (!f) { p.innerHTML = '<div class="fempty">Choose a form on the left, or start a new one.</div>'; return; }
+    const def = FORMDEFS[f.type]; if (!def) { p.innerHTML = `<div class="fempty">ICS ${esc(f.type)} isn't a form this version knows. Update CommsUnit to open it.</div>`; return; }
+    const edit = f.dir === 'draft', st = this.stations();
+    const status = f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
+      : f.dir === 'out' ? `To <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}` : 'Draft: only on this station until you send it';
+    let rc = '';
+    if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
+    let reply = '';
+    if (def.reply) {
+      const rs = f.dir === 'out' ? (f.replies || []) : f.reply ? [{by:f.replyBy, at:f.replyAt, reply:f.reply}] : [];
+      if (rs.length) reply = rs.map(x => `<div class="fsec">Reply from ${esc(x.by)} · ${this.when(x.at)}</div>` + this.grid(def.reply, x.reply || {}, false)).join('');
+      else if (f.dir === 'in') { const now = new Date(); const rd = {'10n':this.myName || '', '10dt':now.toISOString().slice(0, 10) + ' ' + now.toTimeString().slice(0, 5)}; reply = `<div class="fsec">Reply</div>` + this.grid(def.reply, rd, true, 'rp'); }
+    }
+    p.innerHTML = `<div class="fhead"><h2>${esc(def.title)}</h2><span class="st">${status}</span></div>${rc}<div class="fbody">${this.grid(def.fields, f.data || {}, edit)}${reply}</div>
+      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</select></label><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn" id="fmSave" type="button">Save draft</button>` : ''}
+        ${f.dir === 'in' && def.reply && !f.reply ? '<button class="btn primary" id="fmReply" type="button">Send reply</button>' : ''}
+        <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}</div>`;
+    if (edit && f.to) $('#fmTo').value = f.to;
+  },
+  // read the editor back into data
+  collect(){
+    const d = {}, def = FORMDEFS[this.cur.type];
+    $('#fmPane .fbody').querySelectorAll('[data-k]').forEach(el => { if (!el.id.startsWith('rp_')) d[el.dataset.k] = el.value; });
+    def.fields.filter(f => f.t === 'check').forEach(f => { d[f.k] = [...document.querySelectorAll(`#fmPane [data-ck="${f.k}"]:checked`)].map(x => x.value).join('|'); });
+    def.fields.filter(f => f.t === 'table').forEach(f => { const rows = []; document.querySelectorAll(`#fmPane [data-tk="${f.k}"]`).forEach(i => { const r = +i.dataset.r, c = +i.dataset.c; (rows[r] = rows[r] || Array(f.cols.length).fill(''))[c] = i.value; }); d[f.k] = rows.filter(r => r && r.some(x => x.trim())); });
+    return d;
+  },
+  subject(type, d){ const def = FORMDEFS[type]; let s = (d[def.subj] || '').trim(); if (type === '213') s = s || (d['7'] || '').trim().slice(0, 60); return s.slice(0, 120); },
+  async save(send){
+    const d = this.collect(), to = send ? $('#fmTo').value : '';
+    if (send && !to) { toast('Choose who it goes to.', true); $('#fmTo').focus(); return; }
+    if (this.cur.type === '213' && send && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; }
+    if (d['1']) try { localStorage.setItem('dws.formIncident', d['1']); } catch(e){}
+    try { const r = await api('/api/forms', {action:send ? 'send' : 'save', id:this.cur.id || '', type:this.cur.type, subject:this.subject(this.cur.type, d), data:d, to}); this.onEvent(r); this.box = send ? 'out' : 'draft'; this.open(r.id, true); toast(send ? 'Sent to ' + r.toName + '.' : 'Draft saved.'); }
+    catch(e){ toast(e.message, true); }
+  },
+  async reply(){
+    const r = {}; $('#fmPane').querySelectorAll('[id^="rp_"]').forEach(el => r[el.dataset.k] = el.value);
+    if (!(r['9'] || '').trim()) { toast('Type the reply first.', true); return; }
+    try { const f = await api('/api/forms', {action:'reply', id:this.cur.id, reply:r}); this.onEvent(f); toast('Reply sent to ' + f.fromName + '.'); } catch(e){ toast(e.message, true); }
+  },
+  addRows(k, n, line){
+    const d = this.collect(); const f = FORMDEFS[this.cur.type].fields.find(x => x.k === k);
+    if (line) d[k].push(line); this.cur.data = d; const save = f.rows; f.rows = Math.max(f.rows || 5, d[k].length + (n || 0)); this.pane(); f.rows = save;
+  },
+  // ICS 309: this station's own traffic in the operational period
+  fill309(){
+    const d = this.collect(), parse = s => { const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)/.exec(s || ''); return m ? new Date(m[1] + 'T' + m[2]).getTime() : null; };
+    const from = parse(d['2f']) || Date.now() - 12 * 3600e3, to = parse(d['2t']) || Date.now() + 60e3, me = MY.call || 'Me', rows = [];
+    Object.values(MSG.convs || {}).forEach(c => { if (/^ans:/.test(c.call)) return; (c.items || []).forEach(it => { if (!it.ts || it.ts < from || it.ts > to) return; rows.push([it.ts, it.dir === 'out' ? me : (it.from || c.call), it.dir === 'out' ? (it.no || '') : '', it.dir === 'out' ? c.call : me, it.dir === 'in' ? (it.no || '') : '', it.text || '']); }); });
+    (CHAT.list || []).forEach(e => { if (!e.ts || e.ts < from || e.ts > to) return; rows.push([e.ts, e.dir === 'out' ? me : (e.fromCall || e.fromName), '', e.dir === 'out' ? (e.to === '*' ? 'All stations' : e.toName) : me, '', 'Chat: ' + e.text]); });
+    this.list.filter(f => f.dir !== 'draft' && f.ts >= from && f.ts <= to).forEach(f => rows.push([f.ts, f.dir === 'out' ? me : (f.fromCall || f.fromName), '', f.dir === 'out' ? f.toName : me, '', 'ICS ' + f.type + ': ' + (f.subject || '')]));
+    rows.sort((a, b) => a[0] - b[0]);
+    const have = new Set((d['5'] || []).map(r => r.join('|')));
+    const add = rows.map(r => [new Date(r[0]).toTimeString().slice(0, 5)].concat(r.slice(1).map(String))).filter(r => !have.has(r.join('|')));
+    d['5'] = (d['5'] || []).concat(add); this.cur.data = d; const f = FORMDEFS['309'].fields.find(x => x.k === '5'), save = f.rows; f.rows = Math.max(15, d['5'].length + 2); this.pane(); f.rows = save;
+    toast(add.length ? 'Added ' + add.length + ' entr' + (add.length === 1 ? 'y' : 'ies') + ' from this station.' : 'Nothing new in that operational period.');
+  },
+  print(){
+    const f = this.cur, def = FORMDEFS[f.type], data = this.draft ? this.collect() : f.data || {};
+    const cell = (fl, d) => { if (fl.t === 'head') return `<td colspan="6" class="h"><div class="l">${esc(fl.l)}</div></td>`; const v = d[fl.k], lab = (fl.n === '' ? '' : fl.k.replace(/\D.*$/, '') + '. ') + fl.l;
+      if (fl.t === 'table') { const rows = (v || []).slice(); while (rows.length < (fl.rows || 5)) rows.push([]); return `<td colspan="${fl.w || 6}" class="t"><div class="l">${esc(lab)}</div><table class="in"><tr>${fl.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${rows.map(r => '<tr>' + fl.cols.map((c, i) => `<td>${esc(r[i] || '')}</td>`).join('') + '</tr>').join('')}</table></td>`; }
+      const val = fl.t === 'check' ? fl.opts.map(o => ((v || '').split('|').includes(o) ? '☒ ' : '☐ ') + esc(o)).join('&nbsp;&nbsp; ') : esc(v || '');
+      return `<td colspan="${fl.w || 6}"><div class="l">${esc(lab)}</div><div class="v${fl.t === 'area' ? ' a' : ''}">${val}</div></td>`; };
+    const rowsOf = (fields, d) => { const out = []; let row = [], w = 0; fields.forEach(fl => { const fw = fl.w || 6; if (w + fw > 6) { out.push(row); row = []; w = 0; } row.push(cell(fl, d)); w += fw; }); if (row.length) out.push(row); return out.map(r => '<tr>' + r.join('') + '</tr>').join(''); };
+    let rep = ''; if (def.reply) { const r = f.dir === 'out' ? ((f.replies || [])[0] || {}).reply : f.reply; rep = rowsOf(def.reply, r || {}); }
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(def.title)}${f.subject ? ' - ' + esc(f.subject) : ''}</title><style>
+      @page{size:letter;margin:0.5in}body{font:11px Arial,Helvetica,sans-serif;color:#000;margin:0}
+      h1{font-size:15px;margin:0 0 6px;text-transform:uppercase}table.f{width:100%;border-collapse:collapse;table-layout:fixed}table.f>tbody>tr>td{border:1px solid #000;vertical-align:top;padding:3px 5px}
+      .l{font-size:9.5px;font-weight:bold}td.h{background:#eee}.v{min-height:15px;white-space:pre-wrap}.v.a{min-height:120px}
+      table.in{width:100%;border-collapse:collapse;margin-top:3px}table.in th,table.in td{border:1px solid #000;padding:2px 3px;font-size:9.5px;height:14px;text-align:left;vertical-align:top}table.in th{background:#eee}
+      .foot{margin-top:6px;font-size:9px;display:flex;justify-content:space-between}</style></head><body>
+      <h1>${esc(def.title)}</h1><table class="f"><colgroup>${'<col>'.repeat(6)}</colgroup>${rowsOf(def.fields, data)}${rep}</table>
+      <div class="foot"><span>ICS ${esc(f.type)}</span><span>${f.dir === 'in' ? 'Received from ' + esc(f.fromName) + ' ' + this.when(f.ts) : f.dir === 'out' ? 'Sent to ' + esc(f.toName) + ' ' + this.when(f.ts) : ''}</span><span>Printed from CommsUnit ${new Date().toLocaleString()}</span></div>
+      <script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script></body></html>`;
+    const w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups for CommsUnit to print.', true); return; } w.document.write(html); w.document.close();
+  }
+};
+$('#fmNew').onclick = () => FORMS.newForm($('#fmType').value);
+document.querySelector('.ftabs').addEventListener('click', e => { const b = e.target.closest('[data-fbox]'); if (b) { FORMS.box = b.dataset.fbox; FORMS.render(); } });
+$('#fmList').addEventListener('click', e => { const b = e.target.closest('[data-fid]'); if (b) FORMS.open(b.dataset.fid); });
+$('#fmPane').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.id === 'fmSend') FORMS.save(true); else if (t.id === 'fmSave') FORMS.save(false); else if (t.id === 'fmReply') FORMS.reply(); else if (t.id === 'fmPrint') FORMS.print();
+  else if (t.id === 'fmCopy') FORMS.newForm(FORMS.cur.type, FORMS.cur.data);
+  else if (t.id === 'fm309fill') FORMS.fill309();
+  else if (t.id === 'fmDel') { if (!confirm('Delete this form from this station? Copies already sent stay where they are.')) return; try { await api('/api/forms', {action:'delete', id:FORMS.cur.id}); FORMS.onGone(FORMS.cur.id); } catch(x){ toast(x.message, true); } }
+  else if (t.dataset.addrows) FORMS.addRows(t.dataset.addrows, 5);
+  else if (t.dataset.addnow) { const f = FORMDEFS[FORMS.cur.type].fields.find(x => x.k === t.dataset.addnow), n = new Date(); FORMS.addRows(f.k, 1, f.cols.map((c, i) => i === 0 ? (FORMS.cur.type === '309' ? n.toTimeString().slice(0, 5) : n.toISOString().slice(0, 10) + ' ' + n.toTimeString().slice(0, 5)) : '')); }
+});
+// Reference documents saved on this computer.
+const REF = {
+  docs:[], pick:null,
+  async load(){ try { const r = await api('/api/ref'); this.docs = r.docs || []; this.render(); } catch(e){} },
+  onEvent(ev){ if (ev.error) toast(ev.error, true); this.load(); },
+  size(n){ return !n ? '' : n < 100000 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; },
+  render(){
+    $('#refList').innerHTML = this.docs.map(d => `<div class="refdoc${d.saved ? ' saved' : ''}"><div class="ri" aria-hidden="true">PDF</div>
+      <div class="rt"><b>${esc(d.title)}</b><span>${esc(d.desc || '')}</span><span style="display:block">${d.busy ? esc(d.busy) + '…' : d.saved ? 'Saved on this computer' + (d.version ? ' · version ' + esc(d.version) : '') + ' · ' + this.size(d.size) + ' · ' + new Date(d.added).toLocaleDateString() : 'Not saved yet' + (d.preset ? ' · version ' + esc(d.version) + ' from CISA' : '')}</span></div>
+      <div class="rb">${d.saved ? `<a class="btn primary sm" href="/ref/${esc(d.id)}.pdf?t=${encodeURIComponent(TOKEN)}" target="_blank" rel="noopener">Open</a>` : ''}
+        ${d.preset ? `<button class="btn sm${d.saved ? ' ghost' : ' primary'}" type="button" data-refdl="${esc(d.id)}"${d.busy ? ' disabled' : ''}>${d.saved ? 'Download again' : 'Download'}</button><button class="btn sm ghost" type="button" data-refmine="${esc(d.id)}" title="Use a PDF you already have, such as a newer version">Use my copy</button>` : ''}
+        ${d.saved ? `<button class="btn sm ghost" type="button" data-refdel="${esc(d.id)}">Remove</button>` : ''}</div></div>`).join('');
+  },
+  async act(body){ try { const r = await api('/api/ref', body); this.docs = r.docs || []; this.render(); return true; } catch(e){ toast(e.message, true); return false; } },
+  file(f, id){
+    if (!f) return; if (f.size > 60 * 1048576) { toast('That file is over 60 MB.', true); return; }
+    const rd = new FileReader();
+    rd.onload = async () => {
+      const b64 = String(rd.result).split(',')[1] || '';
+      let title = '', version = '';
+      if (!id) { title = prompt('Name for this document:', f.name.replace(/\.pdf$/i, '')); if (title === null) return; }
+      else { version = prompt('Version of this copy (optional, for example 2.02):', '') || ''; }
+      if (await this.act({action:'import', id:id || '', title, version, name:f.name, data:b64})) toast('Saved ' + (title || 'your copy') + ' on this computer.');
+    };
+    rd.readAsDataURL(f);
+  }
+};
+$('#refList').addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.refdl) { REF.act({action:'download', id:t.dataset.refdl}); }
+  else if (t.dataset.refmine) { REF.pick = t.dataset.refmine; $('#refFile').click(); }
+  else if (t.dataset.refdel) { if (confirm('Remove this document from this computer?')) REF.act({action:'delete', id:t.dataset.refdel}); }
+});
+$('#refAdd').onclick = () => { REF.pick = null; $('#refFile').click(); };
+$('#refFile').onchange = () => { const f = $('#refFile').files[0]; REF.file(f, REF.pick); $('#refFile').value = ''; };
 /* ================================================ MAP */
 const FULL_ICON = {
   on:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>',
@@ -8727,7 +9114,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');
   let done = false; try { done = localStorage.getItem('dws.setupDone') === '1'; } catch(e){}

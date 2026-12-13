@@ -1013,6 +1013,23 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.8.0
+- Packet terminal (Operate > Packet terminal): connected-mode packet through
+  Dire Wolf's AGW port, for BBSes, nodes and other stations. Several sessions
+  at once, digipeater/node path, incoming connections when you allow them,
+  and Save session as text.
+- Internet data for linked stations without internet: the services host
+  fetches map tiles, weather radar, lightning and warnings for them and
+  passes them over the links. The Online pill shows "Internet through"
+  the host.
+- ICS forms (Operate > ICS forms): ICS 213, 205, 205A, 211, 214 and 309.
+  Send to one linked station or everyone, with delivery and read receipts;
+  reply to an ICS 213; fill an ICS 309 from this station's traffic; print
+  laid out like the paper form. Offline stations get forms when they
+  reconnect.
+- Reference (Operate > Reference): save the NIFOG and AUXFOG from CISA and
+  open them without internet, and add any PDF of your own.
+
 What's new in 3.7.2
 - My objects rolls up: click its heading (the caret) to roll it up or open
   it. It remembers how you left it.

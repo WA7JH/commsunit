@@ -24,10 +24,11 @@ CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2o
 12. [APRS-IS (internet)](#12-aprs-is-internet)
 13. [The Network page and working offline](#13-the-network-page-and-working-offline)
 14. [Presentation mode](#14-presentation-mode)
-15. [The other tools](#15-the-other-tools)
-16. [Troubleshooting](#16-troubleshooting)
-17. [Where CommsUnit keeps its files](#17-where-studio-keeps-its-files)
-18. [Credits and licenses](#18-credits-and-licenses)
+15. [Packet terminal, ICS forms and reference documents](#15-packet-terminal-ics-forms-and-reference-documents)
+16. [The other tools](#16-the-other-tools)
+17. [Troubleshooting](#17-troubleshooting)
+18. [Where CommsUnit keeps its files](#18-where-studio-keeps-its-files)
+19. [Credits and licenses](#19-credits-and-licenses)
 
 ---
 
@@ -155,7 +156,8 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **Objects through Net Control (3.3).** While a station is Net Control, an object made or changed at any other station goes to Net Control as a request, and the object list says so. Net Control chooses, per station (Linked stations, Net Control), whether that station's objects **publish automatically** or **need approval**. A request needing approval shows on Net Control's map as a pulsing marker at the object's spot: open it to **Approve** or **Deny** (with a note saying what to change). A denied object comes back to the station that sent it with the note and a **Change and resend** button; a waiting one can be **cancelled**. Removing a published object is a request too. Net Control also chooses how published objects go out (by radio, to APRS-IS through the services host, both, or only on the linked maps) and which station sends them on the air: the station nearest the object with its TNC running, the station that asked, or Net Control itself. Every linked map shows the published object as Net Control's. Requests and published objects are kept for 7 days and catch up after an outage; if Net Control changes, waiting requests go to the new one. With no Net Control, objects work as before.
 - **APRS messages across linked stations (3.6).** A message addressed to a linked station reaches it wherever it was heard: by its own radio, by another linked station's radio, or from APRS-IS through the services host (which adds the linked stations' calls to its APRS-IS filter). The ack goes back the way the message came: by radio from the linked station that heard it (as third-party traffic from that station's own call, carrying yours inside), or to APRS-IS through the host (under your call with your passcode, or as third-party traffic). Replies in that conversation go back the same way; if that route goes away, they fall back to your own radio, then APRS-IS.
 - **Services host chip (3.6).** The top bar on every linked station shows the host: **Host: WA7JH** (green when reachable, amber when its last answer was a problem, red when it can't be reached or nobody can host), or **Hosting for 2 stations** on the host. An arrow flashes when data goes to (or arrives at) the host; hovering shows what was sent last, how much in the last 10 minutes, and the last answer. Clicking it opens the Services host section.
-- **Not yet:** ICS forms, and internet data (map tiles, radar, warnings, lightning) passed to stations without internet come in the next versions.
+- **Internet data through the services host (3.8).** A linked station without internet gets map tiles, weather radar, lightning and warnings through the services host, over the links. The Online pill says **Internet through HOSTNAME**, and the Network page shows how much came through. Only those services are fetched for other stations, never other websites. Working offline (your choice) turns this off too. FAA registry and Light List updates aren't passed along; they're large and rarely change.
+- **ICS forms (3.8).** See [ICS forms](#ics-forms).
 
 ### Your radio and interface
 
@@ -288,7 +290,7 @@ These settings are on the Station page:
 - **When the window closes:** stop the TNC and quit, or keep running in the tray. Right-click the tray icon to open the window, start or stop the TNC, view the log, or quit.
 - **Start the TNC when CommsUnit opens.**
 - **Start in the tray when you sign in to Windows,** with the TNC running.
-- **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. CommsUnit restarts it after a few seconds and says so. If it keeps stopping right after each restart, CommsUnit stops trying and asks you to check the radio. See [Troubleshooting](#16-troubleshooting).
+- **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. CommsUnit restarts it after a few seconds and says so. If it keeps stopping right after each restart, CommsUnit stops trying and asks you to check the radio. See [Troubleshooting](#17-troubleshooting).
 
 ---
 
@@ -912,7 +914,40 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 
 ---
 
-## 15. The other tools
+## 15. Packet terminal, ICS forms and reference documents
+
+### Packet terminal
+
+**Operate > Packet terminal** connects to BBSes, nodes and other stations in connected-mode packet (AX.25), through Dire Wolf's AGW port. Start the TNC first.
+
+- **Connect:** type the station (for example `W7XYZ-1`) and, if needed, the digipeaters or nodes to go **Via**, then **Connect**. With more than one radio channel in `direwolf.conf`, choose the **Radio**.
+- **Sessions:** each connection gets a tab: green while connected, amber while connecting. You can have several at once. Type and press Enter to send; the up and down arrows bring back what you typed. **Common commands** sends `?`, `L`, `N` or `B` with one click.
+- **Let stations connect to me:** tick it to accept incoming connections to your callsign; each one opens its own tab. Unticked, incoming connections are turned away.
+- **Save session as text** saves the session with times.
+- Recent stations are listed under the form; click one to fill it in.
+
+### ICS forms
+
+**Operate > ICS forms** fills in ICS forms and sends them to linked CommsUnits. This version has the **ICS 213** General Message, **ICS 205** Incident Radio Communications Plan, **ICS 205A** Communications List, **ICS 211** Incident Check-In List, **ICS 214** Activity Log and **ICS 309** Communications Log.
+
+- **New:** choose the form and click **New**. The date, time and last incident name are filled in. Tables grow with **Add 5 rows**; the activity and communications logs have **Add a line now**.
+- **Send** to one linked station or to everyone. **Save draft** keeps it on this station only.
+- **Receipts:** a sent form shows **Delivered** (it reached the station) and **Read** (an operator opened it), with the stations' names. A station that's offline gets it when it reconnects; nothing is sent twice.
+- **ICS 213 reply:** a received ICS 213 has the reply section (blocks 9 and 10). **Send reply** sends it back; the sender sees it under the message.
+- **ICS 309:** **Add this station's traffic** fills the log with this station's APRS messages, station chat and ICS forms in the operational period (the last 12 hours if it's blank).
+- **Print** opens the form laid out like the paper form, to print or save as PDF. **Copy to a new form** starts a draft with the same entries (handy for the next operational period's 205).
+- More ICS forms come in later versions.
+
+### Reference documents
+
+**Operate > Reference** keeps field guides on this computer for use without internet.
+
+- **NIFOG** and **AUXFOG:** **Download** saves them from CISA while you have internet; **Open** shows them afterward, offline. If CISA has a newer version than the one listed, download it from [cisa.gov/safecom/field-operations-guides](https://www.cisa.gov/safecom/field-operations-guides) and use **Use my copy**.
+- **Add a document** saves any PDF: a state or county FOG, the TICP, a net plan, a repeater list.
+
+---
+
+## 16. The other tools
 
 | Tool | What it does |
 |---|---|
@@ -930,7 +965,7 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 
 ---
 
-## 16. Troubleshooting
+## 17. Troubleshooting
 
 **Windows says "Windows protected your PC".**
 Click **More info**, then **Run anyway**. The program isn't code-signed.
@@ -973,7 +1008,7 @@ Windows may be set to reduce animations. Lights then show steadily.
 
 ---
 
-## 17. Where CommsUnit keeps its files
+## 18. Where CommsUnit keeps its files
 
 Everything is in `%LOCALAPPDATA%\CommsUnit`:
 
@@ -991,12 +1026,15 @@ Everything is in `%LOCALAPPDATA%\CommsUnit`:
 | `backups\` | Daily copies of your settings, and copies made before a restore. |
 | `weather-history.json` | The last 48 hours of Tempest readings. |
 | `bulletins-heard.json` | Bulletins heard in the last 48 hours. |
+| `forms.json` | ICS forms sent, received and drafted. |
+| `highlights.json` | Highlights shared with linked CommsUnits. |
+| `reference\` | The NIFOG, AUXFOG and documents you added. |
 
 Your radio settings are in Dire Wolf's own `direwolf.conf`, in the Dire Wolf folder. CommsUnit edits it for you and saves a few settings of its own there as comment lines.
 
 ---
 
-## 18. Credits and licenses
+## 19. Credits and licenses
 
 CommsUnit is free software under the **GNU General Public License version 3**. Copyright © 2026 Jamie Hughes, WA7JH.
 
