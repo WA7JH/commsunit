@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 1.51.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.12.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -103,6 +103,7 @@ Clicking a callsign almost anywhere opens it on the map.
 - **APRS radio, step by step:** for a new station, CommsUnit first asks how the APRS radio connects, by a **sound card interface** (Dire Wolf) or a **serial KISS TNC**, and then shows only the settings that choice needs.
 - **Internet (APRS-IS)** is a connection: receive only or send and receive, added under Connections, with its own card there. See [APRS-IS](#12-aprs-is-internet). **Answering queries** is under APRS.
 - **A new station starts empty:** with nothing set up, Connections shows only **Add a connection**. The APRS radio sections (TNC, radio, sound card, push to talk) appear once you add an APRS radio.
+- **Where settings are kept (3.11):** radio settings are saved to Dire Wolf's `direwolf.conf`; everything else is CommsUnit's own. Each section says which, under its title. The **Dire Wolf's file (direwolf.conf)** tab shows Dire Wolf's file itself, with CommsUnit's few label lines. See [Where CommsUnit keeps its files](#18-where-studio-keeps-its-files).
 - **Find a setting:** type a word such as "PTT" or "passcode" to jump straight to it.
 - The page reopens on the group you used last. If you leave a group with unsaved changes, CommsUnit asks first.
 
