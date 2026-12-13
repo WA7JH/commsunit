@@ -273,7 +273,7 @@ This group sets where aircraft and ships come from, CommsUnit's own tags, ship n
 
 - **Start** and **Stop** the TNC.
   - Stopping sends Dire Wolf a Ctrl+C, so it releases push to talk cleanly before it exits.
-- **Traffic:** every packet heard and sent, with counts.
+- **Traffic:** every packet heard and sent, with counts. APRS messages heard by a linked CommsUnit, or passed from APRS-IS by the services host, show here once too, marked with where they came from, whoever they're addressed to.
 - **Receive level meter.**
   - The verdict goes by the typical level of recent packets.
   - **Adjust the Windows recording level for me** nudges the recording level toward 50 after every 8 packets, at most 6 dB at a time.
@@ -407,6 +407,39 @@ The controls above the map come in five panels. The **Hide controls** button at 
 ### Finding things, and showing only what you searched for
 
 The **List** button on the map opens a window listing stations, objects, aircraft and ships. Type in its box to find a callsign, object name, tail number, ship name or MMSI; click a result to go to it. Tick **Show only matches on the map** to hide everything that doesn't match the search, for example every unit except the ones you're tracking. Untick it, or clear the search, to show everything again.
+
+### Highlighting, on every linked map
+
+**Highlight** in any station's, object's, aircraft's or ship's window puts flashing yellow rings around it, with an optional note. On linked CommsUnits the highlight shows on every map, and the window says who did it and when, for example "Highlighted by Field 1 (WA7JH-2) 13:05". Highlighted items go to the top of the List.
+
+- **Remove highlight** clears it on every map, from any station. Each station's log records who highlighted or cleared what.
+- A station that was offline catches up when it reconnects, including highlights that were cleared while it was gone.
+- An item that leaves the map takes its rings with it.
+- Without links, highlights work the same way on your own map.
+
+### Weather stations window
+
+The **Weather** button next to **List** opens a table of every weather station on the map: distance, temperature (its dot uses the same colors as the weather station icons), wind and direction, gust, humidity, pressure, rain in the last hour, 24 hours and since midnight, and when and how it was last heard (Radio, APRS-IS or the linked station that heard it).
+
+- Click a column to sort; distance is the default. Type in the box to find a station or place.
+- **Units** switches between °F, mph and inches and °C, km/h and mm.
+- Stations not heard for 2 hours are dimmed. A dash means the station doesn't report that value.
+- Click a row to go to the station. **Save as CSV** saves the table.
+- Drag the window by its title bar, and resize it from the corner.
+
+### Drawing areas and routes
+
+**Draw**, under **Add object** on the map, makes an APRS area or line object that other stations see as a shape, for example a fire perimeter, a closed road or an evacuation route.
+
+1. Choose the shape and color:
+   - **Box, circle, ellipse or triangle,** outlined or filled, in 16 colors. Click two points (corners, or center then edge).
+   - **Line**, or **Corridor** (a line with a width in miles on each side). Click both ends.
+   - **Area with up to 23 corners** or **Route with up to 23 points,** in red, yellow, blue or green, solid or dashed. Click each point, then **Finish**.
+2. Name it and add a comment in the object window, then **Save**. It goes out like any other object, on the same schedule.
+
+Boxes, circles, ellipses, triangles, lines and corridors are standard APRS area objects (symbol `\l`). Areas and routes with more points use the APRS multiline format, the one the National Weather Service uses for warning polygons. CommsUnit shows both kinds when it hears them. Xastir shows both; aprs.fi shows neither and plots the object as a point.
+
+Editing a drawing keeps its shape; drag its marker to move it.
 
 ### History playback
 
@@ -748,7 +781,7 @@ CommsUnit reads a **Tempest** weather station straight from its hub on your netw
 
 ### Weather labels
 
-**Weather labels** shows temperature and wind next to APRS weather stations, even with Names turned off.
+**Weather labels** shows temperature and wind next to APRS weather stations, even with Names turned off. Values are rounded to whole numbers, for example "41°F · WSW 1 mph g5".
 
 ---
 

@@ -1013,6 +1013,24 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.7.0
+- Highlights shared across linked CommsUnits: Highlight any station, object,
+  aircraft or ship, with an optional note. Yellow rings show on every linked
+  map, with who highlighted it and when. Remove highlight clears it
+  everywhere. Highlighted items go to the top of the List. Offline stations
+  catch up when they reconnect.
+- Weather stations window (the Weather button next to List): every weather
+  station in one sortable table with temperature color dots, wind, gust,
+  humidity, pressure, rain, and when and how it was heard. Search, unit
+  switch, and Save as CSV.
+- Draw on the map: boxes, circles, ellipses, triangles, lines and corridors
+  as APRS area objects, and areas and routes of up to 23 points as APRS
+  multiline objects. Area and multiline objects from other stations (such
+  as NWS warning polygons) now show as shapes.
+- Weather labels on the map are rounded to whole numbers.
+- Traffic shows APRS messages heard by linked CommsUnits (or passed from
+  APRS-IS by the services host) once, whoever they're addressed to.
+
 What's new in 3.6.1
 - History playback: Close (and removing the last item) closes the time bar
   again.

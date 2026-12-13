@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.6.1.0")]
+[assembly: AssemblyVersion("3.7.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.6.1.0")]
+[assembly: AssemblyFileVersion("3.7.0.0")]
 
 namespace CommsUnit
 {
@@ -2863,7 +2863,7 @@ namespace CommsUnit
         static string ActWhat(string kind, string what)
         {
             if (!string.IsNullOrEmpty(what) && (kind == "isRel" || kind == "objReq" || kind == "objPub")) return what;
-            switch (kind) { case "aprs": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; default: return kind; }
+            switch (kind) { case "aprs": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; default: return kind; }
         }
         static void HostAct(bool sent, string kind, string what, string from)
         {
@@ -2978,7 +2978,7 @@ namespace CommsUnit
             if (kind != "status") HostAct(false, kind, null, NameOf(origin));
             Deliver(p, msg, kind, origin);
             if (kind == "is") { string l = J(msg, "l") ?? ""; int gt = l.IndexOf('>'), cc = l.IndexOf(':'); bool im = cc >= 0 && l.Substring(cc + 1).StartsWith(":"); Keep(msg, im ? "im:" + id : "i:" + (gt > 0 ? l.Substring(0, gt) : id)); }
-            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
+            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
             if (kind == "aprs") { string l = J(msg, "l") ?? ""; int c = l.IndexOf(':'); bool m = c >= 0 && l.Substring(c + 1).StartsWith(":"); Keep(msg, m ? "m:" + id : KeyFor(origin, kind, l)); }
             Forward(p, msg);
         }
@@ -3007,6 +3007,7 @@ namespace CommsUnit
                 case "isRelAck": OnIsRelAck(msg); return;
                 case "msgVia": OnMsgVia(msg, origin); return;
                 case "objEdit": OnObjEdit(msg, origin); return;
+                case "hl": { var hd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var he = hd != null && hd.ContainsKey("entry") ? hd["entry"] as Dictionary<string, object> : null; if (he != null) Highlights.Store(he, true); return; }
                 case "objLog": { var ld = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var le = ld != null && ld.ContainsKey("entry") ? ld["entry"] as Dictionary<string, object> : null; if (le != null) ObjLog.Store(le); return; }
                 case "sbs": if (l != null) { Relaying = true; try { Adsb.Sbs(l); } finally { Relaying = false; } } return;
                 case "ais": if (l != null) { Relaying = true; try { Ais.Line(l); } finally { Relaying = false; } } return;
@@ -3578,6 +3579,10 @@ namespace CommsUnit
         public static string MyIdPublic { get { return MyId; } }
         public static bool On { get { return on; } }
         public static string NameOfPublic(string id) { return string.IsNullOrEmpty(id) ? null : NameOf(id); }
+        // Shared highlights: kept by item, so a station that was off catches up to the latest state (on or cleared).
+        public static void ShareHl(Dictionary<string, object> e) { if (on) Originate("hl", "chat", null, new Dictionary<string, object> { { "entry", e }, { "what", "a highlight" } }, "hl:" + J(e, "key")); }
+        static string HlKey(Dictionary<string, object> msg) { var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var e = d != null && d.ContainsKey("entry") ? d["entry"] as Dictionary<string, object> : null; return J(e, "key") ?? J(msg, "id"); }
+        public static string MyNamePublic { get { return MyName; } }
         public static void ShareObjLog(Dictionary<string, object> e) { if (on) Originate("objLog", "chat", null, new Dictionary<string, object> { { "entry", e } }, "ol:"); }
         // Which linked station sends objects under this callsign: one id, "*" if several might (a shared club call), or null.
         public static string OwnerIdFor(string call)
@@ -5255,7 +5260,12 @@ namespace CommsUnit
         {
             var o = Get(name); if (o == null) return;
             var c = new Dictionary<string, object>(o); c["oldName"] = name;
-            string cm = "CLEARED " + DateTime.Now.ToString("HH:mm") + " " + S(o, "comment"); c["comment"] = cm.Length > 43 ? cm.Substring(0, 43) : cm;
+            // Keep a drawing's own parts in place: an area object's Tyy/Cxx stays first, a multiline's " }…{id}" stays last.
+            string oc = S(o, "comment"), head = "", tail = "", stamp = "CLEARED " + DateTime.Now.ToString("HH:mm") + " ";
+            var am = System.Text.RegularExpressions.Regex.Match(oc, @"^\d\d\d[/1]\d\d\d(\{\d+\})?"); if (S(o, "sym") == "\\l" && am.Success) { head = am.Value; oc = oc.Substring(head.Length); }
+            var mm = System.Text.RegularExpressions.Regex.Match(oc, @"\s?\}[a-l][0-9?][!-~][!-z]*\{[0-9A-Za-z]{5}\s*$"); if (mm.Success) { tail = mm.Value; oc = oc.Substring(0, mm.Index); }
+            string cm = stamp + oc.Trim(); int room = (tail.Length > 0 ? 200 : 43) - head.Length - tail.Length; if (cm.Length > room) cm = cm.Substring(0, Math.Max(0, room));
+            c["comment"] = head + cm + tail;
             c.Remove("paused");
             try { Save(c); } catch { }
             new Thread(() => { Thread.Sleep(4000); Delete(name); }) { IsBackground = true }.Start();
@@ -5308,7 +5318,8 @@ namespace CommsUnit
             string path = S(o, "path").Trim().ToUpperInvariant().Replace(" ", "");
             if (path.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(path, @"^[A-Z0-9\-]+(,[A-Z0-9\-]+){0,7}$")) throw new Exception("The path should look like WIDE2-1.");
             int every = (int)D(o, "every"); if (every < 0) every = 0; if (every > 0 && every < 5) every = 5;
-            string comment = S(o, "comment"); if (comment.Length > 43) comment = comment.Substring(0, 43);
+            // A multiline drawing (" }…{id}" at the end) needs more room than the usual 43 characters; a packet still fits in 256.
+            string comment = S(o, "comment"); int maxC = System.Text.RegularExpressions.Regex.IsMatch(comment, @"\}[a-l][0-9?][!-~][!-z]*\{[0-9A-Za-z]{5}\s*$") ? 200 : 43; if (comment.Length > maxC) comment = comment.Substring(0, maxC);
             var rec = new Dictionary<string, object> {
                 { "name", name }, { "lat", Math.Round(lat, 5) }, { "lon", Math.Round(lon, 5) }, { "sym", sym }, { "comment", comment },
                 { "path", path }, { "every", every }, { "from", from }, { "last", Jobs.Now() }, { "step", 0 },   // being sent now; the timer mustn't send it again
@@ -7107,6 +7118,47 @@ namespace CommsUnit
     // Saved to disk every minute and at exit, so the map comes back complete after a restart.
     // Changes to objects: who created, changed, removed or took over an object, with the object as it was before, so it
     // can be restored. Shared with linked stations (7 days), so the owner, the station that made the change and Net Control all see it.
+    // Highlights shared by every linked CommsUnit: who highlighted what, when, and an optional note.
+    // Cleared highlights are kept for a day so a station coming back online learns they were cleared, and by whom.
+    static class Highlights
+    {
+        static readonly object gate = new object();
+        static Dictionary<string, Dictionary<string, object>> map;
+        static string FilePath { get { return Path.Combine(Program.AppDataDir, "highlights.json"); } }
+        static string S(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : null; }
+        static long T(Dictionary<string, object> d) { long t; long.TryParse(S(d, "ts"), out t); return t; }
+        static Dictionary<string, Dictionary<string, object>> M()
+        {
+            if (map != null) return map;
+            map = new Dictionary<string, Dictionary<string, object>>();
+            try { if (File.Exists(FilePath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(FilePath)) as object[]; if (a != null) foreach (var x in a.OfType<Dictionary<string, object>>()) if (S(x, "key") != null) map[S(x, "key")] = x; } } catch { }
+            return map;
+        }
+        static void Save() { try { var tmp = FilePath + ".tmp"; File.WriteAllText(tmp, Program.Json.Serialize(M().Values.ToList())); if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath); } catch (Exception e) { Log.Write("Couldn't save highlights: " + e.Message); } }
+        public static Dictionary<string, object> Set(string key, bool on, string note, string label)
+        {
+            var e = new Dictionary<string, object> { { "key", key }, { "on", on }, { "note", (note ?? "").Length > 120 ? note.Substring(0, 120) : (note ?? "") }, { "label", label ?? "" },
+                { "byName", Links.MyNamePublic ?? "" }, { "byCall", Station.Call() ?? "" }, { "byId", Links.MyIdPublic ?? "local" }, { "ts", Jobs.Now() } };
+            if (!on) { lock (gate) { Dictionary<string, object> old; if (M().TryGetValue(key, out old) && old.ContainsKey("on") && old["on"] is bool && (bool)old["on"]) { e["was"] = S(old, "byName"); if (string.IsNullOrEmpty(S(e, "label"))) e["label"] = S(old, "label") ?? ""; } } }
+            Store(e, false); Links.ShareHl(e);
+            return e;
+        }
+        public static void Store(Dictionary<string, object> e, bool remote)
+        {
+            string k = S(e, "key"); if (string.IsNullOrEmpty(k)) return;
+            lock (gate)
+            {
+                Dictionary<string, object> old; if (M().TryGetValue(k, out old) && T(old) >= T(e)) return;   // the newest change wins
+                M()[k] = e; long cut = Jobs.Now() - 86400000L;
+                foreach (var dead in M().Where(x => !(x.Value.ContainsKey("on") && x.Value["on"] is bool && (bool)x.Value["on"]) && T(x.Value) < cut).Select(x => x.Key).ToList()) M().Remove(dead);
+                Save();
+            }
+            bool on = e.ContainsKey("on") && e["on"] is bool && (bool)e["on"];
+            if (remote) Log.Write((on ? "Highlight on " : "Highlight removed from ") + (S(e, "label") ?? k) + " by " + (S(e, "byName") ?? "?") + (string.IsNullOrEmpty(S(e, "byCall")) ? "" : " (" + S(e, "byCall") + ")"));
+            Events.Publish(new Dictionary<string, object> { { "type", "hl" }, { "entry", e }, { "remote", remote } });
+        }
+        public static List<Dictionary<string, object>> All() { lock (gate) return M().Values.ToList(); }
+    }
     static class ObjLog
     {
         public static bool Differs(Dictionary<string, object> a, Dictionary<string, object> b) { foreach (var k in new[] { "name", "lat", "lon", "sym", "comment", "every", "via", "path" }) { object x, y; a.TryGetValue(k, out x); b.TryGetValue(k, out y); if (Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture) != Convert.ToString(y, System.Globalization.CultureInfo.InvariantCulture)) return true; } return false; }
@@ -9572,6 +9624,17 @@ namespace CommsUnit
                             }
                             if (r.Q.ContainsKey("make")) { SendJson(s, Backup.Make()); return; }
                             SendJson(s, new Dictionary<string, object> { { "list", Backup.List() }, { "dir", Backup.Dir } }); return;
+                        }
+                    case "/api/highlights":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string k = Str(b, "key") ?? "";
+                                if (k.Length == 0 || k.Length > 80) { SendJson(s, new Dictionary<string, object> { { "error", "Which item?" } }, 400); return; }
+                                object ov; bool hon = b.TryGetValue("on", out ov) && ov is bool && (bool)ov;
+                                SendJson(s, Highlights.Set(k, hon, Str(b, "note"), Str(b, "label"))); return;
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "list", Highlights.All() } }); return;
                         }
                     case "/api/history":
                         {

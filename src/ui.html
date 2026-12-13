@@ -382,6 +382,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .aprs .lab .band.rb{background:#B9C3C9}
 .aprs .lab .band.tx{background:#0B6E99;color:#fff}
 .aprs .lab .band.sq{background:#D91C1C;color:#fff}
+.drawpanel{position:absolute;right:12px;top:110px;z-index:1001;background:var(--panel,#22303A);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;width:260px;box-shadow:0 6px 24px rgba(0,0,0,.45)}.drawpanel select,.drawpanel input{width:100%}
 .playbar{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:900;background:var(--panel,#1b232b);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:min(820px,calc(100% - 260px));box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .playbar select{width:auto;flex:0 0 auto}.playbar .pt{font:600 18px/1.1 var(--mono,monospace);min-width:13ch;text-align:center}.playbar input[type=range]{flex:1;min-width:200px}.playbar .pk{display:flex;gap:6px;flex-wrap:wrap;width:100%;font-size:12px}.playbar .pk span{border:1px solid var(--line);border-radius:999px;padding:1px 8px}.playbar .pk button{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 4px}
 .playmk{position:relative}.playmk .pl{position:absolute;left:100%;top:-4px;margin-left:4px;white-space:nowrap;font:600 11px/1.25 system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}.playmk .pl i{display:block;font-weight:400;font-style:normal;opacity:.85;max-width:240px;overflow:hidden;text-overflow:ellipsis}.playmk.dead{opacity:.35}
@@ -614,6 +615,34 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .maplist{position:absolute;z-index:800;top:12px;right:12px;width:280px;height:420px;min-width:220px;min-height:160px;max-width:90%;max-height:calc(100% - 24px);
   display:flex;flex-direction:column;background:var(--panel,#1E2930);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.4);resize:both;overflow:hidden;font-size:13px}
 .maplist[hidden]{display:none}
+.pp-hl{margin:6px 0 2px;padding:6px 9px;border-radius:7px;background:rgba(255,214,10,.14);border-left:3px solid #FFD60A;font-size:12.5px}.pp-hl div{margin-top:2px;color:var(--ink)}
+.hlring{pointer-events:none}
+.wxlist{position:absolute;z-index:1001;top:60px;left:60px;width:min(1150px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--panel,#22303A);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;min-width:360px;min-height:180px;resize:both;overflow:hidden}
+.wxlist[hidden]{display:none}
+.wxlist .wxh{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:move;user-select:none;touch-action:none;flex-wrap:wrap}
+.wxlist .wxh h2{margin:0;font-size:17px;font-weight:600}
+.wxlist .wxh .cnt{font-size:13px;color:var(--muted)}
+.wxlist .wxu{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.wxlist .wxu button{padding:5px 10px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.wxlist .wxu button[aria-pressed=true]{background:var(--well);color:var(--ink);font-weight:600}
+.wxlist .wxq{width:220px;height:32px;box-sizing:border-box;border:1px solid var(--line);border-radius:7px;background:var(--well);color:var(--ink);padding:0 10px;font:inherit;font-size:13px}
+.wxlist .wxx{width:32px;height:32px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--ink);font-size:16px;cursor:pointer}
+.wxlist .wxb{flex:1;overflow:auto;padding:4px 8px}
+.wxlist table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.wxlist th,.wxlist td{padding:8px 11px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.wxlist thead th{position:sticky;top:0;background:var(--panel,#22303A);font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;z-index:1}
+.wxlist thead th[aria-sort]{color:#F0B03C}
+.wxlist thead th:first-child,.wxlist tbody th{text-align:left}
+.wxlist tbody tr{cursor:pointer}
+.wxlist tbody tr:hover,.wxlist tbody tr:focus-visible{background:var(--well);outline:none}
+.wxlist tbody tr.old{opacity:.45}
+.wxlist .st{display:flex;flex-direction:column;gap:2px}.wxlist .st .c{font-family:var(--mono);font-weight:600}.wxlist .st .p{font-size:12px;font-weight:400;color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.wxlist .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;border:1px solid rgba(255,255,255,.5)}
+.wxlist .wnd{display:inline-flex;align-items:center;gap:5px}
+.wxlist .src{font-size:11.5px;color:var(--muted)}
+.wxlist .wxf{display:flex;align-items:center;gap:14px;padding:9px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);flex-wrap:wrap}
+.wxlist .grad{display:inline-block;width:120px;height:8px;border-radius:4px;vertical-align:1px;margin:0 6px}
+.wxlist .wxf button{background:none;border:0;color:#F0B03C;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}
 .maplist .mlh{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;cursor:move;user-select:none;border-bottom:1px solid var(--line);touch-action:none}
 .maplist .mlh b{flex:1;font-weight:600}
 .maplist .mlh button{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
@@ -922,7 +951,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
       <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>
       <label class="check small"><input type="checkbox" id="mapDark"> Dark map</label>
-      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapListBtn" aria-pressed="false" title="Show or hide the list of stations, aircraft and ships on the map">List</button> <button class="btn sm ghost" id="mapHideCtl" hidden>Hide controls</button></span>
+      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapListBtn" aria-pressed="false" title="Show or hide the list of stations, aircraft and ships on the map">List</button> <button class="btn sm" id="mapWxBtn" aria-pressed="false" title="Show or hide the list of weather stations on the map">Weather</button> <button class="btn sm ghost" id="mapHideCtl" hidden>Hide controls</button></span>
     </div>
   </div>
   <div class="row small" id="mapFocusBar" style="display:none;margin-bottom:8px;gap:12px">
@@ -1784,7 +1813,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
       <div class="state" id="objState" style="margin-top:10px"></div>
     </div>
-    <footer><button class="btn ghost" id="objDelete" style="display:none">Delete and remove from maps</button><span style="margin-left:auto"></span><button class="btn ghost" id="objHist" style="display:none" title="Play back this object's history">History</button><button class="btn" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary" id="objSave">Save and send</button></footer>
+    <footer><button class="btn ghost" id="objDelete" style="display:none">Delete and remove from maps</button><span style="margin-left:auto"></span><button class="btn ghost" id="objHl" style="display:none" title="Yellow rings on this map and every linked map">Highlight</button><button class="btn ghost" id="objHist" style="display:none" title="Play back this object's history">History</button><button class="btn" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary" id="objSave">Save and send</button></footer>
   </div>
 </div>
 
@@ -1979,6 +2008,7 @@ function connectEvents(){
     if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
     if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
+    if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
     if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
@@ -2023,6 +2053,7 @@ function connectEvents(){
     else if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
     else if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     else if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
+    else if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     else if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     else if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
     else if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
@@ -2453,8 +2484,22 @@ function isTxPacket(ev){
   TNC.packets.unshift(p); if (TNC.packets.length > 1500) TNC.packets.pop();
   prependPacket(p);
 }
+// APRS messages heard by a linked CommsUnit (or from APRS-IS through the services host): into Traffic once, for every station.
+const LMSG = {seen:new Map(),
+  add(ap, line, ts, via, isrc){
+    const info = ap.info || '', to = info.slice(1, 10).trim().toUpperCase(), body = info.slice(11), k = ap.src.toUpperCase() + '>' + to + ':' + body;
+    const now = Date.now(); for (const [x, t] of this.seen) if (now - t > 30 * 60e3) this.seen.delete(x);
+    if (this.seen.has(k)) return; this.seen.set(k, now);
+    if (TNC.packets.some(q => q.info === info && q.src === ap.src && Math.abs((q.ts || 0) - (ts || now)) < 30 * 60e3)) return;   // already heard here
+    const ack = /^(ack|rej)[A-Za-z0-9]{1,5}\s*$/i.exec(body), m = /^(.*?)\{([A-Za-z0-9]{1,5})(\}.*)?$/.exec(body);
+    const pk = {dir:'rx', ts:ts || now, src:ap.src, raw:line, info, kind:ack ? 'Message ack' : 'Message', warn:[], lnk:isrc === 'is' ? 'APRS-IS' + (via ? ' through ' + via : '') : 'Heard by ' + (via || 'a linked station'),
+      desc:['', ack ? (ack[1].toLowerCase() === 'ack' ? 'Ack' : 'Reject') + ' to ' + to : 'Message to ' + to + ': ' + (m ? m[1] : body).trim() + (m ? '  (number ' + m[2] + ')' : '')]};
+    TNC.packets.unshift(pk); if (TNC.packets.length > 1500) TNC.packets.pop();
+    if (!TNC.paused) prependPacket(pk);
+  }
+};
 function pktHtml(p){
-  const tag = p.inet ? '<span class="tag tx">Sent to APRS-IS</span>' : p.dir==='tx' ? '<span class="tag tx">Sent</span>' : p.dir==='ig' ? '<span class="tag ig">IGate</span>' : '';
+  const tag = p.lnk ? `<span class="tag ig" title="Not heard by this station's radio">${esc(p.lnk)}</span>` : p.inet ? '<span class="tag tx">Sent to APRS-IS</span>' : p.dir==='tx' ? '<span class="tag tx">Sent</span>' : p.dir==='ig' ? '<span class="tag ig">IGate</span>' : '';
   const dd = p.lat!=null && MY.lat!=null ? ` &nbsp;<span style="color:var(--ink)">${fmtDist(distKm(MY.lat,MY.lon,p.lat,p.lon))} ${compass(bearing(MY.lat,MY.lon,p.lat,p.lon))}</span>` : '';
   const mk = p.ap && p.ap.lat!=null ? (p.ap.obj ? 'obj:'+p.ap.obj : p.ap.src) : null;
   const pos = p.lat!=null ? `<div class="d">${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}  ${toGrid(p.lat,p.lon)}${dd}${mk && p.dir!=='tx' ? ` <button class="btn sm ghost" data-mapit="${esc(mk)}">Map it</button>` : ''}</div>` : '';
@@ -4326,8 +4371,10 @@ function wxTiles(e){
 }
 function wxLabel(w){
   if (!w) return '';
-  const km = UNITS === 'km', t = w.tf != null ? (km ? Math.round((w.tf-32)*5/9)+'°C' : w.tf+'°F') : '';
-  const wind = w.spd != null ? (w.spd === 0 ? 'calm' : (w.dir != null ? compass(w.dir)+' ' : '') + (km ? Math.round(w.spd*1.609)+' km/h' : w.spd+' mph') + (w.gust ? ' g'+(km ? Math.round(w.gust*1.609) : w.gust) : '')) : '';
+  // Always whole numbers: a Tempest or a metric station sends decimals, the label stays simple.
+  const km = UNITS === 'km', t = w.tf != null ? (km ? Math.round((w.tf-32)*5/9)+'°C' : Math.round(w.tf)+'°F') : '';
+  const sp = w.spd != null ? (km ? Math.round(w.spd*1.609) : Math.round(w.spd)) : null, g = w.gust ? (km ? Math.round(w.gust*1.609) : Math.round(w.gust)) : 0;
+  const wind = sp != null ? (sp === 0 && !g ? 'calm' : (w.dir != null ? compass(w.dir)+' ' : '') + sp + (km ? ' km/h' : ' mph') + (g > sp ? ' g'+g : '')) : '';
   return [t, wind].filter(Boolean).join(' · ');
 }
 
@@ -4786,6 +4833,7 @@ const MESH = {
     const ap = aprsParse(line); if (!ap) return;
     if (ap.info && ap.info[0] === ':' && ap.info[10] === ':') {   // an APRS message heard at a linked station, or from APRS-IS through the host
       try { MSG.onPacket({info:ap.info, src:ap.src, ts:ts || Date.now(), dir:'rx', viaIs:src === 'is', route:{vid:vid || '', kind:src === 'is' ? 'is' : 'rf', name:via || ''}}); } catch(e){ console.error(e); }
+      try { LMSG.add(ap, line, ts, via, src); } catch(e){ console.error(e); }
       return;
     }
     if (src === 'is') MAP.feed(ap, 'is', {ts:ts || Date.now(), isVia:via || '?'});   // APRS-IS through the mesh's gateway
@@ -5604,25 +5652,27 @@ const MLIST = {
         const c = shipColor(e), t = this.shTag(c, isWsf(e));
         sh.push({k:e.key, name, find:[e.name, e.mmsi, e.call, e.label, t && t.text].join(' '), meta:e.sog == null ? '' : e.sog < 0.5 ? 'at anchor' : (Math.round(e.sog*10)/10) + ' kn', sub:e.name ? String(e.mmsi||'') : '', sw:c, ico:`<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${(SHIP_ICONS[shipKind(e, SHTAGS.of(e) || c.role)] || SHIP_ICONS.other).b}</svg>`, ferry:isWsf(e), tag:t, rank:t ? t.rank : 9});
       } else if (e.obj) {
-        ob.push({k:e.key, name:e.label, find:this.findOf(e), meta:e.last ? this.ago(e.last) : '', sub:e.by ? 'by ' + e.by : '', ico:symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : null});
+        const hlo = HL.has(e.key) ? {cls:'hl', text:'Highlighted', rank:0.5} : null;
+        ob.push({k:e.key, name:e.label, tag:hlo, rank:hlo ? 0.5 : 9, find:this.findOf(e), meta:e.last ? this.ago(e.last) : '', sub:e.by ? 'by ' + e.by : '', ico:symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : null});
       } else {
         const vk3 = VEH_SYM[symKey(e)];
-        st.push({k:e.key, name:TACT.label(e), ico:vk3 ? `<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${VEH[vk3].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : symHtml(symOf(e)[0], symOf(e)[1], 18), find:e.label + ' ' + TACT.label(e), meta:this.ago(e.last) + ' · ' + (e.rf && e.is ? 'radio + internet' : e.rf ? 'radio' : 'internet'), sub:''});
+        const hls = HL.has(e.key) ? {cls:'hl', text:'Highlighted', rank:0.5} : null;
+        st.push({k:e.key, name:TACT.label(e), tag:hls, rank:hls ? 0.5 : 9, ico:vk3 ? `<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${VEH[vk3].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : symHtml(symOf(e)[0], symOf(e)[1], 18), find:e.label + ' ' + TACT.label(e), meta:this.ago(e.last) + ' · ' + (e.rf && e.is ? 'radio + internet' : e.rf ? 'radio' : 'internet'), sub:''});
       }
     });
     // Tagged aircraft and ships first (emergencies at the very top), then by name.
     const by = (a, b) => (a.rank ?? 9) - (b.rank ?? 9) || a.name.localeCompare(b.name, undefined, {numeric:true});
-    (MAP.objs || []).forEach(o => { if (!ob.some(x => x.name === o.name)) ob.push({k:'mine:' + o.name, name:o.name, find:o.name + ' ' + (o.comment || ''), meta:'yours', sub:o.comment || ''}); });
+    (MAP.objs || []).forEach(o => { if (!ob.some(x => x.name === o.name)) { const h = HL.has('obj:' + o.name) ? {cls:'hl', text:'Highlighted', rank:0.5} : null; ob.push({k:'mine:' + o.name, name:o.name, tag:h, rank:h ? 0.5 : 9, find:o.name + ' ' + (o.comment || ''), meta:'yours', sub:o.comment || ''}); } });
     return {st:st.sort(by), ob:ob.sort(by), ac:ac.sort(by), sh:sh.sort(by)};
   },
   // The same tags and colors the map uses.
   acTag(c, em){
     if (em) return {cls:'emg', text:'Emergency' + (em.code ? ' ' + em.code : ''), title:em.text, rank:0};
-    return {cg:{cls:'cg', text:'Coast Guard', rank:1}, law:{cls:'law', text:'Law enforcement', rank:2}, fire:{cls:'fire', text:'Firefighting', rank:2}, med:{cls:'med', text:'Medical', rank:2}, hl:{cls:'hl', text:'Highlighted', rank:3}}[c.role] || null;
+    return {cg:{cls:'cg', text:'Coast Guard', rank:1}, law:{cls:'law', text:'Law enforcement', rank:2}, fire:{cls:'fire', text:'Firefighting', rank:2}, med:{cls:'med', text:'Medical', rank:2}, hl:{cls:'hl', text:'Highlighted', rank:0.5}}[c.role] || null;
   },
   shTag(c, ferry){
     if (c.role === 'cg') return {cls:'cg', text:'Coast Guard', rank:1};
-    if (c.role === 'hl') return {cls:'hl', text:'Highlighted', rank:3};
+    if (c.role === 'hl') return {cls:'hl', text:'Highlighted', rank:0.5};
     if (c.role === 'law') return {cls:'law', text:'Law enforcement', rank:2};
     if (c.role === 'sar') return {cls:'sar', text:'Search and rescue', rank:2};
     if (c.role === 'med') return {cls:'med', text:'Medical', rank:2};
@@ -5756,6 +5806,242 @@ const PLAY = {
   }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-hist]'); if (!b) return; e.preventDefault(); PLAY.add(b.dataset.hist); });
+// The Draw tool: pick a shape and color, click on the map, then name it in the object window, which sends it.
+var DRAWTOOL = {
+  active:false, el:null, pts:[], prev:null,
+  KINDS:[['box','Box (two corners)',4],['fbox','Filled box',9],['circle','Circle (center, then edge)',0],['fcircle','Filled circle',5],['ellipse','Ellipse (center, then corner)',2],['fellipse','Filled ellipse',7],['tri','Triangle (top, then a bottom corner)',3],['ftri','Filled triangle',8],['line','Line (two ends)',1],['corr','Corridor: a line with a width',1],['poly','Area with up to 23 corners',-1],['path','Route with up to 23 points',-2]],
+  toggle(){ this.active ? this.cancel() : this.open(); },
+  open(){
+    if (!this.el) {
+      const el = this.el = document.createElement('div'); el.className = 'drawpanel';
+      el.innerHTML = `<b>Draw on the map</b>
+        <label class="small">Shape <select class="dk">${this.KINDS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
+        <label class="small dcol">Color <select class="dc">${DRAW.COLOR_NAMES.map((n, i) => `<option value="${i}"${i === 4 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="small dmlc" hidden>Line <select class="dml"><option value="a">Red, solid</option><option value="b">Red, dashed</option><option value="d">Yellow, solid</option><option value="e">Yellow, dashed</option><option value="g">Blue, solid</option><option value="h">Blue, dashed</option><option value="j">Green, solid</option><option value="k">Green, dashed</option></select></label>
+        <label class="small dcw" hidden>Width each side, miles <input class="dw" type="number" min="1" max="999" value="1" style="width:6em"></label>
+        <span class="small muted dhelp"></span>
+        <span class="row" style="gap:6px"><button type="button" class="btn sm primary dfin" hidden>Finish</button><button type="button" class="btn sm ghost dundo" hidden>Undo point</button><button type="button" class="btn sm ghost dx">Cancel</button></span>`;
+      $('#mapBox').appendChild(el); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
+      el.querySelector('.dk').onchange = () => { this.pts = []; this.preview(); this.help(); };
+      el.querySelector('.dx').onclick = () => this.cancel();
+      el.querySelector('.dfin').onclick = () => this.finish();
+      el.querySelector('.dundo').onclick = () => { this.pts.pop(); this.preview(); this.help(); };
+      ['.dc', '.dml', '.dw'].forEach(c => el.querySelector(c).onchange = () => this.preview());
+    }
+    this.active = true; this.pts = []; this.el.hidden = false; this.el.style.display = '';
+    MAP.placing = false; $('#mapBox').classList.add('placing'); MAP.map.doubleClickZoom.disable(); this.help();
+  },
+  kind(){ const k = this.el.querySelector('.dk').value; return this.KINDS.find(x => x[0] === k); },
+  multi(){ return this.kind()[2] < 0; },
+  help(){
+    const k = this.kind()[0], m = this.multi(), n = this.pts.length;
+    this.el.querySelector('.dcol').hidden = m; this.el.querySelector('.dmlc').hidden = !m; this.el.querySelector('.dcw').hidden = k !== 'corr';
+    this.el.querySelector('.dfin').hidden = !m; this.el.querySelector('.dundo').hidden = !m || !n;
+    this.el.querySelector('.dhelp').textContent = m ? (n ? n + ' point' + (n === 1 ? '' : 's') + '. Keep clicking, then Finish (up to 23).' : 'Click each point on the map.')
+      : n ? 'Now click the second point.' : {box:'Click one corner.', fbox:'Click one corner.', circle:'Click the center.', fcircle:'Click the center.', ellipse:'Click the center.', fellipse:'Click the center.', tri:'Click the top point.', ftri:'Click the top point.', line:'Click one end.', corr:'Click one end.'}[k];
+  },
+  click(ll){
+    this.pts.push([ll.lat, ll.lng]);
+    if (this.multi()) { if (this.pts.length >= 23) { this.finish(); return; } this.preview(); this.help(); return; }
+    if (this.pts.length >= 2) { this.finish(); return; }
+    this.preview(); this.help();
+  },
+  // the area object for the two clicked points: position and code
+  area(){
+    const [k, , t0] = this.kind(), [a, b] = this.pts, col = +this.el.querySelector('.dc').value;
+    let lat, lon, t = t0, yy, xx, corr = null;
+    if (/box/.test(k)) { lat = Math.max(a[0], b[0]); lon = Math.min(a[1], b[1]); yy = DRAW.val(a[0] - b[0]); xx = DRAW.val(a[1] - b[1]); }
+    else if (/circle/.test(k)) { lat = a[0]; lon = a[1]; const r = distKm(a[0], a[1], b[0], b[1]) / 111.32; yy = xx = DRAW.val(r); }
+    else if (/ellipse|tri/.test(k)) { lat = a[0]; lon = a[1]; yy = DRAW.val(a[0] - b[0]); xx = DRAW.val(a[1] - b[1]); }
+    else { const [n, s2] = a[0] >= b[0] ? [a, b] : [b, a]; lat = n[0]; lon = n[1]; yy = DRAW.val(n[0] - s2[0]); xx = DRAW.val(n[1] - s2[1]); t = s2[1] >= n[1] ? 1 : 6; if (k === 'corr') corr = Math.max(1, +this.el.querySelector('.dw').value || 1); }
+    return {lat, lon, area:{t, yy, xx, color:col, corr}, code:DRAW.areaCode(t, yy, xx, col, corr)};
+  },
+  preview(){
+    if (this.prev) { this.prev.forEach(l => l.remove()); this.prev = null; }
+    if (!this.pts.length) return;
+    const lay = DRAW.layer || (DRAW.layer = L.layerGroup().addTo(MAP.map));
+    let ls = this.pts.map(p => L.circleMarker(p, {radius:4, color:'#fff', weight:2, fillColor:'#F0B03C', fillOpacity:1, interactive:false}));
+    if (this.multi() && this.pts.length > 1) { const lt = this.el.querySelector('.dml').value; ls = ls.concat(DRAW.build(this.pts[0][0], this.pts[0][1], null, {lt, shape:this.kind()[0] === 'poly' ? '0' : '1', pts:this.pts.map(([a, b]) => [a - this.pts[0][0], -(b - this.pts[0][1])])})); }
+    this.prev = ls; ls.forEach(l => l.addTo(lay));
+  },
+  finish(){
+    let lat, lon, code, what;
+    if (this.multi()) {
+      if (this.pts.length < 2) { toast('Click at least two points.', true); return; }
+      const lt = this.el.querySelector('.dml').value, shape = this.kind()[0] === 'poly' ? '0' : '1';
+      [lat, lon] = this.pts[0]; code = DRAW.multiCode(lt, shape, this.pts);
+      OBJ.open(null, lat, lon); OBJ.drawCode = {prefix:'', suffix:code, what:DRAW.describe({ml:DRAW.parseMulti(code).ml})};
+    } else {
+      const a = this.area(); lat = a.lat; lon = a.lon;
+      if (!a.area.yy && !a.area.xx) { toast('Those two points are too close together: drag farther apart.', true); this.pts = []; this.preview(); this.help(); return; }
+      OBJ.open(null, lat, lon); OBJ.drawCode = {prefix:a.code, suffix:'', what:DRAW.describe({area:a.area})};
+    }
+    OBJ.setSym(OBJ.drawCode.suffix ? '/.' : '\\l'); $('#oComment').value = '';   // area objects must use \l; a multiline keeps an ordinary symbol $('#oComment').maxLength = Math.max(0, (OBJ.drawCode.suffix ? 200 : 43) - OBJ.drawCode.prefix.length - OBJ.drawCode.suffix.length);
+    $('#objTitle').textContent = 'Name your drawing'; $('#objWhere').textContent = 'Drawing: ' + OBJ.drawCode.what + '. It goes out as an APRS object with your callsign, like any other.';
+    this.cancel(true);
+  },
+  cancel(keep){ this.active = false; this.pts = []; this.preview(); if (this.el) { this.el.hidden = true; this.el.style.display = 'none'; } $('#mapBox').classList.remove('placing'); try { MAP.map.doubleClickZoom.enable(); } catch(e){} }
+};
+// The weather station window: every weather station on the map in one table.
+const WXLIST = {
+  el:null, sig:'', prefs:{show:false, sort:'dist', dir:1, units:null},
+  COLS:[['st','Station'],['dist','Distance'],['tf','Temp'],['wind','Wind'],['gust','Gust'],['hum','Humidity'],['p','Pressure'],['r1','Rain 1 h'],['r24','Rain 24 h'],['rMid','Since midnight'],['last','Heard']],
+  load(){ try { Object.assign(this.prefs, JSON.parse(localStorage.getItem('dws.wxList') || '{}')); } catch(e){} },
+  save(){ try { const el = this.el; if (el) Object.assign(this.prefs, {x:el.offsetLeft, y:el.offsetTop, w:el.offsetWidth, h:el.offsetHeight}); localStorage.setItem('dws.wxList', JSON.stringify(this.prefs)); } catch(e){} },
+  metric(){ return (this.prefs.units || (UNITS === 'km' ? 'm' : 'i')) === 'm'; },
+  init(){
+    if (this.el || !MAP.map) return; this.load();
+    const el = this.el = document.createElement('div'); el.className = 'wxlist'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Weather stations');
+    el.innerHTML = `<div class="wxh" title="Drag to move"><h2>Weather stations</h2><span class="cnt"></span><span style="flex:1"></span>
+      <label class="small" style="display:flex;align-items:center;gap:8px;color:var(--muted)">Units <span class="wxu"><button type="button" data-u="i">°F, mph, in</button><button type="button" data-u="m">°C, km/h, mm</button></span></label>
+      <input class="wxq" type="search" placeholder="Find a station or place" aria-label="Find a weather station">
+      <button type="button" class="wxx" aria-label="Close" title="Close">×</button></div>
+      <div class="wxb"></div>
+      <div class="wxf"><span>Click a station to show it on the map. Click a column to sort.</span>
+        <span>Temperature <span class="lo"></span><span class="grad" aria-hidden="true"></span><span class="hi"></span> same colors as the map's weather station icons</span>
+        <span style="flex:1"></span><span>Dimmed: no report in 2 hours</span><button type="button" class="wxcsv">Save as CSV</button></div>`;
+    $('#mapBox').appendChild(el); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
+    const stops = [10, 32, 50, 65, 78, 90, 105]; el.querySelector('.grad').style.background = 'linear-gradient(90deg,' + stops.map(f => wxTempColor(f) + ' ' + Math.round((f - 10) / 95 * 100) + '%').join(',') + ')';
+    const p = this.prefs; if (p.w) { el.style.width = p.w + 'px'; el.style.height = p.h + 'px'; }
+    if (p.x != null) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
+    const hd = el.querySelector('.wxh');
+    hd.addEventListener('pointerdown', ev => {
+      if (ev.target.closest('button,input,label')) return;
+      const sx = ev.clientX, sy = ev.clientY, ox = el.offsetLeft, oy = el.offsetTop; hd.setPointerCapture(ev.pointerId);
+      const mv = e2 => this.place(ox + e2.clientX - sx, oy + e2.clientY - sy);
+      const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); this.save(); };
+      hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); ev.preventDefault();
+    });
+    el.querySelector('.wxx').onclick = () => this.show(false);
+    el.querySelector('.wxq').addEventListener('input', () => { this.sig = ''; this.render(); });
+    el.querySelectorAll('.wxu button').forEach(b => b.onclick = () => { this.prefs.units = b.dataset.u; this.save(); this.sig = ''; this.render(); });
+    el.querySelector('.wxcsv').onclick = () => this.csv();
+    const body = el.querySelector('.wxb');
+    body.addEventListener('click', ev => {
+      const h = ev.target.closest('thead th[data-s]'); if (h) { const k = h.dataset.s; if (this.prefs.sort === k) this.prefs.dir = -this.prefs.dir; else { this.prefs.sort = k; this.prefs.dir = ['st', 'dist'].includes(k) ? 1 : -1; } this.save(); this.sig = ''; this.render(); return; }
+      const r = ev.target.closest('tbody tr[data-k]'); if (r) MLIST.go(r.dataset.k);
+    });
+    body.addEventListener('keydown', ev => { const r = ev.target.closest('tbody tr[data-k]'); if (r && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); MLIST.go(r.dataset.k); } });
+    new ResizeObserver(() => { clearTimeout(this.rt); this.rt = setTimeout(() => this.save(), 300); }).observe(el);
+    const ctl = L.control({position:'topleft'});
+    ctl.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" id="mapWxCtl" title="Show or hide the weather stations" aria-label="Show or hide the weather stations" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">Weather</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); this.show(el.hidden); }; return d; };
+    ctl.addTo(MAP.map);
+    setInterval(() => { if (!el.hidden) this.render(); }, 3000);
+    this.show(!!p.show, true);
+  },
+  place(x, y){ const el = this.el, box = $('#mapBox'); x = Math.max(0, Math.min(x, box.clientWidth - 80)); y = Math.max(0, Math.min(y, box.clientHeight - 40)); el.style.left = x + 'px'; el.style.top = y + 'px'; },
+  show(on, quiet){
+    if (!this.el) return; this.el.hidden = !on; this.prefs.show = !!on; const b = $('#mapWxBtn'); if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) { this.sig = ''; this.render(); if (!quiet) this.el.querySelector('.wxq').focus(); }
+    if (!quiet) this.save();
+  },
+  // The place: the station's own text once the weather codes are taken off.
+  placeOf(e){ return String(e.comment || '').replace(/^(?:[\d.\s]{3}\/[\d.\s]{3}|c[\d.\s]{3}s[\d.\s]{3})?(?:[gtrpPhbLlsE#]-?[\d.]{2,5})*/, '').replace(/^(?:[a-zA-Z]{1,5}\s)?/, x => /^(Dvs|wDvs|eMB|xDvs|DvsVP)\s$/.test(x) ? '' : x).trim().slice(0, 40); },
+  rows(){
+    const out = [], now = Date.now();
+    Object.values(MAP.ents).forEach(e => {
+      if (!e.wx || e.lat == null || e.dead || e.ac || e.ship) return;
+      const w = e.wx, d = MY.lat != null ? distKm(MY.lat, MY.lon, e.lat, e.lon) : null;
+      out.push({k:e.key, e, w, call:e.label || e.key, place:this.placeOf(e), dist:d, brg:d != null ? bearing(MY.lat, MY.lon, e.lat, e.lon) : null, old:now - (e.last || 0) > 2 * 3600e3, src:e.mineWx ? 'Your station' : e.lastSrc || (e.rf ? 'Radio' : 'APRS-IS')});
+    });
+    return out;
+  },
+  val(r, k){ const w = r.w; return {st:r.call, dist:r.dist, tf:w.tf, wind:w.spd, gust:w.gust, hum:w.hum, p:w.mb, r1:w.r1, r24:w.r24, rMid:w.rMid, last:r.e.last}[k]; },
+  fmt(r){
+    const m = this.metric(), w = r.w, dash = '—';
+    const sp = v => v == null ? dash : String(m ? Math.round(v * 1.609) : Math.round(v));
+    const rain = v => v == null ? dash : m ? (v * 25.4).toFixed(1) : v.toFixed(2);
+    const dist = r.dist == null ? dash : (() => { const v = m ? r.dist : r.dist * 0.621371; return (v < 10 ? v.toFixed(1) : Math.round(v)) + (m ? ' km ' : ' mi ') + compass(r.brg); })();
+    const t = w.tf == null ? dash : (m ? Math.round((w.tf - 32) * 5 / 9) : Math.round(w.tf)) + '°';
+    const wind = w.spd == null ? dash : Math.round(w.spd) < 1 ? 'Calm' : (w.dir != null ? compass(w.dir) + ' ' : '') + sp(w.spd);
+    return {dist, t, wind, gust:w.gust != null && w.gust > 0 ? sp(w.gust) : dash, hum:w.hum != null ? w.hum + '%' : dash, p:w.mb == null ? dash : m ? String(Math.round(w.mb)) : (w.mb * 0.02953).toFixed(2), r1:rain(w.r1), r24:rain(w.r24), rMid:rain(w.rMid), ago:MLIST.ago(r.e.last || 0)};
+  },
+  sorted(){
+    const q = this.el.querySelector('.wxq').value.trim().toUpperCase(), k = this.prefs.sort, d = this.prefs.dir;
+    return this.rows().filter(r => !q || (r.call + ' ' + r.place).toUpperCase().includes(q)).sort((a, b) => {
+      const x = this.val(a, k), y = this.val(b, k);
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;   // blanks always last
+      return (typeof x === 'string' ? x.localeCompare(y, undefined, {numeric:true}) : x - y) * d;
+    });
+  },
+  render(){
+    if (!this.el || this.el.hidden) return;
+    const m = this.metric(), all = this.rows(), list = this.sorted(), old = all.filter(r => r.old).length;
+    this.el.querySelectorAll('.wxu button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.u === 'm') === m ? 'true' : 'false'));
+    this.el.querySelector('.lo').textContent = m ? '-12°' : '10°'; this.el.querySelector('.hi').textContent = m ? '41°' : '105°';
+    const unit = {wind:m ? 'Wind km/h' : 'Wind mph', p:m ? 'Pressure hPa' : 'Pressure inHg', r1:m ? 'Rain 1 h mm' : 'Rain 1 h', tf:m ? 'Temp °C' : 'Temp °F'};
+    const head = '<thead><tr>' + this.COLS.map(([k, t]) => { const on = this.prefs.sort === k; return `<th scope="col" data-s="${k}"${on ? ` aria-sort="${this.prefs.dir > 0 ? 'ascending' : 'descending'}"` : ''}>${esc(unit[k] || t)}${on ? (this.prefs.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`; }).join('') + '</tr></thead>';
+    const body = list.length ? list.map(r => { const f = this.fmt(r), w = r.w;
+      const arrow = w.dir != null && Math.round(w.spd || 0) >= 1 ? `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="transform:rotate(${(w.dir + 180) % 360}deg)"><path d="M12 2 L18 12 H14 V22 H10 V12 H6 Z" fill="currentColor"/></svg>` : '';
+      return `<tr data-k="${esc(r.k)}" tabindex="0" class="${r.old ? 'old' : ''}" title="Show ${esc(r.call)} on the map"><th scope="row"><div class="st"><span class="c">${esc(r.call)}</span>${r.place ? `<span class="p">${esc(r.place)}</span>` : ''}</div></th>`
+        + `<td>${esc(f.dist)}</td><td>${w.tf != null ? `<span class="dot" style="background:${wxTempColor(w.tf)}" aria-hidden="true"></span>` : ''}<b>${esc(f.t)}</b></td><td><span class="wnd">${arrow}${esc(f.wind)}</span></td><td>${esc(f.gust)}</td><td>${esc(f.hum)}</td><td>${esc(f.p)}</td><td>${esc(f.r1)}</td><td>${esc(f.r24)}</td><td>${esc(f.rMid)}</td><td>${esc(f.ago)}<div class="src">${esc(r.src)}</div></td></tr>`; }).join('')
+      : `<tr><td colspan="11" style="text-align:left;color:var(--muted);padding:16px">${all.length ? 'No weather station matches.' : 'No weather stations on the map yet. They show here as soon as one is heard, by radio, APRS-IS or a linked CommsUnit.'}</td></tr>`;
+    const html = '<table>' + head + '<tbody>' + body + '</tbody></table>';
+    this.el.querySelector('.cnt').textContent = all.length + ' on the map' + (old ? ' · ' + old + ' not heard for 2 hours' : '');
+    if (html === this.sig) return;
+    const b = this.el.querySelector('.wxb'), top = b.scrollTop; this.sig = html; b.innerHTML = html; b.scrollTop = top;
+  },
+  csv(){
+    const m = this.metric(), q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"', n = (v, f) => v == null ? '' : f(v);
+    const r2 = v => m ? (v * 25.4).toFixed(1) : v.toFixed(2), s2 = v => Math.round(m ? v * 1.609 : v);
+    const hd = ['Station', 'Place', 'Distance ' + (m ? 'km' : 'mi'), 'Bearing', 'Temp ' + (m ? 'C' : 'F'), 'Wind from', 'Wind ' + (m ? 'km/h' : 'mph'), 'Gust', 'Humidity %', 'Pressure ' + (m ? 'hPa' : 'inHg'), 'Rain 1 h ' + (m ? 'mm' : 'in'), 'Rain 24 h', 'Rain since midnight', 'Heard', 'Heard by'];
+    const rows = this.sorted().map(r => { const w = r.w; return [r.call, r.place, n(r.dist, d => (m ? d : d * 0.621371).toFixed(1)), r.brg != null ? compass(r.brg) : '', n(w.tf, t => m ? Math.round((t - 32) * 5 / 9) : Math.round(t)), w.dir != null ? compass(w.dir) : '', n(w.spd, s2), n(w.gust, s2), n(w.hum, v => v), n(w.mb, v => m ? Math.round(v) : (v * 0.02953).toFixed(2)), n(w.r1, r2), n(w.r24, r2), n(w.rMid, r2), new Date(r.e.last || 0).toISOString(), r.src].map(q).join(','); });
+    const blob = new Blob([[hd.map(q).join(',')].concat(rows).join('\r\n')], {type:'text/csv'}), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'weather-stations-' + new Date().toISOString().slice(0, 16).replace(/[:T-]/g, '') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+};
+// Shared highlights: one highlight shows with yellow rings on every linked CommsUnit's map, with who did it and when.
+// Not linked: the same, on this map only. Remove highlight clears it everywhere, from any station.
+const HL = {
+  map:{}, layer:null, rings:{},
+  async load(){ try { const r = await api('/api/highlights'); (r.list || []).forEach(x => { this.map[x.key] = x; }); this.refresh(); } catch(e){} },
+  get(k){ const x = this.map[this.norm(k)]; return x && x.on ? x : null; },
+  has(k){ return !!this.get(k); },
+  norm(k){ return String(k || '').replace(/^mine:/, 'obj:'); },
+  labelOf(k){ const e = MAP.ents[k]; if (e) return e.ac ? (e.n || e.label || e.hex) : e.ship ? (e.name || String(e.mmsi)) : e.label; return k.replace(/^(obj|mine):/, ''); },
+  async set(k, on){
+    k = this.norm(k); let note = '';
+    if (on) { note = prompt('Highlight ' + this.labelOf(k) + ' on every linked map.\n\nNote for the other stations (optional):', ''); if (note === null) return; }
+    try { const r = await api('/api/highlights', {key:k, on, note, label:this.labelOf(k)}); this.onEntry(r, false); toast(on ? 'Highlighted' + (LINKS_ON() ? ' on every linked map.' : '.') : 'Highlight removed' + (LINKS_ON() ? ' everywhere.' : '.')); }
+    catch(e){ toast(e.message, true); }
+  },
+  onEntry(x, remote){
+    if (!x || !x.key) return; const old = this.map[x.key]; if (old && old.ts > x.ts) return;
+    this.map[x.key] = x; this.refresh(x.key);
+    if (remote) toast(x.on ? (x.byName || 'A linked station') + ' highlighted ' + (x.label || x.key) + (x.note ? ': ' + x.note : '') : (x.byName || 'A linked station') + ' removed the highlight on ' + (x.label || x.key) + '.');
+  },
+  when(x){ const d = new Date(x.ts || 0), today = new Date().toDateString() === d.toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); },
+  by(x){ return (x.byName || 'this station') + (x.byCall && x.byCall !== x.byName ? ' (' + x.byCall + ')' : ''); },
+  banner(k){ const x = this.get(k); return x ? `<div class="pp-hl"><b>Highlighted</b> by ${esc(this.by(x))} ${esc(this.when(x))}${x.note ? `<div>${esc(x.note)}</div>` : ''}</div>` : ''; },
+  refresh(k){
+    const keys = k ? [k] : Object.keys(this.map);
+    keys.forEach(key => { const e = MAP.ents[key]; if (e) { try { MAP.draw(e); const m = MAP.marks[key]; if (m && m.isPopupOpen()) m.setPopupContent(MAP.popup(e)); } catch(x){} } });
+    this.paint(); try { MLIST.sig = ''; MLIST.render(); } catch(x){}
+    if (OBJ.cur && $('#objDlg').classList.contains('show')) OBJ.hlBtn();
+  },
+  // Yellow rings for stations and objects (aircraft and ships carry theirs in their own icon).
+  paint(){
+    if (!MAP.map) return;
+    if (!this.layer) this.layer = L.layerGroup().addTo(MAP.map);
+    const want = {};
+    Object.values(this.map).forEach(x => {
+      if (!x.on || /^(ac|sh):/.test(x.key)) return;
+      let ll = null; const name = x.key.startsWith('obj:') ? x.key.slice(4) : null;
+      if (name && MAP.objMarks[name]) ll = MAP.objMarks[name].getLatLng();
+      else { const m = MAP.marks[x.key]; if (m && MAP.map.hasLayer(m)) ll = m.getLatLng(); }
+      if (ll) want[x.key] = ll;
+    });
+    Object.keys(this.rings).forEach(k => { if (!want[k]) { this.rings[k].remove(); delete this.rings[k]; } });
+    const z = Math.round(MAP.sz() * 1.6);
+    Object.entries(want).forEach(([k, ll]) => {
+      let r = this.rings[k];
+      if (!r || r._z !== z) { if (r) r.remove(); r = this.rings[k] = L.marker(ll, {interactive:false, keyboard:false, zIndexOffset:-100, icon:L.divIcon({className:'hlring', iconSize:[z, z], iconAnchor:[z/2, z/2], html:[1,2].map(i => `<span class="rolering hl${i===2?' r2':''}" style="width:${z}px;height:${z}px"></span>`).join('')})}).addTo(this.layer); r._z = z; }
+      else r.setLatLng(ll);
+    });
+  }
+};
+function LINKS_ON(){ try { const d = HOSTCHIP.d; return !!(d && d.on && (d.linkedCount || 0) > 0); } catch(e){ return false; } }
+setInterval(() => { try { HL.paint(); } catch(e){} }, 1500);
 /* ================================================ MAP */
 const FULL_ICON = {
   on:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>',
@@ -5829,13 +6115,15 @@ const MAP = {
       // Add object in the map's upper right, also when the controls are hidden or in full screen.
       const AddC = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn primary'); b.type='button'; b.textContent='Add object'; b.title='Place a new APRS object on the map'; L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); $('#mapAddObj').click(); }); L.DomEvent.disableClickPropagation(b); return b; }});
       new AddC({position:'topright'}).addTo(this.map);
+      const DrawC = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn'); b.type='button'; b.id='mapDrawBtn'; b.textContent='Draw'; b.title='Draw an area, line or route as an APRS object'; L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); DRAWTOOL.toggle(); }); return b; }});
+      new DrawC({position:'topright'}).addTo(this.map);
       // A small full screen button under the zoom buttons: fills the screen with just the map.
       const FullC = L.Control.extend({onAdd(){ const w = L.DomUtil.create('div','leaflet-bar mapfull-ctl'), a = L.DomUtil.create('a','',w); a.href='#'; a.setAttribute('role','button'); a.id='mapFullCtl'; a.title='Full screen map (Esc to exit)'; a.setAttribute('aria-label', a.title); a.innerHTML = FULL_ICON.on; L.DomEvent.on(a,'click',ev => { L.DomEvent.stop(ev); if (document.fullscreenElement) document.exitFullscreen(); else $('#mapBox').requestFullscreen().catch(() => toast('Full screen isn\'t available here.', true)); }); L.DomEvent.disableClickPropagation(w); return w; }});
       new FullC({position:'topleft'}).addTo(this.map);
       this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); }, 800); });
-      setTimeout(() => { WX.apply(); try { MLIST.init(); } catch(err){} }, 0);
+      setTimeout(() => { WX.apply(); try { MLIST.init(); } catch(err){} try { WXLIST.init(); } catch(err){ console.error(err); } }, 0);
       let errs = 0; tiles.on('tileerror', () => { if (++errs === 3) this.note('Map tiles aren\'t loading. Check the internet connection. Stations still plot on a blank map.'); });
-      this.map.on('click', e => { if (this.placing) { this.placing = false; $('#mapBox').classList.remove('placing'); this.note(''); OBJ.open(null, e.latlng.lat, e.latlng.lng); } });
+      this.map.on('click', e => { if (DRAWTOOL.active) { DRAWTOOL.click(e.latlng); return; } if (this.placing) { this.placing = false; $('#mapBox').classList.remove('placing'); this.note(''); OBJ.open(null, e.latlng.lat, e.latlng.lng); } });
       this.map.on('zoomend', () => { if (+$('#mapScale').value > 0) { clearTimeout(this.zt); this.zt = setTimeout(() => this.redrawAll(), 60); } });
       this.map.on('dragstart', () => { if (this.follow && $('#mapCenter').checked) { $('#mapCenter').checked = false; saveMapPrefs(); } });
       Object.values(this.ents).forEach(e => this.draw(e));
@@ -5870,6 +6158,8 @@ const MAP = {
     if (from === 'rf') { e.heard = e.heard || {}; e.heard[d.via || ''] = d.ts || Date.now(); }   // '' = this station's radio; otherwise the linked station that heard it
     Object.assign(e, {label:d.label, lat:d.lat, lon:d.lon, symT:d.symT||e.symT, symC:d.symC||e.symC, comment:d.comment!=null?d.comment:e.comment,
       kind:d.kind||e.kind, by:d.by||e.by, obj:!!d.obj, dead:!!d.kill, last:d.ts||Date.now(), level:d.level!=null?d.level:e.level, speed:d.speed, course:d.course, wx:d.wx||e.wx, emerg:!!d.emerg, approx:!!d.approx, near:d.near||null});
+    e.area = d.area || null; e.ml = d.ml || null;
+    e.lastSrc = from === 'rf' ? (d.via && d.via !== '?' ? d.via : d.via === '?' ? 'Linked station' : 'Radio') : from === 'is' ? 'APRS-IS' : from;
     if (symKey(e) === '/r') this.regroupSoon();
     const t = e.track, p = t[t.length-1];
     if (d.approx) t.length = 0;
@@ -6018,9 +6308,11 @@ const MAP = {
     const btn = (attr, text) => `<a href="#" class="pp-b" ${attr}>${text}</a>`;
     const common = btn(`data-follow="${esc(e.key)}"`, this.follow===e.key?'Stop following':'Follow') + btn(`data-focus="${esc(e.key)}"`, this.focusKey===e.key?'Show all':'Focus')
       + btn(`data-track="${esc(e.key)}" role="button" aria-pressed="${this.tracked.has(e.key)}"`, this.tracked.has(e.key)?'Hide track':'Show track')
-      + btn(`data-hist="${esc(e.key)}" title="Play back where it went and what changed"`, PLAY.keys.has(e.key) ? 'In playback' : 'History');
+      + btn(`data-hist="${esc(e.key)}" title="Play back where it went and what changed"`, PLAY.keys.has(e.key) ? 'In playback' : 'History')
+      + (e.ac || e.ship ? '' : btn(`data-hlk="${esc(e.key)}" title="Yellow rings on this map and every linked map"`, HL.has(e.key) ? 'Remove highlight' : 'Highlight'));
     const card = (icon, title, sub, badge, rows, muted, actions) =>
       `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
+      + HL.banner(e.key)
       + (rows ? `<dl class="pp-g">${rows}</dl>` : '') + (muted ? `<div class="pp-m">${muted}</div>` : '') + `<div class="pp-a">${actions}</div></div>`;
     if (e.aton) return ATON.popup(e, row, card, common, dist);
     if (e.ship) {
@@ -6033,7 +6325,7 @@ const MAP = {
       const stx = ACS.get('S:'+e.mmsi);
       const rows2 = rows + row('To APRS', stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : '');
       return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), 'AIS type: ' + esc(shipTypeName(e)), c.role ? [{law:'Law enforcement',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
-        rows2, 'Updated '+fmtTime(e.last), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + (!e.name || e.own ? btn(`data-shname="${esc(e.mmsi)}"`, e.own ? 'Rename' : 'Name this ship') : '') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
+        rows2, 'Updated '+fmtTime(e.last), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + (!e.name || e.own ? btn(`data-shname="${esc(e.mmsi)}"`, e.own ? 'Rename' : 'Name this ship') : '') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
     if (e.ac) {
       const c = acColor(e), al = acAirline(e), em = acEmerg(e), role = em ? (em.code ? em.code + ' ' : '') + em.text : {law:'Law enforcement', fire:'Firefighting', med:'Medical', mil:'Military', cg:'Coast Guard', hl:'Highlighted'}[e.role] || '', tx = ACS.get(e.hex);
@@ -6052,10 +6344,10 @@ const MAP = {
         + row('Owner', e.owner && sub !== esc(titleCase(e.owner)) ? esc(titleCase(e.owner)) : '') + row('ICAO', esc(e.hex.replace(/^~/,'')))
         + row('Also on APRS as', (() => { const o = Object.values(this.ents).filter(x => x.obj && this.directOf(x) === e).map(x => esc(x.label) + (x.by && x.by !== MY.call ? ' <span class="pp-u">from ' + esc(x.by) + '</span>' : '')); return o.join(', '); })())
         + row('To APRS', tx ? `As <b>${esc(tx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[tx.via]||'radio'}, every ${tx.every} min${tx.auto?' (automatic)':''}${tx.err ? ` <span class="pp-u">waiting: ${esc(tx.err)}</span>` : tx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(tx.lastSent)}</span>` : ''}` : '');
-      const hlOn = e.role === 'hl';
+      const hlOn = e.role === 'hl' || HL.has(e.key);
       const bandTag = (e.bands||[]).includes('uat') ? ' <span class="pp-band" title="Heard on 978 MHz UAT">978 UAT</span>' : e.rb ? ' <span class="pp-band rb" title="Only heard through a ground station rebroadcast">TIS-B</span>' : '';
       return card(icon, esc(e.label) + bandTag, sub, role ? [role, em ? 'emg' : e.role] : null, rows, 'Updated '+fmtTime(e.last),
-        common + btn(`data-acsend="${esc(e.hex)}"`, tx ? 'Stop sending to APRS' : 'Send to APRS') + (e.hex.length===6 ? btn(`data-achl="${esc(e.hex)}"`, hlOn ? 'Remove highlight' : 'Highlight') : '') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings')
+        common + btn(`data-acsend="${esc(e.hex)}"`, tx ? 'Stop sending to APRS' : 'Send to APRS') + (e.hex ? btn(`data-achl="${esc(e.hex)}"`, hlOn ? 'Remove highlight' : 'Highlight') : '') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings')
         + btn(`data-url="https://globe.adsbexchange.com/?icao=${esc(e.hex.replace(/^~/,'').toLowerCase())}"`, 'ADS-B Exchange'));
     }
     const hb = e.heard ? Object.keys(e.heard).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))).map(k => k === '' ? 'this station' : k) : [];
@@ -6063,7 +6355,7 @@ const MAP = {
     const src = hb.length && (hb.length > 1 || hb[0] !== 'this station') ? 'Heard by ' + esc(hb.join(', ')) + (e.is ? ', and ' + isTxt : '') : e.rf && e.is ? 'Radio and ' + isTxt : e.rf ? 'Heard on the radio' : 'From ' + isTxt;
     const call = e.obj ? e.by : e.label;
     const rows = row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
-      + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '') + row('Pending', e.pending ? '<span class="bad">' + esc(e.pending) + ' sent to its station, not on the air yet</span>' : '');
+      + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '') + row('Drawing', e.area || e.ml ? esc(DRAW.describe(e)) : '') + row('Pending', e.pending ? '<span class="bad">' + esc(e.pending) + ' sent to its station, not on the air yet</span>' : '');
     const sub = e.obj ? (e.dead ? 'Removed object' : e.kind || 'Object') : e.kind ? esc(e.kind) : '';
     const vk2 = VEH_SYM[symKey(e)], apf2 = APAC_SYM[symKey(e)], pic = apf2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible"><path d="${AC_SHAPES[apf2].d}" fill="#F0B03C" stroke="#10161B" stroke-width="1"/></svg>` : vk2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${VEH[vk2].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${TOWER.body}</svg>` : symHtml(e.symT||'/', e.symC||'/', 26);
     const ov = e.symT && e.symT !== '/' && e.symT !== '\\' ? e.symT : '', tbl = (e.symT||'/') === '/' ? '/' : '\\', sname = ((SYMNAMES[tbl] || {})[e.symC||''] || 'Unknown symbol').replace(/ \(overlay[^)]*\)$/, '');
@@ -6106,6 +6398,7 @@ const MAP = {
   drawObjs(){
     if (!this.map) return;
     const shown = this.objs.filter(o => !this.onlyQ || String(o.name + ' ' + (o.comment || '')).toUpperCase().includes(this.onlyQ));
+    try { DRAW.syncOwn(shown.filter(o => !(typeof PLAY !== 'undefined' && PLAY.keys.has('obj:' + o.name)) && ($('#mapAprs').checked || this.focusKey === 'obj:' + o.name))); } catch(x){ console.error(x); }
     const names = new Set(shown.map(o => o.name));
     Object.keys(this.objMarks).forEach(n => { if (!names.has(n)) { this.objMarks[n].remove(); delete this.objMarks[n]; } });
     shown.forEach(o => {
@@ -6161,6 +6454,9 @@ const MAP = {
     this.feed(p.ap, 'rf', {ts:p.ts, level:p.level, kind:p.kind && !p.ap.obj ? p.kind : undefined});
   }
 };
+// Drawings follow their markers: shown, moved, hidden and removed with them.
+{ const d0 = MAP.draw; MAP.draw = function(e){ const r = d0.call(this, e); try { DRAW.sync(e); } catch(x){ console.error(x); } return r; }; }
+setInterval(() => { try { DRAW.sweep(); } catch(x){} }, 5000);
 $('#mapFit').onclick = () => MAP.fit();
 $('#mapTrackStop').onclick = () => MAP.setFollow(MAP.follow);
 document.addEventListener('click', e => { const a = e.target.closest('[data-follow]'); if (a) { e.preventDefault(); MAP.setFollow(a.dataset.follow); } });
@@ -6462,6 +6758,7 @@ function acEmerg(e){
 }
 function acColor(e){
   if (acEmerg(e)) return {role:'emg', fill:'#FF2D2D', stroke:'#FFFFFF'};
+  if (!e._nohl && HL.has(e.key)) return Object.assign(acColor(Object.assign({}, e, {_nohl:true, role:e.role === 'hl' ? '' : e.role})), {role:'hl'});   // shared highlight: its own color, yellow rings
   if (e.role === 'hl') return Object.assign(acColor(Object.assign({}, e, {role:''})), {role:'hl'});   // highlight keeps its normal color, rings go yellow
   if (e.role === 'cg') return {role:'cg', fill:'#F97316', stroke:'#10161B'};
   if (e.role === 'law' || e.role === 'fire' || e.role === 'med') return {role:e.role, fill:ROLECOL[e.role], stroke:'#10161B'};
@@ -6890,16 +7187,20 @@ document.addEventListener('click', async ev => {
   if (tr) { ev.preventDefault(); TRINGS.toggle(tr.dataset.tring); return; }
   const s = ev.target.closest('[data-acsend]');
   if (s) { ev.preventDefault(); const h = s.dataset.acsend; if (ACS.get(h)) ACS.stop(h); else ACS.open(h); return; }
+  const hk = ev.target.closest('[data-hlk]');
+  if (hk) { ev.preventDefault(); const k = hk.dataset.hlk; HL.set(k, !HL.has(k)); return; }
   const shl = ev.target.closest('[data-shhl]');
+  if (shl && !(MAP.ents['sh:'+shl.dataset.shhl] && SHTAGS.of(MAP.ents['sh:'+shl.dataset.shhl]) === 'hl')) { ev.preventDefault(); const k = 'sh:' + shl.dataset.shhl; HL.set(k, !HL.has(k)); return; }
   if (shl) {
-    ev.preventDefault(); const mm = shl.dataset.shhl, e = MAP.ents['sh:'+mm], on = !(e && SHTAGS.of(e) === 'hl');
+    ev.preventDefault(); const mm = shl.dataset.shhl, e = MAP.ents['sh:'+mm], on = !(e && SHTAGS.of(e) === 'hl');   // a highlight from your own ship tags: change the tag list
     try { const r = await api('/api/ais', {tagMmsi:mm, tagRole:on ? 'hl' : ''}); SHTAGS.set(r.roles); if ($('#shRoles')) $('#shRoles').value = r.roles;
       if (e) { MAP.draw(e); const m = MAP.marks[e.key]; if (m && m.isPopupOpen()) m.setPopupContent(MAP.popup(e)); } toast(on ? 'Highlighted. It stays highlighted until you remove it.' : 'Highlight removed.'); }
     catch(err){ toast(err.message, true); }
     return;
   }
   const hl = ev.target.closest('[data-achl]');
-  if (hl) {
+  if (hl && !(MAP.ents['ac:'+hl.dataset.achl] && MAP.ents['ac:'+hl.dataset.achl].role === 'hl')) { ev.preventDefault(); const k = 'ac:' + hl.dataset.achl; HL.set(k, !HL.has(k)); return; }
+  if (hl) {   // a highlight from your own aircraft tags: change the tag list
     ev.preventDefault(); const h = hl.dataset.achl, e = MAP.ents['ac:'+h];
     try {
       const cur = (await api('/api/acreg')).roles || '';
@@ -7031,6 +7332,7 @@ $('#acRolesSave').onclick = async () => { try { await api('/api/acreg', {roles:$
 function setCtlHidden(h){ MAP.ctlHidden = h; saveMapPrefs(); MAP.applyView(); }
 $('#mapHideCtl').onclick = () => setCtlHidden(true);
 $('#mapListBtn').onclick = () => { MLIST.init(); MLIST.show(MLIST.el.hidden); };
+$('#mapWxBtn').onclick = () => { WXLIST.init(); if (WXLIST.el) WXLIST.show(WXLIST.el.hidden); };
 
 /* ---- ships (AIS) */
 const WSF = ['CATHLAMET','CHELAN','CHETZEMOKA','CHIMACUM','ISSAQUAH','KALEETAN','KENNEWICK','KITSAP','KITTITAS','PUYALLUP','SALISH','SAMISH','SEALTH','SPOKANE','SUQUAMISH','TACOMA','TILLIKUM','TOKITAE','WALLA WALLA','WENATCHEE','YAKIMA'];
@@ -7059,6 +7361,7 @@ const SHTAGS = {map:new Map(), set(text){ this.map = new Map(); String(text||'')
   of(e){ return this.map.get(String(e.mmsi||'')) || (e.name ? this.map.get(String(e.name).toUpperCase().trim()) : null) || null; } };
 function shipColor(e){
   const tag = SHTAGS.of(e);
+  if (HL.has(e.key)) { const c = tag === 'hl' || !tag ? shipColorBase(e) : shipColor(Object.assign({}, e, {key:''})); return Object.assign({}, c, {role:'hl'}); }
   if (tag === 'hl') return Object.assign(shipColorBase(e), {role:'hl'});   // highlight keeps its normal color, rings go yellow
   if (tag === 'cg') return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
   if (tag === 'law') return {role:'law', fill:'#E5484D', stroke:'#10161B'};
@@ -7530,16 +7833,23 @@ const OBJ = {
     this.cur = o; this.foreign = null; $('#oName').disabled = false;
     $('#objTitle').textContent = o ? 'Edit '+o.name : 'Add an object';
     $('#oName').value = o ? o.name : ''; $('#oComment').value = o ? o.comment : '';
+    // A drawing keeps its code (area Tyy/Cxx first, multiline " }…{id}" last) out of the comment box.
+    this.drawCode = null; $('#oComment').maxLength = 43;
+    if (o && o.comment) { const a = o.sym === '\\l' ? DRAW.parseArea(o.comment) : null, m = a ? null : DRAW.parseMulti(o.comment);
+      if (a) { const code = o.comment.slice(0, o.comment.length - (o.comment.slice(o.comment.indexOf(a.rest)).length || 0)); this.drawCode = {prefix:/^\d\d\d[\/1]\d\d\d(\{\d+\})?/.exec(o.comment)[0], suffix:'', what:DRAW.describe({area:a.area})}; $('#oComment').value = a.rest; }
+      else if (m) { this.drawCode = {prefix:'', suffix:o.comment.slice(o.comment.lastIndexOf(' }') >= 0 ? o.comment.lastIndexOf(' }') : o.comment.lastIndexOf('}')), what:DRAW.describe({ml:m.ml})}; $('#oComment').value = m.rest; } }
     $('#oLat').value = (o ? o.lat : lat).toFixed(5); $('#oLon').value = (o ? o.lon : lon).toFixed(5);
     $('#oEvery').value = o ? String(o.every) : '10'; $('#oPath').value = o ? o.path : 'WIDE2-1'; $('#oVia').value = o && o.via ? o.via : 'rf';
     $('#oSymFind').value = '';
     this.setSym(o ? o.sym : '/o');
-    $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none';
-    $('#objWhere').textContent = MY.call ? 'Sent as '+MY.call+' through the TNC.' : 'Set your callsign in Configuration first.';
+    $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none'; this.hlBtn();
+    $('#objWhere').textContent = (MY.call ? 'Sent as '+MY.call+' through the TNC.' : 'Set your callsign in Configuration first.') + (this.drawCode ? ' Drawing: ' + this.drawCode.what + '.' : '');
+    if (this.drawCode) $('#oComment').maxLength = Math.max(0, (this.drawCode.suffix ? 200 : 43) - this.drawCode.prefix.length - this.drawCode.suffix.length);
     $('#objState').className = 'state'; $('#objState').textContent = '';
     $('#objDlg').classList.add('show'); setTimeout(() => $('#oName').focus(), 50);
   },
   close(){ $('#objDlg').classList.remove('show'); },
+  hlBtn(){ const b = $('#objHl'), o = this.cur; b.style.display = o && !this.foreign ? '' : 'none'; if (o) b.textContent = HL.has('obj:' + o.name) ? 'Remove highlight' : 'Highlight'; const x = o && HL.get('obj:' + o.name); b.title = x ? 'Highlighted by ' + HL.by(x) + ' ' + HL.when(x) + (x.note ? ': ' + x.note : '') : 'Yellow rings on this map and every linked map'; },
   symCode:'/o',
   sym(){ return this.symCode; },
   setSym(code, fromCode, fromOverlay){
@@ -7608,7 +7918,7 @@ $('#oSymOther').oninput = () => { const v = $('#oSymOther').value; if (v.length=
 $('#oOvl').oninput = () => { const ov = $('#oOvl').value.trim().toUpperCase(), cur = OBJ.sym(); if (cur[0]==='/') return; if (!ov || /^[0-9A-Z]$/.test(ov)) OBJ.setSym((ov || BSL) + cur[1], false, true); };
 $('#objClose').onclick = () => OBJ.close();
 $('#objSave').onclick = () => {
-  const o = {name:$('#oName').value.trim(), oldName:OBJ.cur ? OBJ.cur.name : '', sym:OBJ.sym(), comment:$('#oComment').value, lat:+$('#oLat').value, lon:+$('#oLon').value, every:+$('#oEvery').value, path:$('#oPath').value.trim(), via:$('#oVia').value};
+  const dc = OBJ.drawCode, o = {name:$('#oName').value.trim(), oldName:OBJ.cur ? OBJ.cur.name : '', sym:OBJ.sym(), comment:dc ? dc.prefix + $('#oComment').value.trim() + dc.suffix : $('#oComment').value, lat:+$('#oLat').value, lon:+$('#oLon').value, every:+$('#oEvery').value, path:$('#oPath').value.trim(), via:$('#oVia').value};
   if (!o.name) { $('#objState').className='state bad'; $('#objState').textContent = 'Give the object a name.'; return; }
   if (o.sym.length !== 2) { $('#objState').className='state bad'; $('#objState').textContent = 'The symbol code is two characters, like /r.'; return; }
   if (isNaN(o.lat) || isNaN(o.lon) || Math.abs(o.lat)>90 || Math.abs(o.lon)>180) { $('#objState').className='state bad'; $('#objState').textContent = 'Check the latitude and longitude.'; return; }
@@ -7616,6 +7926,7 @@ $('#objSave').onclick = () => {
   OBJ.save(o);
 };
 $('#objSendNow').onclick = () => { if (OBJ.cur) OBJ.sendNow(OBJ.cur.name); };
+$('#objHl').onclick = () => { if (OBJ.cur) HL.set('obj:' + OBJ.cur.name, !HL.has('obj:' + OBJ.cur.name)); };
 $('#objHist').onclick = () => { if (!OBJ.cur) return; const n = OBJ.cur.name; OBJ.close(); go('map'); setTimeout(() => PLAY.add('obj:' + n), 200); };
 $('#objSendAll').onclick = async () => { if (!confirm('Send all ' + MAP.objs.length + ' objects now, 3 seconds apart?')) return; try { const r = await api('/api/objects', {sendNow:'*'}); toast(r.message); setTimeout(() => OBJ.load(), 4000); } catch(e){ toast(e.message, true); } };
 $('#objDelete').onclick = async () => {
@@ -7628,6 +7939,90 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#objDlg')
 
 /* ================================================ APRS PACKET PARSER (positions, symbols, objects, Mic-E) */
 // Works on "SRC>DST,PATH:info" text as Dire Wolf prints it (non-printing bytes as <0xNN>) or as APRS-IS sends it.
+// Drawings on the map: APRS area objects (symbol \l with Tyy/Cxx: circle, line, ellipse, triangle, box, outlined or
+// filled, in 16 colors; lines may carry a {miles} corridor) and multiline drawings (" }" + line type + shape + scale +
+// point pairs + "{" + 5-character id at the end of an object's comment: polygons and paths, as the NWS sends).
+var DRAW = {
+  layer:null, shapes:{}, own:{},
+  COLORS:['#111111','#2f6bff','#29b34a','#22c3d6','#e5484d','#b05ce0','#f0d020','#b8c2c8','#3a3a3a','#1f3f8f','#1f6e33','#1a7380','#8c2b2e','#6b3a87','#8f7d14','#6d767c'],
+  COLOR_NAMES:['Black','Blue','Green','Cyan','Red','Violet','Yellow','Gray','Dark gray','Dark blue','Dark green','Dark cyan','Dark red','Dark violet','Dark yellow','Dark gray'],
+  SHAPES:{0:'Circle',1:'Line',2:'Ellipse',3:'Triangle',4:'Box',5:'Filled circle',6:'Line',7:'Filled ellipse',8:'Filled triangle',9:'Filled box'},
+  ML_COLOR:{a:'#e5484d',b:'#e5484d',c:'#e5484d',d:'#f0d020',e:'#f0d020',f:'#f0d020',g:'#2f6bff',h:'#2f6bff',i:'#2f6bff',j:'#29b34a',k:'#29b34a',l:'#29b34a'},
+  // offsets: degrees = value² / 1500 (APRS 1.0.1 errata, WB4APR)
+  deg(v){ return v * v / 1500; },
+  val(deg){ return Math.max(0, Math.min(99, Math.round(Math.sqrt(Math.abs(deg) * 1500)))); },
+  parseArea(c){
+    const m = /^(\d)(\d\d)([\/1])(\d)(\d\d)(\{(\d{1,4})\})?/.exec(c || ''); if (!m) return null;
+    const color = (m[3] === '1' ? 10 : 0) + +m[4]; if (color > 15) return null;
+    return {area:{t:+m[1], yy:+m[2], color, xx:+m[5], corr:m[7] != null ? +m[7] : null}, rest:c.slice(m[0].length).trim()};
+  },
+  areaCode(t, yy, xx, color, corr){ return String(t) + String(yy).padStart(2, '0') + (color >= 10 ? '1' : '/') + String(color % 10) + String(xx).padStart(2, '0') + (corr ? '{' + Math.round(corr) + '}' : ''); },
+  parseMulti(c){
+    const m = /\s?\}([a-l])([0-9?])([!-~])([!-z]*)\{([0-9A-Za-z]{5})\s*$/.exec(c || ''); if (!m || m[4].length < 4 || m[4].length % 2) return null;
+    const scale = 0.0001 * Math.pow(10, (m[3].charCodeAt(0) - 33) / 20), pts = [];
+    for (let i = 0; i < m[4].length; i += 2) pts.push([(m[4].charCodeAt(i) - 78) * scale, (m[4].charCodeAt(i + 1) - 78) * scale]);
+    return {ml:{lt:m[1], shape:m[2], pts, id:m[5]}, rest:c.slice(0, m.index).trim()};
+  },
+  // points (lat, lon) → " }" code; the first point is the object's own position
+  multiCode(lt, shape, pts, id){
+    const [la0, lo0] = pts[0]; let mx = 0; pts.forEach(([a, b]) => { mx = Math.max(mx, Math.abs(a - la0), Math.abs(b - lo0)); });
+    let k = 33; while (k < 113 && mx / (0.0001 * Math.pow(10, (k - 33) / 20)) > 44) k += 20;   // whole decades only (0.0001° to 1°), as the spec writes the scale
+    const sc = 0.0001 * Math.pow(10, (k - 33) / 20), ch = v => String.fromCharCode(Math.max(33, Math.min(122, 78 + Math.round(v / sc))));
+    return ' }' + lt + shape + String.fromCharCode(k) + pts.slice(0, 23).map(([a, b]) => ch(a - la0) + ch(-(b - lo0))).join('') + '{' + (id || Math.random().toString(36).slice(2, 7).toUpperCase().padEnd(5, 'X')) + '';
+  },
+  describe(e){
+    if (e.area) return (this.SHAPES[e.area.t] || 'Area') + ', ' + this.COLOR_NAMES[e.area.color].toLowerCase() + (e.area.corr ? ', ' + e.area.corr + ' mi corridor each side' : '');
+    if (e.ml) { const c = {a:'red',b:'red',c:'red',d:'yellow',e:'yellow',f:'yellow',g:'blue',h:'blue',i:'blue',j:'green',k:'green',l:'green'}[e.ml.lt]; return (e.ml.shape === '0' ? 'Area' : 'Line') + ', ' + c + ', ' + (e.ml.pts.length) + ' points'; }
+    return '';
+  },
+  // Leaflet layers for a drawing at lat/lon
+  build(lat, lon, area, ml){
+    const out = [];
+    if (area) {
+      const col = this.COLORS[area.color], dy = this.deg(area.yy), dx = this.deg(area.xx), t = area.t, fill = t >= 5 && t !== 6;
+      const st = {color:col, weight:3, opacity:.95, fill, fillColor:col, fillOpacity:fill ? .28 : 0, interactive:false};
+      const ell = (ry, rx) => { const p = []; for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * Math.PI; p.push([lat + ry * Math.sin(a), lon + rx * Math.cos(a)]); } return p; };
+      if (t === 0 || t === 5) out.push(L.polygon(ell(dy, dy / Math.cos(lat * Math.PI / 180)), st));
+      else if (t === 2 || t === 7) out.push(L.polygon(ell(dy, dx), st));
+      else if (t === 4 || t === 9) out.push(L.polygon([[lat, lon], [lat, lon + dx], [lat - dy, lon + dx], [lat - dy, lon]], st));
+      else if (t === 3 || t === 8) out.push(L.polygon([[lat, lon], [lat - dy, lon + dx], [lat - dy, lon - dx]], st));
+      else if (t === 1 || t === 6) {
+        const end = [lat - dy, t === 1 ? lon + dx : lon - dx];
+        if (area.corr) {   // corridor: miles each side of the line
+          const kmLat = 111.32, kmLon = 111.32 * Math.cos(lat * Math.PI / 180), vx = (end[1] - lon) * kmLon, vy = (end[0] - lat) * kmLat, len = Math.hypot(vx, vy) || 1, w = area.corr * 1.609;
+          const ox = -vy / len * w / kmLon, oy = vx / len * w / kmLat;
+          out.push(L.polygon([[lat + oy, lon + ox], [end[0] + oy, end[1] + ox], [end[0] - oy, end[1] - ox], [lat - oy, lon - ox]], Object.assign({}, st, {weight:1, fill:true, fillOpacity:.15, dashArray:'4 4'})));
+        }
+        out.push(L.polyline([[lat, lon], end], st));
+      }
+    } else if (ml) {
+      const col = this.ML_COLOR[ml.lt] || '#e5484d', k = 'abcdefghijkl'.indexOf(ml.lt) % 3, dash = k === 1 ? '10 7' : k === 2 ? '3 5 10 5' : null;
+      const pts = ml.pts.map(([a, b]) => [lat + a, lon - b]);
+      const st = {color:col, weight:3, opacity:.95, dashArray:dash, interactive:false};
+      out.push(ml.shape === '0' ? L.polygon(pts, Object.assign({fill:true, fillColor:col, fillOpacity:.08}, st)) : L.polyline(pts, st));
+    }
+    return out;
+  },
+  put(key, layers){ this.drop(key); if (!layers.length) return; if (!this.layer) this.layer = L.layerGroup().addTo(MAP.map); this.shapes[key] = layers; layers.forEach(l => l.addTo(this.layer)); },
+  drop(key){ const l = this.shapes[key]; if (l) { l.forEach(x => x.remove()); delete this.shapes[key]; } },
+  // keep a heard object's drawing in step with its marker
+  sync(e){
+    if (!MAP.map || !e) return;
+    if (!(e.area || e.ml) || e.dead || !MAP.marks[e.key] || OBJ.byName(e.label)) { this.drop(e.key); return; }
+    const sig = JSON.stringify([e.lat, e.lon, e.area, e.ml]); if (this.shapes[e.key] && this.shapes[e.key]._sig === sig) return;
+    this.put(e.key, this.build(e.lat, e.lon, e.area, e.ml)); if (this.shapes[e.key]) this.shapes[e.key]._sig = sig;
+  },
+  // your own objects that are drawings
+  syncOwn(shown){
+    const names = new Set();
+    shown.forEach(o => { const a = o.sym === '\\l' ? this.parseArea(o.comment) : null, m = a ? null : this.parseMulti(o.comment);
+      if (!a && !m) return; const k = 'mine:' + o.name; names.add(k);
+      const sig = JSON.stringify([o.lat, o.lon, o.comment]); if (this.shapes[k] && this.shapes[k]._sig === sig) return;
+      this.put(k, this.build(+o.lat, +o.lon, a && a.area, m && m.ml)); if (this.shapes[k]) this.shapes[k]._sig = sig; });
+    Object.keys(this.shapes).forEach(k => { if (k.startsWith('mine:') && !names.has(k)) this.drop(k); });
+  },
+  sweep(){ Object.keys(this.shapes).forEach(k => { if (!k.startsWith('mine:') && !MAP.marks[k]) this.drop(k); }); }
+};
 function aprsParse(raw){
   try {
     raw = String(raw).replace(/<0x([0-9a-f]{2})>/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
@@ -7655,6 +8050,7 @@ function aprsParse(raw){
     if (!pos) return r;
     Object.assign(r, pos);
     if (r.symC === '_') { const w = aprsWx(r.comment); if (w) r.wx = w; }
+    if (r.comment) { const ml = DRAW.parseMulti(r.comment); if (ml) { r.ml = ml.ml; r.comment = ml.rest; } }   // a multiline drawing at the end of the comment
     return r;
   } catch(e){ return null; }
 }
@@ -7664,6 +8060,8 @@ function aprsPos(s){
     const lat = (+m[1] + parseFloat(m[2].replace(/ /g,'0'))/60) * (m[3]==='S'?-1:1);
     const lon = (+m[5] + parseFloat(m[6].replace(/ /g,'0'))/60) * (m[7]==='W'?-1:1);
     const r = {lat, lon, symT:m[4], symC:m[8], comment:s.slice(19)};
+    const ar = m[4] === '\\' && m[8] === 'l' ? DRAW.parseArea(r.comment) : null;   // an area object: Tyy/Cxx after the symbol, not course/speed
+    if (ar) { r.area = ar.area; r.comment = ar.rest; return r; }
     const cs = /^(\d{3})\/(\d{3})/.exec(r.comment); if (cs && m[8] !== '_') { r.course = +cs[1]; r.speed = Math.round(+cs[2]*1.852); r.comment = r.comment.slice(7); }
     return r;
   }
@@ -8312,7 +8710,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');
   let done = false; try { done = localStorage.getItem('dws.setupDone') === '1'; } catch(e){}
