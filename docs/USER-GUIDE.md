@@ -441,6 +441,8 @@ Boxes, circles, ellipses, triangles, lines and corridors are standard APRS area 
 
 Editing a drawing keeps its shape; drag its marker to move it.
 
+Drawing works on the full screen map too. While you draw, clicks on stations and objects add a point instead of opening them.
+
 ### History playback
 
 CommsUnit keeps every position it hears (from its radio, APRS-IS and linked stations), with each object's symbol and comment, for 7 days. Aircraft and ships are kept every 15 and 30 seconds.
@@ -552,6 +554,7 @@ What happens after that:
 
 - **Sending:** objects go out with your callsign by **radio**, **internet** or **both**. They repeat on the schedule you pick, even with the window closed. Internet objects repeat even with the radio and TNC off.
 - **Schedule:** after you create or change an object, it's sent right away, then after 2, 4, 8 and 16 minutes, then at the rate you chose.
+- **Rolling it up:** click the **My objects** heading to roll the panel up or open it; it stays the way you left it.
 - **Send now:** each object in My objects, and the object's own window, has **Send now** to send it right away instead of waiting for its schedule. **Send all now** sends every object, 3 seconds apart. Each object can be sent at most once every 30 seconds. With Net Control, Send now asks Net Control to send it.
 - **Moving:** drag an object on the map to move it.
 - **Export CSV and Import CSV:** back up your objects or build a set for an event in a spreadsheet. The columns are Name, Latitude, Longitude, Symbol, Comment, Every (minutes), Path and Send by. Imported objects with the same name as one you have update it, and they go out one a minute rather than all at once.

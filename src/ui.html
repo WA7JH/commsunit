@@ -383,6 +383,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .aprs .lab .band.rb{background:#B9C3C9}
 .aprs .lab .band.tx{background:#0B6E99;color:#fff}
 .aprs .lab .band.sq{background:#D91C1C;color:#fff}
+#mapBox.drawing .leaflet-marker-icon,#mapBox.drawing .leaflet-interactive{pointer-events:none}   /* while drawing, every click on the map is a point */
 .drawpanel{position:absolute;right:12px;top:110px;z-index:1001;background:var(--panel,#22303A);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;width:260px;box-shadow:0 6px 24px rgba(0,0,0,.45)}.drawpanel select,.drawpanel input{width:100%}
 .playbar{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:900;background:var(--panel,#1b232b);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:min(820px,calc(100% - 260px));box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .playbar select{width:auto;flex:0 0 auto}.playbar .pt{font:600 18px/1.1 var(--mono,monospace);min-width:13ch;text-align:center}.playbar input[type=range]{flex:1;min-width:200px}.playbar .pk{display:flex;gap:6px;flex-wrap:wrap;width:100%;font-size:12px}.playbar .pk span{border:1px solid var(--line);border-radius:999px;padding:1px 8px}.playbar .pk button{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 4px}
@@ -970,7 +971,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <details class="small" id="acKeyBox" style="margin-top:6px;display:none"><summary class="muted">Aircraft colors and filter</summary><div class="ackey" id="acKey"></div></details>
   <details class="small" id="shKeyBox" style="margin-top:6px;display:none"><summary class="muted">Ship colors</summary><div class="ackey" id="shKey"></div></details>
   <div class="panel" id="objPanel" style="margin-top:12px">
-    <h2>My objects <span class="act"><button class="btn sm" id="objSendAll" type="button" hidden title="Send every object now, a few seconds apart">Send all now</button><button class="btn sm ghost" id="objExport" type="button">Export CSV</button><button class="btn sm ghost" id="objImport" type="button">Import CSV…</button><input type="file" id="objFile" accept=".csv,text/csv,text/plain" style="display:none"></span></h2>
+    <h2 class="cfg-tog" id="objPanelH" title="Roll up or open">My objects <span class="act"><button class="btn sm" id="objSendAll" type="button" hidden title="Send every object now, a few seconds apart">Send all now</button><button class="btn sm ghost" id="objExport" type="button">Export CSV</button><button class="btn sm ghost" id="objImport" type="button">Import CSV…</button><input type="file" id="objFile" accept=".csv,text/csv,text/plain" style="display:none"></span></h2>
     <p class="hint" style="margin-top:-4px">Objects you place are sent on the air with your callsign, then repeated on a schedule while the TNC runs, even with this window closed. Stations and APRS-IS gateways that hear them put them on everyone's map. Drag an object on the map to move it.</p>
     <div class="note tip small" id="objCallLine" hidden style="margin-bottom:8px"></div>
     <div id="objReqs"></div>
@@ -5830,14 +5831,14 @@ var DRAWTOOL = {
       ['.dc', '.dml', '.dw'].forEach(c => el.querySelector(c).onchange = () => this.preview());
     }
     this.active = true; this.pts = []; this.el.hidden = false; this.el.style.display = '';
-    MAP.placing = false; $('#mapBox').classList.add('placing'); MAP.map.doubleClickZoom.disable(); this.help();
+    MAP.placing = false; $('#mapBox').classList.add('placing', 'drawing'); MAP.map.doubleClickZoom.disable(); this.help();
   },
   kind(){ const k = this.el.querySelector('.dk').value; return this.KINDS.find(x => x[0] === k); },
   multi(){ return this.kind()[2] < 0; },
   help(){
     const k = this.kind()[0], m = this.multi(), n = this.pts.length;
     this.el.querySelector('.dcol').hidden = m; this.el.querySelector('.dmlc').hidden = !m; this.el.querySelector('.dcw').hidden = k !== 'corr';
-    this.el.querySelector('.dfin').hidden = !m; this.el.querySelector('.dundo').hidden = !m || !n;
+    this.el.querySelector('.dfin').style.display = m ? '' : 'none'; this.el.querySelector('.dundo').style.display = m && n ? '' : 'none';   // .btn's display would beat the hidden attribute
     this.el.querySelector('.dhelp').textContent = m ? (n ? n + ' point' + (n === 1 ? '' : 's') + '. Keep clicking, then Finish (up to 23).' : 'Click each point on the map.')
       : n ? 'Now click the second point.' : {box:'Click one corner.', fbox:'Click one corner.', circle:'Click the center.', fcircle:'Click the center.', ellipse:'Click the center.', fellipse:'Click the center.', tri:'Click the top point.', ftri:'Click the top point.', line:'Click one end.', corr:'Click one end.'}[k];
   },
@@ -5881,7 +5882,7 @@ var DRAWTOOL = {
     $('#objTitle').textContent = 'Name your drawing'; $('#objWhere').textContent = 'Drawing: ' + OBJ.drawCode.what + '. It goes out as an APRS object with your callsign, like any other.';
     this.cancel(true);
   },
-  cancel(keep){ this.active = false; this.pts = []; this.preview(); if (this.el) { this.el.hidden = true; this.el.style.display = 'none'; } $('#mapBox').classList.remove('placing'); try { MAP.map.doubleClickZoom.enable(); } catch(e){} }
+  cancel(keep){ this.active = false; this.pts = []; this.preview(); if (this.el) { this.el.hidden = true; this.el.style.display = 'none'; } $('#mapBox').classList.remove('placing', 'drawing'); try { MAP.map.doubleClickZoom.enable(); } catch(e){} }
 };
 // The weather station window: every weather station on the map in one table.
 const WXLIST = {
@@ -6731,6 +6732,18 @@ $('#mapAprs').addEventListener('change', () => { saveMapPrefs(); if (MAP.map) MA
 $('#mapAtonFlash').addEventListener('change', () => saveMapPrefs());
 $('#mapLightBr').addEventListener('input', () => { saveMapPrefs(); LAMPS.tick(); });
 $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('Opened the map in its own window.'); } catch(e){ toast(e.message, true); } };
+// Full screen shows only the map, so dialogs, toasts and notes move into it while it's full screen, and back after.
+const FSMOVE = { home:new Map(),
+  sync(){
+    const fs = document.fullscreenElement, els = [...document.querySelectorAll('.overlay'), $('#toast'), document.querySelector('.notestack')].filter(Boolean);
+    els.forEach(el => {
+      if (fs) { if (!this.home.has(el)) this.home.set(el, {p:el.parentNode, n:el.nextSibling}); if (el.parentNode !== fs && !el.contains(fs)) { fs.appendChild(el); if (!el._fsStop && window.L) { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); ['pointerdown','keydown','dblclick','contextmenu'].forEach(t => el.addEventListener(t, ev => ev.stopPropagation())); el._fsStop = true; } } }
+      else { const h = this.home.get(el); if (h && el.parentNode !== h.p) h.p.insertBefore(el, h.n && h.n.parentNode === h.p ? h.n : null); }
+    });
+    if (!fs) this.home.clear();
+  }
+};
+document.addEventListener('fullscreenchange', () => FSMOVE.sync());
 document.addEventListener('fullscreenchange', () => { const fc = $('#mapFullCtl'); if (fc) { const on = document.fullscreenElement === $('#mapBox'); fc.innerHTML = on ? FULL_ICON.off : FULL_ICON.on; fc.title = on ? 'Exit full screen (Esc)' : 'Full screen map (Esc to exit)'; fc.setAttribute('aria-label', fc.title); } setTimeout(() => MAP.map && MAP.map.invalidateSize(), 150); });
 
 /* ---- aircraft colors: role first, then military, then airline, then private */
@@ -7927,6 +7940,9 @@ $('#objSave').onclick = () => {
   OBJ.save(o);
 };
 $('#objSendNow').onclick = () => { if (OBJ.cur) OBJ.sendNow(OBJ.cur.name); };
+// My objects rolls up like the Configuration sections; remembered.
+{ const pn = $('#objPanel'); try { pn.classList.toggle('cfg-rolled', localStorage.getItem('dws.objRolled') === '1'); } catch(e){}
+  $('#objPanelH').addEventListener('click', e => { if (e.target.closest('.act, button, input, select, label, a')) return; const r = !pn.classList.contains('cfg-rolled'); pn.classList.toggle('cfg-rolled', r); try { localStorage.setItem('dws.objRolled', r ? '1' : '0'); } catch(x){} }); }
 $('#objHl').onclick = () => { if (OBJ.cur) HL.set('obj:' + OBJ.cur.name, !HL.has('obj:' + OBJ.cur.name)); };
 $('#objHist').onclick = () => { if (!OBJ.cur) return; const n = OBJ.cur.name; OBJ.close(); go('map'); setTimeout(() => PLAY.add('obj:' + n), 200); };
 $('#objSendAll').onclick = async () => { if (!confirm('Send all ' + MAP.objs.length + ' objects now, 3 seconds apart?')) return; try { const r = await api('/api/objects', {sendNow:'*'}); toast(r.message); setTimeout(() => OBJ.load(), 4000); } catch(e){ toast(e.message, true); } };

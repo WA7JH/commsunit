@@ -1013,6 +1013,15 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.7.2
+- My objects rolls up: click its heading (the caret) to roll it up or open
+  it. It remembers how you left it.
+- Full screen map: the object window, notices and messages now show on top
+  of the full screen map, so drawing, Add object and editing work there.
+- Drawing: while drawing, clicks on stations and objects add a point
+  instead of opening them. Finish and Undo point show only for areas and
+  routes.
+
 What's new in 3.7.1
 - Object window: the buttons fit inside the window again. Delete is now a
   short button (it still removes the object from every map), and Send now
