@@ -1013,6 +1013,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.14.1
+- Fixed: Stop running as a service, clicked in a window connected to the
+  service, showed "Failed to fetch". The service now answers the window
+  first and says what's happening, then removes itself. With the tray icon
+  running, CommsUnit then starts again as an ordinary program by itself.
+
 What's new in 3.14.0
 - Built-in updates. CommsUnit checks GitHub about once a day; when a newer
   version is ready, an amber Update chip shows at the top. Click it to see

@@ -1009,7 +1009,7 @@ Things to know:
 - If Windows blocks the sound card for the service, the **Windows service** section says so and how to fix it. Usually it means turning on **Let desktop apps access your microphone** in Windows privacy settings.
 - While a window is connected to the service, the top bar shows a green **Service** chip. Click it to go to the Windows service settings.
 - **Open the window when I sign in, minimized** (shown once the service is installed) puts a shortcut in your Startup folder, so the window opens on the taskbar when you sign in to Windows. The station runs either way.
-- **Stop running as a service…** removes the service. Then start CommsUnit from the shortcut as before.
+- **Stop running as a service…** removes the service, and the station stops for a moment. From a window connected to the service, the window says what's happening; with the tray icon running, CommsUnit then starts again as an ordinary program and opens a new window. Otherwise start CommsUnit from its shortcut.
 
 ---
 

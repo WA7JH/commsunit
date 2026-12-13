@@ -2172,6 +2172,7 @@ function connectEvents(){
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     if (ev.type === 'service'){ WSVC.load(); return; }
+    if (ev.type === 'serviceRemoving'){ if (ev.error) WSVC.removing(ev.error); return; }
     if (ev.type === 'update'){ UPD.onEvent(ev); return; }
     if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
     if (ev.type === 'moved'){ UPD.moved(ev.url); return; }
@@ -2228,6 +2229,7 @@ function connectEvents(){
     else if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     else if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     else if (ev.type === 'service'){ WSVC.load(); return; }
+    else if (ev.type === 'serviceRemoving'){ if (ev.error) WSVC.removing(ev.error); return; }
     else if (ev.type === 'update'){ UPD.onEvent(ev); return; }
     else if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
     else if (ev.type === 'moved'){ UPD.moved(ev.url); return; }
@@ -6809,9 +6811,21 @@ const WSVC = {
     catch(e){ toast(e.message, true); }
     $('#svcInstall').disabled = false;
   },
+  // This window was connected to the service, which is now removing itself.
+  removing(err){
+    UPD.waiting = true;
+    if (err) { $('#restartCover').hidden = true; UPD.waiting = false; toast('Couldn\'t remove the service: ' + err, true); return; }
+    $('#restartT').textContent = 'Removing the Windows service';
+    $('#restartP').innerHTML = 'The station stops for a moment. With the tray icon running, CommsUnit starts again as an ordinary program and opens a new window by itself; you can close this one.<br><br>If it doesn\'t open within a minute, start CommsUnit from its shortcut.';
+    $('#restartCover').hidden = false;
+  },
   async remove(){
-    if (!confirm('Stop running CommsUnit as a Windows service?\n\nThe service is stopped and removed (one administrator prompt). Start CommsUnit again from its shortcut afterward.')) return;
-    try { this.st = await api('/api/service', {action:'uninstall'}); this.render(); toast('Removed. Start CommsUnit from its shortcut.'); } catch(e){ toast(e.message, true); }
+    if (!confirm('Stop running CommsUnit as a Windows service?\n\nThe service is stopped and removed, and the station stops for a moment. CommsUnit then starts again as an ordinary program (from the tray icon), or start it from its shortcut.')) return;
+    try {
+      this.st = await api('/api/service', {action:'uninstall'});
+      if (this.st.removing) { this.removing(); return; }
+      this.render(); toast('Removed. Start CommsUnit from its shortcut.');
+    } catch(e){ toast(e.message, true); }
   }
 };
 $('#svcInstall').onclick = () => WSVC.install();

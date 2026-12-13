@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.14.0.0")]
+[assembly: AssemblyVersion("3.14.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.14.0.0")]
+[assembly: AssemblyFileVersion("3.14.1.0")]
 
 namespace CommsUnit
 {
@@ -8643,10 +8643,24 @@ namespace CommsUnit
             icon.ContextMenuStrip = menu;
             icon.DoubleClick += (s, e) => { var u = Url(); if (u != null) Ui.Launch(u); };
             icon.Visible = true;
-            var timer = new System.Windows.Forms.Timer { Interval = 15000 };
+            var timer = new System.Windows.Forms.Timer { Interval = 5000 };
             string told = null;
+            int gone = 0;
             Action refresh = () =>
             {
+                // The service removed itself: start CommsUnit as an ordinary program (it has its own tray icon), and go.
+                if (File.Exists(WinService.RemovedFlag))
+                {
+                    bool answers = false; try { answers = GetJson("/api/ping") != null; } catch { }
+                    if (!answers && ++gone >= 1)
+                    {
+                        try { File.Delete(WinService.RemovedFlag); } catch { }
+                        Log.Write("The service was removed; starting CommsUnit as a program");
+                        try { File.Delete(Path.Combine(Program.AppDataDir, "instance.txt")); } catch { }
+                        try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "") { UseShellExecute = true }); } catch (Exception ex) { Log.Write("Couldn't start CommsUnit: " + ex.Message); }
+                        ctx.ExitThread(); return;
+                    }
+                }
                 try
                 {
                     var st = GetJson("/api/service"); var up = GetJson("/api/update");
@@ -8781,6 +8795,30 @@ namespace CommsUnit
         {
             Elevated(new[] { "sc.exe stop " + Name, "ping -n 4 127.0.0.1 >nul", "sc.exe delete " + Name }, "stopped and removed");
             try { SetTray(false); SetSignIn(false); } catch { }
+        }
+        // The service removing itself (Stop running as a service, from a window connected to it). It answers the window
+        // first; the tray icon then starts CommsUnit again as an ordinary program, as the signed-in person.
+        public static string RemovedFlag { get { return Path.Combine(Program.AppDataDir, "service-removed.flag"); } }
+        public static void RemoveSelf()
+        {
+            Log.Write("Service: removing itself, as asked from the window");
+            try { File.WriteAllText(RemovedFlag, Jobs.Now().ToString()); } catch { }
+            try { SetSignIn(false); } catch { }
+            Events.Publish(new Dictionary<string, object> { { "type", "serviceRemoving" }, { "ts", Jobs.Now() } });
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Thread.Sleep(2000);
+                try { Jobs.KillAll(); } catch { }
+                try
+                {
+                    // delete first (Windows removes it once it stops), then stop: stopping ends this process
+                    string cmd = Path.Combine(Path.GetTempPath(), "commsunit-remove.cmd");
+                    File.WriteAllText(cmd, "@echo off\r\nsc.exe delete " + Name + "\r\nsc.exe stop " + Name + "\r\n");
+                    Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + cmd + "\"") { UseShellExecute = false, CreateNoWindow = true });
+                    Log.Write("Service: removed; stopping now");
+                }
+                catch (Exception ex) { Log.Write("Service: couldn't remove itself: " + ex.Message); try { File.Delete(RemovedFlag); } catch { } Events.Publish(new Dictionary<string, object> { { "type", "serviceRemoving" }, { "error", ex.Message } }); }
+            });
         }
         // A copy started by hand hands the station over to the service: it stops the TNC and links, then opens a
         // window onto the service once it's up, and exits.
@@ -11267,7 +11305,12 @@ namespace CommsUnit
                                 {
                                     var b = Body(r); string a = Str(b, "action") ?? "";
                                     if (a == "install") { WinService.Install(); var st = WinService.Status(); st["handover"] = true; SendJson(s, st); return; }
-                                    if (a == "uninstall") { WinService.Uninstall(); SendJson(s, WinService.Status()); return; }
+                                    if (a == "uninstall")
+                                    {
+                                        // From a window connected to the service, the service is removing itself: answer first, then go.
+                                        if (Program.ServiceMode) { var st = WinService.Status(); st["removing"] = true; SendJson(s, st); WinService.RemoveSelf(); return; }
+                                        WinService.Uninstall(); SendJson(s, WinService.Status()); return;
+                                    }
                                     if (a == "restart") { if (!Program.ServiceMode) throw new Exception("This copy isn't the service."); SendJson(s, Ok()); Updater.Restart("Restarting the service"); return; }
                                     if (a == "tray") { Settings.Set("svcTray", Bool(b, "on") ? "true" : "false"); WinService.SetTray(Bool(b, "on")); SendJson(s, WinService.Status()); return; }
                                     if (a == "signin") { WinService.SetSignIn(Bool(b, "on")); SendJson(s, WinService.Status()); return; }
