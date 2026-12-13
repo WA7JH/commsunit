@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.12.0.0")]
+[assembly: AssemblyVersion("3.13.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.12.0.0")]
+[assembly: AssemblyFileVersion("3.13.0.0")]
 
 namespace CommsUnit
 {
@@ -54,7 +54,7 @@ namespace CommsUnit
         public static void ClientConnected() { Interlocked.Increment(ref sseClients); everConnected = true; lastClientSeen = DateTime.UtcNow; }
         public static void ClientDisconnected() { Interlocked.Decrement(ref sseClients); lastClientSeen = DateTime.UtcNow; }
 
-        public static bool ServiceMode; public static string ToolDirArg, MyUrl;
+        public static bool ServiceMode, StartMinimized; public static string ToolDirArg, MyUrl;
         public static int RunPublic(string[] a) { return Run(a); }
         public static bool SelfTestPublic(string url) { return SelfTest(url); }
         [STAThread]
@@ -120,6 +120,7 @@ namespace CommsUnit
                 else if (args[i] == "--token" && i + 1 < args.Length) Token = args[++i];
                 else if (args[i] == "--fake-devices") Devices.Fake = true;
                 else if (args[i] == "--background") Background = true;
+                else if (args[i] == "--minimized") StartMinimized = true;
                 else if (args[i] == "--service") { ServiceMode = true; Background = true; openBrowser = false; }
                 else if (args[i] == "--data" && i + 1 < args.Length) i++;
             }
@@ -8329,6 +8330,34 @@ namespace CommsUnit
         protected override void OnStop() { Log.Write("Service stopping"); try { Jobs.KillAll(); } catch { } try { File.Delete(Path.Combine(Program.AppDataDir, "instance.txt")); } catch { } }
         protected override void OnShutdown() { OnStop(); }
     }
+    // Opening the window minimized (at sign-in): Edge doesn't always honor the minimized start, so CommsUnit minimizes
+    // the new Edge/Chrome window itself once it appears.
+    static class MinWin
+    {
+        delegate bool EnumProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        public static HashSet<IntPtr> Windows()
+        {
+            var r = new HashSet<IntPtr>();
+            if (!Program.IsWindows) return r;
+            try { EnumWindows((h, l) => { if (IsWindowVisible(h)) { var sb = new StringBuilder(64); GetClassName(h, sb, 64); if (sb.ToString() == "Chrome_WidgetWin_1") r.Add(h); } return true; }, IntPtr.Zero); } catch { }
+            return r;
+        }
+        public static void MinimizeNew(HashSet<IntPtr> before, int ms)
+        {
+            var until = DateTime.UtcNow.AddMilliseconds(ms);
+            while (DateTime.UtcNow < until)
+            {
+                Thread.Sleep(250);
+                var now = Windows(); now.ExceptWith(before);
+                if (now.Count > 0) { Thread.Sleep(400); foreach (var h in now) ShowWindow(h, 7); return; }   // 7: minimized, not activated
+            }
+        }
+    }
+
     static class WinService
     {
         public const string Name = "CommsUnit";
@@ -8342,6 +8371,39 @@ namespace CommsUnit
             }
             catch (Exception ex) { return "ERROR " + ex.Message; }
         }
+                // "Open the window at sign-in, minimized": a shortcut in the Startup folder of the person whose files these are.
+        static string StartupLink()
+        {
+            string startup;
+            if (Program.ServiceMode)
+            {
+                // The service runs as the system account; the files are in <profile>\AppData\Local\CommsUnit.
+                var local = Directory.GetParent(Program.AppDataDir); var appdata = local == null ? null : local.Parent; var profile = appdata == null ? null : appdata.Parent;
+                if (profile == null) return null;
+                startup = Path.Combine(profile.FullName, @"AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup");
+            }
+            else startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+            return string.IsNullOrEmpty(startup) ? null : Path.Combine(startup, "CommsUnit window.lnk");
+        }
+        public static bool SignInOn { get { try { var l = StartupLink(); return l != null && File.Exists(l); } catch { return false; } } }
+        public static void SetSignIn(bool on)
+        {
+            if (!Program.IsWindows) throw new Exception("Available on Windows.");
+            var link = StartupLink(); if (link == null) throw new Exception("Couldn't find your Startup folder.");
+            if (!on) { if (File.Exists(link)) File.Delete(link); Log.Write("Service: the window no longer opens at sign-in"); return; }
+            Directory.CreateDirectory(Path.GetDirectoryName(link));
+            string exe = Assembly.GetExecutingAssembly().Location;
+            var t = Type.GetTypeFromProgID("WScript.Shell"); var sh = Activator.CreateInstance(t);
+            var sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { link });
+            var st = sc.GetType();
+            st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { exe });
+            st.InvokeMember("Arguments", BindingFlags.SetProperty, null, sc, new object[] { "--minimized" });
+            st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { Path.GetDirectoryName(exe) });
+            st.InvokeMember("WindowStyle", BindingFlags.SetProperty, null, sc, new object[] { 7 });
+            st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "Opens the CommsUnit window, minimized, when you sign in" });
+            st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+            Log.Write("Service: the window opens at sign-in, minimized (" + link + ")");
+        }
         public static Dictionary<string, object> Status()
         {
             string state = "none";
@@ -8350,7 +8412,7 @@ namespace CommsUnit
                 var q = Sc("query " + Name);
                 if (q.Contains("RUNNING")) state = "running"; else if (q.Contains("STOPPED")) state = "stopped"; else if (q.Contains("START_PENDING")) state = "starting"; else if (q.Contains("STOP_PENDING")) state = "stopping"; else if (q.Contains("1060") || q.Contains("does not exist")) state = "none"; else if (q.Length > 0 && !q.StartsWith("ERROR")) state = "other";
             }
-            return new Dictionary<string, object> { { "installed", state != "none" }, { "state", state }, { "thisIsService", Program.ServiceMode }, { "windows", Program.IsWindows }, { "audio", AudioProblem }, { "dataDir", Program.AppDataDir } };
+            return new Dictionary<string, object> { { "installed", state != "none" }, { "state", state }, { "thisIsService", Program.ServiceMode }, { "signin", SignInOn }, { "windows", Program.IsWindows }, { "audio", AudioProblem }, { "dataDir", Program.AppDataDir } };
         }
         // Runs the given sc.exe lines elevated (one administrator prompt) and waits for them.
         static void Elevated(IEnumerable<string> lines, string what)
@@ -10537,8 +10599,10 @@ namespace CommsUnit
                 try
                 {
                     // ShellExecute so the browser doesn't inherit our handles (such as the listening socket).
-                    Process.Start(new ProcessStartInfo(exe, common) { UseShellExecute = true });
-                    Log.Write("Opened window with " + exe);
+                    var before = Program.StartMinimized ? MinWin.Windows() : null;
+                    Process.Start(new ProcessStartInfo(exe, common) { UseShellExecute = true, WindowStyle = Program.StartMinimized ? ProcessWindowStyle.Minimized : ProcessWindowStyle.Normal });
+                    Log.Write("Opened window with " + exe + (Program.StartMinimized ? ", minimized" : ""));
+                    if (before != null) MinWin.MinimizeNew(before, 20000);
                     return;
                 }
                 catch (Exception ex) { Log.Write("Could not start " + exe + ": " + ex.Message); }
@@ -10839,6 +10903,7 @@ namespace CommsUnit
                                     var b = Body(r); string a = Str(b, "action") ?? "";
                                     if (a == "install") { WinService.Install(); var st = WinService.Status(); st["handover"] = true; SendJson(s, st); return; }
                                     if (a == "uninstall") { WinService.Uninstall(); SendJson(s, WinService.Status()); return; }
+                                    if (a == "signin") { WinService.SetSignIn(Bool(b, "on")); SendJson(s, WinService.Status()); return; }
                                     if (a == "handover") { if (Program.ServiceMode) throw new Exception("This is the service."); SendJson(s, Ok()); WinService.HandOver(); return; }
                                     throw new Exception("Unknown action");
                                 }

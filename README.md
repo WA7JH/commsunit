@@ -2,7 +2,7 @@
 
 An offline-first emergency communications station for amateur radio operators: situational awareness, messaging and digital modes in one Windows program, built on the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC by John Langner, WB2OSZ.
 
-Formerly **Dire Wolf Studio**. Version 2.0.0 brings the new name; field guides (NIFOG, AUXFOG), ICS forms and a Winlink client are coming next.
+Formerly **Dire Wolf Studio**. Version 2.0.0 brought the new name.
 
 *Imagined by WA7JH · Built by Claude*
 
@@ -17,8 +17,14 @@ CommsUnit runs Dire Wolf for you and adds a full station console around it:
 - **APRS-IS:** receive by radius, cached between sessions, and verified transmit with your passcode.
 - **Aircraft (ADS-B):** from a local feeder (SBS 30003 or raw 30002) or a USB SDR, with airline colors, FAA registry lookup and law/fire/medical/military highlighting.
 - **Ships (AIS):** from AIS-catcher or any NMEA feed, or a USB SDR.
+- **Linked stations:** CommsUnits share what they hear over AREDN, a VPN or the internet, with Net Control, a services host for stations without internet, shared highlights, tags and files, and sign off/rejoin.
+- **Drawing and addresses:** draw areas and lines on the map, and find addresses offline from OpenAddresses or your county's own file.
+- **ICS forms and packet:** ICS 213, 205, 205A, 211, 214 and 309 with receipts; a connected-mode packet terminal; NIFOG and AUXFOG at hand.
+- **Unattended stations:** runs as a Windows service that starts with the computer.
 
-## User guide
+## Quick start and user guide
+
+New to CommsUnit? The **[quick start guide](docs/QUICK-START.md)** takes you from download to your first packets on the map.
 
 The **[CommsUnit user guide](docs/USER-GUIDE.md)** covers setup, the map, aircraft, ships, weather and lightning, messaging, APRS-IS, offline use and troubleshooting.
 
@@ -30,7 +36,7 @@ Requires Windows 10 or 11 (.NET Framework 4.x and Microsoft Edge are built in).
 
 ## Building
 
-- **Windows:** `powershell -ExecutionPolicy Bypass -File build.ps1` (needs Visual CommsUnit or the free Build Tools).
+- **Windows:** `powershell -ExecutionPolicy Bypass -File build.ps1` (needs Visual Studio or the free Build Tools).
 - **Linux/Mono:** `./build.sh` (needs `mono-devel`).
 
 Every push builds automatically on GitHub Actions. When a push to `main` carries a new version number, the build publishes it as a release (tag `v<version>`).

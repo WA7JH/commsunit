@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.12.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.13. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -89,6 +89,9 @@ Across the top of the window:
 - **A transmit indicator,** which lights while the radio is keyed.
 - **The Online pill (the globe):** gray while the internet works, amber with "Offline - using saved data" when it doesn't. Click it to open the Network page.
 - **The Local pill:** amber when a local source such as your aircraft feeder goes quiet, red when it can't be reached.
+- **When linked to other CommsUnits:** **Connected to: _host_** (the services host; click for details), **Sign off** (or **Rejoin** after signing off), and the Net Control button.
+- **Service:** green when this window is connected to CommsUnit running as a Windows service.
+- **TNC:** whether the TNC is running; click to start or stop it.
 - **A red emergency banner,** shown whenever an aircraft is squawking an emergency (see [Emergencies](#emergencies)).
 
 Clicking a callsign almost anywhere opens it on the map.
@@ -460,6 +463,7 @@ Drawing works on the full screen map too. While you draw, clicks on stations and
 The addresses come from **Configuration, Address search**:
 
 - **Download from OpenAddresses.** OpenAddresses gathers the address points that counties and cities publish. It needs your own free key: make an account at batch.openaddresses.io and copy a key from Profile, Tokens. Choose your state and **Show areas**: counties within about 40 km of your station are ticked. **Download the ticked areas.** Each area keeps the license its county or city publishes it under; the list shows it. Saved areas are checked for newer versions monthly.
+- **More areas later:** once you have addresses saved, the download and file sections roll up. **+ Add an area** under your list opens them again, to add a neighboring county or another state. Areas you already have are marked **saved** in the list.
 - **Add your own file:** a county's or agency's address points as GeoJSON or CSV (a .gz is fine), with latitude and longitude. Match the columns (full address, or number and street; unit, city, ZIP); if the file has a status column, untick historical or retired addresses. Kitsap County's Site Address Points, from its open data site, works this way.
 - **Linked stations** get the services host's address files over the links in the background, like the FAA registry. **Remove** on one of those keeps it from coming back.
 - **Coverage:** some counties don't publish address points, and OpenStreetMap's own addresses are thin in rural areas. Search for a few addresses you know before relying on it.
@@ -986,7 +990,7 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 
 For a station nobody sits at, CommsUnit can run as a Windows service: it starts when the computer boots, before anyone signs in, and Windows restarts it if it stops.
 
-1. In **Configuration**, find **Windows service** and click **Install**. Windows asks once for administrator permission.
+1. In **Configuration**, find **Windows service** and click **Run as a Windows service…**. Windows asks once for administrator permission.
 2. The running copy hands over to the service and closes. The service comes up with the same settings, station and connections.
 3. The CommsUnit shortcut still works: it opens a window onto the service.
 
@@ -995,7 +999,9 @@ Things to know:
 - The service runs as the Windows system account but keeps using your files in `%LOCALAPPDATA%\CommsUnit`, so no password is needed.
 - There's no tray icon. Messages that would pop up go to the log and to the window instead.
 - If Windows blocks the sound card for the service, the **Windows service** section says so and how to fix it. Usually it means turning on **Let desktop apps access your microphone** in Windows privacy settings.
-- **Uninstall** removes the service. Then start CommsUnit from the shortcut as before.
+- While a window is connected to the service, the top bar shows a green **Service** chip. Click it to go to the Windows service settings.
+- **Open the window when I sign in, minimized** (shown once the service is installed) puts a shortcut in your Startup folder, so the window opens on the taskbar when you sign in to Windows. The station runs either way.
+- **Stop running as a service…** removes the service. Then start CommsUnit from the shortcut as before.
 
 ---
 

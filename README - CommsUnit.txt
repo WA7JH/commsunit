@@ -1013,6 +1013,20 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.13.0
+- Address search: once you have areas saved, + Add an area opens the
+  download and file sections again to add more (a neighboring county,
+  another state). Areas you already have are marked "saved".
+- A green Service chip in the top bar when the window is connected to the
+  Windows service. Click it for the service settings.
+- Windows service: "Open the window when I sign in, minimized" puts the
+  window on the taskbar at sign-in. The station runs either way.
+- Fixed: chips and buttons that should have been hidden showed anyway: an
+  empty chip in the top bar, both service buttons at once, and Become Net
+  Control on a station that isn't linked.
+- Releases on GitHub now carry these "What's new" notes, and the new quick
+  start guide (docs/QUICK-START.md) helps new users get on the air.
+
 What's new in 3.12.0
 - The host chip in the top bar reads "Connected to: <host>" instead of
   "Host: <host>".
