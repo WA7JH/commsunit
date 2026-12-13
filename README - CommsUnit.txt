@@ -1013,6 +1013,11 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.7.1
+- Object window: the buttons fit inside the window again. Delete is now a
+  short button (it still removes the object from every map), and Send now
+  matches the other buttons.
+
 What's new in 3.7.0
 - Highlights shared across linked CommsUnits: Highlight any station, object,
   aircraft or ship, with an optional note. Yellow rings show on every linked

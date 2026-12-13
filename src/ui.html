@@ -236,6 +236,7 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .wizard header img{width:34px;height:34px;border-radius:8px}
 .wizard .wbody{padding:20px 22px}
 .wizard footer{display:flex;gap:8px;align-items:center;padding:14px 22px;border-top:1px solid var(--line)}
+#objDlg footer{flex-wrap:wrap;row-gap:8px}#objDlg footer .btn{white-space:nowrap}
 .wsteps{display:flex;gap:6px;margin-left:auto}
 .wsteps i{width:28px;height:4px;border-radius:2px;background:var(--line2)}
 .wsteps i.on{background:var(--amber)}
@@ -1813,7 +1814,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
       <div class="state" id="objState" style="margin-top:10px"></div>
     </div>
-    <footer><button class="btn ghost" id="objDelete" style="display:none">Delete and remove from maps</button><span style="margin-left:auto"></span><button class="btn ghost" id="objHl" style="display:none" title="Yellow rings on this map and every linked map">Highlight</button><button class="btn ghost" id="objHist" style="display:none" title="Play back this object's history">History</button><button class="btn" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary" id="objSave">Save and send</button></footer>
+    <footer><button class="btn ghost" id="objDelete" style="display:none" title="Delete it and remove it from every map">Delete</button><span style="margin-left:auto"></span><button class="btn ghost" id="objHl" style="display:none" title="Yellow rings on this map and every linked map">Highlight</button><button class="btn ghost" id="objHist" style="display:none" title="Play back this object's history">History</button><button class="btn ghost" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary" id="objSave">Save and send</button></footer>
   </div>
 </div>
 
