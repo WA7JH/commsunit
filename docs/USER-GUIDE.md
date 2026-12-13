@@ -981,6 +981,21 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 | **Command line** | Run any Dire Wolf program with your own options. |
 | **Documentation** | The guides that came with Dire Wolf. |
 
+### Running as a Windows service (unattended stations)
+
+For a station nobody sits at, CommsUnit can run as a Windows service: it starts when the computer boots, before anyone signs in, and Windows restarts it if it stops.
+
+1. In **Configuration**, find **Windows service** and click **Install**. Windows asks once for administrator permission.
+2. The running copy hands over to the service and closes. The service comes up with the same settings, station and connections.
+3. The CommsUnit shortcut still works: it opens a window onto the service.
+
+Things to know:
+
+- The service runs as the Windows system account but keeps using your files in `%LOCALAPPDATA%\CommsUnit`, so no password is needed.
+- There's no tray icon. Messages that would pop up go to the log and to the window instead.
+- If Windows blocks the sound card for the service, the **Windows service** section says so and how to fix it. Usually it means turning on **Let desktop apps access your microphone** in Windows privacy settings.
+- **Uninstall** removes the service. Then start CommsUnit from the shortcut as before.
+
 ---
 
 ## 17. Troubleshooting
@@ -1049,7 +1064,9 @@ Everything is in `%LOCALAPPDATA%\CommsUnit`:
 | `reference\` | The NIFOG, AUXFOG and documents you added. |
 | `addresses\` | Saved address points for Find an address. |
 
-Your radio settings are in Dire Wolf's own `direwolf.conf`, in the Dire Wolf folder. CommsUnit edits it for you and saves a few settings of its own there as comment lines.
+Your radio settings are in Dire Wolf's own `direwolf.conf`, in the Dire Wolf folder. CommsUnit edits it for you, and the file holds only Dire Wolf's settings plus a few label lines. CommsUnit's own settings, such as CAT push to talk, which radio you picked and your station location, are kept in `settings.json`. Each section of Configuration says where its settings are kept, and backups hold both.
+
+Versions before 3.11 kept those three settings as comment lines in `direwolf.conf`. The first time 3.11 starts, it moves them into its settings and keeps the old file as `direwolf.conf.before-3.11`. Restoring a backup from any older version does the same, so older settings always come in.
 
 ---
 

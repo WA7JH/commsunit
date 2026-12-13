@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.10.0.0")]
+[assembly: AssemblyVersion("3.11.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.10.0.0")]
+[assembly: AssemblyFileVersion("3.11.0.0")]
 
 namespace CommsUnit
 {
@@ -54,11 +54,19 @@ namespace CommsUnit
         public static void ClientConnected() { Interlocked.Increment(ref sseClients); everConnected = true; lastClientSeen = DateTime.UtcNow; }
         public static void ClientDisconnected() { Interlocked.Decrement(ref sseClients); lastClientSeen = DateTime.UtcNow; }
 
+        public static bool ServiceMode; public static string ToolDirArg, MyUrl;
+        public static int RunPublic(string[] a) { return Run(a); }
+        public static bool SelfTestPublic(string url) { return SelfTest(url); }
         [STAThread]
         static int Main(string[] args)
         {
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             AppDataDir = Path.Combine(local, "CommsUnit");
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--data" && i + 1 < args.Length) AppDataDir = args[++i];   // the service: this user's folder
+                else if (args[i] == "--service") ServiceMode = true;
+            }
             // Formerly Dire Wolf Studio: copy its settings, maps, objects and backups over the first time (the old folder is left as it was).
             string oldDir = Path.Combine(local, "DireWolfStudio"); bool migrated = false;
             try { if (!Directory.Exists(AppDataDir) && Directory.Exists(oldDir)) { CopyDir(oldDir, AppDataDir); migrated = true; } } catch { }
@@ -69,6 +77,7 @@ namespace CommsUnit
             Jobs.DwLogPath = Path.Combine(AppDataDir, "direwolf.log");   // everything Dire Wolf prints, for troubleshooting
             try { if (File.Exists(Jobs.DwLogPath) && new FileInfo(Jobs.DwLogPath).Length > 2 * 1024 * 1024) { File.Copy(Jobs.DwLogPath, Jobs.DwLogPath + ".old", true); File.Delete(Jobs.DwLogPath); } } catch { }
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Fatal(e.ExceptionObject as Exception);
+            if (ServiceMode && IsWindows && !Environment.UserInteractive) { Log.Write("Starting as a Windows service"); System.ServiceProcess.ServiceBase.Run(new CuService(args)); return 0; }
             try { return Run(args); }
             catch (Exception ex) { Fatal(ex); return 1; }
         }
@@ -84,7 +93,7 @@ namespace CommsUnit
         {
             Log.Write("FATAL: " + ex);
             Jobs.KillAll();
-            if (IsWindows)
+            if (IsWindows && !ServiceMode)
             {
                 try
                 {
@@ -111,7 +120,10 @@ namespace CommsUnit
                 else if (args[i] == "--token" && i + 1 < args.Length) Token = args[++i];
                 else if (args[i] == "--fake-devices") Devices.Fake = true;
                 else if (args[i] == "--background") Background = true;
+                else if (args[i] == "--service") { ServiceMode = true; Background = true; openBrowser = false; }
+                else if (args[i] == "--data" && i + 1 < args.Length) i++;
             }
+            ToolDirArg = toolArg;
             Log.Write("Starting CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " on " + Environment.OSVersion + ", .NET " + Environment.Version + ", exe in " + AppDomain.CurrentDomain.BaseDirectory);
 
             if (IsWindows)
@@ -135,6 +147,16 @@ namespace CommsUnit
                 }
             }
 
+            if (ServiceMode && File.Exists(instFile))
+            {
+                string old = ""; try { old = File.ReadAllText(instFile).Trim(); } catch { }
+                if (old.Length > 0 && SelfTest(old))
+                {
+                    Log.Write("Service: a copy started by hand is running; asking it to hand over");
+                    try { var u = new Uri(old); using (var wc = new WebClient()) { wc.Headers["Content-Type"] = "application/json"; wc.UploadString("http://127.0.0.1:" + u.Port + "/api/service" + u.Query, "{\"action\":\"handover\"}"); } } catch (Exception ex) { Log.Write("Service: handover request failed: " + ex.Message); }
+                    Thread.Sleep(6000);
+                }
+            }
             ToolDir = toolArg ?? Settings.Get("toolDir");
             if (ToolDir == null || !HasTool(ToolDir, "direwolf")) ToolDir = AppDomain.CurrentDomain.BaseDirectory;
             if (!HasTool(ToolDir, "direwolf"))
@@ -144,6 +166,7 @@ namespace CommsUnit
                     if (HasTool(d, "direwolf")) { ToolDir = d; break; }
             }
             ToolDir = ToolDir.TrimEnd('\\', '/');
+            try { foreach (var cf in Directory.GetFiles(ToolDir, "*.conf")) ConfMeta.Migrate(cf); } catch { }
             Log.Write("Dire Wolf folder: " + ToolDir + (HasTool(ToolDir, "direwolf") ? "" : " (direwolf not found here)"));
 
             if (Token == null)
@@ -155,7 +178,7 @@ namespace CommsUnit
 
             var server = new HttpServer();
             Port = server.Start(fixedPort);
-            string url = "http://127.0.0.1:" + Port + "/?t=" + Token;
+            string url = "http://127.0.0.1:" + Port + "/?t=" + Token; MyUrl = url;
             Log.Write("Listening on 127.0.0.1:" + Port);
             ObjectBeacons.Init(); KillQueue.Init(); AcBeacons.Init(); MsgHost.Init(); Net.Init(); LightList.Init();
             IsCache.Init(); RfCache.Init(); History.Init(); AcTypes.Init(); Addr.Init();
@@ -170,7 +193,7 @@ namespace CommsUnit
             if (!SelfTest(url))
             {
                 Log.Write("Self-test failed: could not load the page from 127.0.0.1:" + Port);
-                if (IsWindows)
+                if (IsWindows && !ServiceMode)
                     System.Windows.Forms.MessageBox.Show(
                         "CommsUnit started its local server on 127.0.0.1:" + Port + " but could not reach it.\n\n" +
                         "Security software on this computer may be blocking local connections for programs that aren't signed. " +
@@ -201,7 +224,7 @@ namespace CommsUnit
         }
 
         // Should the app exit? True a few seconds after the last window closes.
-        public static bool KeepRunning { get { return Background || Settings.Get("keepRunning") == "true"; } }
+        public static bool KeepRunning { get { return Background || ServiceMode || Settings.Get("keepRunning") == "true"; } }
         public static bool WindowClosed
         {
             get { return everConnected && sseClients <= 0 && (DateTime.UtcNow - lastClientSeen).TotalSeconds > 8; }
@@ -299,8 +322,10 @@ namespace CommsUnit
         {
             try
             {
-                if (!File.Exists(path)) return null;
-                foreach (var raw in File.ReadAllLines(path))
+                ConfMeta.Migrate(path);
+                var kept = ConfMeta.Value(path, "cat");
+                var src = !string.IsNullOrEmpty(kept) ? new[] { "# CommsUnit CAT PTT: " + kept } : File.Exists(path) ? File.ReadAllLines(path) : new string[0];
+                foreach (var raw in src)
                 {
                     var m = System.Text.RegularExpressions.Regex.Match(raw, @"^#\s*(?:CommsUnit|Dire Wolf Studio) CAT PTT:\s*(.*)$");
                     if (!m.Success) continue;
@@ -1554,7 +1579,7 @@ namespace CommsUnit
         {
             var d = new Dictionary<string, object> { { "kind", "CommsUnit backup" }, { "version", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "made", DateTime.Now.ToString("yyyy-MM-dd HH:mm") } };
             try { d["settings"] = Program.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(Settings.FilePath)); } catch { d["settings"] = new Dictionary<string, object>(); }
-            try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) { d["direwolfConf"] = File.ReadAllText(cp); d["confName"] = Path.GetFileName(cp); } } catch { }
+            try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) { d["direwolfConf"] = ConfMeta.Inject(cp, File.ReadAllText(cp)); /* with CommsUnit's lines, so older versions can restore it too */ d["confName"] = Path.GetFileName(cp); } } catch { }
             return d;
         }
         static void Save(string name, Dictionary<string, object> d)
@@ -1593,6 +1618,7 @@ namespace CommsUnit
             {
                 var cp = Jobs.TncConfPath();
                 try { File.WriteAllText(cp, (string)conf); } catch (Exception ex) { throw new Exception("Settings restored, but direwolf.conf couldn't be written: " + ex.Message); }
+                ConfMeta.Migrate(cp);   // a backup from any version: CommsUnit's lines move into its settings again
             }
             Log.Write("Restored settings from a backup made " + (d.ContainsKey("made") ? d["made"] : "?"));
         }
@@ -2491,7 +2517,10 @@ namespace CommsUnit
         public static string MyId { get { var v = Settings.Get("linkId"); if (string.IsNullOrEmpty(v)) { v = Guid.NewGuid().ToString("N").Substring(0, 16); Settings.Set("linkId", v); } return v; } }
         public static string MyName { get { var v = Settings.Get("linkName"); return string.IsNullOrEmpty(v) ? (Station.Call() ?? "CommsUnit") : v; } }
         public static int MyPort { get { int p; return int.TryParse(Settings.Get("linkPort"), out p) && p > 0 ? p : 7373; } }
-        public static bool Enabled { get { return Settings.Get("linkOn") == "true" && SignedOffAt == 0; } }
+        static volatile bool suspended;
+        public static bool Enabled { get { return Settings.Get("linkOn") == "true" && SignedOffAt == 0 && !suspended; } }
+        public static void Suspend() { suspended = true; Apply(); }
+        public static void Resume() { suspended = false; Apply(); }
 
         static void Load()
         {
@@ -4314,6 +4343,68 @@ namespace CommsUnit
         }
     }
 
+    // ---------------------------------------------------------------- CommsUnit's own lines, kept out of direwolf.conf (3.11)
+    // Older versions kept three comment lines in Dire Wolf's file: the radio setup, the CAT push-to-talk settings and the
+    // station location. They now live in CommsUnit's settings, per file. A file that still has them (from an older version,
+    // or a restored backup) is moved over the first time it's read, so older settings always come in.
+    static class ConfMeta
+    {
+        static readonly System.Text.RegularExpressions.Regex Tag = new System.Text.RegularExpressions.Regex(@"^#\s*(?:CommsUnit|Dire Wolf Studio) (CAT PTT|radio setup|location):\s*(.*)$");
+        static string Key(string path) { return "confMeta:" + Path.GetFileName(path ?? "direwolf.conf").ToLowerInvariant(); }
+        public static bool IsConf(string path) { return (path ?? "").EndsWith(".conf", StringComparison.OrdinalIgnoreCase); }
+        static Dictionary<string, string> Get(string path)
+        {
+            try { var d = Program.Json.DeserializeObject(Settings.Get(Key(path)) ?? "{}") as Dictionary<string, object>; return (d ?? new Dictionary<string, object>()).ToDictionary(x => x.Key, x => Convert.ToString(x.Value)); }
+            catch { return new Dictionary<string, string>(); }
+        }
+        static string Name(string tag) { return tag == "CAT PTT" ? "cat" : tag == "radio setup" ? "radio" : "location"; }
+        // Takes the lines out of a file's text; returns the text without them, and what they said.
+        public static string Strip(string text, out Dictionary<string, string> found)
+        {
+            found = new Dictionary<string, string>(); var keep = new List<string>();
+            foreach (var l in (text ?? "").Replace("\r\n", "\n").Split('\n')) { var m = Tag.Match(l.TrimEnd('\r')); if (m.Success) found[Name(m.Groups[1].Value)] = m.Groups[2].Value.Trim(); else keep.Add(l); }
+            return string.Join("\n", keep);
+        }
+        // What the page edits: the file's text with the lines put back in, where the page expects them.
+        public static string Inject(string path, string text)
+        {
+            var m = Get(path); if (m.Count == 0) return text;
+            var lines = (text ?? "").Replace("\r\n", "\n").Split('\n').ToList();
+            Func<string, bool> isAdev = l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*ADEVICE\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            Func<string, bool> isCh0 = l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*CHANNEL\s+0\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var head = new List<string>(); string v;
+            if (m.TryGetValue("radio", out v) && v.Length > 0) head.Add("# CommsUnit radio setup: " + v);
+            if (m.TryGetValue("location", out v) && v.Length > 0) head.Add("# CommsUnit location: " + v);
+            if (head.Count > 0) { int at = lines.FindIndex(l => isAdev(l)); if (at < 0) at = lines.FindIndex(l => isCh0(l)); lines.InsertRange(at >= 0 ? at : 0, head); }
+            if (m.TryGetValue("cat", out v) && v.Length > 0) { int c = lines.FindIndex(l => isCh0(l)); lines.Insert(c >= 0 ? c + 1 : lines.Count, "# CommsUnit CAT PTT: " + v); }
+            return string.Join("\n", lines);
+        }
+        // Saving from the page: the lines it sent become the settings (a line it left out was removed there).
+        public static string FromPage(string path, string text)
+        {
+            Dictionary<string, string> f; var clean = Strip(text, out f);
+            Settings.Set(Key(path), Program.Json.Serialize(f));
+            return clean;
+        }
+        // A file on disk that still has the lines: move them into the settings and take them out of the file.
+        public static void Migrate(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+                var raw = File.ReadAllText(path); Dictionary<string, string> f; var clean = Strip(raw, out f);
+                if (f.Count == 0) return;
+                var cur = Get(path); foreach (var kv in f) cur[kv.Key] = kv.Value;   // the file's lines win: they're from an older version or a restored backup
+                Settings.Set(Key(path), Program.Json.Serialize(cur));
+                try { File.Copy(path, path + ".before-3.11", true); } catch { }
+                if (Program.IsWindows) clean = clean.Replace("\n", "\r\n");
+                File.WriteAllText(path, clean, new UTF8Encoding(false));
+                Log.Write("Moved CommsUnit's own lines (" + string.Join(", ", f.Keys) + ") out of " + Path.GetFileName(path) + " into CommsUnit's settings; the old file is " + Path.GetFileName(path) + ".before-3.11");
+            }
+            catch (Exception ex) { Log.Write("Couldn't move CommsUnit's lines out of " + path + ": " + ex.Message); }
+        }
+        public static string Value(string path, string name) { string v; return Get(path).TryGetValue(name, out v) ? v : null; }
+    }
     static class DwConf
     {
         static readonly System.Text.RegularExpressions.Regex IgLine = new System.Text.RegularExpressions.Regex(@"^\s*(IGSERVER|IGLOGIN)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -5003,7 +5094,8 @@ namespace CommsUnit
             string sym = S(c, "sym"); if (sym.Length != 2) sym = "/-";
             if (!(double.TryParse(S(c, "lat"), f, inv, out lat) && double.TryParse(S(c, "lon"), f, inv, out lon)))
             {
-                var m = System.Text.RegularExpressions.Regex.Match(Conf(), @"^# (?:CommsUnit|Dire Wolf Studio) location: (\S+) (\S+)", System.Text.RegularExpressions.RegexOptions.Multiline);
+                var kept = ConfMeta.Value(Path.Combine(Program.ToolDir ?? "", "direwolf.conf"), "location");
+                var m = System.Text.RegularExpressions.Regex.Match(kept != null ? "# CommsUnit location: " + kept : Conf(), @"^# (?:CommsUnit|Dire Wolf Studio) location: (\S+) (\S+)", System.Text.RegularExpressions.RegexOptions.Multiline);
                 if (!m.Success || !double.TryParse(m.Groups[1].Value, f, inv, out lat) || !double.TryParse(m.Groups[2].Value, f, inv, out lon)) return null;
             }
             return new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", sym }, { "comment", S(c, "comment") } };
@@ -8225,6 +8317,103 @@ namespace CommsUnit
             return new Dictionary<string, object> { { "sources", Sources() }, { "total", recs == null ? -1 : recs.Count }, { "hasKey", !string.IsNullOrEmpty(Settings.Get("oaToken")) }, { "busy", b }, { "state", State }, { "detail", Detail }, { "position", Station.Pos() != null } };
         }
     }
+    // ---------------------------------------------------------------- Windows service (3.11), for unattended stations
+    // Installed from Configuration with one administrator prompt. It runs as the system account but uses this user's
+    // CommsUnit folder (passed as --data), so settings, maps and files stay where they are and no password is needed.
+    // Windows starts it at boot and restarts it if it stops. The CommsUnit shortcut opens a window onto it.
+    class CuService : System.ServiceProcess.ServiceBase
+    {
+        readonly string[] args; Thread main;
+        public CuService(string[] a) { args = a; ServiceName = WinService.Name; CanStop = true; CanShutdown = true; AutoLog = false; }
+        protected override void OnStart(string[] a) { main = new Thread(() => { try { Program.RunPublic(args); } catch (Exception ex) { Log.Write("Service: " + ex); } }) { IsBackground = true, Name = "service" }; main.Start(); }
+        protected override void OnStop() { Log.Write("Service stopping"); try { Jobs.KillAll(); } catch { } try { File.Delete(Path.Combine(Program.AppDataDir, "instance.txt")); } catch { } }
+        protected override void OnShutdown() { OnStop(); }
+    }
+    static class WinService
+    {
+        public const string Name = "CommsUnit";
+        public static volatile string AudioProblem = "";
+        static string Sc(string args)
+        {
+            try
+            {
+                var p = Process.Start(new ProcessStartInfo("sc.exe", args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true });
+                string o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd(); p.WaitForExit(15000); return o;
+            }
+            catch (Exception ex) { return "ERROR " + ex.Message; }
+        }
+        public static Dictionary<string, object> Status()
+        {
+            string state = "none";
+            if (Program.IsWindows)
+            {
+                var q = Sc("query " + Name);
+                if (q.Contains("RUNNING")) state = "running"; else if (q.Contains("STOPPED")) state = "stopped"; else if (q.Contains("START_PENDING")) state = "starting"; else if (q.Contains("STOP_PENDING")) state = "stopping"; else if (q.Contains("1060") || q.Contains("does not exist")) state = "none"; else if (q.Length > 0 && !q.StartsWith("ERROR")) state = "other";
+            }
+            return new Dictionary<string, object> { { "installed", state != "none" }, { "state", state }, { "thisIsService", Program.ServiceMode }, { "windows", Program.IsWindows }, { "audio", AudioProblem }, { "dataDir", Program.AppDataDir } };
+        }
+        // Runs the given sc.exe lines elevated (one administrator prompt) and waits for them.
+        static void Elevated(IEnumerable<string> lines, string what)
+        {
+            if (!Program.IsWindows) throw new Exception("Windows services exist only on Windows.");
+            string cmd = Path.Combine(Path.GetTempPath(), "commsunit-service.cmd");
+            File.WriteAllText(cmd, "@echo off\r\n" + string.Join("\r\n", lines) + "\r\n");
+            try
+            {
+                var p = Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + cmd + "\"") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
+                if (p != null) p.WaitForExit(60000);
+            }
+            catch (System.ComponentModel.Win32Exception) { throw new Exception("Windows didn't allow it (the administrator prompt was declined). Nothing was changed."); }
+            finally { try { File.Delete(cmd); } catch { } }
+            Log.Write("Service: " + what);
+        }
+        public static void Install()
+        {
+            string exe = Assembly.GetExecutingAssembly().Location;
+            string bin = "\\\"" + exe + "\\\" --service --data \\\"" + Program.AppDataDir + "\\\"" + (string.IsNullOrEmpty(Program.ToolDirArg) ? "" : " --tools \\\"" + Program.ToolDirArg + "\\\"");
+            Elevated(new[] {
+                "sc.exe create " + Name + " binPath= \"" + bin + "\" start= auto DisplayName= \"CommsUnit\"",
+                "sc.exe description " + Name + " \"CommsUnit EmComm station: Dire Wolf, links, maps and feeds, running without anyone signed in.\"",
+                "sc.exe failure " + Name + " reset= 86400 actions= restart/5000/restart/15000/restart/60000",
+                "sc.exe start " + Name }, "installed and started");
+            if (!(bool)Status()["installed"]) throw new Exception("The service wasn't created. The log has details.");
+        }
+        public static void Uninstall()
+        {
+            Elevated(new[] { "sc.exe stop " + Name, "ping -n 4 127.0.0.1 >nul", "sc.exe delete " + Name }, "stopped and removed");
+        }
+        // A copy started by hand hands the station over to the service: it stops the TNC and links, then opens a
+        // window onto the service once it's up, and exits.
+        public static void HandOver()
+        {
+            Log.Write("Handing the station over to the Windows service");
+            try { Jobs.KillAll(); } catch { }
+            Links.Suspend();
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string inst = Path.Combine(Program.AppDataDir, "instance.txt"), mine = Program.MyUrl;
+                for (int i = 0; i < 120; i++)
+                {
+                    Thread.Sleep(1000);
+                    string now = ""; try { now = File.ReadAllText(inst).Trim(); } catch { }
+                    if (now.Length > 0 && now != mine && Program.SelfTestPublic(now)) { if (!Program.ServiceMode) Ui.Launch(now); Thread.Sleep(1500); Environment.Exit(0); }
+                }
+                Log.Write("The service didn't come up within 2 minutes; this copy keeps running");
+                Links.Resume();
+            });
+        }
+        // Dire Wolf can't open the sound card: say so (services are sometimes blocked by Windows privacy settings).
+        public static void OnDwLine(string text)
+        {
+            if (!Program.ServiceMode || AudioProblem.Length > 0) return;
+            if (System.Text.RegularExpressions.Regex.IsMatch(text, @"(Could not open audio device|audio input device.*(could not|failed)|waveInOpen|Pointless to continue without audio)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            {
+                AudioProblem = "Dire Wolf couldn't open the sound card while running as a service. In Windows Settings, Privacy and security, Microphone, turn on \"Microphone access\" and \"Let desktop apps access your microphone\", then restart the service. A serial KISS TNC isn't affected.";
+                Log.Write("Service: " + AudioProblem);
+                Events.Publish(new Dictionary<string, object> { { "type", "service" }, { "audio", AudioProblem } });
+            }
+        }
+    }
     static class Highlights
     {
         static readonly object gate = new object();
@@ -10173,7 +10362,7 @@ namespace CommsUnit
         {
             if (job.Tool == "direwolf")
             {
-                DwLog(text);
+                DwLog(text); WinService.OnDwLine(text);
                 if (!job.IsCalibration)
                 {
                     var km = System.Text.RegularExpressions.Regex.Match(text, @"Ready to accept KISS TCP client.* on port (\d+)");
@@ -10641,6 +10830,22 @@ namespace CommsUnit
                 {
                     case "/": Log.Write("Window loaded the page"); ServeIndex(s); return;
                     case "/api/ping": SendJson(s, Ok()); return;
+                    case "/api/service":
+                        {
+                            try
+                            {
+                                if (r.Method == "POST")
+                                {
+                                    var b = Body(r); string a = Str(b, "action") ?? "";
+                                    if (a == "install") { WinService.Install(); var st = WinService.Status(); st["handover"] = true; SendJson(s, st); return; }
+                                    if (a == "uninstall") { WinService.Uninstall(); SendJson(s, WinService.Status()); return; }
+                                    if (a == "handover") { if (Program.ServiceMode) throw new Exception("This is the service."); SendJson(s, Ok()); WinService.HandOver(); return; }
+                                    throw new Exception("Unknown action");
+                                }
+                                SendJson(s, WinService.Status()); return;
+                            }
+                            catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; }
+                        }
                     case "/mc.js": ServeResource(s, "markercluster.js", "application/javascript"); return;
                     case "/mc.css": ServeResource(s, "markercluster.css", "text/css"); return;
                     case "/api/rfcache":
@@ -11324,6 +11529,7 @@ namespace CommsUnit
             if (!File.Exists(p)) { SendJson(s, new Dictionary<string, object> { { "exists", false }, { "path", p } }); return; }
             var fi = new FileInfo(p);
             if (fi.Length > 32 * 1024 * 1024) throw new Exception("File is too large to open here.");
+            if (ConfMeta.IsConf(p)) { ConfMeta.Migrate(p); SendJson(s, new Dictionary<string, object> { { "exists", true }, { "path", p }, { "text", ConfMeta.Inject(p, File.ReadAllText(p)) } }); return; }
             SendJson(s, new Dictionary<string, object> { { "exists", true }, { "path", p }, { "text", File.ReadAllText(p) } });
         }
 
@@ -11332,6 +11538,7 @@ namespace CommsUnit
             var b = Body(r);
             string p = Program.ResolvePath(Str(b, "path"));
             string text = Str(b, "text") ?? "";
+            if (ConfMeta.IsConf(p)) text = ConfMeta.FromPage(p, text);   // CommsUnit's own lines go to its settings, not Dire Wolf's file
             if (Bool(b, "backup") && File.Exists(p))
             {
                 try { File.Copy(p, p + ".bak", true); } catch { }

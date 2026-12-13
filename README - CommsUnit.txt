@@ -1013,6 +1013,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.11.0
+- Run as a Windows service, for unattended stations: Configuration >
+  Windows service > Install (one administrator prompt). Starts at boot,
+  Windows restarts it if it stops, and it comes up as configured. The
+  shortcut opens a window onto the service. No tray icon; pop-up messages
+  go to the log and the window. If Windows blocks the sound card for the
+  service, it says why and how to fix it. Uninstall removes it.
+- direwolf.conf now holds only Dire Wolf's settings, plus labels. CAT push
+  to talk, the radio you picked and the station location are kept in
+  CommsUnit's settings. Older setups move over automatically on first start
+  (the old file is kept as direwolf.conf.before-3.11), and so does a backup
+  restored from any older version. Backups still hold both, and include the
+  old lines so older versions can restore them too.
+- Configuration's subtitle and each section say where settings are kept;
+  the file view is labeled "Dire Wolf's file (direwolf.conf)".
+
 What's new in 3.10.0
 - Find an address (Address, on the map): searches address points saved on
   this computer, with no internet. Any word order, partial words, and
