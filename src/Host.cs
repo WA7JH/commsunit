@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.8.0.0")]
+[assembly: AssemblyVersion("3.9.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.8.0.0")]
+[assembly: AssemblyFileVersion("3.9.0.0")]
 
 namespace CommsUnit
 {
@@ -2491,7 +2491,7 @@ namespace CommsUnit
         public static string MyId { get { var v = Settings.Get("linkId"); if (string.IsNullOrEmpty(v)) { v = Guid.NewGuid().ToString("N").Substring(0, 16); Settings.Set("linkId", v); } return v; } }
         public static string MyName { get { var v = Settings.Get("linkName"); return string.IsNullOrEmpty(v) ? (Station.Call() ?? "CommsUnit") : v; } }
         public static int MyPort { get { int p; return int.TryParse(Settings.Get("linkPort"), out p) && p > 0 ? p : 7373; } }
-        public static bool Enabled { get { return Settings.Get("linkOn") == "true"; } }
+        public static bool Enabled { get { return Settings.Get("linkOn") == "true" && SignedOffAt == 0; } }
 
         static void Load()
         {
@@ -2555,6 +2555,8 @@ namespace CommsUnit
         {
             if (!on) return;
             Announce();
+            try { PublishMyTags(); } catch (Exception ex) { Log.Write("Shared tags: " + ex.Message); }
+            try { AskFiles(); } catch { }
             List<Peer> ps; lock (gate) ps = peers.Values.ToList();
             foreach (var p in ps)
             {
@@ -2591,7 +2593,7 @@ namespace CommsUnit
         {
             long now = Jobs.Now();
             lock (seen) foreach (var k in seen.Where(x => x.Value < now).Select(x => x.Key).ToList()) seen.Remove(k);
-            lock (store) foreach (var k in store.Where(x => now - L(x.Value, "ts") > (J(x.Value, "k") == "status" ? 24 * 3600000L : Chatty(J(x.Value, "k")) ? 7 * 86400000L : 2 * 3600000L)).Select(x => x.Key).ToList()) { store.Remove(k); storeDirty = true; }
+            lock (store) foreach (var k in store.Where(x => now - L(x.Value, "ts") > (J(x.Value, "k") == "status" ? 24 * 3600000L : J(x.Value, "k") == "tag" ? 400 * 86400000L : Chatty(J(x.Value, "k")) ? 7 * 86400000L : 2 * 3600000L)).Select(x => x.Key).ToList()) { store.Remove(k); storeDirty = true; }
             lock (stations) foreach (var k in stations.Where(x => now - L(x.Value, "heard") > 24 * 3600000L).Select(x => x.Key).ToList()) stations.Remove(k);
         }
         static long L(Dictionary<string, object> d, string k) { long v; return long.TryParse(J(d, k), out v) ? v : 0; }
@@ -2836,8 +2838,8 @@ namespace CommsUnit
         static bool Sends(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "send"; }
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
-        static bool Live(string k) { return k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
-        static bool Chatty(string k) { return k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub"; }   // kept 7 days, so a station away for days still gets them
+        static bool Live(string k) { return k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
+        static bool Chatty(string k) { return k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
             lock (seen) { if (seen.ContainsKey(id)) return false; seen[id] = Jobs.Now() + (Live(kind) ? 120000L : Chatty(kind) ? 8 * 86400000L : 3 * 3600000L); return true; }
@@ -2863,7 +2865,7 @@ namespace CommsUnit
         static string ActWhat(string kind, string what)
         {
             if (!string.IsNullOrEmpty(what) && (kind == "isRel" || kind == "objReq" || kind == "objPub")) return what;
-            switch (kind) { case "aprs": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; default: return kind; }
+            switch (kind) { case "aprs": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; default: return kind; }
         }
         static void HostAct(bool sent, string kind, string what, string from)
         {
@@ -2946,7 +2948,7 @@ namespace CommsUnit
                 { "lat", pos != null ? pos["lat"] : null }, { "lon", pos != null ? pos["lon"] : null },
                 { "tnc", Jobs.TncRunning || kt != null }, { "tncType", KissTnc.Enabled ? "KISS TNC" : "Dire Wolf" }, { "radios", Connections.List().Count },
                 { "internet", latency >= 0 }, { "latency", latency >= 0 ? (object)Math.Round(latency) : null }, { "aprsis", AprsIs.State }, { "links", links },
-                { "aircraft", Adsb.On }, { "ships", Ais.Source != "off" }, { "wx", Tempest.On },
+                { "aircraft", Adsb.On }, { "ships", Ais.Source != "off" }, { "wx", Tempest.On }, { "signedOff", SignedOffAt },
                 { "gw", IsGateway }, { "gwDecline", GwDeclined },
                 { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" },
                 { "objCall", IsNc ? (Settings.Get("ncObjCall") ?? "") : "" }, { "myObjCall", ObjectCall() ?? "" },
@@ -2978,7 +2980,7 @@ namespace CommsUnit
             if (kind != "status") HostAct(false, kind, null, NameOf(origin));
             Deliver(p, msg, kind, origin);
             if (kind == "is") { string l = J(msg, "l") ?? ""; int gt = l.IndexOf('>'), cc = l.IndexOf(':'); bool im = cc >= 0 && l.Substring(cc + 1).StartsWith(":"); Keep(msg, im ? "im:" + id : "i:" + (gt > 0 ? l.Substring(0, gt) : id)); }
-            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
+            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
             if (kind == "aprs") { string l = J(msg, "l") ?? ""; int c = l.IndexOf(':'); bool m = c >= 0 && l.Substring(c + 1).StartsWith(":"); Keep(msg, m ? "m:" + id : KeyFor(origin, kind, l)); }
             Forward(p, msg);
         }
@@ -3006,6 +3008,11 @@ namespace CommsUnit
                 case "isRel": OnIsRel(msg, origin); return;
                 case "netReq": OnNetReq(msg, origin); return;
                 case "form": OnForm(msg, origin); return;
+                case "tag": OnTag(msg, origin); return;
+                case "fileQ": OnFileQ(msg, origin); return;
+                case "fileInfo": OnFileInfo(msg, origin); return;
+                case "fileGet": OnFileGet(msg, origin); return;
+                case "fileChunk": OnFileChunk(msg); return;
                 case "formAck": case "formRead": case "formReply": OnFormReceipt(msg, kind); return;
                 case "netResp": OnNetResp(msg); return;
                 case "isRelAck": OnIsRelAck(msg); return;
@@ -3126,7 +3133,7 @@ namespace CommsUnit
                 if (latency >= 0 && Station.Pos() != null && !GwDeclined) cands.Add(new Cand { Id = MyId, Lat = latency, HopSum = hopSum(MyId), Claims = iAmGw });
                 lock (stations) foreach (var st in stations.Values)
                 {
-                    string id = J(st, "id"); if (id == null || !reach.ContainsKey(id) || now - L(st, "heard") > 90000) continue;
+                    string id = J(st, "id"); if (id == null || L(st, "signedOff") > 0 || !reach.ContainsKey(id) || now - L(st, "heard") > 90000) continue;
                     object lo; if (J(st, "internet") != "True" || !st.TryGetValue("latency", out lo) || lo == null || J(st, "lat") == null || J(st, "gwDecline") == "True") continue;
                     double lt = Convert.ToDouble(lo, System.Globalization.CultureInfo.InvariantCulture);
                     cands.Add(new Cand { Id = id, Lat = lt, HopSum = 0, Claims = J(st, "gw") == "True" });
@@ -3264,7 +3271,7 @@ namespace CommsUnit
                 if (NcId != MyId && Settings.Get("bkDecline") != "true") cands.Add(Tuple.Create(MyId, hopSum(MyId), latency >= 0 ? latency : 1e9, iAmBk));
                 foreach (var st in all)
                 {
-                    string id = J(st, "id"); if (id == null || id == NcId || !reach.ContainsKey(id) || !Fresh(st, 90000) || J(st, "bkDecline") == "True") continue;
+                    string id = J(st, "id"); if (id == null || L(st, "signedOff") > 0 || id == NcId || !reach.ContainsKey(id) || !Fresh(st, 90000) || J(st, "bkDecline") == "True") continue;
                     object lo; double lt = st.TryGetValue("latency", out lo) && lo != null ? Convert.ToDouble(lo, System.Globalization.CultureInfo.InvariantCulture) : 1e9;
                     cands.Add(Tuple.Create(id, hopSum(id), lt, J(st, "bk") == "True"));
                 }
@@ -3614,6 +3621,256 @@ namespace CommsUnit
             w.Err = J(d, "err"); if (string.IsNullOrEmpty(w.Err)) { try { w.Data = Convert.FromBase64String(J(d, "b") ?? ""); } catch { w.Err = "garbled reply"; } }
             w.Ev.Set();
         }
+        // ---- Signing off (3.9): an operator leaving for somewhere off the network. Roles are handed on first; the last
+        // status says "signed off", so the others show that instead of a "can't be reached" warning. Pairings stay.
+        public static long SignedOffAt { get { long t; return long.TryParse(Settings.Get("signedOff") ?? "", out t) ? t : 0; } }
+        public static string SignOff()
+        {
+            if (!on) throw new Exception("Linking is already off.");
+            var did = new List<string>();
+            lock (ncGate)
+            {
+                if (iAmNc)
+                {
+                    string bk = BkId;
+                    if (!string.IsNullOrEmpty(bk) && bk != MyId) { pendingReq = bk; did.Add("Net Control to " + NameOf(bk)); }
+                    else did.Add("Net Control released (no backup)");
+                }
+            }
+            if (did.Count > 0 && did[0].StartsWith("Net Control to")) NcAction("release", null); else if (iAmNc) NcAction("stepDown", null);
+            if (iAmBk) { NcAction("bkDecline", "true"); Settings.Set("bkDeclineSignoff", "true"); did.Add("backup Net Control declined"); }
+            if (IsGateway) { Settings.Set("gwDeclineSignoff", GwDeclined ? "" : "true"); SetDecline(true); did.Add("services host handed on"); }
+            Settings.Set("signedOff", Jobs.Now().ToString());
+            SendStatus();
+            Log.Write("Links: signed off from the linked network" + (did.Count > 0 ? " (" + string.Join(", ", did) + ")" : ""));
+            ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2500); Apply(); });
+            return did.Count > 0 ? string.Join("; ", did) : "";
+        }
+        public static void Rejoin()
+        {
+            if (SignedOffAt == 0) return;
+            Settings.Set("signedOff", "");
+            if (Settings.Get("bkDeclineSignoff") == "true") { Settings.Set("bkDecline", "false"); Settings.Set("bkDeclineSignoff", ""); }
+            if (Settings.Get("gwDeclineSignoff") == "true") { Settings.Set("gwDecline", "false"); Settings.Set("gwDeclineSignoff", ""); }
+            Log.Write("Links: rejoined the linked network");
+            Apply(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(1500); SendStatus(); });
+        }
+
+        // ---- Shared tags (3.9): aircraft tags, ship tags and tactical callsigns. Each station's own lists stay as they are
+        // ("My tags"); their entries are shared unless a line ends with "private". The newest change to a key wins.
+        static readonly object tagGate = new object(); static Dictionary<string, Dictionary<string, object>> tags;
+        static string TagsPath { get { return Path.Combine(Program.AppDataDir, "shared-tags.json"); } }
+        static readonly string[] TagKinds = { "ac", "sh", "tac" };
+        static string TagSetting(string kind) { return kind == "ac" ? "acRoles" : kind == "sh" ? "shRoles" : "tactical"; }
+        static Dictionary<string, Dictionary<string, object>> Tags()
+        {
+            if (tags != null) return tags; tags = new Dictionary<string, Dictionary<string, object>>();
+            try { if (File.Exists(TagsPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(TagsPath)) as object[]; if (a != null) foreach (var x in a.OfType<Dictionary<string, object>>()) tags[J(x, "kind") + ":" + J(x, "key")] = x; } } catch { }
+            return tags;
+        }
+        static void SaveTags() { lock (tagGate) { try { File.WriteAllText(TagsPath, Program.Json.Serialize(Tags().Values.ToList())); } catch (Exception ex) { Log.Write("Shared tags: couldn't save: " + ex.Message); } } }
+        static readonly System.Text.RegularExpressions.Regex privRx = new System.Text.RegularExpressions.Regex(@"[\s,]+private\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        public static string StripPrivate(string line, out bool priv) { priv = privRx.IsMatch(line ?? ""); return priv ? privRx.Replace(line, "") : line; }
+        // My entries from one of my lists: key -> value (private ones left out)
+        static Dictionary<string, string> MyTags(string kind, bool withPrivate)
+        {
+            var d = new Dictionary<string, string>();
+            foreach (var raw in (Settings.Get(TagSetting(kind)) ?? "").Split('\n'))
+            {
+                bool priv; var l = StripPrivate(raw.Trim(), out priv).Trim(); if (l.Length == 0 || l.StartsWith("#") || (priv && !withPrivate)) continue;
+                string key, val;
+                if (kind == "tac") { var f = l.Split(','); key = f[0].Trim().ToUpperInvariant(); val = (f.Length > 1 ? f[1].Trim() : "") + "," + (f.Length > 2 ? f[2].Trim() : ""); if (key.Length == 0 || val.StartsWith(",") || key == "CALL" || key == "CALLSIGN") continue; }
+                else if (kind == "ac") { var p = l.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries); if (p.Length < 2) continue; key = p[0].ToUpperInvariant(); val = p[1].ToLowerInvariant(); }
+                else { int sp = l.LastIndexOfAny(new[] { ' ', '\t', ',' }); if (sp < 1) continue; key = l.Substring(0, sp).Trim().TrimEnd(',').ToUpperInvariant(); val = Ais.NormRole(l.Substring(sp + 1)); if (val == null) continue; }
+                d[key] = val;
+            }
+            return d;
+        }
+        // Publish what changed in my lists since last time (runs every 15 s, and when linking comes up).
+        static void PublishMyTags()
+        {
+            if (!on) return;
+            Dictionary<string, string> pub; try { pub = (Program.Json.DeserializeObject(Settings.Get("tagPub") ?? "{}") as Dictionary<string, object> ?? new Dictionary<string, object>()).ToDictionary(x => x.Key, x => Convert.ToString(x.Value)); } catch { pub = new Dictionary<string, string>(); }
+            bool changed = false;
+            foreach (var kind in TagKinds)
+            {
+                var mine = MyTags(kind, false);
+                foreach (var kv in mine) { string pk = kind + ":" + kv.Key; string old; if (!pub.TryGetValue(pk, out old) || old != kv.Value) { SendTag(kind, kv.Key, kv.Value, false, null); pub[pk] = kv.Value; changed = true; } }
+                foreach (var pk in pub.Keys.Where(k => k.StartsWith(kind + ":") && !mine.ContainsKey(k.Substring(kind.Length + 1))).ToList()) { SendTag(kind, pk.Substring(kind.Length + 1), "", true, null); pub.Remove(pk); changed = true; }
+            }
+            if (changed) Settings.Set("tagPub", Program.Json.Serialize(pub));
+        }
+        static void SendTag(string kind, string key, string val, bool removed, string owner)
+        {
+            Dictionary<string, object> old; lock (tagGate) Tags().TryGetValue(kind + ":" + key, out old);
+            string own = owner ?? (old != null && !removed && J(old, "owner") != MyId && J(old, "removed") != "True" ? J(old, "owner") : MyId);
+            var e = new Dictionary<string, object> { { "kind", kind }, { "key", key }, { "value", val ?? "" }, { "removed", removed }, { "owner", removed && old != null ? J(old, "owner") ?? MyId : own },
+                { "ownerName", own == MyId ? MyName : NameOf(own) }, { "byId", MyId }, { "byName", MyName }, { "byCall", Station.Call() ?? "" }, { "ts", Jobs.Now() } };
+            lock (tagGate) Tags()[kind + ":" + key] = e; SaveTags();
+            Originate("tag", "chat", null, new Dictionary<string, object> { { "entry", e } }, "tg:" + kind + ":" + key);
+            TagsChanged();
+        }
+        static void TagsChanged() { try { Adsb.Reclassify(); } catch { } Events.Publish(new Dictionary<string, object> { { "type", "tags" } }); }
+        static void OnTag(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var e = d != null && d.ContainsKey("entry") ? d["entry"] as Dictionary<string, object> : null;
+            if (e == null || origin == MyId) return;
+            string kind = J(e, "kind"), key = J(e, "key"); if (!TagKinds.Contains(kind) || string.IsNullOrEmpty(key)) return;
+            lock (tagGate) { Dictionary<string, object> old; if (Tags().TryGetValue(kind + ":" + key, out old) && L(old, "ts") >= L(e, "ts")) return; Tags()[kind + ":" + key] = e; }
+            SaveTags();
+            // another station changed or removed one of my shared tags: my own list follows
+            if (J(e, "owner") == MyId && J(e, "byId") != MyId) ApplyToMine(kind, key, J(e, "value"), J(e, "removed") == "True");
+            TagsChanged();
+        }
+        static void ApplyToMine(string kind, string key, string val, bool removed)
+        {
+            var lines = (Settings.Get(TagSetting(kind)) ?? "").Split('\n').Select(x => x.TrimEnd('\r')).ToList();
+            int idx = -1;
+            for (int i = 0; i < lines.Count; i++) { bool pv; var l = StripPrivate(lines[i].Trim(), out pv); string k = kind == "tac" ? l.Split(',')[0].Trim().ToUpperInvariant() : kind == "ac" ? (l.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "").ToUpperInvariant() : (l.LastIndexOfAny(new[] { ' ', '\t', ',' }) > 0 ? l.Substring(0, l.LastIndexOfAny(new[] { ' ', '\t', ',' })).Trim().TrimEnd(',').ToUpperInvariant() : ""); if (k == key) { idx = i; break; } }
+            string line = removed ? null : kind == "tac" ? key + "," + val : key + " " + val;
+            if (idx >= 0) { if (line == null) lines.RemoveAt(idx); else lines[idx] = line; } else if (line != null) lines.Add(line);
+            Settings.Set(TagSetting(kind), string.Join("\n", lines.Where(x => x.Trim().Length > 0)));
+            Dictionary<string, string> pub; try { pub = (Program.Json.DeserializeObject(Settings.Get("tagPub") ?? "{}") as Dictionary<string, object> ?? new Dictionary<string, object>()).ToDictionary(x => x.Key, x => Convert.ToString(x.Value)); } catch { pub = new Dictionary<string, string>(); }
+            if (removed) pub.Remove(kind + ":" + key); else pub[kind + ":" + key] = val; Settings.Set("tagPub", Program.Json.Serialize(pub));
+        }
+        // A change made in the Shared tags list (any station's tag).
+        public static void EditShared(string kind, string key, string val, bool remove)
+        {
+            if (!TagKinds.Contains(kind)) throw new Exception("Which list?"); key = (key ?? "").Trim().ToUpperInvariant(); if (key.Length == 0) throw new Exception("Which tag?");
+            if (!on) throw new Exception("Turn on linking first.");
+            Dictionary<string, object> old; lock (tagGate) Tags().TryGetValue(kind + ":" + key, out old);
+            string owner = old != null ? J(old, "owner") ?? MyId : MyId;
+            SendTag(kind, key, remove ? "" : val, remove, owner);
+            if (owner == MyId) ApplyToMine(kind, key, val, remove);
+        }
+        // What a shared entry says for a key (null when none, or removed). Used where this station has no tag of its own.
+        public static string SharedTag(string kind, string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            lock (tagGate) { Dictionary<string, object> e; if (Tags().TryGetValue(kind + ":" + key.ToUpperInvariant(), out e) && J(e, "removed") != "True") return J(e, "value"); }
+            return null;
+        }
+        public static List<Dictionary<string, object>> TagList() { lock (tagGate) return Tags().Values.Where(x => J(x, "removed") != "True").Select(x => new Dictionary<string, object>(x)).ToList(); }
+
+        // ---- The FAA registry and the Light List from the services host (3.9): a station without them, or with an older
+        // copy, gets the host's over the links in the background, compressed, in pieces, picking up where it stopped.
+        class Prep { public long Ts; public byte[] Gz; public string Sha, Districts; public int Chunks; public long Raw; }
+        static readonly Dictionary<string, Prep> preps = new Dictionary<string, Prep>();
+        const int ChunkSize = 393216;
+        public static string FilePathOf(string name) { return Path.Combine(Program.AppDataDir, name == "faa" ? "faa-registry.tsv" : "lightlist.json"); }
+        static long FileTs(string name) { var p = FilePathOf(name); try { return File.Exists(p) ? (long)(File.GetLastWriteTimeUtc(p) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds : 0; } catch { return 0; } }
+        static Prep Prepare(string name)
+        {
+            long ts = FileTs(name); if (ts == 0) return null;
+            lock (preps) { Prep p; if (preps.TryGetValue(name, out p) && p.Ts == ts) return p; }
+            byte[] raw = File.ReadAllBytes(FilePathOf(name)); byte[] gz;
+            using (var ms = new MemoryStream()) { using (var z = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionMode.Compress, true)) z.Write(raw, 0, raw.Length); gz = ms.ToArray(); }
+            string sha; using (var h = System.Security.Cryptography.SHA256.Create()) sha = Convert.ToBase64String(h.ComputeHash(gz));
+            var np = new Prep { Ts = ts, Gz = gz, Sha = sha, Chunks = (gz.Length + ChunkSize - 1) / ChunkSize, Raw = raw.Length, Districts = name == "lightlist" ? LightList.SavedDistricts() : "" };
+            lock (preps) preps[name] = np; return np;
+        }
+        public class Xfer { public string Name, From, Sha, State = ""; public long Ts, Size; public int Chunks, Next; public DateTime Done; }
+        static readonly Dictionary<string, Xfer> xfers = new Dictionary<string, Xfer>();
+        public static Xfer XferOf(string name) { lock (xfers) { Xfer x; return xfers.TryGetValue(name, out x) ? x : null; } }
+        static readonly Dictionary<string, ManualResetEventSlim> chunkWait = new Dictionary<string, ManualResetEventSlim>(); static readonly Dictionary<string, byte[]> chunkGot = new Dictionary<string, byte[]>();
+        static DateTime fileAskAt = DateTime.MinValue;
+        static void AskFiles()
+        {
+            if (!CanRelayNet || (DateTime.UtcNow - fileAskAt).TotalMinutes < 10) return; fileAskAt = DateTime.UtcNow;
+            foreach (var name in new[] { "faa", "lightlist" })
+            {
+                var x = XferOf(name); if (x != null && x.State == "copying") continue;
+                Originate("fileQ", "chat", null, new Dictionary<string, object> { { "to", GatewayId }, { "name", name }, { "have", FileTs(name) }, { "districts", name == "lightlist" ? LightList.WantDistricts() : "" } }, null);
+            }
+        }
+        static void OnFileQ(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId || !IsGateway) return;
+            string name = J(d, "name"); if (name != "faa" && name != "lightlist") return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Prep p; try { p = Prepare(name); } catch (Exception ex) { Log.Write("Sharing " + name + ": " + ex.Message); return; }
+                if (p == null || p.Ts <= L(d, "have") + 60000) return;
+                if (name == "lightlist") { var want = (J(d, "districts") ?? "").Split(',').Where(x => x.Length > 0); var have = (p.Districts ?? "").Split(','); if (want.Any(w => !have.Contains(w))) return; }
+                Originate("fileInfo", "chat", null, new Dictionary<string, object> { { "to", origin }, { "name", name }, { "ts", p.Ts }, { "size", p.Gz.Length }, { "raw", p.Raw }, { "chunks", p.Chunks }, { "sha", p.Sha }, { "host", MyName } }, null);
+            });
+        }
+        static void OnFileGet(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId || !IsGateway) return;
+            string name = J(d, "name"); int i = (int)L(d, "i");
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Prep p; lock (preps) preps.TryGetValue(name ?? "", out p);
+                if (p == null || p.Ts != L(d, "ts") || i < 0 || i >= p.Chunks) { Originate("fileChunk", "chat", null, new Dictionary<string, object> { { "to", origin }, { "name", name }, { "ts", L(d, "ts") }, { "i", i }, { "gone", true } }, null); return; }
+                int n = Math.Min(ChunkSize, p.Gz.Length - i * ChunkSize); var part = new byte[n]; Array.Copy(p.Gz, i * ChunkSize, part, 0, n);
+                Originate("fileChunk", "chat", null, new Dictionary<string, object> { { "to", origin }, { "name", name }, { "ts", p.Ts }, { "i", i }, { "b", Convert.ToBase64String(part) } }, null);
+                HostAct(false, "fileGet", null, NameOf(origin));
+            });
+        }
+        static void OnFileChunk(Dictionary<string, object> msg)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            string k = J(d, "name") + ":" + L(d, "ts") + ":" + L(d, "i"); ManualResetEventSlim w; lock (chunkWait) chunkWait.TryGetValue(k, out w); if (w == null) return;
+            byte[] b = null; if (J(d, "gone") != "True") try { b = Convert.FromBase64String(J(d, "b") ?? ""); } catch { }
+            lock (chunkWait) chunkGot[k] = b; w.Set();
+        }
+        static void OnFileInfo(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            string name = J(d, "name"); if (name != "faa" && name != "lightlist") return;
+            var x = new Xfer { Name = name, From = J(d, "host") ?? NameOf(origin), Ts = L(d, "ts"), Size = L(d, "size"), Chunks = (int)L(d, "chunks"), Sha = J(d, "sha"), State = "copying" };
+            lock (xfers) { Xfer cur; if (xfers.TryGetValue(name, out cur) && cur.State == "copying") return; xfers[name] = x; }
+            new Thread(() => Copy(x, origin)) { IsBackground = true, Name = "file-" + name }.Start();
+        }
+        static string PartDir { get { return Path.Combine(Program.AppDataDir, "incoming"); } }
+        static void Copy(Xfer x, string host)
+        {
+            string part = Path.Combine(PartDir, x.Name + ".part"), meta = part + ".json";
+            try
+            {
+                Directory.CreateDirectory(PartDir);
+                // resume: the same file (by date and checksum) already partly copied
+                try { if (File.Exists(meta)) { var m = Program.Json.DeserializeObject(File.ReadAllText(meta)) as Dictionary<string, object>; if (m != null && L(m, "ts") == x.Ts && J(m, "sha") == x.Sha && File.Exists(part)) x.Next = (int)Math.Min(L(m, "next"), new FileInfo(part).Length / ChunkSize); } } catch { }
+                if (x.Next == 0 && File.Exists(part)) File.Delete(part);
+                using (var fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write))
+                {
+                    fs.SetLength((long)x.Next * ChunkSize); fs.Position = fs.Length;
+                    Log.Write("Copying the " + (x.Name == "faa" ? "FAA registry" : "Light List") + " from " + x.From + (x.Next > 0 ? " (picking up at " + (x.Next * 100 / Math.Max(1, x.Chunks)) + "%)" : ""));
+                    DateTime lastPub = DateTime.MinValue;
+                    while (x.Next < x.Chunks)
+                    {
+                        if (!on || GatewayId != host) throw new Exception("the services host changed or linking stopped; it will pick up later");
+                        string k = x.Name + ":" + x.Ts + ":" + x.Next; var w = new ManualResetEventSlim(false); lock (chunkWait) chunkWait[k] = w;
+                        byte[] b = null; bool got = false;
+                        for (int tries = 0; tries < 3 && !got; tries++)
+                        {
+                            Originate("fileGet", "chat", null, new Dictionary<string, object> { { "to", host }, { "name", x.Name }, { "ts", x.Ts }, { "i", x.Next } }, null);
+                            if (w.Wait(60000)) { lock (chunkWait) chunkGot.TryGetValue(k, out b); got = true; }
+                        }
+                        lock (chunkWait) { chunkWait.Remove(k); chunkGot.Remove(k); }
+                        if (!got) throw new Exception("the services host stopped answering; it will pick up later");
+                        if (b == null) throw new Exception("the host has a newer copy now; starting over later");
+                        fs.Write(b, 0, b.Length); fs.Flush(); x.Next++;
+                        File.WriteAllText(meta, Program.Json.Serialize(new Dictionary<string, object> { { "ts", x.Ts }, { "sha", x.Sha }, { "next", x.Next } }));
+                        if ((DateTime.UtcNow - lastPub).TotalSeconds > 2) { lastPub = DateTime.UtcNow; Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", Net.Online } }); }
+                        Thread.Sleep(150);   // leave room on the links for everything else
+                    }
+                }
+                byte[] gz = File.ReadAllBytes(part); string sha; using (var h = System.Security.Cryptography.SHA256.Create()) sha = Convert.ToBase64String(h.ComputeHash(gz));
+                if (sha != x.Sha) { File.Delete(part); File.Delete(meta); throw new Exception("the copy didn't check out; it will start over later"); }
+                string target = FilePathOf(x.Name), tmp = target + ".new";
+                using (var src = new System.IO.Compression.GZipStream(new MemoryStream(gz), System.IO.Compression.CompressionMode.Decompress)) using (var o = File.Create(tmp)) src.CopyTo(o);
+                if (File.Exists(target)) File.Delete(target); File.Move(tmp, target);
+                File.SetLastWriteTimeUtc(target, new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(x.Ts));
+                File.Delete(part); File.Delete(meta);
+                if (x.Name == "faa") AcRegistry.Reload(); else LightList.Reload();
+                x.State = "done"; x.Done = DateTime.UtcNow;
+                Log.Write("Copied the " + (x.Name == "faa" ? "FAA registry" : "Light List") + " from " + x.From + " (" + (x.Size / 1048576.0).ToString("0.0") + " MB over the links)");
+            }
+            catch (Exception ex) { x.State = "stopped: " + ex.Message; Log.Write("Copying the " + (x.Name == "faa" ? "FAA registry" : "Light List") + " from " + x.From + " stopped: " + ex.Message); fileAskAt = DateTime.UtcNow.AddMinutes(-8); }
+            Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", Net.Online } });
+        }
         // ---- APRS messages across linked stations: the addressed station sends its ack (and replies) back the way the
         // message came, through the linked station that heard it by radio, or through the services host for APRS-IS.
         // On the radio it goes out as third-party traffic from that station's own callsign, carrying the addressed call inside.
@@ -3658,6 +3915,7 @@ namespace CommsUnit
         public static string NameOfPublic(string id) { return string.IsNullOrEmpty(id) ? null : NameOf(id); }
         // Shared highlights: kept by item, so a station that was off catches up to the latest state (on or cleared).
         public static void ShareHl(Dictionary<string, object> e) { if (on) Originate("hl", "chat", null, new Dictionary<string, object> { { "entry", e }, { "what", "a highlight" } }, "hl:" + J(e, "key")); }
+        static string TagKey(Dictionary<string, object> msg) { var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var e = d != null && d.ContainsKey("entry") ? d["entry"] as Dictionary<string, object> : null; return e == null ? J(msg, "id") : J(e, "kind") + ":" + J(e, "key"); }
         static string HlKey(Dictionary<string, object> msg) { var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var e = d != null && d.ContainsKey("entry") ? d["entry"] as Dictionary<string, object> : null; return J(e, "key") ?? J(msg, "id"); }
         public static string MyNamePublic { get { return MyName; } }
         public static void ShareObjLog(Dictionary<string, object> e) { if (on) Originate("objLog", "chat", null, new Dictionary<string, object> { { "entry", e } }, "ol:"); }
@@ -3875,7 +4133,7 @@ namespace CommsUnit
                 var x = new Dictionary<string, object>(st); int h; x["reach"] = hops.TryGetValue(J(st, "id"), out h) ? (object)h : null;
                 x["age"] = Jobs.Now() - L(st, "heard"); ms.Add(x);
             }
-            return new Dictionary<string, object> { { "on", Enabled }, { "listening", on }, { "port", MyPort }, { "name", MyName }, { "id", MyId }, { "peers", ps }, { "found", fs },
+            return new Dictionary<string, object> { { "on", Enabled }, { "linkOn", Settings.Get("linkOn") == "true" }, { "signedOff", SignedOffAt }, { "listening", on }, { "port", MyPort }, { "name", MyName }, { "id", MyId }, { "peers", ps }, { "found", fs },
                 { "gateway", GatewayId == null ? null : new Dictionary<string, object> { { "id", GatewayId }, { "name", NameOf(GatewayId) }, { "me", GatewayId == MyId }, { "reach", GatewayId == MyId || Hops().ContainsKey(GatewayId) } } },
                 { "hostAct", HostActState() }, { "linkedCount", Hops().Keys.Count(x => x != MyId) },
                 { "gwDecline", GwDeclined }, { "gwAlone", GwAlone },
@@ -4189,6 +4447,13 @@ namespace CommsUnit
             var faa = Path.Combine(Program.AppDataDir, "faa-registry.tsv");
             rows.Add(Row("faa", "FAA aircraft registry", Svc2("faa", AcRegistry.State == "downloading" || File.Exists(faa)), AcRegistry.State == "downloading" ? "Downloading" : "Checked monthly", File.Exists(faa) ? "Saved " + Age(File.GetLastWriteTimeUtc(faa)) + ", " + (new FileInfo(faa).Length / 1048576.0).ToString("0") + " MB" : ""));
             rows.Add(Row("lightlist", "Coast Guard Light List (buoys and lights)", Svc2("lightlist", LightList.Count > 0 || LightList.State == "downloading"), LightList.State == "downloading" ? "Downloading " + LightList.Detail : LightList.Districts.Length > 0 ? "District " + LightList.Districts + ", checked weekly" : "", LightList.Count > 0 ? LightList.Count.ToString("N0") + " aids, saved " + Age(LightList.Fetched) : ""));
+            foreach (var nm in new[] { "faa", "lightlist" })
+            {
+                var x = Links.XferOf(nm); if (x == null) continue; string what = nm == "faa" ? "FAA registry" : "Light List";
+                string det = x.State == "copying" ? (x.Next * 100 / Math.Max(1, x.Chunks)) + "% of " + (x.Size / 1048576.0).ToString("0.0") + " MB over the links"
+                    : x.State == "done" ? "Copy of " + new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(x.Ts).ToLocalTime().ToString("d MMM yyyy") + " received " + x.Done.ToLocalTime().ToString("HH:mm") : x.State.Replace("stopped: ", "Stopped: ");
+                rows.Add(Row("share:" + nm, what + " from " + x.From, x.State == "copying" ? "copying" : x.State == "done" ? "ok" : "down", det, ""));
+            }
             string conf = Jobs.TncConfPath(); bool ig = DwConf.HasIgate(conf);
             rows.Add(Row("igate", "Dire Wolf igate", !ig ? "unused" : !Jobs.TncRunning ? "idle" : Svc2("igate", true), !ig ? "No igate in direwolf.conf" : !Jobs.TncRunning ? "Runs when the TNC is started" : "", ""));
             rows.Add(Row("actypes", "Aircraft types (hexdb.io)", Svc2("actypes", AcTypes.Enabled && (AcTypes.Lookups > 0 || svcs.ContainsKey("actypes"))), AcTypes.Enabled ? "Each aircraft looked up once, for its shape on the map" : "Turned off in Configuration", AcTypes.Count > 0 ? AcTypes.Count.ToString("N0") + " aircraft types saved" : ""));
@@ -4565,6 +4830,9 @@ namespace CommsUnit
         static string Base { get { var v = Settings.Get("lightListBase"); return string.IsNullOrEmpty(v) ? "https://navcen.uscg.gov/sites/default/files/msi/" : v; } }
         static readonly Dictionary<string, int> Parts = new Dictionary<string, int> { { "01", 10 }, { "05", 9 }, { "07", 15 }, { "08", 10 }, { "09", 5 }, { "11", 2 }, { "13", 3 }, { "14", 1 }, { "17", 2 } };
         // Which districts cover a position (rough boxes; neighbours included near the edges).
+        public static string SavedDistricts() { Load(); return Districts ?? ""; }
+        public static string WantDistricts() { var pos = Station.Pos(); return pos == null ? "" : string.Join(",", DistrictsFor(Convert.ToDouble(pos["lat"]), Convert.ToDouble(pos["lon"]))); }
+        public static void Reload() { lock (gate) { aids = null; } Load(); }
         static List<string> DistrictsFor(double lat, double lon)
         {
             var o = Settings.Get("lightListDistricts"); if (!string.IsNullOrEmpty(o)) return o.Split(',').Select(x => x.Trim().PadLeft(2, '0')).Where(Parts.ContainsKey).ToList();
@@ -6446,6 +6714,7 @@ namespace CommsUnit
             if (File.Exists(FilePath)) { lock (gate) State = "loading"; ThreadPool.QueueUserWorkItem(_ => { Load(); if ((DateTime.UtcNow - FileDate).TotalDays > 31 || NeedsKinds) Download(); }); }
         }
 
+        public static void Reload() { lock (gate) { byHex = null; State = "none"; Count = 0; } ThreadPool.QueueUserWorkItem(_ => { lock (gate) State = "loading"; Load(); }); }
         static void Load()
         {
             try
@@ -6605,6 +6874,14 @@ namespace CommsUnit
         }
 
         static string Override(string n, string hex)
+        {
+            var mine = OwnOverride(n, hex); if (mine != null) return mine;
+            // a tag shared by a linked CommsUnit, when this station has none of its own
+            string sv = Links.SharedTag("ac", hex) ?? (n != null ? Links.SharedTag("ac", n) ?? (n.StartsWith("N") ? Links.SharedTag("ac", n.Substring(1)) : null) : null);
+            if (sv == null) return null; sv = sv.ToLowerInvariant();
+            return sv == "law" || sv == "fire" || sv == "med" || sv == "mil" || sv == "cg" || sv == "hl" ? sv : null;
+        }
+        static string OwnOverride(string n, string hex)
         {
             string text = Settings.Get("acRoles"); if (string.IsNullOrEmpty(text)) return null;
             foreach (var raw in text.Split(new[] { '\n' }))
@@ -6956,11 +7233,18 @@ namespace CommsUnit
         // Roles: hl (highlight), cg, law, sar, wsf. Returns null when the ship isn't tagged.
         public static string ShipTag(string mmsi, string name)
         {
+            var mine = OwnShipTag(mmsi, name); if (mine != null) return mine;
+            name = (name ?? "").ToUpperInvariant().Trim();
+            var sv = Links.SharedTag("sh", mmsi) ?? (name.Length > 0 ? Links.SharedTag("sh", name) : null);
+            return sv == null ? null : NormRole(sv);
+        }
+        static string OwnShipTag(string mmsi, string name)
+        {
             string text = Settings.Get("shRoles"); if (string.IsNullOrEmpty(text)) return null;
             name = (name ?? "").ToUpperInvariant().Trim();
             foreach (var raw in text.Split('\n'))
             {
-                var l = raw.Trim(); if (l.Length == 0 || l.StartsWith("#")) continue;
+                bool pv; var l = Links.StripPrivate(raw.Trim(), out pv).Trim(); if (l.Length == 0 || l.StartsWith("#")) continue;
                 int sp = l.LastIndexOfAny(new[] { ' ', '\t', ',' }); if (sp < 1) continue;
                 string key = l.Substring(0, sp).Trim().TrimEnd(',').ToUpperInvariant(), role = NormRole(l.Substring(sp + 1));
                 if (role == null) continue;
@@ -10102,6 +10386,16 @@ namespace CommsUnit
                             }
                             SendJson(s, Tempest.Now()); return;
                         }
+                    case "/api/tags":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                try { Links.EditShared(Str(b, "kind"), Str(b, "key"), Str(b, "value"), Str(b, "action") == "remove"); }
+                                catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; }
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "shared", Links.TagList() }, { "me", Links.MyIdPublic ?? "" }, { "on", Links.On } }); return;
+                        }
                     case "/api/tactical":
                         {
                             if (r.Method == "POST") { var b = Body(r); Settings.Set("tactical", Str(b, "list") ?? ""); }
@@ -10509,11 +10803,13 @@ namespace CommsUnit
                             if (r.Method == "POST")
                             {
                                 var b = Body(r); string act = Str(b, "action") ?? "";
-                                if (act == "on") { Settings.Set("linkOn", Str(b, "on") == "true" ? "true" : "false"); if (!string.IsNullOrEmpty(Str(b, "name"))) Settings.Set("linkName", Str(b, "name")); int lp; if (int.TryParse(Str(b, "port"), out lp) && lp > 0) Settings.Set("linkPort", lp.ToString()); Links.Apply(); }
+                                if (act == "on") { Settings.Set("linkOn", Str(b, "on") == "true" ? "true" : "false"); if (!string.IsNullOrEmpty(Str(b, "name"))) Settings.Set("linkName", Str(b, "name")); int lp; if (int.TryParse(Str(b, "port"), out lp) && lp > 0) Settings.Set("linkPort", lp.ToString()); if (Str(b, "on") == "true" && Links.SignedOffAt > 0) Links.Rejoin(); else Links.Apply(); }
                                 else if (act == "pair") { var tok = Links.Pair(Str(b, "addr"), Int(b, "port") > 0 ? Int(b, "port") : 7373, Str(b, "network")); var res = Links.Get(); res["token"] = tok; SendJson(s, res); return; }
                                 else if (act == "code") { var res = Links.Get(); res["paired"] = Links.FinishPair(Str(b, "token"), Str(b, "code")); SendJson(s, res); return; }
                                 else if (act == "update") Links.Update(Str(b, "id"), b);
                                 else if (act == "unpair") Links.Unpair(Str(b, "id"));
+                                else if (act == "signoff") { string did; try { did = Links.SignOff(); } catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; } var res = Links.Get(); res["handed"] = did; SendJson(s, res); return; }
+                                else if (act == "rejoin") Links.Rejoin();
                                 else if (act == "testRf") { Links.TestRf(Str(b, "line") ?? ""); SendJson(s, Ok()); return; }
                                 else if (act == "gwDecline") Links.SetDecline(Str(b, "on") == "true");
                                 else if (act == "nc") Links.NcAction(Str(b, "op"), Str(b, "on"));

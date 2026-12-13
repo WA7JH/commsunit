@@ -1013,6 +1013,21 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.9.0
+- FAA registry and Light List from the services host: a linked station
+  without them, or with an older copy, gets the host's over the links in the
+  background. Interrupted copies pick up where they stopped. Progress is on
+  the Network page.
+- Shared tags: aircraft tags, ship tags and tactical names are shared with
+  linked CommsUnits. Each list now has your own tags and, under them, the
+  shared ones with who made them. Change or remove a shared entry everywhere.
+  End a line with "private" to keep it on your station.
+- Sign off: leaving for somewhere off the network? Sign off hands on Net
+  Control, backup and services host roles, and the other stations show
+  "Signed off" instead of a warning. Rejoin catches you up.
+- Forms, highlights, object changes and the object log are now kept 7 days
+  for stations that are away (before, 2 hours).
+
 What's new in 3.8.0
 - Packet terminal (Operate > Packet terminal): connected-mode packet through
   Dire Wolf's AGW port, for BBSes, nodes and other stations. Several sessions
