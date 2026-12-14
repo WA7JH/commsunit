@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.20. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.21. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -67,6 +67,7 @@ From 3.14, CommsUnit updates itself:
 - **Linked stations** get the update from the services host over the links, so a field station without internet can update too.
 - **Configuration > Updates** has **Check now**, **Go back to the previous version** (the one before the last update is kept), **Make a desktop shortcut**, and two settings: check automatically (on), and install automatically (off, so an update never happens mid-net unless you choose that).
 - Shortcuts to CommsUnit on the desktop, in the Start menu and on the taskbar keep working after an update: CommsUnit points any that Windows moved to the old program back at the new one.
+- **Pin to the taskbar:** right-click CommsUnit's window on the taskbar and choose **Pin to taskbar**. The pin starts CommsUnit with its own icon, and the open window shares that button.
 
 By hand, or for versions before 3.14: download the new zip and unzip it over the old one. If CommsUnit runs as a Windows service, stop the service in Windows **Services** first, then start it again afterward. Your settings live in `%LOCALAPPDATA%\CommsUnit`, so an update doesn't touch them. The **What's new** sections at the end of `README - CommsUnit.txt` list the changes in each version.
 
@@ -321,7 +322,7 @@ Messages to and from your callsign show as conversations.
 **Messages > APRS services** has simple forms for the common APRS message services. Each form shows exactly what it sends, and the answer arrives in that service's conversation.
 
 - **Ask a station:** its position now, who it hears directly, its path, resend its objects, what it answers, or its software. There's also an **Ask** button in a station's map window.
-- **Text a phone (SMSGTE),** US and Canada, with a phone book.
+- **Text a phone,** through the APRS SMS gateway (callsign SMS) in the US, Puerto Rico, Canada, Australia and the UK, with a phone book. The phone's owner signs up once at [aprs.wiki](https://aprs.wiki/) (the SMS Gateway page) before texts get through. Replies come from SMS, starting with the phone number. **Get texts I missed** asks the gateway to resend any you didn't get.
 - **Email through Winlink APRSLink (WLNK-1):** list, read, reply, delete and send. Longer text goes in parts.
 - **ANSRVR groups:** join, send, leave, list. Groups you join here are renewed every 11 hours so your membership doesn't lapse.
 - **More services:**
@@ -562,6 +563,10 @@ What viewers get: stations and objects heard by radio, by internet and from link
 - **New screens start with** sets what a browser or Roku shows the first time (dark map, labels, APRS stations, objects, aircraft, ships, buoys and lights, drawings, animations). Each screen then keeps its own choices.
 - **New PIN** shuts out every screen using the old one. **Port** is 8750 unless you change it.
 - Untick the box to stop sharing.
+
+### The map as your screen saver
+
+**Screen saver**, under Share the map, shows the live map full screen when the computer sits idle (after 1 minute to 1 hour, your choice), and keeps it updating. A key, a click or moving the mouse ends it, and Windows asks for your password, so the computer stays locked. Share the map has to be on. CommsUnit sets it in Windows for you (it's listed in Windows' screen saver settings as **CommsUnit Map**), and turning it off puts back the screen saver you had before. If you lock the computer yourself (Windows key + L), Windows shows its lock screen; whether the screen saver then takes over after the idle time depends on Windows' settings. If your organization sets the screen saver, Windows may ignore this one.
 
 ### The map on a Roku TV
 

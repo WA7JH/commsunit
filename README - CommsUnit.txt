@@ -389,7 +389,8 @@ APRS SERVICES
     its path (?APRST), resend its objects (?APRSO), what it answers
     (?APRS?), its software (?VER). Also from the Ask button in a station's
     map window or a conversation.
-  - Text a phone (SMSGTE, US and Canada), with a phone book.
+  - Text a phone (the APRS SMS gateway: US, Puerto Rico, Canada, Australia,
+    UK; the phone signs up once at aprs.wiki), with a phone book.
   - Email through Winlink APRSLink (WLNK-1): list, read, reply, delete and
     send. Longer text goes in parts, each after the last is acknowledged.
   - ANSRVR groups: join, send, leave, list. Groups you join here are
@@ -1012,6 +1013,18 @@ What's new in 2.5.0
     30 minutes, as third-party packets.
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
+
+What's new in 3.21.0
+- Text a phone now uses the APRS SMS gateway (callsign SMS, run by NA7Q).
+  The old SMSGTE gateway has been offline since 2025. The phone's owner
+  signs up once at aprs.wiki (the SMS Gateway page). New: "Get texts I
+  missed". Works in the US, Puerto Rico, Canada, Australia and the UK.
+- Map screen saver: Configuration > Station > Share the map > Screen
+  saver shows the live map full screen when the computer sits idle. A
+  key, click or mouse move ends it and Windows asks for your password.
+- Taskbar: CommsUnit's window shows as CommsUnit with its own icon, joins
+  a pinned CommsUnit button instead of making a second one, and pinning
+  the window pins CommsUnit (not Edge). Pins made before are fixed.
 
 What's new in 3.20.1
 - After an update, the window that was open reconnects within a second or

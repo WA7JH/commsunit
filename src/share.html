@@ -15,6 +15,7 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
 #mapBox.still *{animation:none !important}
 #mapBox.still .acico .st,#mapBox.still .acico .bc{opacity:1}#mapBox.still .acico .halo{display:none}
 #mapBox.dark{background:#1a1f24}
+.saver,.saver *{cursor:none !important}.saver #showBtn,.saver #home,.saver #showMenu{display:none !important}
 #mapBox.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
 .leaflet-popup-content{font-size:13px;line-height:1.45}.leaflet-popup-content b{font-size:14px}
 .hidelabels .lab{display:none}
@@ -56,7 +57,10 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 <script src="/mapdraw.js"></script>
 <script>
 // The view-only map: CommsUnit's map items, refreshed every 5 seconds. Nothing here can change or send anything.
-const map = L.map('mapBox', {zoomControl:true, worldCopyJump:true}).setView([47.6, -122.6], 10);
+// As CommsUnit's screen saver (?saver=1): just the map, no buttons, popups or cursor.
+const SAVER = new URLSearchParams(location.search).get('saver') === '1';
+if (SAVER) document.documentElement.classList.add('saver');
+const map = L.map('mapBox', {zoomControl:!SAVER, worldCopyJump:true}).setView([47.6, -122.6], 10);
 const box = document.getElementById('mapBox');
 // Icon size follows the zoom a little, as on CommsUnit's own map.
 MAPDRAW.sz = () => Math.round(Math.max(16, Math.min(48, 26 * Math.pow(2, (map.getZoom() - 11) * 0.15))));
@@ -105,9 +109,9 @@ function draw(it){
   const sig = ic.options.className + '|' + String(ic.options.html || '').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
   let m = marks[it.id];
   const lamp = () => { const el = m.getElement(); if (el && ic._lamp) LAMPS.add(el.querySelector('.lamp'), ic._lamp, e.key); };
-  if (!m) { m = marks[it.id] = L.marker([it.lat, it.lon], {icon:ic, keyboard:false}); m.on('add', lamp); m.addTo(map); m.bindPopup(''); m._sig = sig; }
+  if (!m) { m = marks[it.id] = L.marker([it.lat, it.lon], {icon:ic, keyboard:false}); m.on('add', lamp); m.addTo(map); if (!SAVER) m.bindPopup(''); m._sig = sig; }
   else { m.setLatLng([it.lat, it.lon]); if (m._sig !== sig) { m.setIcon(ic); m._sig = sig; lamp(); } }
-  m.setPopupContent(popup(it));
+  if (!SAVER) m.setPopupContent(popup(it));
 }
 async function load(){
   try {

@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.20.1.0")]
+[assembly: AssemblyVersion("3.21.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.20.1.0")]
+[assembly: AssemblyFileVersion("3.21.0.0")]
 
 namespace CommsUnit
 {
@@ -74,6 +74,7 @@ namespace CommsUnit
             try { Directory.CreateDirectory(AppDataDir); } catch { }
             Log.Start(Path.Combine(AppDataDir, "studio.log"));
             if (migrated) Log.Write("Copied settings from the Dire Wolf Studio folder (" + oldDir + ")");
+            if (IsWindows && Saver.IsSaverStart(args)) { try { return Saver.Run(args); } catch (Exception ex) { Log.Write("Screen saver: " + ex.Message); return 1; } }
 
             Jobs.DwLogPath = Path.Combine(AppDataDir, "direwolf.log");   // everything Dire Wolf prints, for troubleshooting
             try { if (File.Exists(Jobs.DwLogPath) && new FileInfo(Jobs.DwLogPath).Length > 2 * 1024 * 1024) { File.Copy(Jobs.DwLogPath, Jobs.DwLogPath + ".old", true); File.Delete(Jobs.DwLogPath); } } catch { }
@@ -861,6 +862,7 @@ namespace CommsUnit
         public static void Hide() { var i = current; if (i != null) try { i.Visible = false; } catch { } }
         public static void Run(string url)
         {
+            TaskbarId.Start();
             var ctx = new System.Windows.Forms.ApplicationContext();
             var icon = new System.Windows.Forms.NotifyIcon(); current = icon;
             try { icon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location); } catch { icon.Icon = System.Drawing.SystemIcons.Application; }
@@ -5337,7 +5339,7 @@ namespace CommsUnit
         static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
         static double D(Dictionary<string, object> o, string k, double def) { double v; return double.TryParse(S(o, k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : def; }
         static bool B(Dictionary<string, object> o, string k, bool def) { var s = S(o, k).ToLowerInvariant(); return s == "true" ? true : s == "false" ? false : def; }
-        public static readonly string[] Reserved = { "ANSRVR", "CQSRVR", "WXBOT", "WHO-IS", "WHO-15", "WHERE", "WHERE-IS", "SMSGTE", "WLNK-1", "QRU", "AVRS", "EMAIL", "EMAIL-2", "FIND", "BLN", "NWS", "CQ", "QST", "ALL", "APRS", "ID", "BEACON" };
+        public static readonly string[] Reserved = { "ANSRVR", "CQSRVR", "WXBOT", "WHO-IS", "WHO-15", "WHERE", "WHERE-IS", "SMSGTE", "SMS", "WLNK-1", "QRU", "AVRS", "EMAIL", "EMAIL-2", "FIND", "BLN", "NWS", "CQ", "QST", "ALL", "APRS", "ID", "BEACON" };
 
         public static List<Dictionary<string, object>> Cfg()
         {
@@ -6198,7 +6200,7 @@ namespace CommsUnit
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); Geofences.Init(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(5000); try { WinService.FixLinks(); } catch (Exception ex) { Log.Write("Shortcuts: couldn't check them: " + ex.Message); } }); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); Geofences.Init(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(5000); Saver.Refresh(); try { WinService.FixLinks(); } catch (Exception ex) { Log.Write("Shortcuts: couldn't check them: " + ex.Message); } }); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -8417,6 +8419,291 @@ namespace CommsUnit
     }
     // Opening the window minimized (at sign-in): Edge doesn't always honor the minimized start, so CommsUnit minimizes
     // the new Edge/Chrome window itself once it appears.
+    // ---------------------------------------------------------------- Taskbar (3.21): CommsUnit's window is an Edge window in
+    // app mode, so Windows would group it with Edge and pin Edge. Tagging the window with CommsUnit's own taskbar ID, and what
+    // to start and which icon to show when it's pinned, makes it one CommsUnit button with the CU icon. CommsUnit's
+    // shortcuts carry the same ID, so a pinned shortcut and the open window share a button.
+    static class TaskbarId
+    {
+        public const string Id = "WA7JH.CommsUnit";
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPropertyStore
+        {
+            [PreserveSig] int GetCount(out uint c);
+            [PreserveSig] int GetAt(uint i, out PropertyKey k);
+            [PreserveSig] int GetValue(ref PropertyKey k, [Out] PropVariant v);
+            [PreserveSig] int SetValue(ref PropertyKey k, [In] PropVariant v);
+            [PreserveSig] int Commit();
+        }
+        [StructLayout(LayoutKind.Sequential, Pack = 4)] struct PropertyKey { public Guid fmtid; public uint pid; }
+        [StructLayout(LayoutKind.Explicit)] class PropVariant { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(16)] public IntPtr pad; }
+        [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, [Out, MarshalAs(UnmanagedType.Interface)] out IPropertyStore store);
+        [DllImport("ole32.dll")] static extern int PropVariantClear([In, Out] PropVariant v);
+        delegate bool EnumProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+        static readonly Guid AppModel = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+        static PropertyKey Key(uint pid) { return new PropertyKey { fmtid = AppModel, pid = pid }; }
+        const uint PidId = 5, PidRelaunchCommand = 2, PidRelaunchIcon = 3, PidRelaunchName = 4;
+
+        static void Set(IPropertyStore ps, uint pid, string value)
+        {
+            var k = Key(pid); var v = new PropVariant { vt = 31, p = Marshal.StringToCoTaskMemUni(value) };   // VT_LPWSTR
+            try { ps.SetValue(ref k, v); } finally { Marshal.FreeCoTaskMem(v.p); }
+        }
+        static string Get(IPropertyStore ps, uint pid)
+        {
+            var k = Key(pid); var v = new PropVariant();
+            if (ps.GetValue(ref k, v) != 0) return null;
+            try { return v.vt == 31 && v.p != IntPtr.Zero ? Marshal.PtrToStringUni(v.p) : null; } finally { PropVariantClear(v); }
+        }
+        static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
+
+        // Tag one window (once; again if the browser changes it back).
+        static bool Tag(IntPtr h)
+        {
+            var iid = typeof(IPropertyStore).GUID; IPropertyStore ps;
+            if (SHGetPropertyStoreForWindow(h, ref iid, out ps) != 0 || ps == null) return false;
+            try
+            {
+                if (Get(ps, PidId) == Id) return true;
+                Set(ps, PidRelaunchCommand, "\"" + Exe + "\"");
+                Set(ps, PidRelaunchIcon, Exe + ",0");
+                Set(ps, PidRelaunchName, "CommsUnit");
+                Set(ps, PidId, Id);   // last: the taskbar reads the others when the ID changes
+                ps.Commit();
+                return true;
+            }
+            finally { Marshal.ReleaseComObject(ps); }
+        }
+        // CommsUnit's windows: app-mode browser windows titled with CommsUnit (an ordinary browser window's title ends
+        // with the browser's name, and is left alone).
+        static List<IntPtr> Windows()
+        {
+            var r = new List<IntPtr>();
+            EnumWindows((h, l) =>
+            {
+                if (!IsWindowVisible(h)) return true;
+                var c = new StringBuilder(64); GetClassName(h, c, 64); if (c.ToString() != "Chrome_WidgetWin_1") return true;
+                var t = new StringBuilder(256); GetWindowText(h, t, 256); string title = t.ToString();
+                if (title.IndexOf("CommsUnit", StringComparison.OrdinalIgnoreCase) < 0) return true;
+                if (title.IndexOf("Microsoft", StringComparison.OrdinalIgnoreCase) >= 0 || title.IndexOf("Google Chrome", StringComparison.OrdinalIgnoreCase) >= 0 || title.IndexOf("Brave", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                r.Add(h); return true;
+            }, IntPtr.Zero);
+            return r;
+        }
+        static int started;
+        // Every few seconds, tag CommsUnit's windows (new ones, and any the browser changed back).
+        public static void Start()
+        {
+            if (!Program.IsWindows || Program.ServiceMode || Interlocked.Exchange(ref started, 1) == 1) return;
+            var t = new Thread(() =>
+            {
+                bool told = false;
+                while (true)
+                {
+                    try { foreach (var h in Windows()) if (!Tag(h) && !told) { told = true; Log.Write("Taskbar: couldn't tag a CommsUnit window"); } }
+                    catch (Exception ex) { if (!told) { told = true; Log.Write("Taskbar: " + ex.Message); } }
+                    Thread.Sleep(3000);
+                }
+            }) { IsBackground = true, Name = "taskbar" };
+            t.SetApartmentState(ApartmentState.STA); t.Start();
+        }
+        // Put CommsUnit's taskbar ID on a shortcut file.
+        public static void TagLink(string lnk)
+        {
+            if (!Program.IsWindows) return;
+            object o = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046")));   // ShellLink
+            try
+            {
+                var pf = (System.Runtime.InteropServices.ComTypes.IPersistFile)o;
+                pf.Load(lnk, 2);   // read and write
+                var ps = (IPropertyStore)o;
+                if (Get(ps, PidId) == Id) return;
+                Set(ps, PidId, Id); ps.Commit();
+                pf.Save(lnk, true);
+            }
+            finally { Marshal.ReleaseComObject(o); }
+        }
+    }
+
+    // ---------------------------------------------------------------- Map screen saver (3.21): "CommsUnit Map.scr", a copy of
+    // CommsUnit.exe that Windows runs as the screen saver. It shows the shared map full screen in a kiosk browser window and
+    // ends at the first key, click or real mouse movement; with "On resume, display logon screen", Windows then asks for
+    // the password. It reads from Share the map, so it's view-only.
+    static class Saver
+    {
+        const string ScrName = "CommsUnit Map.scr";
+        public static string ScrPath { get { return Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), ScrName); } }
+        [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint u, IntPtr p, uint f);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetShortPathName(string l, StringBuilder s, uint n);
+        [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint cb; public uint t; }
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput li);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+        const string Desk = @"Control Panel\Desktop";
+
+        // Started by Windows as the screen saver? (/s show, /p preview, /c settings; a .scr opened with nothing is settings)
+        public static bool IsSaverStart(string[] args)
+        {
+            bool scr = Path.GetExtension(Assembly.GetExecutingAssembly().Location).Equals(".scr", StringComparison.OrdinalIgnoreCase);
+            string a = args.Length > 0 ? args[0].ToLowerInvariant() : "";
+            return scr || a.StartsWith("/s") || a.StartsWith("/p") || a.StartsWith("/c") && a.Length <= 2 + 12 && !a.StartsWith("/c:\\");
+        }
+        public static int Run(string[] args)
+        {
+            string a = args.Length > 0 ? args[0].ToLowerInvariant() : "/c";
+            if (a.StartsWith("/p")) return 0;   // the little preview in Windows' settings: nothing to draw there
+            if (!a.StartsWith("/s"))
+            {
+                System.Windows.Forms.MessageBox.Show("This is CommsUnit's map screen saver.\n\nTurn it on, and choose when it starts, in CommsUnit: Configuration > Station > Share the map > Screen saver.", "CommsUnit Map", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
+                return 0;
+            }
+            Show();
+            return 0;
+        }
+
+        static void Show()
+        {
+            System.Windows.Forms.Application.EnableVisualStyles();
+            string url = null;
+            if (MapShare.On)
+            {
+                string u = "http://127.0.0.1:" + MapShare.Port + "/";
+                try { var rq = (HttpWebRequest)WebRequest.Create(u + "items.json?pin=" + MapShare.Pin); rq.Timeout = 3000; rq.Proxy = null; using (var rs = (HttpWebResponse)rq.GetResponse()) if ((int)rs.StatusCode == 200) url = u + "?pin=" + MapShare.Pin + "&saver=1"; } catch { }
+            }
+            Process browser = null; var before = MinWin.Windows();
+            if (url != null)
+            {
+                string profile = Path.Combine(Program.AppDataDir, "SaverView");
+                foreach (var exe in Ui.Browsers())
+                {
+                    if (!File.Exists(exe)) continue;
+                    try
+                    {
+                        string kiosk = exe.EndsWith("msedge.exe", StringComparison.OrdinalIgnoreCase) ? "--kiosk \"" + url + "\" --edge-kiosk-type=fullscreen" : "--kiosk \"" + url + "\"";
+                        browser = Process.Start(new ProcessStartInfo(exe, kiosk + " --user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check --hide-crash-restore-bubble --disable-features=Translate,msEdgeSidebarV2 --disable-sync") { UseShellExecute = true });
+                        break;
+                    }
+                    catch { }
+                }
+            }
+            // Over every screen, a window that catches input: almost clear over the map, black on other screens (or on
+            // all of them, with a note, when there's no map to show).
+            var forms = new List<System.Windows.Forms.Form>();
+            System.Windows.Forms.Label note = null;
+            foreach (var sc in System.Windows.Forms.Screen.AllScreens)
+            {
+                var f = new System.Windows.Forms.Form { FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Bounds = sc.Bounds, TopMost = true, ShowInTaskbar = false, BackColor = System.Drawing.Color.Black, Text = "CommsUnit Map" };
+                if (sc.Primary && browser != null) f.Opacity = 0.01;
+                if (sc.Primary && browser == null)
+                {
+                    note = new System.Windows.Forms.Label { AutoSize = true, ForeColor = System.Drawing.Color.FromArgb(120, 130, 140), Font = new System.Drawing.Font("Segoe UI", 16), Text = "CommsUnit Map\r\nThe map shows here when CommsUnit is running and Share the map is on." };
+                    f.Controls.Add(note);
+                }
+                forms.Add(f);
+            }
+            System.Windows.Forms.Cursor.Hide();
+            var start = System.Windows.Forms.Cursor.Position; var li = new LastInput { cb = 8 }; GetLastInputInfo(ref li); uint last = li.t;
+            var began = DateTime.UtcNow; var rnd = new Random();
+            var timer = new System.Windows.Forms.Timer { Interval = 150 };
+            Action end = () => { timer.Stop(); foreach (var f in forms) try { f.Close(); } catch { } System.Windows.Forms.Application.ExitThread(); };
+            int tick = 0;
+            timer.Tick += (s, e) =>
+            {
+                tick++;
+                if ((DateTime.UtcNow - began).TotalMilliseconds < 1500) { var l0 = new LastInput { cb = 8 }; GetLastInputInfo(ref l0); last = l0.t; start = System.Windows.Forms.Cursor.Position; return; }
+                var p = System.Windows.Forms.Cursor.Position; var l = new LastInput { cb = 8 }; GetLastInputInfo(ref l);
+                double moved = Math.Sqrt(Math.Pow(p.X - start.X, 2) + Math.Pow(p.Y - start.Y, 2));
+                if (moved > 12 || (l.t != last && moved < 1)) { end(); return; }   // a real move, or a key or click (a nudge of the mouse alone doesn't count)
+                last = l.t;
+                if (tick % 7 == 0) foreach (var f in forms) { f.TopMost = true; f.BringToFront(); }   // stay over the kiosk window
+                if (note != null && tick % 200 == 0) { var b = forms[0].ClientSize; note.Location = new System.Drawing.Point(rnd.Next(20, Math.Max(21, b.Width - note.Width - 20)), rnd.Next(20, Math.Max(21, b.Height - note.Height - 20))); }   // moves now and then (burn-in)
+            };
+            foreach (var f in forms) { f.KeyDown += (s, e) => end(); f.MouseDown += (s, e) => end(); f.Show(); }
+            if (note != null) note.Location = new System.Drawing.Point(60, 60);
+            timer.Start();
+            System.Windows.Forms.Application.Run();
+            // close the kiosk window politely, then make sure
+            try { foreach (var h in MinWin.Windows().Except(before)) PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero); } catch { }   // WM_CLOSE
+            try { if (browser != null && !browser.HasExited && !browser.WaitForExit(2000)) browser.Kill(); } catch { }
+        }
+
+        // ---- the setting (in the person's own Windows settings, so not from the service)
+        static Microsoft.Win32.RegistryKey Key(bool write) { return Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Desk, write); }
+        static string Short(string p) { var sb = new StringBuilder(520); return GetShortPathName(p, sb, 520) > 0 ? sb.ToString() : p; }
+        static bool IsOurs(string v) { if (string.IsNullOrEmpty(v)) return false; try { return string.Equals(Path.GetFullPath(v), Path.GetFullPath(ScrPath), StringComparison.OrdinalIgnoreCase) || string.Equals(v, Short(ScrPath), StringComparison.OrdinalIgnoreCase) || Path.GetFileName(v).Equals(ScrName, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(v).ToUpperInvariant().StartsWith("COMMSU~"); } catch { return false; } }
+        public static Dictionary<string, object> Status()
+        {
+            var d = new Dictionary<string, object> { { "windows", Program.IsWindows && !Program.ServiceMode }, { "on", false }, { "minutes", 10 }, { "policy", false } };
+            if (!Program.IsWindows || Program.ServiceMode) return d;
+            try
+            {
+                using (var k = Key(false))
+                {
+                    string scr = k == null ? null : Convert.ToString(k.GetValue("SCRNSAVE.EXE"));
+                    int secs; int.TryParse(k == null ? null : Convert.ToString(k.GetValue("ScreenSaveTimeOut")), out secs);
+                    d["on"] = IsOurs(scr) && (k == null || Convert.ToString(k.GetValue("ScreenSaveActive")) != "0");
+                    if (secs >= 60) d["minutes"] = secs / 60;
+                    d["secure"] = k != null && Convert.ToString(k.GetValue("ScreenSaverIsSecure")) == "1";
+                }
+                using (var p = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Policies\Microsoft\Windows\Control Panel\Desktop")) d["policy"] = p != null && p.GetValue("SCRNSAVE.EXE") != null;
+            }
+            catch { }
+            return d;
+        }
+        public static void Set(bool on, int minutes)
+        {
+            if (!Program.IsWindows) throw new Exception("The screen saver is for Windows.");
+            if (Program.ServiceMode) throw new Exception("The screen saver is set for the person signed in. Open CommsUnit from its shortcut (not through the Windows service) to set it.");
+            minutes = Math.Max(1, Math.Min(120, minutes));
+            using (var k = Key(true))
+            {
+                if (k == null) throw new Exception("Couldn't open the Windows screen saver settings.");
+                string cur = Convert.ToString(k.GetValue("SCRNSAVE.EXE"));
+                if (on)
+                {
+                    if (!MapShare.On) throw new Exception("Turn on Share the map first: the screen saver shows the shared map.");
+                    File.Copy(Assembly.GetExecutingAssembly().Location, ScrPath, true);
+                    if (!IsOurs(cur))   // keep what was set before, to put back when it's turned off
+                        Settings.Set("saverPrev", Program.Json.Serialize(new Dictionary<string, object> { { "scr", cur }, { "active", Convert.ToString(k.GetValue("ScreenSaveActive")) }, { "secure", Convert.ToString(k.GetValue("ScreenSaverIsSecure")) }, { "timeout", Convert.ToString(k.GetValue("ScreenSaveTimeOut")) } }));
+                    k.SetValue("SCRNSAVE.EXE", Short(ScrPath));
+                    k.SetValue("ScreenSaveActive", "1"); k.SetValue("ScreenSaverIsSecure", "1"); k.SetValue("ScreenSaveTimeOut", (minutes * 60).ToString());
+                    SystemParametersInfo(15, (uint)(minutes * 60), IntPtr.Zero, 3);   // SPI_SETSCREENSAVETIMEOUT
+                    SystemParametersInfo(0x77, 1, IntPtr.Zero, 3);                    // SPI_SETSCREENSAVESECURE
+                    SystemParametersInfo(17, 1, IntPtr.Zero, 3);                      // SPI_SETSCREENSAVEACTIVE
+                    Log.Write("Screen saver: the CommsUnit map after " + minutes + " min, then the Windows sign-in");
+                }
+                else
+                {
+                    if (!IsOurs(cur)) return;
+                    Dictionary<string, object> prev = null; try { prev = Program.Json.DeserializeObject(Settings.Get("saverPrev") ?? "") as Dictionary<string, object>; } catch { }
+                    Func<string, string> pv = n => prev != null && prev.ContainsKey(n) ? Convert.ToString(prev[n]) : "";
+                    if (pv("scr").Length > 0) k.SetValue("SCRNSAVE.EXE", pv("scr")); else k.DeleteValue("SCRNSAVE.EXE", false);
+                    string act = pv("scr").Length > 0 ? (pv("active").Length > 0 ? pv("active") : "1") : "0";
+                    k.SetValue("ScreenSaveActive", act);
+                    if (pv("secure").Length > 0) k.SetValue("ScreenSaverIsSecure", pv("secure"));
+                    if (pv("timeout").Length > 0) k.SetValue("ScreenSaveTimeOut", pv("timeout"));
+                    SystemParametersInfo(17, act == "1" ? 1u : 0u, IntPtr.Zero, 3);
+                    Log.Write("Screen saver: turned off" + (pv("scr").Length > 0 ? "; put back " + Path.GetFileName(pv("scr")) : ""));
+                }
+            }
+        }
+        // After an update: the screen saver file is a copy of CommsUnit.exe, so bring it up to date.
+        public static void Refresh()
+        {
+            if (!Program.IsWindows || Program.ServiceMode || !File.Exists(ScrPath)) return;
+            try
+            {
+                bool on = (bool)Status()["on"];
+                var a = FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion; var b = FileVersionInfo.GetVersionInfo(ScrPath).FileVersion;
+                if (on && a != b) { File.Copy(Assembly.GetExecutingAssembly().Location, ScrPath, true); Log.Write("Screen saver: updated to " + a); }
+            }
+            catch (Exception ex) { Log.Write("Screen saver: couldn't update it: " + ex.Message); }
+        }
+    }
+
     static class MinWin
     {
         delegate bool EnumProc(IntPtr h, IntPtr l);
@@ -8757,6 +9044,7 @@ namespace CommsUnit
             bool mine; var mx = new Mutex(true, "Local\\CommsUnitTray", out mine);
             if (!mine) { if (openWindow) { var u = Url(); if (u != null) Ui.Launch(u); } return; }
             if (openWindow) { var u = Url(); if (u != null) Ui.Launch(u); }
+            TaskbarId.Start();
             var ctx = new System.Windows.Forms.ApplicationContext();
             var icon = new System.Windows.Forms.NotifyIcon();
             try { icon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { icon.Icon = System.Drawing.SystemIcons.Application; }
@@ -8895,7 +9183,7 @@ namespace CommsUnit
         }
         public static Dictionary<string, object> Status()
         {
-            return new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port }, { "pin", Pin }, { "age", MaxAgeMin },
+            return new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port }, { "pin", Pin }, { "age", MaxAgeMin }, { "saver", Saver.Status() },
                 { "urls", Addresses().Select(a => "http://" + a + ":" + Port + "/").ToList() }, { "nics", Nics().Select(x => new Dictionary<string, object> { { "ip", x.Key }, { "name", x.Value } }).ToList() }, { "rokuHost", Settings.Get("rokuHost") ?? "" }, { "defaults", Defaults() }, { "roku", Settings.Get("rokuIp") ?? "" }, { "windows", Program.IsWindows } };
         }
         public static void Configure(Dictionary<string, object> b)
@@ -9674,6 +9962,7 @@ namespace CommsUnit
             st.InvokeMember("WindowStyle", BindingFlags.SetProperty, null, sc, new object[] { style });
             st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { desc });
             st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+            try { TaskbarId.TagLink(link); } catch (Exception ex) { Log.Write("Taskbar: couldn't tag " + link + ": " + ex.Message); }
         }
         // The person's own profile folder. As a service (the system account), it's found from where the files are:
         // <profile>\AppData\Local\CommsUnit.
@@ -9734,6 +10023,21 @@ namespace CommsUnit
                         string target = Convert.ToString(st.InvokeMember("TargetPath", BindingFlags.GetProperty, null, sc, null)) ?? "";
                         if (target.Length == 0) continue;
                         string tdir = Path.GetDirectoryName(target) ?? "", tname = Path.GetFileName(target);
+                        // A pin of CommsUnit's window made before 3.21 points at the browser with the window's one-time
+                        // address: make it start CommsUnit, with its icon.
+                        if (System.Text.RegularExpressions.Regex.IsMatch(tname, @"^(msedge|chrome|brave)\.exe$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                        {
+                            string args = Convert.ToString(st.InvokeMember("Arguments", BindingFlags.GetProperty, null, sc, null)) ?? "";
+                            if (args.IndexOf("--app=", StringComparison.OrdinalIgnoreCase) < 0 || !(args.IndexOf(@"CommsUnit\WebView", StringComparison.OrdinalIgnoreCase) >= 0 || (args.Contains("127.0.0.1:") && args.Contains("?t=")))) continue;
+                            st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { exe });
+                            st.InvokeMember("Arguments", BindingFlags.SetProperty, null, sc, new object[] { "" });
+                            st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { dir });
+                            st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { exe + ",0" });
+                            st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+                            try { TaskbarId.TagLink(link); } catch { }
+                            fixedN++; seen++; Log.Write("Shortcuts: " + link + " opened the browser; now it opens CommsUnit.exe");
+                            continue;
+                        }
                         if (!string.Equals(tdir.TrimEnd('\\'), dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) continue;
                         if (!tname.StartsWith("CommsUnit.exe", StringComparison.OrdinalIgnoreCase)) continue;
                         seen++;
@@ -9743,6 +10047,7 @@ namespace CommsUnit
                         string wd = Convert.ToString(st.InvokeMember("WorkingDirectory", BindingFlags.GetProperty, null, sc, null)) ?? "";
                         if (wd.Length == 0 || !Directory.Exists(wd)) st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { dir });
                         st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+                        try { TaskbarId.TagLink(link); } catch (Exception ex) { Log.Write("Taskbar: couldn't tag " + link + ": " + ex.Message); }
                         if (wrong) { fixedN++; Log.Write("Shortcuts: " + link + " pointed at " + tname + "; now it opens CommsUnit.exe"); }
                     }
                     catch { }
@@ -12055,6 +12360,7 @@ namespace CommsUnit
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception ex) { Log.Write("Default browser failed: " + ex.Message); }
         }
 
+        public static IEnumerable<string> Browsers() { return BrowserCandidates(); }
         static IEnumerable<string> BrowserCandidates()
         {
             string pf86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? @"C:\Program Files (x86)";
@@ -12357,6 +12663,7 @@ namespace CommsUnit
                                 var b = Body(r); string a = Str(b, "action") ?? "";
                                 if (a == "set") { MapShare.Configure(b); SendJson(s, MapShare.Status()); return; }
                                 if (a == "firewall") { MapShare.AllowFirewall(); SendJson(s, MapShare.Status()); return; }
+                                if (a == "saver") { int mins; if (!int.TryParse(Str(b, "minutes") ?? "", out mins)) mins = 10; Saver.Set(Bool(b, "on"), mins); SendJson(s, MapShare.Status()); return; }
                                 if (a == "rokuHost") { Settings.Set("rokuHost", Str(b, "host") ?? ""); SendJson(s, MapShare.Status()); return; }
                                 if (a == "roku") { var msg = MapShare.InstallRoku(Str(b, "ip"), Str(b, "password")); var st = MapShare.Status(); st["message"] = msg; SendJson(s, st); return; }
                                 throw new Exception("Unknown action.");

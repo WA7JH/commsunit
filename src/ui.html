@@ -1352,6 +1352,15 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <label class="check"><input type="checkbox" data-shdef="dark"> Dark map</label><label class="check"><input type="checkbox" data-shdef="labels"> Labels</label>
           <label class="check"><input type="checkbox" data-shdef="s"> APRS stations</label><label class="check"><input type="checkbox" data-shdef="o"> APRS objects</label>
           <label class="check"><input type="checkbox" data-shdef="a"> Aircraft</label><label class="check"><input type="checkbox" data-shdef="v"> Ships</label><label class="check"><input type="checkbox" data-shdef="n"> Buoys and lights</label><label class="check"><input type="checkbox" data-shdef="shapes"> Drawings</label><label class="check"><input type="checkbox" data-shdef="anim"> Animations</label></div>
+        <div id="shSaverRow" hidden>
+        <h3 style="margin:18px 0 6px;font-size:14px">Screen saver</h3>
+        <p class="hint" style="margin-top:0">Shows this map full screen when the computer sits idle, and keeps it updating. A key, a click or moving the mouse ends it, and Windows asks for your password, so the computer stays locked.</p>
+        <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
+          <label class="check"><input type="checkbox" id="shSaver"> Show the map as my screen saver</label>
+          <label class="small">after <select id="shSaverMin"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
+        </div>
+        <p class="hint" id="shSaverNote"></p>
+        </div>
         <h3 style="margin:18px 0 6px;font-size:14px">Roku TV</h3>
         <p class="hint" style="margin-top:0">The CommsUnit Map channel shows this map on a Roku. Remote: arrows move, fast forward and rewind zoom, OK goes home, ✱ chooses what to show (dark map, labels, APRS, aircraft, ships, buoys and lights, drawings, animations).</p>
         <ol class="small" style="margin:0 0 10px;padding-left:20px;line-height:1.6">
@@ -4126,7 +4135,7 @@ $('#thrDelete').onclick = () => { if (MSG.cur && MSG.cur.startsWith('grp:')) { G
 /* ================================================ APRS SERVICES */
 // Friendly forms for the common APRS message services. Each builds the exact message, sends it with the normal
 // messaging (acknowledgements and retries), and the answer arrives in that service's conversation.
-const SVC_NAMES = {'SMSGTE':'Text messages to phones', 'WLNK-1':'Winlink email (APRSLink)', 'ANSRVR':'Groups (ANSRVR)', 'WHO-IS':'Callsign lookup', 'WHERE':'Where is a station', 'WXBOT':'Airport weather', 'AVRS':'Voice node finder', 'QRU':'Nearby places'};
+const SVC_NAMES = {'SMS':'Text messages to phones', 'SMSGTE':'Text messages (old SMSGTE gateway)', 'WLNK-1':'Winlink email (APRSLink)', 'ANSRVR':'Groups (ANSRVR)', 'WHO-IS':'Callsign lookup', 'WHERE':'Where is a station', 'WXBOT':'Airport weather', 'AVRS':'Voice node finder', 'QRU':'Nearby places'};
 const QRU_CATS = [['INFO','What groups are near me?'],['HOSP','Hospitals'],['POLI','Police'],['FIRE','Fire stations'],['AMBU','Ambulance'],['FUEL','Fuel'],['FOOD','Food'],['AIRP','Airports'],['HELI','Helipads'],['RP2M','2 m repeaters'],['RP70','70 cm repeaters'],['RP6M','6 m repeaters'],['ECHO','EchoLink nodes'],['CLUB','Radio clubs'],['SHOP','Radio shops'],['CIVD','Civil defense'],['VETE','Veterinarians']];
 const SVC = {
   cur:null, preset:{},
@@ -4137,13 +4146,15 @@ const SVC = {
      blurb:'Ask another station something. Not every station answers every question; most APRS software answers position and path.',
      fields:[{k:'call', label:'Station', ph:'N7ABC-9', up:true}, {k:'q', label:'Ask', opts:[['APRSP','Send your position now'],['APRSD','Who do you hear directly?'],['APRST','What path reaches you? (path to the internet)'],['APRSO','Resend your objects'],['APRS?','What can you answer?'],['VER','What software are you running?']]}],
      build:v => { if (!/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(v.call)) return 'Enter the station\'s callsign.'; return {to:v.call, texts:['?'+v.q]}; }},
-    {id:'sms', cat:'Text and email', name:'Text a phone', inet:true, to:'SMSGTE',
-     blurb:'Sends a text message to a phone in the US or Canada through the SMSGTE gateway. Replies from the phone come back to you.',
-     fields:[{k:'contact', label:'Phone book', opts:() => [['','Type a number below']].concat(SVC.phones().map((p,i) => [String(i), p.name+' ('+p.number+')']))}, {k:'number', label:'Phone number', ph:'3605551234'}, {k:'savename', label:'Save to phone book as (optional)', ph:'Jamie cell'}, {k:'text', label:'Message', ph:'On my way, ETA 20 min', long:true}],
-     build:v => { const pb = SVC.phones(); const num = (v.contact!=='' && pb[+v.contact] ? pb[+v.contact].number : v.number).replace(/[^\d]/g,'');
-       if (num.length < 10) return 'Enter a 10-digit phone number, or pick one from the phone book.'; if (!v.text) return 'Type the message.';
+    {id:'sms', cat:'Text and email', name:'Text a phone', inet:true, to:'SMS',
+     blurb:'Sends a text message to a phone through the APRS SMS gateway (callsign SMS), in the US, Puerto Rico, Canada, Australia and the UK. The phone\'s owner signs up once at aprs.wiki (the SMS Gateway page) before texts get through. The phone can text back: replies come from SMS, starting with the phone number.',
+     fields:[{k:'act', label:'What to do', opts:[['send','Send a text'],['missed','Get texts I missed']]}, {k:'contact', label:'Phone book', opts:() => [['','Type a number below']].concat(SVC.phones().map((p,i) => [String(i), p.name+' ('+p.number+')']))}, {k:'number', label:'Phone number', ph:'3605551234'}, {k:'savename', label:'Save to phone book as (optional)', ph:'Jamie cell'}, {k:'text', label:'Message', ph:'On my way, ETA 20 min', long:true}].map(f => f.k === 'act' ? f : Object.assign(f, {when:v => v.act !== 'missed'})),
+     build:v => { if (v.act === 'missed') return {to:'SMS', texts:['APRSM']};
+       const pb = SVC.phones(); let num = (v.contact!=='' && pb[+v.contact] ? pb[+v.contact].number : v.number).replace(/[^\d]/g,'');
+       if (num.length === 11 && num[0] === '1') num = num.slice(1);   // US and Canada: 10 digits, no leading 1
+       if (num.length < 10 || num.length > 12) return 'Enter the phone number: 10 digits in the US and Canada, 11 in Australia, 12 in the UK (with 44). Or pick one from the phone book.'; if (!v.text) return 'Type the message.';
        const t = '@'+num+' '+v.text; if (t.length > 67) return 'That\'s '+(t.length-67)+' characters too long. The number and message share 67 characters.';
-       return {to:'SMSGTE', texts:[t], after:() => { if (v.savename && !pb.some(p => p.number===num)) { pb.push({name:v.savename, number:num}); SVC.savePhones(pb); } }}; }},
+       return {to:'SMS', texts:[t], after:() => { if (v.savename && !pb.some(p => p.number===num)) { pb.push({name:v.savename, number:num}); SVC.savePhones(pb); } }}; }},
     {id:'email', cat:'Text and email', name:'Email (Winlink)', inet:true, to:'WLNK-1',
      blurb:'Winlink\'s APRSLink: check, read and send short emails with your Winlink account (your callsign). Long messages are sent in parts, one after another.',
      fields:[{k:'act', label:'What to do', opts:[['L','List my newest messages'],['R','Read a message'],['Y','Reply to a message'],['K','Delete a message'],['SP','Send a new email'],['H','Help']]},
@@ -5561,6 +5572,10 @@ const SHARE = {
     $('#shOn').checked = !!st.on; $('#shPort').value = st.port || 8750; $('#shAge').value = String(st.age || 120);
     if (document.activeElement !== $('#rkIp') && !$('#rkIp').value) $('#rkIp').value = st.roku || '';
     $('#shFw').hidden = !st.windows;
+    const sv = st.saver || {}; $('#shSaverRow').hidden = !sv.windows;
+    $('#shSaver').checked = !!sv.on; $('#shSaver').disabled = !st.on && !sv.on;
+    const mins = String(sv.minutes || 10); if (![...$('#shSaverMin').options].some(o => o.value === mins)) $('#shSaverMin').insertAdjacentHTML('beforeend', `<option value="${esc(mins)}">${esc(mins)} minutes</option>`); $('#shSaverMin').value = mins;
+    $('#shSaverNote').textContent = sv.policy ? 'Your organization sets the screen saver on this computer, so Windows may not use this one.' : !st.on ? 'Turn on Share the map above first; the screen saver shows the shared map.' : sv.on ? 'On. You can also see it in Windows Settings > Personalization > Lock screen > Screen saver, as "CommsUnit Map".' : '';
     document.querySelectorAll('[data-shdef]').forEach(i => i.checked = !!(st.defaults || {})[i.dataset.shdef]);
     $('#rkZip').href = '/roku-channel.zip?t=' + encodeURIComponent(TOKEN) + '&ip=' + encodeURIComponent($('#rkIp').value || '');
     const hs = $('#rkHost'), cur = st.rokuHost || '';
@@ -5578,6 +5593,8 @@ $('#shOn').onchange = e => SHARE.set({on:e.target.checked});
 $('#shPort').onchange = e => SHARE.set({port:e.target.value});
 $('#shAge').onchange = e => SHARE.set({age:e.target.value});
 $('#shDefaults').addEventListener('change', () => { const d = {}; document.querySelectorAll('[data-shdef]').forEach(i => d[i.dataset.shdef] = i.checked); SHARE.set({defaults:d}); });
+$('#shSaver').onchange = async e => { try { SHARE.st = await api('/api/share', {action:'saver', on:e.target.checked, minutes:$('#shSaverMin').value}); SHARE.render(); toast(e.target.checked ? 'The map is now your screen saver.' : 'The map is no longer your screen saver.'); } catch(x){ toast(x.message, true); SHARE.load(); } };
+$('#shSaverMin').onchange = async () => { if (!$('#shSaver').checked) return; try { SHARE.st = await api('/api/share', {action:'saver', on:true, minutes:$('#shSaverMin').value}); SHARE.render(); } catch(x){ toast(x.message, true); } };
 $('#shPin').onclick = () => { if (confirm('Make a new PIN? Screens using the old one, and the Roku channel, will need the new one.')) SHARE.set({newPin:true}); };
 $('#shFw').onclick = async () => { try { SHARE.st = await api('/api/share', {action:'firewall'}); SHARE.render(); toast('Windows Firewall now allows the map on private networks.'); } catch(e){ toast(e.message, true); } };
 $('#rkIp').oninput = () => SHARE.render();
