@@ -1013,6 +1013,17 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.15.1
+- Fixed: an update could fail with "Access to the path ...CommsUnit.exe.old
+  is denied" when the tray icon was still running from the version an
+  earlier update set aside. The old copy is now moved out of the way when
+  it can't be deleted, and the tray icon restarts itself from the new
+  version after an update.
+- If Windows still won't let CommsUnit replace its own file, the update
+  finishes with a helper once CommsUnit closes (asking for administrator
+  permission only if the folder needs it), then starts CommsUnit again. If
+  the copy fails, the version you had starts again and the log says why.
+
 What's new in 3.15.0
 - All the FEMA ICS forms: added 201, 202, 203, 204, 206, 207, 208, 209,
   210, 213 RR, 215, 215A, 218, 220, 221 and 225 to the 205, 205A, 211,

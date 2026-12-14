@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.15.0.0")]
+[assembly: AssemblyVersion("3.15.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.15.0.0")]
+[assembly: AssemblyFileVersion("3.15.1.0")]
 
 namespace CommsUnit
 {
@@ -8365,7 +8365,8 @@ namespace CommsUnit
     class CuService : System.ServiceProcess.ServiceBase
     {
         readonly string[] args; Thread main;
-        public CuService(string[] a) { args = a; ServiceName = WinService.Name; CanStop = true; CanShutdown = true; AutoLog = false; }
+        public static CuService Current;
+        public CuService(string[] a) { Current = this; args = a; ServiceName = WinService.Name; CanStop = true; CanShutdown = true; AutoLog = false; }
         protected override void OnStart(string[] a) { main = new Thread(() => { try { Program.RunPublic(args); } catch (Exception ex) { Log.Write("Service: " + ex); } }) { IsBackground = true, Name = "service" }; main.Start(); }
         protected override void OnStop() { Log.Write("Service stopping"); try { Jobs.KillAll(); } catch { } try { File.Delete(Path.Combine(Program.AppDataDir, "instance.txt")); } catch { } }
         protected override void OnShutdown() { OnStop(); }
@@ -8430,7 +8431,8 @@ namespace CommsUnit
 
         public static void Init()
         {
-            try { var exe = Assembly.GetExecutingAssembly().Location; if (File.Exists(exe + ".bad")) File.Delete(exe + ".bad"); } catch { }
+            try { var exe = Assembly.GetExecutingAssembly().Location; if (File.Exists(exe + ".bad")) Clear(exe + ".bad"); } catch { }
+            CleanUp();
             timer = new Timer(_ => Tick(), null, 120000, 3600000);
         }
         static void Tick()
@@ -8545,6 +8547,19 @@ namespace CommsUnit
         }
 
         // ---- installing, rolling back and restarting
+        // A file that may still be in use (the tray icon keeps running from the copy an earlier update set aside): delete it,
+        // or if Windows won't, move it out of the way; it's cleaned up at the next start.
+        static void Clear(string path)
+        {
+            if (!File.Exists(path)) return;
+            try { File.Delete(path); }
+            catch { File.Move(path, path + "-" + DateTime.UtcNow.Ticks + ".del"); }
+        }
+        static void CleanUp()
+        {
+            try { foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "CommsUnit.exe.*.del")) try { File.Delete(f); } catch { } } catch { }
+            try { foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "CommsUnit.exe.old-*.del")) try { File.Delete(f); } catch { } } catch { }
+        }
         public static void Install()
         {
             lock (gate)
@@ -8552,8 +8567,19 @@ namespace CommsUnit
                 var avail = Available; if (avail == null) throw new Exception("No update is waiting.");
                 Stage(ZipPath);   // unpack again: the staged copy may be from an earlier check
                 string exe = Assembly.GetExecutingAssembly().Location, dir = Path.GetDirectoryName(exe);
-                if (File.Exists(exe + ".old")) File.Delete(exe + ".old");
-                File.Move(exe, exe + ".old");
+                try
+                {
+                    Clear(exe + ".old");
+                    File.Move(exe, exe + ".old");
+                }
+                catch (Exception ex)
+                {
+                    // Windows refused the quick swap: finish it with a helper once CommsUnit has closed.
+                    Log.Write("Updates: couldn't set " + Path.GetFileName(exe) + " aside (" + ex.Message + "); finishing the update after CommsUnit closes");
+                    if (!Program.IsWindows) throw new Exception("Couldn't replace " + exe + ": " + ex.Message);
+                    var copies = Directory.GetFiles(Staged).ToDictionary(f => f, f => Path.Combine(dir, Path.GetFileName(f)));
+                    SwapLater(copies, exe, "Updating to CommsUnit " + avail); return;
+                }
                 try
                 {
                     foreach (var f in Directory.GetFiles(Staged))
@@ -8577,11 +8603,58 @@ namespace CommsUnit
             {
                 string exe = Assembly.GetExecutingAssembly().Location;
                 if (!File.Exists(exe + ".old")) throw new Exception("There's no previous version to go back to.");
-                if (File.Exists(exe + ".bad")) File.Delete(exe + ".bad");
-                File.Move(exe, exe + ".bad"); File.Move(exe + ".old", exe);
+                try
+                {
+                    Clear(exe + ".bad");
+                    File.Move(exe, exe + ".bad"); File.Move(exe + ".old", exe);
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("Updates: couldn't swap the versions (" + ex.Message + "); finishing after CommsUnit closes");
+                    if (!Program.IsWindows) throw new Exception("Couldn't go back: " + ex.Message);
+                    SwapLater(new Dictionary<string, string> { { exe + ".old", exe } }, null, "Going back to the previous version"); return;
+                }
                 Log.Write("Updates: went back to the previous version; restarting");
                 Restart("Going back to the previous version");
             }
+        }
+        // The helper (Windows): a script that waits for this CommsUnit to close, keeps the current program as .old (when
+        // backup is given), copies the files in, and starts CommsUnit again. If the copy fails, it starts the old one again
+        // and says why in the log. It asks for administrator permission only when this account can't write the folder.
+        static void SwapLater(Dictionary<string, string> copies, string backup, string why)
+        {
+            string exe = Assembly.GetExecutingAssembly().Location, dir = Path.GetDirectoryName(exe), log = Log.FilePath;
+            int pid = Process.GetCurrentProcess().Id;
+            bool canWrite = false;
+            try { var t = Path.Combine(dir, "commsunit-write-test.tmp"); File.WriteAllText(t, "x"); File.Delete(t); canWrite = true; } catch { }
+            try { File.WriteAllText(RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() + 60000 } })); } catch { }
+            string start = Program.ServiceMode ? "sc.exe start " + WinService.Name : "explorer.exe \"" + exe + "\"";   // explorer: started as the signed-in person, not as administrator
+            var sb = new StringBuilder();
+            sb.Append("@echo off\r\nset n=0\r\n:wait\r\ntasklist /FI \"PID eq " + pid + "\" 2>nul | find \" " + pid + " \" >nul\r\nif errorlevel 1 goto copy\r\nset /a n+=1\r\nif %n% GEQ 90 goto copy\r\nping -n 2 127.0.0.1 >nul\r\ngoto wait\r\n");
+            sb.Append(":copy\r\nping -n 2 127.0.0.1 >nul\r\n");
+            if (backup != null) sb.Append("copy /Y \"" + backup + "\" \"" + backup + ".old\" >nul\r\n");
+            foreach (var kv in copies)
+                sb.Append("copy /Y \"" + kv.Key + "\" \"" + kv.Value + "\" >nul || (echo %date% %time%  Updates: couldn't copy " + (Path.GetFileName(kv.Value) + " into " + dir).Replace("(", "^(").Replace(")", "^)").Replace("%", "%%") + "; starting the version you had >> \"" + log + "\" & goto start)\r\n");
+            sb.Append("echo %date% %time%  Updates: " + why.Replace("%", "%%") + ": files copied >> \"" + log + "\"\r\n");
+            sb.Append(":start\r\n" + start + "\r\n");
+            string cmd = Path.Combine(Dir, "finish-update.cmd");
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(cmd, sb.ToString());
+            var psi = new ProcessStartInfo("cmd.exe", "/c \"" + cmd + "\"") { CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
+            if (!canWrite && !Program.ServiceMode) { psi.UseShellExecute = true; psi.Verb = "runas"; Log.Write("Updates: " + dir + " needs administrator permission; Windows will ask"); }
+            else psi.UseShellExecute = false;
+            try { Process.Start(psi); }
+            catch (Exception ex) { throw new Exception("Couldn't start the update helper" + (psi.Verb == "runas" ? " (administrator permission wasn't given)" : "") + ": " + ex.Message); }
+            Events.Publish(new Dictionary<string, object> { { "type", "restarting" }, { "why", why }, { "ts", Jobs.Now() } });
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Thread.Sleep(1200);
+                try { Jobs.KillAll(); } catch { }
+                try { Tray.Hide(); } catch { }
+                Log.Write("Closing so the update can finish: " + why);
+                if (Program.ServiceMode && CuService.Current != null) { try { CuService.Current.Stop(); } catch { } Thread.Sleep(3000); }   // a clean stop: Windows doesn't restart the old version
+                Environment.Exit(0);
+            });
         }
         // Restart on the same address and token, so windows (and the tray icon) reconnect on their own. As a service,
         // Windows starts it again (the service's recovery setting, and a scheduled "sc start" as a backup).
@@ -8622,7 +8695,7 @@ namespace CommsUnit
             {
                 if (!File.Exists(RestartFile)) return false;
                 var d = Program.Json.DeserializeObject(File.ReadAllText(RestartFile)) as Dictionary<string, object>; File.Delete(RestartFile);
-                if (d == null || Jobs.Now() - Convert.ToInt64(d["ts"]) > 120000) return false;
+                if (d == null || Jobs.Now() - Convert.ToInt64(d["ts"]) > 180000) return false;
                 port = Convert.ToInt32(d["port"]); Program.Token = Convert.ToString(d["token"]);
                 return true;
             }
@@ -8658,7 +8731,7 @@ namespace CommsUnit
             icon.Visible = true;
             var timer = new System.Windows.Forms.Timer { Interval = 5000 };
             string told = null;
-            int gone = 0;
+            int gone = 0; bool relaunch = false;
             Action refresh = () =>
             {
                 // The service removed itself: start CommsUnit as an ordinary program (it has its own tray icon), and go.
@@ -8677,6 +8750,8 @@ namespace CommsUnit
                 try
                 {
                     var st = GetJson("/api/service"); var up = GetJson("/api/update");
+                    // The service is on another version (an update): start this icon again from the new program file.
+                    if (up != null && Convert.ToString(up["current"]) != Updater.CurrentText && Convert.ToString(up["current"]).Length > 0) { relaunch = true; ctx.ExitThread(); return; }
                     string state = st == null ? "not answering" : Convert.ToString(st["state"]) == "running" ? "running" : Convert.ToString(st["state"]);
                     string av = up != null && up["available"] != null ? Convert.ToString(up["available"]) : null;
                     string tip = "CommsUnit service: " + state + (av != null ? ". Update " + av + " ready" : "");
@@ -8691,6 +8766,7 @@ namespace CommsUnit
             Log.Write("Tray icon for the service is showing");
             System.Windows.Forms.Application.Run(ctx);
             timer.Stop(); icon.Visible = false; icon.Dispose(); mx.ReleaseMutex();
+            if (relaunch) { Log.Write("Tray icon: the service was updated; starting the icon again from the new version"); try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--tray") { UseShellExecute = true }); } catch { } }
         }
         static string Url() { try { var u = File.ReadAllText(Path.Combine(Program.AppDataDir, "instance.txt")).Trim(); return u.Length > 0 ? u : null; } catch { return null; } }
         static Dictionary<string, object> GetJson(string path)
