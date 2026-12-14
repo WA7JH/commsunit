@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.14. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.15. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -377,6 +377,7 @@ The map shows everything CommsUnit hears, on OpenStreetMap.
 
 - **+ / −:** zoom.
 - **Full screen** (the small button under the zoom buttons): fills the screen with just the map. Press it again, or Esc, to exit.
+- **Full window** (the button under full screen): fills the CommsUnit window with the map, leaving the rest of the screen and the taskbar alone. All the map's controls stay. Press it again, or Esc, to go back. CommsUnit remembers it, so the map opens full window next time.
 - **List:** opens the [List window](#the-list-window).
 - **Add object** (top right): place a new APRS object. See [Your own objects](#your-own-objects).
 - **Weather alert** (top center): appears when a warning, watch or advisory covers your station.
@@ -958,7 +959,12 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 
 ### ICS forms
 
-**Operate > ICS forms** fills in ICS forms and sends them to linked CommsUnits. This version has the **ICS 213** General Message, **ICS 205** Incident Radio Communications Plan, **ICS 205A** Communications List, **ICS 211** Incident Check-In List, **ICS 214** Activity Log and **ICS 309** Communications Log.
+**Operate > ICS forms** fills in ICS forms and sends them to linked CommsUnits. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 309:
+
+- **Incident Action Plan:** 201 Incident Briefing, 202 Incident Objectives, 203 Organization Assignment List, 204 Assignment List, 205 Incident Radio Communications Plan, 205A Communications List, 206 Medical Plan, 207 Incident Organization Chart, 208 Safety Message/Plan, 215 Operational Planning Worksheet and 215A Incident Action Plan Safety Analysis.
+- **Status and resources:** 209 Incident Status Summary, 210 Resource Status Change, 211 Incident Check-In List, 213 General Message, 213 RR Resource Request Message, 214 Activity Log and 218 Support Vehicle/Equipment Inventory.
+- **Air, demobilization and personnel:** 220 Air Operations Summary, 221 Demobilization Check-Out and 225 Incident Personnel Performance Rating.
+- **Communications log:** ICS 309.
 
 - **New:** choose the form and click **New**. The date, time and last incident name are filled in. Tables grow with **Add 5 rows**; the activity and communications logs have **Add a line now**.
 - **Send** to one linked station or to everyone. **Save draft** keeps it on this station only.
@@ -966,7 +972,10 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 - **ICS 213 reply:** a received ICS 213 has the reply section (blocks 9 and 10). **Send reply** sends it back; the sender sees it under the message.
 - **ICS 309:** **Add this station's traffic** fills the log with this station's APRS messages, station chat and ICS forms in the operational period (the last 12 hours if it's blank).
 - **Print** opens the form laid out like the paper form, to print or save as PDF. **Copy to a new form** starts a draft with the same entries (handy for the next operational period's 205).
-- More ICS forms come in later versions.
+- **Position lists come filled in:** the 201, 203, 207, 220 and others start with the form's positions (Safety Officer, Supply Unit and so on), so you only type the names.
+- **ICS 207** draws the organization chart from its position list, on screen and on the printout. Positions you add (branches, divisions, groups) go under Operations.
+- **Print IAP** (next to **New**) prints the Incident Action Plan for an incident: a cover page with the contents, then the newest ICS 202, 203, 204 (one per division or group), 205, 205A, 206, 207 and 208 with that incident name, sent, received or saved as drafts.
+- The 215 and 218 print in landscape.
 
 ### Reference documents
 

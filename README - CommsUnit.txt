@@ -1013,6 +1013,20 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.15.0
+- All the FEMA ICS forms: added 201, 202, 203, 204, 206, 207, 208, 209,
+  210, 213 RR, 215, 215A, 218, 220, 221 and 225 to the 205, 205A, 211,
+  213, 214 and 309 already there. Position lists come filled in.
+- ICS 207 draws the organization chart from its position list.
+- Print IAP: a cover page and the newest 202, 203, 204s, 205, 205A, 206,
+  207 and 208 for an incident, in one printout.
+- Full window map: a new button under full screen fills the CommsUnit
+  window with the map, leaving the screen and taskbar alone. Remembered.
+- Ship and aircraft feeds now notice a connection that died without
+  closing (a network outage, a rebooted Pi) and reconnect by themselves,
+  instead of waiting for Reconnect.
+- Fixed: in the evening, new ICS forms were dated tomorrow.
+
 What's new in 3.14.1
 - Fixed: Stop running as a service, clicked in a window connected to the
   service, showed "Failed to fetch". The service now answers the window

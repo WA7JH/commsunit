@@ -58,7 +58,7 @@ Without internet, CommsUnit keeps working on radio alone and uses the map pieces
 | Draw an area or a line on the map | **Map > Draw** |
 | Find an address, even offline | **Map > Address** (first download your county's addresses in **Configuration > Address search**, with a free OpenAddresses key) |
 | See aircraft or ships | **Configuration > Add**: Aircraft (ADS-B) or Ships (AIS), from a feeder on your network or a USB SDR |
-| Fill in ICS forms (213, 205, 214 and more) and send them to linked stations | **Operate > ICS forms** |
+| Fill in ICS forms (all the FEMA forms, 201 to 225, plus 309) and send them to linked stations, or print an IAP | **Operate > ICS forms** |
 | Connected-mode packet to a BBS or node | **Operate > Packet terminal** |
 | Link with other CommsUnits, such as an EOC and field stations | **Configuration > Connections > Other CommsUnits** |
 | Let other programs use the TNC (YAAC, APRSIS32, Winlink Express) | **Connect apps** |

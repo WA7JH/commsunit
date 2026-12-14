@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.14.1.0")]
+[assembly: AssemblyVersion("3.15.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.14.1.0")]
+[assembly: AssemblyFileVersion("3.15.0.0")]
 
 namespace CommsUnit
 {
@@ -4483,6 +4483,19 @@ namespace CommsUnit
 
     static class Net
     {
+        // TCP keepalive (3.15): a feed whose far end went away without closing (a network outage, a rebooted Pi) is noticed
+        // in about a minute, and the feed reconnects by itself, even on a quiet feed that legitimately sends nothing for a while.
+        public static void KeepAlive(TcpClient c)
+        {
+            try
+            {
+                var so = c.Client; so.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+                var v = new byte[12]; BitConverter.GetBytes(1u).CopyTo(v, 0); BitConverter.GetBytes(30000u).CopyTo(v, 4); BitConverter.GetBytes(5000u).CopyTo(v, 8);
+                if (Program.IsWindows) so.IOControl(IOControlCode.KeepAliveValues, v, null);   // first probe after 30 s idle, then every 5 s
+            }
+            catch { }
+        }
+
         static readonly object gate = new object();
         class Svc { public DateTime Ok, Fail; public string Err = ""; }
         static readonly Dictionary<string, Svc> svcs = new Dictionary<string, Svc>();
@@ -7210,7 +7223,7 @@ namespace CommsUnit
                         lock (gate) { if (g != gen) return; sock = c; }
                         var ar = c.BeginConnect(host, port, null, null);
                         if (!ar.AsyncWaitHandle.WaitOne(8000)) throw new Exception("no answer from " + host + ":" + port);
-                        c.EndConnect(ar);
+                        c.EndConnect(ar); Net.KeepAlive(c); c.ReceiveTimeout = 600000;   // and, as a backup, reconnect after 10 quiet minutes
                         SetState("connected", host + ":" + port);
                         Log.Write("Ships: connected to " + host + ":" + port);
                         wait = 3;
@@ -9287,7 +9300,7 @@ namespace CommsUnit
                     lock (gate) { if (g != gen) return; client = c; }
                     var ar = c.BeginConnect(host, port, null, null);
                     if (!ar.AsyncWaitHandle.WaitOne(8000)) throw new Exception("no answer from " + host + ":" + port);
-                    c.EndConnect(ar);
+                    c.EndConnect(ar); Net.KeepAlive(c);
                     c.ReceiveTimeout = 120000;
                     var rd = new StreamReader(c.GetStream(), Encoding.ASCII);
                     SetState("connected", host + ":" + port + (mode == "raw" ? " (raw)" : ""));
@@ -9803,7 +9816,7 @@ namespace CommsUnit
                         c = new TcpClient();
                         var ar = c.BeginConnect(f.Host, f.Port, null, null);
                         if (!ar.AsyncWaitHandle.WaitOne(8000)) throw new Exception("no answer from " + f.Host + ":" + f.Port);
-                        c.EndConnect(ar); c.ReceiveTimeout = 0;
+                        c.EndConnect(ar); c.ReceiveTimeout = 0; Net.KeepAlive(c);
                         var rd = new StreamReader(c.GetStream(), Encoding.ASCII);
                         St(f, "connected", f.Host + ":" + f.Port); Log.Write("ADS-B: connected to dump978-fa JSON at " + f.Host + ":" + f.Port);
                         wait = 3; var keep = new Dictionary<string, Dictionary<string, object>>(); var batch = new List<string>(); bool any = false;
@@ -9845,7 +9858,7 @@ namespace CommsUnit
                         c = new TcpClient();
                         var ar = c.BeginConnect(f.Host, f.Port, null, null);
                         if (!ar.AsyncWaitHandle.WaitOne(8000)) throw new Exception("no answer from " + f.Host + ":" + f.Port);
-                        c.EndConnect(ar); c.ReceiveTimeout = 120000;
+                        c.EndConnect(ar); c.ReceiveTimeout = 120000; Net.KeepAlive(c);
                         var rd = new StreamReader(c.GetStream(), Encoding.ASCII);
                         St(f, "connected", f.Host + ":" + f.Port); Log.Write("ADS-B: connected to " + f.Host + ":" + f.Port + " (" + f.Type + ")");
                         wait = 3; string line; var tick = DateTime.UtcNow; var seen = new HashSet<string>();
