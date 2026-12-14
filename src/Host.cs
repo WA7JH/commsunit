@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.20.0.0")]
+[assembly: AssemblyVersion("3.20.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.20.0.0")]
+[assembly: AssemblyFileVersion("3.20.1.0")]
 
 namespace CommsUnit
 {
@@ -41,6 +41,7 @@ namespace CommsUnit
         public static string ToolDir;
         public static bool Background;   // started at Windows sign-in: no window, TNC on, stay in the tray
         public static string Token;
+        public static readonly string BootId = Guid.NewGuid().ToString("N").Substring(0, 12);   // tells a page this is a new start
         public static int Port;
         public static bool IsWindows = Environment.OSVersion.Platform == PlatformID.Win32NT;
         public static string AppDataDir;
@@ -254,7 +255,13 @@ namespace CommsUnit
                 catch (Exception ex) { Log.Write("Automatic TNC start failed: " + ex.Message); }
             }
 
-            if (openBrowser && !Background) Ui.Launch(url);
+            if (openBrowser && !Background)
+            {
+                // After an update or restart, the window that was open reconnects by itself; open a new one only if
+                // none comes back (otherwise there'd be two windows).
+                if (restarted) new Thread(() => { for (int i = 0; i < 60 && Ui.PageLoads == 0; i++) Thread.Sleep(500); if (Ui.PageLoads == 0) Ui.Launch(url); else Log.Write("Restarted: the open window reconnected"); }) { IsBackground = true }.Start();
+                else Ui.Launch(url);
+            }
 
             if (IsWindows && openBrowser) Tray.Run(url);   // message loop until the window closes or Quit is chosen
             else
@@ -3941,7 +3948,8 @@ namespace CommsUnit
         static string PartDir { get { return Path.Combine(Program.AppDataDir, "incoming"); } }
         static void Copy(Xfer x, string host)
         {
-            string part = Path.Combine(PartDir, x.Name + ".part"), meta = part + ".json";
+            // (names like "addr:wa-kitsap" have a colon, which Windows doesn't allow in a file name)
+            string part = Path.Combine(PartDir, string.Join("_", x.Name.Split(Path.GetInvalidFileNameChars().Concat(new[] { ':' }).ToArray())) + ".part"), meta = part + ".json";
             try
             {
                 Directory.CreateDirectory(PartDir);
@@ -12021,6 +12029,7 @@ namespace CommsUnit
     // ---------------------------------------------------------------- UI window
     static class Ui
     {
+        public static int PageLoads;   // pages served since this copy started
         public static void Launch(string url) { Launch(url, null); }
         public static void Launch(string url, string kind)
         {
@@ -12327,8 +12336,8 @@ namespace CommsUnit
                 if (r.Path.StartsWith("/wxl/")) { Weather.LightningTile(r.Path, s); return; }
                 switch (r.Path)
                 {
-                    case "/": Log.Write("Window loaded the page"); ServeIndex(s); return;
-                    case "/api/ping": SendJson(s, Ok()); return;
+                    case "/": Interlocked.Increment(ref Ui.PageLoads); Log.Write("Window loaded the page"); ServeIndex(s); return;
+                    case "/api/ping": { var pong = Ok(); pong["boot"] = Program.BootId; SendJson(s, pong); return; }
                     case "/api/geofences":
                         {
                             if (r.Method == "POST")

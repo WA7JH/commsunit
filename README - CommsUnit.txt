@@ -1013,6 +1013,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.20.1
+- After an update, the window that was open reconnects within a second or
+  two, and CommsUnit no longer opens a second window beside it.
+- Address search data copied from the services host now saves properly on
+  Windows (the copies used to stop with "The given path's format is not
+  supported").
+
 What's new in 3.20.0
 - Shared map in a browser: drawn with CommsUnit's own map code, so
   aircraft, ships, vehicles, towers and buoys look the same as in the app,

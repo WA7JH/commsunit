@@ -5531,13 +5531,16 @@ const UPD = {
   restarting(why){
     if (this.waiting) return; this.waiting = true;
     $('#restartT').textContent = why || 'Restarting CommsUnit'; $('#restartCover').hidden = false;
-    let down = false; const t0 = Date.now();
+    let down = false, boot = null; const t0 = Date.now();
+    fetch('/api/ping?t=' + TOKEN, {cache:'no-store'}).then(r => r.json()).then(j => { boot = j.boot || null; }).catch(() => {});
+    // reload once CommsUnit answers as a new start (a different boot id), or after it was seen down
     const poll = async () => {
-      try { const r = await fetch('/api/ping?t=' + TOKEN, {cache:'no-store'}); if (r.ok && (down || Date.now() - t0 > 20000)) { location.reload(); return; } if (!r.ok) down = true; } catch(e){ down = true; }
+      try { const r = await fetch('/api/ping?t=' + TOKEN, {cache:'no-store'}); const j = r.ok ? await r.json().catch(() => ({})) : {};
+        if (r.ok && (down || (boot && j.boot && j.boot !== boot) || Date.now() - t0 > 20000)) { location.reload(); return; } if (!r.ok) down = true; } catch(e){ down = true; }
       if (Date.now() - t0 > 180000) { $('#restartP').textContent = 'CommsUnit hasn\'t come back after 3 minutes. Open it again from its shortcut or the tray icon; the log has details.'; return; }
       setTimeout(poll, 1500);
     };
-    setTimeout(poll, 2500);
+    setTimeout(poll, 1000);
   },
   // The station moved to the Windows service: follow it there.
   moved(url){ if (!url || this.waiting) return; this.waiting = true; $('#restartT').textContent = 'Moving to the Windows service'; $('#restartP').textContent = 'This window connects to the service in a moment.'; $('#restartCover').hidden = false; setTimeout(() => { location.href = url; }, 800); }
