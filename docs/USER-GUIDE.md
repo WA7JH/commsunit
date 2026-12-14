@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.23. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.23.1. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -372,7 +372,7 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 **Operate > Winlink** is a Winlink mailbox. **Pat**, the free Winlink client by LA5NTA, does the Winlink sessions; CommsUnit downloads it, sets it up and runs it for you.
 
-**Setting up** (click **Settings**):
+**Setting up:** **Configuration > Winlink** (the **Settings** button on the Winlink page goes there):
 
 - **Winlink account:** your callsign, with no SSID.
 - **Password:** saved encrypted on this computer. It's never shown again, never sent to linked stations, and never put in backups. Pat gets it only while a session runs.

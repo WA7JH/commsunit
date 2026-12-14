@@ -1661,6 +1661,10 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <label class="check"><input type="checkbox" id="aaOn" checked> Answer queries sent to my callsign automatically</label>
     <p class="hint" style="margin:8px 0 0">When another station sends ?APRSP (your position now), ?APRST or ?PING? (the path its query took), ?APRS? (what you answer) or ?VER, CommsUnit answers the way the query came: by radio when the TNC is running, by internet when Transmit to APRS-IS is on. The same question from the same station is answered at most once every 5 minutes. Works while CommsUnit runs, even with the window closed.</p>
   </div>
+  <div class="panel" id="wlPanel">
+    <h2>Winlink</h2>
+    <div id="wlCfg"></div>
+  </div>
   <div class="panel" id="acPanel" >
     <h2>Aircraft (ADS-B)</h2>
     <p class="hint" style="margin-top:-4px">Shows aircraft from an ADS-B receiver on your network, such as dump1090, readsb or a FlightAware or FlightRadar24 feeder. This is a CommsUnit setting, not part of the Dire Wolf file, and it applies right away. The Aircraft box on the Map page shows or hides them; they keep being collected either way. To stop collecting, choose Off here.</p>
@@ -2413,6 +2417,7 @@ function go(page){
   $('#pageTitle').textContent = s.dataset.title; $('#pageSub').textContent = s.dataset.sub || '';
   $('#scroller').scrollTop = 0;
   try { localStorage.setItem('dws.page', page); } catch(e){}
+  if (page==='setup' && typeof WLM !== 'undefined') WLM.settings();
   if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); }
   if (page==='gpx') gxRefresh();
   if (page==='net') NET.load();
@@ -5645,7 +5650,7 @@ const KEPT = (() => {
     'Connections': 'Kept in CommsUnit\'s settings. Packet radios also add their channels to direwolf.conf.',
     'TNC': CU, 'Backup and restore': 'Backups hold both CommsUnit\'s settings and direwolf.conf.', 'Windows service': 'Set up in Windows; nothing is saved in direwolf.conf.', 'Updates': CU, 'Share the map': CU,
     'Tactical names': CU, 'Digipeater': CU, 'Internet gateway (IGate)': CU, 'Internet (APRS-IS)': CU, 'Answering queries': CU,
-    'Aircraft (ADS-B)': CU, 'Ships (AIS)': CU, 'Address search': CU
+    'Aircraft (ADS-B)': CU, 'Ships (AIS)': CU, 'Address search': CU, 'Winlink': 'Kept in CommsUnit\'s settings; the password is encrypted on this computer.'
   };
   function mark(){
     document.querySelectorAll('#cfForm .panel > h2').forEach(h => {
@@ -5681,7 +5686,7 @@ const UPD = {
     $('#updDlgNotes').textContent = st.notes || 'No notes came with this update.';
     $('#updDlg').showModal();
   },
-  async install(){ $('#updDlg').close(); try { await api('/api/update', {action:'install'}); this.restarting('Updating to CommsUnit ' + (this.st && this.st.available || '')); } catch(e){ toast(e.message, true); } },
+  async install(){ $('#updDlg').close(); if (this.installing) return; this.installing = true; try { await api('/api/update', {action:'install'}); this.restarting('Updating to CommsUnit ' + (this.st && this.st.available || '')); } catch(e){ this.installing = false; toast(e.message, true); } },
   // CommsUnit is restarting: cover the page, wait for it to answer again, then reload (it may be a new version).
   restarting(why){
     if (this.waiting) return; this.waiting = true;
@@ -5865,9 +5870,10 @@ const CFM = {
     {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
     {id:'aprs', name:'APRS', h:['Beacon','Answering queries','Tactical names','Digipeater','Internet gateway']},
     {id:'air', name:'Aircraft and ships', h:['Aircraft (ADS-B)','Ships (AIS)','SDR receivers']},
+    {id:'wl', name:'Winlink', h:['Winlink']},
     {id:'addr', name:'Address search', h:['Address search']}
   ],
-  cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel'],
+  cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel','wlPanel'],
   init(){
     if (this.ready) return; this.ready = true;
     $$('#cfForm .panel').forEach(p => { const h = p.querySelector('h2'); if (!h) return; const t = h.textContent.trim();
@@ -5983,6 +5989,7 @@ const CFM = {
     const ptt = /^\s*PTT\s+(.+)$/mi.exec(t), cat = /^# (?:CommsUnit|Dire Wolf Studio) CAT PTT/m.test(t), pb = /^\s*PBEACON\b.*every=(\d+)/mi.exec(t);
     const st = {
       station:MY.call || 'No callsign set yet',
+      wl:(typeof WLM !== 'undefined' && WLM.st) ? (WLM.st.remote ? 'Through Net Control' : [WLM.st.call || 'No account', WLM.st.hasPassword ? '' : 'no password', WLM.st.pat ? '' : 'no Pat'].filter(Boolean).join(' · ')) : '',
       radio:[CFM.aprsOn() ? 'APRS' + (cat ? ' (PTT by CAT)' : ptt ? '' : ', not set up') : '', (typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.rxConn && !ISTX.st.tx) ? 'internet (receive only)' : '', (typeof CONN !== 'undefined' && CONN.list.length) ? CONN.list.length + ' data radio' + (CONN.list.length === 1 ? '' : 's') : '', (typeof ISTX !== 'undefined' && ISTX.ready()) ? 'internet' : '', (typeof LINK !== 'undefined' && LINK.d && LINK.d.peers.length) ? LINK.d.peers.length + ' CommsUnit link' + (LINK.d.peers.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') || 'Nothing set up yet',
       aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', (typeof DG !== 'undefined' && DG.d && DG.d.digiMode) || has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', (typeof DG !== 'undefined' && DG.d && DG.d.igOn) || has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
       internet:'Sending to APRS-IS: ' + (typeof ISTX !== 'undefined' && ISTX.ready() ? 'on' : 'off') + ' · answers ' + ((typeof GRP !== 'undefined' && GRP.st.autoAnswer) ? 'on' : 'off'),
@@ -7190,10 +7197,10 @@ var WLM = {
     const s = this.st; const el = $('#wlStat'), bn = $('#wlBanner'); if (!el) return;
     if (!s){ el.textContent = ''; return; }
     if (s.remote){ bn.hidden = false; bn.innerHTML = `This is Net Control's shared mailbox (<b>${esc(s.ncName || '')}</b>). Messages you write wait for Net Control to review them, then go out under its callsign or tactical address.`; }
-    else if (!s.pat || !s.hasPassword){ bn.hidden = false; bn.innerHTML = `To send and receive, ${!s.pat ? 'download Pat' : ''}${!s.pat && !s.hasPassword ? ' and ' : ''}${!s.hasPassword ? 'save your Winlink password' : ''} in <a href="#" id="wlBnSet">Settings</a>.`; }
+    else if (!s.pat || !s.hasPassword){ bn.hidden = false; bn.innerHTML = `To send and receive, ${!s.pat ? 'download Pat' : ''}${!s.pat && !s.hasPassword ? ' and ' : ''}${!s.hasPassword ? 'save your Winlink password' : ''} in <a href="#" id="wlBnSet">Configuration, Winlink</a>.`; }
     else if (s.isNc){ bn.hidden = false; bn.innerHTML = `You're Net Control: every linked CommsUnit shares this mailbox. Review what they send under <b>Waiting for review</b>.`; }
     else bn.hidden = true;
-    const a = $('#wlBnSet'); if (a) a.onclick = e => { e.preventDefault(); this.settings(); };
+    const a = $('#wlBnSet'); if (a) a.onclick = e => { e.preventDefault(); this.goSettings(); };
     el.textContent = s.busy ? 'Winlink session running…' : s.remote ? '' : (s.lastRun ? 'Last session ' + this.when(s.lastRun) + ': ' + (s.lastResult || '') : (s.auto ? 'Checks every ' + s.auto + ' min while online' : 'Automatic checks are off'));
     $('#wlSync').disabled = !!s.busy;
   },
@@ -7287,11 +7294,9 @@ var WLM = {
     return true;
   },
   async settings(){
-    if (this.compose && !(await this.leaveCompose())) return;
-    this.reading(false); this.cur = null; this.mode = 'settings'; this.renderList();
-    const s = await this.status() || {};
-    $('#wlPane').innerHTML = `<div class="fhead"><h2>Winlink settings</h2><span class="st">${s.remote ? 'Net Control (' + esc(s.ncName || '') + ') runs the Winlink sessions while it holds the shared mailbox.' : ''}</span></div>
-      <div class="wlform" style="max-width:640px">
+    const s = await this.status() || {}; const host = $('#wlCfg'); if (!host) return;
+    host.innerHTML = `${s.remote ? `<div class="note tip">Net Control (${esc(s.ncName || '')}) runs the Winlink sessions while it holds the shared mailbox.</div>` : ''}
+      <div class="wlform" style="max-width:640px;padding:0">
         <label>Winlink account (your callsign, no SSID)<input id="wsCall" value="${esc(s.call || '')}" maxlength="7"></label>
         <label>Password<div class="row" style="gap:8px"><input id="wsPass" type="password" style="flex:1" maxlength="12" autocomplete="off" placeholder="${s.hasPassword ? 'Saved. Type a new one to change it' : 'Your Winlink password'}"><button class="btn sm" id="wsPassSave" type="button">Save password</button>${s.hasPassword ? '<button class="btn sm ghost" id="wsPassClr" type="button">Forget</button>' : ''}</div><span class="hint">Encrypted on this computer, never shown again, never sent to linked stations or put in backups. Pat gets it only during a session.</span></label>
         <label>Tactical addresses (KARS and others)<input id="wsTac" value="${esc((s.tacticals || []).join(', '))}" placeholder="e.g. KARS-EOC, KARS-1"><span class="hint">Mail to these is fetched too, and you can send as them.</span></label>
@@ -7306,6 +7311,7 @@ var WLM = {
     $('#wsPat').onclick = async () => { const b = $('#wsPat'); b.disabled = true; b.textContent = 'Downloading…'; try { await api('/api/winlink', {action:'installPat'}); toast('Pat is ready.'); this.settings(); } catch(e){ toast(e.message, true); b.disabled = false; b.textContent = 'Download Pat'; } };
     $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, sendAs: $('#wsSendAs').value, auto: $('#wsAuto').value, patPath: $('#wsPatPath').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
   },
+  goSettings(){ go('setup'); setTimeout(() => { try { CFM.show('wl', true); } catch(e){} }, 50); },
   onEvent(ev){
     const s = ev.state || {};
     if (s.claims) { this.pres = {claims: s.claims, readers: s.readers || {}}; }
@@ -7317,7 +7323,7 @@ document.querySelector('.wlboxes').addEventListener('click', async e => { const 
 $('#wlList').addEventListener('click', e => { const b = e.target.closest('[data-wlmid]'); if (b) WLM.show(b.dataset.wlmid); });
 $('#wlPane').addEventListener('click', e => { const b = e.target.closest('[data-wla]'); if (b && !b.disabled) WLM.act(b.dataset.wla); });
 $('#wlNew').onclick = async () => { if (WLM.compose && !(await WLM.leaveCompose())) return; WLM.startCompose({}); };
-$('#wlSetBtn').onclick = () => WLM.settings();
+$('#wlSetBtn').onclick = () => WLM.goSettings();
 $('#wlSync').onclick = async () => { try { const r = await WLM.call('sendNow'); toast(r && r.busy ? 'A session is already running.' : 'Winlink session started.'); } catch(e){ toast(e.message, true); } };
 setTimeout(() => WLM.status().then(() => WLM.load()), 2500);
 

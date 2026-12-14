@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.23.0.0")]
+[assembly: AssemblyVersion("3.23.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.23.0.0")]
+[assembly: AssemblyFileVersion("3.23.1.0")]
 
 namespace CommsUnit
 {
@@ -222,7 +222,7 @@ namespace CommsUnit
             if (restarted)
             {
                 // the old copy may still be letting go of the port
-                for (int t = 0; ; t++) { try { Port = server.Start(fixedPort); break; } catch (Exception ex) { if (t >= 40) { Log.Write("Couldn't take back port " + fixedPort + ": " + ex.Message); Port = server.Start(0); break; } Thread.Sleep(500); } }
+                for (int t = 0; ; t++) { try { Port = server.Start(fixedPort); break; } catch (Exception ex) { if (t >= 40) { if (SelfTest("http://127.0.0.1:" + fixedPort + "/?t=" + Token)) { Log.Write("Another copy already took over port " + fixedPort + " after the restart; closing this one"); return 0; } Log.Write("Couldn't take back port " + fixedPort + ": " + ex.Message); Port = server.Start(0); break; } Thread.Sleep(500); } }
             }
             else Port = server.Start(fixedPort);
             string url = "http://127.0.0.1:" + Port + "/?t=" + Token; MyUrl = url;
@@ -9482,7 +9482,14 @@ namespace CommsUnit
             try { foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "CommsUnit.exe.*.del")) try { File.Delete(f); } catch { } } catch { }
             try { foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "CommsUnit.exe.old-*.del")) try { File.Delete(f); } catch { } } catch { }
         }
+        static int installing;   // 3.23.1: a second Install (two clicks, two windows) must not run: it would swap the new exe into .old and restart twice
         public static void Install()
+        {
+            if (Interlocked.CompareExchange(ref installing, 1, 0) != 0) { Log.Write("Updates: already installing; ignored a second request"); return; }
+            bool done = false;
+            try { InstallOnce(); done = true; } finally { if (!done) installing = 0; }
+        }
+        static void InstallOnce()
         {
             lock (gate)
             {
@@ -9580,8 +9587,10 @@ namespace CommsUnit
         }
         // Restart on the same address and token, so windows (and the tray icon) reconnect on their own. As a service,
         // Windows starts it again (the service's recovery setting, and a scheduled "sc start" as a backup).
+        static int restarting;
         public static void Restart(string why)
         {
+            if (Interlocked.CompareExchange(ref restarting, 1, 0) != 0) { Log.Write("Restart already under way; ignored: " + why); return; }
             try { File.WriteAllText(RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() } })); } catch { }
             Events.Publish(new Dictionary<string, object> { { "type", "restarting" }, { "why", why }, { "ts", Jobs.Now() } });
             ThreadPool.QueueUserWorkItem(_ =>

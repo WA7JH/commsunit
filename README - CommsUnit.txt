@@ -1014,6 +1014,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.23.1
+- Winlink settings moved to Configuration > Winlink (the Settings button on
+  the Winlink page goes there).
+- Fix: an update could install twice and start two copies of CommsUnit.
+  An update now installs once, and a second copy that finds the restarted
+  one already running closes by itself.
+
 What's new in 3.23.0
 - Winlink (Operate > Winlink): a Winlink mailbox, with Pat doing the
   sessions over the internet. CommsUnit downloads Pat, sets it up and runs
