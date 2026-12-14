@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.22.0.0")]
+[assembly: AssemblyVersion("3.23.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.22.0.0")]
+[assembly: AssemblyFileVersion("3.23.0.0")]
 
 namespace CommsUnit
 {
@@ -1648,6 +1648,7 @@ namespace CommsUnit
             Log.Write("Winlink: password saved (encrypted on this computer)");
         }
         public static void Clear() { Settings.Set(Key, null); Log.Write("Winlink: password removed"); }
+        public static string StoredPassword() { return Password(); }
         static string Password()
         {
             var e = Settings.Get(Key); if (string.IsNullOrEmpty(e)) return null;
@@ -1710,6 +1711,464 @@ namespace CommsUnit
                 try { File.WriteAllText(FilePath, Program.Json.Serialize(new Dictionary<string, object> { { "key", key }, { "list", list } })); } catch { }
                 return list;
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- Winlink mail (3.23, phase 1): Pat, the open-source Winlink client,
+    // does the Winlink sessions; CommsUnit downloads and sets it up, keeps the mailbox, and shows it. Messages are files in Pat's
+    // mailbox folders (in, out, sent, archive), in Winlink's own B2F format, which CommsUnit reads and writes. Phase 1 sends and
+    // receives over the internet (telnet to the Winlink servers).
+    // While a linked station is Net Control, its mailbox is everyone's: linked stations read it, see who else has a message
+    // open, claim a message to reply to it (one at a time; a claim lapses after 10 quiet minutes), and send messages that
+    // wait for Net Control's review before they go out under Net Control's callsign or tactical address.
+    static class WlMail
+    {
+        public static string Dir { get { return Path.Combine(Program.AppDataDir, "winlink"); } }
+        static string PatDir { get { return Path.Combine(Dir, "pat"); } }
+        public static string PatExe
+        {
+            get
+            {
+                var own = Settings.Get("wlPatPath"); if (!string.IsNullOrEmpty(own) && File.Exists(own)) return own;
+                return Path.Combine(PatDir, Program.IsWindows ? "pat.exe" : "pat");
+            }
+        }
+        static string ConfigPath { get { return Path.Combine(Dir, "pat-config.json"); } }
+        static string MboxRoot { get { return Path.Combine(Dir, "mailbox"); } }
+        static string ReviewDir { get { return Path.Combine(Dir, "review"); } }
+        static string MetaPath { get { return Path.Combine(Dir, "meta.json"); } }
+        public static string Call
+        {
+            get
+            {
+                var c = (Settings.Get("wlCall") ?? "").Trim().ToUpperInvariant();
+                if (c.Length == 0) c = (Station.Call() ?? "").Split('-')[0];
+                return c;
+            }
+        }
+        public static List<string> Tacticals { get { return (Settings.Get("wlTactical") ?? "").Split(new[] { ',', ' ', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim().ToUpperInvariant()).Where(x => x.Length > 0).Distinct().ToList(); } }
+        public static string SendAs { get { var s = (Settings.Get("wlSendAs") ?? "").Trim().ToUpperInvariant(); return s.Length > 0 && (s == Call || Tacticals.Contains(s)) ? s : Call; } }
+        public static int AutoMin { get { int m; return int.TryParse(Settings.Get("wlAuto"), out m) ? m : 15; } }
+        static string BoxDir(string box) { return box == "review" ? ReviewDir : Path.Combine(MboxRoot, Call, box); }
+        static readonly string[] Boxes = { "in", "review", "out", "sent", "archive" };
+        static readonly object gate = new object(), sessGate = new object();
+        static volatile bool busy; static string lastResult = ""; static long lastRun, lastOk;
+        static Timer timer;
+        public static void Init()
+        {
+            try { foreach (var b in Boxes) if (Call.Length > 0) Directory.CreateDirectory(BoxDir(b)); } catch { }
+            timer = new Timer(_ => Auto(), null, 90000, 60000);
+        }
+
+        // ---- who holds the mailbox
+        public static bool Remote { get { return Links.On && Links.NcIdPublic != null && Links.NcIdPublic != Links.MyIdPublic; } }
+        public static bool Holder { get { return !Remote; } }
+
+        // ---- meta: read marks, replies, who sent what for review, decline notes
+        static Dictionary<string, object> meta;
+        static Dictionary<string, object> Meta()
+        {
+            if (meta != null) return meta;
+            try { meta = Program.Json.DeserializeObject(File.ReadAllText(MetaPath)) as Dictionary<string, object>; } catch { }
+            return meta = meta ?? new Dictionary<string, object>();
+        }
+        static void SaveMeta() { try { Directory.CreateDirectory(Dir); File.WriteAllText(MetaPath, Program.Json.Serialize(meta)); } catch (Exception ex) { Log.Write("Winlink: couldn't save the mailbox notes: " + ex.Message); } }
+        static Dictionary<string, object> Sub(string k) { var m = Meta(); object v; if (!m.TryGetValue(k, out v) || !(v is Dictionary<string, object>)) m[k] = v = new Dictionary<string, object>(); return (Dictionary<string, object>)v; }
+        static string Str(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : null; }
+
+        // ---- B2F message files: headers ("Key: value" lines), a blank line, the body, then any attached files.
+        public class Msg { public Dictionary<string, List<string>> H = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase); public byte[] Body = new byte[0]; public List<Tuple<string, byte[]>> Files = new List<Tuple<string, byte[]>>(); public string Box, Mid; public DateTime Mtime;
+            public string Get(string k) { List<string> l; return H.TryGetValue(k, out l) && l.Count > 0 ? l[0] : ""; }
+            public List<string> All(string k) { List<string> l; return H.TryGetValue(k, out l) ? l : new List<string>(); } }
+        static Encoding Latin1 { get { return Encoding.GetEncoding(28591); } }
+        public static Msg Parse(byte[] data, bool full)
+        {
+            var m = new Msg(); int end = -1;
+            for (int i = 0; i + 3 < data.Length; i++) if (data[i] == 13 && data[i + 1] == 10 && data[i + 2] == 13 && data[i + 3] == 10) { end = i; break; }
+            string head = Latin1.GetString(data, 0, end < 0 ? data.Length : end);
+            foreach (var line in head.Split(new[] { "\r\n" }, StringSplitOptions.None))
+            {
+                int c = line.IndexOf(':'); if (c <= 0) continue;
+                string k = line.Substring(0, c).Trim(), v = line.Substring(c + 1).Trim();
+                List<string> l; if (!m.H.TryGetValue(k, out l)) m.H[k] = l = new List<string>(); l.Add(v);
+            }
+            if (!full || end < 0) return m;
+            int pos = end + 4, blen; int.TryParse(m.Get("Body"), out blen);
+            blen = Math.Max(0, Math.Min(blen, data.Length - pos)); m.Body = new byte[blen]; Array.Copy(data, pos, m.Body, 0, blen); pos += blen;
+            var files = m.All("File");
+            if (files.Count > 0) pos += 2;
+            foreach (var f in files)
+            {
+                int sp = f.IndexOf(' '); int size; if (sp < 0 || !int.TryParse(f.Substring(0, sp), out size)) continue;
+                size = Math.Max(0, Math.Min(size, data.Length - pos)); var b = new byte[size]; Array.Copy(data, pos, b, 0, size); pos += size + 2;
+                m.Files.Add(Tuple.Create(DecodeWords(f.Substring(sp + 1)), b));
+            }
+            return m;
+        }
+        // =?charset?Q?...?= and =?charset?B?...?= words, as Winlink writes subjects and file names
+        public static string DecodeWords(string s)
+        {
+            return System.Text.RegularExpressions.Regex.Replace(s ?? "", @"=\?([^?]+)\?([QqBb])\?([^?]*)\?=\s*", m =>
+            {
+                Encoding enc; try { enc = Encoding.GetEncoding(m.Groups[1].Value); } catch { enc = Latin1; }
+                try
+                {
+                    if (m.Groups[2].Value.ToUpperInvariant() == "B") return enc.GetString(Convert.FromBase64String(m.Groups[3].Value));
+                    var bytes = new List<byte>(); string q = m.Groups[3].Value.Replace('_', ' ');
+                    for (int i = 0; i < q.Length; i++) { if (q[i] == '=' && i + 2 < q.Length) { bytes.Add(Convert.ToByte(q.Substring(i + 1, 2), 16)); i += 2; } else bytes.Add((byte)q[i]); }
+                    return enc.GetString(bytes.ToArray());
+                }
+                catch { return m.Value; }
+            });
+        }
+        static string BodyText(Msg m)
+        {
+            var ct = m.Get("Content-Type"); var cs = System.Text.RegularExpressions.Regex.Match(ct, @"charset=""?([\w-]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            Encoding enc = Latin1; if (cs.Success) try { enc = Encoding.GetEncoding(cs.Groups[1].Value); } catch { }
+            return enc.GetString(m.Body).Replace("\r\n", "\n");
+        }
+        static string Addr(string a) { a = (a ?? "").Trim(); if (a.StartsWith("SMTP:", StringComparison.OrdinalIgnoreCase)) return a.Substring(5); return a; }
+        static string ToAddr(string a)
+        {
+            a = (a ?? "").Trim(); if (a.Length == 0) return a;
+            if (a.EndsWith("@winlink.org", StringComparison.OrdinalIgnoreCase)) return a.Substring(0, a.Length - 12).ToUpperInvariant();
+            if (a.Contains("@")) return "SMTP:" + a;
+            return a.ToUpperInvariant();
+        }
+        static string NewMid()
+        {
+            const string b32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; var r = new byte[12];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(r);
+            return new string(r.Select(x => b32[x % 32]).ToArray());
+        }
+        static string QSubject(string s)
+        {
+            if (s.All(ch => ch >= 32 && ch < 127)) return s;
+            var sb = new StringBuilder("=?ISO-8859-1?Q?");
+            foreach (var b in Latin1.GetBytes(s)) { if (b == 32) sb.Append('_'); else if (b > 32 && b < 127 && b != '=' && b != '?' && b != '_') sb.Append((char)b); else sb.Append('=').Append(b.ToString("X2")); }
+            return sb.Append("?=").ToString();
+        }
+        static byte[] Build(string mid, string from, IEnumerable<string> to, IEnumerable<string> cc, string subject, string body)
+        {
+            var bodyBytes = Latin1.GetBytes(System.Text.RegularExpressions.Regex.Replace(body ?? "", "\r?\n", "\r\n"));
+            var h = new StringBuilder();
+            h.Append("Mid: " + mid + "\r\n");
+            h.Append("Body: " + bodyBytes.Length + "\r\n");
+            h.Append("Content-Transfer-Encoding: 8bit\r\nContent-Type: text/plain; charset=ISO-8859-1\r\n");
+            h.Append("Date: " + DateTime.UtcNow.ToString("yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + "\r\n");
+            h.Append("From: " + from + "\r\n");
+            h.Append("Mbo: " + Call + "\r\n");
+            h.Append("Subject: " + QSubject(subject) + "\r\n");
+            foreach (var t in to) h.Append("To: " + ToAddr(t) + "\r\n");
+            foreach (var c in cc) h.Append("Cc: " + ToAddr(c) + "\r\n");
+            h.Append("Type: Private\r\n\r\n");
+            var hb = Latin1.GetBytes(h.ToString()); var all = new byte[hb.Length + bodyBytes.Length];
+            Array.Copy(hb, all, hb.Length); Array.Copy(bodyBytes, 0, all, hb.Length, bodyBytes.Length); return all;
+        }
+        static string FileOf(string box, string mid)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(mid ?? "", @"^[A-Za-z0-9_-]{1,40}$") || !Boxes.Contains(box)) throw new Exception("That message isn't in the mailbox.");
+            return Path.Combine(BoxDir(box), mid + ".b2f");
+        }
+        static Msg Load(string box, string mid, bool full)
+        {
+            var f = FileOf(box, mid); if (!File.Exists(f)) throw new Exception("That message isn't in the mailbox any more.");
+            var m = Parse(File.ReadAllBytes(f), full); m.Box = box; m.Mid = mid; m.Mtime = File.GetLastWriteTimeUtc(f); return m;
+        }
+        static long Ts(Msg m)
+        {
+            DateTime d; if (DateTime.TryParseExact(m.Get("Date"), "yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out d)) return (long)(d - new DateTime(1970, 1, 1)).TotalMilliseconds;
+            return (long)(m.Mtime - new DateTime(1970, 1, 1)).TotalMilliseconds;
+        }
+        static Dictionary<string, object> Summary(Msg m)
+        {
+            var read = Sub("read"); var by = Sub("by"); var note = Sub("note"); var replies = Sub("replies");
+            return new Dictionary<string, object> { { "mid", m.Mid }, { "box", m.Box }, { "from", Addr(m.Get("From")) }, { "to", m.All("To").Select(Addr).ToList() }, { "cc", m.All("Cc").Select(Addr).ToList() },
+                { "subject", DecodeWords(m.Get("Subject")) }, { "ts", Ts(m) }, { "size", m.Get("Body") }, { "files", m.All("File").Count },
+                { "unread", m.Box == "in" && !read.ContainsKey(m.Mid) }, { "by", Str(by, m.Mid) }, { "note", Str(note, m.Mid) }, { "replies", replies.ContainsKey(m.Mid) ? replies[m.Mid] : null } };
+        }
+
+        // ---- reading chips and reply claims (kept by the mailbox holder, sent to every linked station)
+        class Claim { public string Id, Name; public DateTime Last; }
+        static readonly Dictionary<string, Claim> claims = new Dictionary<string, Claim>();
+        static readonly Dictionary<string, Dictionary<string, Claim>> readers = new Dictionary<string, Dictionary<string, Claim>>();
+        const int ClaimMinutes = 10;
+        static void Prune()
+        {
+            foreach (var k in claims.Where(x => (DateTime.UtcNow - x.Value.Last).TotalMinutes > ClaimMinutes).Select(x => x.Key).ToList()) { Log.Write("Winlink: " + claims[k].Name + "'s reply claim lapsed (" + ClaimMinutes + " quiet minutes)"); claims.Remove(k); }
+            foreach (var r in readers.Values) foreach (var k in r.Where(x => (DateTime.UtcNow - x.Value.Last).TotalSeconds > 75).Select(x => x.Key).ToList()) r.Remove(k);
+            foreach (var k in readers.Where(x => x.Value.Count == 0).Select(x => x.Key).ToList()) readers.Remove(k);
+        }
+        public static Dictionary<string, object> Presence()
+        {
+            lock (gate)
+            {
+                Prune();
+                return new Dictionary<string, object> {
+                    { "claims", claims.ToDictionary(x => x.Key, x => (object)new Dictionary<string, object> { { "id", x.Value.Id }, { "name", x.Value.Name }, { "since", (long)(x.Value.Last - new DateTime(1970, 1, 1)).TotalMilliseconds } }) },
+                    { "readers", readers.ToDictionary(x => x.Key, x => (object)x.Value.Values.Select(c => (object)new Dictionary<string, object> { { "id", c.Id }, { "name", c.Name } }).ToList()) } };
+            }
+        }
+        // Something changed: tell this station's windows and the linked stations.
+        static void Changed(string what)
+        {
+            var st = Presence(); st["what"] = what; st["holder"] = Links.MyNamePublic;
+            Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", st } });
+            if (Links.On) Links.ShareWlState(st);
+        }
+        // From a linked Net Control: its state, for this station's windows
+        public static void OnRemoteState(Dictionary<string, object> st) { Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", st }, { "remote", true } }); }
+
+        // ---- the operations (the same for this station's windows and for linked stations through the links)
+        public static object Handle(string op, Dictionary<string, object> a, string fromId, string fromName)
+        {
+            bool local = fromId == Links.MyIdPublic;
+            switch (op)
+            {
+                case "status": return Status();
+                case "list":
+                    {
+                        string box = Str(a, "box") ?? "in"; if (!Boxes.Contains(box)) throw new Exception("No such folder.");
+                        var list = new List<object>();
+                        lock (gate)
+                        {
+                            var dir = BoxDir(box);
+                            if (Directory.Exists(dir))
+                                foreach (var f in Directory.GetFiles(dir, "*.b2f"))
+                                    try { var m = Parse(File.ReadAllBytes(f), false); m.Box = box; m.Mid = Path.GetFileNameWithoutExtension(f); m.Mtime = File.GetLastWriteTimeUtc(f); list.Add(Summary(m)); } catch { }
+                        }
+                        var counts = Boxes.ToDictionary(b => b, b => (object)Count(b));
+                        counts["unread"] = UnreadCount();
+                        return new Dictionary<string, object> { { "box", box }, { "list", list.Cast<Dictionary<string, object>>().OrderByDescending(x => (long)x["ts"]).Cast<object>().ToList() }, { "counts", counts }, { "presence", Presence() } };
+                    }
+                case "get":
+                    {
+                        var m = Load(Str(a, "box"), Str(a, "mid"), true); var s = Summary(m);
+                        s["body"] = BodyText(m); s["fileNames"] = m.Files.Select(f => (object)new Dictionary<string, object> { { "name", f.Item1 }, { "size", f.Item2.Length } }).ToList();
+                        if (m.Box == "in") lock (gate) { var read = Sub("read"); if (!read.ContainsKey(m.Mid)) { read[m.Mid] = Jobs.Now(); SaveMeta(); } }
+                        // the replies to it, in order
+                        var rep = new List<object>();
+                        var ids = (s["replies"] as System.Collections.IEnumerable)?.Cast<object>().Select(x => Convert.ToString(x)).ToList() ?? new List<string>();
+                        foreach (var id in ids) foreach (var b in new[] { "sent", "out", "review", "archive" }) { try { if (File.Exists(FileOf(b, id))) { var r = Load(b, id, true); var rs = Summary(r); rs["body"] = BodyText(r); rep.Add(rs); break; } } catch { } }
+                        s["thread"] = rep;
+                        return s;
+                    }
+                case "reading":
+                    {
+                        string mid = Str(a, "mid"); bool open = Str(a, "open") != "False" && Str(a, "open") != "false";
+                        lock (gate) { Dictionary<string, Claim> r; if (!readers.TryGetValue(mid ?? "", out r)) readers[mid ?? ""] = r = new Dictionary<string, Claim>(); if (open) r[fromId] = new Claim { Id = fromId, Name = fromName, Last = DateTime.UtcNow }; else r.Remove(fromId); }
+                        Changed("reading"); return Presence();
+                    }
+                case "claim":
+                    {
+                        string mid = Str(a, "mid"); if (string.IsNullOrEmpty(mid)) throw new Exception("Which message?");
+                        lock (gate)
+                        {
+                            Prune(); Claim c;
+                            if (claims.TryGetValue(mid, out c) && c.Id != fromId) throw new Exception(c.Name + " is replying to this message. You can reply once theirs is sent, or after " + ClaimMinutes + " quiet minutes.");
+                            claims[mid] = new Claim { Id = fromId, Name = fromName, Last = DateTime.UtcNow };
+                        }
+                        Changed("claim"); return Presence();
+                    }
+                case "touch": { string mid = Str(a, "mid"); lock (gate) { Claim c; if (claims.TryGetValue(mid ?? "", out c) && c.Id == fromId) c.Last = DateTime.UtcNow; } return Presence(); }
+                case "release":
+                    {
+                        string mid = Str(a, "mid"); bool force = Str(a, "force") == "True" || Str(a, "force") == "true";
+                        lock (gate) { Claim c; if (claims.TryGetValue(mid ?? "", out c) && (c.Id == fromId || (force && local && Links.IAmNcPublic))) claims.Remove(mid); }
+                        Changed("claim"); return Presence();
+                    }
+                case "compose":
+                    {
+                        var to = Split(Str(a, "to")); var cc = Split(Str(a, "cc")); string subject = (Str(a, "subject") ?? "").Trim(), body = Str(a, "body") ?? "", replyTo = Str(a, "replyTo");
+                        if (to.Count == 0) throw new Exception("Who is it to?"); if (subject.Length == 0) throw new Exception("Give it a subject."); if (subject.Length > 128) throw new Exception("The subject is too long (128 characters at most).");
+                        bool review = !local;   // from a linked station: Net Control reviews it first
+                        string from = local ? (Str(a, "from") ?? SendAs).ToUpperInvariant() : SendAs;
+                        if (local && from != Call && !Tacticals.Contains(from)) throw new Exception(from + " isn't this station's callsign or one of its tactical addresses.");
+                        string mid = NewMid();
+                        lock (gate)
+                        {
+                            if (!string.IsNullOrEmpty(replyTo)) { Claim c; if (claims.TryGetValue(replyTo, out c) && c.Id != fromId) throw new Exception(c.Name + " is replying to this message."); }
+                            Directory.CreateDirectory(BoxDir(review ? "review" : "out"));
+                            File.WriteAllBytes(FileOf(review ? "review" : "out", mid), Build(mid, from, to, cc, subject, body));
+                            Sub("by")[mid] = fromName;
+                            if (!string.IsNullOrEmpty(replyTo))
+                            {
+                                var rp = Sub("replies"); var l = (rp.ContainsKey(replyTo) ? (rp[replyTo] as System.Collections.IEnumerable)?.Cast<object>().ToList() : null) ?? new List<object>(); l.Add(mid); rp[replyTo] = l;
+                                claims.Remove(replyTo);
+                            }
+                            SaveMeta();
+                        }
+                        Log.Write("Winlink: " + fromName + (review ? " sent a message for review: " : " put a message in the outbox: ") + subject);
+                        Changed("compose");
+                        if (!review) Kick();
+                        return new Dictionary<string, object> { { "mid", mid }, { "review", review } };
+                    }
+                case "approve":
+                    {
+                        if (!local) throw new Exception("Only Net Control approves messages.");
+                        string mid = Str(a, "mid"); var m = Load("review", mid, true);
+                        string from = (Str(a, "from") ?? SendAs).ToUpperInvariant(); if (from != Call && !Tacticals.Contains(from)) from = SendAs;
+                        lock (gate)
+                        {
+                            File.WriteAllBytes(FileOf("out", mid), Build(mid, from, m.All("To").Select(Addr), m.All("Cc").Select(Addr), DecodeWords(m.Get("Subject")), BodyText(m)));
+                            File.Delete(FileOf("review", mid));
+                        }
+                        Log.Write("Winlink: approved a message from " + (Str(Sub("by"), mid) ?? "a linked station") + ": " + DecodeWords(m.Get("Subject")));
+                        Changed("approve"); Kick(); return "OK";
+                    }
+                case "decline":
+                    {
+                        if (!local) throw new Exception("Only Net Control declines messages.");
+                        string mid = Str(a, "mid"), why = (Str(a, "why") ?? "").Trim();
+                        lock (gate) { File.Move(FileOf("review", mid), FileOf("archive", mid)); Sub("note")[mid] = "Declined by Net Control" + (why.Length > 0 ? ": " + why : ""); SaveMeta(); }
+                        Changed("decline"); return "OK";
+                    }
+                case "archive":
+                case "delete":
+                    {
+                        string box = Str(a, "box"), mid = Str(a, "mid"); var f = FileOf(box, mid);
+                        if (box == "review" && !local && Str(Sub("by"), mid) != fromName) throw new Exception("Only Net Control or the station that sent it can remove it.");
+                        if (box == "out" && busy) throw new Exception("A Winlink session is running; try again when it's done.");
+                        lock (gate) { if (op == "delete" && box == "archive") File.Delete(f); else { Directory.CreateDirectory(BoxDir("archive")); File.Move(f, FileOf("archive", mid)); } }
+                        Changed("move"); return "OK";
+                    }
+                case "sendNow":
+                    {
+                        if (busy) return new Dictionary<string, object> { { "busy", true } };
+                        ThreadPool.QueueUserWorkItem(_ => { try { SendReceive(fromName); } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } });
+                        return new Dictionary<string, object> { { "started", true } };
+                    }
+            }
+            throw new Exception("Unknown Winlink request.");
+        }
+        static List<string> Split(string s) { return (s ?? "").Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0).ToList(); }
+        static int Count(string box) { try { var d = BoxDir(box); return Directory.Exists(d) ? Directory.GetFiles(d, "*.b2f").Length : 0; } catch { return 0; } }
+        static int UnreadCount() { try { var read = Sub("read"); var d = BoxDir("in"); return Directory.Exists(d) ? Directory.GetFiles(d, "*.b2f").Count(f => !read.ContainsKey(Path.GetFileNameWithoutExtension(f))) : 0; } catch { return 0; } }
+
+        public static Dictionary<string, object> Status()
+        {
+            return new Dictionary<string, object> {
+                { "call", Call }, { "tacticals", Tacticals }, { "sendAs", SendAs }, { "auto", AutoMin }, { "hasPassword", Winlink.HasPassword },
+                { "pat", File.Exists(PatExe) }, { "patPath", PatExe }, { "patVersion", Settings.Get("wlPatVer") ?? "" }, { "ownPat", !string.IsNullOrEmpty(Settings.Get("wlPatPath")) },
+                { "busy", busy }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "online", Net.Online },
+                { "holder", Links.MyNamePublic }, { "isNc", Links.IAmNcPublic }, { "counts", Boxes.ToDictionary(b => b, b => (object)Count(b)) }, { "unread", UnreadCount() } };
+        }
+
+        // ---- settings (this station's own)
+        public static Dictionary<string, object> Configure(Dictionary<string, object> b)
+        {
+            Func<string, string> S = k => Str(b, k);
+            if (S("call") != null) { var c = S("call").Trim().ToUpperInvariant(); if (c.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(c, @"^[A-Z0-9]{3,7}$")) throw new Exception("The Winlink account is a callsign without an SSID, like WA7JH."); Settings.Set("wlCall", c); }
+            if (S("tactical") != null) { var t = Split(S("tactical")).Select(x => x.ToUpperInvariant()).ToList(); foreach (var x in t) if (!System.Text.RegularExpressions.Regex.IsMatch(x, @"^[A-Z][A-Z0-9-]{2,11}$")) throw new Exception(x + " doesn't look like a Winlink tactical address (3 to 12 letters, numbers or dashes, starting with a letter)."); Settings.Set("wlTactical", string.Join(",", t)); }
+            if (S("sendAs") != null) Settings.Set("wlSendAs", S("sendAs").Trim().ToUpperInvariant());
+            if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240) Settings.Set("wlAuto", m.ToString()); }
+            if (S("patPath") != null) { var p = S("patPath").Trim(); if (p.Length > 0 && !File.Exists(p)) throw new Exception("There's no file at " + p + "."); Settings.Set("wlPatPath", p.Length > 0 ? p : null); }
+            try { foreach (var x in Boxes) Directory.CreateDirectory(BoxDir(x)); } catch { }
+            Changed("settings");
+            return Status();
+        }
+
+        // ---- Pat: download the newest Windows build from its GitHub releases
+        public static string InstallPat()
+        {
+            if (!Program.IsWindows) throw new Exception("CommsUnit downloads Pat on Windows. Elsewhere, choose your own pat program.");
+            Directory.CreateDirectory(PatDir);
+            var rq = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/la5nta/pat/releases/latest"); rq.UserAgent = "CommsUnit"; rq.Accept = "application/vnd.github+json"; rq.Timeout = 20000;
+            string json; using (var rs = rq.GetResponse()) using (var sr = new StreamReader(rs.GetResponseStream())) json = sr.ReadToEnd();
+            var rel = Program.Json.DeserializeObject(json) as Dictionary<string, object>; if (rel == null) throw new Exception("GitHub didn't describe Pat's release.");
+            var assets = ((rel.ContainsKey("assets") ? rel["assets"] : null) as object[] ?? new object[0]).OfType<Dictionary<string, object>>().ToList();
+            Func<Dictionary<string, object>, string> nm = x => (Str(x, "name") ?? "").ToLowerInvariant();
+            var pick = assets.FirstOrDefault(x => nm(x).Contains("windows") && (nm(x).Contains("amd64") || nm(x).Contains("x86_64") || nm(x).Contains("64")) && nm(x).EndsWith(".zip"))
+                    ?? assets.FirstOrDefault(x => nm(x).Contains("windows") && nm(x).EndsWith(".zip"));
+            if (pick == null) throw new Exception("Pat's newest release (" + Str(rel, "tag_name") + ") has no Windows download. Choose a pat.exe you already have instead.");
+            string zip = Path.Combine(PatDir, "pat.zip");
+            var dq = (HttpWebRequest)WebRequest.Create(Str(pick, "browser_download_url")); dq.UserAgent = "CommsUnit"; dq.Timeout = 60000; dq.ReadWriteTimeout = 120000;
+            using (var rs = dq.GetResponse()) using (var fs = File.Create(zip)) rs.GetResponseStream().CopyTo(fs);
+            bool found = false;
+            using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
+                foreach (var e in z.Entries)
+                    if (e.Name.Equals("pat.exe", StringComparison.OrdinalIgnoreCase)) { using (var src = e.Open()) using (var dst = File.Create(Path.Combine(PatDir, "pat.exe"))) src.CopyTo(dst); found = true; break; }
+            try { File.Delete(zip); } catch { }
+            if (!found) throw new Exception("Pat's download didn't contain pat.exe.");
+            Settings.Set("wlPatVer", Str(rel, "tag_name") ?? "");
+            Log.Write("Winlink: installed Pat " + Str(rel, "tag_name") + " (" + Str(pick, "name") + ")");
+            Changed("pat"); return Str(rel, "tag_name");
+        }
+
+        // ---- a session: Pat sends the outbox and fetches new mail (phase 1: over the internet)
+        static string Grid()
+        {
+            var p = Station.Pos(); if (p == null) return "";
+            double lon = Convert.ToDouble(p["lon"]) + 180, lat = Convert.ToDouble(p["lat"]) + 90;
+            var sb = new StringBuilder(); sb.Append((char)('A' + (int)(lon / 20))).Append((char)('A' + (int)(lat / 10)));
+            lon %= 20; lat %= 10; sb.Append((int)(lon / 2)).Append((int)lat); lon %= 2; lat %= 1;
+            sb.Append((char)('a' + (int)(lon * 12))).Append((char)('a' + (int)(lat * 24))); return sb.ToString();
+        }
+        static void WriteConfig(string password)
+        {
+            Directory.CreateDirectory(Dir);
+            var aux = Tacticals.Select(t => (object)t).ToList();
+            var cfg = new Dictionary<string, object> { { "mycall", Call }, { "secure_login_password", password ?? "" }, { "auxiliary_addresses", aux }, { "locator", Grid() }, { "http_addr", "localhost:8099" },
+                { "connect_aliases", new Dictionary<string, object> { { "telnet", "telnet://{mycall}:CMSTelnet@cms.winlink.org:8772/wl2k" } } }, { "motd", new List<object>() } };
+            File.WriteAllText(ConfigPath, Program.Json.Serialize(cfg));
+        }
+        static void Kick() { if (AutoMin > 0 && Holder && File.Exists(PatExe) && Winlink.HasPassword && Net.Online && !busy) ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); try { SendReceive("outbox"); } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } }); }
+        static void Auto()
+        {
+            try
+            {
+                if (AutoMin <= 0 || !Holder || busy || !File.Exists(PatExe) || !Winlink.HasPassword || !Net.Online || Call.Length == 0) return;
+                if (Jobs.Now() - lastRun < AutoMin * 60000L) return;
+                SendReceive("schedule");
+            }
+            catch (Exception ex) { Log.Write("Winlink: " + ex.Message); }
+        }
+        public static Dictionary<string, object> SendReceive(string why)
+        {
+            if (!Holder) throw new Exception("Net Control holds the mailbox and runs the Winlink sessions.");
+            if (Call.Length == 0) throw new Exception("Set this station's callsign first.");
+            if (!File.Exists(PatExe)) throw new Exception("Pat isn't set up yet: click Download Pat in the Winlink settings.");
+            string pw = Winlink.StoredPassword(); if (pw == null) throw new Exception("Save your Winlink password first (Winlink settings).");
+            if (!Net.Online) throw new Exception("No internet right now. Radio sessions come in the next phase.");
+            lock (sessGate) { if (busy) throw new Exception("A Winlink session is already running."); busy = true; }
+            lastRun = Jobs.Now(); int inBefore = Count("in"), outBefore = Count("out"); string output = "";
+            Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true } } } });
+            try
+            {
+                WriteConfig(pw);
+                var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " connect telnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
+                using (var p = Process.Start(psi))
+                {
+                    var sb = new StringBuilder(); object ol = new object();
+                    p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (ol) sb.AppendLine(e.Data); };
+                    p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (ol) sb.AppendLine(e.Data); };
+                    p.BeginOutputReadLine(); p.BeginErrorReadLine(); try { p.StandardInput.Close(); } catch { }
+                    if (!p.WaitForExit(240000)) { try { p.Kill(); } catch { } throw new Exception("The Winlink session took more than 4 minutes and was stopped."); }
+                    p.WaitForExit(); lock (ol) output = sb.ToString();
+                    int got = Count("in") - inBefore, sent = outBefore - Count("out");
+                    if (p.ExitCode != 0)
+                    {
+                        var why2 = output.Split('\n').Select(x => x.Trim()).LastOrDefault(x => x.Length > 0 && !x.StartsWith("Exiting")) ?? "exit code " + p.ExitCode;
+                        if (output.IndexOf("login", StringComparison.OrdinalIgnoreCase) >= 0 && output.IndexOf("fail", StringComparison.OrdinalIgnoreCase) >= 0) why2 = "Winlink didn't accept the password. Check it in the Winlink settings.";
+                        throw new Exception("The Winlink session failed: " + why2);
+                    }
+                    lastOk = Jobs.Now();
+                    lastResult = (sent > 0 ? sent + " sent" : "nothing to send") + ", " + (got > 0 ? got + " received" : "no new mail");
+                    Log.Write("Winlink: session over the internet (" + why + "): " + lastResult);
+                    return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
+                }
+            }
+            catch (Exception ex) { lastResult = ex.Message; if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            finally
+            {
+                try { WriteConfig(null); } catch { }   // the password stays in CommsUnit's encrypted store, not in Pat's file
+                busy = false; Changed("session");
+            }
+        }
+        public static byte[] File_(string box, string mid, int i, out string name)
+        {
+            var m = Load(box, mid, true); if (i < 0 || i >= m.Files.Count) throw new Exception("No such attachment.");
+            name = m.Files[i].Item1; return m.Files[i].Item2;
         }
     }
 
@@ -3012,7 +3471,7 @@ namespace CommsUnit
         static bool Sends(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "send"; }
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
-        static bool Live(string k) { return k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
+        static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
         static bool Chatty(string k) { return k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
@@ -3039,7 +3498,7 @@ namespace CommsUnit
         static string ActWhat(string kind, string what)
         {
             if (!string.IsNullOrEmpty(what) && (kind == "isRel" || kind == "objReq" || kind == "objPub")) return what;
-            switch (kind) { case "aprs": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; default: return kind; }
+            switch (kind) { case "aprs": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
         }
         static void HostAct(bool sent, string kind, string what, string from)
         {
@@ -3179,6 +3638,9 @@ namespace CommsUnit
                 case "objResp": OnObjResp(msg); return;
                 case "objPub": { var pd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (pd != null) ApplyPub(pd); return; }
                 case "chatAck": OnChatAck(msg); return;
+                case "wlReq": OnWlReq(msg, origin); return;
+                case "wlResp": OnWlResp(msg); return;
+                case "wlState": { var wd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var ws = wd != null && wd.ContainsKey("state") ? wd["state"] as Dictionary<string, object> : null; if (ws != null && origin == NcId) WlMail.OnRemoteState(ws); return; }
                 case "isRel": OnIsRel(msg, origin); return;
                 case "netReq": OnNetReq(msg, origin); return;
                 case "form": OnForm(msg, origin); return;
@@ -4131,6 +4593,47 @@ namespace CommsUnit
         static string TagKey(Dictionary<string, object> msg) { var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var e = d != null && d.ContainsKey("entry") ? d["entry"] as Dictionary<string, object> : null; return e == null ? J(msg, "id") : J(e, "kind") + ":" + J(e, "key"); }
         static string HlKey(Dictionary<string, object> msg) { var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var e = d != null && d.ContainsKey("entry") ? d["entry"] as Dictionary<string, object> : null; return J(e, "key") ?? J(msg, "id"); }
         public static string MyNamePublic { get { return MyName; } }
+        public static string NcIdPublic { get { return NcId; } }
+        public static bool IAmNcPublic { get { return iAmNc; } }
+        public static string NcNamePublic { get { return NcId == null ? null : NameOf(NcId); } }
+        // ---- the shared Winlink mailbox (3.23): requests to the station holding it (Net Control), and its state to everyone
+        static readonly Dictionary<string, ManualResetEventSlim> wlWait = new Dictionary<string, ManualResetEventSlim>();
+        static readonly Dictionary<string, object> wlGot = new Dictionary<string, object>();
+        public static object WlCall(string op, Dictionary<string, object> args)
+        {
+            string to = NcId; if (!on || to == null || to == MyId) throw new Exception("No Net Control holds the mailbox.");
+            string rid = Guid.NewGuid().ToString("N").Substring(0, 12); var w = new ManualResetEventSlim(false);
+            lock (wlWait) wlWait[rid] = w;
+            try
+            {
+                Originate("wlReq", "chat", null, new Dictionary<string, object> { { "to", to }, { "rid", rid }, { "op", op }, { "args", args ?? new Dictionary<string, object>() }, { "name", MyName } }, null);
+                if (!w.Wait(25000)) throw new Exception("Net Control (" + NameOf(to) + ") didn't answer. Check the link to it.");
+                object r; lock (wlWait) wlGot.TryGetValue(rid, out r);
+                var d = r as Dictionary<string, object>; object err;
+                if (d != null && d.TryGetValue("error", out err) && err != null) throw new Exception(Convert.ToString(err));
+                return d != null && d.ContainsKey("result") ? d["result"] : null;
+            }
+            finally { lock (wlWait) { wlWait.Remove(rid); wlGot.Remove(rid); } }
+        }
+        static void OnWlReq(Dictionary<string, object> msg, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            string rid = J(d, "rid"), op = J(d, "op"), name = J(d, "name") ?? NameOf(origin); var args = d.ContainsKey("args") ? d["args"] as Dictionary<string, object> : null;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Dictionary<string, object> res;
+                try { if (!WlMail.Holder) throw new Exception("This station doesn't hold the shared mailbox."); res = new Dictionary<string, object> { { "result", WlMail.Handle(op, args ?? new Dictionary<string, object>(), origin, name) } }; }
+                catch (Exception ex) { res = new Dictionary<string, object> { { "error", ex.Message } }; }
+                res["to"] = origin; res["rid"] = rid;
+                Originate("wlResp", "chat", null, res, null);
+            });
+        }
+        static void OnWlResp(Dictionary<string, object> msg)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            string rid = J(d, "rid"); ManualResetEventSlim w; lock (wlWait) { if (!wlWait.TryGetValue(rid ?? "", out w)) return; wlGot[rid] = d; } w.Set();
+        }
+        public static void ShareWlState(Dictionary<string, object> st) { if (on && iAmNc) Originate("wlState", "chat", null, new Dictionary<string, object> { { "state", st } }, null); }
         public static void ShareObjLog(Dictionary<string, object> e) { if (on) Originate("objLog", "chat", null, new Dictionary<string, object> { { "entry", e } }, "ol:"); }
         // Which linked station sends objects under this callsign: one id, "*" if several might (a shared club call), or null.
         public static string OwnerIdFor(string call)
@@ -6288,7 +6791,7 @@ namespace CommsUnit
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); Geofences.Init(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(5000); Saver.Refresh(); try { WinService.FixLinks(); } catch (Exception ex) { Log.Write("Shortcuts: couldn't check them: " + ex.Message); } }); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); Geofences.Init(); WlMail.Init(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(5000); Saver.Refresh(); try { WinService.FixLinks(); } catch (Exception ex) { Log.Write("Shortcuts: couldn't check them: " + ex.Message); } }); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -9493,7 +9996,8 @@ namespace CommsUnit
                 items.Add(new Dictionary<string, object> { { "id", "ship:" + v.Mmsi }, { "k", "v" }, { "name", string.IsNullOrEmpty(v.Name) ? v.Mmsi : v.Name.Trim() },
                     { "lat", Math.Round(v.Lat, 5) }, { "lon", Math.Round(v.Lon, 5) }, { "crs", v.Cog < 0 ? (v.Heading >= 0 && v.Heading < 360 ? v.Heading : -1) : (int)v.Cog }, { "spd", v.Sog < 0 ? -1 : (int)Math.Round(v.Sog * 1.852) },
                     { "st", "/" }, { "sc", "s" }, { "ts", now }, { "icon", "ship-" + MapIcons.ShipKind(v) }, { "rot", v.Heading >= 0 && v.Heading < 360 ? v.Heading : v.Cog >= 0 ? (int)v.Cog : 0 }, { "e", v.Ev } });
-                if (!fences && v.Status != 5) { var nv = "shnv-" + MapIcons.ShipKind(v) + (v.Sog > 0.5 && v.Status != 1 ? "-way" : "-still"); if (MapIcons.Has(nv)) items[items.Count - 1]["ov"] = new List<object> { nv }; }
+                if (!fences && v.Status != 5) { var nv = "shnv-" + MapIcons.ShipKind(v) + (v.Sog > 0.5 && v.Status != 1 ? "-way" : "-still"); if (MapIcons.Has(nv)) items[items.Count - 1]["ov"] = new List<object> { nv };
+                    if (nv.EndsWith("-way") && MapIcons.ShipKind(v) == "hosp" && MapIcons.Has("shhb-hosp")) items[items.Count - 1]["fl"] = new Dictionary<string, object> { { "wa", "shhb-hosp" } }; }
             }
             if (!fences)
                 foreach (var a in Ais.AtonEvs())
@@ -9730,7 +10234,9 @@ namespace CommsUnit
             var kt = Map("ktMmsi", v.Mmsi) ?? Map("ktFerry", kn); if (kt != null) return kt;
             int t = v.Type;
             if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}")) return "cg";
-            if (t == 55) return "law"; if (t == 51) return "sar"; if (t == 36 || v.Status == 8) return "sail";
+            if (t == 55) return "law"; if (t == 51) return "sar";
+            if (t == 58 || v.Mmsi == "367816000" || (System.Text.RegularExpressions.Regex.IsMatch(n, @"^(USNS )?(MERCY|COMFORT)\b") && (t == 35 || n.StartsWith("USNS")))) return "hosp";   // hospital ship
+            if (t == 36 || v.Status == 8) return "sail";
             if (t >= 70 && t < 80) return "cargo"; if (t >= 80 && t < 90) return "tanker"; if (t >= 60 && t < 70) return "pass";
             if (t == 52 || t == 31 || t == 32) return "tug"; if (t == 30) return "fish"; if (t == 37) return "pleasure";
             if (t >= 40 && t < 50) return "hsc"; if (t == 50) return "pilot"; if (t == 35) return "mil"; if (t == 33) return "dredge";
@@ -12745,8 +13251,23 @@ namespace CommsUnit
                                 if (a == "setPassword") { Winlink.SetPassword(Str(b, "password")); SendJson(s, Winlink.Status()); return; }
                                 if (a == "clear") { Winlink.Clear(); SendJson(s, Winlink.Status()); return; }
                                 if (a == "answer") { SendJson(s, Winlink.Answer(Str(b, "challenge"))); return; }
+                                // the mailbox: this station's, or Net Control's shared one
+                                if (a == "mail")
+                                {
+                                    string op = Str(b, "op") ?? ""; var args = b.ContainsKey("args") ? b["args"] as Dictionary<string, object> : null;
+                                    if (WlMail.Remote && op != "localStatus") { var res = Links.WlCall(op, args); SendJson(s, new Dictionary<string, object> { { "result", res }, { "remote", true }, { "holder", Links.NcNamePublic } }); return; }
+                                    SendJson(s, new Dictionary<string, object> { { "result", WlMail.Handle(op == "localStatus" ? "status" : op, args ?? new Dictionary<string, object>(), Links.MyIdPublic, Links.MyNamePublic) }, { "remote", false }, { "holder", Links.MyNamePublic } }); return;
+                                }
+                                if (a == "settings") { SendJson(s, WlMail.Configure(b)); return; }
+                                if (a == "installPat") { WlMail.InstallPat(); SendJson(s, WlMail.Status()); return; }
                             }
-                            SendJson(s, Winlink.Status()); return;
+                            { var st = WlMail.Status(); st["remote"] = WlMail.Remote; st["ncName"] = Links.NcNamePublic; SendJson(s, st); return; }
+                        }
+                    case "/api/winlink/file":
+                        {
+                            string nm; int i; int.TryParse(r.Q.ContainsKey("i") ? r.Q["i"] : "", out i);
+                            var data = WlMail.File_(r.Q.ContainsKey("box") ? r.Q["box"] : "", r.Q.ContainsKey("mid") ? r.Q["mid"] : "", i, out nm);
+                            HttpServer.Send(s, 200, "application/octet-stream", data, "Content-Disposition: attachment; filename=\"" + nm.Replace("\"", "") + "\"\r\n"); return;
                         }
                     case "/api/ping": { var pong = Ok(); pong["boot"] = Program.BootId; SendJson(s, pong); return; }
                     case "/api/geofences":

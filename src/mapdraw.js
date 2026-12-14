@@ -386,8 +386,10 @@ function shipColor(e){
   if (tag === 'sar') return {role:'sar', fill:'#F97316', stroke:'#10161B'};
   return shipColorBase(e);
 }
+function isHospShip(e){ return e.type === 58 || /^(USNS )?(MERCY|COMFORT)\b/.test((e.name||'').toUpperCase()) && (e.type === 35 || e.type === 58 || /^USNS/.test((e.name||'').toUpperCase())) || String(e.mmsi||'') === '367816000'; }
 function shipColorBase(e){
   const t = e.type, n = (e.name||'').toUpperCase(), dark = '#10161B';
+  if (isHospShip(e)) return {role:'med', fill:'#F2F4F6', stroke:dark};
   if (/^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
   if (t===55) return {role:'law', fill:'#E5484D', stroke:dark};
   if (t===51) return {role:'sar', fill:'#F97316', stroke:dark};
@@ -410,6 +412,7 @@ function shipKind(e, role){
   if (role === 'cg' || /^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return 'cg';
   if (role === 'law' || t === 55) return 'law';
   if (role === 'sar' || t === 51) return 'sar';
+  if (role === 'med' || isHospShip(e)) return 'hosp';
   if (t === 36 || e.status === 8) return 'sail';
   if (t >= 70 && t < 80) return 'cargo'; if (t >= 80 && t < 90) return 'tanker'; if (t >= 60 && t < 70) return 'pass';
   if (t === 52 || t === 31 || t === 32) return 'tug'; if (t === 30) return 'fish'; if (t === 37) return 'pleasure';
@@ -423,6 +426,7 @@ function shipLights(e, still, v){
   if (v.wsf) return `<g class="lt nv">${still || e.status === 1 ? lt(12, 5.4, '#fff', 1) + lt(12, 18.6, '#fff', 1) : lt(9.4, 5.4, '#ff3b3b', 1.1) + lt(14.6, 5.4, '#2bdc5a', 1.1) + lt(12, 18.6, '#fff', 1)}</g>`;
   if (still || e.status === 1) return `<g class="lt nv">${(e.len||0) >= 50 ? lt(12, fy+1.6, '#fff', .9) + lt(12, ry-.8, '#fff', .8) : lt(12, (fy+ry)/2, '#fff', 1)}</g>`;
   let o = lt(12-hw+.5, fy+5.4, '#ff3b3b', .85) + lt(12+hw-.5, fy+5.4, '#2bdc5a', .85) + lt(12, ry-.5, '#fff', .75);
+  if (v.hosp) return `<g class="lt nv">${o + lt(12, fy+3, '#fff', .85)}</g><g class="hb">${lt(12, fy+9.6, '#3B82F6', 1.1)}</g>`;   // a hospital ship under way: flashing blue (Geneva Conventions signal)
   if (!v.sail && !(e.status === 8)) o += lt(12, fy+3, '#fff', .85);
   if (e.type === 31 || e.type === 32) o += lt(12, fy+4.6, '#fff', .8) + lt(12, ry-2, '#FFD23A', .75);
   return `<g class="lt nv">${o}</g>`;
@@ -453,7 +457,7 @@ icon(e){
       const svg = `<svg class="acico shico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)">${v.b}${shipLights(e, still, v)}</svg>`;
       const ring = c.role === 'hl' ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
       const stx = ACS.get('S:'+e.mmsi);
-      return L.divIcon({className:'aprs ship'+(special?' keeplab':'')+(stx?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+'</span>'+(stx ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+      return L.divIcon({className:'aprs ship'+(special && (e.status !== 5 || c.role === 'hl' || this.follow === e.key) ?' keeplab':'')+(stx?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+'</span>'+(stx ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
     if (e.ac) {
       const c = acColor(e), special = AC_SPECIAL.includes(c.role);

@@ -1014,6 +1014,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.23.0
+- Winlink (Operate > Winlink): a Winlink mailbox, with Pat doing the
+  sessions over the internet. CommsUnit downloads Pat, sets it up and runs
+  it. Inbox, Waiting for review, Outbox, Sent and Archive; send as your
+  callsign or a tactical address; tactical mail fetched too.
+- Winlink through Net Control: every linked CommsUnit shares Net Control's
+  mailbox. Chips show who is reading a message and who owns the reply; only
+  one station replies at a time (a claim ends when sent, cancelled, or after
+  10 quiet minutes). Any linked station can send; Net Control approves each
+  message, which goes out under its callsign or tactical address.
+- Hospital ships (USNS Mercy, USNS Comfort, AIS type 58): their own icon,
+  and a flashing blue light under way, on the map, the shared map and the
+  Roku channel.
+- Moored ships follow the Labels switch, even tagged ones.
+- Password boxes now look like the other boxes.
+
 What's new in 3.22.0
 - APRS services: each service's commands are buttons above the message box
   in its conversation (SMS, WLNK-1, ANSRVR, WHO-IS, WXBOT, QRU, and Ask

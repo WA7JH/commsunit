@@ -16,7 +16,7 @@ with sync_playwright() as pw:
       document.body.appendChild(st); const css = document.createElement('style'); css.textContent = '#stage *{{animation:none !important;transition:none !important}} #stage .lab,#stage .rolering{{display:none !important}} html,body{{background:transparent !important}}'
         + ' #stage.base .lt{{display:none !important}} #stage.base .lt.nv{{display:inline !important}} #stage.base .ctr{{display:none !important}}'
         + ' #stage.only svg *{{visibility:hidden}} #stage.only .lt{{display:inline !important}} #stage.only .show,#stage.only .show *{{visibility:visible !important}} #stage.only .show{{opacity:1 !important;display:inline !important}} #stage.only .noshow,#stage.only .noshow *{{visibility:hidden !important}}'
-        + ' #stage.lts .lt{{display:inline !important}} #stage.plain .lt{{display:none !important}}';
+        + ' #stage.lts .lt{{display:inline !important}} #stage.plain .lt{{display:none !important}} #stage.plain .hb,#stage.lts .hb{{display:none !important}}';
       document.head.appendChild(css); document.querySelectorAll('body > *:not(#stage)').forEach(e => e.style.visibility = 'hidden'); }}""")
     def shot(html, name, mode='base', show=None, hide=None):
         # mode base: the picture with steady lights (nav lights); only: just the elements matching show (minus hide)
@@ -56,6 +56,9 @@ with sync_playwright() as pw:
         for st, sog in [('way', 5), ('still', 0)]:
             html = pg.evaluate("([k, z, sog]) => { const v = SHIP_ICONS[k]; return `<svg viewBox=\"0 0 24 24\" style=\"width:${z}px;height:${z}px\">${shipLights({status:0, type:70, sog, len:100}, sog < 0.5, v)}</svg>`; }", [k, Z, sog])
             shot(html, 'shnv-%s-%s' % (k, st), 'lts'); n += 1
+        if k == 'hosp':   # the flashing blue light, for the Roku to flash
+            html = pg.evaluate("([k, z]) => { const v = SHIP_ICONS[k]; const l = shipLights({status:0, type:58, sog:5, len:100}, false, v); const d = document.createElement('div'); d.innerHTML = '<svg>' + l + '</svg>'; return `<svg viewBox=\"0 0 24 24\" style=\"width:${z}px;height:${z}px\">${d.querySelector('.hb').outerHTML}</svg>`; }", [k, Z])
+            shot(html, 'shhb-hosp', 'base'); n += 1
     # aids to navigation by AIS type (and the virtual ones), and the lamp the Roku flashes over them
     for t in range(32):
         for virt in (False, True):

@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.22. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.23. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -367,6 +367,41 @@ Each group you join gets its own conversation. Typing there sends to everyone in
   - paused.
 - **Limits:** up to 6 messages per member per 10 minutes.
 - It works while CommsUnit runs, even with the window closed.
+
+### Winlink email
+
+**Operate > Winlink** is a Winlink mailbox. **Pat**, the free Winlink client by LA5NTA, does the Winlink sessions; CommsUnit downloads it, sets it up and runs it for you.
+
+**Setting up** (click **Settings**):
+
+- **Winlink account:** your callsign, with no SSID.
+- **Password:** saved encrypted on this computer. It's never shown again, never sent to linked stations, and never put in backups. Pat gets it only while a session runs.
+- **Tactical addresses:** for example `KARS-EOC`. Mail to them is fetched too, and you can send as them.
+- **Send as:** the address your messages go out under.
+- **Check for mail every:** how often CommsUnit runs a session while you're online. New outbox messages go out within a minute.
+- **Download Pat:** gets the newest Windows build of Pat from its GitHub page. Or type the path to a `pat.exe` you already have.
+
+**Folders:**
+
+- **Inbox:** mail you received. Unread mail is gold.
+- **Waiting for review:** messages from linked stations, waiting for Net Control.
+- **Outbox:** goes out with the next session. **Send/receive** runs one now.
+- **Sent** and **Archive**.
+
+**Writing:** **New message**, or **Reply**, **Reply all** or **Forward** on a message. Addresses can be callsigns, tactical addresses or email addresses, separated by commas. Replies show under the message they answer.
+
+This version sends and receives over the internet. Radio sessions (packet, VARA FM and VARA HF) come next.
+
+#### Sharing the mailbox through Net Control
+
+While a linked station is **Net Control**, its mailbox is every linked station's mailbox:
+
+- **Everyone sees the same folders.** A green chip shows who else has a message open.
+- **One reply at a time.** Clicking **Reply** claims the message: an **Owner** chip shows who is replying, and **Reply** is off at the other stations.
+- **The claim ends** when the reply is sent, when it's cancelled, or after 10 minutes with no typing. Net Control can also **Release claim** on a stuck one.
+- **After a reply is sent,** every station sees it under the message, and anyone can reply again the same way.
+- **Any linked station can send.** Its messages wait under **Waiting for review** until Net Control clicks **Approve and send** or **Decline** (the note goes back with it). Approved messages go out under Net Control's callsign or tactical address. This lets EOC staff without a license send through Net Control.
+- **Net Control's computer holds the mailbox and runs the sessions.** If Net Control moves to another station, that station's mailbox becomes the shared one.
 
 ---
 
@@ -782,8 +817,13 @@ With **Running lights** on, ships show their lights the way the real ones do:
 - **Under way:** a white masthead light, red to port, green to starboard and a white sternlight. Under sail there's no masthead light; towing adds a second masthead light and a yellow towing light.
 - **At anchor:** a white anchor light. Ships 50 m or longer show two.
 - **Moored:** no lights.
+- **Hospital ships** (USNS Mercy, USNS Comfort, and any ship reporting AIS type 58) have their own icon: a white hull with red crosses. Under way they flash a blue light about once a second, the Geneva Convention's signal for a medical ship. Moored, the light is dark.
 
 Washington State Ferries show their sidelights on the bridge at the front and a white light on the bridge at the back.
+
+### Labels on moored ships
+
+The **Labels** switch now decides whether moored ships show their names, even ships tagged `cg`, `law`, `sar` or `highlight`. A highlighted or followed ship always keeps its label.
 
 ### Ship names
 

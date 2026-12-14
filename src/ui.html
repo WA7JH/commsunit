@@ -77,7 +77,7 @@ section[data-page].on{display:block}
 .field.wide{grid-column:1/-1}
 label.l{font-size:12.5px;color:var(--muted)}
 .hint{font-size:12px;color:var(--faint)}
-input[type=text],input[type=number],input:not([type]),select,textarea{background:var(--well);border:1px solid var(--line2);border-radius:var(--r-sm);padding:7px 9px;width:100%;min-width:0}
+input[type=text],input[type=number],input[type=password],input:not([type]),select,textarea{background:var(--well);border:1px solid var(--line2);border-radius:var(--r-sm);padding:7px 9px;width:100%;min-width:0}
 input:focus,select:focus,textarea:focus{border-color:var(--amber);outline:none}
 textarea{font-family:var(--mono);font-size:13px;resize:vertical;line-height:1.5}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:26px}
@@ -474,6 +474,7 @@ body.mapOnly #mapPop,body.mapOnly #objPanel{display:none}
 .acico.shico > path{animation:none}
 .acico.shico.cg > path:first-child,.acico.shico.sar > path:first-child{animation:ac-cg 1.2s ease-in-out infinite}
 .acico.shico.law > path:first-child{animation:ac-law 1.2s ease-in-out infinite}
+.acico .hb{animation:sh-hb 1s steps(1,end) infinite}@keyframes sh-hb{0%{opacity:1}50%{opacity:.06}}
 @media (prefers-reduced-motion: reduce){.acico.shico > path:first-child{animation:none}}
 section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .mapview,section[data-page="map"].ctlhidden #mapNote{display:none}
 .mapctl-btn.primary{background:#F0B03C;color:#10161B;border-color:#F0B03C}
@@ -636,6 +637,23 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .refdoc .rt{flex:1;min-width:240px}.refdoc .rt b{display:block}.refdoc .rt span{font-size:12.5px;color:var(--muted)}
 .refdoc .rb{display:flex;gap:6px;flex-wrap:wrap}.refdoc .rb a.btn{text-decoration:none}
 .formwrap{grid-template-columns:300px 1fr}
+.wlwrap{grid-template-columns:320px 1fr}
+.wlstat{padding:6px 12px;border-bottom:1px solid var(--line);min-height:16px}
+.wlboxes{display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+.wlboxes button{display:flex;justify-content:space-between;padding:7px 14px;background:none;border:0;border-left:3px solid transparent;color:var(--muted);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.wlboxes button.on{color:var(--ink);border-left-color:#F0B03C;font-weight:600;background:var(--chassis)}.wlboxes i{font-style:normal;color:#F0B03C}
+.wlitem .wf{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}.wlitem b{display:block;font-weight:500;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wlitem.unread b{color:#F0B03C;font-weight:600}.wlitem .wc{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.wlitem .wc:empty{display:none}
+.wlchip{display:inline-flex;align-items:center;gap:5px;border-radius:12px;padding:1px 8px;font-size:11.5px;border:1px solid var(--line2);color:var(--muted)}
+.wlchip.own{border-color:#F0B03C;color:#F0B03C}.wlchip.rd i{width:7px;height:7px;border-radius:50%;background:#3FB27F}
+.wlmeta{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;padding:12px 18px;border-bottom:1px solid var(--line)}.wlmeta span{color:var(--muted)}
+.wlbody{padding:16px 18px;white-space:pre-wrap;font-family:var(--mono);font-size:13px;line-height:1.5}
+.wlthread{border-top:1px solid var(--line);padding:10px 18px}.wlthread h3{font-size:13px;margin:6px 0;color:var(--muted);font-weight:600}
+.wlrep{border-left:3px solid var(--line2);padding:6px 12px;margin:8px 0}.wlrep .wf{font-size:12px;color:var(--muted)}.wlrep pre{white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;margin:4px 0 0}
+.wlform{padding:14px 18px;display:grid;gap:10px}.wlform label{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+.wlform textarea{min-height:220px;font-family:var(--mono);font-size:13px}
+.wlacts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wlnote{margin:10px 18px 0}
 .fnew{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line)}.fnew select{flex:1;min-width:0}
 .ftabs{display:flex;border-bottom:1px solid var(--line)}.ftabs button{flex:1;padding:8px 4px;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
 .ftabs button.on{color:var(--ink);border-bottom-color:#F0B03C;font-weight:600}.ftabs i{font-style:normal;color:#F0B03C}
@@ -780,6 +798,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <button class="nav on" data-go="station"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Station</span><i class="dot" id="dotTnc"></i></button>
   <button class="nav" data-go="chat" hidden id="navChat"><svg viewBox="0 0 24 24"><path d="M4 6h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2.5h-6v-1"/></svg><span>CommsUnit chat</span><i class="badge" id="chatBadge"></i></button>
   <button class="nav" data-go="forms"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span>ICS forms</span><i class="badge" id="formBadge"></i></button>
+  <button class="nav" data-go="winlink"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/></svg><span>Winlink</span><i class="badge" id="wlBadge"></i></button>
   <button class="nav" data-go="messages"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Messages</span><i class="badge" id="msgBadge"></i></button>
   <button class="nav" data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4l6 2 5-2v14l-5 2-6-2-5 2V6z"/><path d="M9 4v14M15 6v14"/></svg><span>Map</span></button>
   <button class="nav" data-go="weather"><svg viewBox="0 0 24 24"><path d="M12 3v11"/><circle cx="12" cy="17" r="3.2"/><path d="M15 6h3M15 9h2M15 12h3"/></svg><span>Weather station</span></button>
@@ -959,6 +978,24 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div id="fmList"></div>
     </div>
     <div class="thread fpane" id="fmPane"><div class="fempty">Choose a form on the left, or start a new one.</div></div>
+  </div>
+</section>
+<section data-page="winlink" data-title="Winlink" data-sub="Winlink email through Pat. With a Net Control, every linked CommsUnit shares its mailbox.">
+  <div id="wlBanner" class="note tip" hidden></div>
+  <div class="msgwrap formwrap wlwrap">
+    <div class="convs">
+      <div class="fnew"><button class="btn primary sm" id="wlNew" type="button">New message</button><button class="btn sm" id="wlSync" type="button" title="Send the outbox and check for new mail now">Send/receive</button><button class="btn ghost sm" id="wlSetBtn" type="button" title="Winlink settings">Settings</button></div>
+      <div class="wlstat small muted" id="wlStat"></div>
+      <div class="wlboxes" role="tablist">
+        <button type="button" data-wlbox="in" class="on">Inbox <i id="wlN_in"></i></button>
+        <button type="button" data-wlbox="review">Waiting for review <i id="wlN_review"></i></button>
+        <button type="button" data-wlbox="out">Outbox <i id="wlN_out"></i></button>
+        <button type="button" data-wlbox="sent">Sent</button>
+        <button type="button" data-wlbox="archive">Archive</button>
+      </div>
+      <div id="wlList"></div>
+    </div>
+    <div class="thread fpane" id="wlPane"><div class="fempty">Choose a message on the left, or start a new one.</div></div>
   </div>
 </section>
 <section data-page="messages" data-title="Messages" data-sub="APRS messages to and from your callsign">
@@ -2253,6 +2290,7 @@ function connectEvents(){
     if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
     if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
+    if (ev.type === 'wl'){ WLM.onEvent(ev); return; }
     if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     if (ev.type === 'service'){ WSVC.load(); return; }
     if (ev.type === 'geofence'){ GEO.alert(ev.alert); return; }
@@ -2384,6 +2422,7 @@ function go(page){
   if (page==='weather') WXS.load(true);
   if (page==='map') { MAP.show(); setTimeout(() => { WXS.badge(); OREQ.drawPending(); }, 300); }
   if (page==='messages') MSG.render();
+  if (page==='winlink') WLM.open(); else if (typeof WLM !== 'undefined' && WLM.cur) WLM.reading(false);
   if (page==='apps') renderApps();
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.go));
@@ -7119,6 +7158,169 @@ const FORMS = {
 $('#fmNew').onclick = () => FORMS.newForm($('#fmType').value);
 $('#fmIap').onclick = () => FORMS.printIap();
 { const st = document.createElement('style'); st.textContent = OCHART_CSS.replace(/#888/g, 'var(--line2)') + '.fbody .ochart{overflow-x:auto}'; document.head.appendChild(st); }
+/* ------------------------------------------------ Winlink mail (3.23): Pat does the sessions; with a Net Control, its mailbox is shared */
+var WLM = {
+  box: 'in', list: [], cur: null, st: null, pres: {claims:{}, readers:{}}, mode: 'none', compose: null, lastTouch: 0, readBeat: null,
+  async call(op, args){ const r = await api('/api/winlink', {action:'mail', op, args: args || {}}); this.remote = r.remote; this.holderName = r.holder; return r.result; },
+  async status(){ try { this.st = await api('/api/winlink'); } catch(e){ this.st = null; } this.renderStat(); return this.st; },
+  open(){ this.status().then(() => this.load()); },
+  on(){ return $('section[data-page="winlink"]').classList.contains('on'); },
+  async load(){
+    try { const r = await this.call('list', {box: this.box}); this.list = r.list || []; this.pres = r.presence || this.pres; this.counts = r.counts || {}; }
+    catch(e){ this.list = []; $('#wlList').innerHTML = `<div class="fempty">${esc(e.message)}</div>`; return; }
+    this.renderList(); this.badge();
+  },
+  badge(){ const c = this.counts || {}; const n = c.unread || 0; const b = $('#wlBadge'); if (b) b.textContent = n ? n : '';
+    ['in','review','out'].forEach(k => { const el = $('#wlN_'+k); if (el) el.textContent = k === 'in' ? (n || '') : (c[k] || ''); }); },
+  when(ts){ if (!ts) return ''; const d = new Date(ts), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ' + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); },
+  chips(mid){
+    const c = (this.pres.claims || {})[mid], rd = (this.pres.readers || {})[mid] || [];
+    let h = c ? `<span class="wlchip own" title="Replying now; others can read but not reply">Owner: ${esc(c.name)}</span>` : '';
+    rd.filter(x => (!c || x.id !== c.id) && x.name !== this.holderMe()).forEach(x => { h += `<span class="wlchip rd" title="Has this message open"><i></i>${esc(x.name)}</span>`; });
+    return h;
+  },
+  renderList(){
+    const who = m => this.box === 'in' ? m.from : (m.to || []).join(', ');
+    $('#wlList').innerHTML = this.list.length ? this.list.map(m => `<button class="conv wlitem${m.unread ? ' unread' : ''}${this.cur && this.cur.mid === m.mid ? ' on' : ''}" data-wlmid="${esc(m.mid)}">
+      <span class="wf"><span>${esc(who(m) || '')}</span><span>${esc(this.when(m.ts))}</span></span><b>${esc(m.subject || '(no subject)')}</b>
+      <span class="wc">${m.by && this.box !== 'in' ? `<span class="wlchip">From ${esc(m.by)}</span>` : ''}${(m.replies || []).length ? `<span class="wlchip">Replied</span>` : ''}${m.note ? `<span class="wlchip">Declined</span>` : ''}${this.chips(m.mid)}</span></button>`).join('')
+      : `<div class="fempty">${{in:'No mail yet. Send/receive checks for new mail.', review:'Nothing is waiting. Messages from linked stations wait here for Net Control to approve them.', out:'The outbox is empty.', sent:'Nothing sent yet.', archive:'The archive is empty.'}[this.box]}</div>`;
+  },
+  renderStat(){
+    const s = this.st; const el = $('#wlStat'), bn = $('#wlBanner'); if (!el) return;
+    if (!s){ el.textContent = ''; return; }
+    if (s.remote){ bn.hidden = false; bn.innerHTML = `This is Net Control's shared mailbox (<b>${esc(s.ncName || '')}</b>). Messages you write wait for Net Control to review them, then go out under its callsign or tactical address.`; }
+    else if (!s.pat || !s.hasPassword){ bn.hidden = false; bn.innerHTML = `To send and receive, ${!s.pat ? 'download Pat' : ''}${!s.pat && !s.hasPassword ? ' and ' : ''}${!s.hasPassword ? 'save your Winlink password' : ''} in <a href="#" id="wlBnSet">Settings</a>.`; }
+    else if (s.isNc){ bn.hidden = false; bn.innerHTML = `You're Net Control: every linked CommsUnit shares this mailbox. Review what they send under <b>Waiting for review</b>.`; }
+    else bn.hidden = true;
+    const a = $('#wlBnSet'); if (a) a.onclick = e => { e.preventDefault(); this.settings(); };
+    el.textContent = s.busy ? 'Winlink session running…' : s.remote ? '' : (s.lastRun ? 'Last session ' + this.when(s.lastRun) + ': ' + (s.lastResult || '') : (s.auto ? 'Checks every ' + s.auto + ' min while online' : 'Automatic checks are off'));
+    $('#wlSync').disabled = !!s.busy;
+  },
+  async show(mid){
+    if (this.compose && !(await this.leaveCompose())) return;
+    this.reading(false);
+    let m; try { m = await this.call('get', {box: this.box, mid}); } catch(e){ toast(e.message, true); return; }
+    this.cur = m; this.mode = 'read'; this.reading(true); this.renderRead(); this.renderList(); if (m.unread) this.load();
+  },
+  reading(open){
+    clearInterval(this.readBeat); this.readBeat = null;
+    if (!this.cur) return;
+    const mid = this.cur.mid; this.call('reading', {mid, open}).then(p => { if (p) { this.pres = p; this.renderChips(); } }).catch(() => {});
+    if (open) this.readBeat = setInterval(() => { if (this.cur && this.cur.mid === mid && this.on()) this.call('reading', {mid, open:true}).catch(() => {}); }, 40000);
+  },
+  renderChips(){ const c = $('#wlChips'); if (c && this.cur) c.innerHTML = this.chips(this.cur.mid); this.renderActs(); this.renderList(); },
+  myClaim(mid){ const c = (this.pres.claims || {})[mid]; return c && this.st && c.name === this.holderMe(); },
+  holderMe(){ return (this.st && this.st.holder) || ''; },
+  renderRead(){
+    const m = this.cur; if (!m) return;
+    const att = (m.fileNames || []).map((f, i) => this.remote ? esc(f.name) : `<a href="/api/winlink/file?t=${TOKEN}&box=${esc(m.box)}&mid=${esc(m.mid)}&i=${i}">${esc(f.name)}</a>`).join(', ');
+    $('#wlPane').innerHTML = `<div class="fhead"><h2>${esc(m.subject || '(no subject)')}</h2><span id="wlChips" class="wc" style="display:flex;gap:4px">${this.chips(m.mid)}</span><span style="margin-left:auto" class="wlacts" id="wlActs"></span></div>
+      ${m.note ? `<div class="note warn wlnote">${esc(m.note)}</div>` : ''}
+      <div class="wlmeta"><span>From</span><b>${esc(m.from)}</b><span>To</span><div>${esc((m.to || []).join(', '))}</div>${(m.cc || []).length ? `<span>Cc</span><div>${esc(m.cc.join(', '))}</div>` : ''}<span>Date</span><div>${esc(new Date(m.ts).toLocaleString())}</div>${m.by ? `<span>Written at</span><div>${esc(m.by)}</div>` : ''}${att ? `<span>Attached</span><div>${att}</div>` : ''}</div>
+      <div class="wlbody">${esc(m.body || '')}</div>
+      ${(m.thread || []).length ? `<div class="wlthread"><h3>Replies</h3>${m.thread.map(r => `<div class="wlrep"><div class="wf">${esc(r.from)} to ${esc((r.to || []).join(', '))} · ${esc(this.when(r.ts))}${r.by ? ' · written at ' + esc(r.by) : ''} · ${esc({sent:'sent', out:'in the outbox', review:'waiting for review', archive:'archived'}[r.box] || r.box)}</div><pre>${esc(r.body || '')}</pre></div>`).join('')}</div>` : ''}`;
+    this.renderActs();
+  },
+  renderActs(){
+    const el = $('#wlActs'); const m = this.cur; if (!el || !m || this.mode !== 'read') return;
+    const c = (this.pres.claims || {})[m.mid], mine = c && c.name === this.holderMe(), other = c && !mine;
+    const isNcHere = this.st && !this.st.remote;
+    let h = '';
+    if (m.box === 'in' || m.box === 'archive') h += `<button class="btn sm primary" data-wla="reply" ${other ? `disabled title="${esc(c.name)} is replying"` : ''}>Reply</button><button class="btn sm" data-wla="replyAll" ${other ? 'disabled' : ''}>Reply all</button><button class="btn sm" data-wla="forward">Forward</button>`;
+    if (other && isNcHere) h += `<button class="btn sm ghost" data-wla="free" title="Release ${esc(c.name)}'s claim so someone else can reply">Release claim</button>`;
+    if (m.box === 'review' && isNcHere) h += `<button class="btn sm primary" data-wla="approve">Approve and send</button><button class="btn sm" data-wla="decline">Decline</button>`;
+    if (m.box !== 'archive') h += `<button class="btn sm ghost" data-wla="archive">${m.box === 'review' || m.box === 'out' ? 'Withdraw' : 'Archive'}</button>`;
+    else h += `<button class="btn sm ghost" data-wla="delete">Delete</button>`;
+    el.innerHTML = h;
+  },
+  async act(a){
+    const m = this.cur; if (!m) return;
+    try {
+      if (a === 'reply' || a === 'replyAll' || a === 'forward'){
+        if (a !== 'forward') { this.pres = await this.call('claim', {mid: m.mid}); }
+        const re = s => /^re:/i.test(s) ? s : 'Re: ' + s, fw = s => /^fw:/i.test(s) ? s : 'Fw: ' + s;
+        const quote = '\n\n--- ' + m.from + ' wrote (' + new Date(m.ts).toLocaleString() + ') ---\n' + (m.body || '').split('\n').map(l => '> ' + l).join('\n');
+        const me = [this.st && this.st.call, ...((this.st && this.st.tacticals) || [])].filter(Boolean);
+        const to = a === 'forward' ? '' : [m.from, ...(a === 'replyAll' ? [...(m.to || []), ...(m.cc || [])].filter(x => !me.includes(String(x).toUpperCase())) : [])].filter((x, i, l) => l.indexOf(x) === i).join(', ');
+        this.startCompose({to, subject: a === 'forward' ? fw(m.subject || '') : re(m.subject || ''), body: quote, replyTo: a === 'forward' ? null : m.mid});
+        return;
+      }
+      if (a === 'free'){ this.pres = await this.call('release', {mid: m.mid, force: true}); this.renderChips(); return; }
+      if (a === 'approve'){ await this.call('approve', {mid: m.mid, from: ($('#wlApFrom') || {}).value}); toast('Approved: it goes out with the next session.'); }
+      if (a === 'decline'){ const why = prompt('Why is it declined? The sending station sees this note.', ''); if (why === null) return; await this.call('decline', {mid: m.mid, why}); }
+      if (a === 'archive' || a === 'delete'){ if (a === 'delete' && !confirm('Delete this message for good?')) return; await this.call(a, {box: m.box, mid: m.mid}); }
+      this.reading(false); this.cur = null; this.mode = 'none'; $('#wlPane').innerHTML = '<div class="fempty">Choose a message on the left, or start a new one.</div>'; this.load();
+    } catch(e){ toast(e.message, true); }
+  },
+  startCompose(o){
+    this.reading(false); this.mode = 'compose'; this.compose = o; const s = this.st || {};
+    const from = s.remote ? `<div class="hint">Goes to Net Control (${esc(s.ncName || '')}) for review, then out under its callsign or tactical address.</div>`
+      : `<label>From<select id="wlFrom">${[s.call, ...(s.tacticals || [])].filter(Boolean).map(c => `<option${c === s.sendAs ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
+    $('#wlPane').innerHTML = `<div class="fhead"><h2>${o.replyTo ? 'Reply' : 'New message'}</h2>${o.replyTo ? `<span class="wlchip own">You're replying; others can't until you send or cancel</span>` : ''}</div>
+      <div class="wlform">${from}
+        <label>To<input id="wlTo" value="${esc(o.to || '')}" placeholder="Callsigns, tactical addresses or email addresses, separated by commas"></label>
+        <label>Cc<input id="wlCc" value="${esc(o.cc || '')}"></label>
+        <label>Subject<input id="wlSubj" maxlength="128" value="${esc(o.subject || '')}"></label>
+        <label>Message<textarea id="wlBody">${esc(o.body || '')}</textarea></label>
+        <div class="wlacts"><button class="btn primary" id="wlSend" type="button">${s.remote ? 'Send to Net Control' : 'Put in outbox'}</button><button class="btn ghost" id="wlcCancel" type="button">Cancel</button></div></div>`;
+    const ta = $('#wlBody'); if (o.replyTo){ ta.focus(); ta.setSelectionRange(0, 0); } else $('#wlTo').focus();
+    $('#wlPane').oninput = () => { if (o.replyTo && Date.now() - this.lastTouch > 60000) { this.lastTouch = Date.now(); this.call('touch', {mid: o.replyTo}).catch(() => {}); } };
+    $('#wlcCancel').onclick = () => this.leaveCompose(true);
+    $('#wlSend').onclick = async () => {
+      const b = $('#wlSend'); b.disabled = true;
+      try {
+        const r = await this.call('compose', {from: ($('#wlFrom') || {}).value, to: $('#wlTo').value, cc: $('#wlCc').value, subject: $('#wlSubj').value, body: $('#wlBody').value, replyTo: o.replyTo || ''});
+        toast(r.review ? 'Sent to Net Control for review.' : 'In the outbox: it goes out with the next session.');
+        this.compose = null; this.mode = 'none'; $('#wlPane').innerHTML = '<div class="fempty">Choose a message on the left, or start a new one.</div>';
+        if (o.replyTo && this.box === 'in') this.show(o.replyTo); this.load();
+      } catch(e){ toast(e.message, true); b.disabled = false; }
+    };
+  },
+  async leaveCompose(clear){
+    const o = this.compose; if (!o) return true;
+    const typed = $('#wlBody') && ($('#wlBody').value.trim() !== (o.body || '').trim() || $('#wlSubj').value !== (o.subject || ''));
+    if (typed && !confirm('Discard this message?')) return false;
+    this.compose = null; this.mode = 'none';
+    if (o.replyTo) try { this.pres = await this.call('release', {mid: o.replyTo}); } catch(e){}
+    if (clear) { $('#wlPane').innerHTML = '<div class="fempty">Choose a message on the left, or start a new one.</div>'; this.renderList(); }
+    return true;
+  },
+  async settings(){
+    if (this.compose && !(await this.leaveCompose())) return;
+    this.reading(false); this.cur = null; this.mode = 'settings'; this.renderList();
+    const s = await this.status() || {};
+    $('#wlPane').innerHTML = `<div class="fhead"><h2>Winlink settings</h2><span class="st">${s.remote ? 'Net Control (' + esc(s.ncName || '') + ') runs the Winlink sessions while it holds the shared mailbox.' : ''}</span></div>
+      <div class="wlform" style="max-width:640px">
+        <label>Winlink account (your callsign, no SSID)<input id="wsCall" value="${esc(s.call || '')}" maxlength="7"></label>
+        <label>Password<div class="row" style="gap:8px"><input id="wsPass" type="password" style="flex:1" maxlength="12" autocomplete="off" placeholder="${s.hasPassword ? 'Saved. Type a new one to change it' : 'Your Winlink password'}"><button class="btn sm" id="wsPassSave" type="button">Save password</button>${s.hasPassword ? '<button class="btn sm ghost" id="wsPassClr" type="button">Forget</button>' : ''}</div><span class="hint">Encrypted on this computer, never shown again, never sent to linked stations or put in backups. Pat gets it only during a session.</span></label>
+        <label>Tactical addresses (KARS and others)<input id="wsTac" value="${esc((s.tacticals || []).join(', '))}" placeholder="e.g. KARS-EOC, KARS-1"><span class="hint">Mail to these is fetched too, and you can send as them.</span></label>
+        <label>Send as<select id="wsSendAs">${[s.call, ...(s.tacticals || [])].filter(Boolean).map(c => `<option${c === s.sendAs ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        <label>Check for mail every<select id="wsAuto">${[0, 5, 10, 15, 30, 60, 120].map(m => `<option value="${m}"${m === s.auto ? ' selected' : ''}>${m ? m + ' minutes' : 'Only when I click Send/receive'}</option>`).join('')}</select><span class="hint">Over the internet. New outbox messages go out within a minute.</span></label>
+        <label>Pat, the Winlink client<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span>${s.pat ? 'Ready' + (s.patVersion ? ' (' + esc(s.patVersion) + ')' : '') : 'Not installed'}</span><button class="btn sm" id="wsPat" type="button">${s.pat && !s.ownPat ? 'Update Pat' : 'Download Pat'}</button></div>
+          <input id="wsPatPath" value="${s.ownPat ? esc(s.patPath) : ''}" placeholder="Or the full path to a pat.exe you already have"><span class="hint">Pat is free, open-source software by LA5NTA (github.com/la5nta/pat). Radio sessions (packet, VARA FM, VARA HF with your VARA license) come in the next phase.</span></label>
+        <div class="wlacts"><button class="btn primary" id="wsSave" type="button">Save settings</button></div>
+      </div>`;
+    $('#wsPassSave').onclick = async () => { try { await api('/api/winlink', {action:'setPassword', password: $('#wsPass').value}); $('#wsPass').value = ''; toast('Winlink password saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
+    const clr = $('#wsPassClr'); if (clr) clr.onclick = async () => { if (!confirm('Forget the saved Winlink password?')) return; try { await api('/api/winlink', {action:'clear'}); this.settings(); } catch(e){ toast(e.message, true); } };
+    $('#wsPat').onclick = async () => { const b = $('#wsPat'); b.disabled = true; b.textContent = 'Downloading…'; try { await api('/api/winlink', {action:'installPat'}); toast('Pat is ready.'); this.settings(); } catch(e){ toast(e.message, true); b.disabled = false; b.textContent = 'Download Pat'; } };
+    $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, sendAs: $('#wsSendAs').value, auto: $('#wsAuto').value, patPath: $('#wsPatPath').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
+  },
+  onEvent(ev){
+    const s = ev.state || {};
+    if (s.claims) { this.pres = {claims: s.claims, readers: s.readers || {}}; }
+    if (s.what === 'session' && s.busy && this.st) { this.st.busy = true; this.renderStat(); return; }
+    clearTimeout(this.evT); this.evT = setTimeout(() => { if (s.what && s.what !== 'reading' && s.what !== 'claim') { this.status(); this.load(); } else { this.renderList(); this.renderChips(); } }, 250);
+  }
+};
+document.querySelector('.wlboxes').addEventListener('click', async e => { const b = e.target.closest('[data-wlbox]'); if (!b) return; if (WLM.compose && !(await WLM.leaveCompose(true))) return; $$('.wlboxes button').forEach(x => x.classList.toggle('on', x === b)); WLM.box = b.dataset.wlbox; WLM.load(); });
+$('#wlList').addEventListener('click', e => { const b = e.target.closest('[data-wlmid]'); if (b) WLM.show(b.dataset.wlmid); });
+$('#wlPane').addEventListener('click', e => { const b = e.target.closest('[data-wla]'); if (b && !b.disabled) WLM.act(b.dataset.wla); });
+$('#wlNew').onclick = async () => { if (WLM.compose && !(await WLM.leaveCompose())) return; WLM.startCompose({}); };
+$('#wlSetBtn').onclick = () => WLM.settings();
+$('#wlSync').onclick = async () => { try { const r = await WLM.call('sendNow'); toast(r && r.busy ? 'A session is already running.' : 'Winlink session started.'); } catch(e){ toast(e.message, true); } };
+setTimeout(() => WLM.status().then(() => WLM.load()), 2500);
+
 document.querySelector('.ftabs').addEventListener('click', e => { const b = e.target.closest('[data-fbox]'); if (b) { FORMS.box = b.dataset.fbox; FORMS.render(); } });
 $('#fmList').addEventListener('click', e => { const b = e.target.closest('[data-fid]'); if (b) FORMS.open(b.dataset.fid); });
 $('#fmPane').addEventListener('click', async e => {
@@ -7583,7 +7785,7 @@ const MAP = {
       const svg = `<svg class="acico shico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)">${v.b}${shipLights(e, still, v)}</svg>`;
       const ring = c.role === 'hl' ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
       const stx = ACS.get('S:'+e.mmsi);
-      return L.divIcon({className:'aprs ship'+(special?' keeplab':'')+(stx?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+'</span>'+(stx ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+      return L.divIcon({className:'aprs ship'+(special && (e.status !== 5 || c.role === 'hl' || this.follow === e.key) ?' keeplab':'')+(stx?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+'</span>'+(stx ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
     if (e.ac) {
       const c = acColor(e), special = AC_SPECIAL.includes(c.role);
@@ -8757,8 +8959,11 @@ function shipColor(e){
   if (tag === 'sar') return {role:'sar', fill:'#F97316', stroke:'#10161B'};
   return shipColorBase(e);
 }
+// Hospital ships (3.23): AIS type 58 (medical transport), or the Navy's USNS Mercy and Comfort by name or MMSI.
+function isHospShip(e){ return e.type === 58 || /^(USNS )?(MERCY|COMFORT)\b/.test((e.name||'').toUpperCase()) && (e.type === 35 || e.type === 58 || /^USNS/.test((e.name||'').toUpperCase())) || String(e.mmsi||'') === '367816000'; }
 function shipColorBase(e){
   const t = e.type, n = (e.name||'').toUpperCase(), dark = '#10161B';
+  if (isHospShip(e)) return {role:'med', fill:'#F2F4F6', stroke:dark};
   if (/^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
   if (t===55) return {role:'law', fill:'#E5484D', stroke:dark};
   if (t===51) return {role:'sar', fill:'#F97316', stroke:dark};
@@ -8774,6 +8979,8 @@ const KT_ICONS = {"ktRP":{"n":"Kitsap fast ferry","b":"<path d=\"M9 1.6C10.3 2.6
 const KT_FERRY = {'RICH PASSAGE 1':'ktRP','RICH PASSAGE I':'ktRP','RELIANCE':'ktRP','LADY SWIFT':'ktRP','FINEST':'ktRP','ENETAI':'ktEC','COMMANDER':'ktEC','SOLANO':'ktEC'},
   KT_MMSI = {'368612000':'ktRP','368067090':'ktRP','368067110':'ktRP','366990580':'ktRP','368151810':'ktEC','368206360':'ktEC','368206330':'ktEC'};
 const SHIP_ICONS = {"cargo":{"n":"Container / cargo","b":"<path d=\"M12 0.6C14.52 2.85 15.6 5.6 15.6 7.1V22.4Q15.6 23.4 14.6 23.4H9.4Q8.4 23.4 8.4 22.4V7.1C8.4 5.6 9.48 2.85 12 0.6z\" fill=\"#2F3B45\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"9.6\" y=\"6.6\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#C0392B\"/><rect x=\"11.25\" y=\"6.6\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#2E86C1\"/><rect x=\"12.899999999999999\" y=\"6.6\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#F0B03C\"/><rect x=\"9.6\" y=\"8.5\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#27AE60\"/><rect x=\"11.25\" y=\"8.5\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#8E44AD\"/><rect x=\"12.899999999999999\" y=\"8.5\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#E67E22\"/><rect x=\"9.6\" y=\"10.399999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#C0392B\"/><rect x=\"11.25\" y=\"10.399999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#2E86C1\"/><rect x=\"12.899999999999999\" y=\"10.399999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#F0B03C\"/><rect x=\"9.6\" y=\"12.299999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#27AE60\"/><rect x=\"11.25\" y=\"12.299999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#8E44AD\"/><rect x=\"12.899999999999999\" y=\"12.299999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#E67E22\"/><rect x=\"9.6\" y=\"14.2\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#C0392B\"/><rect x=\"11.25\" y=\"14.2\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#2E86C1\"/><rect x=\"12.899999999999999\" y=\"14.2\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#F0B03C\"/><rect x=\"9.6\" y=\"16.1\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#27AE60\"/><rect x=\"11.25\" y=\"16.1\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#8E44AD\"/><rect x=\"12.899999999999999\" y=\"16.1\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#E67E22\"/><rect x=\"9\" y=\"18.6\" width=\"6\" height=\"3\" rx=\"0.5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"19.2\" width=\"4.8\" height=\"0.7\" rx=\"0.2\" fill=\"#22303A\"/>","fy":0.6,"ry":23.4,"hw":3.6,"sail":false},"tanker":{"n":"Tanker","b":"<path d=\"M12 0.6C14.52 2.85 15.6 5.6 15.6 7.1V22.4Q15.6 23.4 14.6 23.4H9.4Q8.4 23.4 8.4 22.4V7.1C8.4 5.6 9.48 2.85 12 0.6z\" fill=\"#7B2D26\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"9.4\" y=\"5.6\" width=\"5.2\" height=\"12.4\" rx=\"0.6\" fill=\"#5D6C77\"/><rect x=\"11.7\" y=\"6\" width=\"0.6\" height=\"11.6\" rx=\"0.2\" fill=\"#C9D5DC\"/><circle cx=\"12\" cy=\"11.6\" r=\"1.2\" fill=\"#C9D5DC\"/><rect x=\"9\" y=\"18.6\" width=\"6\" height=\"3\" rx=\"0.5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"19.2\" width=\"4.8\" height=\"0.7\" rx=\"0.2\" fill=\"#22303A\"/>","fy":0.6,"ry":23.4,"hw":3.6,"sail":false},"pass":{"n":"Passenger / cruise","b":"<path d=\"M12 .8C15 .8 16.2 4.6 16.2 7.6V21.4Q16.2 23.2 14.4 23.2H9.6Q7.8 23.2 7.8 21.4V7.6C7.8 4.6 9 .8 12 .8z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"4.2\" width=\"4\" height=\"2\" rx=\"0.5\" fill=\"#22303A\"/><rect x=\"10.4\" y=\"12\" width=\"3.2\" height=\"4.2\" rx=\"1\" fill=\"#3BA3D9\"/><rect x=\"8.3\" y=\"7.6\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"9.8\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"12.0\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"14.2\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"16.4\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"18.6\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"7.6\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"9.8\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"12.0\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"14.2\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"16.4\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"18.6\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"11\" y=\"18.6\" width=\"2\" height=\"2.4\" rx=\"0.6\" fill=\"#C0392B\" stroke=\"#10161B\" stroke-width=\".35\"/>","fy":0.8,"ry":23.2,"hw":4.2,"sail":false},"tug":{"n":"Tug","b":"<path d=\"M12 4.2C15.6 4.2 16.6 7 16.6 10V17.4Q16.6 20 14 20H10Q7.4 20 7.4 17.4V10C7.4 7 8.4 4.2 12 4.2z\" fill=\"#B03A2E\" stroke=\"#10161B\" stroke-width=\"1.4\"/><rect x=\"9.6\" y=\"8.4\" width=\"4.8\" height=\"5\" rx=\"0.6\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.1\" y=\"8.9\" width=\"3.8\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><circle cx=\"12\" cy=\"15.8\" r=\"1\" fill=\"#22282C\"/>","fy":4.2,"ry":20,"hw":4.6,"sail":false},"fish":{"n":"Fishing","b":"<path d=\"M12 3.4C13.959999999999999 5.02 14.8 7.0 14.8 8.5V19.6Q14.8 20.6 13.8 20.6H10.2Q9.2 20.6 9.2 19.6V8.5C9.2 7.0 10.040000000000001 5.02 12 3.4z\" fill=\"#2E6DA4\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"6.6\" width=\"4\" height=\"4\" rx=\"0.5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"7.1\" width=\"3.2\" height=\"0.7\" rx=\"0.2\" fill=\"#22303A\"/><circle cx=\"12\" cy=\"16.6\" r=\"1.7\" fill=\"#F0B03C\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"13.4\" width=\"4.8\" height=\"0.4\" rx=\"0.3\" fill=\"#C9D5DC\"/>","fy":3.4,"ry":20.6,"hw":2.8,"sail":false},"sail":{"n":"Sailing","b":"<path d=\"M12 2.4C14 4.6 14.8 8 14.8 11.6V19.6Q14.8 21.6 12.8 21.6H11.2Q9.2 21.6 9.2 19.6V11.6C9.2 8 10 4.6 12 2.4z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M12 6Q15.6 11.4 12 18.6\" fill=\"#E4ECF0\" stroke=\"#8FA0AB\" stroke-width=\".4\"/><circle cx=\"12\" cy=\"8.4\" r=\".6\" fill=\"#22282C\"/><rect x=\"11.85\" y=\"8.4\" width=\"0.3\" height=\"9.6\" rx=\"0.1\" fill=\"#22282C\"/>","fy":2.4,"ry":21.6,"hw":2.8,"sail":true},"pleasure":{"n":"Pleasure craft","b":"<path d=\"M12 3.6C14.2 5.4 15 8.6 15 11.6V18.8Q15 20.6 13.2 20.6H10.8Q9 20.6 9 18.8V11.6C9 8.6 9.8 5.4 12 3.6z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M9.8 10.6Q12 9.2 14.2 10.6V11.6H9.8z\" fill=\"#3BA3D9\" opacity=\".8\"/><rect x=\"10\" y=\"13\" width=\"4\" height=\"4.2\" rx=\"0.6\" fill=\"#C9D5DC\"/><rect x=\"11\" y=\"20.4\" width=\"2\" height=\"1.2\" rx=\"0.3\" fill=\"#22282C\"/>","fy":3.6,"ry":20.6,"hw":3,"sail":false},"hsc":{"n":"High-speed craft","b":"<path d=\"M9.2 1.8C10.6 3 10.8 6 10.8 8V21.8H7.6V8C7.6 6 7.8 3 9.2 1.8z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M14.8 1.8C16.2 3 16.4 6 16.4 8V21.8H13.2V8C13.2 6 13.4 3 14.8 1.8z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"8.4\" y=\"7.4\" width=\"7.2\" height=\"11.4\" rx=\"1\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.2\" y=\"8\" width=\"5.6\" height=\"1.4\" rx=\"0.4\" fill=\"#22303A\"/><rect x=\"8.4\" y=\"15.2\" width=\"7.2\" height=\"1\" rx=\"0\" fill=\"#2E86C1\"/>","fy":1.8,"ry":21.8,"hw":4.4,"sail":false},"pilot":{"n":"Pilot","b":"<path d=\"M12 3.4C13.959999999999999 4.93 14.8 6.8 14.8 8.3V19.6Q14.8 20.6 13.8 20.6H10.2Q9.2 20.6 9.2 19.6V8.3C9.2 6.8 10.040000000000001 4.93 12 3.4z\" fill=\"#22282C\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"7.6\" width=\"4\" height=\"5\" rx=\"0.6\" fill=\"#F08A24\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"8.1\" width=\"3.2\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><rect x=\"9.4\" y=\"15\" width=\"5.2\" height=\"0.6\" rx=\"0.3\" fill=\"#F2F4F6\"/>","fy":3.4,"ry":20.6,"hw":2.8,"sail":false},"sar":{"n":"Search and rescue","b":"<path d=\"M12 3C14.03 4.62 14.9 6.6 14.9 8.1V20Q14.9 21 13.9 21H10.1Q9.1 21 9.1 20V8.1C9.1 6.6 9.97 4.62 12 3z\" fill=\"#F08A24\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M9.4 9.4h5.2v8.6H9.4z\" fill=\"#22282C\"/><rect x=\"10\" y=\"10\" width=\"4\" height=\"3\" rx=\"0.5\" fill=\"#F2F4F6\"/><rect x=\"10.4\" y=\"10.4\" width=\"3.2\" height=\"0.7\" rx=\"0.2\" fill=\"#22303A\"/>","fy":3,"ry":21,"hw":2.9,"sail":false},"law":{"n":"Law enforcement","b":"<path d=\"M12 3C14.03 4.62 14.9 6.6 14.9 8.1V20Q14.9 21 13.9 21H10.1Q9.1 21 9.1 20V8.1C9.1 6.6 9.97 4.62 12 3z\" fill=\"#1F3A5F\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"8.4\" width=\"4\" height=\"5.4\" rx=\"0.6\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"8.9\" width=\"3.2\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><rect x=\"10\" y=\"13.4\" width=\"2\" height=\"0.8\" rx=\"0.2\" fill=\"#E5484D\"/><rect x=\"12\" y=\"13.4\" width=\"2\" height=\"0.8\" rx=\"0.2\" fill=\"#3B82F6\"/>","fy":3,"ry":21,"hw":2.9,"sail":false},"cg":{"n":"Coast Guard cutter","b":"<path d=\"M12 1.2C14.24 3.18 15.2 5.6000000000000005 15.2 7.1000000000000005V21.8Q15.2 22.8 14.2 22.8H9.8Q8.8 22.8 8.8 21.8V7.1000000000000005C8.8 5.6000000000000005 9.76 3.18 12 1.2z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M8.9 8.2L15.1 5.6V7.4L8.9 10z\" fill=\"#E5484D\"/><path d=\"M8.9 10.4L15.1 7.8V8.6L8.9 11.2z\" fill=\"#2E86C1\"/><rect x=\"10\" y=\"11.6\" width=\"4\" height=\"4.6\" rx=\"0.6\" fill=\"#E4ECF0\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"12.1\" width=\"3.2\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><circle cx=\"12\" cy=\"19.6\" r=\"1.8\" fill=\"none\" stroke=\"#F0B03C\" stroke-width=\".4\"/>","fy":1.2,"ry":22.8,"hw":3.2,"sail":false},"mil":{"n":"Military","b":"<path d=\"M12 0.8C14.24 3.5 15.2 6.8 15.2 8.3V22.2Q15.2 23.2 14.2 23.2H9.8Q8.8 23.2 8.8 22.2V8.3C8.8 6.8 9.76 3.5 12 0.8z\" fill=\"#7D8A94\" stroke=\"#10161B\" stroke-width=\"0.7\"/><circle cx=\"12\" cy=\"6.4\" r=\"1.1\" fill=\"#5D6C77\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"11.8\" y=\"3.8\" width=\"0.4\" height=\"2.4\" rx=\"0.3\" fill=\"#5D6C77\"/><rect x=\"10.2\" y=\"9.4\" width=\"3.6\" height=\"5.6\" rx=\"0.5\" fill=\"#9AA6AF\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"17.4\" width=\"4.8\" height=\"4.6\" rx=\"0.3\" fill=\"#6B7780\"/><path d=\"M11 19.7h2M12 18.7v2\" stroke=\"#C9D5DC\" stroke-width=\".35\"/>","fy":0.8,"ry":23.2,"hw":3.2,"sail":false},"dredge":{"n":"Dredger","b":"<path d=\"M12 2C14.379999999999999 3.35 15.4 5 15.4 6.5V21Q15.4 22 14.4 22H9.6Q8.6 22 8.6 21V6.5C8.6 5 9.620000000000001 3.35 12 2z\" fill=\"#B7950B\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"9.6\" y=\"13\" width=\"4.8\" height=\"5\" rx=\"0.5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><path d=\"M12 11L12 3.2\" stroke=\"#22282C\" stroke-width=\".9\"/><circle cx=\"12\" cy=\"11\" r=\"1.4\" fill=\"#22282C\"/><rect x=\"10.6\" y=\"2.2\" width=\"2.8\" height=\"1.4\" rx=\"0.3\" fill=\"#22282C\"/>","fy":2,"ry":22,"hw":3.4,"sail":false},"other":{"n":"Other / unknown","b":"<path d=\"M12 2C14.1 3.8 15 6 15 7.5V21Q15 22 14 22H10Q9 22 9 21V7.5C9 6 9.9 3.8 12 2z\" fill=\"#8FA0AB\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"14\" width=\"4\" height=\"4\" rx=\"0.5\" fill=\"#E4ECF0\" stroke=\"#10161B\" stroke-width=\".35\"/>","fy":2,"ry":22,"hw":3,"sail":false},"wsfA":{"n":"Ferry","b":"<path d=\"M12 .8C14.9.8 16.6 3.6 16.6 6.8V17.2C16.6 20.4 14.9 23.2 12 23.2S7.4 20.4 7.4 17.2V6.8C7.4 3.6 9.1.8 12 .8z\" fill=\"#00843D\" stroke=\"#10161B\" stroke-width=\".7\"/><path d=\"M12 2.6C14.1 2.6 15.3 4.6 15.3 7V17C15.3 19.4 14.1 21.4 12 21.4S8.7 19.4 8.7 17V7C8.7 4.6 9.9 2.6 12 2.6z\" fill=\"#F2F4F6\"/><rect x=\"9.8\" y=\"4.6\" width=\"4.4\" height=\"1.6\" rx=\".5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.2\" y=\"5.05\" width=\"3.6\" height=\".6\" rx=\".2\" fill=\"#22303A\"/><rect x=\"9.8\" y=\"17.8\" width=\"4.4\" height=\"1.6\" rx=\".5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.2\" y=\"18.25\" width=\"3.6\" height=\".6\" rx=\".2\" fill=\"#22303A\"/><rect x=\"11\" y=\"10.5\" width=\"2\" height=\"3\" rx=\".9\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"11\" y=\"11.6\" width=\"2\" height=\".8\" fill=\"#00843D\"/><rect x=\"11.25\" y=\"10.6\" width=\"1.5\" height=\".7\" rx=\".35\" fill=\"#22282C\"/><rect x=\"9.4\" y=\"7.6\" width=\"5.2\" height=\".35\" fill=\"#C9D5DC\"/><rect x=\"9.4\" y=\"9.0\" width=\"5.2\" height=\".35\" fill=\"#C9D5DC\"/><rect x=\"9.4\" y=\"14.6\" width=\"5.2\" height=\".35\" fill=\"#C9D5DC\"/><rect x=\"9.4\" y=\"16.0\" width=\"5.2\" height=\".35\" fill=\"#C9D5DC\"/>","fy":0.8,"ry":23.2,"hw":4.6,"sail":false,"wsf":true},"wsfB":{"n":"Ferry","b":"<path d=\"M12 .8C14.9.8 16.6 3.6 16.6 6.8V17.2C16.6 20.4 14.9 23.2 12 23.2S7.4 20.4 7.4 17.2V6.8C7.4 3.6 9.1.8 12 .8z\" fill=\"#00843D\" stroke=\"#10161B\" stroke-width=\".7\"/><path d=\"M12 2.6C14.1 2.6 15.3 4.6 15.3 7V17C15.3 19.4 14.1 21.4 12 21.4S8.7 19.4 8.7 17V7C8.7 4.6 9.9 2.6 12 2.6z\" fill=\"#F2F4F6\"/><rect x=\"9.8\" y=\"4.6\" width=\"4.4\" height=\"1.6\" rx=\".5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.2\" y=\"5.05\" width=\"3.6\" height=\".6\" rx=\".2\" fill=\"#22303A\"/><rect x=\"9.8\" y=\"17.8\" width=\"4.4\" height=\"1.6\" rx=\".5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.2\" y=\"18.25\" width=\"3.6\" height=\".6\" rx=\".2\" fill=\"#22303A\"/><rect x=\"9.6\" y=\"10.5\" width=\"2\" height=\"3\" rx=\".9\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"11.6\" width=\"2\" height=\".8\" fill=\"#00843D\"/><rect x=\"9.85\" y=\"10.6\" width=\"1.5\" height=\".7\" rx=\".35\" fill=\"#22282C\"/><rect x=\"12.4\" y=\"10.5\" width=\"2\" height=\"3\" rx=\".9\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"12.4\" y=\"11.6\" width=\"2\" height=\".8\" fill=\"#00843D\"/><rect x=\"12.65\" y=\"10.6\" width=\"1.5\" height=\".7\" rx=\".35\" fill=\"#22282C\"/>","fy":0.8,"ry":23.2,"hw":4.6,"sail":false,"wsf":true}};
+// Hospital ship: white hull with red crosses and a green stripe (as Mercy and Comfort are painted), a flashing blue light under way.
+SHIP_ICONS.hosp = {n:'Hospital ship', b:'<path d="M12 0.8C14.4 3.2 15.4 5.9 15.4 7.4V22.2Q15.4 23.2 14.4 23.2H9.6Q8.6 23.2 8.6 22.2V7.4C8.6 5.9 9.6 3.2 12 0.8z" fill="#F2F4F6" stroke="#10161B" stroke-width="0.7"/><rect x="8.75" y="11.2" width="0.5" height="9.6" fill="#1E8449"/><rect x="14.75" y="11.2" width="0.5" height="9.6" fill="#1E8449"/><path d="M11.1 5.2h1.8v1.7h1.7v1.8h-1.7v1.7h-1.8V8.7H9.4V6.9h1.7z" fill="#D62828"/><rect x="9.8" y="12" width="4.4" height="4" rx="0.5" fill="#E4ECF0" stroke="#10161B" stroke-width=".35"/><rect x="10.2" y="12.4" width="3.6" height="0.7" rx="0.2" fill="#22303A"/><path d="M11.3 17.6h1.4v1.3H14v1.4h-1.3v1.3h-1.4v-1.3H10v-1.4h1.3z" fill="#D62828"/>', fy:0.8, ry:23.2, hw:3.4, sail:false, hosp:true};
 // WSF classes with two stacks (Issaquah, Super, Olympic); the rest have one.
 Object.assign(SHIP_ICONS, KT_ICONS);
 const WSF_TWO = new Set(['ISSAQUAH','KITTITAS','KITSAP','CATHLAMET','CHELAN','SEALTH','KALEETAN','YAKIMA','TOKITAE','SAMISH','CHIMACUM','SUQUAMISH']);
@@ -8785,6 +8992,7 @@ function shipKind(e, role){
   if (role === 'cg' || /^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return 'cg';
   if (role === 'law' || t === 55) return 'law';
   if (role === 'sar' || t === 51) return 'sar';
+  if (role === 'med' || isHospShip(e)) return 'hosp';
   if (t === 36 || e.status === 8) return 'sail';
   if (t >= 70 && t < 80) return 'cargo'; if (t >= 80 && t < 90) return 'tanker'; if (t >= 60 && t < 70) return 'pass';
   if (t === 52 || t === 31 || t === 32) return 'tug'; if (t === 30) return 'fish'; if (t === 37) return 'pleasure';
@@ -8802,12 +9010,13 @@ function shipLights(e, still, v){
   if (v.wsf) return `<g class="lt nv">${still || e.status === 1 ? lt(12, 5.4, '#fff', 1) + lt(12, 18.6, '#fff', 1) : lt(9.4, 5.4, '#ff3b3b', 1.1) + lt(14.6, 5.4, '#2bdc5a', 1.1) + lt(12, 18.6, '#fff', 1)}</g>`;
   if (still || e.status === 1) return `<g class="lt nv">${(e.len||0) >= 50 ? lt(12, fy+1.6, '#fff', .9) + lt(12, ry-.8, '#fff', .8) : lt(12, (fy+ry)/2, '#fff', 1)}</g>`;
   let o = lt(12-hw+.5, fy+5.4, '#ff3b3b', .85) + lt(12+hw-.5, fy+5.4, '#2bdc5a', .85) + lt(12, ry-.5, '#fff', .75);
+  if (v.hosp) return `<g class="lt nv">${o + lt(12, fy+3, '#fff', .85)}</g><g class="hb">${lt(12, fy+9.6, '#3B82F6', 1.1)}</g>`;   // a hospital ship under way: flashing blue (Geneva Conventions signal)
   if (!v.sail && !(e.status === 8)) o += lt(12, fy+3, '#fff', .85);
   if (e.type === 31 || e.type === 32) o += lt(12, fy+4.6, '#fff', .8) + lt(12, ry-2, '#FFD23A', .75);
   return `<g class="lt nv">${o}</g>`;
 }
-$('#shKey').innerHTML = [['wsfB','Washington State Ferries'],['cg','Coast Guard'],['law','Law enforcement'],['sar','Search and rescue'],['mil','Military'],['pass','Passenger'],['cargo','Cargo'],['tanker','Tanker'],['fish','Fishing'],['tug','Tug or towing'],['sail','Sailing'],['pleasure','Pleasure craft'],['hsc','High speed'],['pilot','Pilot'],['dredge','Dredging'],['other','Other or unknown']]
-  .map(([k,n]) => `<span><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">${SHIP_ICONS[k].b}</svg>${n}</span>`).join('') + '<span>Ships turn to their heading; stopped ships keep the last one. Coast Guard and search and rescue hulls flash orange and white, law enforcement red and blue; ships you highlight get yellow rings.</span><span>With Running lights on: masthead, red and green sidelights and sternlight under way (WSF ferries: red and green on the leading bridge, white on the trailing one); white anchor lights at anchor or stopped; none when moored.</span>';
+$('#shKey').innerHTML = [['wsfB','Washington State Ferries'],['cg','Coast Guard'],['law','Law enforcement'],['hosp','Hospital ship'],['sar','Search and rescue'],['mil','Military'],['pass','Passenger'],['cargo','Cargo'],['tanker','Tanker'],['fish','Fishing'],['tug','Tug or towing'],['sail','Sailing'],['pleasure','Pleasure craft'],['hsc','High speed'],['pilot','Pilot'],['dredge','Dredging'],['other','Other or unknown']]
+  .map(([k,n]) => `<span><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">${SHIP_ICONS[k].b}</svg>${n}</span>`).join('') + '<span>Ships turn to their heading; stopped ships keep the last one. Coast Guard and search and rescue hulls flash orange and white, law enforcement red and blue; hospital ships show a flashing blue light under way; ships you highlight get yellow rings.</span><span>With Running lights on: masthead, red and green sidelights and sternlight under way (WSF ferries: red and green on the leading bridge, white on the trailing one); white anchor lights at anchor or stopped; none when moored.</span>';
 const SHIPS = {
   cfg:null,
   drop(key){ MAP.unmark(key); const l = MAP.lines[key]; if (l) { l.remove(); delete MAP.lines[key]; } delete MAP.ents[key]; if (MAP.follow===key) MAP.setFollow(key); },
