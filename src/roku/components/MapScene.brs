@@ -11,7 +11,7 @@ sub init()
     m.center = [m.home[0], m.home[1]]
     m.z = 11
     ' what to show: CommsUnit's defaults, then the choices made on this TV (kept in the Roku's registry)
-    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, shapes: true }
+    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, shapes: true, awake: true }
     if m.cfg.defaults <> invalid then
         for each k in m.opts
             if m.cfg.defaults[k] <> invalid then m.opts[k] = m.cfg.defaults[k]
@@ -26,7 +26,7 @@ sub init()
             end for
         end if
     end if
-    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["a", "Aircraft"], ["v", "Ships"], ["shapes", "Drawings"]]
+    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["a", "Aircraft"], ["v", "Ships"], ["shapes", "Drawings"], ["awake", "Keep the TV awake"]]
     m.menuAt = 0
     m.items = []
     m.gotHome = false
@@ -41,6 +41,14 @@ sub init()
     m.top.findNode("menuTitle").font = "font:MediumBoldSystemFont"
     m.top.findNode("menuHelp").font = "font:SmallestSystemFont"
     applyDark()
+    applyAwake()
+    ' against burn-in: every 3 minutes the text in the top and bottom bars moves a few pixels
+    m.shiftAt = 0
+    m.shiftSteps = [[0, 0], [4, 2], [8, 0], [4, -2], [0, 2], [-4, 0], [0, -2]]
+    m.bartext = { title: [32, 12], counts: [1100, 14], help: [32, 8], status: [1300, 8] }
+    m.shiftTimer = m.top.findNode("shift")
+    m.shiftTimer.observeField("fire", "shiftText")
+    m.shiftTimer.control = "start"
     m.where = m.cfg.host + ":" + m.cfg.port.ToStr()
     m.fails = 0
     m.timer = m.top.findNode("refresh")
@@ -271,6 +279,22 @@ sub applyDark()
     end if
 end sub
 
+' Keep the TV awake: main.brs tells the Roku every 30 seconds that the channel is in use, and the hidden
+' video player asks for no screensaver as a backup. Off: the Roku's screensaver works as usual.
+sub applyAwake()
+    m.top.awake = (m.opts.awake = true)
+    m.top.findNode("keepAwake").disableScreenSaver = (m.opts.awake = true)
+end sub
+
+sub shiftText()
+    m.shiftAt = (m.shiftAt + 1) mod m.shiftSteps.Count()
+    d = m.shiftSteps[m.shiftAt]
+    for each id in m.bartext
+        p = m.bartext[id]
+        m.top.findNode(id).translation = [p[0] + d[0], p[1] + d[1]]
+    end for
+end sub
+
 sub showMenu(open as boolean)
     m.top.findNode("menu").visible = open
     if open then drawMenu()
@@ -316,6 +340,7 @@ function menuKey(key as string) as boolean
         m.opts[k] = not m.opts[k]
         m.reg.Write("opts", FormatJson(m.opts))
         m.reg.Flush()
+        if k = "awake" then applyAwake()
         if k = "dark" then
             applyDark()
             drawTiles()

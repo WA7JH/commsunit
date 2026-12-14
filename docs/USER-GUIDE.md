@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.18. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.19. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -570,12 +570,13 @@ Rokus don't have a web browser, so CommsUnit has its own Roku channel, **CommsUn
 2. **Find the Roku's IP address:** on the Roku, **Settings > Network > About**.
 3. In **Configuration > Station > Share the map > Roku TV**, type the Roku's IP address and the developer password, and click **Install on Roku**. CommsUnit Map opens on the TV and stays on the Roku's home screen.
 
-On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms out, **OK** goes back home, **\*** (options) opens **Show on the map**: the dark map, labels, APRS stations, APRS objects, aircraft, ships and drawings (up and down to choose, OK to turn on or off, Back to close; the Roku remembers them). **Back** leaves the channel. Stations, aircraft and ships use the same icons as CommsUnit's own map.
+On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms out, **OK** goes back home, **\*** (options) opens **Show on the map**: the dark map, labels, APRS stations, APRS objects, aircraft, ships and drawings, and **Keep the TV awake** (up and down to choose, OK to turn on or off, Back to close; the Roku remembers them). **Back** leaves the channel. Stations, aircraft and ships use the same icons as CommsUnit's own map.
 
 - If the TV says it **can't reach CommsUnit**, it says why and which address it's using. Check that Share the map is on, click **Allow through Windows Firewall** on that computer, and if the computer has more than one network address (a VPN, for example), choose the right one under **The Roku reads the map from** and install again.
 
 - The channel has this computer's address, the port and the PIN built in. After **New PIN**, a new port, or if this computer's address changes, click **Install on Roku** again.
 - **Download the channel** saves the same zip, to install it yourself from the Roku's own developer page (open the Roku's IP address in a browser, sign in as `rokudev` with the developer password, and upload the zip).
+- **Keep the TV awake** is on at first, so the Roku's screensaver doesn't cover the map. Turn it off to let the screensaver work as usual. To guard against burn-in on a TV left on all day, the text in the top and bottom bars moves a few pixels every few minutes.
 - A Roku holds one developer channel at a time; installing another one replaces CommsUnit Map.
 
 ---

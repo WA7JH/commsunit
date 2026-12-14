@@ -1013,6 +1013,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.19.0
+- Roku: the TV's screensaver no longer covers the map. "Keep the TV awake"
+  in the * (options) menu is on at first; turn it off to let the Roku's
+  screensaver work as usual. The text in the top and bottom bars moves a
+  few pixels every few minutes to guard against burn-in. Install the
+  channel on the Roku again to get this.
+
 What's new in 3.18.0
 - Roku: a dark map, and the * (options) button opens "Show on the map" to
   turn the dark map, labels, APRS stations, APRS objects, aircraft, ships
