@@ -1014,6 +1014,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.23.2
+- WLNK-1 login: when WLNK-1 has logged you out and answers an email (SP)
+  or reply with "Login [123]:", CommsUnit now holds the rest of the message,
+  answers the login, and then sends the whole message again. Before, the
+  next lines went out and WLNK-1 took them as wrong login answers.
+- Each step of a WLNK-1 login is noted in studio.log.
+- Download Pat runs once at a time.
+
 What's new in 3.23.1
 - Winlink settings moved to Configuration > Winlink (the Settings button on
   the Winlink page goes there).

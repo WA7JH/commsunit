@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.23.1.0")]
+[assembly: AssemblyVersion("3.23.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.23.1.0")]
+[assembly: AssemblyFileVersion("3.23.2.0")]
 
 namespace CommsUnit
 {
@@ -2069,7 +2069,13 @@ namespace CommsUnit
         }
 
         // ---- Pat: download the newest Windows build from its GitHub releases
+        static int patBusy;
         public static string InstallPat()
+        {
+            if (Interlocked.CompareExchange(ref patBusy, 1, 0) != 0) throw new Exception("Pat is already downloading.");
+            try { return InstallPatOnce(); } finally { patBusy = 0; }
+        }
+        static string InstallPatOnce()
         {
             if (!Program.IsWindows) throw new Exception("CommsUnit downloads Pat on Windows. Elsewhere, choose your own pat program.");
             Directory.CreateDirectory(PatDir);
@@ -13259,7 +13265,8 @@ namespace CommsUnit
                                 var b = Body(r); string a = Str(b, "action") ?? "";
                                 if (a == "setPassword") { Winlink.SetPassword(Str(b, "password")); SendJson(s, Winlink.Status()); return; }
                                 if (a == "clear") { Winlink.Clear(); SendJson(s, Winlink.Status()); return; }
-                                if (a == "answer") { SendJson(s, Winlink.Answer(Str(b, "challenge"))); return; }
+                                if (a == "answer") { try { SendJson(s, Winlink.Answer(Str(b, "challenge"))); } catch (Exception ex) { Log.Write("Winlink: couldn't answer WLNK-1's login: " + ex.Message); throw; } return; }
+                                if (a == "note") { var t = (Str(b, "text") ?? "").Replace("\r", " ").Replace("\n", " "); if (t.Length > 240) t = t.Substring(0, 240); Log.Write("Winlink (WLNK-1): " + t); SendJson(s, "OK"); return; }
                                 // the mailbox: this station's, or Net Control's shared one
                                 if (a == "mail")
                                 {

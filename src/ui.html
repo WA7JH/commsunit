@@ -4087,9 +4087,9 @@ const MSG = {
     if (p.route) c.route = p.route; else c.route = null;   // replies go back the way the last message came
     if (p.viaIs && !p.route && !c.via && ISTX.ready()) c.via = 'is';   // reply the way it came
     if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1;
-    this.save(); this.badge(); this.render();
-    if (fresh) toast('Message from '+from+': '+text);
     if (fresh && from === 'WLNK-1') WL.onIncoming(c, text);
+    this.save(); this.badge(); try { this.render(); } catch(e){ console.error(e); }
+    if (fresh) toast('Message from '+from+': '+text);
   },
   via(to){ const c = this.convs[to]; if (c && c.via) return c.via; const lastIn = c && [...c.items].reverse().find(x => x.dir==='in'); return lastIn && lastIn.viaIs && ISTX.ready() ? 'is' : 'rf'; },
   st_txOn(){ return !!(ISTX.st && ISTX.st.tx); },
@@ -4115,12 +4115,19 @@ const MSG = {
   },
   // Several messages in order, each after the previous one is acknowledged (for multi-part services).
   async sendChain(to, texts){
-    for (const t of texts) {
-      await this.send(to, t); const it = this.conv(to).items.at(-1);
-      const end = Date.now() + 6*60e3;
-      while (it.status !== 'ok' && it.status !== 'fail' && Date.now() < end) await new Promise(r => setTimeout(r, 1000));
-      if (it.status !== 'ok') { toast('Stopped: part of the message to '+to+' wasn\'t delivered.', true); return; }
-    }
+    const wl = to === 'WLNK-1', run = {texts, stop:false}; if (wl) WL.chain = run;
+    try {
+      for (let i = 0; i < texts.length; i++) {
+        if (wl) { const until = Date.now() + 3*60e3; while (WL.hold && !run.stop && Date.now() < until) await new Promise(r => setTimeout(r, 500)); if (run.stop) return; }
+        await this.send(to, texts[i]); const it = this.conv(to).items.at(-1);
+        const end = Date.now() + 6*60e3;
+        while (it.status !== 'ok' && it.status !== 'fail' && Date.now() < end) await new Promise(r => setTimeout(r, 1000));
+        if (it.status !== 'ok') { toast('Stopped: part of the message to '+to+' wasn\'t delivered.', true); return; }
+        // WLNK-1 may answer the first line with a login challenge: give it a moment before the next line, so a line of the message is never taken as the login answer
+        if (wl && i === 0 && texts.length > 1) { const until = Date.now() + 6000; while (!WL.hold && !run.stop && Date.now() < until) await new Promise(r => setTimeout(r, 250)); }
+        if (run.stop) return;
+      }
+    } finally { if (wl && WL.chain === run) WL.chain = null; }
   },
   async transmit(to, it){
     it.tries++; it.last = Date.now();
@@ -4374,18 +4381,36 @@ const WL = {
   form(){ CMD.closeForm(); $('#thrPass').hidden = false; $('#wlPass').value = ''; $('#wlState').textContent = this.has ? 'A password is saved.' : 'No password saved.'; $('#wlClear').hidden = !this.has; setTimeout(() => $('#wlPass').focus(), 30); },
   async save(){ try { const r = await api('/api/winlink', {action:'setPassword', password:$('#wlPass').value}); this.has = !!r.hasPassword; $('#wlPass').value = ''; $('#thrPass').hidden = true; toast('Winlink password saved. CommsUnit answers WLNK-1\'s login for you.'); MSG.render(); } catch(e){ $('#wlState').textContent = e.message; } },
   async clear(){ try { const r = await api('/api/winlink', {action:'clear'}); this.has = !!r.hasPassword; $('#thrPass').hidden = true; toast('The saved Winlink password was removed.'); MSG.render(); } catch(e){ toast(e.message, true); } },
+  // WLNK-1 logs you out after a while; the next command then gets "Login [123]:" instead of an answer. CommsUnit answers it,
+  // holds any multi-part message (an SP or a reply) while it does, and sends that message again from the start once logged in.
+  hold:false, chain:null, interrupted:null, waiter:null,
+  note(t){ api('/api/winlink', {action:'note', text:t}).catch(() => {}); },
   async onIncoming(c, text){
+    if (this.waiter) { const w = this.waiter; this.waiter = null; w(text); }   // WLNK-1's answer to our login
+    if (/invalid login/i.test(text)) { this.hold = false; if (this.chain) this.chain.stop = true; this.note('WLNK-1 rejected a login answer: ' + text); return; }
     if (!/login|challenge|password/i.test(text) || /valid|success|accepted|logged in|welcome|expire/i.test(text)) return;
     const all = [...String(text).matchAll(/(?:^|\D)([1-9])([1-9])([1-9])(?!\d)/g)]; if (!all.length) return;
     const ch = all.at(-1).slice(1, 4).join('');
-    const trigger = [...c.items].reverse().find(x => x.dir==='out' && !x.login && Date.now() - x.ts < 5*60e3);
-    if (!trigger) return;   // only a challenge to something you just sent
-    let r; try { r = await api('/api/winlink', {action:'answer', challenge:ch}); } catch(e){ toast('Winlink login: '+e.message, true); return; }
-    if (r.dup) return;   // another window already answered it
-    if (r.noPassword) { toast('Winlink asks for your password. Click "Save my password" in the WLNK-1 conversation and CommsUnit answers it for you from then on.'); return; }
-    await MSG.send('WLNK-1', r.response); const it = c.items.at(-1); if (it) { it.login = true; MSG.save(); MSG.render(); }
-    const end = Date.now() + 4*60e3; while (it && it.status !== 'ok' && it.status !== 'fail' && Date.now() < end) await new Promise(res => setTimeout(res, 1000));
-    if (it && it.status === 'ok' && /^(L|R\d+|K\d+|AL|G\d*|H|I|F\d+\s.+|SMS\s.+)$/i.test(trigger.text.trim())) { await new Promise(res => setTimeout(res, 2000)); MSG.send('WLNK-1', trigger.text.trim()); }
+    this.hold = true;
+    if (this.chain && !this.chain.stop) { this.chain.stop = true; this.interrupted = this.chain.texts; }   // WLNK-1 dropped what we sent: send it again after login
+    try {
+      const trigger = [...c.items].reverse().find(x => x.dir==='out' && !x.login && Date.now() - x.ts < 5*60e3);
+      if (!trigger) { this.note('WLNK-1 asked for a login (' + ch + ') but nothing was sent to it in the last 5 minutes; not answered'); return; }
+      let r; try { r = await api('/api/winlink', {action:'answer', challenge:ch}); } catch(e){ this.note('login answer failed: ' + e.message); toast('Winlink login: '+e.message, true); return; }
+      if (r.dup) return;   // another window already answered it
+      if (r.noPassword) { toast('WLNK-1 asks for your Winlink password. Save it in Configuration > Winlink and CommsUnit answers from then on.', true); return; }
+      const got = new Promise(res => { this.waiter = res; setTimeout(() => { if (this.waiter === res) { this.waiter = null; res(null); } }, 45000); });
+      await MSG.send('WLNK-1', r.response); const it = c.items.at(-1); if (it) { it.login = true; MSG.save(); MSG.render(); }
+      const end = Date.now() + 4*60e3; while (it && it.status !== 'ok' && it.status !== 'fail' && Date.now() < end) await new Promise(res => setTimeout(res, 1000));
+      if (!it || it.status !== 'ok') { this.note('the login answer to WLNK-1 was not delivered'); return; }
+      const reply = await got;
+      if (reply && /invalid/i.test(reply)) { toast('WLNK-1 didn\'t accept the login. Check your Winlink password in Configuration > Winlink.', true); this.interrupted = null; return; }
+      this.note('logged in to WLNK-1' + (this.interrupted ? '; sending the held message again' : ''));
+      this.hold = false;
+      await new Promise(res => setTimeout(res, 2000));
+      if (this.interrupted) { const t = this.interrupted; this.interrupted = null; MSG.sendChain('WLNK-1', t); }
+      else if (/^(L|R\d+|K\d+|AL|G\d*|H|I|F\d+\s.+|SMS\s.+)$/i.test(trigger.text.trim())) MSG.send('WLNK-1', trigger.text.trim());
+    } finally { this.hold = false; }
   }
 };
 $('#wlSave').onclick = () => WL.save(); $('#wlClear').onclick = () => WL.clear(); $('#wlCancel').onclick = () => { $('#thrPass').hidden = true; };
