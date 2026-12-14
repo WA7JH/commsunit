@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.21.0.0")]
+[assembly: AssemblyVersion("3.22.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.21.0.0")]
+[assembly: AssemblyFileVersion("3.22.0.0")]
 
 namespace CommsUnit
 {
@@ -1627,6 +1627,92 @@ namespace CommsUnit
         }
     }
 
+    // ---------------------------------------------------------------- Winlink password (3.22): kept encrypted on this computer (Windows'
+    // data protection, tied to this computer), never shown again, never in backups or sent to linked stations. Used to answer
+    // APRSLink's login challenge: Winlink asks for the characters at three positions of the password, and the answer is those
+    // three plus three more of our choosing (random, so a login gives away only the three asked for).
+    static class Winlink
+    {
+        public const string Key = "wlPassEnc";
+        static readonly byte[] Entropy = Encoding.UTF8.GetBytes("CommsUnit-Winlink-password");
+        static readonly object gate = new object();
+        static string lastChallenge = ""; static DateTime lastAt = DateTime.MinValue;
+        public static bool HasPassword { get { return !string.IsNullOrEmpty(Settings.Get(Key)); } }
+        public static Dictionary<string, object> Status() { return new Dictionary<string, object> { { "hasPassword", HasPassword } }; }
+        public static void SetPassword(string pw)
+        {
+            pw = (pw ?? "").Trim();
+            if (pw.Length < 6 || pw.Length > 12) throw new Exception("Winlink passwords are 6 to 12 characters.");
+            var enc = System.Security.Cryptography.ProtectedData.Protect(Encoding.UTF8.GetBytes(pw), Entropy, System.Security.Cryptography.DataProtectionScope.LocalMachine);
+            Settings.Set(Key, Convert.ToBase64String(enc));
+            Log.Write("Winlink: password saved (encrypted on this computer)");
+        }
+        public static void Clear() { Settings.Set(Key, null); Log.Write("Winlink: password removed"); }
+        static string Password()
+        {
+            var e = Settings.Get(Key); if (string.IsNullOrEmpty(e)) return null;
+            try { return Encoding.UTF8.GetString(System.Security.Cryptography.ProtectedData.Unprotect(Convert.FromBase64String(e), Entropy, System.Security.Cryptography.DataProtectionScope.LocalMachine)); }
+            catch { throw new Exception("The stored Winlink password can't be read on this computer. Enter it again in Configuration."); }
+        }
+        // The six characters for a challenge like "425". Once per challenge, so two open windows don't both answer.
+        public static Dictionary<string, object> Answer(string challenge)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(challenge ?? "", @"^([1-9])([1-9])([1-9])$");
+            if (!m.Success) throw new Exception("That isn't a Winlink login challenge.");
+            lock (gate)
+            {
+                if (challenge == lastChallenge && (DateTime.UtcNow - lastAt).TotalSeconds < 90) return new Dictionary<string, object> { { "dup", true } };
+                string pw = Password(); if (pw == null) return new Dictionary<string, object> { { "noPassword", true } };
+                var chars = new List<char>();
+                for (int i = 1; i <= 3; i++) { int pos = m.Groups[i].Value[0] - '0'; if (pos > pw.Length) throw new Exception("Winlink asked for character " + pos + ", but the stored password has " + pw.Length + ". Check it in Configuration."); chars.Add(pw[pos - 1]); }
+                const string pool = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+                using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+                {
+                    var b = new byte[16]; rng.GetBytes(b);
+                    for (int i = 0; i < 3; i++) chars.Add(pool[b[i] % pool.Length]);
+                    for (int i = chars.Count - 1; i > 0; i--) { int j = b[4 + i] % (i + 1); var t = chars[i]; chars[i] = chars[j]; chars[j] = t; }   // any order
+                }
+                lastChallenge = challenge; lastAt = DateTime.UtcNow;
+                Log.Write("Winlink: answered a login challenge");
+                return new Dictionary<string, object> { { "response", new string(chars.ToArray()) } };
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- Airports near the station that report weather (METAR), for the
+    // WXBOT airport-weather button (3.22): from aviationweather.gov's station list, kept in airports.json so it works offline.
+    static class Airports
+    {
+        static string FilePath { get { return Path.Combine(Program.AppDataDir, "airports.json"); } }
+        public static double Km(double a1, double o1, double a2, double o2) { double r = Math.PI / 180, dA = (a2 - a1) * r, dO = (o2 - o1) * r; double h = Math.Sin(dA / 2) * Math.Sin(dA / 2) + Math.Cos(a1 * r) * Math.Cos(a2 * r) * Math.Sin(dO / 2) * Math.Sin(dO / 2); return 6371 * 2 * Math.Atan2(Math.Sqrt(h), Math.Sqrt(1 - h)); }
+        static readonly object gate = new object();
+        public static List<Dictionary<string, object>> Near(double lat, double lon)
+        {
+            lock (gate)
+            {
+                string key = Math.Round(lat, 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + Math.Round(lon, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                Dictionary<string, object> cache = null;
+                try { cache = Program.Json.DeserializeObject(File.ReadAllText(FilePath)) as Dictionary<string, object>; } catch { }
+                if (cache != null && Convert.ToString(cache.ContainsKey("key") ? cache["key"] : "") == key && cache.ContainsKey("list"))
+                    return ((object[])cache["list"]).Cast<Dictionary<string, object>>().ToList();
+                var list = new List<Dictionary<string, object>>();
+                for (double span = 0.8; span <= 3.2 && list.Count < 6; span *= 2)
+                {
+                    string url = string.Format(System.Globalization.CultureInfo.InvariantCulture, "https://aviationweather.gov/api/data/stationinfo?bbox={0:0.###},{1:0.###},{2:0.###},{3:0.###}&format=json", lat - span, lon - span * 1.5, lat + span, lon + span * 1.5);
+                    var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = Tiles.UserAgent; rq.Timeout = 15000; rq.ReadWriteTimeout = 15000; rq.Accept = "application/json";
+                    string json; using (var rs = rq.GetResponse()) using (var sr = new StreamReader(rs.GetResponseStream())) json = sr.ReadToEnd();
+                    var arr = Program.Json.DeserializeObject(json) as object[]; if (arr == null) break;
+                    list = arr.OfType<Dictionary<string, object>>()
+                        .Where(x => { object t; return x.TryGetValue("siteType", out t) && t is object[] && ((object[])t).Any(v => Convert.ToString(v) == "METAR") && x.ContainsKey("icaoId") && Convert.ToString(x["icaoId"]).Length == 4; })
+                        .Select(x => { double la = Convert.ToDouble(x["lat"]), lo = Convert.ToDouble(x["lon"]); return new Dictionary<string, object> { { "id", Convert.ToString(x["icaoId"]) }, { "name", Convert.ToString(x.ContainsKey("site") ? x["site"] : "") }, { "km", Math.Round(Airports.Km(lat, lon, la, lo), 1) } }; })
+                        .OrderBy(x => (double)x["km"]).Take(12).ToList();
+                }
+                try { File.WriteAllText(FilePath, Program.Json.Serialize(new Dictionary<string, object> { { "key", key }, { "list", list } })); } catch { }
+                return list;
+            }
+        }
+    }
+
     static class Backup
     {
         public static string Dir { get { return Path.Combine(Program.AppDataDir, "backups"); } }
@@ -1636,6 +1722,7 @@ namespace CommsUnit
         {
             var d = new Dictionary<string, object> { { "kind", "CommsUnit backup" }, { "version", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "made", DateTime.Now.ToString("yyyy-MM-dd HH:mm") } };
             try { d["settings"] = Program.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(Settings.FilePath)); } catch { d["settings"] = new Dictionary<string, object>(); }
+            try { ((Dictionary<string, object>)d["settings"]).Remove(Winlink.Key); } catch { }   // the Winlink password stays on this computer
             try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) { d["direwolfConf"] = ConfMeta.Inject(cp, File.ReadAllText(cp)); /* with CommsUnit's lines, so older versions can restore it too */ d["confName"] = Path.GetFileName(cp); } } catch { }
             return d;
         }
@@ -1670,6 +1757,7 @@ namespace CommsUnit
             object st; if (d == null || !d.TryGetValue("settings", out st) || !(st is Dictionary<string, object>)) throw new Exception("That isn't a CommsUnit backup file.");
             Save("before-restore-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".json", Make());
             var set = (Dictionary<string, object>)st;
+            set.Remove(Winlink.Key); var wl = Settings.Get(Winlink.Key); if (wl != null) set[Winlink.Key] = wl;   // keep the stored Winlink password
             Settings.ReplaceAll(set);
             object conf; if (d.TryGetValue("direwolfConf", out conf) && conf is string && ((string)conf).Length > 0)
             {
@@ -12643,6 +12731,23 @@ namespace CommsUnit
                 switch (r.Path)
                 {
                     case "/": Interlocked.Increment(ref Ui.PageLoads); Log.Write("Window loaded the page"); ServeIndex(s); return;
+                    case "/api/airports":
+                        {
+                            double la, lo;
+                            if (!double.TryParse((r.Q.ContainsKey("lat") ? r.Q["lat"] : ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out la) || !double.TryParse((r.Q.ContainsKey("lon") ? r.Q["lon"] : ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lo)) throw new Exception("Set your station's location first.");
+                            SendJson(s, new Dictionary<string, object> { { "airports", Airports.Near(la, lo) } }); return;
+                        }
+                    case "/api/winlink":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action") ?? "";
+                                if (a == "setPassword") { Winlink.SetPassword(Str(b, "password")); SendJson(s, Winlink.Status()); return; }
+                                if (a == "clear") { Winlink.Clear(); SendJson(s, Winlink.Status()); return; }
+                                if (a == "answer") { SendJson(s, Winlink.Answer(Str(b, "challenge"))); return; }
+                            }
+                            SendJson(s, Winlink.Status()); return;
+                        }
                     case "/api/ping": { var pong = Ok(); pong["boot"] = Program.BootId; SendJson(s, pong); return; }
                     case "/api/geofences":
                         {

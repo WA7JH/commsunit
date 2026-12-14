@@ -388,7 +388,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .playbar{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:900;background:var(--panel,#1b232b);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:min(820px,calc(100% - 260px));box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .playbar select{width:auto;flex:0 0 auto}.playbar .pt{font:600 18px/1.1 var(--mono,monospace);min-width:13ch;text-align:center}.playbar input[type=range]{flex:1;min-width:200px}.playbar .pk{display:flex;gap:6px;flex-wrap:wrap;width:100%;font-size:12px}.playbar .pk span{border:1px solid var(--line);border-radius:999px;padding:1px 8px}.playbar .pk button{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 4px}
 .playmk{position:relative}.playmk .pl{position:absolute;left:100%;top:-4px;margin-left:4px;white-space:nowrap;font:600 11px/1.25 system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}.playmk .pl i{display:block;font-weight:400;font-style:normal;opacity:.85;max-width:240px;overflow:hidden;text-overflow:ellipsis}.playmk.dead{opacity:.35}
-.hostchip{cursor:pointer;gap:6px}.sochip{cursor:pointer;margin-left:6px}.svcchip{cursor:pointer}.chip.updchip{cursor:pointer;border-color:#F0B03C;color:#F0B03C}.chip.updchip i{background:#F0B03C}#restartCover{position:fixed;inset:0;z-index:99999;background:rgba(10,14,18,.82);display:flex;align-items:center;justify-content:center}#restartCover[hidden]{display:none}.svcchip i{background:var(--ok,#3fb950)}.sochip.rejoin{border-color:var(--accent);color:var(--accent)}.hostchip .hdot{width:8px;height:8px;border-radius:50%;background:var(--ok,#3fb950);display:inline-block}.hostchip.amber .hdot{background:#F0B03C}.hostchip.red .hdot{background:#E5484D}.hostchip .harr{display:inline-block;width:10px;opacity:0;font-size:11px;transition:opacity .25s}.hostchip.flash .harr{opacity:1}
+.hostchip{cursor:pointer;gap:6px}.sochip{cursor:pointer;margin-left:6px}.svcchip{cursor:pointer}.chip.updchip{cursor:pointer;border-color:#F0B03C;color:#F0B03C}.chip.updchip i{background:#F0B03C}.cmdbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 0;border-top:1px solid var(--line,#2a3440)}.cmdbar[hidden],.thrform[hidden]{display:none}.cmdbar .btn{font-size:12.5px;padding:4px 10px}.cmdbar .sep{flex-basis:100%;height:0}.cmdbar .btn.ctx{border-color:var(--accent,#F0B03C);color:var(--accent,#F0B03C)}.thrform{margin:8px 12px 0;padding:10px 12px;border:1px solid var(--line,#2a3440);border-radius:8px;max-height:46vh;overflow:auto}.thrform .svcform{padding:0}#restartCover{position:fixed;inset:0;z-index:99999;background:rgba(10,14,18,.82);display:flex;align-items:center;justify-content:center}#restartCover[hidden]{display:none}.svcchip i{background:var(--ok,#3fb950)}.sochip.rejoin{border-color:var(--accent);color:var(--accent)}.hostchip .hdot{width:8px;height:8px;border-radius:50%;background:var(--ok,#3fb950);display:inline-block}.hostchip.amber .hdot{background:#F0B03C}.hostchip.red .hdot{background:#E5484D}.hostchip .harr{display:inline-block;width:10px;opacity:0;font-size:11px;transition:opacity .25s}.hostchip.flash .harr{opacity:1}
 .ncbtn{cursor:pointer;font-weight:600}.ncbtn.held{border-color:#F0B03C;color:#F0B03C}.ncbtn.req{border-color:var(--amber-dim)}.ncbtn.release{background:#F0B03C;color:#10161B;border-color:#F0B03C}
 .oreq{background:none;border:0}@keyframes oreqpulse{0%,100%{outline-color:#F0B03C}50%{outline-color:rgba(240,176,60,.2)}}
 .notestack{position:fixed;right:16px;bottom:16px;z-index:1900;display:flex;flex-direction:column;gap:8px;max-width:560px}
@@ -778,7 +778,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 
   <div class="navgroup">Operate</div>
   <button class="nav on" data-go="station"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Station</span><i class="dot" id="dotTnc"></i></button>
-  <button class="nav" data-go="chat" hidden id="navChat"><svg viewBox="0 0 24 24"><path d="M4 6h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2.5h-6v-1"/></svg><span>Station chat</span><i class="badge" id="chatBadge"></i></button>
+  <button class="nav" data-go="chat" hidden id="navChat"><svg viewBox="0 0 24 24"><path d="M4 6h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2.5h-6v-1"/></svg><span>CommsUnit chat</span><i class="badge" id="chatBadge"></i></button>
   <button class="nav" data-go="forms"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span>ICS forms</span><i class="badge" id="formBadge"></i></button>
   <button class="nav" data-go="messages"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Messages</span><i class="badge" id="msgBadge"></i></button>
   <button class="nav" data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4l6 2 5-2v14l-5 2-6-2-5 2V6z"/><path d="M9 4v14M15 6v14"/></svg><span>Map</span></button>
@@ -939,8 +939,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 </section>
 
 <!-- ======================================================= MESSAGES -->
-<section data-page="chat" data-title="Station chat" data-sub="Typed messages between the operators at linked CommsUnits">
-  <div id="chatOff" class="note tip" style="display:none">Station chat works between linked CommsUnits. Turn on linking and pair with another station in Configuration, Connections.</div>
+<section data-page="chat" data-title="CommsUnit chat" data-sub="Typed messages between the operators at linked CommsUnits">
+  <div id="chatOff" class="note tip" style="display:none">CommsUnit chat works between linked CommsUnits. Turn on linking and pair with another station in Configuration, Connections.</div>
   <div class="msgwrap">
     <div class="convs"><div id="chatConvs"></div></div>
     <div class="thread">
@@ -972,6 +972,10 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="thread">
       <div class="head"><b id="thrCall">No conversation selected</b><span class="small muted" id="thrInfo"></span><span style="margin-left:auto;display:flex;gap:8px;align-items:center"><select id="thrVia" class="sm" style="width:auto;padding:3px 24px 3px 8px;font-size:12.5px" aria-label="Send by"><option value="rf">Send by radio</option><option value="is">Send by internet</option><option value="both">Send by both</option></select><button class="btn sm ghost" id="thrDelete" style="display:none">Delete conversation</button></span></div>
       <div class="bubbles" id="bubbles"><div class="empty">Messages sent to your callsign show up here. CommsUnit acknowledges them for you while it's open.</div></div>
+      <div class="cmdbar" id="thrCmds" hidden></div>
+      <div class="thrform" id="thrForm" hidden><div id="thrFormHost"></div><div class="row end" style="gap:8px;margin-top:8px"><button class="btn sm ghost" id="thrFormCancel" type="button">Cancel</button><button class="btn sm primary" id="thrFormSend" type="button">Send</button></div></div>
+      <div class="thrform" id="thrPass" hidden><b>Winlink password</b><p class="hint" style="margin:4px 0 8px">Saved encrypted on this computer, never shown again, and never sent to linked stations or put in backups. When Winlink's APRS gateway (WLNK-1) asks you to log in, CommsUnit answers for you. Each answer gives away the three characters Winlink asks for (plus three random ones), and it travels in the clear, so use a Winlink password you don't use anywhere else.</p>
+        <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><input id="wlPass" type="password" maxlength="12" autocomplete="off" placeholder="Winlink password" style="max-width:14em"><button class="btn sm primary" id="wlSave" type="button">Save</button><button class="btn sm ghost" id="wlClear" type="button">Remove the saved password</button><button class="btn sm ghost" id="wlCancel" type="button">Close</button><span class="small muted" id="wlState"></span></div></div>
       <div class="compose"><input id="thrText" maxlength="67" placeholder="Message (up to 67 characters)" disabled><button class="btn primary" id="thrSend" disabled>Send</button></div>
     </div>
   </div>
@@ -1211,7 +1215,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="field"><button class="btn primary" id="stConnect" type="button">Connect</button></div>
     </div>
     <pre class="out mono" id="stOut" style="max-height:340px;min-height:180px;margin-top:10px;white-space:pre-wrap" data-empty="Connect to see what the TNC prints."></pre>
-    <div class="inline" style="margin-top:8px"><input id="stIn" class="mono" placeholder="Type a command, for example HELP" disabled><button class="btn" id="stSend" type="button" disabled>Send</button></div>
+    <div class="inline" style="margin-top:8px"><input id="stIn" class="mono" placeholder="Type a command, for example HELP" disabled><button class="btn" id="stTermSend" type="button" disabled>Send</button></div>
     <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center">
       <span class="small muted">TinyTrak4:</span>
       <button class="btn sm" type="button" id="stEsc" disabled title="Sends Esc for 10 seconds: power-cycle the TT4 meanwhile to enter its command mode">Esc ×3 (then power-cycle)</button>
@@ -1340,9 +1344,9 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <h2>Share the map</h2>
         <p class="hint" style="margin-top:0">A live, view-only map for other screens on this network (LAN, mesh or VPN): phones, tablets, a wall TV. Viewers see stations, objects, drawings, aircraft and ships. Nothing they do can change anything or transmit.</p>
         <label class="check"><input type="checkbox" id="shOn"> Share a view-only map on this network</label>
-        <div id="shState" class="small" style="margin:10px 0"></div>
+        <div id="mpState" class="small" style="margin:10px 0"></div>
         <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
-          <label class="small">Port<br><input id="shPort" type="number" min="1025" max="65535" style="width:7em"></label>
+          <label class="small">Port<br><input id="mpPort" type="number" min="1025" max="65535" style="width:7em"></label>
           <label class="small">Show stations heard in the last<br><select id="shAge"><option value="30">30 minutes</option><option value="60">hour</option><option value="120">2 hours</option><option value="360">6 hours</option><option value="1440">24 hours</option></select></label>
           <button class="btn sm ghost" id="shPin" type="button">New PIN</button>
           <button class="btn sm ghost" id="shFw" type="button" title="Adds a Windows Firewall rule for this port, on private networks only">Allow through Windows Firewall</button>
@@ -2006,7 +2010,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="wbody" id="geoList"></div>
     <div class="wbody" id="geoEdit" hidden>
       <div class="fields">
-        <div class="field" style="grid-column:1/-1"><label class="l" for="gName">Name</label><input id="gName" maxlength="40" placeholder="Shelter area"></div>
+        <div class="field" style="grid-column:1/-1"><label class="l" for="geoNameIn">Name</label><input id="geoNameIn" maxlength="40" placeholder="Shelter area"></div>
         <div class="field" style="grid-column:1/-1"><span class="l">Zone</span>
           <div class="row" style="gap:14px;flex-wrap:wrap">
             <label class="check"><input type="radio" name="gKind" value="circle" checked> A circle</label>
@@ -2022,7 +2026,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gEnter" checked> It enters</label><label class="check"><input type="checkbox" id="gLeave" checked> It leaves</label>
             <label class="check"><input type="checkbox" id="gDwellOn"> It stays longer than</label><input id="gDwell" type="number" min="1" value="15" style="width:5em"> <span class="small">minutes</span></div></div>
         <div class="field" style="grid-column:1/-1"><span class="l">Alerts</span>
-          <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gSound" checked> On screen, with a sound</label><label class="check"><input type="checkbox" id="gLinked"> Tell linked stations (station chat)</label></div>
+          <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gSound" checked> On screen, with a sound</label><label class="check"><input type="checkbox" id="gLinked"> Tell linked stations (CommsUnit chat)</label></div>
           <div class="row" style="gap:8px;margin-top:8px;align-items:center"><span class="small">APRS message to</span><input id="gAprs" maxlength="9" placeholder="call, optional" style="width:9em;text-transform:uppercase"></div></div>
       </div>
       <div class="state" id="geoState" style="margin-top:10px"></div>
@@ -4041,6 +4045,7 @@ const MSG = {
     if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1;
     this.save(); this.badge(); this.render();
     if (fresh) toast('Message from '+from+': '+text);
+    if (fresh && from === 'WLNK-1') WL.onIncoming(c, text);
   },
   via(to){ const c = this.convs[to]; if (c && c.via) return c.via; const lastIn = c && [...c.items].reverse().find(x => x.dir==='in'); return lastIn && lastIn.viaIs && ISTX.ready() ? 'is' : 'rf'; },
   st_txOn(){ return !!(ISTX.st && ISTX.st.tx); },
@@ -4053,6 +4058,7 @@ const MSG = {
     if (via !== 'rf' && !ISTX.ready() && !queueForNet) { toast('Turn on Transmit to APRS-IS in Configuration first.', true); if (via === 'is') return; }
     const no = String(this.nextNo++ % 1000 || this.nextNo++);
     const it = {dir:'out', text, no, ts:Date.now(), status:'sending', tries:0, last:0};
+    if (to === 'QRU') QRUNOTE.asked();
     this.conv(to).items.push(it); this.cur = to; this.save(); this.render();
     await this.transmit(to, it);
   },
@@ -4113,14 +4119,15 @@ const MSG = {
     $('#thrText').disabled = $('#thrSend').disabled = !c;
     $('#thrVia').style.display = c ? '' : 'none'; if (c) $('#thrVia').value = this.via(c.call);
     $('#thrDelete').style.display = c ? '' : 'none';
-    if (!c) { $('#thrCall').textContent = 'No conversation selected'; $('#thrInfo').textContent = MY.call ? 'Your callsign: '+MY.call : 'Set your callsign in Configuration'; return; }
+    if (!c) { CMD.render(null); $('#thrCall').textContent = 'No conversation selected'; $('#thrInfo').textContent = MY.call ? 'Your callsign: '+MY.call : 'Set your callsign in Configuration'; return; }
     c.unread = 0; this.badge(); this.save();
     const isG = c.call.startsWith('ans:'), gName = c.call.slice(4), gSrv = (GROUPS.mine()[gName]||{}).server;
     if (isG) { $('#thrText').placeholder = gSrv ? 'Message to everyone in '+gName+' (through '+gSrv+')' : 'You\'ve left this group'; $('#thrText').disabled = $('#thrSend').disabled = !gSrv; }
     $('#thrCall').textContent = isG ? gName : c.call; $('#thrInfo').innerHTML = isG ? esc('Group · '+(gSrv ? 'through '+gSrv+' · ' : 'left · ')+'messages from its members show here') : SVC_NAMES[c.call] ? esc(SVC_NAMES[c.call]) : `<button class="copy" data-call="${esc(c.call)}">aprs.fi</button> <button class="copy" data-ask="${esc(c.call)}">Ask…</button>`;
     const st = it => it.dir!=='out' ? '' : it.status==='ok' ? '<small class="ok">Delivered</small>' : it.status==='fail' ? `<small class="bad">Not delivered${it.note?': '+esc(it.note):''}</small>` : it.status==='wait' ? '<small>Waiting for the internet (goes out when it\'s back)</small>' : `<small>${it.note ? esc(it.note)+' · ' : ''}${it.tries>1?'Trying again ('+it.tries+' of 4)':'Sent, waiting for acknowledgement'}</small>`;
-    $('#bubbles').innerHTML = (isG && !c.items.length ? '<div class="empty">Messages from '+esc(gName)+' show here. Type below to send to everyone in it.</div>' : '') + c.items.map(it => `<div class="bub${it.dir==='out'?' me':''}">${it.from ? `<b class="who">${esc(it.from)}</b> ` : ''}${esc(isG && it.groupText ? it.groupText : it.text)}${it.dir==='in' && c.call==='WXBOT' && metarPlain(it.text) ? `<span class="dec">${esc(metarPlain(it.text))}</span>` : ''}${it.note && it.dir==='in' ? `<span class="dec">${esc(it.note)}</span>` : ''}<small>${it.viaIs?'Internet · ':''}${new Date(it.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</small>${st(it)}</div>`).join('');
+    $('#bubbles').innerHTML = (isG && !c.items.length ? '<div class="empty">Messages from '+esc(gName)+' show here. Type below to send to everyone in it.</div>' : '') + c.items.map(it => `<div class="bub${it.dir==='out'?' me':''}">${it.from ? `<b class="who">${esc(it.from)}</b> ` : ''}${esc(isG && it.groupText ? it.groupText : it.login ? '•••••• (login answer, sent automatically)' : it.text)}${it.dir==='in' && c.call==='WXBOT' && metarPlain(it.text) ? `<span class="dec">${esc(metarPlain(it.text))}</span>` : ''}${it.note && it.dir==='in' ? `<span class="dec">${esc(it.note)}</span>` : ''}<small>${it.viaIs?'Internet · ':''}${new Date(it.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</small>${st(it)}</div>`).join('');
     $('#bubbles').scrollTop = 1e9;
+    CMD.render(c);
   }
 };
 MSG.load(); setInterval(() => MSG.tick(), 5000);
@@ -4135,8 +4142,8 @@ $('#thrDelete').onclick = () => { if (MSG.cur && MSG.cur.startsWith('grp:')) { G
 /* ================================================ APRS SERVICES */
 // Friendly forms for the common APRS message services. Each builds the exact message, sends it with the normal
 // messaging (acknowledgements and retries), and the answer arrives in that service's conversation.
-const SVC_NAMES = {'SMS':'Text messages to phones', 'SMSGTE':'Text messages (old SMSGTE gateway)', 'WLNK-1':'Winlink email (APRSLink)', 'ANSRVR':'Groups (ANSRVR)', 'WHO-IS':'Callsign lookup', 'WHERE':'Where is a station', 'WXBOT':'Airport weather', 'AVRS':'Voice node finder', 'QRU':'Nearby places'};
-const QRU_CATS = [['INFO','What groups are near me?'],['HOSP','Hospitals'],['POLI','Police'],['FIRE','Fire stations'],['AMBU','Ambulance'],['FUEL','Fuel'],['FOOD','Food'],['AIRP','Airports'],['HELI','Helipads'],['RP2M','2 m repeaters'],['RP70','70 cm repeaters'],['RP6M','6 m repeaters'],['ECHO','EchoLink nodes'],['CLUB','Radio clubs'],['SHOP','Radio shops'],['CIVD','Civil defense'],['VETE','Veterinarians']];
+const SVC_NAMES = {'SMS':'Text messages to phones', 'SMSGTE':'Text messages (old SMSGTE gateway)', 'WLNK-1':'Winlink email (APRSLink)', 'ANSRVR':'Groups (ANSRVR)', 'WHO-IS':'Callsign lookup', 'WHERE':'Where is a station (offline)', 'WXBOT':'Weather (WXBOT)', 'AVRS':'Voice node finder (offline)', 'QRU':'Nearby places'};
+const QRU_CATS = [['INFO','What kinds of places are near me?'],['HOSP','Hospitals'],['POLI','Police'],['FIRE','Fire stations'],['AMBU','Ambulance'],['FUEL','Fuel'],['FOOD','Food'],['AIRP','Airports'],['HELI','Helipads'],['RP2M','2 m repeaters'],['RP70','70 cm repeaters'],['RP6M','6 m repeaters'],['ECHO','EchoLink nodes'],['CLUB','Radio clubs'],['SHOP','Radio shops'],['CIVD','Civil defense'],['VETE','Veterinarians']];
 const SVC = {
   cur:null, preset:{},
   phones(){ try { return JSON.parse(localStorage.getItem('dws.phones')||'[]'); } catch(e){ return []; } },
@@ -4157,15 +4164,17 @@ const SVC = {
        return {to:'SMS', texts:[t], after:() => { if (v.savename && !pb.some(p => p.number===num)) { pb.push({name:v.savename, number:num}); SVC.savePhones(pb); } }}; }},
     {id:'email', cat:'Text and email', name:'Email (Winlink)', inet:true, to:'WLNK-1',
      blurb:'Winlink\'s APRSLink: check, read and send short emails with your Winlink account (your callsign). Long messages are sent in parts, one after another.',
-     fields:[{k:'act', label:'What to do', opts:[['L','List my newest messages'],['R','Read a message'],['Y','Reply to a message'],['K','Delete a message'],['SP','Send a new email'],['H','Help']]},
-             {k:'n', label:'Message number', ph:'1', when:v => 'RYK'.includes(v.act) && v.act.length===1},
-             {k:'addr', label:'To (email address or callsign)', ph:'name@example.com', when:v => v.act==='SP'}, {k:'subj', label:'Subject', ph:'Status', when:v => v.act==='SP'},
-             {k:'body', label:'Text', long:true, ph:'Up to a few short lines', when:v => v.act==='SP' || v.act==='Y'}],
+     fields:[{k:'act', label:'What to do', opts:[['L','List my newest messages'],['R','Read a message'],['Y','Reply to a message'],['F','Forward a message'],['K','Delete a message'],['SMS','Quick one-line email'],['SP','Send a new email'],['AL','List my aliases'],['G','Nearest Winlink packet gateway'],['H','Help'],['B','Log off']]},
+             {k:'n', label:'Message number', ph:'1', when:v => 'RYFK'.includes(v.act) && v.act.length===1},
+             {k:'addr', label:'To (email address, callsign or alias)', ph:'name@example.com', when:v => v.act==='SP' || v.act==='F' || v.act==='SMS'}, {k:'subj', label:'Subject', ph:'Status', when:v => v.act==='SP'},
+             {k:'body', label:'Text', long:true, ph:'Up to a few short lines', when:v => v.act==='SP' || v.act==='Y' || v.act==='SMS'}],
      build:v => {
-       if ('RYK'.includes(v.act) && v.act.length===1 && !/^\d+$/.test(v.n)) return 'Enter the message number from the list.';
+       if ('RYFK'.includes(v.act) && v.act.length===1 && !/^\d+$/.test(v.n)) return 'Enter the message number from the list.';
        const chunks = s => (s.match(/.{1,67}(\s|$)|\S+?(\s|$)/g)||[]).map(x => x.trim()).filter(Boolean);
        if (v.act==='SP') { if (!v.addr) return 'Enter who it\'s to.'; if (!v.body) return 'Type the message.'; return {to:'WLNK-1', texts:[('SP '+v.addr+' '+(v.subj||'')).trim().slice(0,67)].concat(chunks(v.body)).concat(['/EX'])}; }
        if (v.act==='Y') { if (!v.body) return 'Type your reply.'; return {to:'WLNK-1', texts:['Y'+v.n].concat(chunks(v.body)).concat(['/EX'])}; }
+       if (v.act==='F') { if (!v.addr) return 'Enter who to forward it to.'; return {to:'WLNK-1', texts:['F'+v.n+' '+v.addr]}; }
+       if (v.act==='SMS') { if (!v.addr) return 'Enter who it\'s to.'; if (!v.body) return 'Type the message.'; const t = 'SMS '+v.addr+' '+v.body; if (t.length > 67) return 'That\'s '+(t.length-67)+' characters too long for one line. Use Send a new email instead.'; return {to:'WLNK-1', texts:[t]}; }
        return {to:'WLNK-1', texts:[v.act.length===1 && 'RK'.includes(v.act) ? v.act+v.n : v.act]}; }},
     {id:'groups', cat:'Groups', name:'Find and join groups', blurb:'', open:() => { SVC.close(); GROUPS.open(); }},
     {id:'ans', cat:'Groups', name:'ANSRVR commands', inet:true, to:'ANSRVR',
@@ -4179,20 +4188,16 @@ const SVC = {
     {id:'whois', cat:'Lookups', name:'Who is a callsign', inet:true, to:'WHO-IS',
      blurb:'Looks up a callsign: name, license class and country.', fields:[{k:'call', label:'Callsign', ph:'WA7JH', up:true}],
      build:v => v.call ? {to:'WHO-IS', texts:[v.call]} : 'Enter a callsign.'},
-    {id:'where', cat:'Lookups', name:'Where is a station', inet:true, to:'WHERE',
-     blurb:'Distance, bearing and when a station was last heard, or an alert when it comes within (or goes beyond) a distance of you. Alerts happen once.',
-     fields:[{k:'call', label:'Station', ph:'N7ABC-9', up:true}, {k:'mode', label:'What', opts:[['where','Where is it?'],['in','Alert me when it comes within…'],['out','Alert me when it goes beyond…'],['cancel','Cancel an alert']]},
-             {k:'mi', label:'Distance (miles)', ph:'10', when:v => v.mode==='in' || v.mode==='out'}],
-     build:v => { if (!v.call) return 'Enter the station.'; if ((v.mode==='in'||v.mode==='out') && !(+v.mi > 0)) return 'Enter a distance in miles.';
-       const km = Math.max(1, Math.round(+v.mi * 1.609));
-       return {to:'WHERE', texts:[v.mode==='where' ? v.call : v.mode==='cancel' ? 'cancel '+v.call : 'alert '+v.call+(v.mode==='in'?' < ':' > ')+km+' km']}; }},
-    {id:'wx', cat:'Lookups', name:'Airport weather', inet:true, to:'WXBOT',
-     blurb:'Current conditions at an airport (METAR). CommsUnit translates the answer into plain English under the message.', fields:[{k:'icao', label:'Airport code (4 letters)', ph:'KPWT', up:true}],
-     build:v => /^[A-Z0-9]{4}$/.test(v.icao) ? {to:'WXBOT', texts:[v.icao]} : 'Enter a 4-letter airport code, like KPWT (Bremerton) or KSEA.'},
-    {id:'avrs', cat:'Lookups', name:'Nearest voice node', inet:true, to:'AVRS',
-     blurb:'Finds the nearest EchoLink, IRLP or AllStar node, using the position you\'ve sent to APRS-IS. Or asks another station to meet you there.',
-     fields:[{k:'mode', label:'What', opts:[['me','Nearest node to me'],['them','Nearest node to another station'],['meet','Ask a station to meet me on voice']]}, {k:'call', label:'Station', ph:'N7ABC-9', up:true, when:v => v.mode!=='me'}],
-     build:v => { if (v.mode!=='me' && !v.call) return 'Enter the station.'; return {to:'AVRS', texts:[v.mode==='me' ? '?' : v.mode==='them' ? '? '+v.call : v.call]}; }},
+    {id:'wx', cat:'Lookups', name:'Weather (WXBOT)', inet:true, to:'WXBOT',
+     blurb:'Airport weather (METAR) and National Weather Service forecasts. CommsUnit translates airport weather into plain English under the message. Forecasts are for the US; airport weather works anywhere.',
+     fields:[{k:'act', label:'What', opts:[['metar','Airport weather'],['brief','Forecast for my location'],['full','Full forecast for my location'],['place','Forecast for a city or ZIP code'],['nmetar','Airport weather nearest me'],['cwop','Weather station nearest me']]},
+             {k:'apt', label:'Airport', opts:() => [['','Type a code below']].concat((SVC.airports||[]).map(a => [a.id, a.id+' '+a.name+' ('+fmtDist(a.km)+')'])), when:v => v.act==='metar'},
+             {k:'icao', label:'Airport code (4 letters)', ph:'KPWT', up:true, when:v => v.act==='metar' && !v.apt},
+             {k:'place', label:'City, state or ZIP', ph:'Bremerton,WA or 98310', when:v => v.act==='place'}],
+     build:v => {
+       if (v.act==='metar') { const c = v.apt || v.icao; return /^[A-Z0-9]{4}$/.test(c) ? {to:'WXBOT', texts:[c]} : 'Pick an airport, or type a 4-letter code like KPWT (Bremerton) or KSEA.'; }
+       if (v.act==='place') { const p = (v.place||'').replace(/\s*,\s*/,',').trim(); return /^\d{5}$/.test(p) || /^[A-Za-z .'-]+,[A-Za-z]{2}$/.test(p) ? {to:'WXBOT', texts:[p]} : 'Type a city and state with a comma, like Bremerton,WA, or a 5-digit ZIP code.'; }
+       return {to:'WXBOT', texts:[{brief:'brief', full:'full', nmetar:'metar', cwop:'cwop'}[v.act]]}; }},
     {id:'qru', cat:'Lookups', name:'Nearby places', inet:true, to:'QRU',
      blurb:'Hospitals, police, fuel, repeaters and more near your position. The places arrive as objects and show on the map (choose "From APRS-IS" or "Both" on the Map page).',
      fields:[{k:'cat', label:'Looking for', opts:QRU_CATS}, {k:'r', label:'Radius (the server\'s units, usually km)', ph:'50'}],
@@ -4202,13 +4207,16 @@ const SVC = {
     this.preset = preset || {};
     $('#svcNav').innerHTML = [...new Set(this.defs.map(d => d.cat))].map(c => `<div class="svccat">${esc(c)}</div>` + this.defs.filter(d => d.cat===c).map(d => `<button class="svcitem" data-svc="${d.id}">${esc(d.name)}</button>`).join('')).join('');
     $('#svcDlg').classList.add('show');
-    this.pick(id || this.cur || 'ask');
+    this.pick(id || 'ask');
   },
   close(){ $('#svcDlg').classList.remove('show'); },
   vals(){ const v = {}; $$('#svcForm [data-k]').forEach(el => { v[el.dataset.k] = el.dataset.up ? el.value.trim().toUpperCase() : el.value.trim(); }); return v; },
   pick(id){
     const d = this.defs.find(x => x.id===id); if (!d) return;
     if (d.open) { d.open(); return; }
+    // A service with its own callsign: its commands live in its conversation (3.22)
+    if (d.to && !this.inline) { const pre = this.preset; this.preset = {}; this.close(); go('messages'); MSG.conv(d.to); MSG.cur = d.to; MSG.render(); CMD.openForm(id, pre); return; }
+    if (!this.inline) CMD.closeForm();
     this.cur = id; $$('#svcNav .svcitem').forEach(b => b.classList.toggle('on', b.dataset.svc===id));
     const v0 = Object.assign({}, this.preset); this.preset = {};
     const field = f => { const opts = typeof f.opts === 'function' ? f.opts() : f.opts;
@@ -4217,7 +4225,7 @@ const SVC = {
     const viaDef = d.inet ? (ISTX.ready() ? 'is' : 'rf') : (v0.call && TNC.heard[v0.call] ? 'rf' : ISTX.ready() && !TNC.running ? 'is' : 'rf');
     $('#svcForm').innerHTML = `<h2 style="margin:0 0 4px;font-size:17px">${esc(d.name)}</h2><p class="hint" style="margin:0 0 12px">${esc(d.blurb)}</p><div class="fields">${d.fields.map(field).join('')}
       <div class="field"><label class="l" for="svc_via">Send by</label><select id="svc_via"><option value="is"${viaDef==='is'?' selected':''}>Internet (APRS-IS)</option><option value="rf"${viaDef==='rf'?' selected':''}>Radio</option><option value="both">Both</option></select></div></div>
-      <p class="small muted" id="svcViaNote" style="margin:6px 0 0"></p><div class="svcsends" id="svcSends"></div><div class="state" id="svcState"></div>`;
+      <p class="small muted" id="svcViaNote" style="margin:6px 0 0"></p><div class="svcsends" id="svcSends"></div><div class="state" id="svcFormState"></div>`;
     $$('#svcForm [data-k], #svc_via').forEach(el => { el.addEventListener('input', () => this.preview()); el.addEventListener('change', () => this.preview()); });
     this.preview();
     const first = $('#svcForm input'); if (first && !first.value) setTimeout(() => first.focus(), 30);
@@ -4229,16 +4237,16 @@ const SVC = {
     $('#svcViaNote').textContent = d.inet && via==='rf' ? 'This service lives on the internet side of APRS. By radio it only works if a nearby IGate passes messages both ways.' : via!=='rf' && !ISTX.ready() ? 'Internet sending isn\'t set up: turn on Transmit to APRS-IS in Configuration.' : via!=='is' && !TNC.running ? 'The TNC isn\'t running; start it from Station to send by radio.' : '';
     const r = d.build(v);
     $('#svcSends').innerHTML = typeof r === 'string' ? '' : `Sends to <b class="mono">${esc(r.to)}</b>: ${r.texts.map(t => `<span class="mono">${esc(t)}</span>`).join(' → ')}`;
-    $('#svcState').className = 'state'; $('#svcState').textContent = typeof r === 'string' && Object.values(v).some(x => x) ? r : '';
+    $('#svcFormState').className = 'state'; $('#svcFormState').textContent = typeof r === 'string' && Object.values(v).some(x => x) ? r : '';
   },
   async send(){
     const d = this.defs.find(x => x.id===this.cur); if (!d) return;
-    const r = d.build(this.vals()); if (typeof r === 'string') { $('#svcState').className = 'state bad'; $('#svcState').textContent = r; return; }
+    const r = d.build(this.vals()); if (typeof r === 'string') { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = r; return; }
     const via = $('#svc_via').value;
-    if (via==='is' && !ISTX.ready()) { $('#svcState').className = 'state bad'; $('#svcState').textContent = 'Turn on Transmit to APRS-IS in Configuration first, or choose Radio.'; return; }
-    if (via==='rf' && !TNC.running) { $('#svcState').className = 'state bad'; $('#svcState').textContent = 'Start the TNC first, or choose Internet.'; return; }
+    if (via==='is' && !ISTX.ready()) { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = 'Turn on Transmit to APRS-IS in Configuration first, or choose Radio.'; return; }
+    if (via==='rf' && !TNC.running) { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = 'Start the TNC first, or choose Internet.'; return; }
     MSG.conv(r.to).via = via; MSG.save();
-    this.close(); go('messages'); MSG.cur = r.to; MSG.render();
+    this.close(); CMD.closeForm(); go('messages'); MSG.cur = r.to; MSG.render();
     if (r.after) try { r.after(); } catch(e){}
     if (r.texts.length === 1) await MSG.send(r.to, r.texts[0]); else MSG.sendChain(r.to, r.texts);
   },
@@ -4254,6 +4262,103 @@ $('#svcClose').onclick = () => SVC.close();
 $('#svcSend').onclick = () => SVC.send();
 $('#svcDlg').addEventListener('keydown', e => { if (e.key==='Escape') SVC.close(); if (e.key==='Enter' && e.target.tagName==='INPUT') { e.preventDefault(); SVC.send(); } });
 setInterval(() => SVC.ansRenew(), 10*60e3);
+
+// Each service's commands, as buttons above the message box in its conversation (3.22). A button either sends its command
+// right away or opens the service's form in the conversation. Some follow the conversation: after Winlink lists your mail,
+// a Read button for each message; after reading one, Reply, Forward and Delete; while writing an email, Read it back and Send.
+const CMD = {
+  list:[],
+  bars:{
+    'SMS': () => [['Send a text', {form:'sms', preset:{act:'send'}}], ['Get texts I missed', 'APRSM']],
+    'WLNK-1': c => CMD.wlnk(c),
+    'ANSRVR': () => [['Join a group', {form:'ans', preset:{act:'J'}}], ['Send to a group', {form:'ans', preset:{act:'CQ'}}], ['Leave a group', {form:'ans', preset:{act:'U'}}], ['My groups', 'L'], ['All groups', '?'], ['Describe a group', {form:'ans', preset:{act:'D'}}]],
+    'WHO-IS': () => [['Look up a callsign', {form:'whois'}]],
+    'WXBOT': () => [['Airport weather', {form:'wx', preset:{act:'metar'}}], ['Forecast here', 'brief'], ['Full forecast here', 'full'], ['Forecast for a place', {form:'wx', preset:{act:'place'}}], ['Nearest airport weather', 'metar'], ['Nearest weather station', 'cwop']],
+    'QRU': () => [["What's near me?", 'INFO 50'], ['Find places', {form:'qru'}]]
+  },
+  station: () => [['Ask for its position', '?APRSP'], ['Ask its path', '?APRST'], ['Who does it hear?', '?APRSD'], ['Ask its software', '?VER']],
+  wlnk(c){
+    const recent = c.items.filter(x => Date.now() - x.ts < 30*60e3), out = recent.filter(x => x.dir==='out' && !x.login), ctx = [];
+    const iSP = out.map(x => /^SP\s/i.test(x.text)).lastIndexOf(true);
+    if (iSP >= 0 && !out.slice(iSP+1).some(x => /^(\/EX|B|BYE)$/i.test(x.text.trim()))) ctx.push(['Read it back', 'P', 1], ['Send it', '/EX', 1], ['Start over', {form:'email', preset:{act:'SP'}}, 1]);
+    else {
+      const iL = out.map(x => /^L$/i.test(x.text.trim())).lastIndexOf(true);
+      if (iL >= 0) { const after = recent.filter(x => x.dir==='in' && x.ts >= out[iL].ts), nums = [];
+        after.forEach(x => String(x.text).split(/\n/).forEach(line => { const m = /^\s*#?(\d{1,2})[\s.):-]/.exec(line); if (m && !nums.includes(m[1])) nums.push(m[1]); }));
+        nums.slice(0, 5).forEach(n => ctx.push(['Read '+n, 'R'+n, 1])); }
+      const rd = [...out].reverse().find(x => /^R\d+$/i.test(x.text.trim()));
+      if (rd) { const n = rd.text.trim().slice(1); ctx.push(['Reply to '+n, {form:'email', preset:{act:'Y', n}}, 1], ['Forward '+n, {form:'email', preset:{act:'F', n}}, 1], ['Delete '+n, 'K'+n, 1]); }
+    }
+    const base = [['List my mail', 'L'], ['Quick email', {form:'email', preset:{act:'SMS'}}], ['New email', {form:'email', preset:{act:'SP'}}], ['My aliases', 'AL'], ['Nearest gateway', 'G'], ['Help', 'H'], ['Log off', 'B'], [WL.has ? 'Password saved' : 'Save my password', () => WL.form()]];
+    return ctx.length ? ctx.concat([['', null]]).concat(base) : base;
+  },
+  isStation(call){ return /^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(call) && /\d/.test(call) && !SVC_NAMES[call]; },
+  render(c){
+    const bar = $('#thrCmds'); if (!bar) return;
+    const call = c && c.call, f = call && (this.bars[call] || (this.isStation(call) ? this.station : null));
+    this.list = f ? f(c) : [];
+    bar.hidden = !this.list.length;
+    bar.innerHTML = this.list.map(([label, what, ctx], i) => what === null ? '<span class="sep"></span>' : `<button class="btn sm${ctx ? ' ctx' : ' ghost'}" type="button" data-cmd="${i}" title="${esc(typeof what === 'string' ? 'Sends: '+what : label)}">${esc(label)}</button>`).join('');
+    if (!f) { this.closeForm(); $('#thrPass').hidden = true; }
+  },
+  async run(i){
+    const x = this.list[i]; if (!x || !MSG.cur) return; const what = x[1];
+    if (typeof what === 'function') return what();
+    if (typeof what === 'string') { this.closeForm(); await MSG.send(MSG.cur, what); return; }
+    this.openForm(what.form, what.preset);
+  },
+  // The service's form, in the conversation: the same form the services list used to show.
+  async openForm(id, preset){
+    $('#thrPass').hidden = true;
+    if (id === 'wx' && !SVC.airports && MY.lat != null) { try { SVC.airports = (await api('/api/airports?lat='+MY.lat+'&lon='+MY.lon)).airports || []; } catch(e){ SVC.airports = []; } }
+    const host = $('#thrFormHost'), form = $('#svcForm'); if (form.parentNode !== host) { this.home = this.home || form.parentNode; host.appendChild(form); }
+    SVC.inline = true; SVC.preset = Object.assign({}, preset || {}); try { SVC.pick(id); } finally { SVC.inline = false; }
+    $('#thrForm').hidden = false; const first = $('#svcForm input:not([type=hidden])'); if (first && !first.value && first.offsetParent) setTimeout(() => first.focus(), 30);
+  },
+  closeForm(){ const form = $('#svcForm'); if (form && this.home && form.parentNode !== this.home) this.home.appendChild(form); if ($('#thrForm')) $('#thrForm').hidden = true; }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-cmd]'); if (b) { e.preventDefault(); CMD.run(+b.dataset.cmd); } });
+$('#thrFormCancel').onclick = () => CMD.closeForm();
+$('#thrFormSend').onclick = () => SVC.send();
+$('#thrForm').addEventListener('keydown', e => { if (e.key==='Escape') CMD.closeForm(); if (e.key==='Enter' && e.target.tagName==='INPUT') { e.preventDefault(); SVC.send(); } });
+
+// Winlink login (3.22): the password is kept encrypted by CommsUnit (not in this page). When WLNK-1 answers something you
+// sent with a login challenge (three digits), CommsUnit builds the answer, sends it, and then sends your command again.
+const WL = {
+  has:false,
+  async load(){ try { this.has = !!(await api('/api/winlink')).hasPassword; } catch(e){} },
+  form(){ CMD.closeForm(); $('#thrPass').hidden = false; $('#wlPass').value = ''; $('#wlState').textContent = this.has ? 'A password is saved.' : 'No password saved.'; $('#wlClear').hidden = !this.has; setTimeout(() => $('#wlPass').focus(), 30); },
+  async save(){ try { const r = await api('/api/winlink', {action:'setPassword', password:$('#wlPass').value}); this.has = !!r.hasPassword; $('#wlPass').value = ''; $('#thrPass').hidden = true; toast('Winlink password saved. CommsUnit answers WLNK-1\'s login for you.'); MSG.render(); } catch(e){ $('#wlState').textContent = e.message; } },
+  async clear(){ try { const r = await api('/api/winlink', {action:'clear'}); this.has = !!r.hasPassword; $('#thrPass').hidden = true; toast('The saved Winlink password was removed.'); MSG.render(); } catch(e){ toast(e.message, true); } },
+  async onIncoming(c, text){
+    if (!/login|challenge|password/i.test(text) || /valid|success|accepted|logged in|welcome|expire/i.test(text)) return;
+    const all = [...String(text).matchAll(/(?:^|\D)([1-9])([1-9])([1-9])(?!\d)/g)]; if (!all.length) return;
+    const ch = all.at(-1).slice(1, 4).join('');
+    const trigger = [...c.items].reverse().find(x => x.dir==='out' && !x.login && Date.now() - x.ts < 5*60e3);
+    if (!trigger) return;   // only a challenge to something you just sent
+    let r; try { r = await api('/api/winlink', {action:'answer', challenge:ch}); } catch(e){ toast('Winlink login: '+e.message, true); return; }
+    if (r.dup) return;   // another window already answered it
+    if (r.noPassword) { toast('Winlink asks for your password. Click "Save my password" in the WLNK-1 conversation and CommsUnit answers it for you from then on.'); return; }
+    await MSG.send('WLNK-1', r.response); const it = c.items.at(-1); if (it) { it.login = true; MSG.save(); MSG.render(); }
+    const end = Date.now() + 4*60e3; while (it && it.status !== 'ok' && it.status !== 'fail' && Date.now() < end) await new Promise(res => setTimeout(res, 1000));
+    if (it && it.status === 'ok' && /^(L|R\d+|K\d+|AL|G\d*|H|I|F\d+\s.+|SMS\s.+)$/i.test(trigger.text.trim())) { await new Promise(res => setTimeout(res, 2000)); MSG.send('WLNK-1', trigger.text.trim()); }
+  }
+};
+$('#wlSave').onclick = () => WL.save(); $('#wlClear').onclick = () => WL.clear(); $('#wlCancel').onclick = () => { $('#thrPass').hidden = true; };
+$('#wlPass').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); WL.save(); } };
+WL.load();
+
+// QRU answers with places sent as objects, not with a message: after you ask, say in its conversation what arrived.
+const QRUNOTE = {
+  since:0, seen:new Set(),
+  asked(){ this.since = Date.now(); this.seen = new Set(); },
+  object(name){
+    if (!this.since || Date.now() - this.since > 3*60e3 || this.seen.has(name)) return;
+    this.seen.add(name); clearTimeout(this.t);
+    this.t = setTimeout(() => { const c = MSG.conv('QRU'), n = this.seen.size, note = n+' new place'+(n===1?'':'s')+' arrived on the map after your request ('+[...this.seen].slice(0, 6).join(', ')+(n > 6 ? '…' : '')+').';
+      const last = c.items.at(-1); if (last && last.qru) last.text = note; else c.items.push({dir:'in', text:note, ts:Date.now(), qru:true}); MSG.save(); MSG.render(); }, 4000);
+  }
+};
 
 // Airport weather (METAR) in plain English.
 function metarPlain(t){
@@ -5358,7 +5463,7 @@ document.addEventListener('click', e => {
   else { sessionStorage.setItem('dws.gwAloneSeen', '1'); GW.show(GW.d); }
 });
 
-/* ---- Station chat between linked CommsUnits */
+/* ---- CommsUnit chat between linked CommsUnits */
 const CHAT = {
   list:[], me:'', cur:'*', loaded:false,
   async load(){ try { const r = await api('/api/chat'); this.list = r.list || []; this.me = r.me || ''; this.loaded = true; } catch(e){ return; } this.render(); },
@@ -5405,7 +5510,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-chat
 const LINK = {
   d:null, t:null, pairing:null,
   NETS:{lan:'This network', amateur:'Amateur data network (AREDN, HamWAN)', vpn:'VPN', internet:'Internet'},
-  SHARE:{map:['Map picture', 'Stations, objects, aircraft and ships heard here, passed on from other linked stations, and APRS-IS from the gateway'], chat:['Station chat', 'Typed messages between the operators'], msgs:['Messages and bulletins', 'APRS messages and bulletins heard here (shown on their map in a later version)'], forms:['ICS forms', 'Arrives with the ICS forms in a later version'], wx:['My Tempest', 'Your weather station\'s readings, once a minute']},
+  SHARE:{map:['Map picture', 'Stations, objects, aircraft and ships heard here, passed on from other linked stations, and APRS-IS from the gateway'], chat:['CommsUnit chat', 'Typed messages between the operators'], msgs:['Messages and bulletins', 'APRS messages and bulletins heard here (shown on their map in a later version)'], forms:['ICS forms', 'Arrives with the ICS forms in a later version'], wx:['My Tempest', 'Your weather station\'s readings, once a minute']},
   async load(){ try { this.d = await api('/api/links'); } catch(e){ return; } this.render(); },
   render(){
     const d = this.d; if (!d || !$('#lkList')) return;
@@ -5569,7 +5674,7 @@ const SHARE = {
   async load(){ try { this.st = await api('/api/share'); } catch(e){ return; } this.render(); },
   render(){
     const st = this.st || {}; if (!$('#sharePanel')) return;
-    $('#shOn').checked = !!st.on; $('#shPort').value = st.port || 8750; $('#shAge').value = String(st.age || 120);
+    $('#shOn').checked = !!st.on; $('#mpPort').value = st.port || 8750; $('#shAge').value = String(st.age || 120);
     if (document.activeElement !== $('#rkIp') && !$('#rkIp').value) $('#rkIp').value = st.roku || '';
     $('#shFw').hidden = !st.windows;
     const sv = st.saver || {}; $('#shSaverRow').hidden = !sv.windows;
@@ -5582,7 +5687,7 @@ const SHARE = {
     hs.innerHTML = `<option value="">Automatic (same network as the Roku)</option>` + (st.nics || []).map(n => `<option value="${esc(n.ip)}">${esc(n.ip)} (${esc(n.name)})</option>`).join('');
     hs.value = cur;
     const urls = (st.urls || []);
-    $('#shState').innerHTML = !st.on ? '<span class="muted">Off. Nothing is shared.</span>'
+    $('#mpState').innerHTML = !st.on ? '<span class="muted">Off. Nothing is shared.</span>'
       : st.state === 'error' ? `<span class="bad">Couldn't share: ${esc(st.detail)}</span>`
       : `Open ${urls.length ? urls.map(u => `<b class="mono">${esc(u)}</b>`).join(' or ') : 'this computer\'s address'} on another device, and enter the PIN <b class="mono" style="font-size:16px;letter-spacing:2px">${esc(st.pin)}</b>.`
         + '<div class="hint">If another device can\'t open it, allow CommsUnit through Windows Firewall for private networks (the button below), and make sure that network is set to Private in Windows.</div>';
@@ -5590,7 +5695,7 @@ const SHARE = {
   async set(body){ try { this.st = await api('/api/share', Object.assign({action:'set'}, body)); this.render(); } catch(e){ toast(e.message, true); this.load(); } }
 };
 $('#shOn').onchange = e => SHARE.set({on:e.target.checked});
-$('#shPort').onchange = e => SHARE.set({port:e.target.value});
+$('#mpPort').onchange = e => SHARE.set({port:e.target.value});
 $('#shAge').onchange = e => SHARE.set({age:e.target.value});
 $('#shDefaults').addEventListener('change', () => { const d = {}; document.querySelectorAll('[data-shdef]').forEach(i => d[i.dataset.shdef] = i.checked); SHARE.set({defaults:d}); });
 $('#shSaver').onchange = async e => { try { SHARE.st = await api('/api/share', {action:'saver', on:e.target.checked, minutes:$('#shSaverMin').value}); SHARE.render(); toast(e.target.checked ? 'The map is now your screen saver.' : 'The map is no longer your screen saver.'); } catch(x){ toast(x.message, true); SHARE.load(); } };
@@ -5640,7 +5745,7 @@ const GEO = {
     const c = this.cur;
     $('#geoTitle').textContent = f ? 'Edit geofence' : 'New geofence';
     $('#geoList').hidden = true; $('#geoEdit').hidden = false; $('#geoFootList').hidden = true; $('#geoFootEdit').hidden = false; $('#geoDel').hidden = !f;
-    $('#gName').value = c.name || ''; document.querySelector(`input[name=gKind][value=${c.kind}]`).checked = true;
+    $('#geoNameIn').value = c.name || ''; document.querySelector(`input[name=gKind][value=${c.kind}]`).checked = true;
     $('#gRU').textContent = UNITS === 'km' ? 'km' : 'mi'; $('#gR').value = c.r ? (c.r / this.unit()).toFixed(2) : (UNITS === 'km' ? '0.5' : '0.25');
     ['s', 'o', 'a', 'v'].forEach(k => $('#gk' + k.toUpperCase()).checked = (c.kinds || '').includes(k));
     $('#gWho').value = c.who || ''; $('#gEnter').checked = !!c.onEnter; $('#gLeave').checked = !!c.onLeave; $('#gDwellOn').checked = +c.dwell > 0; $('#gDwell').value = +c.dwell > 0 ? c.dwell : 15;
@@ -5653,7 +5758,7 @@ const GEO = {
   kindUi(){ const k = document.querySelector('input[name=gKind]:checked').value; $('#gCircle').hidden = k !== 'circle'; $('#gPoly').hidden = k !== 'poly'; $('#gDraw').hidden = k !== 'drawing'; },
   where(){ const c = this.cur; $('#gCWhere').textContent = c.lat != null ? 'Center ' + (+c.lat).toFixed(5) + ', ' + (+c.lon).toFixed(5) : 'No center yet'; $('#gPWhere').textContent = (c.pts || []).length > 2 ? c.pts.length + ' points' : 'Not drawn yet'; },
   read(){
-    const c = this.cur; c.name = $('#gName').value.trim(); c.kind = document.querySelector('input[name=gKind]:checked').value;
+    const c = this.cur; c.name = $('#geoNameIn').value.trim(); c.kind = document.querySelector('input[name=gKind]:checked').value;
     c.r = Math.round(parseFloat($('#gR').value) * this.unit()); c.kinds = ['s', 'o', 'a', 'v'].filter(k => $('#gk' + k.toUpperCase()).checked).join('');
     c.who = $('#gWho').value.trim(); c.onEnter = $('#gEnter').checked; c.onLeave = $('#gLeave').checked; c.dwell = $('#gDwellOn').checked ? Math.max(1, parseInt($('#gDwell').value) || 15) : 0;
     c.sound = $('#gSound').checked; c.linked = $('#gLinked').checked; c.aprs = $('#gAprs').value.trim().toUpperCase(); c.obj = c.kind === 'drawing' ? $('#gObj').value : '';
@@ -6893,7 +6998,7 @@ const FORMS = {
     if (f.t === 'table') {
       const rows = Math.max(f.rows || 5, v.length + (edit ? 1 : 0)), body = [];
       for (let r = 0; r < rows; r++) { const row = v[r] || []; if (!edit && !row.some(x => x)) continue; body.push('<tr>' + f.cols.map((c, ci) => edit ? `<td><input data-tk="${f.k}" data-r="${r}" data-c="${ci}" value="${esc(row[ci] || '')}" aria-label="${esc(c)}, row ${r + 1}"></td>` : `<td><div class="rc">${esc(row[ci] || '')}</div></td>`).join('') + '</tr>'); }
-      return wrap(`<div class="ftbl"><table><thead><tr>${f.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${body.join('') || `<tr><td colspan="${f.cols.length}"><div class="rc muted">Nothing entered.</div></td></tr>`}</tbody></table>${edit ? `<div class="rowbtns"><button class="btn sm ghost" type="button" data-addrows="${f.k}">Add 5 rows</button>${f.now != null ? `<button class="btn sm ghost" type="button" data-addnow="${f.k}">Add a line now</button>` : ''}${this.cur.type === '309' && f.k === '5' ? '<button class="btn sm ghost" type="button" id="fm309fill" title="Adds APRS messages, station chat and ICS forms from the operational period (the last 12 hours if it\'s blank)">Add this station\'s traffic</button>' : ''}</div>` : ''}</div>`);
+      return wrap(`<div class="ftbl"><table><thead><tr>${f.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${body.join('') || `<tr><td colspan="${f.cols.length}"><div class="rc muted">Nothing entered.</div></td></tr>`}</tbody></table>${edit ? `<div class="rowbtns"><button class="btn sm ghost" type="button" data-addrows="${f.k}">Add 5 rows</button>${f.now != null ? `<button class="btn sm ghost" type="button" data-addnow="${f.k}">Add a line now</button>` : ''}${this.cur.type === '309' && f.k === '5' ? '<button class="btn sm ghost" type="button" id="fm309fill" title="Adds APRS messages, CommsUnit chat and ICS forms from the operational period (the last 12 hours if it\'s blank)">Add this station\'s traffic</button>' : ''}</div>` : ''}</div>`);
     }
     if (!edit) return wrap(f.t === 'check' ? `<div class="fchk">${f.opts.map(o => `<span>${(v || '').split('|').includes(o) ? '☒' : '☐'} ${esc(o)}</span>`).join('')}</div>` : `<div class="ro">${esc(v) || '&nbsp;'}</div>`);
     if (f.t === 'area') return wrap(`<textarea id="${id}" data-k="${f.k}" rows="${f.rows || 4}">${esc(v)}</textarea>`);
@@ -7715,7 +7820,7 @@ const MAP = {
   feed(ap, from, extra){
     if (ap && ap.wx && ap.lat==null && !ap.obj && this.ents[ap.src]) { this.ents[ap.src].wx = ap.wx; this.draw(this.ents[ap.src]); return; }
     if (!ap || ap.lat==null) return;
-    if (ap.obj) this.upd('obj:'+ap.obj, Object.assign({label:ap.obj, obj:true, by:ap.src, kill:ap.kill, kind:ap.item?'Item':'Object'}, ap, extra), from);
+    if (ap.obj) { if (!this.ents['obj:'+ap.obj] && !ap.kill && ap.src !== MY.call) QRUNOTE.object(ap.obj); this.upd('obj:'+ap.obj, Object.assign({label:ap.obj, obj:true, by:ap.src, kill:ap.kill, kind:ap.item?'Item':'Object'}, ap, extra), from); }
     else this.upd(ap.src, Object.assign({label:ap.src}, ap, extra), from);
   },
   onPacket(p){
@@ -9517,7 +9622,7 @@ var STERM = {
     sel.innerHTML = DEV.ports.map(p => `<option value="${esc(p.port)}">${esc(p.port + (p.desc && p.desc !== p.port ? ': ' + p.desc.replace(/\s*\((COM\d+)\)\s*$/, '') : ''))}</option>`).join('') || '<option value="">No COM ports found</option>';
     if (cur && ![...sel.options].some(o => o.value === cur)) sel.add(new Option(cur, cur));
     if (cur) sel.value = cur; },
-  ui(){ const o = this.open; $('#stConnect').textContent = o ? 'Disconnect' : 'Connect'; ['#stIn','#stSend','#stEsc'].forEach(x => $(x).disabled = !o); $$('.stcmd').forEach(b => b.disabled = !o); $('#stCom').disabled = $('#stBaud').disabled = o; },
+  ui(){ const o = this.open; $('#stConnect').textContent = o ? 'Disconnect' : 'Connect'; ['#stIn','#stTermSend','#stEsc'].forEach(x => $(x).disabled = !o); $$('.stcmd').forEach(b => b.disabled = !o); $('#stCom').disabled = $('#stBaud').disabled = o; },
   async poll(){
     let r; try { r = await api('/api/serterm?since=' + this.next); } catch(e){ return; }
     if (r.text) { const out = $('#stOut'); const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 30; out.textContent += r.text.replace(/\r\n?/g, '\n'); if (atEnd) out.scrollTop = out.scrollHeight; }
@@ -9534,8 +9639,8 @@ var STERM = {
   async send(line){ try { await api('/api/serterm', {action:'send', line}); } catch(e){ toast(e.message, true); } }
 };
 $('#stConnect').onclick = () => STERM.connect();
-$('#stSend').onclick = () => { const v = $('#stIn').value; STERM.send(v); $('#stIn').value = ''; $('#stIn').focus(); };
-$('#stIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#stSend').click(); } };
+$('#stTermSend').onclick = () => { const v = $('#stIn').value; STERM.send(v); $('#stIn').value = ''; $('#stIn').focus(); };
+$('#stIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#stTermSend').click(); } };
 $('#stEsc').onclick = async () => { try { await api('/api/serterm', {action:'esc'}); } catch(e){ toast(e.message, true); } };
 $$('.stcmd').forEach(b => b.onclick = async () => { for (const c of b.dataset.c.split('|')) { await STERM.send(c); await new Promise(r => setTimeout(r, 600)); } });
 $('#stClear').onclick = () => { $('#stOut').textContent = ''; };

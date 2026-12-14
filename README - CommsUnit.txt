@@ -1014,6 +1014,23 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.22.0
+- APRS services: each service's commands are buttons above the message box
+  in its conversation (SMS, WLNK-1, ANSRVR, WHO-IS, WXBOT, QRU, and Ask
+  for any station). Winlink's buttons follow the conversation: Read 1,
+  Read 2 after a mail list; Reply, Forward, Delete after reading one.
+- Winlink: save your password (encrypted on this computer) and CommsUnit
+  answers WLNK-1's login challenge for you, then sends your command again.
+- WXBOT: airports near your station that report weather, or type a code;
+  forecasts for your location, a city or a ZIP; nearest weather station.
+- QRU: notes in its conversation the places that arrived on the map.
+- WHERE and AVRS removed (they no longer answer).
+- Station chat is now called CommsUnit chat.
+- Fixes: saving hosted groups failed with 'Group names are 1 to 9 letters
+  and numbers ("" isn't)'; the ships Connect button used Share the map's
+  port; the KISS terminal's Send button didn't work (and Enter clicked Send
+  packet); APRS service form messages appeared in the Windows service panel.
+
 What's new in 3.21.0
 - Text a phone now uses the APRS SMS gateway (callsign SMS, run by NA7Q).
   The old SMSGTE gateway has been offline since 2025. The phone's owner

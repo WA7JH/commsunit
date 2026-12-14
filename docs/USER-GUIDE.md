@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.21. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.22. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -161,7 +161,7 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **Linked stations.** The table under Other CommsUnits lists every CommsUnit in the mesh, including ones reached through another: how it's reached (direct, or via which station and how many hops), when it was last heard from, its internet (and how quickly it reaches the internet), and what it's running. Stations share this every 30 seconds.
 - **3.0 and newer only.** Linking changed in 3.0. A station on an older version is refused, and its card says both need 3.0 or newer.
 - **Services host (3.1, 3.2).** Exactly one linked CommsUnit hosts what's shared between CommsUnits; today that's APRS-IS: it takes in APRS-IS and shares it with the rest, so it never arrives twice. It's chosen automatically: the station that reaches the internet fastest (within 20% counts as a tie), then the one with the fewest hops to every other station, then a fixed station ID. The chosen station shows a notice with **Decline**; another station with internet then takes over. If nobody else has internet, the station that declined is warned that the linked stations get no APRS-IS. A gateway stays until it goes away, declines, or another station has been clearly better for 5 minutes. The Linked stations table marks the gateway, and on the map APRS-IS shows as "From APRS-IS (through Field 1)". The gateway runs an APRS-IS feed even if its own Internet connection is off. No other station shares APRS-IS.
-- **Station chat (3.1).** Typed messages between the operators at linked CommsUnits, on its own page (it appears once linking is on). Send to **Everyone** or to one station, even one reached through another. Each message shows when it's delivered, and to whom. Messages are kept for 7 days, so a station that was off or out of reach gets them when it links again.
+- **CommsUnit chat (3.1; called Station chat before 3.22).** Typed messages between the operators at linked CommsUnits, on its own page (it appears once linking is on). Send to **Everyone** or to one station, even one reached through another. Each message shows when it's delivered, and to whom. Messages are kept for 7 days, so a station that was off or out of reach gets them when it links again.
   - **Choosing the host yourself (3.2).** A station can tick **Host services here**, or Net Control can assign one (Net Control's choice wins). The chosen station checks itself every minute: internet works, an APRS-IS login works, it can reach every linked CommsUnit, and its location is set. While it passes, it hosts; if a check fails, the automatic choice takes over and the Linked stations table says the chosen host's checks are failing.
 - **Net Control (3.2).** The button at the top of every page shows where Net Control stands: **Become Net Control** while nobody holds it, **Request Net Control** when another station does, and **★ Net Control** on the station that holds it. When someone asks, Net Control's button turns into **Release Net Control** (with **Keep it** in a notice); releasing hands it over. A **Backup Net Control** is chosen automatically (the station that reaches the others in the fewest hops) and can decline. If Net Control can't be reached for 2 minutes, the backup takes over, every station is told, and a new backup is chosen. A Net Control that comes back after a takeover doesn't take it back; it can request it. Net Control is remembered across a restart.
 - **Object callsign (3.2).** Net Control can set the callsign every station's objects go out under, such as the club call KC7Z; each station's object list then says "Your objects are being sent as KC7Z". It carries over when Net Control changes hands. With no Net Control, each station can choose its own (Linked stations, Net Control). Sending to APRS-IS still needs the station's own callsign and passcode, so objects sent there under another call are refused by APRS-IS.
@@ -319,18 +319,17 @@ Messages to and from your callsign show as conversations.
 
 ### APRS services
 
-**Messages > APRS services** has simple forms for the common APRS message services. Each form shows exactly what it sends, and the answer arrives in that service's conversation.
+Each APRS service's commands are buttons above the message box in its conversation, so you don't need to remember command letters. A button either sends its command right away or opens a short form there; the form shows exactly what it sends, and the answer arrives in the same conversation. **Messages > APRS services** lists the services: choosing one opens its conversation with its buttons.
 
-- **Ask a station:** its position now, who it hears directly, its path, resend its objects, what it answers, or its software. There's also an **Ask** button in a station's map window.
-- **Text a phone,** through the APRS SMS gateway (callsign SMS) in the US, Puerto Rico, Canada, Australia and the UK, with a phone book. The phone's owner signs up once at [aprs.wiki](https://aprs.wiki/) (the SMS Gateway page) before texts get through. Replies come from SMS, starting with the phone number. **Get texts I missed** asks the gateway to resend any you didn't get.
-- **Email through Winlink APRSLink (WLNK-1):** list, read, reply, delete and send. Longer text goes in parts.
-- **ANSRVR groups:** join, send, leave, list. Groups you join here are renewed every 11 hours so your membership doesn't lapse.
-- **More services:**
-  - Who is a callsign (WHO-IS).
-  - Where is a station (WHERE), with distance alerts.
-  - Airport weather (WXBOT), translated into plain English.
-  - Nearest voice node (AVRS).
-  - Nearby places (QRU), shown on the map.
+- **Any station:** Ask for its position, Ask its path, Who does it hear?, Ask its software. There's also an **Ask** button in a station's map window.
+- **SMS (text a phone):** through the APRS SMS gateway (callsign SMS, run by NA7Q) in the US, Puerto Rico, Canada, Australia and the UK, with a phone book. The phone's owner signs up once at [aprs.wiki](https://aprs.wiki/) (the SMS Gateway page) before texts get through. Replies come from SMS, starting with the phone number. **Get texts I missed** asks the gateway to resend any you didn't get. (The old SMSGTE gateway has been offline since 2025.)
+- **WLNK-1 (Winlink email through APRSLink):** List my mail, Quick email (one line), New email, My aliases, Nearest gateway, Help, Log off. The buttons follow the conversation: after a mail list, **Read 1**, **Read 2**…; after reading one, **Reply**, **Forward** and **Delete**; while writing an email, **Read it back**, **Send it** and **Start over**. Longer text goes in parts.
+  - **Save my password** keeps your Winlink password encrypted on this computer (never shown again, never in backups, never sent to linked stations). When WLNK-1 answers with a login challenge, CommsUnit sends the answer and then your command again. The answer is the three characters Winlink asks for plus three random ones; it travels in the clear, so use a Winlink password you don't use anywhere else.
+- **ANSRVR (groups):** Join, Send to a group, Leave, My groups, All groups, Describe a group. Groups you join are renewed every 11 hours so your membership doesn't lapse.
+- **WHO-IS:** look up a callsign.
+- **WXBOT (weather):** airport weather (pick from the airports near your station that report weather, or type a code), translated into plain English; forecast for your location (brief or full) or for a city or ZIP; weather at the nearest airport or the nearest weather station. Forecasts are for the US.
+- **QRU (nearby places):** QRU answers by sending places as objects to the map, not with a message, so CommsUnit notes in the QRU conversation what arrived. **What's near me?** lists the kinds of places it knows within 50 km.
+- WHERE and AVRS stopped answering, so they're no longer offered.
 
 These services live on the internet side of APRS, so they default to sending by internet when Transmit to APRS-IS is on. By radio, they need an IGate that passes messages both ways.
 
@@ -489,7 +488,7 @@ The addresses come from **Configuration, Address search**:
    - **A drawing on the map:** one of the areas or lines drawn on the map, yours or heard from another station. If it moves or changes, the zone follows it.
 3. Choose what to watch: **Stations**, **Objects**, **Aircraft** and **Ships**, and optionally **only these** calls or names (tactical names work too; `*` matches any characters, for example `MEDIC*`).
 4. Choose when to alert: **It enters**, **It leaves**, **It stays longer than** so many minutes.
-5. Choose how: **On screen, with a sound**, **Tell linked stations** (as station chat), and an **APRS message to** a call.
+5. Choose how: **On screen, with a sound**, **Tell linked stations** (as CommsUnit chat), and an **APRS message to** a call.
 
 Zones show on the map as dashed amber outlines. What's already inside when you save doesn't alert; changes from then on do. Each alert pops up at the bottom right with **Show**, and the **Recent alerts** list keeps the last ones. Untick a geofence in the list to turn it off for now.
 
@@ -1023,7 +1022,7 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 - **Send** to one linked station or to everyone. **Save draft** keeps it on this station only.
 - **Receipts:** a sent form shows **Delivered** (it reached the station) and **Read** (an operator opened it), with the stations' names. A station that's offline gets it when it reconnects; nothing is sent twice.
 - **ICS 213 reply:** a received ICS 213 has the reply section (blocks 9 and 10). **Send reply** sends it back; the sender sees it under the message.
-- **ICS 309:** **Add this station's traffic** fills the log with this station's APRS messages, station chat and ICS forms in the operational period (the last 12 hours if it's blank).
+- **ICS 309:** **Add this station's traffic** fills the log with this station's APRS messages, CommsUnit chat and ICS forms in the operational period (the last 12 hours if it's blank).
 - **Print** opens the form laid out like the paper form, to print or save as PDF. **Copy to a new form** starts a draft with the same entries (handy for the next operational period's 205).
 - **Position lists come filled in:** the 201, 203, 207, 220 and others start with the form's positions (Safety Officer, Supply Unit and so on), so you only type the names.
 - **ICS 207** draws the organization chart from its position list, on screen and on the printout. Positions you add (branches, divisions, groups) go under Operations.
