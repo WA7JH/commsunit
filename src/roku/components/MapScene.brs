@@ -20,6 +20,9 @@ sub init()
     m.top.findNode("counts").font = "font:SmallSystemFont"
     m.top.findNode("help").font = "font:SmallestSystemFont"
     m.top.findNode("status").font = "font:SmallestSystemFont"
+    m.top.findNode("msg").font = "font:MediumSystemFont"
+    m.where = m.cfg.host + ":" + m.cfg.port.ToStr()
+    m.fails = 0
     m.timer = m.top.findNode("refresh")
     m.timer.observeField("fire", "load")
     m.timer.control = "start"
@@ -80,13 +83,19 @@ sub load()
     m.task = t
 end sub
 
-sub failed()
-    m.top.findNode("status").text = m.task.error + "; retrying"
+sub failed(ev as object)
+    t = ev.getRoSGNode()
+    m.fails = m.fails + 1
+    m.top.findNode("status").text = "Can't reach CommsUnit; retrying"
+    m.top.findNode("msg").text = "Can't reach CommsUnit at " + m.where + ": " + t.error + ". Retrying every 5 seconds."
+    if m.fails >= 2 then m.top.findNode("msgbox").visible = true
 end sub
 
-sub loaded()
-    d = m.task.result
+sub loaded(ev as object)
+    d = ev.getRoSGNode().result
     if d = invalid then return
+    m.fails = 0
+    m.top.findNode("msgbox").visible = false
     m.items = d.items
     if d.name <> invalid and d.name <> "" then m.top.findNode("title").text = d.name + "  ·  CommsUnit map (view-only)"
     if not m.gotHome and d.home <> invalid then
@@ -153,14 +162,19 @@ sub drawItems()
             g = CreateObject("roSGNode", "Group")
             g.translation = [xy[0], xy[1]]
             p = CreateObject("roSGNode", "Poster")
-            p.width = 36 : p.height = 36
-            p.translation = [-18, -18]
-            p.uri = m.base + "/symbol/" + hex2(it.st) + "/" + hex2(it.sc) + ".png?" + m.pin
-            crs = -1
-            if it.crs <> invalid then crs = it.crs
-            if (it.k = "a" or it.k = "v") and crs >= 0 then
-                p.scaleRotateCenter = [18, 18]
-                p.rotation = -(crs * 3.14159265 / 180.0)
+            if it.icon <> invalid then
+                ' CommsUnit's own map icon (72 px with the icon in the middle), turned to its heading if it has one
+                p.width = 72 : p.height = 72
+                p.translation = [-36, -36]
+                p.uri = m.base + "/icon/" + it.icon + ".png?" + m.pin
+                if it.rot <> invalid then
+                    p.scaleRotateCenter = [36, 36]
+                    p.rotation = -(it.rot * 3.14159265 / 180.0)
+                end if
+            else
+                p.width = 36 : p.height = 36
+                p.translation = [-18, -18]
+                p.uri = m.base + "/symbol/" + hex2(it.st) + "/" + hex2(it.sc) + ".png?" + m.pin
             end if
             g.appendChild(p)
             if it.emerg <> invalid and it.emerg = true then

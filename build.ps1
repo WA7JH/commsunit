@@ -18,7 +18,7 @@ $refs = 'System.dll','System.Core.dll','System.Web.Extensions.dll','System.Windo
         ForEach-Object { "/r:$fw\$_" }
 $res = @('src\ui.html,ui.html','src\icon.png,icon.png','src\sym0.png,sym0.png','src\sym1.png,sym1.png','src\sym2.png,sym2.png',
          'src\vendor\leaflet.js,leaflet.js','src\vendor\leaflet.css,leaflet.css',
-         'src\vendor\markercluster.js,markercluster.js','src\vendor\markercluster.css,markercluster.css','src\share.html,share.html',
+         'src\vendor\markercluster.js,markercluster.js','src\vendor\markercluster.css,markercluster.css','src\share.html,share.html','src\icons.zip,icons.zip',
          'src\roku\manifest,roku/manifest','src\roku\source\main.brs,roku/source/main.brs','src\roku\components\MapScene.xml,roku/components/MapScene.xml','src\roku\components\MapScene.brs,roku/components/MapScene.brs','src\roku\components\Fetch.xml,roku/components/Fetch.xml','src\roku\components\Fetch.brs,roku/components/Fetch.brs','src\roku\images\icon_hd.png,roku/images/icon_hd.png','src\roku\images\icon_fhd.png,roku/images/icon_fhd.png','src\roku\images\splash_fhd.png,roku/images/splash_fhd.png') |
         ForEach-Object { "/resource:$_" }
 

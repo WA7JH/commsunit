@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.16. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.17. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -476,6 +476,21 @@ The addresses come from **Configuration, Address search**:
 - **Linked stations** get the services host's address files over the links in the background, like the FAA registry. **Remove** on one of those keeps it from coming back.
 - **Coverage:** some counties don't publish address points, and OpenStreetMap's own addresses are thin in rural areas. Search for a few addresses you know before relying on it.
 
+### Geofences
+
+**Geofences** (on the map, under the full window button) alert you when something you watch enters a zone, leaves it, or stays in it longer than a set time. CommsUnit checks every 10 seconds, also with no window open and when it runs as a Windows service.
+
+1. Click **Geofences**, then **New geofence**, and give it a name.
+2. Choose the zone:
+   - **A circle:** click **Pick the center on the map**, click the map, and set the radius.
+   - **An area I draw:** click **Draw it on the map**, click the corners, then **Finish** (**Undo** takes back a corner).
+   - **A drawing on the map:** one of the areas or lines drawn on the map, yours or heard from another station. If it moves or changes, the zone follows it.
+3. Choose what to watch: **Stations**, **Objects**, **Aircraft** and **Ships**, and optionally **only these** calls or names (tactical names work too; `*` matches any characters, for example `MEDIC*`).
+4. Choose when to alert: **It enters**, **It leaves**, **It stays longer than** so many minutes.
+5. Choose how: **On screen, with a sound**, **Tell linked stations** (as station chat), and an **APRS message to** a call.
+
+Zones show on the map as dashed amber outlines. What's already inside when you save doesn't alert; changes from then on do. Each alert pops up at the bottom right with **Show**, and the **Recent alerts** list keeps the last ones. Untick a geofence in the list to turn it off for now.
+
 ### History playback
 
 CommsUnit keeps every position it hears (from its radio, APRS-IS and linked stations), with each object's symbol and comment, for 7 days. Aircraft and ships are kept every 15 and 30 seconds.
@@ -554,7 +569,9 @@ Rokus don't have a web browser, so CommsUnit has its own Roku channel, **CommsUn
 2. **Find the Roku's IP address:** on the Roku, **Settings > Network > About**.
 3. In **Configuration > Station > Share the map > Roku TV**, type the Roku's IP address and the developer password, and click **Install on Roku**. CommsUnit Map opens on the TV and stays on the Roku's home screen.
 
-On the TV: **arrows** move the map, **▶▶** zooms in, **◀◀** zooms out, **OK** goes back home, **✱** hides or shows labels, **Back** leaves the channel.
+On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms out, **OK** goes back home, **\*** (options) hides or shows labels, **Back** leaves the channel. Stations, aircraft and ships use the same icons as CommsUnit's own map.
+
+- If the TV says it **can't reach CommsUnit**, it says why and which address it's using. Check that Share the map is on, click **Allow through Windows Firewall** on that computer, and if the computer has more than one network address (a VPN, for example), choose the right one under **The Roku reads the map from** and install again.
 
 - The channel has this computer's address, the port and the PIN built in. After **New PIN**, a new port, or if this computer's address changes, click **Install on Roku** again.
 - **Download the channel** saves the same zip, to install it yourself from the Roku's own developer page (open the Roku's IP address in a browser, sign in as `rokudev` with the developer password, and upload the zip).
@@ -1046,6 +1063,7 @@ Things to know:
 - If Windows blocks the sound card for the service, the **Windows service** section says so and how to fix it. Usually it means turning on **Let desktop apps access your microphone** in Windows privacy settings.
 - While a window is connected to the service, the top bar shows a green **Service** chip. Click it to go to the Windows service settings.
 - **Open the window when I sign in, minimized** (shown once the service is installed) puts a shortcut in your Startup folder, so the window opens on the taskbar when you sign in to Windows. The station runs either way.
+- With the service installed, starting CommsUnit from its shortcut, the tray icon or at sign-in never starts a second station: it waits for the service and opens its window or tray icon. Installing the service also turns off the older **Start in the tray when you sign in**.
 - **Stop running as a service…** removes the service, and the station stops for a moment. From a window connected to the service, the window says what's happening; with the tray icon running, CommsUnit then starts again as an ordinary program and opens a new window. Otherwise start CommsUnit from its shortcut.
 
 ---

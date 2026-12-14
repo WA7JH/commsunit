@@ -765,6 +765,10 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .btn[hidden],.chip[hidden]{display:none}   /* .btn and .chip set display, which would beat the hidden attribute */
 #mapBox.fullwin{position:fixed !important;inset:0;height:auto !important;z-index:1500;border-radius:0;margin:0}
 #mapWinCtl.on{background:var(--amber,#F0B03C);color:#111}
+#geoPickBar{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:2100;background:var(--raised);border:1px solid var(--amber,#F0B03C);border-radius:999px;padding:8px 10px 8px 16px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#geoPickBar[hidden]{display:none}.geoitem{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.geoitem b{display:block}.geoitem .small{color:var(--muted)}
+.geolog{max-height:220px;overflow:auto;font-size:12.5px;margin-top:6px}.geolog div{padding:4px 0;border-bottom:1px solid var(--line)}
+.leaflet-container.geopick{cursor:crosshair}
 </style>
 </head>
 <body>
@@ -1353,6 +1357,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
           <label class="small">Roku IP address<br><input id="rkIp" placeholder="192.168.1.50" style="width:10em"></label>
           <label class="small">Developer password<br><input id="rkPw" type="password" autocomplete="off" style="width:10em"></label>
+          <label class="small">The Roku reads the map from<br><select id="rkHost" style="max-width:18em"></select></label>
           <button class="btn sm primary" id="rkGo" type="button">Install on Roku</button>
           <a class="btn sm ghost" id="rkZip" href="#" download="commsunit-map-roku.zip">Download the channel</a>
         </div>
@@ -1981,6 +1986,38 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 </div>
 
 
+<div class="overlay" id="geoDlg" role="dialog" aria-modal="true" aria-labelledby="geoTitle" style="z-index:30">
+  <div class="wizard" style="width:min(620px,100%)">
+    <header><div><h1 id="geoTitle" style="font-size:19px">Geofences</h1><div class="small muted">Alerts when something you watch enters, leaves or stays in a zone. Checked every 10 seconds, also with no window open.</div></div><button class="btn ghost sm" id="geoClose" style="margin-left:auto">Close</button></header>
+    <div class="wbody" id="geoList"></div>
+    <div class="wbody" id="geoEdit" hidden>
+      <div class="fields">
+        <div class="field" style="grid-column:1/-1"><label class="l" for="gName">Name</label><input id="gName" maxlength="40" placeholder="Shelter area"></div>
+        <div class="field" style="grid-column:1/-1"><span class="l">Zone</span>
+          <div class="row" style="gap:14px;flex-wrap:wrap">
+            <label class="check"><input type="radio" name="gKind" value="circle" checked> A circle</label>
+            <label class="check"><input type="radio" name="gKind" value="poly"> An area I draw</label>
+            <label class="check"><input type="radio" name="gKind" value="drawing"> A drawing on the map</label></div>
+          <div id="gCircle" class="row" style="gap:10px;margin-top:8px;flex-wrap:wrap;align-items:flex-end"><button class="btn sm" type="button" id="gPickC">Pick the center on the map</button><label class="small">Radius<br><input id="gR" type="number" min="0.05" step="0.05" style="width:7em"> <span id="gRU">mi</span></label><span class="small muted" id="gCWhere"></span></div>
+          <div id="gPoly" hidden class="row" style="gap:10px;margin-top:8px"><button class="btn sm" type="button" id="gPickP">Draw it on the map</button><span class="small muted" id="gPWhere"></span></div>
+          <div id="gDraw" hidden style="margin-top:8px"><select id="gObj" style="width:100%"></select><span class="hint">Areas and lines drawn on the map, yours or heard. If the drawing moves or changes, the zone follows it.</span></div></div>
+        <div class="field" style="grid-column:1/-1"><span class="l">Watch</span>
+          <div class="row" style="gap:14px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="gkS" checked> Stations</label><label class="check"><input type="checkbox" id="gkO"> Objects</label><label class="check"><input type="checkbox" id="gkA"> Aircraft</label><label class="check"><input type="checkbox" id="gkV"> Ships</label></div>
+          <input id="gWho" style="margin-top:8px;width:100%" placeholder="Only these (optional): calls, tactical names or ship and aircraft names, * for any characters"><span class="hint">For example KF7ABC-9, MEDIC*, N123AB. Leave empty to watch everything of the kinds ticked.</span></div>
+        <div class="field" style="grid-column:1/-1"><span class="l">Alert when</span>
+          <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gEnter" checked> It enters</label><label class="check"><input type="checkbox" id="gLeave" checked> It leaves</label>
+            <label class="check"><input type="checkbox" id="gDwellOn"> It stays longer than</label><input id="gDwell" type="number" min="1" value="15" style="width:5em"> <span class="small">minutes</span></div></div>
+        <div class="field" style="grid-column:1/-1"><span class="l">Alerts</span>
+          <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gSound" checked> On screen, with a sound</label><label class="check"><input type="checkbox" id="gLinked"> Tell linked stations (station chat)</label></div>
+          <div class="row" style="gap:8px;margin-top:8px;align-items:center"><span class="small">APRS message to</span><input id="gAprs" maxlength="9" placeholder="call, optional" style="width:9em;text-transform:uppercase"></div></div>
+      </div>
+      <div class="state" id="geoState" style="margin-top:10px"></div>
+    </div>
+    <footer id="geoFootList"><button class="btn ghost" id="geoClear" type="button">Clear alert history</button><span style="margin-left:auto"></span><button class="btn primary" id="geoNew" type="button">New geofence</button></footer>
+    <footer id="geoFootEdit" hidden><button class="btn ghost" id="geoDel" type="button">Delete</button><span style="margin-left:auto"></span><button class="btn ghost" id="geoBack" type="button">Back</button><button class="btn primary" id="geoSave" type="button">Save</button></footer>
+  </div>
+</div>
+<div id="geoPickBar" hidden><span id="geoPickText"></span><button class="btn sm" type="button" id="geoPickDone" hidden>Finish</button><button class="btn sm ghost" type="button" id="geoPickUndo" hidden>Undo</button><button class="btn sm ghost" type="button" id="geoPickCancel">Cancel</button></div>
 <div class="overlay" id="objDlg" role="dialog" aria-modal="true" aria-labelledby="objTitle" style="z-index:30">
   <div class="wizard" style="width:min(560px,100%)">
     <header><div><h1 id="objTitle" style="font-size:19px">Add an object</h1><div class="small muted" id="objWhere"></div></div><button class="btn ghost sm" id="objClose" style="margin-left:auto">Cancel</button></header>
@@ -2200,6 +2237,8 @@ function connectEvents(){
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     if (ev.type === 'service'){ WSVC.load(); return; }
+    if (ev.type === 'geofence'){ GEO.alert(ev.alert); return; }
+    if (ev.type === 'geofences'){ GEO.load(); return; }
     if (ev.type === 'serviceRemoving'){ if (ev.error) WSVC.removing(ev.error); return; }
     if (ev.type === 'update'){ UPD.onEvent(ev); return; }
     if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
@@ -2257,6 +2296,8 @@ function connectEvents(){
     else if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     else if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     else if (ev.type === 'service'){ WSVC.load(); return; }
+    else if (ev.type === 'geofence'){ GEO.alert(ev.alert); return; }
+    else if (ev.type === 'geofences'){ GEO.load(); return; }
     else if (ev.type === 'serviceRemoving'){ if (ev.error) WSVC.removing(ev.error); return; }
     else if (ev.type === 'update'){ UPD.onEvent(ev); return; }
     else if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
@@ -5513,6 +5554,9 @@ const SHARE = {
     if (document.activeElement !== $('#rkIp') && !$('#rkIp').value) $('#rkIp').value = st.roku || '';
     $('#shFw').hidden = !st.windows;
     $('#rkZip').href = '/roku-channel.zip?t=' + encodeURIComponent(TOKEN) + '&ip=' + encodeURIComponent($('#rkIp').value || '');
+    const hs = $('#rkHost'), cur = st.rokuHost || '';
+    hs.innerHTML = `<option value="">Automatic (same network as the Roku)</option>` + (st.nics || []).map(n => `<option value="${esc(n.ip)}">${esc(n.ip)} (${esc(n.name)})</option>`).join('');
+    hs.value = cur;
     const urls = (st.urls || []);
     $('#shState').innerHTML = !st.on ? '<span class="muted">Off. Nothing is shared.</span>'
       : st.state === 'error' ? `<span class="bad">Couldn't share: ${esc(st.detail)}</span>`
@@ -5527,11 +5571,123 @@ $('#shAge').onchange = e => SHARE.set({age:e.target.value});
 $('#shPin').onclick = () => { if (confirm('Make a new PIN? Screens using the old one, and the Roku channel, will need the new one.')) SHARE.set({newPin:true}); };
 $('#shFw').onclick = async () => { try { SHARE.st = await api('/api/share', {action:'firewall'}); SHARE.render(); toast('Windows Firewall now allows the map on private networks.'); } catch(e){ toast(e.message, true); } };
 $('#rkIp').oninput = () => SHARE.render();
+$('#rkHost').onchange = async e => { try { SHARE.st = await api('/api/share', {action:'rokuHost', host:e.target.value}); SHARE.render(); toast('Install the channel on the Roku again to use this address.'); } catch(x){ toast(x.message, true); } };
 $('#rkGo').onclick = async () => {
   const b = $('#rkGo'); b.disabled = true; const t = b.textContent; b.textContent = 'Installing…';
   try { const r = await api('/api/share', {action:'roku', ip:$('#rkIp').value, password:$('#rkPw').value}); SHARE.st = r; SHARE.render(); toast(r.message); }
   catch(e){ toast(e.message, true); } finally { b.disabled = false; b.textContent = t; }
 };
+// Geofences (3.17): zones on the map and alerts when what's watched enters, leaves or stays. Checked on the host.
+const GEO = {
+  st:{fences:[], log:[], inside:[]}, cur:null, layer:null, pick:null,
+  async load(){ try { this.st = await api('/api/geofences'); } catch(e){ return; } this.draw(); if ($('#geoDlg').classList.contains('show') && !this.cur) this.list(); },
+  ctl(){
+    const c = L.control({position:'topleft'});
+    c.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" id="mapGeoCtl" title="Geofences: alerts when something enters or leaves a zone" aria-label="Geofences" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">Geofences</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); GEO.open(); }; return d; };
+    c.addTo(MAP.map); this.load();
+  },
+  unit(){ return UNITS === 'km' ? 1000 : 1609.344; },
+  // the zones on the map, dashed
+  draw(){
+    if (!MAP.map) return; if (!this.layer) this.layer = L.layerGroup().addTo(MAP.map); this.layer.clearLayers();
+    const st = {color:'#F0B03C', weight:2, dashArray:'6 6', fill:true, fillOpacity:.04, interactive:false};
+    (this.st.fences || []).forEach(f => {
+      if (f.off) return;
+      if (f.kind === 'circle' && f.lat != null) L.circle([f.lat, f.lon], Object.assign({radius:+f.r}, st)).addTo(this.layer);
+      else if (f.kind === 'poly' && (f.pts || []).length > 2) L.polygon(f.pts, st).addTo(this.layer);
+      if (f.kind !== 'drawing') { const c = f.kind === 'circle' ? [f.lat, f.lon] : f.pts[0]; L.marker(c, {interactive:false, icon:L.divIcon({className:'', html:`<span style="font:600 11px var(--body);color:#F0B03C;text-shadow:0 0 3px #000;white-space:nowrap">${esc(f.name)}</span>`, iconSize:[0, 0]})}).addTo(this.layer); }
+    });
+  },
+  open(){ this.cur = null; this.list(); $('#geoDlg').classList.add('show'); },
+  close(){ $('#geoDlg').classList.remove('show'); this.cur = null; },
+  list(){
+    $('#geoEdit').hidden = true; $('#geoList').hidden = false; $('#geoFootEdit').hidden = true; $('#geoFootList').hidden = false; $('#geoTitle').textContent = 'Geofences';
+    const f = this.st.fences || [], kinds = x => [x.kinds.includes('s') && 'stations', x.kinds.includes('o') && 'objects', x.kinds.includes('a') && 'aircraft', x.kinds.includes('v') && 'ships'].filter(Boolean).join(', ');
+    const when = x => [x.onEnter && 'enters', x.onLeave && 'leaves', +x.dwell > 0 && 'stays ' + x.dwell + ' min'].filter(Boolean).join(', ');
+    $('#geoList').innerHTML = (f.length ? f.map(x => `<div class="geoitem"><label class="check" title="On or off"><input type="checkbox" data-geoon="${esc(x.id)}"${x.off ? '' : ' checked'}></label><div style="flex:1"><b>${esc(x.name)}</b><span class="small">${x.kind === 'circle' ? 'Circle, ' + (x.r / this.unit()).toFixed(2) + ' ' + (UNITS === 'km' ? 'km' : 'mi') : x.kind === 'poly' ? 'Drawn area' : 'Follows the drawing ' + esc(x.obj)} · watching ${esc(x.who ? x.who : kinds(x) || 'stations')} · alerts when it ${esc(when(x) || 'never')}</span></div><button class="btn sm ghost" data-geoshow="${esc(x.id)}">Show</button><button class="btn sm" data-geoedit="${esc(x.id)}">Edit</button></div>`).join('')
+      : '<p class="muted">No geofences yet. <b>New geofence</b> makes one: a circle, an area you draw, or one of the drawings on the map.</p>')
+      + `<h3 style="margin:16px 0 4px;font-size:14px">Recent alerts</h3><div class="geolog">${(this.st.log || []).slice(0, 50).map(a => `<div><span class="muted">${new Date(a.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span> · ${esc(a.text)}</div>`).join('') || '<span class="muted">None.</span>'}</div>`;
+  },
+  edit(f){
+    this.cur = f ? JSON.parse(JSON.stringify(f)) : {kind:'circle', kinds:'s', onEnter:true, onLeave:true, dwell:0, sound:true, linked:false, aprs:'', who:''};
+    const c = this.cur;
+    $('#geoTitle').textContent = f ? 'Edit geofence' : 'New geofence';
+    $('#geoList').hidden = true; $('#geoEdit').hidden = false; $('#geoFootList').hidden = true; $('#geoFootEdit').hidden = false; $('#geoDel').hidden = !f;
+    $('#gName').value = c.name || ''; document.querySelector(`input[name=gKind][value=${c.kind}]`).checked = true;
+    $('#gRU').textContent = UNITS === 'km' ? 'km' : 'mi'; $('#gR').value = c.r ? (c.r / this.unit()).toFixed(2) : (UNITS === 'km' ? '0.5' : '0.25');
+    ['s', 'o', 'a', 'v'].forEach(k => $('#gk' + k.toUpperCase()).checked = (c.kinds || '').includes(k));
+    $('#gWho').value = c.who || ''; $('#gEnter').checked = !!c.onEnter; $('#gLeave').checked = !!c.onLeave; $('#gDwellOn').checked = +c.dwell > 0; $('#gDwell').value = +c.dwell > 0 ? c.dwell : 15;
+    $('#gSound').checked = c.sound !== false; $('#gLinked').checked = !!c.linked; $('#gAprs').value = c.aprs || '';
+    const objs = Object.values(MAP.ents || {}).filter(e => e.obj && (e.area || e.ml)).map(e => e.label || e.obj).concat((MAP.objs || []).filter(o => o.sym === '\\l' || /\}[a-l][0-9?]/.test(o.comment || '')).map(o => o.name));
+    $('#gObj').innerHTML = [...new Set(objs)].sort().map(n => `<option>${esc(n)}</option>`).join('') || '<option value="">No drawings on the map yet</option>';
+    if (c.obj) $('#gObj').value = c.obj;
+    this.kindUi(); this.where(); $('#geoState').textContent = '';
+  },
+  kindUi(){ const k = document.querySelector('input[name=gKind]:checked').value; $('#gCircle').hidden = k !== 'circle'; $('#gPoly').hidden = k !== 'poly'; $('#gDraw').hidden = k !== 'drawing'; },
+  where(){ const c = this.cur; $('#gCWhere').textContent = c.lat != null ? 'Center ' + (+c.lat).toFixed(5) + ', ' + (+c.lon).toFixed(5) : 'No center yet'; $('#gPWhere').textContent = (c.pts || []).length > 2 ? c.pts.length + ' points' : 'Not drawn yet'; },
+  read(){
+    const c = this.cur; c.name = $('#gName').value.trim(); c.kind = document.querySelector('input[name=gKind]:checked').value;
+    c.r = Math.round(parseFloat($('#gR').value) * this.unit()); c.kinds = ['s', 'o', 'a', 'v'].filter(k => $('#gk' + k.toUpperCase()).checked).join('');
+    c.who = $('#gWho').value.trim(); c.onEnter = $('#gEnter').checked; c.onLeave = $('#gLeave').checked; c.dwell = $('#gDwellOn').checked ? Math.max(1, parseInt($('#gDwell').value) || 15) : 0;
+    c.sound = $('#gSound').checked; c.linked = $('#gLinked').checked; c.aprs = $('#gAprs').value.trim().toUpperCase(); c.obj = c.kind === 'drawing' ? $('#gObj').value : '';
+    return c;
+  },
+  async save(){
+    const c = this.read();
+    if (!c.name) { toast('Give the geofence a name.', true); return; }
+    if (c.kind === 'circle' && (c.lat == null || !(c.r > 0))) { toast('Pick the center on the map and set a radius.', true); return; }
+    if (c.kind === 'poly' && !((c.pts || []).length > 2)) { toast('Draw the area on the map (at least 3 points).', true); return; }
+    if (c.kind === 'drawing' && !c.obj) { toast('Choose a drawing.', true); return; }
+    if (!c.kinds) { toast('Tick at least one kind to watch.', true); return; }
+    try { this.st = await api('/api/geofences', {action:'save', fence:c}); this.draw(); this.cur = null; this.list(); toast('Saved ' + c.name + '. What\'s inside now doesn\'t alert; changes from here on do.'); } catch(e){ toast(e.message, true); }
+  },
+  // picking on the map: a center, or the points of an area
+  startPick(kind){
+    this.read(); $('#geoDlg').classList.remove('show'); go('map');
+    const box = MAP.map.getContainer(); box.classList.add('geopick');
+    const bar = $('#geoPickBar'); bar.hidden = false; const pts = [], line = L.polyline([], {color:'#F0B03C', weight:2, dashArray:'6 6'}).addTo(MAP.map);
+    $('#geoPickText').textContent = kind === 'circle' ? 'Click the center of the zone' : 'Click the corners of the area, then Finish';
+    $('#geoPickDone').hidden = kind === 'circle'; $('#geoPickUndo').hidden = kind === 'circle';
+    const end = ok => { MAP.map.off('click', onClick); box.classList.remove('geopick'); bar.hidden = true; line.remove(); this.pick = null;
+      if (ok && kind === 'poly') { if (pts.length < 3) { toast('An area needs at least 3 points.', true); } else this.cur.pts = pts.slice(); }
+      $('#geoDlg').classList.add('show'); this.edit(this.cur.id ? Object.assign({}, this.cur) : this.cur); };
+    const onClick = ev => { const p = [+ev.latlng.lat.toFixed(6), +ev.latlng.lng.toFixed(6)];
+      if (kind === 'circle') { this.cur.lat = p[0]; this.cur.lon = p[1]; end(true); } else { pts.push(p); line.setLatLngs(pts.concat(pts.length > 2 ? [pts[0]] : [])); } };
+    MAP.map.on('click', onClick);
+    this.pick = {end, undo:() => { pts.pop(); line.setLatLngs(pts); }};
+  },
+  // an alert from the host
+  alert(a){
+    this.st.log = [a].concat(this.st.log || []).slice(0, 200);
+    toast('Geofence: ' + a.text);
+    if (a.sound) try { EMG.burst(); } catch(e){}
+    const n = document.createElement('div'); n.className = 'note warn'; n.innerHTML = `<b>Geofence</b> ${esc(a.text)} <a href="#" data-geogo="${esc(a.lat)},${esc(a.lon)}">Show</a> <a href="#" data-geox>Dismiss</a>`;
+    document.querySelector('.notestack').appendChild(n); setTimeout(() => n.remove(), 10 * 60000);
+    if ($('#geoDlg').classList.contains('show') && !this.cur) this.list();
+  }
+};
+document.querySelectorAll('input[name=gKind]').forEach(r => r.onchange = () => GEO.kindUi());
+$('#geoClose').onclick = () => GEO.close();
+$('#geoNew').onclick = () => GEO.edit(null);
+$('#geoBack').onclick = () => { GEO.cur = null; GEO.list(); };
+$('#geoSave').onclick = () => GEO.save();
+$('#geoDel').onclick = async () => { if (!confirm('Delete the geofence ' + GEO.cur.name + '?')) return; try { GEO.st = await api('/api/geofences', {action:'delete', id:GEO.cur.id}); GEO.draw(); GEO.cur = null; GEO.list(); } catch(e){ toast(e.message, true); } };
+$('#geoClear').onclick = async () => { try { GEO.st = await api('/api/geofences', {action:'clearLog'}); GEO.list(); } catch(e){ toast(e.message, true); } };
+$('#gPickC').onclick = () => GEO.startPick('circle');
+$('#gPickP').onclick = () => GEO.startPick('poly');
+$('#geoPickDone').onclick = () => GEO.pick && GEO.pick.end(true);
+$('#geoPickUndo').onclick = () => GEO.pick && GEO.pick.undo();
+$('#geoPickCancel').onclick = () => GEO.pick && GEO.pick.end(false);
+$('#geoList').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.dataset.geoedit) GEO.edit(GEO.st.fences.find(f => f.id === t.dataset.geoedit));
+  else if (t.dataset.geoshow) { const f = GEO.st.fences.find(x => x.id === t.dataset.geoshow); GEO.close(); go('map'); setTimeout(() => { if (f.kind === 'circle') MAP.map.fitBounds(L.latLng(f.lat, f.lon).toBounds(f.r * 2.4)); else if (f.kind === 'poly') MAP.map.fitBounds(L.latLngBounds(f.pts), {padding:[40, 40]}); }, 100); }
+});
+$('#geoList').addEventListener('change', async e => { const id = e.target.dataset.geoon; if (!id) return; const f = Object.assign({}, GEO.st.fences.find(x => x.id === id), {off:!e.target.checked}); try { GEO.st = await api('/api/geofences', {action:'save', fence:f}); GEO.draw(); } catch(x){ toast(x.message, true); } });
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-geogo]'); if (g) { e.preventDefault(); const [la, lo] = g.dataset.geogo.split(',').map(Number); go('map'); setTimeout(() => MAP.map && MAP.map.setView([la, lo], Math.max(MAP.map.getZoom(), 14)), 100); }
+  const x = e.target.closest('[data-geox]'); if (x) { e.preventDefault(); x.closest('.note').remove(); }
+});
 const CFM = {
   groups:[
     {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Windows service','Share the map','Updates']},
@@ -7205,6 +7361,7 @@ const MAP = {
       new FullC({position:'topleft'}).addTo(this.map);
       { const a = L.DomUtil.create('a', '', document.querySelector('.mapfull-ctl')); a.href = '#'; a.setAttribute('role', 'button'); a.id = 'mapWinCtl'; a.innerHTML = FULL_ICON.win; L.DomEvent.on(a, 'click', ev => { L.DomEvent.stop(ev); FULLWIN.set(!FULLWIN.on); }); FULLWIN.label(); }
       if (FULLWIN.saved()) setTimeout(() => FULLWIN.set(true), 0);
+      try { GEO.ctl(); } catch(e){}
       this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); }, 800); });
       setTimeout(() => { WX.apply(); try { MLIST.init(); } catch(err){} try { WXLIST.init(); } catch(err){ console.error(err); } try { ADDR.init(); } catch(err){ console.error(err); } }, 0);
       let errs = 0; tiles.on('tileerror', () => { if (++errs === 3) this.note('Map tiles aren\'t loading. Check the internet connection. Stations still plot on a blank map.'); });

@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.16.0.0")]
+[assembly: AssemblyVersion("3.17.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.16.0.0")]
+[assembly: AssemblyFileVersion("3.17.0.0")]
 
 namespace CommsUnit
 {
@@ -137,6 +137,35 @@ namespace CommsUnit
             // Just restarted (an update, or Restart the service): the same address and token as before.
             bool restarted = Updater.TakeRestart(ref fixedPort);
             if (restarted) Log.Write("Restarted: taking back port " + fixedPort);
+
+            // CommsUnit is installed as a Windows service (3.17): a copy started by the tray icon, at sign-in or from the
+            // shortcut never starts a second station. It waits for the service to answer, then shows its tray icon or window.
+            if (!restarted && !ServiceMode && IsWindows && (openBrowser || TrayOnly || Background))
+            {
+                string svcState = "none"; try { svcState = Convert.ToString(WinService.Status()["state"]); } catch { }
+                if (svcState != "none" && Background) try { if (Startup.Enabled) { Startup.Enabled = false; Log.Write("The CommsUnit service is installed: turned off the old \"start at sign-in\" (the service starts the station; the tray icon shows at sign-in)"); } } catch { }
+                if (svcState == "running" || svcState == "starting")
+                {
+                    string instPath = Path.Combine(AppDataDir, "instance.txt"); bool up = false;
+                    for (int i = 0; i < 120 && !up; i++)
+                    {
+                        string cur = ""; try { cur = File.ReadAllText(instPath).Trim(); } catch { }
+                        up = cur.Length > 0 && SelfTest(cur);
+                        if (!up) { if (i == 0) Log.Write("Waiting for the CommsUnit service to answer"); Thread.Sleep(1000); }
+                    }
+                    if (!up)
+                    {
+                        Log.Write("The CommsUnit service didn't answer within 2 minutes; not starting a second station");
+                        if (!(TrayOnly || Background)) System.Windows.Forms.MessageBox.Show("CommsUnit is running as a Windows service, but it isn't answering yet. Try again in a minute; if it keeps happening, restart the CommsUnit service in Windows Services.", "CommsUnit");
+                        return 0;
+                    }
+                }
+                else if (svcState != "none" && (TrayOnly || Background))
+                {
+                    Log.Write("The CommsUnit service is installed but " + svcState + "; not starting a second station at sign-in");
+                    return 0;
+                }
+            }
 
             // If another copy is already running and answering, just show its window. When that copy is the Windows
             // service, this one stays as its tray icon (one per signed-in person).
@@ -6161,7 +6190,7 @@ namespace CommsUnit
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); Geofences.Init(); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -8822,25 +8851,39 @@ namespace CommsUnit
             }
         }
         public static void Stop() { lock (gate) { if (listener != null) { try { listener.Stop(); } catch { } listener = null; } State = "off"; } }
-        public static List<string> Addresses()
+        // This computer's IPv4 addresses, best first for a local viewer: a real network adapter with a gateway (Ethernet,
+        // Wi-Fi) on a private range; VPN and tunnel adapters and AMPRNet (44.x) addresses last.
+        public static List<string> Addresses() { return Nics().Select(x => x.Key).ToList(); }
+        public static List<KeyValuePair<string, string>> Nics()
         {
-            var r = new List<string>();
+            var r = new List<Tuple<int, string, string>>();
             try
             {
                 foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
                 {
                     if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-                    foreach (var a in ni.GetIPProperties().UnicastAddresses)
-                        if (a.Address.AddressFamily == AddressFamily.InterNetwork && !a.Address.ToString().StartsWith("169.254.")) r.Add(a.Address.ToString());
+                    var props = ni.GetIPProperties(); bool gw = false; try { gw = props.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)); } catch { }
+                    string nm = (ni.Name + " " + ni.Description);
+                    bool tunnel = ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Tunnel || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ppp
+                        || System.Text.RegularExpressions.Regex.IsMatch(nm, @"VPN|Tailscale|ZeroTier|WireGuard|TAP-|OpenVPN|Hyper-V|vEthernet|VirtualBox|VMware|WSL|Loopback", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    bool wired = ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ethernet || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211;
+                    foreach (var ua in props.UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        string ip = ua.Address.ToString(); if (ip.StartsWith("169.254.")) continue;
+                        var o = ua.Address.GetAddressBytes(); bool priv = o[0] == 10 || (o[0] == 172 && o[1] >= 16 && o[1] < 32) || (o[0] == 192 && o[1] == 168);
+                        int score = (tunnel ? 0 : 40) + (wired ? 20 : 0) + (gw ? 20 : 0) + (priv ? 10 : 0) - (o[0] == 44 ? 30 : 0);
+                        r.Add(Tuple.Create(score, ip, ni.Name));
+                    }
                 }
             }
             catch { }
-            return r.Distinct().ToList();
+            return r.OrderByDescending(x => x.Item1).GroupBy(x => x.Item2).Select(g => new KeyValuePair<string, string>(g.Key, g.First().Item3)).ToList();
         }
         public static Dictionary<string, object> Status()
         {
             return new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port }, { "pin", Pin }, { "age", MaxAgeMin },
-                { "urls", Addresses().Select(a => "http://" + a + ":" + Port + "/").ToList() }, { "roku", Settings.Get("rokuIp") ?? "" }, { "windows", Program.IsWindows } };
+                { "urls", Addresses().Select(a => "http://" + a + ":" + Port + "/").ToList() }, { "nics", Nics().Select(x => new Dictionary<string, object> { { "ip", x.Key }, { "name", x.Value } }).ToList() }, { "rokuHost", Settings.Get("rokuHost") ?? "" }, { "roku", Settings.Get("rokuIp") ?? "" }, { "windows", Program.IsWindows } };
         }
         public static void Configure(Dictionary<string, object> b)
         {
@@ -8913,6 +8956,7 @@ namespace CommsUnit
             if (path == "/items.json") { HttpServer.Send(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Program.Json.Serialize(Items()))); return; }
             if (path.StartsWith("/tile/")) { Tiles.Serve(path, s); return; }
             if (path.StartsWith("/symbol/")) { Symbol(path, s); return; }
+            if (path.StartsWith("/icon/") && path.EndsWith(".png")) { var ib = MapIcons.Get(path.Substring(6, path.Length - 10)); if (ib != null) { HttpServer.Send(s, 200, "image/png", ib, "Cache-Control: max-age=86400\r\n"); return; } }
             HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not here"));
         }
         static string PinPage(bool wrong)
@@ -8950,9 +8994,10 @@ namespace CommsUnit
         }
 
         // ---- what's on the map: stations and objects heard (radio, internet, linked stations), your objects, aircraft, ships
-        public static Dictionary<string, object> Items()
+        public static Dictionary<string, object> Items() { return Items(false); }
+        public static Dictionary<string, object> Items(bool fences)
         {
-            long now = Jobs.Now(), cut = now - MaxAgeMin * 60000L;
+            long now = Jobs.Now(), cut = now - (fences ? 30 : MaxAgeMin) * 60000L;   // geofences look at the last 30 minutes
             var byKey = new Dictionary<string, KeyValuePair<long, string>>();
             foreach (var kv in IsCache.Snapshot().Concat(RfCache.Snapshot()))
             {
@@ -8983,14 +9028,14 @@ namespace CommsUnit
                 if (double.IsNaN(a.Lat) || (DateTime.UtcNow - a.PosTime).TotalSeconds > 90) continue;
                 items.Add(new Dictionary<string, object> { { "id", "ac:" + a.Hex }, { "k", "a" }, { "name", string.IsNullOrEmpty(a.Call) ? a.Hex.ToUpperInvariant() : a.Call.Trim() },
                     { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "crs", a.Track }, { "spd", a.Speed < 0 ? -1 : (int)Math.Round(a.Speed * 1.852) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt },
-                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now } });
+                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track } });
             }
             foreach (var v in Ais.Snapshot())
             {
                 if (double.IsNaN(v.Lat) || (DateTime.UtcNow - v.Seen).TotalMinutes > 20) continue;
                 items.Add(new Dictionary<string, object> { { "id", "ship:" + v.Mmsi }, { "k", "v" }, { "name", string.IsNullOrEmpty(v.Name) ? v.Mmsi : v.Name.Trim() },
                     { "lat", Math.Round(v.Lat, 5) }, { "lon", Math.Round(v.Lon, 5) }, { "crs", v.Cog < 0 ? (v.Heading >= 0 && v.Heading < 360 ? v.Heading : -1) : (int)v.Cog }, { "spd", v.Sog < 0 ? -1 : (int)Math.Round(v.Sog * 1.852) },
-                    { "st", "/" }, { "sc", "s" }, { "ts", now } });
+                    { "st", "/" }, { "sc", "s" }, { "ts", now }, { "icon", "ship-" + MapIcons.ShipKind(v) }, { "rot", v.Heading >= 0 && v.Heading < 360 ? v.Heading : v.Cog >= 0 ? (int)v.Cog : 0 } });
             }
             var me = Station.Pos();
             return new Dictionary<string, object> { { "ts", now }, { "name", Links.MyName ?? "" }, { "call", Station.Call() ?? "" },
@@ -9001,6 +9046,7 @@ namespace CommsUnit
         static readonly string[] RokuFiles = { "manifest", "source/main.brs", "components/MapScene.xml", "components/MapScene.brs", "components/Fetch.xml", "components/Fetch.brs", "images/icon_hd.png", "images/icon_fhd.png", "images/splash_fhd.png" };
         public static string AddressFor(string rokuIp)
         {
+            var pick = Settings.Get("rokuHost"); if (!string.IsNullOrEmpty(pick)) return pick;   // chosen in Configuration
             var all = Addresses(); if (all.Count == 0) return "127.0.0.1";
             if (!string.IsNullOrEmpty(rokuIp)) { var pre = string.Join(".", rokuIp.Split('.').Take(3)) + "."; var same = all.FirstOrDefault(a => a.StartsWith(pre)); if (same != null) return same; }
             return all[0];
@@ -9026,6 +9072,7 @@ namespace CommsUnit
             if (string.IsNullOrWhiteSpace(ip)) throw new Exception("Type the Roku's IP address (Settings > Network > About on the Roku).");
             if (!On) throw new Exception("Turn on Share the map first: the Roku reads the map from it.");
             ip = ip.Trim(); Settings.Set("rokuIp", ip);
+            Log.Write("Roku: installing CommsUnit Map on " + ip + "; it will read the map from " + AddressFor(ip) + ":" + Port);
             var zip = RokuZip(ip); string boundary = "----CommsUnit" + DateTime.UtcNow.Ticks.ToString("x");
             var body = new MemoryStream();
             Action<string> w = t => { var b = Encoding.UTF8.GetBytes(t); body.Write(b, 0, b.Length); };
@@ -9041,7 +9088,7 @@ namespace CommsUnit
                 using (var r = (HttpWebResponse)rq.GetResponse()) using (var sr = new StreamReader(r.GetResponseStream()))
                 {
                     var page = sr.ReadToEnd();
-                    if (page.Contains("Install Success") || page.Contains("Identical to previous version")) { Log.Write("Roku: CommsUnit Map installed on " + ip); return "Installed on the Roku. It opens the CommsUnit Map now; afterward it's on the Roku's home screen."; }
+                    if (page.Contains("Install Success") || page.Contains("Identical to previous version")) { Log.Write("Roku: CommsUnit Map installed on " + ip); return "Installed on the Roku. It reads the map from " + AddressFor(ip) + ":" + Port + ", opens now, and stays on the Roku's home screen."; }
                     var m = System.Text.RegularExpressions.Regex.Match(page, @"<font color=""red"">([^<]+)</font>");
                     throw new Exception(m.Success ? m.Groups[1].Value : "the Roku didn't say it installed");
                 }
@@ -9052,6 +9099,210 @@ namespace CommsUnit
                 if (hr != null && hr.StatusCode == HttpStatusCode.Unauthorized) throw new Exception("The Roku refused the developer password.");
                 throw new Exception("Couldn't reach the Roku's installer at " + ip + ". Is developer mode on? (" + ex.Message + ")");
             }
+        }
+    }
+
+
+    // CommsUnit's own map icons as pictures (made from the page's own drawing code by tools/make_icons.py), for the
+    // shared map and the Roku channel, which can't draw the page's icons themselves.
+    static class MapIcons
+    {
+        static Dictionary<string, byte[]> files; static Dictionary<string, object> tables;
+        static readonly object gate = new object();
+        static void Load()
+        {
+            lock (gate)
+            {
+                if (files != null) return;
+                var f = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+                try
+                {
+                    using (var z = new System.IO.Compression.ZipArchive(new MemoryStream(HttpServer.Resource("icons.zip")), System.IO.Compression.ZipArchiveMode.Read))
+                        foreach (var e in z.Entries) using (var st = e.Open()) using (var ms = new MemoryStream()) { st.CopyTo(ms); f[e.Name] = ms.ToArray(); }
+                }
+                catch (Exception ex) { Log.Write("Map icons: " + ex.Message); }
+                files = f;
+                try { tables = Program.Json.DeserializeObject(Encoding.UTF8.GetString(f["ships.json"])) as Dictionary<string, object>; } catch { tables = new Dictionary<string, object>(); }
+            }
+        }
+        public static byte[] Get(string name) { Load(); byte[] b; return files.TryGetValue(name + ".png", out b) ? b : null; }
+        public static bool Has(string name) { Load(); return files.ContainsKey(name + ".png"); }
+        static IEnumerable<string> List(string k) { Load(); object v; return tables.TryGetValue(k, out v) && v is System.Collections.IEnumerable ? ((System.Collections.IEnumerable)v).Cast<object>().Select(x => Convert.ToString(x)) : new string[0]; }
+        static string Map(string k, string key) { Load(); object v; var d = tables.TryGetValue(k, out v) ? v as Dictionary<string, object> : null; object r; return d != null && d.TryGetValue(key, out r) ? Convert.ToString(r) : null; }
+        // An APRS symbol: the page's picture of it, turned to the course for vehicles and aircraft symbols.
+        public static void ForSymbol(Dictionary<string, object> it, string t, string c, int course)
+        {
+            string tab = t == "/" ? "/" : "\\";   // overlays use the alternate table's picture, as the page does
+            string name = string.Format("sym-{0:x2}-{1:x2}", (int)tab[0], c.Length > 0 ? (int)c[0] : 0x2f);
+            if (Has(name)) it["icon"] = name;
+            string key = tab + c;
+            if (course >= 0 && (List("vehSym").Contains(key) || List("apacSym").Contains(key))) it["rot"] = course;
+        }
+        public static string ShipKind(Ship v)
+        {
+            string n = (v.Name ?? "").ToUpperInvariant().Trim(); string kn = System.Text.RegularExpressions.Regex.Replace(n, @"^((M/?V)\b[ ./-]*)+", "").Trim();
+            // Washington State Ferries
+            bool wsf = List("wsfMmsi").Contains(v.Mmsi);
+            if (!wsf && !(v.Type > 0 && (v.Type < 60 || v.Type >= 70)))
+            {
+                string w = System.Text.RegularExpressions.Regex.Replace(n, @"\s+", " "); bool tagged = w.StartsWith("WSF");
+                w = System.Text.RegularExpressions.Regex.Replace(w, @"^((WSF|M/?V)\b[ ./-]*)+", "").Trim();
+                wsf = List("wsf").Contains(w) || (tagged && w.Length > 0);
+            }
+            if (wsf) { string w = System.Text.RegularExpressions.Regex.Replace(n, @"^((WSF|M/?V)\b[ ./-]*)+", "").Trim(); return List("wsfTwo").Contains(w) ? "wsfB" : "wsfA"; }
+            var kt = Map("ktMmsi", v.Mmsi) ?? Map("ktFerry", kn); if (kt != null) return kt;
+            int t = v.Type;
+            if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}")) return "cg";
+            if (t == 55) return "law"; if (t == 51) return "sar"; if (t == 36 || v.Status == 8) return "sail";
+            if (t >= 70 && t < 80) return "cargo"; if (t >= 80 && t < 90) return "tanker"; if (t >= 60 && t < 70) return "pass";
+            if (t == 52 || t == 31 || t == 32) return "tug"; if (t == 30) return "fish"; if (t == 37) return "pleasure";
+            if (t >= 40 && t < 50) return "hsc"; if (t == 50) return "pilot"; if (t == 35) return "mil"; if (t == 33) return "dredge";
+            return "other";
+        }
+    }
+
+    // ---------------------------------------------------------------- Geofences (3.17)
+    // Zones on the map (a circle, a drawn area, or one of the drawings on the map) and what to watch in them. Checked
+    // every 10 seconds on the host, so they work with no window open and as the Windows service. Alerts on entering,
+    // leaving, or staying longer than a set time: in the window (with a sound), to linked stations, and by APRS message.
+    static class Geofences
+    {
+        static readonly object gate = new object();
+        static Timer timer;
+        static readonly Dictionary<string, bool> inside = new Dictionary<string, bool>();
+        static readonly Dictionary<string, long> since = new Dictionary<string, long>();
+        static readonly HashSet<string> dwelled = new HashSet<string>();
+        static readonly List<Dictionary<string, object>> log = new List<Dictionary<string, object>>();
+        static string LogPath { get { return Path.Combine(Program.AppDataDir, "geofence-log.json"); } }
+        public static void Init()
+        {
+            try { if (File.Exists(LogPath)) { var l = Program.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(LogPath)); if (l != null) log.AddRange(l); } } catch { }
+            timer = new Timer(_ => { try { Check(); } catch (Exception ex) { Log.Write("Geofences: " + ex.Message); } }, null, 15000, 10000);
+        }
+        public static List<Dictionary<string, object>> List()
+        {
+            try { return Program.Json.Deserialize<List<Dictionary<string, object>>>(Settings.Get("geofences") ?? "[]") ?? new List<Dictionary<string, object>>(); }
+            catch { return new List<Dictionary<string, object>>(); }
+        }
+        static string S(Dictionary<string, object> o, string k) { object v; return o != null && o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        static double D(Dictionary<string, object> o, string k) { double d; double.TryParse(S(o, k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d); return d; }
+        static bool B(Dictionary<string, object> o, string k) { return S(o, k) == "True" || S(o, k) == "true"; }
+        public static Dictionary<string, object> Status()
+        {
+            lock (gate) return new Dictionary<string, object> { { "fences", List() }, { "log", log.AsEnumerable().Reverse().Take(100).ToList() },
+                { "inside", inside.Where(x => x.Value).Select(x => x.Key).ToList() } };
+        }
+        public static void Save(Dictionary<string, object> f)
+        {
+            var l = List(); string id = S(f, "id"); if (id == "") { id = Guid.NewGuid().ToString("N").Substring(0, 10); f["id"] = id; }
+            if (S(f, "name").Trim() == "") throw new Exception("Give the geofence a name.");
+            l.RemoveAll(x => S(x, "id") == id); l.Add(f);
+            Settings.Set("geofences", Program.Json.Serialize(l));
+            lock (gate) foreach (var k in inside.Keys.Where(k => k.StartsWith(id + "|")).ToList()) { inside.Remove(k); since.Remove(k); dwelled.Remove(k); }   // start fresh: no alert for what's already inside
+            Events.Publish(new Dictionary<string, object> { { "type", "geofences" } });
+        }
+        public static void Delete(string id)
+        {
+            var l = List(); l.RemoveAll(x => S(x, "id") == id); Settings.Set("geofences", Program.Json.Serialize(l));
+            Events.Publish(new Dictionary<string, object> { { "type", "geofences" } });
+        }
+        public static void ClearLog() { lock (gate) log.Clear(); try { File.Delete(LogPath); } catch { } Events.Publish(new Dictionary<string, object> { { "type", "geofences" } }); }
+
+        // The zone's outline: a circle (center and radius), its own points, or a drawing on the map by its object's name.
+        static List<double[]> Outline(Dictionary<string, object> f, List<Dictionary<string, object>> items, out bool circle, out double clat, out double clon, out double rM)
+        {
+            circle = false; clat = clon = rM = 0; string kind = S(f, "kind");
+            if (kind == "circle") { circle = true; clat = D(f, "lat"); clon = D(f, "lon"); rM = D(f, "r"); return null; }
+            if (kind == "poly") { var pts = f["pts"] as System.Collections.IEnumerable; return pts == null ? null : pts.Cast<object>().Select(p => ((System.Collections.IEnumerable)p).Cast<object>().Select(x => Convert.ToDouble(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToList(); }
+            if (kind == "drawing")
+            {
+                var it = items.FirstOrDefault(x => S(x, "k") == "o" && S(x, "name").Equals(S(f, "obj"), StringComparison.OrdinalIgnoreCase) && x.ContainsKey("shapes"));
+                if (it == null) return null;
+                var sh = ((System.Collections.IEnumerable)it["shapes"]).Cast<Dictionary<string, object>>().FirstOrDefault(); if (sh == null) return null;
+                return ((System.Collections.IEnumerable)sh["pts"]).Cast<object>().Select(p => ((System.Collections.IEnumerable)p).Cast<object>().Select(x => Convert.ToDouble(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToList();
+            }
+            return null;
+        }
+        static bool In(double lat, double lon, List<double[]> poly)
+        {
+            bool c = false;
+            for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
+                if ((poly[i][0] > lat) != (poly[j][0] > lat) && lon < (poly[j][1] - poly[i][1]) * (lat - poly[i][0]) / (poly[j][0] - poly[i][0]) + poly[i][1]) c = !c;
+            return c;
+        }
+        static double Meters(double la1, double lo1, double la2, double lo2)
+        {
+            double r = Math.PI / 180, a = Math.Pow(Math.Sin((la2 - la1) * r / 2), 2) + Math.Cos(la1 * r) * Math.Cos(la2 * r) * Math.Pow(Math.Sin((lo2 - lo1) * r / 2), 2);
+            return 6371000 * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+        }
+        // What the fence watches: kinds (stations, objects, aircraft, ships) and, optionally, a list of names or calls (* wildcards).
+        // Tactical names (CALL,Name[,symbol] lines, as in Configuration)
+        static string TactOf(string call)
+        {
+            foreach (var l in (Settings.Get("tactical") ?? "").Split('\n'))
+            {
+                var f = System.Text.RegularExpressions.Regex.Replace(l, @"[\s,]+private\s*$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Split(',');
+                if (f.Length >= 2 && f[0].Trim().ToUpperInvariant() == call) return f[1].Trim();
+            }
+            return null;
+        }
+        static bool Watches(Dictionary<string, object> f, Dictionary<string, object> it)
+        {
+            string k = S(it, "k"), kinds = S(f, "kinds"); if (kinds == "") kinds = "s";
+            if (!kinds.Contains(k)) return false;
+            if (S(it, "own") == "True" && k == "o" && S(f, "obj") != "" && S(it, "name").Equals(S(f, "obj"), StringComparison.OrdinalIgnoreCase)) return false;   // not the zone's own drawing
+            var who = S(f, "who").Split(new[] { ',', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            if (who.Length == 0) return true;
+            string name = S(it, "name").ToUpperInvariant(), tact = TactOf(name);
+            foreach (var w in who)
+            {
+                var rx = "^" + System.Text.RegularExpressions.Regex.Escape(w.Trim().ToUpperInvariant()).Replace("\\*", ".*") + "$";
+                if (System.Text.RegularExpressions.Regex.IsMatch(name, rx) || (tact != null && System.Text.RegularExpressions.Regex.IsMatch(tact.ToUpperInvariant(), rx))) return true;
+            }
+            return false;
+        }
+        static void Check()
+        {
+            var fences = List().Where(f => S(f, "off") != "True").ToList(); if (fences.Count == 0) return;
+            var items = ((System.Collections.IEnumerable)MapShare.Items(true)["items"]).Cast<Dictionary<string, object>>().ToList();
+            long now = Jobs.Now();
+            foreach (var f in fences)
+            {
+                bool circle; double clat, clon, rM;
+                var poly = Outline(f, items, out circle, out clat, out clon, out rM);
+                if (!circle && (poly == null || poly.Count < 3)) continue;
+                string id = S(f, "id"); int dwellMin = (int)D(f, "dwell");
+                foreach (var it in items.Where(x => Watches(f, x)))
+                {
+                    double lat = D(it, "lat"), lon = D(it, "lon");
+                    bool isIn = circle ? Meters(lat, lon, clat, clon) <= rM : In(lat, lon, poly);
+                    string key = id + "|" + S(it, "id"); bool was; bool known;
+                    lock (gate) { known = inside.TryGetValue(key, out was); inside[key] = isIn; if (!known || was != isIn) since[key] = now; if (!isIn) dwelled.Remove(key); }
+                    if (!known) continue;   // first sight: no alert, just note where it is
+                    if (isIn && !was && B(f, "onEnter")) Alert(f, it, "entered");
+                    if (!isIn && was && B(f, "onLeave")) Alert(f, it, "left");
+                    if (isIn && dwellMin > 0)
+                    {
+                        long t0; bool fire = false;
+                        lock (gate) { if (since.TryGetValue(key, out t0) && now - t0 >= dwellMin * 60000L && !dwelled.Contains(key)) { dwelled.Add(key); fire = true; } }
+                        if (fire) Alert(f, it, "has been in for " + dwellMin + " min");
+                    }
+                }
+            }
+        }
+        static void Alert(Dictionary<string, object> f, Dictionary<string, object> it, string what)
+        {
+            string who = S(it, "name"), zone = S(f, "name");
+            string text = who + " " + what + " " + zone;
+            var e = new Dictionary<string, object> { { "ts", Jobs.Now() }, { "fence", S(f, "id") }, { "zone", zone }, { "who", who }, { "what", what }, { "text", text }, { "lat", it["lat"] }, { "lon", it["lon"] }, { "item", S(it, "id") }, { "sound", B(f, "sound") } };
+            lock (gate) { log.Add(e); if (log.Count > 500) log.RemoveRange(0, log.Count - 500); try { File.WriteAllText(LogPath, Program.Json.Serialize(log)); } catch { } }
+            Log.Write("Geofence: " + text);
+            Events.Publish(new Dictionary<string, object> { { "type", "geofence" }, { "alert", e } });
+            if (B(f, "linked")) try { if (Links.Enabled) Links.SendChat("*", "Geofence: " + text); } catch (Exception ex) { Log.Write("Geofence: couldn't tell linked stations: " + ex.Message); }
+            var to = S(f, "aprs").Trim().ToUpperInvariant();
+            if (to.Length > 0)
+                try { var me = Station.Call(); if (me != null) MsgHost.Outbox.Add(me, to, ("Geofence: " + text).Substring(0, Math.Min(67, ("Geofence: " + text).Length)), MsgHost.IsReady ? "is" : "rf"); }
+                catch (Exception ex) { Log.Write("Geofence: couldn't queue the APRS message: " + ex.Message); }
         }
     }
 
@@ -9178,6 +9429,7 @@ namespace CommsUnit
             if (IsObj) d["by"] = Src;
             if (Emerg) d["emerg"] = true;
             if (Shapes != null) d["shapes"] = Shapes;
+            MapIcons.ForSymbol(d, SymT, SymC, Course);
             return d;
         }
     }
@@ -9280,6 +9532,7 @@ namespace CommsUnit
                 "sc.exe start " + Name }, "installed and started");
             if (!(bool)Status()["installed"]) throw new Exception("The service wasn't created. The log has details.");
             if (Settings.Get("svcTray") != "false") try { SetTray(true); } catch (Exception ex) { Log.Write("Service: tray icon at sign-in: " + ex.Message); }
+            try { if (Startup.Enabled) { Startup.Enabled = false; Log.Write("Service: turned off the old \"start at sign-in\"; the service starts CommsUnit now"); } } catch { }
         }
         public static void Uninstall()
         {
@@ -9711,6 +9964,24 @@ namespace CommsUnit
 
     static class Adsb
     {
+        // The page's aircraft picture for one aircraft: its family shape, in its color (emergency, Coast Guard, police
+        // and fire, medical, military, registered or airline, or the usual amber).
+        public static string IconName(Aircraft a)
+        {
+            bool icao = a.Hex.Length == 6;
+            var reg = icao ? AcRegistry.Find(a.Hex) : null;
+            string n = reg != null ? reg[0] : icao ? AcRegistry.NNumber(a.Hex) : null;
+            var ty = TypeOf(a);
+            string k0 = KindOf(a.Cat, reg, a.Call), fam = FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0);
+            fam = HeliRefine(fam, ty != null ? ty[0] : "", reg != null ? reg[2] : null);
+            if (string.IsNullOrEmpty(fam) || !MapIcons.Has("ac-" + fam + "-amber")) fam = k0 == "heli" ? "heli" : k0 == "small" ? "small" : "large";
+            string role = a.Role ?? "", call = (a.Call ?? "").Trim();
+            string col = (!string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none") || a.Squawk == "7500" || a.Squawk == "7600" || a.Squawk == "7700" ? "emg"
+                : role == "cg" ? "cg" : role == "law" || role == "fire" ? "red" : role == "med" ? "med" : role == "mil" ? "gray"
+                : System.Text.RegularExpressions.Regex.IsMatch(call, @"^[A-Z]{3}\d") || n != null ? "white" : "amber";
+            return "ac-" + fam + "-" + col;
+        }
+
         public static List<Aircraft> Snapshot() { lock (gate) return planes.Values.ToList(); }
 
         static readonly object gate = new object();
@@ -11780,6 +12051,18 @@ namespace CommsUnit
                 {
                     case "/": Log.Write("Window loaded the page"); ServeIndex(s); return;
                     case "/api/ping": SendJson(s, Ok()); return;
+                    case "/api/geofences":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action") ?? "";
+                                if (a == "save") { var f = b["fence"] as Dictionary<string, object>; if (f == null) throw new Exception("No geofence."); Geofences.Save(f); }
+                                else if (a == "delete") Geofences.Delete(Str(b, "id"));
+                                else if (a == "clearLog") Geofences.ClearLog();
+                                else throw new Exception("Unknown action.");
+                            }
+                            SendJson(s, Geofences.Status()); return;
+                        }
                     case "/api/share":
                         {
                             if (r.Method == "POST")
@@ -11787,6 +12070,7 @@ namespace CommsUnit
                                 var b = Body(r); string a = Str(b, "action") ?? "";
                                 if (a == "set") { MapShare.Configure(b); SendJson(s, MapShare.Status()); return; }
                                 if (a == "firewall") { MapShare.AllowFirewall(); SendJson(s, MapShare.Status()); return; }
+                                if (a == "rokuHost") { Settings.Set("rokuHost", Str(b, "host") ?? ""); SendJson(s, MapShare.Status()); return; }
                                 if (a == "roku") { var msg = MapShare.InstallRoku(Str(b, "ip"), Str(b, "password")); var st = MapShare.Status(); st["message"] = msg; SendJson(s, st); return; }
                                 throw new Exception("Unknown action.");
                             }

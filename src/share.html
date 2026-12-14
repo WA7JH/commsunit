@@ -14,7 +14,7 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
 .lab{position:absolute;left:26px;top:3px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;white-space:nowrap;pointer-events:none}
 .ac{font-size:20px;line-height:24px;width:24px;text-align:center;color:#ffd75e;text-shadow:0 0 3px #000}
 .ac.em{color:#ff5a5a}.sh{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:18px solid #4fc3f7;margin:3px auto 0;filter:drop-shadow(0 0 2px #000)}
-.em .sym{outline:2px solid #ff5a5a;border-radius:4px}
+.em .sym{outline:2px solid #ff5a5a;border-radius:4px}.ico{display:block;pointer-events:auto}.em .ico{filter:drop-shadow(0 0 4px #ff3b3b)}
 #map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
 .leaflet-popup-content{font-size:13px;line-height:1.45}.leaflet-popup-content b{font-size:14px}
 .hidelabels .lab{display:none}
@@ -47,6 +47,10 @@ function symHtml(t, c){
 }
 function iconFor(it){
   let inner;
+  if (it.icon) {   // CommsUnit's own map icon: a 72 px picture with the icon in its middle, shown at 60%
+    inner = `<img class="ico" src="/icon/${encodeURIComponent(it.icon)}.png" alt="" style="width:43px;height:43px;transform:rotate(${it.rot || 0}deg)">`;
+    return L.divIcon({className:'mk' + (it.emerg ? ' em' : ''), html:inner + `<span class="lab" style="left:36px;top:13px">${esc(it.name)}</span>`, iconSize:[43, 43], iconAnchor:[21.5, 21.5], popupAnchor:[0, -14]});
+  }
   if (it.k === 'a') inner = `<div class="ac${it.emerg ? ' em' : ''}" style="transform:rotate(${it.crs > 0 ? it.crs - 45 : -45}deg)">✈</div>`;
   else if (it.k === 'v') inner = `<div class="sh" style="transform:rotate(${it.crs >= 0 ? it.crs : 0}deg)"></div>`;
   else inner = symHtml(it.st, it.sc);
@@ -73,7 +77,7 @@ async function load(){
     shapes.clearLayers();
     d.items.forEach(it => {
       seen.add(it.id);
-      const sig = [it.lat, it.lon, it.st, it.sc, it.crs, it.name, it.emerg].join('|');
+      const sig = [it.lat, it.lon, it.st, it.sc, it.crs, it.name, it.emerg, it.icon, it.rot].join('|');
       let m = marks[it.id];
       if (!m) { m = marks[it.id] = L.marker([it.lat, it.lon], {icon:iconFor(it), keyboard:false}).addTo(map); m.bindPopup(''); }
       else if (m._sig !== sig) { m.setLatLng([it.lat, it.lon]); m.setIcon(iconFor(it)); }

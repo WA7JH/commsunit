@@ -1013,6 +1013,20 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.17.0
+- Geofences (on the map): a circle, an area you draw, or a drawing on the
+  map, and what to watch in it (stations, objects, aircraft, ships, or
+  certain calls and names). Alerts when it enters, leaves or stays too
+  long: on screen with a sound, to linked stations, or by APRS message.
+  Checked on the host every 10 seconds, also as the Windows service.
+- Roku channel: CommsUnit's own icons, a readable button line, and when it
+  can't reach CommsUnit it says why and which address it's using. You can
+  choose which of the computer's addresses the Roku uses.
+- The shared map uses CommsUnit's own icons too.
+- Fixed: on a computer running the Windows service, the tray icon or the
+  old "start at sign-in" could start a second station. They now wait for
+  the service, and installing the service turns the old setting off.
+
 What's new in 3.16.0
 - Share the map: a live, view-only map for phones, tablets, laptops or a
   TV on your local network (LAN, mesh or VPN), protected by its own PIN.

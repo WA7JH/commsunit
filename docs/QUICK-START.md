@@ -56,6 +56,7 @@ Without internet, CommsUnit keeps working on radio alone and uses the map pieces
 | Send an APRS message | **Messages** |
 | Put an object on the map (a road closure, a shelter, an aid station) | **Map > Add object** |
 | Draw an area or a line on the map | **Map > Draw** |
+| Get an alert when someone enters or leaves a zone | **Map > Geofences** |
 | Find an address, even offline | **Map > Address** (first download your county's addresses in **Configuration > Address search**, with a free OpenAddresses key) |
 | See aircraft or ships | **Configuration > Add**: Aircraft (ADS-B) or Ships (AIS), from a feeder on your network or a USB SDR |
 | Fill in ICS forms (all the FEMA forms, 201 to 225, plus 309) and send them to linked stations, or print an IAP | **Operate > ICS forms** |
