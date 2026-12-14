@@ -11,7 +11,7 @@ sub init()
     m.center = [m.home[0], m.home[1]]
     m.z = 11
     ' what to show: CommsUnit's defaults, then the choices made on this TV (kept in the Roku's registry)
-    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, shapes: true, awake: true }
+    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true }
     if m.cfg.defaults <> invalid then
         for each k in m.opts
             if m.cfg.defaults[k] <> invalid then m.opts[k] = m.cfg.defaults[k]
@@ -26,7 +26,7 @@ sub init()
             end for
         end if
     end if
-    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["a", "Aircraft"], ["v", "Ships"], ["shapes", "Drawings"], ["awake", "Keep the TV awake"]]
+    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"]]
     m.menuAt = 0
     m.items = []
     m.gotHome = false
@@ -42,6 +42,15 @@ sub init()
     m.top.findNode("menuHelp").font = "font:SmallestSystemFont"
     applyDark()
     applyAwake()
+    ' flashing lights: the layers, their animations, and the buoy lamps (each in its own pattern)
+    m.ly = { st: m.top.findNode("lySt"), bc: m.top.findNode("lyBc"), wa: m.top.findNode("lyWa"), wb: m.top.findNode("lyWb") }
+    m.lampLy = m.top.findNode("lyLamp")
+    m.lamps = []
+    m.lampPhase = {}
+    m.clock = CreateObject("roTimespan")
+    m.lampTimer = m.top.findNode("lampTick")
+    m.lampTimer.observeField("fire", "lampTick")
+    applyAnim()
     ' against burn-in: every 3 minutes the text in the top and bottom bars moves a few pixels
     m.shiftAt = 0
     m.shiftSteps = [[0, 0], [4, 2], [8, 0], [4, -2], [0, 2], [-4, 0], [0, -2]]
@@ -168,7 +177,12 @@ end sub
 sub drawItems()
     m.marks.removeChildrenIndex(m.marks.getChildCount(), 0)
     m.shapes.removeChildrenIndex(m.shapes.getChildCount(), 0)
-    counts = { s: 0, o: 0, a: 0, v: 0 }
+    for each k in m.ly
+        m.ly[k].removeChildrenIndex(m.ly[k].getChildCount(), 0)
+    end for
+    m.lampLy.removeChildrenIndex(m.lampLy.getChildCount(), 0)
+    m.lamps = []
+    counts = { s: 0, o: 0, a: 0, v: 0, n: 0 }
     shown = 0
     for each it in m.items
         counts[it.k] = counts[it.k] + 1
@@ -205,6 +219,19 @@ sub drawItems()
                 p.uri = m.base + "/symbol/" + hex2(it.st) + "/" + hex2(it.sc) + ".png?" + m.pin
             end if
             g.appendChild(p)
+            ' steady lights over the picture (landing lights, a ship's running or anchor lights), turned with it
+            if it.ov <> invalid then
+                for each nm in it.ov
+                    g.appendChild(lightPoster(nm, it.rot, [-36, -36]))
+                end for
+            end if
+            ' flashing lights go on their shared layers, at the same place and heading
+            if it.fl <> invalid then
+                for each k in it.fl
+                    if m.ly[k] <> invalid then m.ly[k].appendChild(lightPoster(it.fl[k], it.rot, [xy[0] - 36, xy[1] - 36]))
+                end for
+            end if
+            if it.lamp <> invalid then addLamp(it, xy)
             if it.emerg <> invalid and it.emerg = true then
                 ring = CreateObject("roSGNode", "Rectangle")
                 ring.width = 44 : ring.height = 44 : ring.translation = [-22, -22] : ring.color = "0xFF3B3B60"
@@ -229,6 +256,7 @@ sub drawItems()
     txt = counts.s.ToStr() + " stations   " + counts.o.ToStr() + " objects"
     if counts.a > 0 then txt = txt + "   " + counts.a.ToStr() + " aircraft"
     if counts.v > 0 then txt = txt + "   " + counts.v.ToStr() + " ships"
+    if counts.n > 0 then txt = txt + "   " + counts.n.ToStr() + " buoys and lights"
     m.top.findNode("counts").text = txt
 end sub
 
@@ -286,6 +314,94 @@ sub applyAwake()
     m.top.findNode("keepAwake").disableScreenSaver = (m.opts.awake = true)
 end sub
 
+' ---- lights
+function lightPoster(name as string, rot as dynamic, at as object) as object
+    p = CreateObject("roSGNode", "Poster")
+    p.width = 72 : p.height = 72
+    p.translation = at
+    p.uri = m.base + "/icon/" + name + ".png?" + m.pin
+    if rot <> invalid then
+        p.scaleRotateCenter = [36, 36]
+        p.rotation = -(rot * 3.14159265 / 180.0)
+    end if
+    return p
+end function
+
+' A buoy or light's lamp, above its picture, flashing in its published pattern. Real lights aren't in step, so each
+' keeps its own place in its cycle.
+sub addLamp(it as object, xy as object)
+    l = CreateObject("roSGNode", "Poster")
+    l.width = 30 : l.height = 30
+    l.translation = [xy[0] - 15, xy[1] - 27]
+    l.uri = m.base + "/icon/lamp.png?" + m.pin
+    l.opacity = 0
+    m.lampLy.appendChild(l)
+    if m.lampPhase[it.id] = invalid then m.lampPhase[it.id] = Rnd(0)
+    period = it.lamp.p
+    if period = invalid or period < 1 then period = 4000
+    m.lamps.Push({ node: l, seq: it.lamp.s, period: period, off: Int(m.lampPhase[it.id] * period), c: "" })
+    if m.lampTimer.control <> "start" then m.lampTimer.control = "start"
+    lampShow(m.lamps[m.lamps.Count() - 1], m.clock.TotalMilliseconds())
+end sub
+
+sub lampTick()
+    if m.lamps.Count() = 0 then
+        m.lampTimer.control = "stop"
+        return
+    end if
+    now = m.clock.TotalMilliseconds()
+    for each l in m.lamps
+        lampShow(l, now)
+    end for
+end sub
+
+sub lampShow(l as object, now as integer)
+    c = ""
+    if m.opts.anim then
+        t = (now + l.off) mod l.period
+        for each st in l.seq
+            if t < st[0] then
+                c = st[1]
+                exit for
+            end if
+            t = t - st[0]
+        end for
+    else
+        ' animations off: the lamp shines steadily in its color
+        for each st in l.seq
+            if st[1] <> "" then
+                c = st[1]
+                exit for
+            end if
+        end for
+    end if
+    if c = l.c then return
+    l.c = c
+    if c = "" then
+        l.node.opacity = 0
+    else
+        l.node.blendColor = "0x" + Mid(c, 2) + "FF"
+        l.node.opacity = 0.85
+    end if
+end sub
+
+' Animations on: strobes, beacons and wig-wags flash. Off: they shine steadily.
+sub applyAnim()
+    for each id in ["anSt", "anBc", "anWw"]
+        a = m.top.findNode(id)
+        if m.opts.anim then a.control = "start" else a.control = "stop"
+    end for
+    if not m.opts.anim then
+        for each k in m.ly
+            m.ly[k].opacity = 1
+        end for
+    end if
+    for each l in m.lamps
+        l.c = "-"
+        lampShow(l, m.clock.TotalMilliseconds())
+    end for
+end sub
+
 sub shiftText()
     m.shiftAt = (m.shiftAt + 1) mod m.shiftSteps.Count()
     d = m.shiftSteps[m.shiftAt]
@@ -341,6 +457,7 @@ function menuKey(key as string) as boolean
         m.reg.Write("opts", FormatJson(m.opts))
         m.reg.Flush()
         if k = "awake" then applyAwake()
+        if k = "anim" then applyAnim()
         if k = "dark" then
             applyDark()
             drawTiles()

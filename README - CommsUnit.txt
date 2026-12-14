@@ -1013,6 +1013,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.20.0
+- Shared map in a browser: drawn with CommsUnit's own map code, so
+  aircraft, ships, vehicles, towers and buoys look the same as in the app,
+  with flashing strobes and beacons, nav and landing lights, light bars and
+  buoy lights. New in Show: "Buoys and lights" and "Animations" (it also
+  follows the device's reduce-motion setting).
+- Roku: animated lights. Aircraft strobes, red beacons, nav lights,
+  landing lights (with wig-wags on final); ships' running and anchor
+  lights; buoys and lights flashing in their own colors and patterns. New
+  in the * menu: "Buoys and lights" and "Animations". Install the channel
+  on the Roku again to get this.
+- Shortcuts keep working after an update: CommsUnit points shortcuts on
+  the desktop, in the Start menu and on the taskbar back at the new
+  program. New "Make a desktop shortcut" button in Configuration >
+  Updates.
+
 What's new in 3.19.0
 - Roku: the TV's screensaver no longer covers the map. "Keep the TV awake"
   in the * (options) menu is on at first; turn it off to let the Roku's

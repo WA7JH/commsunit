@@ -2,20 +2,20 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CommsUnit map</title>
 <link rel="stylesheet" href="/leaflet.css">
+<link rel="stylesheet" href="/mapdraw.css">
 <style>
 html,body{height:100%;margin:0;background:#141b21;color:#e7edf1;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
-#map{position:fixed;inset:0;background:#0f1418}
+#mapBox{position:fixed;inset:0;background:#0f1418;--body:system-ui,-apple-system,"Segoe UI",sans-serif;--display:system-ui,-apple-system,"Segoe UI",sans-serif}
 .bar{position:fixed;top:10px;left:56px;right:10px;z-index:1000;display:flex;gap:8px;align-items:center;pointer-events:none}
 .pill{pointer-events:auto;background:rgba(20,27,33,.88);border:1px solid #2c3840;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
 .pill b{font-weight:600}.pill.warn{border-color:#f0b03c;color:#f0b03c}.sp{flex:1}
 button.pill{cursor:pointer;color:inherit;font:inherit}
-.mk{background:none;border:0}
-.sym{position:relative;display:block;width:24px;height:24px;background-repeat:no-repeat}
-.lab{position:absolute;left:26px;top:3px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;white-space:nowrap;pointer-events:none}
-.ac{font-size:20px;line-height:24px;width:24px;text-align:center;color:#ffd75e;text-shadow:0 0 3px #000}
-.ac.em{color:#ff5a5a}.sh{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:18px solid #4fc3f7;margin:3px auto 0;filter:drop-shadow(0 0 2px #000)}
-.em .sym{outline:2px solid #ff5a5a;border-radius:4px}.ico{display:block;pointer-events:auto}.em .ico{filter:drop-shadow(0 0 4px #ff3b3b)}
-#map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
+.aprs.em .sym{outline:2px solid #ff5a5a;border-radius:4px}
+/* Animations off (the Show menu): lights shine steadily instead of flashing */
+#mapBox.still *{animation:none !important}
+#mapBox.still .acico .st,#mapBox.still .acico .bc{opacity:1}#mapBox.still .acico .halo{display:none}
+#mapBox.dark{background:#1a1f24}
+#mapBox.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
 .leaflet-popup-content{font-size:13px;line-height:1.45}.leaflet-popup-content b{font-size:14px}
 .hidelabels .lab{display:none}
 @media (max-width:600px){.pill.opt{display:none}}
@@ -23,7 +23,7 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
 .menu[hidden]{display:none}.menu label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:14px;cursor:pointer}.menu input{width:18px;height:18px;accent-color:#f0b03c}
 </style></head>
 <body>
-<div id="map" role="application" aria-label="Map"></div>
+<div id="mapBox" class="aclights acnav shnav contrails" role="application" aria-label="Map"></div>
 <div class="bar">
   <span class="pill"><b id="who">CommsUnit</b> · view-only</span>
   <span class="pill" id="count" aria-live="polite"></span>
@@ -39,39 +39,55 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
   <label><input type="checkbox" data-opt="o"> APRS objects</label>
   <label><input type="checkbox" data-opt="a"> Aircraft</label>
   <label><input type="checkbox" data-opt="v"> Ships</label>
+  <label><input type="checkbox" data-opt="n"> Buoys and lights</label>
   <label><input type="checkbox" data-opt="shapes"> Drawings</label>
+  <label><input type="checkbox" data-opt="anim"> Animations</label>
 </div>
 <script src="/leaflet.js"></script>
 <script>
+// What CommsUnit's map drawing code (mapdraw.js) asks of the page around it, answered for this view-only map.
+let opts = null; try { opts = JSON.parse(localStorage.getItem('cuShareOpts') || 'null'); } catch(e){}
+const anim = () => !opts || opts.anim !== false;
+const SHIM_EL = {'#mapNightLights':{checked:true}, '#mapAtonFlash':{get checked(){ return anim(); }}, '#mapLightBr':{value:'70'}, '#mapWxLab':{checked:false}, '#mapAton':{checked:true}, '#mapSize':{value:'26'}, '#mapScale':{value:'30'}};
+const $ = sel => SHIM_EL[sel] || null, $$ = () => [];
+const HL = new Set(), TACT = {of:() => null, label:e => e.label || ''}, ACS = {get:() => null, list:[]}, UNITS = 'mi', TOKEN = '', DEMO = {};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+</script>
+<script src="/mapdraw.js"></script>
+<script>
 // The view-only map: CommsUnit's map items, refreshed every 5 seconds. Nothing here can change or send anything.
-const map = L.map('map', {zoomControl:true, worldCopyJump:true}).setView([47.6, -122.6], 10);
+const map = L.map('mapBox', {zoomControl:true, worldCopyJump:true}).setView([47.6, -122.6], 10);
+const box = document.getElementById('mapBox');
+// Icon size follows the zoom a little, as on CommsUnit's own map.
+MAPDRAW.sz = () => Math.round(Math.max(16, Math.min(48, 26 * Math.pow(2, (map.getZoom() - 11) * 0.15))));
+MAPDRAW.follow = null;
+const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 L.tileLayer('/tile/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
-const marks = {}, shapes = L.layerGroup().addTo(map), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const marks = {}, ents = {}, shapes = L.layerGroup().addTo(map);
 let first = true, last = 0, home = null, data = null;
 // What to show: CommsUnit's defaults for new screens, then this browser's own choices.
-let opts = null; try { opts = JSON.parse(localStorage.getItem('cuShareOpts') || 'null'); } catch(e){}
 function applyOpts(){
-  document.getElementById('map').classList.toggle('dark', !!opts.dark);
+  box.classList.toggle('dark', !!opts.dark);
+  box.classList.toggle('still', !anim() || reduced);
+  LAMPS.reduced = !anim() || reduced;
   document.body.classList.toggle('hidelabels', !opts.labels);
   document.querySelectorAll('#showMenu input').forEach(i => i.checked = !!opts[i.dataset.opt]);
 }
-function symHtml(t, c){
-  const k = (c || '').charCodeAt(0) - 33; if (!(k >= 0 && k < 94)) return '<span class="sym"></span>';
-  const pos = i => `-${(i % 16) * 24}px -${Math.floor(i / 16) * 24}px`, sz = '384px 144px';
-  let h = `<span class="sym" style="background:url(/sym${t === '/' ? 0 : 1}.png) ${pos(k)} / ${sz}">`;
-  if (t && t !== '/' && t !== '\\') { const o = t.charCodeAt(0) - 33; if (o >= 0 && o < 94) h += `<span style="position:absolute;inset:0;background:url(/sym2.png) ${pos(o)} / ${sz}"></span>`; }
-  return h + '</span>';
+// Each item as CommsUnit's map knows it, so the app's own drawing code draws it: the same shapes, colors and lights.
+function entity(it){
+  const ev = it.e || {}, prev = ents[it.id] || {};
+  let e;
+  if (it.k === 'a') e = {key:'ac:' + (ev.hex || it.id), ac:true, hex:ev.hex || it.id.slice(3), label:ev.call || ev.n || String(ev.hex || it.name).replace(/^~/, ''), alt:ev.alt != null ? ev.alt : it.alt, speed:ev.spd, course:ev.trk != null ? ev.trk : it.crs, n:ev.n, role:ev.role || '', sq:ev.sq || '', em:ev.em || '', kind:ev.kind || '', fam:ev.fam || '', bl:ev.bl || 0, vr:ev.vr, gnd:ev.gnd, cat:ev.cat || ''};
+  else if (it.k === 'v') e = {key:'sh:' + (ev.mmsi || it.id), ship:true, mmsi:ev.mmsi, label:ev.name || ev.call || it.name, name:ev.name, type:ev.type, status:ev.status, len:ev.len, sog:ev.sog, cog:ev.cog, hdg:ev.hdg, lastDir:prev.lastDir};
+  else if (it.k === 'n') e = {key:'at:' + (ev.mmsi || it.id), aton:true, label:it.name, name:ev.name, mmsi:ev.mmsi, atype:ev.atype, virt:!!ev.virt, off:!!ev.off, ll:ev.ll || null};
+  else e = {key:it.id, symT:it.st || '/', symC:it.sc || '/', label:it.name, rf:it.src !== 'is', is:it.src === 'is', course:it.crs, speed:it.spd, obj:it.k === 'o'};
+  e.lat = it.lat; e.lon = it.lon;
+  return ents[it.id] = e;
 }
-function iconFor(it){
-  let inner;
-  if (it.icon) {   // CommsUnit's own map icon: a 72 px picture with the icon in its middle, shown at 60%
-    inner = `<img class="ico" src="/icon/${encodeURIComponent(it.icon)}.png" alt="" style="width:43px;height:43px;transform:rotate(${it.rot || 0}deg)">`;
-    return L.divIcon({className:'mk' + (it.emerg ? ' em' : ''), html:inner + `<span class="lab" style="left:36px;top:13px">${esc(it.name)}</span>`, iconSize:[43, 43], iconAnchor:[21.5, 21.5], popupAnchor:[0, -14]});
-  }
-  if (it.k === 'a') inner = `<div class="ac${it.emerg ? ' em' : ''}" style="transform:rotate(${it.crs > 0 ? it.crs - 45 : -45}deg)">✈</div>`;
-  else if (it.k === 'v') inner = `<div class="sh" style="transform:rotate(${it.crs >= 0 ? it.crs : 0}deg)"></div>`;
-  else inner = symHtml(it.st, it.sc);
-  return L.divIcon({className:'mk' + (it.emerg ? ' em' : ''), html:inner + `<span class="lab">${esc(it.name)}</span>`, iconSize:[24, 24], iconAnchor:[12, 12], popupAnchor:[0, -12]});
+function iconFor(it, e){
+  const ic = MAPDRAW.icon(e);
+  if (it.emerg && !e.ac) ic.options.className += ' em';
+  return ic;
 }
 function ago(ts){ const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago'; }
 function popup(it){
@@ -82,12 +98,24 @@ function popup(it){
     + (it.cmt ? esc(it.cmt) + '<br>' : '') + (bits.length ? esc(bits.join(' · ')) + '<br>' : '')
     + `<span style="opacity:.7">${it.k === 'a' ? 'Aircraft' : it.k === 'v' ? 'Vessel' : it.src === 'is' ? 'Heard on the internet' : 'Heard by radio'} · ${ago(it.ts)}</span>`;
 }
+// Draw or update one marker. A marker whose picture hasn't changed (apart from animation timing and generated ids) keeps its
+// icon, so its lights carry on flashing instead of starting over every 5 seconds.
+function draw(it){
+  const e = entity(it), ic = iconFor(it, e);
+  const sig = ic.options.className + '|' + String(ic.options.html || '').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
+  let m = marks[it.id];
+  const lamp = () => { const el = m.getElement(); if (el && ic._lamp) LAMPS.add(el.querySelector('.lamp'), ic._lamp, e.key); };
+  if (!m) { m = marks[it.id] = L.marker([it.lat, it.lon], {icon:ic, keyboard:false}); m.on('add', lamp); m.addTo(map); m.bindPopup(''); m._sig = sig; }
+  else { m.setLatLng([it.lat, it.lon]); if (m._sig !== sig) { m.setIcon(ic); m._sig = sig; lamp(); } }
+  m.setPopupContent(popup(it));
+}
 async function load(){
   try {
     const r = await fetch('/items.json', {cache:'no-store', credentials:'same-origin'});
     if (r.status === 403) { location.href = '/'; return; }
     const d = await r.json(); last = Date.now(); data = d;
-    if (!opts) { opts = Object.assign({dark:true, labels:true, s:true, o:true, a:true, v:true, shapes:true}, d.defaults || {}); applyOpts(); }
+    if (!opts) { opts = Object.assign({dark:true, labels:true, s:true, o:true, a:true, v:true, n:true, shapes:true, anim:true}, d.defaults || {}); applyOpts(); }
+    else ['n', 'anim'].forEach(k => { if (opts[k] == null) { opts[k] = d.defaults && d.defaults[k] != null ? d.defaults[k] : true; applyOpts(); } });
     document.getElementById('who').textContent = d.name || d.call || 'CommsUnit';
     if (d.home) home = [d.home.lat, d.home.lon];
     if (first && home) { map.setView(home, 10); first = false; }
@@ -96,16 +124,12 @@ async function load(){
     d.items.forEach(it => {
       if (!opts[it.k]) return;
       seen.add(it.id);
-      const sig = [it.lat, it.lon, it.st, it.sc, it.crs, it.name, it.emerg, it.icon, it.rot].join('|');
-      let m = marks[it.id];
-      if (!m) { m = marks[it.id] = L.marker([it.lat, it.lon], {icon:iconFor(it), keyboard:false}).addTo(map); m.bindPopup(''); }
-      else if (m._sig !== sig) { m.setLatLng([it.lat, it.lon]); m.setIcon(iconFor(it)); }
-      m._sig = sig; m.setPopupContent(popup(it));
+      draw(it);
       if (opts.shapes) (it.shapes || []).forEach(s => { const st = {color:s.color, weight:3, opacity:.95, fill:s.closed && s.fill, fillColor:s.color, fillOpacity:.25, interactive:false}; (s.closed ? L.polygon(s.pts, st) : L.polyline(s.pts, st)).addTo(shapes); });
     });
-    Object.keys(marks).forEach(k => { if (!seen.has(k)) { marks[k].remove(); delete marks[k]; } });
-    const n = {s:0, o:0, a:0, v:0}; d.items.forEach(it => n[it.k]++);
-    document.getElementById('count').textContent = `${n.s} stations · ${n.o} objects` + (n.a ? ` · ${n.a} aircraft` : '') + (n.v ? ` · ${n.v} ships` : '');
+    Object.keys(marks).forEach(k => { if (!seen.has(k)) { marks[k].remove(); delete marks[k]; delete ents[k]; } });
+    const n = {s:0, o:0, a:0, v:0, n:0}; d.items.forEach(it => n[it.k] = (n[it.k] || 0) + 1);
+    document.getElementById('count').textContent = `${n.s} stations · ${n.o} objects` + (n.a ? ` · ${n.a} aircraft` : '') + (n.v ? ` · ${n.v} ships` : '') + (n.n ? ` · ${n.n} buoys and lights` : '');
     document.getElementById('count').classList.remove('warn');
   } catch(e){ document.getElementById('count').textContent = 'Can\'t reach CommsUnit; retrying…'; document.getElementById('count').classList.add('warn'); }
 }
@@ -115,6 +139,7 @@ sb.onclick = () => { menu.hidden = !menu.hidden; sb.setAttribute('aria-expanded'
 menu.addEventListener('change', e => { const k = e.target.dataset.opt; if (!k || !opts) return; opts[k] = e.target.checked; try { localStorage.setItem('cuShareOpts', JSON.stringify(opts)); } catch(x){} applyOpts(); if (data) load(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { menu.hidden = true; sb.setAttribute('aria-expanded', 'false'); } });
 document.getElementById('home').onclick = () => { if (home) map.setView(home, 10); };
+map.on('zoomend', () => { if (data) { Object.values(marks).forEach(m => m._sig = ''); load(); } });   // icons follow the zoom
 load(); setInterval(load, 5000);
 </script>
 </body></html>

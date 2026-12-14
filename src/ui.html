@@ -1351,9 +1351,9 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px" id="shDefaults">
           <label class="check"><input type="checkbox" data-shdef="dark"> Dark map</label><label class="check"><input type="checkbox" data-shdef="labels"> Labels</label>
           <label class="check"><input type="checkbox" data-shdef="s"> APRS stations</label><label class="check"><input type="checkbox" data-shdef="o"> APRS objects</label>
-          <label class="check"><input type="checkbox" data-shdef="a"> Aircraft</label><label class="check"><input type="checkbox" data-shdef="v"> Ships</label><label class="check"><input type="checkbox" data-shdef="shapes"> Drawings</label></div>
+          <label class="check"><input type="checkbox" data-shdef="a"> Aircraft</label><label class="check"><input type="checkbox" data-shdef="v"> Ships</label><label class="check"><input type="checkbox" data-shdef="n"> Buoys and lights</label><label class="check"><input type="checkbox" data-shdef="shapes"> Drawings</label><label class="check"><input type="checkbox" data-shdef="anim"> Animations</label></div>
         <h3 style="margin:18px 0 6px;font-size:14px">Roku TV</h3>
-        <p class="hint" style="margin-top:0">The CommsUnit Map channel shows this map on a Roku. Remote: arrows move, fast forward and rewind zoom, OK goes home, ✱ chooses what to show (dark map, labels, APRS, aircraft, ships, drawings).</p>
+        <p class="hint" style="margin-top:0">The CommsUnit Map channel shows this map on a Roku. Remote: arrows move, fast forward and rewind zoom, OK goes home, ✱ chooses what to show (dark map, labels, APRS, aircraft, ships, buoys and lights, drawings, animations).</p>
         <ol class="small" style="margin:0 0 10px;padding-left:20px;line-height:1.6">
           <li>On the Roku remote press <b>Home</b> three times, <b>Up</b> twice, then <b>Right, Left, Right, Left, Right</b>. Choose <b>Enable installer and restart</b>, agree, and set a developer password.</li>
           <li>Find the Roku's IP address: <b>Settings &gt; Network &gt; About</b>.</li>
@@ -1371,10 +1371,10 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="panel" id="updPanel">
         <h2>Updates</h2>
         <div id="updState" class="small" style="margin-bottom:10px"></div>
-        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn sm" id="updCheck" type="button">Check now</button><button class="btn sm primary" id="updInstall" type="button" hidden>Install…</button><button class="btn sm ghost" id="updBack" type="button" hidden>Go back to the previous version…</button></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn sm" id="updCheck" type="button">Check now</button><button class="btn sm primary" id="updInstall" type="button" hidden>Install…</button><button class="btn sm ghost" id="updBack" type="button" hidden>Go back to the previous version…</button><button class="btn sm ghost" id="updLink" type="button" hidden title="Puts a CommsUnit shortcut on your desktop">Make a desktop shortcut</button></div>
         <label class="check"><input type="checkbox" id="updAutoCheck"> Check for updates automatically, about once a day</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="updAutoInstall"> Install updates automatically</label>
-        <p class="hint" style="margin-top:8px">Updates come from the project's GitHub releases. A linked station gets them from the services host over the links, so a station without internet can update too. Installing restarts CommsUnit for about 15 seconds.</p>
+        <p class="hint" style="margin-top:8px">Updates come from the project's GitHub releases. A linked station gets them from the services host over the links, so a station without internet can update too. Installing restarts CommsUnit for about 15 seconds. Shortcuts to CommsUnit on the desktop, in the Start menu and on the taskbar keep working after an update.</p>
       </div>
     </div>
 
@@ -7241,6 +7241,7 @@ const WSVC = {
     $('#svcSignInBox').hidden = !st.installed; $('#svcSignIn').checked = !!st.signin;
     $('#svcTrayBox').hidden = !st.installed; $('#svcTray').checked = !!st.tray;
     const c = $('#svcChip'); if (c) c.hidden = !st.thisIsService;
+    const dl = $('#updLink'); if (dl) dl.hidden = !st.windows;
   },
   async install(){
     if (!confirm('Run CommsUnit as a Windows service?\n\nWindows will ask an administrator to allow it. This copy then hands the station to the service: the TNC restarts there, and a new window opens onto it in a few seconds.')) return;
@@ -7267,6 +7268,7 @@ const WSVC = {
   }
 };
 $('#svcInstall').onclick = () => WSVC.install();
+$('#updLink').onclick = async () => { try { WSVC.st = await api('/api/service', {action:'desktopLink'}); WSVC.render(); toast('Made a CommsUnit shortcut on your desktop.'); } catch(x){ toast(x.message, true); } };
 $('#svcSignIn').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'signin', on}); WSVC.render(); toast(on ? 'The window will open minimized when you sign in to Windows.' : 'The window won\'t open at sign-in.'); } catch(x){ e.target.checked = !on; toast(x.message, true); } };
 $('#svcTray').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'tray', on}); WSVC.render(); toast(on ? 'The tray icon will show when you sign in to Windows.' : 'No tray icon at sign-in.'); } catch(x){ e.target.checked = !on; toast(x.message, true); } };
 $('#svcChip').onclick = () => { go('setup'); try { CFM.show('station', true); } catch(e){} setTimeout(() => { const p = $('#svcPanel'); if (p) p.scrollIntoView({block:'center', behavior:'smooth'}); }, 150); };

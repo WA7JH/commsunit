@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.19.0.0")]
+[assembly: AssemblyVersion("3.20.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.19.0.0")]
+[assembly: AssemblyFileVersion("3.20.0.0")]
 
 namespace CommsUnit
 {
@@ -6190,7 +6190,7 @@ namespace CommsUnit
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); Geofences.Init(); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); Geofences.Init(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(5000); try { WinService.FixLinks(); } catch (Exception ex) { Log.Write("Shortcuts: couldn't check them: " + ex.Message); } }); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -7098,6 +7098,7 @@ namespace CommsUnit
         public int Type = -1, Status = -1, Heading = -1, Length = 0;
         public double Lat = double.NaN, Lon = double.NaN, Sog = -1, Cog = -1;
         public DateTime Seen; public bool Dirty;
+        public Dictionary<string, object> Ev;   // what the page was last sent about it (the shared map draws from the same)
     }
 
     static class Ais
@@ -7107,7 +7108,9 @@ namespace CommsUnit
         static readonly object gate = new object();
         static readonly Dictionary<string, Ship> ships = new Dictionary<string, Ship>();
         // Aids to navigation (AIS message 21): buoys, beacons, lights; virtual ones exist only in AIS.
-        class Aton { public string Mmsi, Name = ""; public int Type; public double Lat = double.NaN, Lon = double.NaN; public bool Virt, Off, Dirty; public DateTime Seen; public Dictionary<string, object> Ll; public bool LlTried; }
+        class Aton { public string Mmsi, Name = ""; public int Type; public double Lat = double.NaN, Lon = double.NaN; public bool Virt, Off, Dirty; public DateTime Seen; public Dictionary<string, object> Ll; public bool LlTried; public Dictionary<string, object> Ev; }
+        // Aids to navigation for the shared map: as the page gets them.
+        public static List<Dictionary<string, object>> AtonEvs() { lock (gate) return atons.Values.Where(a => a.Ev != null && !double.IsNaN(a.Lat)).Select(a => a.Ev).ToList(); }
         static readonly Dictionary<string, Aton> atons = new Dictionary<string, Aton>();
         static readonly Dictionary<string, string[]> parts = new Dictionary<string, string[]>();
         static volatile bool want; static int gen; static IDisposable sock; static Timer pub;
@@ -7562,8 +7565,9 @@ namespace CommsUnit
                     if (!s.Dirty || double.IsNaN(s.Lat)) continue;
                     s.Dirty = false;
                     History.Sample("sh:" + s.Mmsi, Jobs.Now(), 30000, new Dictionary<string, object> { { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 || s.Heading == 511 ? (object)null : s.Heading }, { "name", NameOf(s) } });
-                    list.Add(new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", NameOf(s) }, { "own", s.Name.Length == 0 && UserName(s.Mmsi).Length > 0 }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "status", s.Status },
-                        { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 ? (object)null : s.Heading }, { "len", s.Length > 0 ? (object)s.Length : null } });
+                    s.Ev = new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", NameOf(s) }, { "own", s.Name.Length == 0 && UserName(s.Mmsi).Length > 0 }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "status", s.Status },
+                        { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 ? (object)null : s.Heading }, { "len", s.Length > 0 ? (object)s.Length : null } };
+                    list.Add(s.Ev);
                 }
             }
             if (list.Count > 0 || gone.Count > 0) Events.Publish(new Dictionary<string, object> { { "type", "ais" }, { "ships", list }, { "gone", gone }, { "ts", Jobs.Now() } }, true);
@@ -7583,7 +7587,8 @@ namespace CommsUnit
                 foreach (var a in atons.Values.Where(x => x.Dirty && !double.IsNaN(x.Lat)))
                 {
                     a.Dirty = false;
-                    al.Add(new Dictionary<string, object> { { "mmsi", a.Mmsi }, { "name", a.Name }, { "atype", a.Type }, { "lat", Math.Round(a.Lat, 6) }, { "lon", Math.Round(a.Lon, 6) }, { "virt", a.Virt }, { "off", a.Off }, { "ll", a.Ll } });
+                    a.Ev = new Dictionary<string, object> { { "mmsi", a.Mmsi }, { "name", a.Name }, { "atype", a.Type }, { "lat", Math.Round(a.Lat, 6) }, { "lon", Math.Round(a.Lon, 6) }, { "virt", a.Virt }, { "off", a.Off }, { "ll", a.Ll } };
+                    al.Add(a.Ev);
                 }
             if (al.Count > 0 || ag.Count > 0) Events.Publish(new Dictionary<string, object> { { "type", "aton" }, { "atons", al }, { "gone", ag }, { "ts", Jobs.Now() } }, true);
         }
@@ -8947,6 +8952,9 @@ namespace CommsUnit
             string setCookie = given != null && ok ? "Set-Cookie: cupin=" + Pin + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000\r\n" : "";
             if (path == "/leaflet.js") { HttpServer.Send(s, 200, "text/javascript; charset=utf-8", HttpServer.Resource("leaflet.js")); return; }
             if (path == "/leaflet.css") { HttpServer.Send(s, 200, "text/css; charset=utf-8", HttpServer.Resource("leaflet.css")); return; }
+            // CommsUnit's own map drawing code and its animations, so the shared map looks and moves like the app's
+            if (path == "/mapdraw.js") { HttpServer.Send(s, 200, "text/javascript; charset=utf-8", HttpServer.Resource("mapdraw.js")); return; }
+            if (path == "/mapdraw.css") { HttpServer.Send(s, 200, "text/css; charset=utf-8", HttpServer.Resource("mapdraw.css")); return; }
             if (path == "/sym0.png" || path == "/sym1.png" || path == "/sym2.png" || path == "/icon.png") { HttpServer.Send(s, 200, "image/png", HttpServer.Resource(path.Substring(1)), "Cache-Control: max-age=86400\r\n"); return; }
             if (!ok)
             {
@@ -9018,7 +9026,7 @@ namespace CommsUnit
         {
             Dictionary<string, object> d = null;
             try { d = Program.Json.DeserializeObject(Settings.Get("shareDefaults") ?? "") as Dictionary<string, object>; } catch { }
-            var r = new Dictionary<string, object> { { "dark", true }, { "labels", true }, { "s", true }, { "o", true }, { "a", true }, { "v", true }, { "shapes", true } };
+            var r = new Dictionary<string, object> { { "dark", true }, { "labels", true }, { "s", true }, { "o", true }, { "a", true }, { "v", true }, { "n", true }, { "shapes", true }, { "anim", true } };
             if (d != null) foreach (var k in r.Keys.ToList()) { object v; if (d.TryGetValue(k, out v) && v is bool) r[k] = v; }
             return r;
         }
@@ -9092,15 +9100,28 @@ namespace CommsUnit
                 if (double.IsNaN(a.Lat) || (DateTime.UtcNow - a.PosTime).TotalSeconds > 90) continue;
                 items.Add(new Dictionary<string, object> { { "id", "ac:" + a.Hex }, { "k", "a" }, { "name", string.IsNullOrEmpty(a.Call) ? a.Hex.ToUpperInvariant() : a.Call.Trim() },
                     { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "crs", a.Track }, { "spd", a.Speed < 0 ? -1 : (int)Math.Round(a.Speed * 1.852) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt },
-                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track } });
+                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track }, { "e", a.Ev } });
+                if (!fences) MapIcons.AircraftLights(items[items.Count - 1], a.Ev);
             }
             foreach (var v in Ais.Snapshot())
             {
                 if (double.IsNaN(v.Lat) || (DateTime.UtcNow - v.Seen).TotalMinutes > 20) continue;
                 items.Add(new Dictionary<string, object> { { "id", "ship:" + v.Mmsi }, { "k", "v" }, { "name", string.IsNullOrEmpty(v.Name) ? v.Mmsi : v.Name.Trim() },
                     { "lat", Math.Round(v.Lat, 5) }, { "lon", Math.Round(v.Lon, 5) }, { "crs", v.Cog < 0 ? (v.Heading >= 0 && v.Heading < 360 ? v.Heading : -1) : (int)v.Cog }, { "spd", v.Sog < 0 ? -1 : (int)Math.Round(v.Sog * 1.852) },
-                    { "st", "/" }, { "sc", "s" }, { "ts", now }, { "icon", "ship-" + MapIcons.ShipKind(v) }, { "rot", v.Heading >= 0 && v.Heading < 360 ? v.Heading : v.Cog >= 0 ? (int)v.Cog : 0 } });
+                    { "st", "/" }, { "sc", "s" }, { "ts", now }, { "icon", "ship-" + MapIcons.ShipKind(v) }, { "rot", v.Heading >= 0 && v.Heading < 360 ? v.Heading : v.Cog >= 0 ? (int)v.Cog : 0 }, { "e", v.Ev } });
+                if (!fences && v.Status != 5) { var nv = "shnv-" + MapIcons.ShipKind(v) + (v.Sog > 0.5 && v.Status != 1 ? "-way" : "-still"); if (MapIcons.Has(nv)) items[items.Count - 1]["ov"] = new List<object> { nv }; }
             }
+            if (!fences)
+                foreach (var a in Ais.AtonEvs())
+                {
+                    var ll = a["ll"] as Dictionary<string, object>; object ch = null; if (ll != null) ll.TryGetValue("char", out ch);
+                    int at = Convert.ToInt32(a["atype"]); bool virt = Convert.ToBoolean(a["virt"]);
+                    string lc = virt ? null : !string.IsNullOrEmpty(Convert.ToString(ch)) ? Convert.ToString(ch) : Lights.Default(at);
+                    var it = new Dictionary<string, object> { { "id", "aton:" + a["mmsi"] }, { "k", "n" }, { "name", Convert.ToString(a["name"]).Trim().Length > 0 ? Convert.ToString(a["name"]).Trim() : "Aid " + a["mmsi"] },
+                        { "lat", a["lat"] }, { "lon", a["lon"] }, { "ts", now }, { "icon", "aton-" + (at >= 0 && at < 32 ? at : 0) + (virt ? "-v" : "") }, { "e", a } };
+                    var lamp = Lights.Char(lc); if (lamp != null) it["lamp"] = lamp;   // the Roku flashes it in this pattern
+                    items.Add(it);
+                }
             var me = Station.Pos();
             return new Dictionary<string, object> { { "ts", now }, { "name", Links.MyName ?? "" }, { "call", Station.Call() ?? "" },
                 { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() } };
@@ -9169,6 +9190,90 @@ namespace CommsUnit
 
     // CommsUnit's own map icons as pictures (made from the page's own drawing code by tools/make_icons.py), for the
     // shared map and the Roku channel, which can't draw the page's icons themselves.
+    // A light's flashing pattern from its published characteristic ("Fl G 4s", "Fl (2+1) R 6s", "VQ (6) + LFl W 10s",
+    // "Mo (A) W 8s"): on and off times with colors, as the page's lightChar works it out. For the Roku, which can't run it.
+    static class Lights
+    {
+        static readonly Dictionary<string, string> Col = new Dictionary<string, string> { { "W", "#FFF6D8" }, { "R", "#FF3B3B" }, { "G", "#2BDC5A" }, { "Y", "#FFD84A" }, { "Bu", "#4DA3FF" } };
+        // The standard light for an AIS aid type (when the Light List doesn't have it), as the page's atonStyle.
+        public static string Default(int t)
+        {
+            if (t == 24 || t == 13) return "Fl G 4s"; if (t == 25 || t == 14) return "Fl R 4s";
+            if (t == 26 || t == 15) return "Fl (2+1) G 6s"; if (t == 27 || t == 16) return "Fl (2+1) R 6s";
+            if (t == 20 || t == 9) return "VQ W"; if (t == 21 || t == 10) return "VQ (3) W 5s"; if (t == 22 || t == 11) return "VQ (6) + LFl W 10s"; if (t == 23 || t == 12) return "VQ (9) W 10s";
+            if (t == 28 || t == 17) return "Fl (2) W 5s"; if (t == 29 || t == 18) return "Mo (A) W 8s"; if (t == 30 || t == 19) return "Fl Y 4s";
+            if (t >= 5 && t <= 8) return "Fl W 4s"; if (t == 31) return "Fl W 10s";
+            return "";
+        }
+        // -> {"p": period ms, "s": [[ms, "#color" or ""], ...]}, or null
+        public static Dictionary<string, object> Char(string str)
+        {
+            var R = System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(str ?? "", @"\(\s*", "("), @"\s*\)", ")").Trim();
+            if (R.Length == 0) return null;
+            var k = System.Text.RegularExpressions.Regex.Match(R, @"^(Al\.?\s*)?(LFl|FFl|IVQ|IQ|UQ|VQ|Q|Fl|Iso|Oc|Mo|F|Al)(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!k.Success) return null;
+            string rest = R.Substring(k.Length), kind = k.Groups[2].Value.ToUpperInvariant();
+            var gm = System.Text.RegularExpressions.Regex.Match(rest, @"^\s*\(([^)]*)\)"); string grp = gm.Success ? gm.Groups[1].Value : "";
+            var pm = System.Text.RegularExpressions.Regex.Match(rest, @"\+\s*(LFl|Fl)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase); string plus = pm.Success ? pm.Groups[1].Value.ToUpperInvariant() : "";
+            var perm = System.Text.RegularExpressions.Regex.Match(rest, @"(\d+(?:\.\d+)?)\s*s\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            double per = perm.Success ? double.Parse(perm.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) * 1000 : 0;
+            string cr = System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(rest, @"\([^)]*\)", " "), @"\+\s*(LFl|Fl)\b", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var cols = System.Text.RegularExpressions.Regex.Matches(cr, @"\b(W|R|G|Y|Bu)\b").Cast<System.Text.RegularExpressions.Match>().Select(x => x.Value == "Bu" ? "Bu" : x.Value.ToUpperInvariant()).ToList();
+            if (cols.Count == 0) cols.Add("W");
+            bool alt = k.Groups[1].Success && k.Groups[1].Value.Length > 0 || kind == "AL";
+            var seq = new List<object[]>(); int ci = 0;
+            Func<string> col = () => Col[cols[alt ? (ci++ % cols.Count) : 0]];
+            Action<double> on = ms => seq.Add(new object[] { ms, col() }), off = ms => seq.Add(new object[] { ms, "" });
+            Func<double> used = () => seq.Sum(x => (double)x[0]);
+            Func<double, double> fill = p => { var u = used(); if (p > u) off(p - u); return Math.Max(p, u); };
+            double period;
+            var USCG = new Dictionary<string, double[]> { { "FL||2500", new[] { .3, 2.2 } }, { "FL||4000", new[] { .4, 3.6 } }, { "FL||6000", new[] { .6, 5.4 } }, { "FL|2+1|6000", new[] { .3, .4, .3, 1.2, .3, 3.5 } },
+                { "FL|2|5000", new[] { .4, .6, .4, 3.6 } }, { "FL|2|6000", new[] { 1.0, 1, 1, 3 } }, { "ISO||6000", new[] { 3.0, 3 } }, { "MO|A|8000", new[] { .4, .6, 2, 5 } } };
+            double[] spec;
+            if (!alt && USCG.TryGetValue(kind + "|" + grp.Replace(" ", "").ToUpperInvariant() + "|" + per.ToString(System.Globalization.CultureInfo.InvariantCulture), out spec))
+            { for (int i = 0; i < spec.Length; i++) { if (i % 2 == 1) off(spec[i] * 1000); else on(spec[i] * 1000); } period = per; }
+            else if (kind == "F") { on(1000); period = 1000; }
+            else if (kind == "ISO") { period = per > 0 ? per : 4000; on(period / 2); off(period / 2); }
+            else if (kind == "OC")
+            {
+                period = per > 0 ? per : 4000; int n; if (!int.TryParse(grp, out n) || n < 1) n = 1; double dark = Math.Min(1000, period / (n * 3));
+                for (int i = 0; i < n; i++) { off(dark); if (i < n - 1) on(dark); }
+                on(period - used());
+            }
+            else if (kind == "MO")
+            {
+                var M = new Dictionary<string, string> { { "A", ".-" }, { "B", "-..." }, { "C", "-.-." }, { "D", "-.." }, { "E", "." }, { "F", "..-." }, { "G", "--." }, { "H", "...." }, { "I", ".." }, { "J", ".---" }, { "K", "-.-" }, { "L", ".-.." }, { "M", "--" }, { "N", "-." }, { "O", "---" }, { "P", ".--." }, { "Q", "--.-" }, { "R", ".-." }, { "S", "..." }, { "T", "-" }, { "U", "..-" }, { "V", "...-" }, { "W", ".--" }, { "X", "-..-" }, { "Y", "-.--" }, { "Z", "--.." } };
+                string code; if (!M.TryGetValue((grp.Length > 0 ? grp : "A").Trim().ToUpperInvariant(), out code)) code = ".-";
+                for (int i = 0; i < code.Length; i++) { if (i > 0) off(600); on(code[i] == '.' ? 400 : 2000); }
+                period = fill(per > 0 ? per : 8000);
+            }
+            else if (kind == "Q" || kind == "VQ" || kind == "UQ" || kind == "IQ" || kind == "IVQ")
+            {
+                double cyc = kind == "VQ" || kind == "IVQ" ? 500 : kind == "UQ" ? 250 : 1000, f = cyc * 0.3; int n; int.TryParse(grp, out n);
+                if (n == 0 && per == 0 && !kind.StartsWith("I")) { on(f); off(cyc - f); period = cyc; }
+                else
+                {
+                    int cnt = n > 0 ? n : Math.Max(3, (int)Math.Round(((per > 0 ? per : 10000) * 0.6) / cyc, MidpointRounding.AwayFromZero));
+                    for (int i = 0; i < cnt; i++) { on(f); off(cyc - f); }
+                    if (plus == "LFL") { on(2000); off(500); }
+                    period = fill(per > 0 ? per : cnt * cyc + 3000);
+                }
+            }
+            else
+            {
+                bool comp = grp.Contains("+");
+                var groups = comp ? grp.Split('+').Select(x => { int v; return int.TryParse(x.Trim(), out v) && v > 0 ? v : 1; }).ToList() : new List<int> { (int.TryParse(grp.Trim(), out ci) && ci > 0 ? ci : 1) };
+                ci = 0;
+                bool single = !comp && groups[0] == 1;
+                double fl = kind == "LFL" ? 2000 : single ? Math.Max(300, Math.Min(1000, (per > 0 ? per : 4000) * .1)) : comp ? 300 : 400, gap = comp ? 400 : 600;
+                for (int gi = 0; gi < groups.Count; gi++) { if (gi > 0) off(1200); for (int i = 0; i < groups[gi]; i++) { if (i > 0) off(gap); on(fl); } }
+                if (alt && cols.Count > 1 && grp.Length == 0) { double half = (per > 0 ? per : 2000) / 2; off(Math.Max(300, half - fl)); on(fl); }
+                period = fill(per > 0 ? per : 4000);
+            }
+            return new Dictionary<string, object> { { "p", (int)Math.Round(period) }, { "s", seq.Select(x => new object[] { (int)Math.Round((double)x[0]), x[1] }).ToList() } };
+        }
+    }
+
     static class MapIcons
     {
         static Dictionary<string, byte[]> files; static Dictionary<string, object> tables;
@@ -9188,6 +9293,30 @@ namespace CommsUnit
                 files = f;
                 try { tables = Program.Json.DeserializeObject(Encoding.UTF8.GetString(f["ships.json"])) as Dictionary<string, object>; } catch { tables = new Dictionary<string, object>(); }
             }
+        }
+        // The Roku's light layers for an aircraft (from what the page was sent about it): landing lights by what it's
+        // doing (as the page decides), and the strobe, beacon and wig-wag pictures it flashes.
+        public static void AircraftLights(Dictionary<string, object> it, Dictionary<string, object> ev)
+        {
+            if (ev == null) return;
+            string icon = Convert.ToString(it["icon"]); var m = System.Text.RegularExpressions.Regex.Match(icon, @"^ac-(.+)-[a-z]+$"); if (!m.Success) return;
+            string fam = m.Groups[1].Value;
+            Func<string, double?> num = k => { object v; return ev.TryGetValue(k, out v) && v != null ? (double?)Convert.ToDouble(v) : null; };
+            double? alt = num("alt"), vr = num("vr"), spd = num("spd"); object gv; ev.TryGetValue("gnd", out gv);
+            bool heli = Has("acll-" + fam + "-heli") && !Has("acll-" + fam + "-on");
+            bool gnd = (gv is bool && (bool)gv) || (gv == null && alt.HasValue && alt.Value == 0);
+            string mode = null;
+            if (fam == "drone" || fam == "glider" || fam == "balloon") mode = null;
+            else if (gnd) mode = (spd ?? 0) >= 3 && !heli ? "taxi" : null;
+            else if (!alt.HasValue || alt.Value >= 10000) mode = null;
+            else if (heli) mode = alt.Value < 1000 && (!spd.HasValue || spd.Value < 60) ? "heli" : null;
+            else mode = alt.Value < 2500 && vr.HasValue && vr.Value <= -300 ? "final" : "on";
+            if (mode != null && Has("acll-" + fam + "-" + mode)) it["ov"] = new List<object> { "acll-" + fam + "-" + mode };
+            var fl = new Dictionary<string, object>();
+            if (Has("acst-" + fam)) fl["st"] = "acst-" + fam;
+            if (Has("acbc-" + fam)) fl["bc"] = "acbc-" + fam;
+            if (mode == "final" && Has("acww-" + fam + "-a")) { fl["wa"] = "acww-" + fam + "-a"; fl["wb"] = "acww-" + fam + "-b"; }
+            if (fl.Count > 0) it["fl"] = fl;
         }
         public static byte[] Get(string name) { Load(); byte[] b; return files.TryGetValue(name + ".png", out b) ? b : null; }
         public static bool Has(string name) { Load(); return files.ContainsKey(name + ".png"); }
@@ -9537,6 +9666,90 @@ namespace CommsUnit
             st.InvokeMember("WindowStyle", BindingFlags.SetProperty, null, sc, new object[] { style });
             st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { desc });
             st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+        }
+        // The person's own profile folder. As a service (the system account), it's found from where the files are:
+        // <profile>\AppData\Local\CommsUnit.
+        static string Profile()
+        {
+            if (!Program.ServiceMode) return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var local = Directory.GetParent(Program.AppDataDir); var appdata = local == null ? null : local.Parent; var profile = appdata == null ? null : appdata.Parent;
+            return profile == null ? null : profile.FullName;
+        }
+        // "Make a desktop shortcut": CommsUnit.lnk on the person's desktop.
+        public static string MakeDesktopLink()
+        {
+            if (!Program.IsWindows) throw new Exception("Available on Windows.");
+            string desk = Program.ServiceMode ? (Profile() == null ? null : Path.Combine(Profile(), "Desktop")) : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            if (string.IsNullOrEmpty(desk)) throw new Exception("Couldn't find your desktop folder.");
+            var link = Path.Combine(desk, "CommsUnit.lnk");
+            MakeLink(link, "", 1, "Opens CommsUnit");
+            Log.Write("Made a desktop shortcut: " + link);
+            return link;
+        }
+        // Shortcuts keep working after an update. An update renames the running program to CommsUnit.exe.old and puts the
+        // new one in its place, and Windows can then point a shortcut at the .old file (which the next update removes).
+        // So after each update, shortcuts on the desktop, in the Start menu and on the taskbar that point at this folder's
+        // CommsUnit.exe (or its .old, .bad or set-aside copies) are pointed at the new CommsUnit.exe and saved again.
+        public static void FixLinks()
+        {
+            if (!Program.IsWindows) return;
+            string exe = Assembly.GetExecutingAssembly().Location, dir = Path.GetDirectoryName(exe), ver = Updater.CurrentText;
+            bool newVersion = Settings.Get("linksFixedFor") != ver;
+            var roots = new List<string>();
+            try
+            {
+                string prof = Profile();
+                if (prof != null)
+                {
+                    string roam = Program.ServiceMode ? Path.Combine(prof, @"AppData\Roaming") : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                    roots.Add(Program.ServiceMode ? Path.Combine(prof, "Desktop") : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+                    roots.Add(Path.Combine(prof, @"OneDrive\Desktop"));
+                    roots.Add(Path.Combine(roam, @"Microsoft\Windows\Start Menu"));
+                    roots.Add(Path.Combine(roam, @"Microsoft\Internet Explorer\Quick Launch"));   // includes the taskbar's pinned shortcuts
+                }
+                roots.Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory));
+                roots.Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu));
+            }
+            catch { }
+            int fixedN = 0, seen = 0;
+            Type t = null; object sh = null;
+            foreach (var root in roots.Where(r => !string.IsNullOrEmpty(r)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                IEnumerable<string> links;
+                if (!Directory.Exists(root)) continue; links = LinksIn(root, 0, new List<string>());
+                foreach (var link in links)
+                {
+                    try
+                    {
+                        if (t == null) { t = Type.GetTypeFromProgID("WScript.Shell"); sh = Activator.CreateInstance(t); }
+                        var sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { link }); var st = sc.GetType();
+                        string target = Convert.ToString(st.InvokeMember("TargetPath", BindingFlags.GetProperty, null, sc, null)) ?? "";
+                        if (target.Length == 0) continue;
+                        string tdir = Path.GetDirectoryName(target) ?? "", tname = Path.GetFileName(target);
+                        if (!string.Equals(tdir.TrimEnd('\\'), dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) continue;
+                        if (!tname.StartsWith("CommsUnit.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                        seen++;
+                        bool wrong = !string.Equals(target, exe, StringComparison.OrdinalIgnoreCase);
+                        if (!wrong && !newVersion) continue;   // already right, and saved since the last update
+                        st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { exe });
+                        string wd = Convert.ToString(st.InvokeMember("WorkingDirectory", BindingFlags.GetProperty, null, sc, null)) ?? "";
+                        if (wd.Length == 0 || !Directory.Exists(wd)) st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { dir });
+                        st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+                        if (wrong) { fixedN++; Log.Write("Shortcuts: " + link + " pointed at " + tname + "; now it opens CommsUnit.exe"); }
+                    }
+                    catch { }
+                }
+            }
+            Settings.Set("linksFixedFor", ver);
+            if (seen > 0 && newVersion) Log.Write("Shortcuts: checked " + seen + " shortcut(s) to CommsUnit after the update" + (fixedN > 0 ? ", fixed " + fixedN : ""));
+        }
+        // .lnk files in a folder and the folders under it (skipping any Windows won't let us read)
+        static List<string> LinksIn(string folder, int depth, List<string> found)
+        {
+            if (depth > 6 || found.Count > 3000) return found;
+            try { found.AddRange(Directory.GetFiles(folder, "*.lnk")); } catch { }
+            try { foreach (var d in Directory.GetDirectories(folder)) LinksIn(d, depth + 1, found); } catch { }
+            return found;
         }
         static string StartupLink(string file)
         {
@@ -10006,6 +10219,7 @@ namespace CommsUnit
     // Port 30002 (raw): Mode S frames like "*8D4840D6202CC371C32CE0576098;" that we decode ourselves (DF17/18).
     class Aircraft
     {
+        public Dictionary<string, object> Ev;   // what the page was last sent about it (the shared map draws from the same)
         public string Hex, Call = "";
         public double Lat = double.NaN, Lon = double.NaN;
         public int Alt = int.MinValue, Speed = -1, Track = -1;
@@ -10849,7 +11063,7 @@ namespace CommsUnit
                     string k0 = KindOf(a.Cat, reg, a.Call), fam = FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0);
                     string mdl = reg != null ? reg[2] : null; fam = HeliRefine(fam, ty != null ? ty[0] : "", mdl); int blades = BladesOf(fam, ty != null ? ty[0] : "", mdl, a.Call);
                     History.Sample("ac:" + a.Hex, Jobs.Now(), 15000, new Dictionary<string, object> { { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track }, { "call", a.Call }, { "n", n } });
-                    list.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
+                    list.Add(a.Ev = new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
                         { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role },
                         { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track },
                         { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg }, { "kind", KindFromFamily(fam, k0) }, { "fam", fam }, { "bl", blades },
@@ -12171,6 +12385,7 @@ namespace CommsUnit
                                     }
                                     if (a == "restart") { if (!Program.ServiceMode) throw new Exception("This copy isn't the service."); SendJson(s, Ok()); Updater.Restart("Restarting the service"); return; }
                                     if (a == "tray") { Settings.Set("svcTray", Bool(b, "on") ? "true" : "false"); WinService.SetTray(Bool(b, "on")); SendJson(s, WinService.Status()); return; }
+                                    if (a == "desktopLink") { var l = WinService.MakeDesktopLink(); var st = WinService.Status(); st["link"] = l; SendJson(s, st); return; }
                                     if (a == "signin") { WinService.SetSignIn(Bool(b, "on")); SendJson(s, WinService.Status()); return; }
                                     if (a == "handover") { if (Program.ServiceMode) throw new Exception("This is the service."); SendJson(s, Ok()); WinService.HandOver(); return; }
                                     throw new Exception("Unknown action");
