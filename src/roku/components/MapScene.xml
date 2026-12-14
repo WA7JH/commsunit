@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MapScene" extends="Scene">
+  <script type="text/brightscript" uri="pkg:/components/MapScene.brs" />
+  <children>
+    <Rectangle id="bg" width="1920" height="1080" color="0xE5E3DFFF" />
+    <Group id="tiles" />
+    <Group id="shapes" />
+    <Group id="marks" />
+    <Rectangle id="topbar" width="1920" height="64" color="0x141B21E0">
+      <Label id="title" translation="[32,12]" width="1100" height="40" color="0xFFFFFFFF" text="CommsUnit map" />
+      <Label id="counts" translation="[1100,14]" width="790" height="40" horizAlign="right" color="0xC8D3DAFF" text="" />
+    </Rectangle>
+    <Rectangle id="bottombar" translation="[0,1032]" width="1920" height="48" color="0x141B21C8">
+      <Label id="help" translation="[32,8]" width="1300" height="32" color="0xC8D3DAFF" text="Arrows move   ▶▶ zoom in   ◀◀ zoom out   OK home   ✱ labels" />
+      <Label id="status" translation="[1300,8]" width="590" height="32" horizAlign="right" color="0xC8D3DAFF" text="" />
+    </Rectangle>
+    <Timer id="refresh" repeat="true" duration="5" />
+  </children>
+</component>

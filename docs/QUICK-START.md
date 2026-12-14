@@ -62,6 +62,7 @@ Without internet, CommsUnit keeps working on radio alone and uses the map pieces
 | Connected-mode packet to a BBS or node | **Operate > Packet terminal** |
 | Link with other CommsUnits, such as an EOC and field stations | **Configuration > Connections > Other CommsUnits** |
 | Let other programs use the TNC (YAAC, APRSIS32, Winlink Express) | **Connect apps** |
+| Show the map on phones, tablets or a TV on your network, or a Roku TV | **Configuration > Station > Share the map** |
 | Run an unattended station that starts with Windows, with a tray icon | **Configuration > Windows service** |
 
 ## Linking two stations, in short

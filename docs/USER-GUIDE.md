@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.15. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.16. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -531,6 +531,34 @@ Map pieces you look at are saved and reused for at least 7 days, then checked wi
 - **Offline,** saved pieces are shown however old they are.
 - **Areas you haven't viewed** aren't downloaded ahead of time, because OpenStreetMap doesn't allow that.
 - **Cleanup:** pieces not used for 90 days are deleted.
+
+### Sharing the map with other screens
+
+**Configuration > Station > Share the map** puts a live, **view-only** copy of the map on your local network (LAN, AREDN mesh or VPN), for phones, tablets, laptops or a wall TV.
+
+1. Tick **Share a view-only map on this network**. CommsUnit shows the address to open (for example `http://192.168.1.20:8750/`) and a six-digit **PIN**.
+2. On the other device, open that address in a browser and enter the PIN. The browser remembers it.
+3. If the other device can't open it, click **Allow through Windows Firewall** (it allows the port on private networks only) and make sure the network is set to **Private** in Windows.
+
+What viewers get: stations and objects heard by radio, by internet and from linked stations, your own objects, drawings, aircraft and ships, refreshed every 5 seconds, with **Labels**, **Light map**/**Dark map** and **Home** buttons. Tap anything for its details. What they don't get: settings, messages, forms, passcodes, or any way to change something or transmit; the shared map answers nothing but the map.
+
+- **Show stations heard in the last** sets how long a station stays on the shared map (2 hours unless you change it).
+- **New PIN** shuts out every screen using the old one. **Port** is 8750 unless you change it.
+- Untick the box to stop sharing.
+
+### The map on a Roku TV
+
+Rokus don't have a web browser, so CommsUnit has its own Roku channel, **CommsUnit Map**. It draws the same view-only map on the TV with nothing else plugged in. Share the map has to be on, because the channel reads from it.
+
+1. **Turn on the Roku's developer mode** (one time). On the Roku remote press **Home** three times, **Up** twice, then **Right, Left, Right, Left, Right**. Choose **Enable installer and restart**, agree to the terms, and set a developer password. The Roku restarts.
+2. **Find the Roku's IP address:** on the Roku, **Settings > Network > About**.
+3. In **Configuration > Station > Share the map > Roku TV**, type the Roku's IP address and the developer password, and click **Install on Roku**. CommsUnit Map opens on the TV and stays on the Roku's home screen.
+
+On the TV: **arrows** move the map, **▶▶** zooms in, **◀◀** zooms out, **OK** goes back home, **✱** hides or shows labels, **Back** leaves the channel.
+
+- The channel has this computer's address, the port and the PIN built in. After **New PIN**, a new port, or if this computer's address changes, click **Install on Roku** again.
+- **Download the channel** saves the same zip, to install it yourself from the Roku's own developer page (open the Roku's IP address in a browser, sign in as `rokudev` with the developer password, and upload the zip).
+- A Roku holds one developer channel at a time; installing another one replaces CommsUnit Map.
 
 ---
 

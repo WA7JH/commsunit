@@ -1332,6 +1332,32 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <label class="check" id="svcSignInBox" hidden style="margin-top:6px"><input type="checkbox" id="svcSignIn"> Open the window when I sign in, minimized</label>
         <p class="hint" style="margin-top:8px">Windows asks an administrator to allow it. Closing the window leaves the station running; the tray icon or the CommsUnit shortcut opens it again.</p>
       </div>
+      <div class="panel" id="sharePanel">
+        <h2>Share the map</h2>
+        <p class="hint" style="margin-top:0">A live, view-only map for other screens on this network (LAN, mesh or VPN): phones, tablets, a wall TV. Viewers see stations, objects, drawings, aircraft and ships. Nothing they do can change anything or transmit.</p>
+        <label class="check"><input type="checkbox" id="shOn"> Share a view-only map on this network</label>
+        <div id="shState" class="small" style="margin:10px 0"></div>
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <label class="small">Port<br><input id="shPort" type="number" min="1025" max="65535" style="width:7em"></label>
+          <label class="small">Show stations heard in the last<br><select id="shAge"><option value="30">30 minutes</option><option value="60">hour</option><option value="120">2 hours</option><option value="360">6 hours</option><option value="1440">24 hours</option></select></label>
+          <button class="btn sm ghost" id="shPin" type="button">New PIN</button>
+          <button class="btn sm ghost" id="shFw" type="button" title="Adds a Windows Firewall rule for this port, on private networks only">Allow through Windows Firewall</button>
+        </div>
+        <h3 style="margin:18px 0 6px;font-size:14px">Roku TV</h3>
+        <p class="hint" style="margin-top:0">The CommsUnit Map channel shows this map on a Roku. Remote: arrows move, ▶▶ and ◀◀ zoom, OK goes home, ✱ hides labels.</p>
+        <ol class="small" style="margin:0 0 10px;padding-left:20px;line-height:1.6">
+          <li>On the Roku remote press <b>Home</b> three times, <b>Up</b> twice, then <b>Right, Left, Right, Left, Right</b>. Choose <b>Enable installer and restart</b>, agree, and set a developer password.</li>
+          <li>Find the Roku's IP address: <b>Settings &gt; Network &gt; About</b>.</li>
+          <li>Type both below and click <b>Install on Roku</b>. CommsUnit Map opens on the TV, and stays on the Roku's home screen.</li>
+        </ol>
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <label class="small">Roku IP address<br><input id="rkIp" placeholder="192.168.1.50" style="width:10em"></label>
+          <label class="small">Developer password<br><input id="rkPw" type="password" autocomplete="off" style="width:10em"></label>
+          <button class="btn sm primary" id="rkGo" type="button">Install on Roku</button>
+          <a class="btn sm ghost" id="rkZip" href="#" download="commsunit-map-roku.zip">Download the channel</a>
+        </div>
+        <p class="hint" style="margin-top:8px">The channel has this computer's address and the map PIN built in. After a new PIN or port, install it again.</p>
+      </div>
       <div class="panel" id="updPanel">
         <h2>Updates</h2>
         <div id="updState" class="small" style="margin-bottom:10px"></div>
@@ -5416,7 +5442,7 @@ const KEPT = (() => {
     'Radio and interface': 'Radio settings are saved in direwolf.conf; which radio you picked is kept in CommsUnit\'s settings.',
     'Push to talk': 'PTT lines are saved in direwolf.conf; CAT push to talk is kept in CommsUnit\'s settings.',
     'Connections': 'Kept in CommsUnit\'s settings. Packet radios also add their channels to direwolf.conf.',
-    'TNC': CU, 'Backup and restore': 'Backups hold both CommsUnit\'s settings and direwolf.conf.', 'Windows service': 'Set up in Windows; nothing is saved in direwolf.conf.', 'Updates': CU,
+    'TNC': CU, 'Backup and restore': 'Backups hold both CommsUnit\'s settings and direwolf.conf.', 'Windows service': 'Set up in Windows; nothing is saved in direwolf.conf.', 'Updates': CU, 'Share the map': CU,
     'Tactical names': CU, 'Digipeater': CU, 'Internet gateway (IGate)': CU, 'Internet (APRS-IS)': CU, 'Answering queries': CU,
     'Aircraft (ADS-B)': CU, 'Ships (AIS)': CU, 'Address search': CU
   };
@@ -5477,9 +5503,38 @@ $('#updInstall').onclick = () => UPD.open();
 $('#updCheck').onclick = async () => { $('#updCheck').disabled = true; try { const r = await api('/api/update', {action:'check'}); UPD.st = r; UPD.render(); if (r.message) toast(r.message); } catch(e){ toast(e.message, true); UPD.load(); } };
 $('#updBack').onclick = async () => { if (!confirm('Go back to CommsUnit ' + (UPD.st && UPD.st.previous) + '?\n\nCommsUnit restarts, which takes about 15 seconds.')) return; try { await api('/api/update', {action:'rollback'}); UPD.restarting('Going back to CommsUnit ' + UPD.st.previous); } catch(e){ toast(e.message, true); } };
 ['#updAutoCheck', '#updAutoInstall'].forEach(id => $(id).onchange = async () => { try { UPD.st = await api('/api/update', {action:'settings', autoCheck:$('#updAutoCheck').checked, autoInstall:$('#updAutoInstall').checked}); UPD.render(); } catch(e){ toast(e.message, true); } });
+// Share the map (3.16): a view-only map on this network, and the Roku channel.
+const SHARE = {
+  st:null,
+  async load(){ try { this.st = await api('/api/share'); } catch(e){ return; } this.render(); },
+  render(){
+    const st = this.st || {}; if (!$('#sharePanel')) return;
+    $('#shOn').checked = !!st.on; $('#shPort').value = st.port || 8750; $('#shAge').value = String(st.age || 120);
+    if (document.activeElement !== $('#rkIp') && !$('#rkIp').value) $('#rkIp').value = st.roku || '';
+    $('#shFw').hidden = !st.windows;
+    $('#rkZip').href = '/roku-channel.zip?t=' + encodeURIComponent(TOKEN) + '&ip=' + encodeURIComponent($('#rkIp').value || '');
+    const urls = (st.urls || []);
+    $('#shState').innerHTML = !st.on ? '<span class="muted">Off. Nothing is shared.</span>'
+      : st.state === 'error' ? `<span class="bad">Couldn't share: ${esc(st.detail)}</span>`
+      : `Open ${urls.length ? urls.map(u => `<b class="mono">${esc(u)}</b>`).join(' or ') : 'this computer\'s address'} on another device, and enter the PIN <b class="mono" style="font-size:16px;letter-spacing:2px">${esc(st.pin)}</b>.`
+        + '<div class="hint">If another device can\'t open it, allow CommsUnit through Windows Firewall for private networks (the button below), and make sure that network is set to Private in Windows.</div>';
+  },
+  async set(body){ try { this.st = await api('/api/share', Object.assign({action:'set'}, body)); this.render(); } catch(e){ toast(e.message, true); this.load(); } }
+};
+$('#shOn').onchange = e => SHARE.set({on:e.target.checked});
+$('#shPort').onchange = e => SHARE.set({port:e.target.value});
+$('#shAge').onchange = e => SHARE.set({age:e.target.value});
+$('#shPin').onclick = () => { if (confirm('Make a new PIN? Screens using the old one, and the Roku channel, will need the new one.')) SHARE.set({newPin:true}); };
+$('#shFw').onclick = async () => { try { SHARE.st = await api('/api/share', {action:'firewall'}); SHARE.render(); toast('Windows Firewall now allows the map on private networks.'); } catch(e){ toast(e.message, true); } };
+$('#rkIp').oninput = () => SHARE.render();
+$('#rkGo').onclick = async () => {
+  const b = $('#rkGo'); b.disabled = true; const t = b.textContent; b.textContent = 'Installing…';
+  try { const r = await api('/api/share', {action:'roku', ip:$('#rkIp').value, password:$('#rkPw').value}); SHARE.st = r; SHARE.render(); toast(r.message); }
+  catch(e){ toast(e.message, true); } finally { b.disabled = false; b.textContent = t; }
+};
 const CFM = {
   groups:[
-    {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Windows service','Updates']},
+    {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Windows service','Share the map','Updates']},
     {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
     {id:'aprs', name:'APRS', h:['Beacon','Answering queries','Tactical names','Digipeater','Internet gateway']},
     {id:'air', name:'Aircraft and ships', h:['Aircraft (ADS-B)','Ships (AIS)','SDR receivers']},
@@ -9756,7 +9811,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); try { KEPT.mark(); } catch(e){} setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){} setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');
   let done = false; try { done = localStorage.getItem('dws.setupDone') === '1'; } catch(e){}

@@ -1,0 +1,12 @@
+' CommsUnit Map for Roku: a live, view-only picture of the CommsUnit map.
+sub Main()
+    screen = CreateObject("roSGScreen")
+    port = CreateObject("roMessagePort")
+    screen.SetMessagePort(port)
+    scene = screen.CreateScene("MapScene")
+    screen.Show()
+    while true
+        msg = Wait(0, port)
+        if type(msg) = "roSGScreenEvent" and msg.IsScreenClosed() then return
+    end while
+end sub

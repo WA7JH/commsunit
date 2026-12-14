@@ -1,0 +1,227 @@
+' The map: OpenStreetMap tiles from CommsUnit's tile cache, with CommsUnit's stations, objects, drawings,
+' aircraft and ships drawn on top. Refreshed every 5 seconds.
+sub init()
+    m.W = 1920 : m.H = 1080
+    m.cfg = ParseJson(ReadAsciiFile("pkg:/config.json"))
+    if m.cfg = invalid then m.cfg = {}
+    m.base = "http://" + m.cfg.host + ":" + m.cfg.port.ToStr()
+    m.pin = "pin=" + m.cfg.pin
+    m.home = [47.6, -122.6]
+    if m.cfg.lat <> invalid then m.home = [m.cfg.lat, m.cfg.lon]
+    m.center = [m.home[0], m.home[1]]
+    m.z = 11
+    m.labels = true
+    m.items = []
+    m.gotHome = false
+    m.tiles = m.top.findNode("tiles")
+    m.shapes = m.top.findNode("shapes")
+    m.marks = m.top.findNode("marks")
+    m.top.findNode("title").font = "font:MediumBoldSystemFont"
+    m.top.findNode("counts").font = "font:SmallSystemFont"
+    m.top.findNode("help").font = "font:SmallestSystemFont"
+    m.top.findNode("status").font = "font:SmallestSystemFont"
+    m.timer = m.top.findNode("refresh")
+    m.timer.observeField("fire", "load")
+    m.timer.control = "start"
+    m.top.setFocus(true)
+    drawTiles()
+    load()
+end sub
+
+' ---- Web Mercator: degrees to world pixels at zoom z
+function worldX(lon as float, z as integer) as float
+    return (lon + 180.0) / 360.0 * 256.0 * (2 ^ z)
+end function
+function worldY(lat as float, z as integer) as float
+    r = lat * 3.14159265 / 180.0
+    return (1.0 - Log(Tan(r) + 1.0 / Cos(r)) / 3.14159265) / 2.0 * 256.0 * (2 ^ z)
+end function
+function lonOf(x as float, z as integer) as float
+    return x / (256.0 * (2 ^ z)) * 360.0 - 180.0
+end function
+function latOf(y as float, z as integer) as float
+    n = 3.14159265 - 2.0 * 3.14159265 * y / (256.0 * (2 ^ z))
+    e = Exp(n)
+    return 180.0 / 3.14159265 * Atn(0.5 * (e - 1.0 / e))
+end function
+function screenXY(lat as float, lon as float) as object
+    return [worldX(lon, m.z) - worldX(m.center[1], m.z) + m.W / 2, worldY(lat, m.z) - worldY(m.center[0], m.z) + m.H / 2]
+end function
+
+sub drawTiles()
+    m.tiles.removeChildrenIndex(m.tiles.getChildCount(), 0)
+    cx = worldX(m.center[1], m.z) : cy = worldY(m.center[0], m.z)
+    left = cx - m.W / 2 : top = cy - m.H / 2
+    n = Int(2 ^ m.z)
+    tx0 = Int(left / 256) : ty0 = Int(top / 256)
+    tx1 = Int((left + m.W) / 256) : ty1 = Int((top + m.H) / 256)
+    for ty = ty0 to ty1
+        if ty >= 0 and ty < n then
+            for tx = tx0 to tx1
+                x = tx mod n
+                if x < 0 then x = x + n
+                p = CreateObject("roSGNode", "Poster")
+                p.width = 256 : p.height = 256
+                p.translation = [tx * 256 - left, ty * 256 - top]
+                p.loadDisplayMode = "noScale"
+                p.uri = m.base + "/tile/" + m.z.ToStr() + "/" + x.ToStr() + "/" + ty.ToStr() + ".png?" + m.pin
+                m.tiles.appendChild(p)
+            end for
+        end if
+    end for
+end sub
+
+sub load()
+    t = CreateObject("roSGNode", "Fetch")
+    t.url = m.base + "/items.json?" + m.pin
+    t.observeField("result", "loaded")
+    t.observeField("error", "failed")
+    t.control = "run"
+    m.task = t
+end sub
+
+sub failed()
+    m.top.findNode("status").text = m.task.error + "; retrying"
+end sub
+
+sub loaded()
+    d = m.task.result
+    if d = invalid then return
+    m.items = d.items
+    if d.name <> invalid and d.name <> "" then m.top.findNode("title").text = d.name + "  ·  CommsUnit map (view-only)"
+    if not m.gotHome and d.home <> invalid then
+        m.home = [d.home.lat, d.home.lon]
+        m.center = [d.home.lat, d.home.lon]
+        m.gotHome = true
+        drawTiles()
+    end if
+    drawItems()
+    dt = CreateObject("roDateTime") : dt.ToLocalTime()
+    hh = dt.GetHours() : mm = dt.GetMinutes() : ss = dt.GetSeconds()
+    m.top.findNode("status").text = "Updated " + Right("0" + hh.ToStr(), 2) + ":" + Right("0" + mm.ToStr(), 2) + ":" + Right("0" + ss.ToStr(), 2)
+end sub
+
+function hex2(c as string) as string
+    v = Asc(c)
+    h = "0123456789abcdef"
+    return Mid(h, Int(v / 16) + 1, 1) + Mid(h, (v mod 16) + 1, 1)
+end function
+
+' a line from a to b, as a thin rotated rectangle
+sub segment(a as object, b as object, color as string)
+    dx = b[0] - a[0] : dy = b[1] - a[1]
+    length = Sqr(dx * dx + dy * dy)
+    if length < 1 then return
+    r = CreateObject("roSGNode", "Rectangle")
+    r.width = length : r.height = 4
+    r.color = "0x" + Mid(color, 2) + "F0"
+    r.translation = [a[0], a[1] - 2]
+    r.scaleRotateCenter = [0, 2]
+    if dx = 0 then
+        ang = 3.14159265 / 2
+        if dy < 0 then ang = -ang
+    else
+        ang = Atn(dy / dx)
+        if dx < 0 then ang = ang + 3.14159265
+    end if
+    r.rotation = -ang
+    m.shapes.appendChild(r)
+end sub
+
+sub drawItems()
+    m.marks.removeChildrenIndex(m.marks.getChildCount(), 0)
+    m.shapes.removeChildrenIndex(m.shapes.getChildCount(), 0)
+    counts = { s: 0, o: 0, a: 0, v: 0 }
+    shown = 0
+    for each it in m.items
+        counts[it.k] = counts[it.k] + 1
+        if it.shapes <> invalid then
+            for each sh in it.shapes
+                pts = []
+                for each p in sh.pts
+                    pts.Push(screenXY(p[0], p[1]))
+                end for
+                for i = 1 to pts.Count() - 1
+                    segment(pts[i - 1], pts[i], sh.color)
+                end for
+                if sh.closed and pts.Count() > 2 then segment(pts[pts.Count() - 1], pts[0], sh.color)
+            end for
+        end if
+        xy = screenXY(it.lat, it.lon)
+        if xy[0] > -40 and xy[0] < m.W + 40 and xy[1] > 40 and xy[1] < m.H - 20 and shown < 500 then
+            shown = shown + 1
+            g = CreateObject("roSGNode", "Group")
+            g.translation = [xy[0], xy[1]]
+            p = CreateObject("roSGNode", "Poster")
+            p.width = 36 : p.height = 36
+            p.translation = [-18, -18]
+            p.uri = m.base + "/symbol/" + hex2(it.st) + "/" + hex2(it.sc) + ".png?" + m.pin
+            crs = -1
+            if it.crs <> invalid then crs = it.crs
+            if (it.k = "a" or it.k = "v") and crs >= 0 then
+                p.scaleRotateCenter = [18, 18]
+                p.rotation = -(crs * 3.14159265 / 180.0)
+            end if
+            g.appendChild(p)
+            if it.emerg <> invalid and it.emerg = true then
+                ring = CreateObject("roSGNode", "Rectangle")
+                ring.width = 44 : ring.height = 44 : ring.translation = [-22, -22] : ring.color = "0xFF3B3B60"
+                g.insertChild(ring, 0)
+            end if
+            if m.labels then
+                bgl = CreateObject("roSGNode", "Rectangle")
+                l = CreateObject("roSGNode", "Label")
+                l.font = "font:SmallestBoldSystemFont"
+                l.text = it.name
+                l.color = "0xFFFFFFFF"
+                l.translation = [22, -14]
+                bgl.translation = [20, -14]
+                bgl.width = Len(it.name) * 13 + 8 : bgl.height = 28
+                bgl.color = "0x141B21B0"
+                g.appendChild(bgl)
+                g.appendChild(l)
+            end if
+            m.marks.appendChild(g)
+        end if
+    end for
+    txt = counts.s.ToStr() + " stations   " + counts.o.ToStr() + " objects"
+    if counts.a > 0 then txt = txt + "   " + counts.a.ToStr() + " aircraft"
+    if counts.v > 0 then txt = txt + "   " + counts.v.ToStr() + " ships"
+    m.top.findNode("counts").text = txt
+end sub
+
+sub moveBy(dx as float, dy as float)
+    x = worldX(m.center[1], m.z) + dx
+    y = worldY(m.center[0], m.z) + dy
+    m.center = [latOf(y, m.z), lonOf(x, m.z)]
+    drawTiles()
+    drawItems()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "left" then
+        moveBy(-m.W / 4, 0)
+    else if key = "right" then
+        moveBy(m.W / 4, 0)
+    else if key = "up" then
+        moveBy(0, -m.H / 4)
+    else if key = "down" then
+        moveBy(0, m.H / 4)
+    else if key = "fastforward" or key = "play" then
+        if m.z < 18 then m.z = m.z + 1
+        drawTiles() : drawItems()
+    else if key = "rewind" or key = "replay" then
+        if m.z > 3 then m.z = m.z - 1
+        drawTiles() : drawItems()
+    else if key = "OK" then
+        m.center = [m.home[0], m.home[1]] : m.z = 11
+        drawTiles() : drawItems()
+    else if key = "options" then
+        m.labels = not m.labels
+        drawItems()
+    else
+        return false
+    end if
+    return true
+end function

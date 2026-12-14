@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.15.1.0")]
+[assembly: AssemblyVersion("3.16.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.15.1.0")]
+[assembly: AssemblyFileVersion("3.16.0.0")]
 
 namespace CommsUnit
 {
@@ -6161,7 +6161,7 @@ namespace CommsUnit
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -7073,6 +7073,8 @@ namespace CommsUnit
 
     static class Ais
     {
+        public static List<Ship> Snapshot() { lock (gate) return ships.Values.ToList(); }
+
         static readonly object gate = new object();
         static readonly Dictionary<string, Ship> ships = new Dictionary<string, Ship>();
         // Aids to navigation (AIS message 21): buoys, beacons, lights; virtual ones exist only in AIS.
@@ -8781,6 +8783,405 @@ namespace CommsUnit
         }
     }
 
+    // ---------------------------------------------------------------- Share the map (3.16): a view-only map on the local network
+    // A separate listener on all addresses (default port 8750) that serves only the map: a page, the map items as JSON,
+    // map tiles and symbols. Nothing it serves can change anything or transmit. It needs its own PIN (not the app's key).
+    // The CommsUnit Roku channel reads the same items and tiles.
+    static class MapShare
+    {
+        static TcpListener listener; static readonly object gate = new object();
+        public static string State = "off", Detail = "";
+        public static bool On { get { return Settings.Get("shareOn") == "true"; } }
+        public static int Port { get { int p; return int.TryParse(Settings.Get("sharePort"), out p) && p > 1024 && p < 65536 ? p : 8750; } }
+        public static string Pin
+        {
+            get
+            {
+                var p = Settings.Get("sharePin");
+                if (string.IsNullOrEmpty(p)) { p = NewPin(); Settings.Set("sharePin", p); }
+                return p;
+            }
+        }
+        static string NewPin() { var b = new byte[4]; using (var r = System.Security.Cryptography.RandomNumberGenerator.Create()) r.GetBytes(b); return (BitConverter.ToUInt32(b, 0) % 900000 + 100000).ToString(); }
+        public static int MaxAgeMin { get { int m; return int.TryParse(Settings.Get("shareAge"), out m) && m >= 10 && m <= 1440 ? m : 120; } }
+
+        public static void Init() { if (On) Start(); }
+        public static void Start()
+        {
+            lock (gate)
+            {
+                Stop();
+                try
+                {
+                    var l = new TcpListener(IPAddress.Any, Port); l.Start(); listener = l;
+                    State = "on"; Detail = "";
+                    new Thread(() => Accept(l)) { IsBackground = true, Name = "map-share" }.Start();
+                    Log.Write("Map sharing: view-only map on port " + Port + " (" + string.Join(", ", Addresses()) + ")");
+                }
+                catch (Exception ex) { State = "error"; Detail = "port " + Port + " is in use or blocked: " + ex.Message; Log.Write("Map sharing: " + Detail); }
+            }
+        }
+        public static void Stop() { lock (gate) { if (listener != null) { try { listener.Stop(); } catch { } listener = null; } State = "off"; } }
+        public static List<string> Addresses()
+        {
+            var r = new List<string>();
+            try
+            {
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+                    foreach (var a in ni.GetIPProperties().UnicastAddresses)
+                        if (a.Address.AddressFamily == AddressFamily.InterNetwork && !a.Address.ToString().StartsWith("169.254.")) r.Add(a.Address.ToString());
+                }
+            }
+            catch { }
+            return r.Distinct().ToList();
+        }
+        public static Dictionary<string, object> Status()
+        {
+            return new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port }, { "pin", Pin }, { "age", MaxAgeMin },
+                { "urls", Addresses().Select(a => "http://" + a + ":" + Port + "/").ToList() }, { "roku", Settings.Get("rokuIp") ?? "" }, { "windows", Program.IsWindows } };
+        }
+        public static void Configure(Dictionary<string, object> b)
+        {
+            Func<string, string> S = k => { object v; return b.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : null; };
+            if (S("port") != null) { int p; if (int.TryParse(S("port"), out p) && p > 1024 && p < 65536) Settings.Set("sharePort", p.ToString()); else throw new Exception("Use a port from 1025 to 65535."); }
+            if (S("age") != null) Settings.Set("shareAge", S("age"));
+            if (S("newPin") == "True" || S("newPin") == "true") { Settings.Set("sharePin", NewPin()); Log.Write("Map sharing: new PIN; viewers need the new one"); }
+            if (S("on") != null) Settings.Set("shareOn", S("on") == "True" || S("on") == "true" ? "true" : "false");
+            if (On) Start(); else { Stop(); Log.Write("Map sharing: off"); }
+        }
+        // Windows Firewall: allow the port on private networks only (one administrator prompt; none as the service).
+        public static void AllowFirewall()
+        {
+            if (!Program.IsWindows) throw new Exception("Only on Windows.");
+            string args = "advfirewall firewall add rule name=\"CommsUnit map sharing\" dir=in action=allow protocol=TCP localport=" + Port + " profile=private,domain";
+            var psi = new ProcessStartInfo("netsh.exe", "advfirewall firewall delete rule name=\"CommsUnit map sharing\"") { CreateNoWindow = true, UseShellExecute = false };
+            try { if (Program.ServiceMode) Process.Start(psi).WaitForExit(10000); } catch { }
+            psi = new ProcessStartInfo("netsh.exe", args) { CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
+            if (Program.ServiceMode) psi.UseShellExecute = false; else { psi.UseShellExecute = true; psi.Verb = "runas"; }
+            var p = Process.Start(psi); p.WaitForExit(30000);
+            Log.Write("Map sharing: Windows Firewall allows port " + Port + " on private networks");
+        }
+
+        // ---- serving
+        static void Accept(TcpListener l)
+        {
+            while (true)
+            {
+                TcpClient c;
+                try { c = l.AcceptTcpClient(); } catch { if (listener != l) return; Thread.Sleep(200); continue; }
+                ThreadPool.QueueUserWorkItem(_ => { try { using (c) Handle(c); } catch { } });
+            }
+        }
+        static void Handle(TcpClient c)
+        {
+            c.ReceiveTimeout = 10000; c.SendTimeout = 30000;
+            var s = c.GetStream();
+            // read the request head (GET only; no body)
+            var head = new StringBuilder(); int prev = -1, cur, n = 0; var last4 = new Queue<int>();
+            while ((cur = s.ReadByte()) >= 0 && n++ < 8192)
+            {
+                head.Append((char)cur);
+                if (head.Length >= 4 && head.ToString(head.Length - 4, 4) == "\r\n\r\n") break;
+                prev = cur;
+            }
+            var lines = head.ToString().Split(new[] { "\r\n" }, StringSplitOptions.None);
+            var first = lines[0].Split(' ');
+            if (first.Length < 2) return;
+            if (first[0] != "GET" && first[0] != "HEAD") { HttpServer.Send(s, 405, "text/plain", Encoding.ASCII.GetBytes("view-only")); return; }
+            string target = first[1], path = target, query = "";
+            int qi = target.IndexOf('?'); if (qi >= 0) { path = target.Substring(0, qi); query = target.Substring(qi + 1); }
+            var q = new Dictionary<string, string>();
+            foreach (var kv in query.Split('&')) { int e = kv.IndexOf('='); if (e > 0) q[Uri.UnescapeDataString(kv.Substring(0, e))] = Uri.UnescapeDataString(kv.Substring(e + 1).Replace('+', ' ')); }
+            string cookiePin = null;
+            foreach (var h in lines.Skip(1))
+                if (h.StartsWith("Cookie:", StringComparison.OrdinalIgnoreCase))
+                    foreach (var part in h.Substring(7).Split(';')) { var p = part.Trim(); if (p.StartsWith("cupin=")) cookiePin = p.Substring(6); }
+            string given; q.TryGetValue("pin", out given);
+            bool ok = (given ?? cookiePin) == Pin;
+            string setCookie = given != null && ok ? "Set-Cookie: cupin=" + Pin + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000\r\n" : "";
+            if (path == "/leaflet.js") { HttpServer.Send(s, 200, "text/javascript; charset=utf-8", HttpServer.Resource("leaflet.js")); return; }
+            if (path == "/leaflet.css") { HttpServer.Send(s, 200, "text/css; charset=utf-8", HttpServer.Resource("leaflet.css")); return; }
+            if (path == "/sym0.png" || path == "/sym1.png" || path == "/sym2.png" || path == "/icon.png") { HttpServer.Send(s, 200, "image/png", HttpServer.Resource(path.Substring(1)), "Cache-Control: max-age=86400\r\n"); return; }
+            if (!ok)
+            {
+                if (path == "/" || path == "/map") { HttpServer.Send(s, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(PinPage(given != null))); return; }
+                HttpServer.Send(s, 403, "text/plain", Encoding.ASCII.GetBytes("PIN needed")); return;
+            }
+            if (path == "/" || path == "/map") { HttpServer.Send(s, 200, "text/html; charset=utf-8", HttpServer.Resource("share.html"), setCookie); return; }
+            if (path == "/items.json") { HttpServer.Send(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Program.Json.Serialize(Items()))); return; }
+            if (path.StartsWith("/tile/")) { Tiles.Serve(path, s); return; }
+            if (path.StartsWith("/symbol/")) { Symbol(path, s); return; }
+            HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not here"));
+        }
+        static string PinPage(bool wrong)
+        {
+            return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>CommsUnit map</title><style>body{font:16px system-ui,sans-serif;background:#141b21;color:#e7edf1;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}form{background:#1d262d;padding:28px;border-radius:10px;border:1px solid #2c3840;text-align:center}input{font-size:24px;width:7em;text-align:center;letter-spacing:4px;padding:8px;border-radius:6px;border:1px solid #445;background:#0f1418;color:#fff}button{font-size:16px;margin-top:14px;padding:9px 22px;border:0;border-radius:6px;background:#f0b03c;color:#111;font-weight:600}p{color:#9fb0ba;font-size:14px}.bad{color:#ff7a7a}</style></head><body><form method=\"get\" action=\"/\"><h2 style=\"margin:0 0 6px\">CommsUnit map</h2><p>View-only. Enter the map PIN from the station's Configuration.</p>" + (wrong ? "<p class=\"bad\">That PIN isn't right.</p>" : "") + "<input name=\"pin\" inputmode=\"numeric\" autocomplete=\"off\" autofocus aria-label=\"Map PIN\"><br><button>Show the map</button></form></body></html>";
+        }
+        // One APRS symbol as its own 48 px PNG (for the Roku channel, which can't crop a sprite sheet).
+        static readonly Dictionary<string, byte[]> symCache = new Dictionary<string, byte[]>();
+        static void Symbol(string path, Stream s)
+        {
+            // /symbol/<table hex>/<code hex>.png
+            var m = System.Text.RegularExpressions.Regex.Match(path, @"^/symbol/([0-9a-f]{2})/([0-9a-f]{2})\.png$");
+            if (!m.Success) { HttpServer.Send(s, 404, "text/plain", new byte[0]); return; }
+            int t = Convert.ToInt32(m.Groups[1].Value, 16), code = Convert.ToInt32(m.Groups[2].Value, 16) - 33;
+            if (code < 0 || code >= 94) { HttpServer.Send(s, 404, "text/plain", new byte[0]); return; }
+            string key = path; byte[] png;
+            lock (symCache) symCache.TryGetValue(key, out png);
+            if (png == null)
+            {
+                Func<string, System.Drawing.Bitmap> sheet = name => new System.Drawing.Bitmap(new MemoryStream(HttpServer.Resource(name)));
+                using (var sh = sheet(t == '/' ? "sym0.png" : "sym1.png"))
+                using (var bmp = new System.Drawing.Bitmap(48, 48))
+                using (var g = System.Drawing.Graphics.FromImage(bmp))
+                {
+                    int cw = sh.Width / 16, ch = sh.Height / 6;
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(sh, new System.Drawing.Rectangle(0, 0, 48, 48), new System.Drawing.Rectangle((code % 16) * cw, (code / 16) * ch, cw, ch), System.Drawing.GraphicsUnit.Pixel);
+                    if (t != '/' && t != '\\' && t - 33 >= 0 && t - 33 < 94)
+                        using (var ov = sheet("sym2.png")) { int o = t - 33; g.DrawImage(ov, new System.Drawing.Rectangle(0, 0, 48, 48), new System.Drawing.Rectangle((o % 16) * cw, (o / 16) * ch, cw, ch), System.Drawing.GraphicsUnit.Pixel); }
+                    using (var ms = new MemoryStream()) { bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png); png = ms.ToArray(); }
+                }
+                lock (symCache) symCache[key] = png;
+            }
+            HttpServer.Send(s, 200, "image/png", png, "Cache-Control: max-age=86400\r\n");
+        }
+
+        // ---- what's on the map: stations and objects heard (radio, internet, linked stations), your objects, aircraft, ships
+        public static Dictionary<string, object> Items()
+        {
+            long now = Jobs.Now(), cut = now - MaxAgeMin * 60000L;
+            var byKey = new Dictionary<string, KeyValuePair<long, string>>();
+            foreach (var kv in IsCache.Snapshot().Concat(RfCache.Snapshot()))
+            {
+                if (kv.Value.Key < cut) continue;
+                KeyValuePair<long, string> have;
+                if (!byKey.TryGetValue(kv.Key, out have) || have.Key < kv.Value.Key) byKey[kv.Key] = kv.Value;
+            }
+            var items = new List<Dictionary<string, object>>();
+            var killed = new HashSet<string>();
+            foreach (var kv in byKey)
+            {
+                var p = Aprs.Parse(kv.Value.Value); if (p == null || p.Lat == null) continue;
+                if (p.Kill) { killed.Add(kv.Key); continue; }
+                items.Add(p.ToItem(kv.Key, kv.Value.Key));
+            }
+            foreach (var o in ObjectBeacons.List())
+            {
+                object v; if (o.TryGetValue("paused", out v) && Convert.ToString(v) == "1") continue;
+                string name = Convert.ToString(o.ContainsKey("name") ? o["name"] : ""), sym = Convert.ToString(o.ContainsKey("sym") ? o["sym"] : "/r");
+                double la, lo; if (!double.TryParse(Convert.ToString(o["lat"], System.Globalization.CultureInfo.InvariantCulture), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out la) || !double.TryParse(Convert.ToString(o["lon"], System.Globalization.CultureInfo.InvariantCulture), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lo)) continue;
+                string key = "obj:" + name.Trim(); items.RemoveAll(x => (string)x["id"] == key);
+                var line = "ME>APDW18:;" + name.PadRight(9).Substring(0, 9) + "*000000z" + ObjectBeacons.Position(o) + Convert.ToString(o.ContainsKey("comment") ? o["comment"] : "");
+                var p = Aprs.Parse(line);
+                if (p != null && p.Lat != null) { var it = p.ToItem(key, now); it["own"] = true; items.Add(it); }
+            }
+            foreach (var a in Adsb.Snapshot())
+            {
+                if (double.IsNaN(a.Lat) || (DateTime.UtcNow - a.PosTime).TotalSeconds > 90) continue;
+                items.Add(new Dictionary<string, object> { { "id", "ac:" + a.Hex }, { "k", "a" }, { "name", string.IsNullOrEmpty(a.Call) ? a.Hex.ToUpperInvariant() : a.Call.Trim() },
+                    { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "crs", a.Track }, { "spd", a.Speed < 0 ? -1 : (int)Math.Round(a.Speed * 1.852) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt },
+                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now } });
+            }
+            foreach (var v in Ais.Snapshot())
+            {
+                if (double.IsNaN(v.Lat) || (DateTime.UtcNow - v.Seen).TotalMinutes > 20) continue;
+                items.Add(new Dictionary<string, object> { { "id", "ship:" + v.Mmsi }, { "k", "v" }, { "name", string.IsNullOrEmpty(v.Name) ? v.Mmsi : v.Name.Trim() },
+                    { "lat", Math.Round(v.Lat, 5) }, { "lon", Math.Round(v.Lon, 5) }, { "crs", v.Cog < 0 ? (v.Heading >= 0 && v.Heading < 360 ? v.Heading : -1) : (int)v.Cog }, { "spd", v.Sog < 0 ? -1 : (int)Math.Round(v.Sog * 1.852) },
+                    { "st", "/" }, { "sc", "s" }, { "ts", now } });
+            }
+            var me = Station.Pos();
+            return new Dictionary<string, object> { { "ts", now }, { "name", Links.MyName ?? "" }, { "call", Station.Call() ?? "" },
+                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items } };
+        }
+
+        // ---- the Roku channel: the channel's files with this station's address and PIN, as the zip Roku installs
+        static readonly string[] RokuFiles = { "manifest", "source/main.brs", "components/MapScene.xml", "components/MapScene.brs", "components/Fetch.xml", "components/Fetch.brs", "images/icon_hd.png", "images/icon_fhd.png", "images/splash_fhd.png" };
+        public static string AddressFor(string rokuIp)
+        {
+            var all = Addresses(); if (all.Count == 0) return "127.0.0.1";
+            if (!string.IsNullOrEmpty(rokuIp)) { var pre = string.Join(".", rokuIp.Split('.').Take(3)) + "."; var same = all.FirstOrDefault(a => a.StartsWith(pre)); if (same != null) return same; }
+            return all[0];
+        }
+        public static byte[] RokuZip(string rokuIp)
+        {
+            var me = Station.Pos();
+            var cfg = new Dictionary<string, object> { { "host", AddressFor(rokuIp) }, { "port", Port }, { "pin", Pin } };
+            if (me != null) { cfg["lat"] = me["lat"]; cfg["lon"] = me["lon"]; }
+            using (var ms = new MemoryStream())
+            {
+                using (var z = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
+                {
+                    foreach (var f in RokuFiles) { var e = z.CreateEntry(f); using (var o = e.Open()) { var b = HttpServer.Resource("roku/" + f); o.Write(b, 0, b.Length); } }
+                    var c = z.CreateEntry("config.json"); using (var o = c.Open()) { var b = Encoding.UTF8.GetBytes(Program.Json.Serialize(cfg)); o.Write(b, 0, b.Length); }
+                }
+                return ms.ToArray();
+            }
+        }
+        // Install it on a Roku in developer mode: its installer page takes the zip (user rokudev, the developer password).
+        public static string InstallRoku(string ip, string password)
+        {
+            if (string.IsNullOrWhiteSpace(ip)) throw new Exception("Type the Roku's IP address (Settings > Network > About on the Roku).");
+            if (!On) throw new Exception("Turn on Share the map first: the Roku reads the map from it.");
+            ip = ip.Trim(); Settings.Set("rokuIp", ip);
+            var zip = RokuZip(ip); string boundary = "----CommsUnit" + DateTime.UtcNow.Ticks.ToString("x");
+            var body = new MemoryStream();
+            Action<string> w = t => { var b = Encoding.UTF8.GetBytes(t); body.Write(b, 0, b.Length); };
+            w("--" + boundary + "\r\nContent-Disposition: form-data; name=\"mysubmit\"\r\n\r\nInstall\r\n");
+            w("--" + boundary + "\r\nContent-Disposition: form-data; name=\"archive\"; filename=\"commsunit-map.zip\"\r\nContent-Type: application/zip\r\n\r\n"); body.Write(zip, 0, zip.Length); w("\r\n--" + boundary + "--\r\n");
+            var rq = (HttpWebRequest)WebRequest.Create("http://" + ip + "/plugin_install");
+            rq.Method = "POST"; rq.ContentType = "multipart/form-data; boundary=" + boundary; rq.Timeout = 60000;
+            rq.Credentials = new NetworkCredential("rokudev", password ?? ""); rq.PreAuthenticate = false; rq.AllowWriteStreamBuffering = true;
+            var data = body.ToArray(); rq.ContentLength = data.Length;
+            try
+            {
+                using (var o = rq.GetRequestStream()) o.Write(data, 0, data.Length);
+                using (var r = (HttpWebResponse)rq.GetResponse()) using (var sr = new StreamReader(r.GetResponseStream()))
+                {
+                    var page = sr.ReadToEnd();
+                    if (page.Contains("Install Success") || page.Contains("Identical to previous version")) { Log.Write("Roku: CommsUnit Map installed on " + ip); return "Installed on the Roku. It opens the CommsUnit Map now; afterward it's on the Roku's home screen."; }
+                    var m = System.Text.RegularExpressions.Regex.Match(page, @"<font color=""red"">([^<]+)</font>");
+                    throw new Exception(m.Success ? m.Groups[1].Value : "the Roku didn't say it installed");
+                }
+            }
+            catch (WebException ex)
+            {
+                var hr = ex.Response as HttpWebResponse;
+                if (hr != null && hr.StatusCode == HttpStatusCode.Unauthorized) throw new Exception("The Roku refused the developer password.");
+                throw new Exception("Couldn't reach the Roku's installer at " + ip + ". Is developer mode on? (" + ex.Message + ")");
+            }
+        }
+    }
+
+    // APRS position parsing on the host (ported from the page's parser): positions, objects, items, compressed, Mic-E,
+    // and drawings (area objects and multiline polygons).
+    class Aprs
+    {
+        public string Src, Name, SymT = "/", SymC = "/", Comment = "";
+        public double? Lat, Lon; public int Course = -1, Speed = -1; public bool Kill, IsObj, Emerg, ViaIs;
+        public List<Dictionary<string, object>> Shapes;
+        static readonly System.Text.RegularExpressions.Regex PosRx = new System.Text.RegularExpressions.Regex(@"^(\d{2})([\d ]{2}\.[\d ]{2})([NS])(.)(\d{3})([\d ]{2}\.[\d ]{2})([EW])(.)");
+        static readonly string[] Colors = { "#111111", "#2f6bff", "#29b34a", "#22c3d6", "#e5484d", "#b05ce0", "#f0d020", "#b8c2c8", "#3a3a3a", "#1f3f8f", "#1f6e33", "#1a7380", "#8c2b2e", "#6b3a87", "#8f7d14", "#6d767c" };
+        static double P(string s) { return double.Parse(s, System.Globalization.CultureInfo.InvariantCulture); }
+        public static Aprs Parse(string raw)
+        {
+            try
+            {
+                int c = raw.IndexOf(':'); if (c < 0) return null;
+                string head = raw.Substring(0, c), info = raw.Substring(c + 1);
+                int gt = head.IndexOf('>'); if (gt < 1 || info.Length == 0) return null;
+                var r = new Aprs { Src = head.Substring(0, gt).TrimEnd('*') };
+                var rest = head.Substring(gt + 1).Split(',');
+                r.ViaIs = rest.Skip(1).Any(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"^(TCPIP|TCPXX|qA.)\*?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+                char t = info[0];
+                if (t == '}') return Parse(info.Substring(1));
+                bool got = false;
+                if (t == '!' || t == '=') got = r.Pos(info.Substring(1));
+                else if ((t == '/' || t == '@') && info.Length > 8) got = r.Pos(info.Substring(8));
+                else if (t == ';' && info.Length >= 18) { r.Name = info.Substring(1, 9).TrimEnd(); r.Kill = info[10] == '_'; r.IsObj = true; got = r.Pos(info.Substring(18)); }
+                else if (t == ')')
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(info, @"^\)([\x20-\x7e]{3,9}?)([!_])");
+                    if (m.Success) { r.Name = m.Groups[1].Value.Trim(); r.Kill = m.Groups[2].Value == "_"; r.IsObj = true; got = r.Pos(info.Substring(m.Length)); }
+                }
+                else if ((t == '`' || t == '\'' || t == '\x1c' || t == '\x1d') && info.Length >= 9) got = r.MicE(rest[0], info);
+                if (!got && !r.Kill) return r;
+                if (r.Comment != null && r.Shapes == null) r.Multi(r.Comment);
+                return r;
+            }
+            catch { return null; }
+        }
+        bool Pos(string s)
+        {
+            var m = PosRx.Match(s);
+            if (m.Success)
+            {
+                double lat = (P(m.Groups[1].Value) + P(m.Groups[2].Value.Replace(' ', '0')) / 60) * (m.Groups[3].Value == "S" ? -1 : 1);
+                double lon = (P(m.Groups[5].Value) + P(m.Groups[6].Value.Replace(' ', '0')) / 60) * (m.Groups[7].Value == "W" ? -1 : 1);
+                Lat = lat; Lon = lon; SymT = m.Groups[4].Value; SymC = m.Groups[8].Value; Comment = s.Length > 19 ? s.Substring(19) : "";
+                if (SymT == "\\" && SymC == "l" && Area(lat, lon, Comment)) return true;
+                var cs = System.Text.RegularExpressions.Regex.Match(Comment, @"^(\d{3})/(\d{3})");
+                if (cs.Success && SymC != "_") { Course = int.Parse(cs.Groups[1].Value); Speed = (int)Math.Round(int.Parse(cs.Groups[2].Value) * 1.852); Comment = Comment.Substring(7); }
+                return true;
+            }
+            if (s.Length >= 10 && System.Text.RegularExpressions.Regex.IsMatch(s.Substring(0, 1), @"^[/\\A-Za-j]$") && System.Text.RegularExpressions.Regex.IsMatch(s.Substring(1, 8), @"^[!-{]{8}$"))
+            {
+                Func<string, double> b91 = x => x.Aggregate(0.0, (a, ch) => a * 91 + ch - 33);
+                double lat = 90 - b91(s.Substring(1, 4)) / 380926, lon = -180 + b91(s.Substring(5, 4)) / 190463;
+                if (Math.Abs(lat) > 90 || Math.Abs(lon) > 180) return false;
+                char tab = s[0]; if (tab >= 'a' && tab <= 'j') tab = (char)(tab - 49);
+                Lat = lat; Lon = lon; SymT = tab.ToString(); SymC = s[9].ToString(); Comment = s.Length > 13 ? s.Substring(13) : "";
+                return true;
+            }
+            return false;
+        }
+        bool MicE(string dst, string info)
+        {
+            string d = dst.Split('-')[0]; if (d.Length < 6) return false;
+            Func<char, int> dig = ch => ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'A' && ch <= 'J' ? ch - 'A' : ch >= 'P' && ch <= 'Y' ? ch - 'P' : (ch == 'K' || ch == 'L' || ch == 'Z') ? 0 : -1;
+            var n = d.Substring(0, 6).Select(dig).ToArray(); if (n.Any(x => x < 0)) return false;
+            double lat = n[0] * 10 + n[1] + (n[2] * 10 + n[3] + (n[4] * 10 + n[5]) / 100.0) / 60;
+            Func<char, bool> hi = ch => ch >= 'P' && ch <= 'Z';
+            if (!hi(d[3])) lat = -lat;
+            int off = hi(d[4]) ? 100 : 0; bool west = hi(d[5]);
+            Func<int, int> b = i => info[i] - 28;
+            int deg = b(1) + off; if (deg >= 180 && deg <= 189) deg -= 80; else if (deg >= 190 && deg <= 199) deg -= 190;
+            int min = b(2); if (min >= 60) min -= 60;
+            double lon = deg + (min + b(3) / 100.0) / 60; if (west) lon = -lon;
+            int sp = b(4) * 10 + b(5) / 10, course = (b(5) % 10) * 100 + b(6);
+            if (sp >= 800) sp -= 800; if (course >= 400) course -= 400;
+            if (Math.Abs(lat) > 90 || Math.Abs(lon) > 180) return false;
+            Lat = lat; Lon = lon; SymC = info[7].ToString(); SymT = info[8].ToString(); Speed = (int)Math.Round(sp * 1.852); Course = course; Comment = info.Length > 9 ? info.Substring(9) : "";
+            Emerg = d.Substring(0, 3).All(ch => (ch >= '0' && ch <= '9') || ch == 'L');
+            return true;
+        }
+        // Area object (APRS 1.0.1): Tyy/Cxx after the symbol. Turned into a point list.
+        bool Area(double lat, double lon, string c)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(c ?? "", @"^(\d)(\d\d)([/1])(\d)(\d\d)(\{(\d{1,4})\})?");
+            if (!m.Success) return false;
+            int color = (m.Groups[3].Value == "1" ? 10 : 0) + int.Parse(m.Groups[4].Value); if (color > 15) return false;
+            int t = int.Parse(m.Groups[1].Value); double dy = Math.Pow(int.Parse(m.Groups[2].Value), 2) / 1500, dx = Math.Pow(int.Parse(m.Groups[5].Value), 2) / 1500;
+            Comment = c.Substring(m.Length).Trim();
+            var pts = new List<double[]>(); bool closed = true;
+            Action<double, double> ell = (ry, rx) => { for (int i = 0; i < 48; i++) { double a = i / 48.0 * 2 * Math.PI; pts.Add(new[] { lat + ry * Math.Sin(a), lon + rx * Math.Cos(a) }); } };
+            if (t == 0 || t == 5) ell(dy, dy / Math.Cos(lat * Math.PI / 180));
+            else if (t == 2 || t == 7) ell(dy, dx);
+            else if (t == 4 || t == 9) pts.AddRange(new[] { new[] { lat, lon }, new[] { lat, lon + dx }, new[] { lat - dy, lon + dx }, new[] { lat - dy, lon } });
+            else if (t == 3 || t == 8) pts.AddRange(new[] { new[] { lat, lon }, new[] { lat - dy, lon + dx }, new[] { lat - dy, lon - dx } });
+            else { pts.Add(new[] { lat, lon }); pts.Add(new[] { lat - dy, t == 1 ? lon + dx : lon - dx }); closed = false; }
+            Shapes = new List<Dictionary<string, object>> { Shape(pts, closed, Colors[color], t >= 5 && t != 6) };
+            return true;
+        }
+        // Multiline polygon or line at the end of the comment: " }<color><shape><scale><points>{<id>"
+        void Multi(string c)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(c ?? "", @"\s?\}([a-l])([0-9?])([!-~])([!-z]*)\{([0-9A-Za-z]{5})\s*$");
+            if (!m.Success || m.Groups[4].Value.Length < 4 || m.Groups[4].Value.Length % 2 == 1 || Lat == null) return;
+            double scale = 0.0001 * Math.Pow(10, (m.Groups[3].Value[0] - 33) / 20.0); string p = m.Groups[4].Value;
+            var pts = new List<double[]>();
+            for (int i = 0; i < p.Length; i += 2) pts.Add(new[] { Lat.Value + (p[i] - 78) * scale, Lon.Value - (p[i + 1] - 78) * scale });
+            string lt = m.Groups[1].Value; string col = "abc".Contains(lt) ? "#e5484d" : "def".Contains(lt) ? "#f0d020" : "ghi".Contains(lt) ? "#2f6bff" : "#29b34a";
+            Shapes = new List<Dictionary<string, object>> { Shape(pts, m.Groups[2].Value == "0", col, false) };
+            Comment = c.Substring(0, m.Index).Trim();
+        }
+        static Dictionary<string, object> Shape(List<double[]> pts, bool closed, string color, bool fill)
+        {
+            return new Dictionary<string, object> { { "pts", pts.Select(x => new[] { Math.Round(x[0], 5), Math.Round(x[1], 5) }).ToList() }, { "closed", closed }, { "color", color }, { "fill", fill } };
+        }
+        public Dictionary<string, object> ToItem(string key, long ts)
+        {
+            var d = new Dictionary<string, object> { { "id", key }, { "k", IsObj ? "o" : "s" }, { "name", IsObj ? Name : Src }, { "lat", Math.Round(Lat.Value, 5) }, { "lon", Math.Round(Lon.Value, 5) },
+                { "st", SymT }, { "sc", SymC }, { "crs", Course }, { "spd", Speed }, { "cmt", (Comment ?? "").Trim() }, { "ts", ts }, { "src", ViaIs ? "is" : "rf" } };
+            if (IsObj) d["by"] = Src;
+            if (Emerg) d["emerg"] = true;
+            if (Shapes != null) d["shapes"] = Shapes;
+            return d;
+        }
+    }
+
     static class WinService
     {
         public const string Name = "CommsUnit";
@@ -9141,6 +9542,8 @@ namespace CommsUnit
 
     static class IsCache
     {
+        public static List<KeyValuePair<string, KeyValuePair<long, string>>> Snapshot() { lock (gate) return latest.ToList(); }
+
         static readonly object gate = new object();
         static readonly Dictionary<string, KeyValuePair<long, string>> latest = new Dictionary<string, KeyValuePair<long, string>>();
         static string FilePath { get { return Path.Combine(Program.AppDataDir, "aprsis-cache.txt"); } }
@@ -9211,6 +9614,8 @@ namespace CommsUnit
     // Stations and objects heard on the radio, kept like the APRS-IS ones so a new window (the pop-out map) or a restart shows them.
     static class RfCache
     {
+        public static List<KeyValuePair<string, KeyValuePair<long, string>>> Snapshot() { lock (gate) return latest.ToList(); }
+
         static readonly object gate = new object();
         static readonly Dictionary<string, KeyValuePair<long, string>> latest = new Dictionary<string, KeyValuePair<long, string>>();
         static string FilePath { get { return Path.Combine(Program.AppDataDir, "radio-cache.txt"); } }
@@ -9306,6 +9711,8 @@ namespace CommsUnit
 
     static class Adsb
     {
+        public static List<Aircraft> Snapshot() { lock (gate) return planes.Values.ToList(); }
+
         static readonly object gate = new object();
         static readonly Dictionary<string, Aircraft> planes = new Dictionary<string, Aircraft>();
         static volatile bool want;
@@ -11373,6 +11780,20 @@ namespace CommsUnit
                 {
                     case "/": Log.Write("Window loaded the page"); ServeIndex(s); return;
                     case "/api/ping": SendJson(s, Ok()); return;
+                    case "/api/share":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action") ?? "";
+                                if (a == "set") { MapShare.Configure(b); SendJson(s, MapShare.Status()); return; }
+                                if (a == "firewall") { MapShare.AllowFirewall(); SendJson(s, MapShare.Status()); return; }
+                                if (a == "roku") { var msg = MapShare.InstallRoku(Str(b, "ip"), Str(b, "password")); var st = MapShare.Status(); st["message"] = msg; SendJson(s, st); return; }
+                                throw new Exception("Unknown action.");
+                            }
+                            SendJson(s, MapShare.Status()); return;
+                        }
+                    case "/roku-channel.zip":
+                        Send(s, 200, "application/zip", MapShare.RokuZip(r.Q.ContainsKey("ip") ? r.Q["ip"] : Settings.Get("rokuIp")), "Content-Disposition: attachment; filename=\"commsunit-map-roku.zip\"\r\n"); return;
                     case "/api/update":
                         {
                             if (r.Method == "POST")
@@ -12004,7 +12425,7 @@ namespace CommsUnit
         static int Int(Dictionary<string, object> b, string k) { return Convert.ToInt32(b[k]); }
         static bool Bool(Dictionary<string, object> b, string k) { object v; return b.TryGetValue(k, out v) && v is bool && (bool)v; }
 
-        static byte[] Resource(string name)
+        internal static byte[] Resource(string name)
         {
             var asm = Assembly.GetExecutingAssembly();
             string res = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith(name));

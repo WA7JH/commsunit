@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CommsUnit map</title>
+<link rel="stylesheet" href="/leaflet.css">
+<style>
+html,body{height:100%;margin:0;background:#141b21;color:#e7edf1;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
+#map{position:fixed;inset:0;background:#0f1418}
+.bar{position:fixed;top:10px;left:56px;right:10px;z-index:1000;display:flex;gap:8px;align-items:center;pointer-events:none}
+.pill{pointer-events:auto;background:rgba(20,27,33,.88);border:1px solid #2c3840;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.pill b{font-weight:600}.pill.warn{border-color:#f0b03c;color:#f0b03c}.sp{flex:1}
+button.pill{cursor:pointer;color:inherit;font:inherit}
+.mk{background:none;border:0}
+.sym{position:relative;display:block;width:24px;height:24px;background-repeat:no-repeat}
+.lab{position:absolute;left:26px;top:3px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;white-space:nowrap;pointer-events:none}
+.ac{font-size:20px;line-height:24px;width:24px;text-align:center;color:#ffd75e;text-shadow:0 0 3px #000}
+.ac.em{color:#ff5a5a}.sh{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:18px solid #4fc3f7;margin:3px auto 0;filter:drop-shadow(0 0 2px #000)}
+.em .sym{outline:2px solid #ff5a5a;border-radius:4px}
+#map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
+.leaflet-popup-content{font-size:13px;line-height:1.45}.leaflet-popup-content b{font-size:14px}
+.hidelabels .lab{display:none}
+@media (max-width:600px){.pill.opt{display:none}}
+</style></head>
+<body>
+<div id="map" class="dark" role="application" aria-label="Map"></div>
+<div class="bar">
+  <span class="pill"><b id="who">CommsUnit</b> · view-only</span>
+  <span class="pill" id="count" aria-live="polite"></span>
+  <span class="pill opt" id="age"></span>
+  <span class="sp"></span>
+  <button class="pill" id="labels" type="button">Labels</button>
+  <button class="pill" id="theme" type="button">Light map</button>
+  <button class="pill" id="home" type="button">Home</button>
+</div>
+<script src="/leaflet.js"></script>
+<script>
+// The view-only map: CommsUnit's map items, refreshed every 5 seconds. Nothing here can change or send anything.
+const map = L.map('map', {zoomControl:true, worldCopyJump:true}).setView([47.6, -122.6], 10);
+L.tileLayer('/tile/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const marks = {}, shapes = L.layerGroup().addTo(map), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let first = true, last = 0, home = null;
+function symHtml(t, c){
+  const k = (c || '').charCodeAt(0) - 33; if (!(k >= 0 && k < 94)) return '<span class="sym"></span>';
+  const pos = i => `-${(i % 16) * 24}px -${Math.floor(i / 16) * 24}px`, sz = '384px 144px';
+  let h = `<span class="sym" style="background:url(/sym${t === '/' ? 0 : 1}.png) ${pos(k)} / ${sz}">`;
+  if (t && t !== '/' && t !== '\\') { const o = t.charCodeAt(0) - 33; if (o >= 0 && o < 94) h += `<span style="position:absolute;inset:0;background:url(/sym2.png) ${pos(o)} / ${sz}"></span>`; }
+  return h + '</span>';
+}
+function iconFor(it){
+  let inner;
+  if (it.k === 'a') inner = `<div class="ac${it.emerg ? ' em' : ''}" style="transform:rotate(${it.crs > 0 ? it.crs - 45 : -45}deg)">✈</div>`;
+  else if (it.k === 'v') inner = `<div class="sh" style="transform:rotate(${it.crs >= 0 ? it.crs : 0}deg)"></div>`;
+  else inner = symHtml(it.st, it.sc);
+  return L.divIcon({className:'mk' + (it.emerg ? ' em' : ''), html:inner + `<span class="lab">${esc(it.name)}</span>`, iconSize:[24, 24], iconAnchor:[12, 12], popupAnchor:[0, -12]});
+}
+function ago(ts){ const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago'; }
+function popup(it){
+  const bits = [];
+  if (it.spd > 0) bits.push(it.spd + ' km/h' + (it.crs >= 0 ? ' heading ' + it.crs + '°' : ''));
+  if (it.alt != null) bits.push(it.alt.toLocaleString() + ' ft');
+  return `<b>${esc(it.name)}</b>${it.k === 'o' && it.by ? ' <span style="opacity:.7">object by ' + esc(it.by) + '</span>' : ''}${it.own ? ' <span style="opacity:.7">(this station\'s object)</span>' : ''}<br>`
+    + (it.cmt ? esc(it.cmt) + '<br>' : '') + (bits.length ? esc(bits.join(' · ')) + '<br>' : '')
+    + `<span style="opacity:.7">${it.k === 'a' ? 'Aircraft' : it.k === 'v' ? 'Vessel' : it.src === 'is' ? 'Heard on the internet' : 'Heard by radio'} · ${ago(it.ts)}</span>`;
+}
+async function load(){
+  try {
+    const r = await fetch('/items.json', {cache:'no-store', credentials:'same-origin'});
+    if (r.status === 403) { location.href = '/'; return; }
+    const d = await r.json(); last = Date.now();
+    document.getElementById('who').textContent = d.name || d.call || 'CommsUnit';
+    if (d.home) home = [d.home.lat, d.home.lon];
+    if (first && home) { map.setView(home, 10); first = false; }
+    const seen = new Set();
+    shapes.clearLayers();
+    d.items.forEach(it => {
+      seen.add(it.id);
+      const sig = [it.lat, it.lon, it.st, it.sc, it.crs, it.name, it.emerg].join('|');
+      let m = marks[it.id];
+      if (!m) { m = marks[it.id] = L.marker([it.lat, it.lon], {icon:iconFor(it), keyboard:false}).addTo(map); m.bindPopup(''); }
+      else if (m._sig !== sig) { m.setLatLng([it.lat, it.lon]); m.setIcon(iconFor(it)); }
+      m._sig = sig; m.setPopupContent(popup(it));
+      (it.shapes || []).forEach(s => { const st = {color:s.color, weight:3, opacity:.95, fill:s.closed && s.fill, fillColor:s.color, fillOpacity:.25, interactive:false}; (s.closed ? L.polygon(s.pts, st) : L.polyline(s.pts, st)).addTo(shapes); });
+    });
+    Object.keys(marks).forEach(k => { if (!seen.has(k)) { marks[k].remove(); delete marks[k]; } });
+    const n = {s:0, o:0, a:0, v:0}; d.items.forEach(it => n[it.k]++);
+    document.getElementById('count').textContent = `${n.s} stations · ${n.o} objects` + (n.a ? ` · ${n.a} aircraft` : '') + (n.v ? ` · ${n.v} ships` : '');
+    document.getElementById('count').classList.remove('warn');
+  } catch(e){ document.getElementById('count').textContent = 'Can\'t reach CommsUnit; retrying…'; document.getElementById('count').classList.add('warn'); }
+}
+setInterval(() => { document.getElementById('age').textContent = last ? 'Updated ' + Math.max(0, Math.round((Date.now() - last) / 1000)) + ' s ago' : ''; }, 1000);
+document.getElementById('labels').onclick = () => document.body.classList.toggle('hidelabels');
+document.getElementById('theme').onclick = e => { const dark = document.getElementById('map').classList.toggle('dark'); e.target.textContent = dark ? 'Light map' : 'Dark map'; };
+document.getElementById('home').onclick = () => { if (home) map.setView(home, 10); };
+load(); setInterval(load, 5000);
+</script>
+</body></html>

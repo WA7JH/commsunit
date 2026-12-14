@@ -1013,6 +1013,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.16.0
+- Share the map: a live, view-only map for phones, tablets, laptops or a
+  TV on your local network (LAN, mesh or VPN), protected by its own PIN.
+  Viewers see stations, objects, drawings, aircraft and ships; nothing
+  they do can change anything or transmit. Configuration > Station >
+  Share the map.
+- CommsUnit Map for Roku: a Roku channel that shows the shared map on a
+  Roku TV. CommsUnit installs it on a Roku in developer mode; the steps
+  are in the same section and in the user guide.
+
 What's new in 3.15.1
 - Fixed: an update could fail with "Access to the path ...CommsUnit.exe.old
   is denied" when the tray icon was still running from the version an
