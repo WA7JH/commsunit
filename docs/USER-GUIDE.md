@@ -4,7 +4,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.17. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.18. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -555,9 +555,10 @@ Map pieces you look at are saved and reused for at least 7 days, then checked wi
 2. On the other device, open that address in a browser and enter the PIN. The browser remembers it.
 3. If the other device can't open it, click **Allow through Windows Firewall** (it allows the port on private networks only) and make sure the network is set to **Private** in Windows.
 
-What viewers get: stations and objects heard by radio, by internet and from linked stations, your own objects, drawings, aircraft and ships, refreshed every 5 seconds, with **Labels**, **Light map**/**Dark map** and **Home** buttons. Tap anything for its details. What they don't get: settings, messages, forms, passcodes, or any way to change something or transmit; the shared map answers nothing but the map.
+What viewers get: stations and objects heard by radio, by internet and from linked stations, your own objects, drawings, aircraft and ships, refreshed every 5 seconds. **Show** chooses the dark map, labels, APRS stations, APRS objects, aircraft, ships and drawings; each browser remembers its own choices. **Home** goes back to your station. Tap anything for its details. What they don't get: settings, messages, forms, passcodes, or any way to change something or transmit; the shared map answers nothing but the map.
 
 - **Show stations heard in the last** sets how long a station stays on the shared map (2 hours unless you change it).
+- **New screens start with** sets what a browser or Roku shows the first time (dark map, labels, APRS stations, objects, aircraft, ships, drawings). Each screen then keeps its own choices.
 - **New PIN** shuts out every screen using the old one. **Port** is 8750 unless you change it.
 - Untick the box to stop sharing.
 
@@ -569,7 +570,7 @@ Rokus don't have a web browser, so CommsUnit has its own Roku channel, **CommsUn
 2. **Find the Roku's IP address:** on the Roku, **Settings > Network > About**.
 3. In **Configuration > Station > Share the map > Roku TV**, type the Roku's IP address and the developer password, and click **Install on Roku**. CommsUnit Map opens on the TV and stays on the Roku's home screen.
 
-On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms out, **OK** goes back home, **\*** (options) hides or shows labels, **Back** leaves the channel. Stations, aircraft and ships use the same icons as CommsUnit's own map.
+On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms out, **OK** goes back home, **\*** (options) opens **Show on the map**: the dark map, labels, APRS stations, APRS objects, aircraft, ships and drawings (up and down to choose, OK to turn on or off, Back to close; the Roku remembers them). **Back** leaves the channel. Stations, aircraft and ships use the same icons as CommsUnit's own map.
 
 - If the TV says it **can't reach CommsUnit**, it says why and which address it's using. Check that Share the map is on, click **Allow through Windows Firewall** on that computer, and if the computer has more than one network address (a VPN, for example), choose the right one under **The Roku reads the map from** and install again.
 

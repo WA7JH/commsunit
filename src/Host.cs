@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.17.0.0")]
+[assembly: AssemblyVersion("3.18.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.17.0.0")]
+[assembly: AssemblyFileVersion("3.18.0.0")]
 
 namespace CommsUnit
 {
@@ -8883,13 +8883,14 @@ namespace CommsUnit
         public static Dictionary<string, object> Status()
         {
             return new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port }, { "pin", Pin }, { "age", MaxAgeMin },
-                { "urls", Addresses().Select(a => "http://" + a + ":" + Port + "/").ToList() }, { "nics", Nics().Select(x => new Dictionary<string, object> { { "ip", x.Key }, { "name", x.Value } }).ToList() }, { "rokuHost", Settings.Get("rokuHost") ?? "" }, { "roku", Settings.Get("rokuIp") ?? "" }, { "windows", Program.IsWindows } };
+                { "urls", Addresses().Select(a => "http://" + a + ":" + Port + "/").ToList() }, { "nics", Nics().Select(x => new Dictionary<string, object> { { "ip", x.Key }, { "name", x.Value } }).ToList() }, { "rokuHost", Settings.Get("rokuHost") ?? "" }, { "defaults", Defaults() }, { "roku", Settings.Get("rokuIp") ?? "" }, { "windows", Program.IsWindows } };
         }
         public static void Configure(Dictionary<string, object> b)
         {
             Func<string, string> S = k => { object v; return b.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : null; };
             if (S("port") != null) { int p; if (int.TryParse(S("port"), out p) && p > 1024 && p < 65536) Settings.Set("sharePort", p.ToString()); else throw new Exception("Use a port from 1025 to 65535."); }
             if (S("age") != null) Settings.Set("shareAge", S("age"));
+            object dv; if (b.TryGetValue("defaults", out dv) && dv is Dictionary<string, object>) Settings.Set("shareDefaults", Program.Json.Serialize(dv));
             if (S("newPin") == "True" || S("newPin") == "true") { Settings.Set("sharePin", NewPin()); Log.Write("Map sharing: new PIN; viewers need the new one"); }
             if (S("on") != null) Settings.Set("shareOn", S("on") == "True" || S("on") == "true" ? "true" : "false");
             if (On) Start(); else { Stop(); Log.Write("Map sharing: off"); }
@@ -8954,11 +8955,74 @@ namespace CommsUnit
             }
             if (path == "/" || path == "/map") { HttpServer.Send(s, 200, "text/html; charset=utf-8", HttpServer.Resource("share.html"), setCookie); return; }
             if (path == "/items.json") { HttpServer.Send(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Program.Json.Serialize(Items()))); return; }
+            if (path.StartsWith("/tile/") && q.ContainsKey("dark") && q["dark"] == "1") { DarkTile(path, s); return; }
             if (path.StartsWith("/tile/")) { Tiles.Serve(path, s); return; }
             if (path.StartsWith("/symbol/")) { Symbol(path, s); return; }
             if (path.StartsWith("/icon/") && path.EndsWith(".png")) { var ib = MapIcons.Get(path.Substring(6, path.Length - 10)); if (ib != null) { HttpServer.Send(s, 200, "image/png", ib, "Cache-Control: max-age=86400\r\n"); return; } }
             HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not here"));
         }
+        // The dark map, for screens that can't recolor it themselves (the Roku): the same look as CommsUnit's dark map
+        // (invert, turn the colors back, a little darker, softer and less saturated), made here from the saved tiles.
+        static readonly Dictionary<string, byte[]> darkCache = new Dictionary<string, byte[]>(); static readonly Queue<string> darkOrder = new Queue<string>();
+        static System.Drawing.Imaging.ColorMatrix darkMatrix;
+        static System.Drawing.Imaging.ColorMatrix DarkMatrix()
+        {
+            if (darkMatrix != null) return darkMatrix;
+            Func<double[,], double[], double[,], double[], Tuple<double[,], double[]>> then = (A1, o1, A2, o2) =>   // apply 1, then 2
+            {
+                var A = new double[3, 3]; var o = new double[3];
+                for (int i = 0; i < 3; i++) { for (int j = 0; j < 3; j++) for (int k = 0; k < 3; k++) A[i, j] += A2[i, k] * A1[k, j]; o[i] = o2[i]; for (int k = 0; k < 3; k++) o[i] += A2[i, k] * o1[k]; }
+                return Tuple.Create(A, o);
+            };
+            Func<double, double[,]> diag = d => new double[,] { { d, 0, 0 }, { 0, d, 0 }, { 0, 0, d } };
+            double c = Math.Cos(Math.PI), sn = Math.Sin(Math.PI), sat = 0.7;
+            var hue = new double[,] { { 0.213 + c * 0.787 - sn * 0.213, 0.715 - c * 0.715 - sn * 0.715, 0.072 - c * 0.072 + sn * 0.928 },
+                                      { 0.213 - c * 0.213 + sn * 0.143, 0.715 + c * 0.285 + sn * 0.140, 0.072 - c * 0.072 - sn * 0.283 },
+                                      { 0.213 - c * 0.213 - sn * 0.787, 0.715 - c * 0.715 + sn * 0.715, 0.072 + c * 0.928 + sn * 0.072 } };
+            var satm = new double[,] { { 0.213 + 0.787 * sat, 0.715 - 0.715 * sat, 0.072 - 0.072 * sat }, { 0.213 - 0.213 * sat, 0.715 + 0.285 * sat, 0.072 - 0.072 * sat }, { 0.213 - 0.213 * sat, 0.715 - 0.715 * sat, 0.072 + 0.928 * sat } };
+            var z = new double[3];
+            var t = then(diag(-1), new double[] { 1, 1, 1 }, hue, z);                       // invert(1) hue-rotate(180deg)
+            t = then(t.Item1, t.Item2, diag(0.92), z);                                       // brightness(.92)
+            t = then(t.Item1, t.Item2, diag(0.88), new double[] { 0.06, 0.06, 0.06 });       // contrast(.88)
+            t = then(t.Item1, t.Item2, satm, z);                                             // saturate(.7)
+            var m = new float[5][]; for (int i = 0; i < 5; i++) m[i] = new float[5];
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) m[i][j] = (float)t.Item1[j, i];
+            for (int j = 0; j < 3; j++) m[4][j] = (float)t.Item2[j];
+            m[3][3] = 1;
+            return darkMatrix = new System.Drawing.Imaging.ColorMatrix(m);
+        }
+        static void DarkTile(string path, Stream s)
+        {
+            var mt = System.Text.RegularExpressions.Regex.Match(path, @"^/tile/(\d+)/(\d+)/(\d+)\.png$");
+            if (!mt.Success) { HttpServer.Send(s, 404, "text/plain", new byte[0]); return; }
+            byte[] png; lock (darkCache) darkCache.TryGetValue(path, out png);
+            if (png == null)
+            {
+                var src = Tiles.Get(int.Parse(mt.Groups[1].Value), long.Parse(mt.Groups[2].Value), long.Parse(mt.Groups[3].Value));
+                if (src == null) { HttpServer.Send(s, 404, "text/plain", new byte[0]); return; }
+                using (var im = new System.Drawing.Bitmap(new MemoryStream(src)))
+                using (var bmp = new System.Drawing.Bitmap(im.Width, im.Height))
+                using (var g = System.Drawing.Graphics.FromImage(bmp))
+                using (var ia = new System.Drawing.Imaging.ImageAttributes())
+                {
+                    ia.SetColorMatrix(DarkMatrix());
+                    g.DrawImage(im, new System.Drawing.Rectangle(0, 0, im.Width, im.Height), 0, 0, im.Width, im.Height, System.Drawing.GraphicsUnit.Pixel, ia);
+                    using (var ms = new MemoryStream()) { bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png); png = ms.ToArray(); }
+                }
+                lock (darkCache) { if (!darkCache.ContainsKey(path)) { darkCache[path] = png; darkOrder.Enqueue(path); while (darkOrder.Count > 600) darkCache.Remove(darkOrder.Dequeue()); } }
+            }
+            HttpServer.Send(s, 200, "image/png", png, "Cache-Control: max-age=3600\r\n");
+        }
+        // What new screens show at first (each screen then keeps its own choices).
+        public static Dictionary<string, object> Defaults()
+        {
+            Dictionary<string, object> d = null;
+            try { d = Program.Json.DeserializeObject(Settings.Get("shareDefaults") ?? "") as Dictionary<string, object>; } catch { }
+            var r = new Dictionary<string, object> { { "dark", true }, { "labels", true }, { "s", true }, { "o", true }, { "a", true }, { "v", true }, { "shapes", true } };
+            if (d != null) foreach (var k in r.Keys.ToList()) { object v; if (d.TryGetValue(k, out v) && v is bool) r[k] = v; }
+            return r;
+        }
+
         static string PinPage(bool wrong)
         {
             return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>CommsUnit map</title><style>body{font:16px system-ui,sans-serif;background:#141b21;color:#e7edf1;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}form{background:#1d262d;padding:28px;border-radius:10px;border:1px solid #2c3840;text-align:center}input{font-size:24px;width:7em;text-align:center;letter-spacing:4px;padding:8px;border-radius:6px;border:1px solid #445;background:#0f1418;color:#fff}button{font-size:16px;margin-top:14px;padding:9px 22px;border:0;border-radius:6px;background:#f0b03c;color:#111;font-weight:600}p{color:#9fb0ba;font-size:14px}.bad{color:#ff7a7a}</style></head><body><form method=\"get\" action=\"/\"><h2 style=\"margin:0 0 6px\">CommsUnit map</h2><p>View-only. Enter the map PIN from the station's Configuration.</p>" + (wrong ? "<p class=\"bad\">That PIN isn't right.</p>" : "") + "<input name=\"pin\" inputmode=\"numeric\" autocomplete=\"off\" autofocus aria-label=\"Map PIN\"><br><button>Show the map</button></form></body></html>";
@@ -9039,7 +9103,7 @@ namespace CommsUnit
             }
             var me = Station.Pos();
             return new Dictionary<string, object> { { "ts", now }, { "name", Links.MyName ?? "" }, { "call", Station.Call() ?? "" },
-                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items } };
+                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() } };
         }
 
         // ---- the Roku channel: the channel's files with this station's address and PIN, as the zip Roku installs
@@ -9054,7 +9118,7 @@ namespace CommsUnit
         public static byte[] RokuZip(string rokuIp)
         {
             var me = Station.Pos();
-            var cfg = new Dictionary<string, object> { { "host", AddressFor(rokuIp) }, { "port", Port }, { "pin", Pin } };
+            var cfg = new Dictionary<string, object> { { "host", AddressFor(rokuIp) }, { "port", Port }, { "pin", Pin }, { "defaults", Defaults() } };
             if (me != null) { cfg["lat"] = me["lat"]; cfg["lon"] = me["lon"]; }
             using (var ms = new MemoryStream())
             {

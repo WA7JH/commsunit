@@ -10,7 +10,24 @@ sub init()
     if m.cfg.lat <> invalid then m.home = [m.cfg.lat, m.cfg.lon]
     m.center = [m.home[0], m.home[1]]
     m.z = 11
-    m.labels = true
+    ' what to show: CommsUnit's defaults, then the choices made on this TV (kept in the Roku's registry)
+    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, shapes: true }
+    if m.cfg.defaults <> invalid then
+        for each k in m.opts
+            if m.cfg.defaults[k] <> invalid then m.opts[k] = m.cfg.defaults[k]
+        end for
+    end if
+    m.reg = CreateObject("roRegistrySection", "CommsUnitMap")
+    if m.reg.Exists("opts") then
+        saved = ParseJson(m.reg.Read("opts"))
+        if saved <> invalid then
+            for each k in m.opts
+                if saved[k] <> invalid then m.opts[k] = saved[k]
+            end for
+        end if
+    end if
+    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["a", "Aircraft"], ["v", "Ships"], ["shapes", "Drawings"]]
+    m.menuAt = 0
     m.items = []
     m.gotHome = false
     m.tiles = m.top.findNode("tiles")
@@ -21,6 +38,9 @@ sub init()
     m.top.findNode("help").font = "font:SmallestSystemFont"
     m.top.findNode("status").font = "font:SmallestSystemFont"
     m.top.findNode("msg").font = "font:MediumSystemFont"
+    m.top.findNode("menuTitle").font = "font:MediumBoldSystemFont"
+    m.top.findNode("menuHelp").font = "font:SmallestSystemFont"
+    applyDark()
     m.where = m.cfg.host + ":" + m.cfg.port.ToStr()
     m.fails = 0
     m.timer = m.top.findNode("refresh")
@@ -67,7 +87,7 @@ sub drawTiles()
                 p.width = 256 : p.height = 256
                 p.translation = [tx * 256 - left, ty * 256 - top]
                 p.loadDisplayMode = "noScale"
-                p.uri = m.base + "/tile/" + m.z.ToStr() + "/" + x.ToStr() + "/" + ty.ToStr() + ".png?" + m.pin
+                p.uri = m.base + "/tile/" + m.z.ToStr() + "/" + x.ToStr() + "/" + ty.ToStr() + ".png?" + m.pin + m.darkq
                 m.tiles.appendChild(p)
             end for
         end if
@@ -144,7 +164,7 @@ sub drawItems()
     shown = 0
     for each it in m.items
         counts[it.k] = counts[it.k] + 1
-        if it.shapes <> invalid then
+        if it.shapes <> invalid and m.opts.shapes then
             for each sh in it.shapes
                 pts = []
                 for each p in sh.pts
@@ -157,7 +177,7 @@ sub drawItems()
             end for
         end if
         xy = screenXY(it.lat, it.lon)
-        if xy[0] > -40 and xy[0] < m.W + 40 and xy[1] > 40 and xy[1] < m.H - 20 and shown < 500 then
+        if m.opts[it.k] = true and xy[0] > -40 and xy[0] < m.W + 40 and xy[1] > 40 and xy[1] < m.H - 20 and shown < 500 then
             shown = shown + 1
             g = CreateObject("roSGNode", "Group")
             g.translation = [xy[0], xy[1]]
@@ -182,7 +202,7 @@ sub drawItems()
                 ring.width = 44 : ring.height = 44 : ring.translation = [-22, -22] : ring.color = "0xFF3B3B60"
                 g.insertChild(ring, 0)
             end if
-            if m.labels then
+            if m.opts.labels then
                 bgl = CreateObject("roSGNode", "Rectangle")
                 l = CreateObject("roSGNode", "Label")
                 l.font = "font:SmallestBoldSystemFont"
@@ -214,6 +234,7 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+    if m.top.findNode("menu").visible then return menuKey(key)
     if key = "left" then
         moveBy(-m.W / 4, 0)
     else if key = "right" then
@@ -232,10 +253,77 @@ function onKeyEvent(key as string, press as boolean) as boolean
         m.center = [m.home[0], m.home[1]] : m.z = 11
         drawTiles() : drawItems()
     else if key = "options" then
-        m.labels = not m.labels
-        drawItems()
+        showMenu(true)
     else
         return false
+    end if
+    return true
+end function
+
+' ---- dark map and the options menu
+sub applyDark()
+    if m.opts.dark then
+        m.darkq = "&dark=1"
+        m.top.findNode("bg").color = "0x1B232AFF"
+    else
+        m.darkq = ""
+        m.top.findNode("bg").color = "0xE5E3DFFF"
+    end if
+end sub
+
+sub showMenu(open as boolean)
+    m.top.findNode("menu").visible = open
+    if open then drawMenu()
+end sub
+
+sub drawMenu()
+    rows = m.top.findNode("menuRows")
+    rows.removeChildrenIndex(rows.getChildCount(), 0)
+    for i = 0 to m.menuItems.Count() - 1
+        item = m.menuItems[i]
+        r = CreateObject("roSGNode", "Rectangle")
+        r.translation = [16, i * 56]
+        r.width = 468 : r.height = 50
+        if i = m.menuAt then r.color = "0xF0B03CFF" else r.color = "0x00000000"
+        l = CreateObject("roSGNode", "Label")
+        l.translation = [20, 9] : l.width = 300 : l.height = 32
+        l.font = "font:SmallSystemFont"
+        l.text = item[1]
+        v = CreateObject("roSGNode", "Label")
+        v.translation = [330, 9] : v.width = 120 : v.height = 32 : v.horizAlign = "right"
+        v.font = "font:SmallBoldSystemFont"
+        if m.opts[item[0]] = true then v.text = "On" else v.text = "Off"
+        if i = m.menuAt then
+            l.color = "0x111111FF" : v.color = "0x111111FF"
+        else
+            l.color = "0xFFFFFFFF"
+            if m.opts[item[0]] = true then v.color = "0x7EE08AFF" else v.color = "0x9FB0BAFF"
+        end if
+        r.appendChild(l) : r.appendChild(v)
+        rows.appendChild(r)
+    end for
+end sub
+
+function menuKey(key as string) as boolean
+    if key = "up" then
+        if m.menuAt > 0 then m.menuAt = m.menuAt - 1
+        drawMenu()
+    else if key = "down" then
+        if m.menuAt < m.menuItems.Count() - 1 then m.menuAt = m.menuAt + 1
+        drawMenu()
+    else if key = "OK" then
+        k = m.menuItems[m.menuAt][0]
+        m.opts[k] = not m.opts[k]
+        m.reg.Write("opts", FormatJson(m.opts))
+        m.reg.Flush()
+        if k = "dark" then
+            applyDark()
+            drawTiles()
+        end if
+        drawItems()
+        drawMenu()
+    else if key = "back" or key = "options" then
+        showMenu(false)
     end if
     return true
 end function

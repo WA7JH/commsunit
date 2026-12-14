@@ -1013,6 +1013,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.18.0
+- Roku: a dark map, and the * (options) button opens "Show on the map" to
+  turn the dark map, labels, APRS stations, APRS objects, aircraft, ships
+  and drawings on or off. The TV remembers its choices. Install the
+  channel on the Roku again to get this.
+- Shared map in a browser: a Show menu with the same choices, remembered
+  in each browser.
+- Share the map: "New screens start with" sets what a new browser or Roku
+  shows at first.
+
 What's new in 3.17.0
 - Geofences (on the map): a circle, an area you draw, or a drawing on the
   map, and what to watch in it (stations, objects, aircraft, ships, or

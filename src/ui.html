@@ -1347,8 +1347,13 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <button class="btn sm ghost" id="shPin" type="button">New PIN</button>
           <button class="btn sm ghost" id="shFw" type="button" title="Adds a Windows Firewall rule for this port, on private networks only">Allow through Windows Firewall</button>
         </div>
+        <div class="small" style="margin-top:12px"><b>New screens start with</b> <span class="hint">(each screen then keeps its own choices)</span></div>
+        <div class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px" id="shDefaults">
+          <label class="check"><input type="checkbox" data-shdef="dark"> Dark map</label><label class="check"><input type="checkbox" data-shdef="labels"> Labels</label>
+          <label class="check"><input type="checkbox" data-shdef="s"> APRS stations</label><label class="check"><input type="checkbox" data-shdef="o"> APRS objects</label>
+          <label class="check"><input type="checkbox" data-shdef="a"> Aircraft</label><label class="check"><input type="checkbox" data-shdef="v"> Ships</label><label class="check"><input type="checkbox" data-shdef="shapes"> Drawings</label></div>
         <h3 style="margin:18px 0 6px;font-size:14px">Roku TV</h3>
-        <p class="hint" style="margin-top:0">The CommsUnit Map channel shows this map on a Roku. Remote: arrows move, ▶▶ and ◀◀ zoom, OK goes home, ✱ hides labels.</p>
+        <p class="hint" style="margin-top:0">The CommsUnit Map channel shows this map on a Roku. Remote: arrows move, fast forward and rewind zoom, OK goes home, ✱ chooses what to show (dark map, labels, APRS, aircraft, ships, drawings).</p>
         <ol class="small" style="margin:0 0 10px;padding-left:20px;line-height:1.6">
           <li>On the Roku remote press <b>Home</b> three times, <b>Up</b> twice, then <b>Right, Left, Right, Left, Right</b>. Choose <b>Enable installer and restart</b>, agree, and set a developer password.</li>
           <li>Find the Roku's IP address: <b>Settings &gt; Network &gt; About</b>.</li>
@@ -5553,6 +5558,7 @@ const SHARE = {
     $('#shOn').checked = !!st.on; $('#shPort').value = st.port || 8750; $('#shAge').value = String(st.age || 120);
     if (document.activeElement !== $('#rkIp') && !$('#rkIp').value) $('#rkIp').value = st.roku || '';
     $('#shFw').hidden = !st.windows;
+    document.querySelectorAll('[data-shdef]').forEach(i => i.checked = !!(st.defaults || {})[i.dataset.shdef]);
     $('#rkZip').href = '/roku-channel.zip?t=' + encodeURIComponent(TOKEN) + '&ip=' + encodeURIComponent($('#rkIp').value || '');
     const hs = $('#rkHost'), cur = st.rokuHost || '';
     hs.innerHTML = `<option value="">Automatic (same network as the Roku)</option>` + (st.nics || []).map(n => `<option value="${esc(n.ip)}">${esc(n.ip)} (${esc(n.name)})</option>`).join('');
@@ -5568,6 +5574,7 @@ const SHARE = {
 $('#shOn').onchange = e => SHARE.set({on:e.target.checked});
 $('#shPort').onchange = e => SHARE.set({port:e.target.value});
 $('#shAge').onchange = e => SHARE.set({age:e.target.value});
+$('#shDefaults').addEventListener('change', () => { const d = {}; document.querySelectorAll('[data-shdef]').forEach(i => d[i.dataset.shdef] = i.checked); SHARE.set({defaults:d}); });
 $('#shPin').onclick = () => { if (confirm('Make a new PIN? Screens using the old one, and the Roku channel, will need the new one.')) SHARE.set({newPin:true}); };
 $('#shFw').onclick = async () => { try { SHARE.st = await api('/api/share', {action:'firewall'}); SHARE.render(); toast('Windows Firewall now allows the map on private networks.'); } catch(e){ toast(e.message, true); } };
 $('#rkIp').oninput = () => SHARE.render();
