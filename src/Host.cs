@@ -417,7 +417,7 @@ namespace CommsUnit
                     try { sp.RtsEnable = false; sp.DtrEnable = false; } catch { }   // don't key anything by accident
                 }
                 if (Protocol == "anytone")   // the radio expects the mic's heartbeat about once a second
-                    keepAlive = new System.Threading.Timer(_ => { lock (gate) { if (!keyed) Write(new byte[] { 0x06 }); } }, null, 0, 1000);
+                    keepAlive = new System.Threading.Timer(_ => { if (tuning) return; lock (gate) { if (!keyed) Write(new byte[] { 0x06 }); } }, null, 0, 1000);
                 Log.Write("CAT PTT open: " + Describe + " on " + Port + " at " + Baud);
                 return null;
             }
@@ -438,6 +438,7 @@ namespace CommsUnit
 
         public void Key(bool on)
         {
+            if (on && tuning) { Log.Write("CAT PTT: not keyed, the radio is being tuned"); return; }
             lock (gate)
             {
                 keyed = on;
@@ -452,12 +453,15 @@ namespace CommsUnit
         }
 
         // 3.27: tune the radio (Winlink sessions on a gateway's frequency). Icom CI-V (command 05), Kenwood (FA, 11 digits),
-        // Yaesu (FA, 9 digits). AnyTone mic protocol can't.
-        public bool CanTune { get { return Protocol == "icom" || Protocol == "kenwood" || Protocol == "yaesu"; } }
+        // Yaesu (FA, 9 digits). AnyTone AT-D578: see TuneAnytone.
+        public bool CanTune { get { return Protocol == "icom" || Protocol == "kenwood" || Protocol == "yaesu" || Protocol == "anytone"; } }
+        public string TuneError;   // why the last Tune returned false, in words for the operator
         public bool Tune(double mhz)
         {
+            TuneError = null;
             if (!CanTune || mhz <= 0) return false;
             long hz = (long)Math.Round(mhz * 1e6);
+            if (Protocol == "anytone") return TuneAnytone(hz);
             lock (gate)
             {
                 if (Protocol == "icom")
@@ -471,6 +475,92 @@ namespace CommsUnit
             }
             Log.Write("CAT: tuned to " + mhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz (" + Describe + ")");
             return true;
+        }
+
+        // AnyTone AT-D578: the hand-mic protocol has no frequency command, so for a tune CommsUnit acts as AnyTone's BT-01
+        // Bluetooth mic for about three seconds (the front panel locks), then goes back to the hand-mic protocol used for push to
+        // talk. Frames are "+ADATA:00,nnn\r\n" + nnn bytes + "\r\n". Side A only. The radio acknowledges a frequency it doesn't
+        // use (side A in channel mode), so only the frequency it reports afterwards counts. See docs/ANYTONE-D578-CAT.md.
+        volatile bool tuning; readonly List<byte> rx = new List<byte>();
+        bool TuneAnytone(long hz)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture; string want = (hz / 1e6).ToString("0.000###", ci);
+            if (hz % 10 != 0) { TuneError = "The AnyTone tunes in 10 Hz steps."; return false; }
+            lock (gate)
+            {
+                if (keyed) { TuneError = "The radio is transmitting."; return false; }
+                if (sp == null || !sp.IsOpen) { TuneError = "The radio's COM port isn't open."; return false; }
+                tuning = true;
+                try
+                {
+                    rx.Clear(); try { sp.DiscardInBuffer(); } catch { }
+                    for (int i = 0; i < 3; i++) { Adata(0x61); Thread.Sleep(500); }
+                    var hello = new byte[] { 0x01 }.Concat(Encoding.ASCII.GetBytes("D578UV COM MODE")).ToArray();
+                    bool up = false; for (int i = 0; i < 3 && !up; i++) { Adata(hello); up = AdataReply(1000, 0x03, 0x01) != null; }
+                    if (!up) { TuneError = "The AnyTone didn't answer. Check that Hand Type is Uart-Det and the Digirig is set for logic levels."; return false; }
+                    var ch = AnytoneSideA();
+                    if (ch != null && AnytoneHz(ch) != hz)
+                    {
+                        Adata(0x5A, 0x02, 0, 0, 0); AdataReply(500);
+                        var d = (hz / 10).ToString("D8"); var f = new byte[23]; f[0] = 0x2F; f[1] = 0x03;
+                        for (int i = 0; i < 4; i++) f[3 + i] = (byte)((d[2 * i] - '0') << 4 | (d[2 * i + 1] - '0'));
+                        f[7] = 0x15; f[8] = 0x50; f[20] = 0xCF; f[21] = 0x09;
+                        Adata(f); AdataReply(500); Thread.Sleep(200);
+                        ch = AnytoneSideA();
+                    }
+                    if (ch == null) { TuneError = "The AnyTone didn't report its frequency."; return false; }
+                    if (AnytoneHz(ch) != hz) { TuneError = "The AnyTone stayed on " + (AnytoneHz(ch) / 1e6).ToString("0.000###", ci) + " MHz instead of " + want + ". Put side A in VFO mode."; return false; }
+                    if ((ch[8] & 0x03) != 0) { TuneError = "The AnyTone's side A is set to digital. Set it to analog FM."; return false; }
+                    if ((ch[8] & 0xC0) != 0) { TuneError = "The AnyTone's side A has a repeater shift, so it would transmit off frequency. Set it to simplex."; return false; }
+                }
+                finally
+                {
+                    Adata(); Thread.Sleep(300);   // leave COM mode: unlocks the front panel
+                    Write(new byte[] { 0x06 }); tuning = false;
+                }
+            }
+            Log.Write("CAT: tuned to " + want + " MHz, confirmed by the radio (" + Describe + ")");
+            return true;
+        }
+        void Adata(params byte[] payload)
+        {
+            Write(Encoding.ASCII.GetBytes("+ADATA:00," + payload.Length.ToString("D3") + "\r\n").Concat(payload).Concat(new byte[] { 13, 10 }).ToArray());
+        }
+        // the next reply that starts with these bytes, or null when none comes in time
+        byte[] AdataReply(int ms, params byte[] start)
+        {
+            var until = Stopwatch.StartNew(); var head = Encoding.ASCII.GetBytes("+ADATA:00,");
+            while (true)
+            {
+                int at = 0;
+                while (at + 15 <= rx.Count)
+                {
+                    int n;
+                    if (!head.SequenceEqual(rx.Skip(at).Take(10)) || !int.TryParse(Encoding.ASCII.GetString(rx.Skip(at + 10).Take(3).ToArray()), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out n)) { at++; continue; }
+                    if (at + 17 + n > rx.Count) break;   // the rest is still on its way
+                    var p = rx.Skip(at + 15).Take(n).ToArray(); at += 17 + n;
+                    if (p.Length >= start.Length && p.Take(start.Length).SequenceEqual(start)) { rx.RemoveRange(0, at); return p; }
+                }
+                rx.RemoveRange(0, at);
+                if (until.ElapsedMilliseconds > ms) return null;
+                try { int c = sp.BytesToRead; if (c > 0) { var b = new byte[c]; c = sp.Read(b, 0, c); rx.AddRange(b.Take(c)); continue; } } catch { return null; }
+                Thread.Sleep(10);
+            }
+        }
+        // side A's channel record: frequency (4 bytes BCD, 10 Hz units), offset (4), then mode, power, width and shift bits
+        byte[] AnytoneSideA()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                Adata(0x04, 0x2C, 0x07, 0, 0, 0); var r = AdataReply(1000, 0x04, 0x2C);
+                if (r != null && r.Length >= 12) { var c = r.Skip(2).ToArray(); if (AnytoneHz(c) > 0) return c; }
+            }
+            return null;
+        }
+        static long AnytoneHz(byte[] c)
+        {
+            long v = 0; for (int i = 0; i < 4; i++) { int hi = c[i] >> 4, lo = c[i] & 15; if (hi > 9 || lo > 9) return 0; v = v * 100 + hi * 10 + lo; }
+            return v * 10;
         }
 
         void Write(byte[] b)
@@ -2565,7 +2655,11 @@ namespace CommsUnit
                 if (tuneMhz > 0 && path.ContainsKey("conn"))
                 {
                     var own = DataLinks.OwnerOf(Str(path, "conn"));
-                    if (own != null && own.CanTune) { own.Tune(tuneMhz); Thread.Sleep(1500); }
+                    if (own != null && own.CanTune)
+                    {
+                        if (!own.Tune(tuneMhz)) throw new Exception("The radio wasn't tuned, so nothing was sent. " + (own.TuneError ?? "Check its CAT settings."));
+                        Thread.Sleep(1500);
+                    }
                 }
                 StopListener();   // a peer-to-peer listener shares the mailbox and the radio: paused for the session
                 Log.Write("Winlink: connecting to " + gw + " by " + Str(path, "name") + (url.Contains("radio_only=true") ? " (radio-only)" : "") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : ""));
@@ -3496,7 +3590,7 @@ namespace CommsUnit
             {
                 try
                 {
-                    if (Method == "cat") { cat = new CatPtt { Protocol = Proto, Port = Port, Baud = Baud > 0 ? Baud : 19200 }; cat.SetCiv(Civ); return cat.Open(); }
+                    if (Method == "cat") { cat = new CatPtt { Protocol = Proto, Port = Port, Baud = Proto == "anytone" ? 115200 : Baud > 0 ? Baud : 19200 }; cat.SetCiv(Civ); return cat.Open(); }
                     if (Method == "rts" || Method == "dtr")
                     {
                         if (Devices.Fake) return null;
@@ -3509,6 +3603,7 @@ namespace CommsUnit
             public void Close() { try { if (sp != null) { sp.RtsEnable = sp.DtrEnable = false; sp.Close(); } } catch { } try { if (cat != null) cat.Close(); } catch { } }
             public bool CanTune { get { return cat != null && cat.CanTune; } }
             public bool Tune(double mhz) { return cat != null && cat.Tune(mhz); }
+            public string TuneError { get { return cat == null ? null : cat.TuneError; } }
             // who: the VARA link or "dw" (Dire Wolf's packet channel). While one holds the radio the other is refused.
             public bool Key(object who, bool on)
             {

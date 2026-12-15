@@ -402,7 +402,7 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 1. On the Winlink page, choose the radio under **Send/receive by**.
 2. CommsUnit shows the Winlink gateways for that mode, nearest first, with their dial frequency and how your last session with each went. The list comes from Winlink through Pat, is refreshed daily when you're online, and is kept for working offline. **Refresh list** gets a new one.
-3. Tune the radio to the gateway's frequency, then click **Connect** (or type a gateway's callsign). If the radio's push-to-talk is CAT (Icom, Kenwood or Yaesu), CommsUnit tunes it for you (3.27).
+3. Tune the radio to the gateway's frequency, then click **Connect** (or type a gateway's callsign). If the radio's push-to-talk is CAT (Icom, Kenwood, Yaesu or AnyTone AT-D578), CommsUnit tunes it for you.
 4. Pat sends your outbox and fetches your mail. The status line shows the session; radio sessions can take several minutes.
 
 - **VARA:** CommsUnit keeps running the VARA modem and keying the radio, and passes Pat through to it for the session; afterwards VARA goes back to listening for CommsUnit. VARA's license key is entered in VARA's own settings; the Winlink page says when VARA reports it's running unlicensed (slower).
@@ -431,6 +431,8 @@ On the Winlink page, **Send/receive by** starts at **Automatic**. With mail in t
 **ICS forms by Winlink (3.27).** On any ICS form, **Send by Winlink** opens a new Winlink message with the form written out as text (anyone can read it, in any Winlink program) and the form itself attached. When a CommsUnit station receives it, **Open as ICS form** next to the attachment makes it a form draft. Winlink Express's own HTML forms aren't included.
 
 **CAT tuning (3.27).** Before a radio session, CommsUnit tunes a Winlink data radio whose push-to-talk is set to CAT (Icom CI-V, Kenwood or Yaesu) to the gateway's dial frequency. Pat doesn't retune the radio itself. The APRS radio is never retuned, so Dire Wolf's beacons can't go out on a Winlink frequency.
+
+**AnyTone AT-D578.** With Digirig's "with CAT" (UART) cable, choose **CAT command** and **AnyTone AT-D578 (UART cable)** for the data radio. Keep side A in VFO mode, on analog FM and simplex, with **Hand Type** at **Uart-Det**. The front panel locks for a few seconds while CommsUnit tunes. CommsUnit reads the frequency back from the radio; if it isn't right, the session stops before anything is sent and says why. Power, bandwidth and tone stay as you set them on the radio. Protocol notes are in [ANYTONE-D578-CAT.md](ANYTONE-D578-CAT.md).
 
 #### Sharing the mailbox through Net Control
 
