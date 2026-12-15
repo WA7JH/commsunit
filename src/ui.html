@@ -5001,7 +5001,10 @@ const CONN = {
     const st = (TNC.running ? '<span class="ok">● ' + (kiss ? 'KISS TNC on ' + esc(kcom) + ' running' : 'Dire Wolf running') + '</span>' : '<span>○ TNC stopped</span>')
       + (unsaved ? ' <span class="bad">' + (picked === 'kiss' ? 'KISS TNC' : 'Dire Wolf') + ' chosen below, not saved yet</span>' : '');
     const sh = (typeof WLM !== 'undefined' && WLM.st && WLM.st.aprsShare) || {}, shared = sh.on || sh.vara;
-    const share = kiss ? '' : `<div class="cc-share" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">
+    const share = kiss ? `<div class="cc-share" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">
+        <label class="check"><input type="checkbox" data-share="aprsShare"${sh.on ? ' checked' : ''}> Winlink packet too (you tune the radio by hand)</label>
+        ${sh.on ? `<label class="small" style="display:inline-flex;gap:6px;align-items:center">APRS frequency to go back to (MHz) <input data-sharefreq value="${esc(Number(sh.freq || 144.39).toFixed(3))}" style="width:100px"></label>` : ''}
+        <div class="hint">${sh.on ? 'For each Winlink session CommsUnit pauses APRS transmitting and tells you which frequency to tune to. When the session is over, put the radio back on the APRS frequency and say so, and APRS comes back on. Automatic routing never uses this radio, since someone has to tune it.' : 'Lets Winlink packet sessions borrow this TNC\'s radio (UV-PRO, Mobilinkd, TH-D74/D75 and other KISS TNCs). VARA needs a sound card connection.'}</div></div>` : `<div class="cc-share" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">
         <label class="check"><input type="checkbox" data-share="aprsShare"${sh.on ? ' checked' : ''}> Winlink packet too (shares the radio)</label>
         <label class="check"><input type="checkbox" data-share="aprsVara"${sh.vara ? ' checked' : ''}> Winlink VARA FM too (hands over the sound card)</label>
         ${sh.vara ? `<div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0">${sh.varaReady ? '✓ VARA FM for this radio is set up.' : 'VARA FM for this radio isn\'t set up yet.'} <button class="btn sm" type="button" data-sharevara>${sh.varaReady ? 'Open its settings' : 'Set it up'}</button>
@@ -7315,7 +7318,8 @@ var WLM = {
     // 3.28: the APRS radio didn't go back to the APRS frequency after a Winlink session: APRS transmitting is off until it does
     const sh = s.aprsShare || {};
     if (!s.remote && sh.held) { bn.hidden = false; bn.className = 'note warn';
-      bn.innerHTML = `<b>APRS transmitting is off.</b> ${esc(sh.held)} Put the radio back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz yourself or check its CAT connection, then <button class="btn sm" type="button" data-wlaprs>Try again</button>`; }
+      bn.innerHTML = sh.manual ? `<b>APRS transmitting is paused.</b> ${s.busy ? 'Winlink is using ' + esc(sh.name || 'the radio') + '.' : 'Put ' + esc(sh.name || 'the radio') + ' back on ' + esc(Number(sh.freq || 144.39).toFixed(3)) + ' MHz, then'} ${s.busy ? '' : `<button class="btn sm" type="button" data-wlaprs>It's back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz</button>`}`
+        : `<b>APRS transmitting is off.</b> ${esc(sh.held)} Put the radio back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz yourself or check its CAT connection, then <button class="btn sm" type="button" data-wlaprs>Try again</button>`; }
     else if (!s.remote && sh.quiet && s.busy) { bn.hidden = false; bn.className = 'note tip'; bn.innerHTML = `Winlink is using the APRS radio. Beacons, digipeating and igate transmit are off until the session ends and the radio is back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz.`; }
   },
   kindName(k){ return {packet:'packet', varafm:'VARA FM', varahf:'VARA HF', ardop:'ARDOP', telnet:'the internet'}[k] || k; },
@@ -7344,6 +7348,17 @@ var WLM = {
   },
   async connect(url, gw, viaPath, radioOnly){
     const path = viaPath || $('#wlVia').value;
+    // 3.31: a radio tuned by hand (a KISS TNC): pause APRS first, then ask for the frequency
+    const pd = ((this.st || {}).paths || []).find(p => p.id === path);
+    if (pd && pd.manual) {
+      const f = /[?&]freq=([\d.]+)/.exec(url || ''); if (!f) { toast('Pick a gateway from the list: CommsUnit needs its frequency to tell you where to tune.', true); return; }
+      const mhz = (Number(f[1]) / 1000).toFixed(3), back = Number(((this.st || {}).aprsShare || {}).freq || 144.39).toFixed(3);
+      try { await this.call('aprsPause', {}); } catch(e){ toast(e.message, true); return; }
+      if (!confirm('APRS transmitting is paused.\n\nTune ' + (pd.name || '').replace(/^Packet on /, '') + ' to ' + mhz + ' MHz, then click OK to connect to ' + gw + '.\n\nAfterwards, put it back on ' + back + ' MHz and click the button on the Winlink page to turn APRS on again.')) {
+        if (confirm('Not connecting. Is the radio still on ' + back + ' MHz (or back on it now)?\n\nOK turns APRS on again. Cancel leaves APRS off until you say it\'s back.')) { try { await this.call('aprsRetry', {}); } catch(e){} }
+        await this.status(); return;
+      }
+    }
     try { const r = await this.call('connect', {path, url, gw, radioOnly: !!radioOnly}); toast(r && r.busy ? 'A session is already running.' : 'Connecting to ' + gw + '…'); } catch(e){ toast(e.message, true); }
   },
   async show(mid){
@@ -7534,10 +7549,10 @@ const APRSP = {
   show(st){
     const c = $('#chipAprsPause'); if (!c) return; const on = !!(st && (st.quiet || st.held));
     if (on && !this.since) this.since = Date.now(); if (!on) this.since = 0;
-    c.hidden = !on; c.classList.toggle('bad', !!(st && st.held));
+    c.hidden = !on; c.classList.toggle('bad', !!(st && st.held && !st.manual));
     c.title = on ? (st.held ? 'APRS transmitting is off until ' : 'Winlink is using ') + (st.name || 'the APRS connection') + (st.held ? ' is back on the APRS frequency' : '') + '. Click for the Winlink page.' : '';
     const upd = () => { if (!this.since) return; const m = Math.floor((Date.now() - this.since) / 60000);
-      c.querySelector('span').textContent = (st.held ? 'APRS off: radio not back' : 'APRS paused: Winlink' + (st.mode === 'vara' ? ' on VARA FM' : '')) + (m ? ' · ' + m + ' min' : ''); };
+      c.querySelector('span').textContent = (st.held && st.manual ? 'APRS paused: tune the radio back' : st.held ? 'APRS off: radio not back' : 'APRS paused: Winlink' + (st.mode === 'vara' ? ' on VARA FM' : '')) + (m ? ' · ' + m + ' min' : ''); };
     clearInterval(this.t); if (on) { upd(); this.t = setInterval(upd, 30000); }
   }
 };
@@ -7556,7 +7571,7 @@ document.addEventListener('click', async e => {
 });
 $('#wlBanner').addEventListener('click', async e => {
   const b = e.target.closest('[data-wlaprs]'); if (!b) return; b.disabled = true; b.textContent = 'Tuning back…';
-  try { await WLM.call('aprsRetry', {}); toast('The APRS radio is back on the APRS frequency, and APRS is on again.'); } catch(x){ toast(x.message, true); }
+  try { await WLM.call('aprsRetry', {}); toast('APRS is on again.'); } catch(x){ toast(x.message, true); }
   await WLM.status(); WLM.renderStat();
 });
 $('#wlPane').addEventListener('click', async e => {

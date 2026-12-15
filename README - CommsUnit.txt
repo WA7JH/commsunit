@@ -1014,6 +1014,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.31.0
+- Winlink packet over a KISS TNC, Bluetooth ones included (BTECH UV-PRO,
+  VR-N76, Mobilinkd, TH-D74/D75...): CommsUnit does connected-mode AX.25
+  itself and offers it on AGWPE port 8010 to Pat and the packet terminal.
+- Tick "Winlink packet too" on the KISS TNC's APRS card. You tune the radio
+  by hand: APRS pauses, CommsUnit tells you the frequency, and APRS comes
+  back when you say the radio is back on the APRS frequency.
+
 What's new in 3.30.0
 - Every connection has a name you choose, shown everywhere (Winlink, the
   APRS paused chip, the log, linked stations). Names are unique.
