@@ -4,6 +4,8 @@
 
 *CommsUnit 3.24 · Imagined by WA7JH · Built by Claude*
 
+**[Download these guides as a PDF](CommsUnit-Quick-Start-Guides.pdf)** to print or share.
+
 Five short guides. The **[CommsUnit user guide](USER-GUIDE.md)** covers everything in detail.
 
 1. [Set up your station](#1-set-up-your-station)

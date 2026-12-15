@@ -32,6 +32,8 @@ New to CommsUnit? The **[quick start guides](docs/QUICK-START.md)** take you fro
 
 ![The shared Winlink mailbox at Net Control](docs/images/winlink-inbox.jpg)
 
+To print or share: **[quick start guides (PDF)](docs/CommsUnit-Quick-Start-Guides.pdf)** and **[user guide (PDF)](docs/CommsUnit-User-Guide.pdf)**.
+
 The **[CommsUnit user guide](docs/USER-GUIDE.md)** covers setup, the map, aircraft, ships, weather and lightning, messaging, APRS-IS, offline use and troubleshooting.
 
 ## Download
