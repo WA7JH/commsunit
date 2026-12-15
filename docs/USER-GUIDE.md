@@ -123,12 +123,15 @@ Clicking a callsign almost anywhere opens it on the map.
 
 ### Connections: your radios
 
-**Configuration > Connections** lists every radio CommsUnit uses, one card each:
+**Configuration > Connections** lists every connection CommsUnit uses, one card each (3.30):
 
-- **APRS** has its own radio, locked to APRS. It can't carry other modes, so beacons and digipeating are never interrupted. Its settings are the sections below the cards (TNC, radio and interface, sound card, push to talk).
-- **Data radios** carry **packet** (through Dire Wolf), **VARA FM** and/or **VARA HF**. One radio can carry several of them: it listens for every mode it carries and answers in whichever mode a station calls in. While a session runs in one mode, the others don't answer, and CommsUnit keys the radio for one program at a time.
+- **Every connection has a name you choose,** like "Shack 2m" or "EOC HF". CommsUnit shows it everywhere: on its card, in Winlink's **Send/receive by**, the **APRS paused** chip, the log, and to linked stations. No two connections can have the same name. Under the name, the card shows how it connects, the radio, sound card and push to talk.
+- **How it connects:** a **Sound card interface** (Digirig, SignaLink, a radio's USB sound card) runs packet through Dire Wolf and can also run VARA for Winlink. A **Hardware TNC (KISS)** carries APRS and packet only; Winlink can't use a KISS TNC yet, because Pat (which CommsUnit uses for Winlink) doesn't support one.
+- **What it's allowed to carry:** tick **Packet**, **VARA FM** and/or **VARA HF**. Tick only Packet to keep a sound card connection on packet. One connection can carry several: it listens for every mode it carries and answers in whichever mode a station calls in.
+- **APRS** runs on one connection at a time; its card has the **APRS** chip, and its settings are the sections below the cards (TNC, radio and interface, sound and push to talk). **Rename** gives it a name. To move APRS to another sound card connection, click **Use for APRS** on that connection's card: it becomes the APRS connection, and the old APRS setup becomes a data connection (push to talk has to be RTS, DTR, CAT or none to move). The TNC restarts to pick up the change.
+- **Sharing:** if the APRS connection's radio is controlled over CAT, its card offers **Winlink packet too** and **Winlink VARA FM too** (see Winlink on the APRS radio).
 
-**Add a connection** walks through four steps: what it's for, the radio and cable (picking your radio fills in the rest), sound card and push to talk, then a check before saving. Each radio needs its own sound card.
+**Add a connection** walks through four steps: the connection (its name, how it connects and what it carries), the radio and cable (picking your radio fills in the rest), sound card and push to talk, then a check before saving. Each radio needs its own sound card.
 
 - **Packet** on a data radio is another Dire Wolf channel (channel 2 for the first data radio, 4 for the second). CommsUnit writes it as a marked section at the end of direwolf.conf; change it on the Connections page, not in the file. Dire Wolf can run packet on two data radios besides APRS. Programs that use Dire Wolf's AGW port, such as Winlink Express, can use these channels.
 - **If a data radio's sound card isn't plugged in,** Dire Wolf starts without that radio, so APRS still works, and CommsUnit says so.

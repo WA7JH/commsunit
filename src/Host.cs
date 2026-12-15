@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.29.0.0")]
+[assembly: AssemblyVersion("3.30.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.29.0.0")]
+[assembly: AssemblyFileVersion("3.30.0.0")]
 
 namespace CommsUnit
 {
@@ -2314,10 +2314,10 @@ namespace CommsUnit
         {
             var l = new List<Dictionary<string, object>> { new Dictionary<string, object> { { "id", "telnet" }, { "kind", "telnet" }, { "name", "Internet" }, { "ready", NetUp } } };
             if (RadioShare.On && !KissTnc.Enabled)
-                l.Add(new Dictionary<string, object> { { "id", "packet:aprs" }, { "kind", "packet" }, { "name", "Packet on the APRS radio" }, { "ch", RadioShare.Channel }, { "ready", Jobs.TncRunning && RadioShare.CanTune },
+                l.Add(new Dictionary<string, object> { { "id", "packet:aprs" }, { "kind", "packet" }, { "name", "Packet on " + Connections.AprsName }, { "ch", RadioShare.Channel }, { "ready", Jobs.TncRunning && RadioShare.CanTune },
                     { "aprs", true }, { "cat", RadioShare.CanTune }, { "note", !Jobs.TncRunning ? "Start the TNC first." : !RadioShare.CanTune ? "The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) for CommsUnit to tune it." : "" } });
             if (RadioShare.VaraOn && !KissTnc.Enabled)
-                l.Add(new Dictionary<string, object> { { "id", "varafm:aprs" }, { "kind", "varafm" }, { "name", "VARA FM on the APRS radio" }, { "ready", RadioShare.CanTune && RadioShare.VaraReady }, { "aprs", true }, { "cat", RadioShare.CanTune },
+                l.Add(new Dictionary<string, object> { { "id", "varafm:aprs" }, { "kind", "varafm" }, { "name", "VARA FM on " + Connections.AprsName }, { "ready", RadioShare.CanTune && RadioShare.VaraReady }, { "aprs", true }, { "cat", RadioShare.CanTune },
                     { "note", !RadioShare.CanTune ? "The APRS radio needs CAT push to talk for CommsUnit to tune and key it." : !RadioShare.VaraReady ? "Set up VARA FM for the APRS radio in Configuration > Connections." : "" } });
             int pk = 0;
             foreach (var c in Connections.List())
@@ -3402,7 +3402,11 @@ namespace CommsUnit
         {
             try { var raw = Settings.Get("connections"); if (string.IsNullOrEmpty(raw)) return new List<Dictionary<string, object>>();
                   var arr = Program.Json.DeserializeObject(raw) as System.Collections.IEnumerable; var o = new List<Dictionary<string, object>>();
-                  if (arr != null) foreach (var x in arr) { var d = x as Dictionary<string, object>; if (d != null) o.Add(d); } return o; }
+                  if (arr != null) foreach (var x in arr) { var d = x as Dictionary<string, object>; if (d != null) o.Add(d); }
+                  // 3.30: connections saved before names were required get one, never the same as another
+                  var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { (Settings.Get("aprsConnName") ?? "APRS radio").Trim() };
+                  foreach (var d in o) { string n = Convert.ToString(d.ContainsKey("name") ? d["name"] : "").Trim(), b0 = n.Length > 0 ? n : "Data radio", nm = b0; for (int i = 2; !used.Add(nm); i++) nm = b0 + " " + i; d["name"] = nm; }
+                  return o; }
             catch { return new List<Dictionary<string, object>>(); }
         }
         public static string S(Dictionary<string, object> c, string k) { object v; return c != null && c.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
@@ -3412,8 +3416,25 @@ namespace CommsUnit
             var e = v as System.Collections.IEnumerable; if (e == null || v is string) return Convert.ToString(v) == mode;
             foreach (var x in e) if (Convert.ToString(x) == mode) return true; return false;
         }
+        // 3.30: every connection has a name its owner chose, used everywhere it shows; no two alike (APRS's included)
+        public static string AprsName { get { var n = (Settings.Get("aprsConnName") ?? "").Trim(); return n.Length > 0 ? n : "APRS radio"; } }
+        static string NameKey(string n) { return System.Text.RegularExpressions.Regex.Replace((n ?? "").Trim().ToLowerInvariant(), @"\s+", " "); }
+        public static void SetAprsName(string name)
+        {
+            name = (name ?? "").Trim(); if (name.Length == 0) throw new Exception("Give the connection a name.");
+            if (name.Length > 40) throw new Exception("Keep the name to 40 characters.");
+            foreach (var c in List().OfType<Dictionary<string, object>>()) if (NameKey(Convert.ToString(c.ContainsKey("name") ? c["name"] : "")) == NameKey(name)) throw new Exception("Another connection is already called " + name + ".");
+            Settings.Set("aprsConnName", name);
+        }
         public static void Save(object list)
         {
+            var seen = new HashSet<string> { NameKey(AprsName) };
+            foreach (var c in ((System.Collections.IEnumerable)list).OfType<Dictionary<string, object>>())
+            {
+                string n = Convert.ToString(c.ContainsKey("name") ? c["name"] : "").Trim();
+                if (n.Length == 0) throw new Exception("Every connection needs a name.");
+                if (!seen.Add(NameKey(n))) throw new Exception("Two connections can't both be called " + n + ".");
+            }
             Settings.Set("connections", Program.Json.Serialize(list));
             DataLinks.Reload();
         }
@@ -3432,7 +3453,7 @@ namespace CommsUnit
         {
             var st = new Dictionary<string, object>();
             foreach (var l in DataLinks.All()) st[l.Key] = l.Status();
-            return new Dictionary<string, object> { { "list", List() }, { "status", st },
+            return new Dictionary<string, object> { { "list", List() }, { "status", st }, { "aprsName", AprsName },
                 { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "fake", Devices.Fake } };
         }
     }
@@ -5780,7 +5801,7 @@ namespace CommsUnit
         public static string Mode;   // "packet" or "vara" while a session runs
         static bool restarted; static VaraLink vlink; static DataLinks.PttOwner owner;
         static readonly object gate = new object();
-        static void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "aprsShare" }, { "quiet", Quiet }, { "held", Held }, { "mode", InSession ? Mode : null } }); }
+        static void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "aprsShare" }, { "quiet", Quiet }, { "held", Held }, { "mode", InSession ? Mode : null }, { "name", Connections.AprsName } }); }
 
         // A copy of VARA FM just for the APRS radio, with its own settings (its sound card is the APRS radio's), so the
         // VARA FM set up for other radios is left alone. Copied once from the installed VARA FM, then opened so the
@@ -5815,7 +5836,7 @@ namespace CommsUnit
                 InSession = true; Mode = vara ? "vara" : "packet"; restarted = false; vlink = null; owner = null;
                 Held = "A Winlink session on the APRS radio was running when CommsUnit stopped, so APRS stays off until the radio is back on " + BackText + ".";
                 Quiet = true; Pub();
-                Log.Write("Winlink on the APRS radio" + (vara ? " (VARA FM)" : "") + ": APRS transmitting is off for the session");
+                Log.Write("Winlink on " + Connections.AprsName + " (the APRS connection)" + (vara ? " by VARA FM" : "") + ": APRS transmitting is off for the session");
                 if (vara)
                 {
                     if (!VaraReady) throw new Exception("Set up VARA FM for the APRS radio first: Configuration > Connections, APRS card.");
@@ -5877,7 +5898,7 @@ namespace CommsUnit
                     }
                 }
                 finally { InSession = false; Mode = null; restarted = false; }
-                if (err == null) Log.Write("Winlink on the APRS radio: back on " + BackText + ", APRS transmitting is on again");
+                if (err == null) Log.Write("Winlink on " + Connections.AprsName + ": back on " + BackText + ", APRS transmitting is on again");
                 Pub();
                 return err == null ? null : Held;
             }
@@ -5905,7 +5926,7 @@ namespace CommsUnit
             {
                 var cat = Jobs.AprsCat; string err = cat == null ? "Dire Wolf (and with it the CAT control) isn't running." : !cat.Tune(Back) ? (cat.TuneError ?? "the radio didn't answer.") : null;
                 if (err != null) { Hold(err); Pub(); return Held; }
-                Held = null; Quiet = false; Log.Write("Winlink on the APRS radio: back on " + BackText + ", APRS transmitting is on again");
+                Held = null; Quiet = false; Log.Write("Winlink on " + Connections.AprsName + ": back on " + BackText + ", APRS transmitting is on again");
                 if (DwConf.HasOwnTx(Jobs.TncConfPath())) Jobs.RestartTnc("APRS back on " + BackText);
                 Pub(); return null;
             }
@@ -5920,7 +5941,7 @@ namespace CommsUnit
 
         public static Dictionary<string, object> Status()
         {
-            return new Dictionary<string, object> { { "on", On }, { "vara", VaraOn }, { "varaReady", VaraReady }, { "varaPort", VaraPort }, { "can", CanTune }, { "tnc", Jobs.TncRunning }, { "freq", Back }, { "quiet", Quiet }, { "held", Held }, { "mode", InSession ? Mode : null } };
+            return new Dictionary<string, object> { { "name", Connections.AprsName }, { "on", On }, { "vara", VaraOn }, { "varaReady", VaraReady }, { "varaPort", VaraPort }, { "can", CanTune }, { "tnc", Jobs.TncRunning }, { "freq", Back }, { "quiet", Quiet }, { "held", Held }, { "mode", InSession ? Mode : null } };
         }
     }
 
@@ -15020,8 +15041,9 @@ namespace CommsUnit
                             if (r.Method == "POST")
                             {
                                 var b = Body(r); string act = Str(b, "action");
+                                if (b.ContainsKey("aprsName")) Connections.SetAprsName(Str(b, "aprsName"));
                                 if (b.ContainsKey("list")) Connections.Save(b["list"]);
-                                else if (act != null)
+                                else if (act != null && !b.ContainsKey("aprsName"))
                                 {
                                     var v = DataLinks.Get(Str(b, "key") ?? ""); if (v == null) throw new Exception("That VARA modem isn't running.");
                                     if (act == "connect") v.Connect(Str(b, "to")); else if (act == "disconnect") v.Disconnect();

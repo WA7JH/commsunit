@@ -69,6 +69,10 @@ Run it again any time from **Configuration > Run first-time setup**.
 
 Without internet, CommsUnit keeps working by radio and uses the maps it has saved.
 
+### Name your connections
+
+In **Configuration > Connections**, click **Rename** on the APRS card and give it a name you'll recognize, like `Shack 2m`. Every radio you add gets its own name too, and that's how CommsUnit shows it everywhere.
+
 ### Next steps
 
 | To do this | Go to |

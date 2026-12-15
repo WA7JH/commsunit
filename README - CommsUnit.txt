@@ -1014,6 +1014,15 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.30.0
+- Every connection has a name you choose, shown everywhere (Winlink, the
+  APRS paused chip, the log, linked stations). Names are unique.
+- Connections start with how they connect: Sound card interface or
+  Hardware TNC (KISS). Sound card connections can carry packet, VARA FM
+  and VARA HF; tick only Packet to keep one on packet.
+- APRS is on one connection at a time: Rename it on its card, or move APRS
+  to another sound card connection with Use for APRS.
+
 What's new in 3.29.0
 - CommsUnit sends the beacons from direwolf.conf itself (position, object,
   custom and tracker beacons, with the GPS and SmartBeaconing). Dire Wolf
