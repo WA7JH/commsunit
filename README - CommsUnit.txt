@@ -1014,6 +1014,20 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.26.0
+- How Winlink mail goes out (Configuration > Winlink): Automatic tries the
+  internet, a post office, VHF/UHF gateways, then HF, and retries on the
+  next way each time one fails; Always use my post office or gateway; or Ask
+  me before any radio session.
+- Frequencies approved for automatic radio sessions: a radio session nobody
+  started by hand runs only on one of these, where the radio is left tuned.
+  Otherwise the Winlink page asks which gateway to use (an unattended
+  station waits).
+- A Winlink post office on your LAN or mesh (an RMS Relay), tried right
+  after the internet.
+- The Winlink page shows where waiting mail will go, with Change.
+- Working offline also stops Winlink's internet sessions.
+
 What's new in 3.25.0
 - Winlink by radio: choose a radio under "Send/receive by" on the Winlink
   page (packet through Dire Wolf, VARA FM, VARA HF, or an ARDOP modem you

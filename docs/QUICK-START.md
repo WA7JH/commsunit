@@ -2,7 +2,7 @@
 
 # CommsUnit quick start guides
 
-*CommsUnit 3.25 · Imagined by WA7JH · Built by Claude*
+*CommsUnit 3.26 · Imagined by WA7JH · Built by Claude*
 
 **[Download these guides as a PDF](CommsUnit-Quick-Start-Guides.pdf)** to print or share.
 
@@ -191,7 +191,11 @@ A **Backup Net Control** is chosen automatically. If Net Control can't be reache
 2. On the Winlink page, choose it under **Send/receive by**. The nearest gateways for that mode are listed with their dial frequency and how your last session went.
 3. Tune the radio to the gateway's frequency and click **Connect**. Pat sends your outbox and fetches your mail.
 
-Radio sessions start only when you click Connect. Packet needs the TNC running. CommsUnit keys the radio for VARA, as it does for its own sessions.
+Packet needs the TNC running. CommsUnit keys the radio for VARA, as it does for its own sessions.
+
+### Let CommsUnit pick the way
+
+In **Configuration > Winlink**, **How mail goes out** is **Automatic** to start with: the internet first, then a post office, then VHF/UHF, then HF, trying the next way if one fails. List your **approved frequencies** (where the Winlink radio is left tuned and automatic control is allowed) and CommsUnit will use radio gateways there by itself. Otherwise it asks before any radio session. The Winlink page shows where waiting mail will go.
 
 ### When a Net Control is running
 

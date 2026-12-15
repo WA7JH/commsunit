@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.25.0.0")]
+[assembly: AssemblyVersion("3.26.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.25.0.0")]
+[assembly: AssemblyFileVersion("3.26.0.0")]
 
 namespace CommsUnit
 {
@@ -1725,6 +1725,7 @@ namespace CommsUnit
     // wait for Net Control's review before they go out under Net Control's callsign or tactical address.
     static class WlMail
     {
+        static bool NetUp { get { return Net.Online && !Net.OfflineMode; } }   // 3.26: working offline means no internet sessions
         public static string Dir { get { return Path.Combine(Program.AppDataDir, "winlink"); } }
         static string PatDir { get { return Path.Combine(Dir, "pat"); } }
         public static string PatExe
@@ -1754,7 +1755,7 @@ namespace CommsUnit
         static string BoxDir(string box) { return box == "review" ? ReviewDir : Path.Combine(MboxRoot, Call, box); }
         static readonly string[] Boxes = { "in", "review", "out", "sent", "archive" };
         static readonly object gate = new object(), sessGate = new object();
-        static volatile bool busy; static string lastResult = ""; static long lastRun, lastOk;
+        static volatile bool busy; static string lastResult = "", lastPath = ""; static long lastRun, lastOk;
         static Timer timer;
         public static void Init()
         {
@@ -2035,12 +2036,22 @@ namespace CommsUnit
                         Changed("move"); return "OK";
                     }
                 case "paths": return Paths();
+                case "plan": return new Dictionary<string, object> { { "route", Route }, { "plan", Plan() }, { "asking", asking }, { "nextTry", nextTry } };
+                case "route":
+                    {
+                        if (busy) return new Dictionary<string, object> { { "busy", true } };
+                        var plan = Plan(); var first = plan.FirstOrDefault(c => (bool)c["auto"]) ?? plan.FirstOrDefault(c => Str(c, "kind") == "telnet" || Str(c, "kind") == "po");
+                        if (first == null) { asking = plan.Where(c => Str(c, "kind") != "telnet").Take(3).ToList(); Changed("ask"); return new Dictionary<string, object> { { "ask", asking } }; }
+                        ThreadPool.QueueUserWorkItem(_ => { try { SendReceive(fromName, Str(first, "path"), Str(first, "url"), Str(first, "gw")); attempt = 0; nextTry = 0; asking = null; } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } });
+                        return new Dictionary<string, object> { { "started", true }, { "label", first["label"] } };
+                    }
+                case "askDismiss": asking = null; Changed("ask"); return "OK";
                 case "gateways": return Gateways(Str(a, "refresh") == "True" || Str(a, "refresh") == "true");
                 case "connect":
                     {
                         string path = Str(a, "path") ?? "telnet", url = Str(a, "url"), gw = Str(a, "gw");
                         if (busy) return new Dictionary<string, object> { { "busy", true } };
-                        ThreadPool.QueueUserWorkItem(_ => { try { SendReceive(fromName, path, url, gw); } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } });
+                        ThreadPool.QueueUserWorkItem(_ => { try { SendReceive(fromName, path, url, gw); asking = null; attempt = 0; nextTry = 0; } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } });
                         return new Dictionary<string, object> { { "started", true } };
                     }
                 case "sendNow":
@@ -2056,13 +2067,24 @@ namespace CommsUnit
         static int Count(string box) { try { var d = BoxDir(box); return Directory.Exists(d) ? Directory.GetFiles(d, "*.b2f").Length : 0; } catch { return 0; } }
         static int UnreadCount() { try { var read = Sub("read"); var d = BoxDir("in"); return Directory.Exists(d) ? Directory.GetFiles(d, "*.b2f").Count(f => !read.ContainsKey(Path.GetFileNameWithoutExtension(f))) : 0; } catch { return 0; } }
 
+        static string WillGo()
+        {
+            try
+            {
+                var plan = Plan(); var a = plan.FirstOrDefault(c => (bool)c["auto"] && !(Route == "ask" && !Program.Unattended && Str(c, "kind") != "telnet" && Str(c, "kind") != "po"));
+                if (a != null) return Str(a, "label") + (Str(a, "dial").Length > 0 ? " (" + Str(a, "dial") + ")" : "");
+                return plan.Count > 0 ? "" : "nothing: no way out right now";
+            }
+            catch { return ""; }
+        }
         public static Dictionary<string, object> Status()
         {
             return new Dictionary<string, object> {
                 { "call", Call }, { "tacticals", Tacticals }, { "sendAs", SendAs }, { "auto", AutoMin }, { "hasPassword", Winlink.HasPassword },
                 { "pat", File.Exists(PatExe) }, { "patPath", PatExe }, { "patVersion", Settings.Get("wlPatVer") ?? "" }, { "ownPat", !string.IsNullOrEmpty(Settings.Get("wlPatPath")) },
-                { "busy", busy }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "online", Net.Online },
-                { "holder", Links.MyNamePublic }, { "isNc", Links.IAmNcPublic }, { "ardop", Settings.Get("wlArdop") ?? "" }, { "paths", Paths() }, { "counts", Boxes.ToDictionary(b => b, b => (object)Count(b)) }, { "unread", UnreadCount() } };
+                { "busy", busy }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "online", NetUp },
+                { "holder", Links.MyNamePublic }, { "isNc", Links.IAmNcPublic }, { "ardop", Settings.Get("wlArdop") ?? "" }, { "paths", Paths() }, { "route", Route }, { "approved", Settings.Get("wlApproved") ?? "" }, { "postOffice", Settings.Get("wlPostOffice") ?? "" },
+                { "fixed", Program.Json.DeserializeObject(Settings.Get("wlFixed") ?? "{}") }, { "willGo", WillGo() }, { "asking", asking }, { "nextTry", nextTry }, { "lastPath", lastPath }, { "unattended", Program.Unattended }, { "counts", Boxes.ToDictionary(b => b, b => (object)Count(b)) }, { "unread", UnreadCount() } };
         }
 
         // ---- settings (this station's own)
@@ -2073,6 +2095,15 @@ namespace CommsUnit
             if (S("tactical") != null) { var t = Split(S("tactical")).Select(x => x.ToUpperInvariant()).ToList(); foreach (var x in t) if (!System.Text.RegularExpressions.Regex.IsMatch(x, @"^[A-Z][A-Z0-9-]{2,11}$")) throw new Exception(x + " doesn't look like a Winlink tactical address (3 to 12 letters, numbers or dashes, starting with a letter)."); Settings.Set("wlTactical", string.Join(",", t)); }
             if (S("sendAs") != null) Settings.Set("wlSendAs", S("sendAs").Trim().ToUpperInvariant());
             if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240) Settings.Set("wlAuto", m.ToString()); }
+            if (S("route") != null) Settings.Set("wlRoute", S("route") == "fixed" || S("route") == "ask" ? S("route") : "auto");
+            if (S("approved") != null)
+            {
+                var bad = S("approved").Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries).Where(t => { double f; return !double.TryParse(t.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) || f < 1 || f > 3000; }).ToList();
+                if (bad.Count > 0) throw new Exception("Approved frequencies are in MHz, like 145.050. These aren't: " + string.Join(", ", bad));
+                Settings.Set("wlApproved", S("approved").Trim());
+            }
+            if (S("postOffice") != null) { var po = S("postOffice").Trim(); if (po.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(po, @"^[A-Za-z0-9.\-]+:\d{2,5}$")) throw new Exception("The post office address is host:port, like 10.0.0.5:8772."); Settings.Set("wlPostOffice", po.Length > 0 ? po : null); }
+            if (S("fixedPath") != null) Settings.Set("wlFixed", Program.Json.Serialize(new Dictionary<string, object> { { "path", S("fixedPath") }, { "gw", (S("fixedGw") ?? "").Trim().ToUpperInvariant() }, { "dial", (S("fixedDial") ?? "").Trim() } }));
             if (S("ardop") != null) { var ad = S("ardop").Trim(); if (ad.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(ad, @"^[A-Za-z0-9.\-]+:\d{2,5}$")) throw new Exception("The ARDOP modem address is host:port, like 127.0.0.1:8515."); Settings.Set("wlArdop", ad.Length > 0 ? ad : null); }
             if (S("patPath") != null) { var p = S("patPath").Trim(); if (p.Length > 0 && !File.Exists(p)) throw new Exception("There's no file at " + p + "."); Settings.Set("wlPatPath", p.Length > 0 ? p : null); }
             try { foreach (var x in Boxes) Directory.CreateDirectory(BoxDir(x)); } catch { }
@@ -2142,7 +2173,7 @@ namespace CommsUnit
         // ---- the ways out: the internet, and the radios set up in Configuration > Connections
         public static List<Dictionary<string, object>> Paths()
         {
-            var l = new List<Dictionary<string, object>> { new Dictionary<string, object> { { "id", "telnet" }, { "kind", "telnet" }, { "name", "Internet" }, { "ready", Net.Online } } };
+            var l = new List<Dictionary<string, object>> { new Dictionary<string, object> { { "id", "telnet" }, { "kind", "telnet" }, { "name", "Internet" }, { "ready", NetUp } } };
             int pk = 0;
             foreach (var c in Connections.List())
             {
@@ -2156,6 +2187,7 @@ namespace CommsUnit
                             { "licensed", v != null && v.Detail != null && v.Detail.StartsWith("Licensed") }, { "unlicensed", v != null && v.Detail != null && v.Detail.Contains("free (slower) mode") }, { "note", v == null ? "not started" : v.Detail ?? "" } });
                     }
             }
+            if (!string.IsNullOrEmpty(Settings.Get("wlPostOffice"))) l.Insert(1, new Dictionary<string, object> { { "id", "po" }, { "kind", "po" }, { "name", "Post office at " + Settings.Get("wlPostOffice") }, { "ready", true } });
             if (!string.IsNullOrEmpty(Settings.Get("wlArdop"))) l.Add(new Dictionary<string, object> { { "id", "ardop" }, { "kind", "ardop" }, { "name", "ARDOP modem at " + ArdopAddr }, { "ready", true } });
             return l;
         }
@@ -2172,7 +2204,7 @@ namespace CommsUnit
                 try { cache = Program.Json.DeserializeObject(File.ReadAllText(GwPath)) as Dictionary<string, object>; } catch { }
                 long ts = cache != null && cache.ContainsKey("ts") ? Convert.ToInt64(cache["ts"]) : 0;
                 string err = null;
-                if ((refresh || cache == null || Jobs.Now() - ts > 24 * 3600000L) && File.Exists(PatExe) && Net.Online)
+                if ((refresh || cache == null || Jobs.Now() - ts > 24 * 3600000L) && File.Exists(PatExe) && NetUp)
                 {
                     try { var list = FetchGateways(refresh); cache = new Dictionary<string, object> { { "ts", Jobs.Now() }, { "list", list } }; File.WriteAllText(GwPath, Program.Json.Serialize(cache)); }
                     catch (Exception ex) { err = ex.Message; Log.Write("Winlink: couldn't get the gateway list: " + ex.Message); }
@@ -2226,14 +2258,117 @@ namespace CommsUnit
                 h[gw + "|" + how] = e; SaveMeta();
             }
         }
-        static void Kick() { if (AutoMin > 0 && Holder && File.Exists(PatExe) && Winlink.HasPassword && Net.Online && !busy) ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); try { SendReceive("outbox"); } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } }); }
+        // ---- 3.26: how mail goes out. Automatic tries every way out in order (the internet, a post office, VHF/UHF gateways,
+        // then HF), retrying on the next way each time; radio sessions with nobody at the controls only on frequencies the
+        // operator approved. "Always use my post office" uses one way and gateway. "Ask me each time" sends by the internet
+        // or a post office by itself and asks before any radio session.
+        public static string Route { get { var r = Settings.Get("wlRoute"); return r == "fixed" || r == "ask" ? r : "auto"; } }
+        static List<double> Approved()
+        {
+            var l = new List<double>();
+            foreach (var t in (Settings.Get("wlApproved") ?? "").Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries)) { double f; if (double.TryParse(t.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) && f > 1 && f < 3000) l.Add(f); }
+            return l;
+        }
+        // "145.050 MHz", "7.101.500 MHz", "145050" (kHz) to MHz
+        public static double Mhz(string dial)
+        {
+            var t = System.Text.RegularExpressions.Regex.Replace(dial ?? "", @"[^0-9.]", ""); if (t.Length == 0) return 0;
+            int i = t.IndexOf('.'); if (i >= 0) t = t.Substring(0, i + 1) + t.Substring(i + 1).Replace(".", "");
+            double f; if (!double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) return 0;
+            return f > 3000 ? f / 1000.0 : f;
+        }
+        static bool IsApproved(string dial) { double f = Mhz(dial); return f > 0 && Approved().Any(a => Math.Abs(a - f) < 0.0006); }
+        static Dictionary<string, object> Cand(string path, string url, string gw, string label, bool auto, string dial, double km, string kind)
+        {
+            return new Dictionary<string, object> { { "path", path }, { "url", url }, { "gw", gw }, { "label", label }, { "auto", auto }, { "dial", dial ?? "" }, { "km", km }, { "kind", kind } };
+        }
+        public static List<Dictionary<string, object>> Plan()
+        {
+            var plan = new List<Dictionary<string, object>>();
+            var paths = Paths();
+            if (Route == "fixed")
+            {
+                var f = Program.Json.DeserializeObject(Settings.Get("wlFixed") ?? "{}") as Dictionary<string, object>;
+                var pid = Str(f, "path"); var p = paths.FirstOrDefault(x => Str(x, "id") == pid);
+                if (p != null)
+                {
+                    string k = Str(p, "kind"), gwc = Str(f, "gw");
+                    if (k == "telnet" || k == "po") plan.Add(Cand(pid, null, null, Str(p, "name"), k == "po" || NetUp, null, 0, k));
+                    else if (!string.IsNullOrEmpty(gwc)) plan.Add(Cand(pid, (k == "packet" ? "ax25" : k) + ":///" + gwc, gwc, Str(p, "name") + ", " + gwc, IsApproved(Str(f, "dial")), Str(f, "dial"), 0, k));
+                }
+                return plan;
+            }
+            foreach (var p in paths)
+            {
+                string k = Str(p, "kind");
+                if (k == "telnet" && NetUp) plan.Add(Cand("telnet", null, null, "Internet", true, null, 0, k));
+                if (k == "po") plan.Add(Cand("po", null, null, Str(p, "name"), true, null, 0, k));
+            }
+            List<Dictionary<string, object>> gws;
+            try { gws = ((System.Collections.IEnumerable)Gateways(false)["list"]).OfType<Dictionary<string, object>>().ToList(); } catch { gws = new List<Dictionary<string, object>>(); }
+            foreach (var k in new[] { "packet", "varafm", "varahf", "ardop" })
+                foreach (var p in paths.Where(x => Str(x, "kind") == k && !(x["ready"] is bool && !(bool)x["ready"])))
+                {
+                    Func<Dictionary<string, object>, double> score = g =>
+                    {
+                        var h = g.ContainsKey("hist") ? g["hist"] as Dictionary<string, object> : null; double sc = Convert.ToDouble(g.ContainsKey("km") ? g["km"] : 999);
+                        if (h != null)
+                        {
+                            if (h.ContainsKey("lastOk") && h["lastOk"] is bool && (bool)h["lastOk"]) sc -= 500;
+                            sc += 40 * (h.ContainsKey("fail") ? Convert.ToDouble(h["fail"]) : 0) - 20 * (h.ContainsKey("ok") ? Convert.ToDouble(h["ok"]) : 0);
+                        }
+                        if (IsApproved(Str(g, "dial"))) sc -= 2000;   // approved frequencies first: the radio sits there
+                        return sc;
+                    };
+                    foreach (var g in gws.Where(g => Str(g, "kind") == k).OrderBy(score).Take(3))
+                    {
+                        double km = Convert.ToDouble(g.ContainsKey("km") ? g["km"] : 0);
+                        plan.Add(Cand(Str(p, "id"), Str(g, "url"), Str(g, "call"), Str(p, "name") + ", " + Str(g, "call"), IsApproved(Str(g, "dial")), Str(g, "dial"), km, k));
+                    }
+                }
+            return plan;
+        }
+        static int attempt; static long nextTry; static List<Dictionary<string, object>> asking;
+        // Nobody clicked: the schedule, a retry, or new mail in the outbox.
+        static void RouteSend(string why)
+        {
+            if (busy || !Holder || !File.Exists(PatExe) || !Winlink.HasPassword || Call.Length == 0) return;
+            var plan = Plan();
+            bool ask = Route == "ask" && !Program.Unattended;
+            var allowed = plan.Where(c => (bool)c["auto"] && !(ask && Str(c, "kind") != "telnet" && Str(c, "kind") != "po")).ToList();
+            if (allowed.Count == 0)
+            {
+                if (Count("out") == 0) { nextTry = 0; return; }   // nothing waiting: just no check this time
+                var radio = plan.Where(c => Str(c, "kind") != "telnet" && Str(c, "kind") != "po").Take(3).ToList();
+                if (radio.Count > 0 && !Program.Unattended) { asking = radio; Log.Write("Winlink: no automatic way out for " + Count("out") + " message(s); asking which radio path to use"); Changed("ask"); }
+                lastResult = "Waiting: no way out right now (no internet" + (Approved().Count == 0 ? ", and no frequencies approved for automatic radio sessions" : ", and no gateway on an approved frequency") + ")";
+                nextTry = Jobs.Now() + 5 * 60000L; Changed("session"); return;
+            }
+            var pick = allowed[attempt % allowed.Count];
+            try
+            {
+                SendReceive(why, Str(pick, "path"), Str(pick, "url"), Str(pick, "gw"));
+                attempt = 0; nextTry = 0; asking = null;
+            }
+            catch (Exception ex)
+            {
+                attempt++; nextTry = Jobs.Now() + Math.Min(15, 3 + 3 * attempt) * 60000L;
+                string when = DateTime.Now.AddMilliseconds(nextTry - Jobs.Now()).ToString("HH:mm");
+                Log.Write("Winlink: " + Str(pick, "label") + " didn't work (" + ex.Message + "); " + (allowed.Count > 1 ? "next try by " + Str(allowed[attempt % allowed.Count], "label") : "trying again") + " at " + when);
+                lastResult = ex.Message + " Next try " + (allowed.Count > 1 ? "by " + Str(allowed[attempt % allowed.Count], "label") + " " : "") + "at " + when + ".";
+                Changed("session");
+            }
+        }
+        static void Kick() { if (AutoMin > 0 && Holder && !busy) ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); try { RouteSend("outbox"); } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } }); }
         static void Auto()
         {
             try
             {
-                if (AutoMin <= 0 || !Holder || busy || !File.Exists(PatExe) || !Winlink.HasPassword || !Net.Online || Call.Length == 0) return;
-                if (Jobs.Now() - lastRun < AutoMin * 60000L) return;
-                SendReceive("schedule");
+                if (AutoMin <= 0 || !Holder || busy || !File.Exists(PatExe) || !Winlink.HasPassword || Call.Length == 0) return;
+                bool retry = Count("out") > 0 && nextTry > 0 && Jobs.Now() >= nextTry;
+                bool check = Jobs.Now() - lastRun >= AutoMin * 60000L && (nextTry == 0 || Jobs.Now() >= nextTry);
+                if (!retry && !check) return;
+                RouteSend(retry ? "retry" : "schedule");
             }
             catch (Exception ex) { Log.Write("Winlink: " + ex.Message); }
         }
@@ -2246,7 +2381,8 @@ namespace CommsUnit
             if (!File.Exists(PatExe)) throw new Exception("Pat isn't set up yet: click Download Pat in the Winlink settings.");
             string pw = Winlink.StoredPassword(); if (pw == null) throw new Exception("Save your Winlink password first (Winlink settings).");
             var path = PathOf(pathId); string kind = Str(path, "kind");
-            if (kind == "telnet") { if (!Net.Online) throw new Exception("No internet right now. Choose one of your radios under Send/receive."); url = "telnet"; gw = "CMS (internet)"; }
+            if (kind == "telnet") { if (!NetUp) throw new Exception("No internet right now. Choose one of your radios under Send/receive."); url = "telnet"; gw = "CMS (internet)"; }
+            else if (kind == "po") { url = "telnet://" + Call + ":CMSTelnet@" + Settings.Get("wlPostOffice") + "/wl2k"; gw = "the post office at " + Settings.Get("wlPostOffice"); }
             else
             {
                 if (string.IsNullOrEmpty(url)) throw new Exception("Choose a gateway to connect to.");
@@ -2280,7 +2416,7 @@ namespace CommsUnit
                     p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (ol) sb.AppendLine(e.Data); };
                     p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (ol) sb.AppendLine(e.Data); };
                     p.BeginOutputReadLine(); p.BeginErrorReadLine(); try { p.StandardInput.Close(); } catch { }
-                    int limit = kind == "telnet" ? 240000 : 1200000;   // radio sessions are slow: up to 20 minutes
+                    int limit = kind == "telnet" || kind == "po" ? 240000 : 1200000;   // radio sessions are slow: up to 20 minutes
                     if (!p.WaitForExit(limit)) { try { p.Kill(); } catch { } throw new Exception("The Winlink session took more than " + limit / 60000 + " minutes and was stopped."); }
                     p.WaitForExit(); lock (ol) output = sb.ToString();
                     int got = Count("in") - inBefore, sent = outBefore - Count("out");
@@ -2292,12 +2428,13 @@ namespace CommsUnit
                     }
                     lastOk = Jobs.Now();
                     lastResult = (sent > 0 ? sent + " sent" : "nothing to send") + ", " + (got > 0 ? got + " received" : "no new mail") + (kind == "telnet" ? "" : ", via " + gw);
+                    lastPath = kind == "telnet" ? "Internet" : Str(path, "name") + (kind == "po" ? "" : ", " + gw);
                     Log.Write("Winlink: session " + (kind == "telnet" ? "over the internet" : "with " + gw + " by " + Str(path, "name")) + " (" + why + "): " + lastResult);
-                    if (kind != "telnet") History(gw, true, kind);
+                    if (kind != "telnet" && kind != "po") History(gw, true, kind);
                     return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
                 }
             }
-            catch (Exception ex) { lastResult = ex.Message; if (kind != "telnet") History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            catch (Exception ex) { lastResult = ex.Message; if (kind != "telnet" && kind != "po") History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
             finally
             {
                 try { WriteConfig(null); } catch { }   // the password stays in CommsUnit's encrypted store, not in Pat's file

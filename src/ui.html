@@ -7246,12 +7246,22 @@ var WLM = {
     else if (s.isNc){ bn.hidden = false; bn.innerHTML = `You're Net Control: every linked CommsUnit shares this mailbox. Review what they send under <b>Waiting for review</b>.`; }
     else bn.hidden = true;
     const a = $('#wlBnSet'); if (a) a.onclick = e => { e.preventDefault(); this.goSettings(); };
-    el.textContent = s.busy ? 'Winlink session running' + (this.via ? ' (' + this.via + ')' : '') + '…' : s.remote ? '' : (s.lastRun ? 'Last session ' + this.when(s.lastRun) + ': ' + (s.lastResult || '') : (s.auto ? 'Checks the internet every ' + s.auto + ' min' : 'Automatic checks are off'));
+    el.textContent = s.busy ? 'Winlink session running' + (this.via ? ' (' + this.via + ')' : '') + '…' : s.remote ? '' : (/^Waiting/.test(s.lastResult || '') ? s.lastResult + '.' : s.lastRun ? 'Last session ' + this.when(s.lastRun) + ': ' + (s.lastResult || '') : (s.auto ? 'Checks the internet every ' + s.auto + ' min' : 'Automatic checks are off'));
     $('#wlSync').disabled = !!s.busy;
     const v = $('#wlVia'), cur = v.value || (localStorage.getItem('dws.wlVia') || 'telnet'), ps = s.paths || [{id:'telnet', name:'Internet'}];
-    if (!s.remote) { v.innerHTML = ps.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.ready === false ? ' (not ready)' : ''}</option>`).join(''); v.value = ps.some(p => p.id === cur) ? cur : 'telnet'; }
-    v.closest('.wlvia').hidden = !!s.remote || ps.length < 2;
-    $('#wlSync').textContent = v.value === 'telnet' ? 'Send/receive' : 'Connect…';
+    if (!s.remote) {
+      const autoName = s.route === 'fixed' ? 'My post office' + (s.willGo ? ' (' + s.willGo + ')' : '') : s.route === 'ask' ? 'Best way (asks before radio)' : 'Automatic: the best way open';
+      v.innerHTML = `<option value="auto">${esc(autoName)}</option>` + ps.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.ready === false ? ' (not ready)' : ''}</option>`).join('');
+      v.value = cur === 'auto' || ps.some(p => p.id === cur) ? cur : 'auto';
+    }
+    v.closest('.wlvia').hidden = !!s.remote;
+    $('#wlSync').textContent = v.value === 'telnet' || v.value === 'auto' ? 'Send/receive' : 'Connect…';
+    // where waiting mail will go, and a question when only a radio path is left
+    if (!s.remote && !s.busy) el.innerHTML = esc(el.textContent) + (s.counts && s.counts.out ? `<br>Will go by: <b>${esc(s.willGo || 'waiting for a way out')}</b> <a href="#" data-wlchg>Change</a>` : '');
+    const ask = !s.remote && (s.asking || []).length ? s.asking : null;
+    if (ask) { bn.hidden = false; bn.className = 'note warn';
+      bn.innerHTML = `<b>No automatic way out for ${s.counts.out} waiting message${s.counts.out === 1 ? '' : 's'}.</b> Tune the radio to the gateway's frequency, then send by: ` + ask.map((c, i) => `<button class="btn sm" type="button" data-wlask="${i}">${esc(c.label)}${c.dial ? ' · ' + esc(c.dial) : ''}</button>`).join(' ') + ' <button class="btn sm ghost" type="button" data-wlaskno>Not now</button>'; }
+    else bn.className = 'note tip';
   },
   kindName(k){ return {packet:'packet', varafm:'VARA FM', varahf:'VARA HF', ardop:'ARDOP', telnet:'the internet'}[k] || k; },
   // 3.25: radio sessions: pick a gateway the radio can reach, then connect
@@ -7274,8 +7284,8 @@ var WLM = {
       <div class="row" style="gap:8px"><input id="wlGwCall" placeholder="Or type a gateway callsign, like K7KCR-10" style="max-width:320px"><button class="btn sm" data-wlgwgo type="button">Connect</button></div></div>
       ${rows.length ? `<table class="wlgw"><thead><tr><th>Gateway</th><th>Distance</th><th>Dial</th><th>Mode</th><th>Last time</th><th></th></tr></thead><tbody>${rows.map(g => `<tr><td><b>${esc(g.call)}</b> <span class="muted small">${esc(g.grid)}</span></td><td>${g.km != null ? esc(fmtDist(+g.km)) : ''}</td><td class="mono">${esc(g.dial)}</td><td>${esc(g.modes)}</td><td>${hist(g.hist)}</td><td><button class="btn sm primary" data-wlgwc="${esc(g.url)}" data-wlgwn="${esc(g.call)}" type="button">Connect</button></td></tr>`).join('')}</tbody></table>` : `<div class="fempty">No ${esc(this.kindName(path.kind))} gateways in the list${r.error ? '' : '. Refresh it, or type a callsign above'}.</div>`}`;
   },
-  async connect(url, gw){
-    const path = $('#wlVia').value;
+  async connect(url, gw, viaPath){
+    const path = viaPath || $('#wlVia').value;
     try { const r = await this.call('connect', {path, url, gw}); toast(r && r.busy ? 'A session is already running.' : 'Connecting to ' + gw + '…'); } catch(e){ toast(e.message, true); }
   },
   async show(mid){
@@ -7375,24 +7385,34 @@ var WLM = {
         <label>Password<div class="row" style="gap:8px"><input id="wsPass" type="password" style="flex:1" maxlength="12" autocomplete="off" placeholder="${s.hasPassword ? 'Saved. Type a new one to change it' : 'Your Winlink password'}"><button class="btn sm" id="wsPassSave" type="button">Save password</button>${s.hasPassword ? '<button class="btn sm ghost" id="wsPassClr" type="button">Forget</button>' : ''}</div><span class="hint">Encrypted on this computer, never shown again, never sent to linked stations or put in backups. Pat gets it only during a session.</span></label>
         <label>Tactical addresses (KARS and others)<input id="wsTac" value="${esc((s.tacticals || []).join(', '))}" placeholder="e.g. KARS-EOC, KARS-1"><span class="hint">Mail to these is fetched too, and you can send as them.</span></label>
         <label>Send as<select id="wsSendAs">${[s.call, ...(s.tacticals || [])].filter(Boolean).map(c => `<option${c === s.sendAs ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-        <label>Check for mail every<select id="wsAuto">${[0, 5, 10, 15, 30, 60, 120].map(m => `<option value="${m}"${m === s.auto ? ' selected' : ''}>${m ? m + ' minutes' : 'Only when I click Send/receive'}</option>`).join('')}</select><span class="hint">Over the internet. New outbox messages go out within a minute.</span></label>
+        <label>Check for mail every<select id="wsAuto">${[0, 5, 10, 15, 30, 60, 120].map(m => `<option value="${m}"${m === s.auto ? ' selected' : ''}>${m ? m + ' minutes' : 'Only when I click Send/receive'}</option>`).join('')}</select><span class="hint">By the way set under How mail goes out. New outbox messages go out within a minute.</span></label>
+        <label>How mail goes out<select id="wsRoute"><option value="auto"${s.route === 'auto' ? ' selected' : ''}>Automatic: the best way open (internet, post office, VHF/UHF, then HF)</option><option value="fixed"${s.route === 'fixed' ? ' selected' : ''}>Always use my post office or gateway</option><option value="ask"${s.route === 'ask' ? ' selected' : ''}>Ask me before any radio session</option></select>
+          <span class="hint">Automatic retries on the next way each time one fails. A radio session with nobody clicking Connect runs only on a frequency approved below, where the radio is left tuned.</span></label>
+        <div id="wsFixedBox" class="wlform" style="padding:0;gap:8px" ${s.route === 'fixed' ? '' : 'hidden'}><div class="row" style="gap:8px;flex-wrap:wrap">
+          <label style="flex:1 1 200px">By<select id="wsFixedPath">${(s.paths || []).map(p => `<option value="${esc(p.id)}"${(s.fixed || {}).path === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+          <label style="flex:1 1 140px">Gateway (radio)<input id="wsFixedGw" value="${esc((s.fixed || {}).gw || '')}" placeholder="K7KCR-10"></label>
+          <label style="flex:1 1 120px">Its frequency (MHz)<input id="wsFixedDial" value="${esc((s.fixed || {}).dial || '')}" placeholder="145.050"></label></div></div>
+        <label>Frequencies approved for automatic radio sessions<input id="wsApproved" value="${esc(s.approved || '')}" placeholder="MHz, separated by commas, like 145.050, 145.630"><span class="hint">Only where you've checked automatic control is allowed for your license and band, and the Winlink radio is left tuned there. Leave empty for no automatic radio sessions.</span></label>
+        <label>Post office (optional)<input id="wsPO" value="${esc(s.postOffice || '')}" placeholder="host:port of a Winlink post office on your LAN or mesh, like 10.0.0.5:8772"><span class="hint">An RMS Relay set up as a local post office. Automatic tries it right after the internet.</span></label>
         <label>Ways out<div class="small" style="display:grid;gap:4px">${(s.paths || []).map(p => `<span>${p.ready === false ? '○' : '●'} ${esc(p.name)}${p.kind === 'varahf' || p.kind === 'varafm' ? (p.licensed ? ' · licensed' : p.unlicensed ? ' · unlicensed (slower)' : '') : ''}${p.ready === false ? ' · not ready' : ''}</span>`).join('')}</div><span class="hint">Radios for Winlink are data connections in Configuration > Connections (packet, VARA FM, VARA HF). Choose one under Send/receive by on the Winlink page, then a gateway.</span></label>
         <label>ARDOP modem (optional)<input id="wsArdop" value="${esc(s.ardop || '')}" placeholder="host:port of an ARDOP modem you run, like 127.0.0.1:8515"><span class="hint">For ARDOP HF sessions. Start ardopcf yourself with your radio's audio and push to talk.</span></label>
         <label>Pat, the Winlink client<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span>${s.pat ? 'Ready' + (s.patVersion ? ' (' + esc(s.patVersion) + ')' : '') : 'Not installed'}</span><button class="btn sm" id="wsPat" type="button">${s.pat && !s.ownPat ? 'Update Pat' : 'Download Pat'}</button></div>
           <input id="wsPatPath" value="${s.ownPat ? esc(s.patPath) : ''}" placeholder="Or the full path to a pat.exe you already have"><span class="hint">Pat is free, open-source software by LA5NTA (github.com/la5nta/pat). It also downloads the Winlink gateway list.</span></label>
         <div class="wlacts"><button class="btn primary" id="wsSave" type="button">Save settings</button></div>
       </div>`;
+    $('#wsRoute').onchange = () => { $('#wsFixedBox').hidden = $('#wsRoute').value !== 'fixed'; };
     $('#wsPassSave').onclick = async () => { try { await api('/api/winlink', {action:'setPassword', password: $('#wsPass').value}); $('#wsPass').value = ''; toast('Winlink password saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
     const clr = $('#wsPassClr'); if (clr) clr.onclick = async () => { if (!confirm('Forget the saved Winlink password?')) return; try { await api('/api/winlink', {action:'clear'}); this.settings(); } catch(e){ toast(e.message, true); } };
     $('#wsPat').onclick = async () => { const b = $('#wsPat'); b.disabled = true; b.textContent = 'Downloading…'; try { await api('/api/winlink', {action:'installPat'}); toast('Pat is ready.'); this.settings(); } catch(e){ toast(e.message, true); b.disabled = false; b.textContent = 'Download Pat'; } };
-    $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, sendAs: $('#wsSendAs').value, auto: $('#wsAuto').value, patPath: $('#wsPatPath').value, ardop: $('#wsArdop').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
+    $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, sendAs: $('#wsSendAs').value, auto: $('#wsAuto').value, patPath: $('#wsPatPath').value, ardop: $('#wsArdop').value, route: $('#wsRoute').value, approved: $('#wsApproved').value, postOffice: $('#wsPO').value,
+      fixedPath: $('#wsFixedPath').value, fixedGw: $('#wsFixedGw').value, fixedDial: $('#wsFixedDial').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
   },
   goSettings(){ go('setup'); setTimeout(() => { try { CFM.opened.add('Winlink'); CFM.show('wl', true); } catch(e){} }, 50); },
   onEvent(ev){
     const s = ev.state || {};
     if (s.claims) { this.pres = {claims: s.claims, readers: s.readers || {}}; }
     if (s.what === 'session' && s.busy && this.st) { this.st.busy = true; this.via = s.gw ? s.gw + ' by ' + s.via : ''; this.renderStat(); return; }
-    clearTimeout(this.evT); this.evT = setTimeout(() => { if (s.what && s.what !== 'reading' && s.what !== 'claim') { this.status(); this.load(); } else { this.renderList(); this.renderChips(); } }, 250);
+    clearTimeout(this.evT); this.evT = setTimeout(() => { if (s.what && s.what !== 'reading' && s.what !== 'claim') { this.status(); this.load(); if (s.what === 'ask' && (this.st || {}).asking) toast('No automatic way out for waiting Winlink mail: the Winlink page asks which radio to use.'); } else { this.renderList(); this.renderChips(); } }, 250);
   }
 };
 document.querySelector('.wlboxes').addEventListener('click', async e => { const b = e.target.closest('[data-wlbox]'); if (!b) return; if (WLM.compose && !(await WLM.leaveCompose(true))) return; $$('.wlboxes button').forEach(x => x.classList.toggle('on', x === b)); WLM.box = b.dataset.wlbox; WLM.load(); });
@@ -7401,10 +7421,16 @@ $('#wlPane').addEventListener('click', e => { const b = e.target.closest('[data-
 $('#wlNew').onclick = async () => { if (WLM.compose && !(await WLM.leaveCompose())) return; WLM.startCompose({}); };
 $('#wlSetBtn').onclick = () => WLM.goSettings();
 $('#wlSync').onclick = async () => {
+  if (WLM.st && !WLM.st.remote && $('#wlVia').value === 'auto') { try { const r = await WLM.call('route'); toast(r && r.busy ? 'A session is already running.' : r && r.ask ? 'No automatic way out right now: choose a radio path above.' : 'Sending by ' + ((r && r.label) || 'the best way') + '…'); WLM.status(); } catch(e){ toast(e.message, true); } return; }
   if (!WLM.st || WLM.st.remote || $('#wlVia').value === 'telnet') { try { const r = await WLM.call('sendNow'); toast(r && r.busy ? 'A session is already running.' : 'Winlink session started.'); } catch(e){ toast(e.message, true); } return; }
   WLM.gateways(false);
 };
-$('#wlVia').onchange = () => { try { localStorage.setItem('dws.wlVia', $('#wlVia').value); } catch(e){} $('#wlSync').textContent = $('#wlVia').value === 'telnet' ? 'Send/receive' : 'Connect…'; if ($('#wlVia').value !== 'telnet') WLM.gateways(false); };
+$('#wlVia').onchange = () => { const v = $('#wlVia').value; try { localStorage.setItem('dws.wlVia', v); } catch(e){} $('#wlSync').textContent = v === 'telnet' || v === 'auto' ? 'Send/receive' : 'Connect…'; if (v !== 'telnet' && v !== 'auto') WLM.gateways(false); };
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-wlchg]')) { e.preventDefault(); const v = $('#wlVia'); v.focus(); try { v.showPicker(); } catch(x){} return; }
+  const a = e.target.closest('[data-wlask]'); if (a) { const c = ((WLM.st || {}).asking || [])[+a.dataset.wlask]; if (c) WLM.connect(c.url, c.gw, c.path); return; }
+  if (e.target.closest('[data-wlaskno]')) { WLM.call('askDismiss').then(() => WLM.status()).catch(() => {}); }
+});
 $('#wlPane').addEventListener('click', e => {
   const c = e.target.closest('[data-wlgwc]'); if (c) { WLM.connect(c.dataset.wlgwc, c.dataset.wlgwn); return; }
   if (e.target.closest('[data-wlgwref]')) { WLM.gateways(true); return; }

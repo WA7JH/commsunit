@@ -6,7 +6,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.25. New to CommsUnit? The **[quick start guides](QUICK-START.md)** get you on the air in a few minutes, and cover linking stations, Net Control, Winlink and EOC staff.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.26. New to CommsUnit? The **[quick start guides](QUICK-START.md)** get you on the air in a few minutes, and cover linking stations, Net Control, Winlink and EOC staff.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -407,7 +407,18 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 - **VARA:** CommsUnit keeps running the VARA modem and keying the radio, and passes Pat through to it for the session; afterwards VARA goes back to listening for CommsUnit. VARA's license key is entered in VARA's own settings; the Winlink page says when VARA reports it's running unlicensed (slower).
 - **Packet** needs the TNC running.
-- Radio sessions start only when you click Connect. Automatic checks use the internet. Automatic radio paths come in a later version.
+- Radio sessions you start with Connect run whatever the settings below say.
+
+**How mail goes out (3.26),** in Configuration > Winlink:
+
+- **Automatic:** CommsUnit tries the ways out in order: the internet, a post office on your LAN or mesh, VHF/UHF gateways (packet, then VARA FM), then HF (VARA HF, ARDOP). Gateways are ranked by distance and by how your sessions with them went. If a way fails, the mail waits in the outbox and CommsUnit tries the next way a few minutes later (3 to 15 minutes, growing each time).
+- **Always use my post office or gateway:** for groups that assign one. Pick the way out, the gateway and its frequency.
+- **Ask me before any radio session:** the internet and a post office are used by themselves; before a radio session the Winlink page asks you to tune the radio and choose a gateway.
+- **Frequencies approved for automatic radio sessions:** a radio session that nobody started by clicking Connect runs only on a frequency listed here, where the Winlink radio is left tuned. List only frequencies where you've checked that automatic control is allowed for your license and band. With none listed, CommsUnit asks instead (an unattended station just waits).
+- **Post office:** the address of an RMS Relay set up as a local post office (host:port). Automatic tries it right after the internet.
+- **Working offline** (the Network page) also stops Winlink's internet sessions.
+
+On the Winlink page, **Send/receive by** starts at **Automatic**. With mail in the outbox the status line says where it will go ("Will go by: VARA FM on Winlink radio, K7KCR-10 (145.050 MHz)"), with **Change** to pick another way. When only a radio session is left and none is approved, a bar at the top offers the best gateways: tune the radio and click one.
 
 #### Sharing the mailbox through Net Control
 
