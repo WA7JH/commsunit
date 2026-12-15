@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.28.0.0")]
+[assembly: AssemblyVersion("3.29.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.28.0.0")]
+[assembly: AssemblyFileVersion("3.29.0.0")]
 
 namespace CommsUnit
 {
@@ -364,6 +364,7 @@ namespace CommsUnit
     class CatPtt
     {
         public string Protocol, Port; public int Baud = 115200, Channel = 0; byte Civ = 0x94;
+        public string CivHex { get { return Civ.ToString("X2"); } }
         public void SetCiv(string hex) { int a; if (!string.IsNullOrEmpty(hex) && int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out a)) Civ = (byte)a; }
         System.IO.Ports.SerialPort sp; Stream fakeOut; System.Threading.Timer keepAlive;
         readonly object gate = new object(); bool keyed;
@@ -895,7 +896,11 @@ namespace CommsUnit
                 }
             }
             else if (type == "RMC" && f.Length > 6 && f[2] == "A" && Coord(f[3], f[4], out la) && Coord(f[5], f[6], out lo))
-                return Fix(la, lo, "GPS", new Dictionary<string, object> { { "sats", sats } });
+            {
+                var d = Fix(la, lo, "GPS", new Dictionary<string, object> { { "sats", sats } }); double sp, cr; var inv = System.Globalization.CultureInfo.InvariantCulture;
+                if (f.Length > 7 && double.TryParse(f[7], System.Globalization.NumberStyles.Float, inv, out sp)) { d["spd"] = sp; d["crs"] = f.Length > 8 && double.TryParse(f[8], System.Globalization.NumberStyles.Float, inv, out cr) ? cr : 0.0; }
+                return d;
+            }
             return null;
         }
 
@@ -914,7 +919,7 @@ namespace CommsUnit
             throw new Exception(saw ? "The GPS is talking but doesn't have a position fix yet (" + sats + " satellites)." : "No GPS data.");
         }
 
-        static bool ChecksumOk(string line)
+        public static bool ChecksumOk(string line)
         {
             int star = line.IndexOf('*');
             if (star < 0) return true;
@@ -2170,6 +2175,7 @@ namespace CommsUnit
                     }
                 case "askDismiss": asking = null; Changed("ask"); return "OK";
                 case "mps": return Mps(Str(a, "act") ?? "list", Str(a, "call"));
+                case "aprsVaraSetup": return new Dictionary<string, object> { { "message", RadioShare.SetupVara(Str(a, "open") != "False" && Str(a, "open") != "false") }, { "aprsShare", RadioShare.Status() } };
                 case "aprsRetry": { if (busy) throw new Exception("A Winlink session is running."); var e = RadioShare.Retry(); if (e != null) throw new Exception(e); Changed("session"); return RadioShare.Status(); }
                 case "file": { string nm; int i; int.TryParse(Str(a, "i"), out i); var data = File_(Str(a, "box"), Str(a, "mid"), i, out nm); if (data.Length > 200000) throw new Exception("That attachment is too big to pass over the links."); return new Dictionary<string, object> { { "name", nm }, { "b64", Convert.ToBase64String(data) } }; }
                 case "gateways": return Gateways(Str(a, "refresh") == "True" || Str(a, "refresh") == "true");
@@ -2223,6 +2229,8 @@ namespace CommsUnit
             if (S("tactical") != null) { var t = Split(S("tactical")).Select(x => x.ToUpperInvariant()).ToList(); foreach (var x in t) if (!System.Text.RegularExpressions.Regex.IsMatch(x, @"^[A-Z][A-Z0-9-]{2,11}$")) throw new Exception(x + " doesn't look like a Winlink tactical address (3 to 12 letters, numbers or dashes, starting with a letter)."); Settings.Set("wlTactical", string.Join(",", t)); }
             if (S("sendAs") != null) Settings.Set("wlSendAs", S("sendAs").Trim().ToUpperInvariant());
             if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240) Settings.Set("wlAuto", m.ToString()); }
+            if (S("aprsVara") != null) Settings.Set("wlAprsVara", S("aprsVara") == "True" || S("aprsVara") == "true" || S("aprsVara") == "1" ? "1" : null);
+            if (S("aprsVaraPort") != null) { int vp; if (S("aprsVaraPort").Trim().Length == 0) Settings.Set("wlAprsVaraPort", null); else if (int.TryParse(S("aprsVaraPort"), out vp) && vp > 1024 && vp < 65000) Settings.Set("wlAprsVaraPort", vp.ToString()); else throw new Exception("VARA's TCP port is a number like 8300."); }
             if (S("aprsShare") != null) Settings.Set("wlAprsShare", S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1" ? "1" : null);
             if (S("aprsFreq") != null) { double f; if (S("aprsFreq").Trim().Length == 0) Settings.Set("wlAprsFreq", null); else if (double.TryParse(S("aprsFreq"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) && f >= 28 && f < 1300) Settings.Set("wlAprsFreq", f.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture)); else throw new Exception("The APRS frequency is in MHz, like 144.390."); }
             if (S("p2p") != null) { Settings.Set("wlP2P", S("p2p").StartsWith("packet:") ? S("p2p") : null); if (P2PPath.Length == 0) StopListener(); else ThreadPool.QueueUserWorkItem(_ => StartListener()); }
@@ -2308,6 +2316,9 @@ namespace CommsUnit
             if (RadioShare.On && !KissTnc.Enabled)
                 l.Add(new Dictionary<string, object> { { "id", "packet:aprs" }, { "kind", "packet" }, { "name", "Packet on the APRS radio" }, { "ch", RadioShare.Channel }, { "ready", Jobs.TncRunning && RadioShare.CanTune },
                     { "aprs", true }, { "cat", RadioShare.CanTune }, { "note", !Jobs.TncRunning ? "Start the TNC first." : !RadioShare.CanTune ? "The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) for CommsUnit to tune it." : "" } });
+            if (RadioShare.VaraOn && !KissTnc.Enabled)
+                l.Add(new Dictionary<string, object> { { "id", "varafm:aprs" }, { "kind", "varafm" }, { "name", "VARA FM on the APRS radio" }, { "ready", RadioShare.CanTune && RadioShare.VaraReady }, { "aprs", true }, { "cat", RadioShare.CanTune },
+                    { "note", !RadioShare.CanTune ? "The APRS radio needs CAT push to talk for CommsUnit to tune and key it." : !RadioShare.VaraReady ? "Set up VARA FM for the APRS radio in Configuration > Connections." : "" } });
             int pk = 0;
             foreach (var c in Connections.List())
             {
@@ -2643,7 +2654,8 @@ namespace CommsUnit
                 if (ro && kind == "packet") throw new Exception("Radio-only works on VARA and ARDOP, not packet.");
                 url = (kind == "packet" ? "ax25" : kind) + ":///" + um.Groups[2].Value + q;
                 if (kind == "packet" && !Jobs.TncRunning) throw new Exception("Start the TNC first: packet Winlink goes through Dire Wolf.");
-                if (pathId == "packet:aprs")
+                if (path.ContainsKey("aprs") && RadioShare.Held != null) throw new Exception("APRS is held off: " + RadioShare.Held + " Use Try again on the Winlink page first.");
+                if (path.ContainsKey("aprs"))
                 {
                     if (!RadioShare.CanTune) throw new Exception("The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) so CommsUnit can tune it to the gateway.");
                     if (tuneMhz <= 0) throw new Exception("On the APRS radio, choose a gateway from the list: CommsUnit needs its frequency to tune the radio off the APRS frequency. Peer-to-peer and typed callsigns aren't offered on the APRS radio.");
@@ -2656,13 +2668,14 @@ namespace CommsUnit
             Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true } } } });
             try
             {
-                if (kind == "varafm" || kind == "varahf")
+                if (pathId == "varafm:aprs") { shared = true; vara = RadioShare.Begin(tuneMhz, true); varaPort = vara.BeginProxy(); }
+                else if (kind == "varafm" || kind == "varahf")
                 {
                     string connId = pathId.Substring(pathId.IndexOf(':') + 1);
                     vara = DataLinks.Get(connId + ":" + kind.Substring(4)); if (vara == null) throw new Exception("That VARA modem isn't set up. Check Configuration > Connections.");
                     varaPort = vara.BeginProxy();
                 }
-                if (pathId == "packet:aprs") { shared = true; RadioShare.Begin(tuneMhz); }
+                if (pathId == "packet:aprs") { shared = true; RadioShare.Begin(tuneMhz, false); }
                 WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort);
                 if (tuneMhz > 0 && path.ContainsKey("conn") && !shared)
                 {
@@ -5720,6 +5733,10 @@ namespace CommsUnit
         // A copy of the config with the igate lines turned into comments, so Dire Wolf makes no internet connection.
         // 3.28: Winlink on the APRS radio: everything that transmits on its own (beacons, digipeating, igate to radio) off
         static readonly System.Text.RegularExpressions.Regex TxLine = new System.Text.RegularExpressions.Regex(@"^\s*(PBEACON|OBEACON|TBEACON|CBEACON|IBEACON|DIGIPEAT|CDIGIPEAT|IGTXVIA|IGTXLIMIT)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        public static bool HasOwnTx(string path)
+        {
+            try { var t = File.ReadAllText(path); var rt = Beacons.Runtime(t) ?? t; return rt.Replace("\r\n", "\n").Split('\n').Any(l => TxLine.IsMatch(l)); } catch { return true; }
+        }
         public static string WithoutTx(string path)
         {
             var lines = File.ReadAllLines(path).Select(l => TxLine.IsMatch(l) ? "# (off during Winlink on the APRS radio) " + l : l);
@@ -5736,38 +5753,99 @@ namespace CommsUnit
         }
     }
 
-    // 3.28: Winlink on the APRS radio. For the session, CommsUnit and Dire Wolf stop all APRS transmitting (Dire Wolf is
-    // restarted from a copy of its config without beacons, digipeating or igate transmit), the radio is tuned to the
-    // gateway over CAT, Pat runs through Dire Wolf's AGW port, then the radio is tuned back and APRS comes back on.
-    // If the radio can't be put back, APRS stays off (even across restarts) until it is, so nothing goes out on the gateway's frequency.
+    // 3.28/3.29: Winlink on the APRS radio. For the session all APRS transmitting stops (CommsUnit holds its own sends;
+    // Dire Wolf is restarted without its own only when it still has some), the radio is tuned to the gateway over CAT,
+    // then tuned back and APRS comes on again. VARA FM (3.29): Dire Wolf is stopped so VARA can have the sound card,
+    // CommsUnit holds the radio's COM port for tuning and push to talk, and starts Dire Wolf again afterwards.
+    // Before a session starts, a note is saved: if CommsUnit stops mid-session, the next start keeps APRS off and puts
+    // the radio back by itself. If the radio can't be put back, APRS stays off (even across restarts) until it is.
     static class RadioShare
     {
         public static volatile bool Quiet = Settings.Get("wlAprsHeld") != null;
+        public static volatile bool InSession;
         public static string Held { get { return Settings.Get("wlAprsHeld"); } set { Settings.Set("wlAprsHeld", value); } }
         public static bool On { get { return Settings.Get("wlAprsShare") == "1"; } }
+        public static bool VaraOn { get { return Settings.Get("wlAprsVara") == "1"; } }
         public static double Back
         {
             get { double v; return double.TryParse(Settings.Get("wlAprsFreq") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v >= 28 && v < 1300 ? v : 144.390; }
         }
         public static string BackText { get { return Back.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz"; } }
-        public static bool CanTune { get { var c = Jobs.AprsCat; return c != null && c.CanTune; } }
+        public static bool CanTune { get { var c = Jobs.AprsCat; if (c != null) return c.CanTune; var k = CatPtt.ForConfig(Jobs.TncConfPath()); return k != null && k.CanTune; } }
         public static int Channel { get { var c = Jobs.AprsCat; return c != null ? c.Channel : 0; } }
+        public static int VaraPort { get { int p; return int.TryParse(Settings.Get("wlAprsVaraPort"), out p) && p > 1024 && p < 65000 ? p : 8300; } }
+        public static string VaraDir { get { return Path.Combine(Program.AppDataDir, "vara-aprs"); } }
+        public static string VaraExe { get { return Path.Combine(VaraDir, "VARAFM.exe"); } }
+        public static bool VaraReady { get { return Devices.Fake || File.Exists(VaraExe); } }
+        public static string Mode;   // "packet" or "vara" while a session runs
+        static bool restarted; static VaraLink vlink; static DataLinks.PttOwner owner;
         static readonly object gate = new object();
+        static void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "aprsShare" }, { "quiet", Quiet }, { "held", Held }, { "mode", InSession ? Mode : null } }); }
 
-        public static void Begin(double mhz)
+        // A copy of VARA FM just for the APRS radio, with its own settings (its sound card is the APRS radio's), so the
+        // VARA FM set up for other radios is left alone. Copied once from the installed VARA FM, then opened so the
+        // sound card can be chosen in it.
+        public static string SetupVara(bool open)
+        {
+            if (!File.Exists(VaraExe))
+            {
+                var src = Connections.FindVara("fm"); if (string.IsNullOrEmpty(src) || !File.Exists(src)) throw new Exception("VARA FM isn't installed (or CommsUnit can't find it). Install it from rosmodem.wordpress.com, then try again.");
+                var from = Path.GetDirectoryName(src);
+                foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+                {
+                    var rel = f.Substring(from.Length).TrimStart('\\', '/'); var to = Path.Combine(VaraDir, rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(f, to, true);
+                }
+                if (!File.Exists(VaraExe)) { var x = Directory.GetFiles(VaraDir, "*.exe").FirstOrDefault(e => Path.GetFileName(e).ToUpperInvariant().StartsWith("VARAFM")); if (x != null) File.Copy(x, VaraExe, true); }
+                Log.Write("VARA FM for the APRS radio: copied from " + from);
+            }
+            if (open)
+            {
+                if (InSession) throw new Exception("A Winlink session is using it right now.");
+                Process.Start(new ProcessStartInfo(VaraExe) { WorkingDirectory = VaraDir, UseShellExecute = true });
+                return "Opened VARA FM for the APRS radio. In its Settings > SoundCard, choose the APRS radio's sound card (the Digirig), then close it.";
+            }
+            return "VARA FM for the APRS radio is ready.";
+        }
+
+        public static VaraLink Begin(double mhz, bool vara)
         {
             lock (gate)
             {
-                Quiet = true;
-                Log.Write("Winlink on the APRS radio: APRS transmitting is off for the session");
-                Events.Publish(new Dictionary<string, object> { { "type", "aprsShare" }, { "quiet", true } });
-                Jobs.RestartTnc("Winlink on the APRS radio: Dire Wolf without beacons, digipeating or igate transmit");
-                for (int i = 0; i < 150 && !(Jobs.TncRunning && Jobs.AprsCat != null && Agw.Port != 0); i++) Thread.Sleep(100);
-                Thread.Sleep(2500);   // Dire Wolf opens its AGW port a moment after it starts
+                InSession = true; Mode = vara ? "vara" : "packet"; restarted = false; vlink = null; owner = null;
+                Held = "A Winlink session on the APRS radio was running when CommsUnit stopped, so APRS stays off until the radio is back on " + BackText + ".";
+                Quiet = true; Pub();
+                Log.Write("Winlink on the APRS radio" + (vara ? " (VARA FM)" : "") + ": APRS transmitting is off for the session");
+                if (vara)
+                {
+                    if (!VaraReady) throw new Exception("Set up VARA FM for the APRS radio first: Configuration > Connections, APRS card.");
+                    var k = CatPtt.ForConfig(Jobs.TncConfPath()); if (k == null || !k.CanTune) throw new Exception("The APRS radio needs CAT push to talk so CommsUnit can tune and key it for VARA.");
+                    foreach (var l in DataLinks.All().Where(l => l.Kind == "fm" && (l.Port == VaraPort || l.Port + 1 == VaraPort || l.Port == VaraPort + 1)))
+                        throw new Exception("VARA FM on " + l.Name + " uses TCP port " + l.Port + ". Give the APRS radio's VARA FM another port in its settings, and the same port in Configuration > Connections.");
+                    Jobs.StopTnc(); for (int i = 0; i < 100 && Jobs.TncRunning; i++) Thread.Sleep(100);
+                    if (Jobs.TncRunning) throw new Exception("Dire Wolf didn't stop, so VARA can't have the sound card.");
+                    Thread.Sleep(1000);   // the sound card and COM port are free a moment after Dire Wolf exits
+                    owner = new DataLinks.PttOwner { ConnId = "aprs", Method = "cat", Port = k.Port, Proto = k.Protocol, Baud = k.Baud, Civ = k.CivHex };
+                    var err = owner.Open(); if (err != null) throw new Exception("Couldn't open the APRS radio's COM port " + k.Port + ": " + err);
+                    if (!owner.Tune(mhz)) throw new Exception("The APRS radio wasn't tuned, so nothing was sent. " + (owner.TuneError ?? "Check its CAT settings."));
+                    vlink = new VaraLink { ConnId = "aprs", Kind = "fm", Name = "the APRS radio", Exe = VaraExe, Port = VaraPort, Call = (Station.Call() ?? "N0CALL").ToUpperInvariant(), Ptt = owner, ListenWanted = false };
+                    vlink.Start();
+                    for (int i = 0; i < 60 && !vlink.Ready && vlink.State != "error"; i++) Thread.Sleep(500);
+                    if (!vlink.Ready) throw new Exception("VARA FM for the APRS radio didn't start: " + (vlink.LastError.Length > 0 ? vlink.LastError : "no answer on port " + VaraPort));
+                    return vlink;
+                }
+                if (DwConf.HasOwnTx(Jobs.TncConfPath()))
+                {
+                    restarted = true;
+                    Jobs.RestartTnc("Winlink on the APRS radio: Dire Wolf without its own beacons, digipeating or igate transmit");
+                    for (int i = 0; i < 150 && !(Jobs.TncRunning && Jobs.AprsCat != null && Agw.Port != 0); i++) Thread.Sleep(100);
+                    Thread.Sleep(2500);
+                }
                 var cat = Jobs.AprsCat;
                 if (cat == null || !cat.CanTune) throw new Exception("The APRS radio's CAT control isn't running, so nothing was sent. Check the TNC is running.");
                 if (!cat.Tune(mhz)) throw new Exception("The APRS radio wasn't tuned, so nothing was sent. " + (cat.TuneError ?? "Check its CAT settings."));
                 Thread.Sleep(1000);
+                return null;
             }
         }
 
@@ -5776,37 +5854,264 @@ namespace CommsUnit
         {
             lock (gate)
             {
-                var cat = Jobs.AprsCat; string err = null;
-                if (cat == null) err = "Dire Wolf (and with it the CAT control) isn't running.";
-                else if (!cat.Tune(Back)) err = cat.TuneError ?? "the radio didn't answer.";
-                if (err != null)
+                string err = null;
+                try
                 {
-                    Held = "The APRS radio couldn't be put back on " + BackText + ": " + err;
-                    Quiet = true;
-                    Log.Write("Winlink on the APRS radio: " + Held + " APRS transmitting stays off until it is.");
-                    Events.Publish(new Dictionary<string, object> { { "type", "toast" }, { "text", Held + " APRS transmitting stays off. Put the radio back on " + BackText + ", then click Try again on the Winlink page." }, { "error", true } });
-                    Events.Publish(new Dictionary<string, object> { { "type", "aprsShare" }, { "quiet", true }, { "held", Held } });
-                    return Held;
+                    if (Mode == "vara" && InSession)
+                    {
+                        if (vlink != null) { try { vlink.Stop(); } catch { } vlink = null; KillCopy(); }
+                        if (owner != null) { if (!owner.Tune(Back)) err = owner.TuneError ?? "the radio didn't answer."; owner.Close(); owner = null; }
+                        else err = "CommsUnit couldn't reach the radio's COM port.";
+                        Thread.Sleep(800);
+                        if (err == null) { Held = null; Quiet = false; }
+                        else Hold(err);
+                        Jobs.StartTnc();   // receiving again either way; it starts without transmitting while APRS is held
+                    }
+                    else
+                    {
+                        var cat = Jobs.AprsCat;
+                        if (cat == null) err = "Dire Wolf (and with it the CAT control) isn't running.";
+                        else if (!cat.Tune(Back)) err = cat.TuneError ?? "the radio didn't answer.";
+                        if (err != null) Hold(err);
+                        else { Held = null; Quiet = false; if (restarted) Jobs.RestartTnc("Winlink session over: APRS back on " + BackText); }
+                    }
                 }
-                Held = null; Quiet = false;
-                Log.Write("Winlink on the APRS radio: back on " + BackText + ", APRS transmitting is on again");
-                Jobs.RestartTnc("Winlink session over: APRS back on " + BackText);
-                Events.Publish(new Dictionary<string, object> { { "type", "aprsShare" }, { "quiet", false } });
-                return null;
+                finally { InSession = false; Mode = null; restarted = false; }
+                if (err == null) Log.Write("Winlink on the APRS radio: back on " + BackText + ", APRS transmitting is on again");
+                Pub();
+                return err == null ? null : Held;
             }
         }
+        static void Hold(string why)
+        {
+            Held = "The APRS radio couldn't be put back on " + BackText + ": " + why; Quiet = true;
+            Log.Write("Winlink on the APRS radio: " + Held + " APRS transmitting stays off until it is.");
+            Events.Publish(new Dictionary<string, object> { { "type", "toast" }, { "text", Held + " APRS transmitting stays off. Put the radio back on " + BackText + ", then click Try again on the Winlink page." }, { "error", true } });
+        }
+        // the copy of VARA FM is CommsUnit's own: one left running by a crash is closed so the sound card is free
+        static void KillCopy()
+        {
+            if (Devices.Fake) return;
+            try { foreach (var p in Process.GetProcessesByName("VARAFM")) { try { if (string.Equals(p.MainModule.FileName, VaraExe, StringComparison.OrdinalIgnoreCase)) { if (!p.WaitForExit(3000)) p.Kill(); } } catch { } } } catch { }
+        }
 
-        // "Try again" after a failed return: start Dire Wolf if needed (still without APRS transmitting), tune back, APRS on.
+        // "Try again", and by itself whenever Dire Wolf starts while APRS is held (after a failed return or a crash)
         public static string Retry()
         {
-            if (!Quiet) return null;
+            if (!Quiet || InSession) return null;
+            KillCopy();
             if (!Jobs.TncRunning) { Jobs.StartTnc(); for (int i = 0; i < 150 && Jobs.AprsCat == null; i++) Thread.Sleep(100); Thread.Sleep(1500); }
-            return End();
+            lock (gate)
+            {
+                var cat = Jobs.AprsCat; string err = cat == null ? "Dire Wolf (and with it the CAT control) isn't running." : !cat.Tune(Back) ? (cat.TuneError ?? "the radio didn't answer.") : null;
+                if (err != null) { Hold(err); Pub(); return Held; }
+                Held = null; Quiet = false; Log.Write("Winlink on the APRS radio: back on " + BackText + ", APRS transmitting is on again");
+                if (DwConf.HasOwnTx(Jobs.TncConfPath())) Jobs.RestartTnc("APRS back on " + BackText);
+                Pub(); return null;
+            }
+        }
+        static int autoTries;
+        public static void OnCatReady()
+        {
+            if (!Quiet || InSession || Held == null || autoTries >= 3) return;
+            autoTries++;
+            ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(4000); try { if (Retry() == null) { autoTries = 0; Log.Write("Winlink on the APRS radio: put the radio back by itself after a restart"); } } catch { } });
         }
 
         public static Dictionary<string, object> Status()
         {
-            return new Dictionary<string, object> { { "on", On }, { "can", CanTune }, { "tnc", Jobs.TncRunning }, { "freq", Back }, { "quiet", Quiet }, { "held", Held } };
+            return new Dictionary<string, object> { { "on", On }, { "vara", VaraOn }, { "varaReady", VaraReady }, { "varaPort", VaraPort }, { "can", CanTune }, { "tnc", Jobs.TncRunning }, { "freq", Back }, { "quiet", Quiet }, { "held", Held }, { "mode", InSession ? Mode : null } };
+        }
+    }
+
+    // 3.29: CommsUnit sends the beacons from direwolf.conf itself (PBEACON, OBEACON, CBEACON, and TBEACON with its GPS and
+    // SmartBeaconing), so Dire Wolf never transmits on its own: pausing for Winlink or a beacon change needs no restart.
+    // A beacon line using something CommsUnit doesn't do (a named symbol, compressed, a command for the comment...) stays
+    // with Dire Wolf, exactly as before.
+    static class Beacons
+    {
+        static readonly System.Text.RegularExpressions.Regex Line = new System.Text.RegularExpressions.Regex(@"^\s*(PBEACON|OBEACON|CBEACON|TBEACON)\s+(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly HashSet<string> Common = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "delay", "every", "via", "sendto" };
+        static readonly HashSet<string> Pos = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "symbol", "overlay", "comment", "messaging" };
+        public class B { public string Kind, Text; public Dictionary<string, string> Kv; }
+        public static Dictionary<string, string> Kv(string args)
+        {
+            var kv = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (System.Text.RegularExpressions.Match a in System.Text.RegularExpressions.Regex.Matches(args, "(\\w+)=(\"[^\"]*\"|\\S+)")) kv[a.Groups[1].Value] = a.Groups[2].Value.Trim('"');
+            return kv;
+        }
+        static string Sym(Dictionary<string, string> kv)
+        {
+            string v, sym = kv.TryGetValue("symbol", out v) ? v.Replace("\\\\", "\\") : "/-";
+            string ov; if (kv.TryGetValue("overlay", out ov)) { if (ov.Length != 1 || sym.Length != 2) return null; sym = ov + sym.Substring(1); }
+            return sym.Length == 2 && (sym[0] == '/' || sym[0] == '\\' || char.IsLetterOrDigit(sym[0])) ? sym : null;
+        }
+        static bool Num(Dictionary<string, string> kv, string k) { string v; double d; return kv.TryGetValue(k, out v) && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d); }
+        // Which beacon lines CommsUnit sends. hasGps: the config reads a GPS on a serial port (GPSNMEA).
+        public static List<B> Taken(IEnumerable<string> lines, out bool tracker)
+        {
+            tracker = false; var all = lines.ToList(); var outp = new List<B>();
+            string gps = all.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"^\s*GPSNMEA\s+(\S+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).Where(m => m.Success).Select(m => m.Groups[1].Value).FirstOrDefault();
+            foreach (var l in all)
+            {
+                var m = Line.Match(l); if (!m.Success) continue;
+                string kind = m.Groups[1].Value.ToUpperInvariant(); var kv = Kv(m.Groups[2].Value); string v;
+                if (kv.TryGetValue("sendto", out v) && !(v == "0" || v.ToUpperInvariant() == "IG")) continue;
+                var ok = new HashSet<string>(Common, StringComparer.OrdinalIgnoreCase);
+                if (kind == "CBEACON") ok.Add("info"); else ok.UnionWith(Pos);
+                if (kind == "PBEACON" || kind == "OBEACON") { ok.Add("lat"); ok.Add("long"); }
+                if (kind == "OBEACON") ok.Add("objname");
+                if (kv.Keys.Any(k => !ok.Contains(k))) continue;
+                if (kind == "CBEACON" && !kv.ContainsKey("info")) continue;
+                if (kind != "CBEACON" && Sym(kv) == null) continue;
+                if ((kind == "PBEACON" || kind == "OBEACON") && !(Num(kv, "lat") && Num(kv, "long"))) continue;
+                if (kind == "OBEACON" && (!kv.ContainsKey("objname") || kv["objname"].Length > 9)) continue;
+                if (kind == "TBEACON") { if (gps == null || gps.ToUpperInvariant().StartsWith("GPSD")) continue; tracker = true; }
+                outp.Add(new B { Kind = kind, Text = l.Trim(), Kv = kv });
+            }
+            return outp;
+        }
+        // The config Dire Wolf runs from: without the beacons CommsUnit sends (and the GPS, when CommsUnit reads it).
+        public static string Runtime(string text)
+        {
+            var lines = text.Replace("\r\n", "\n").Split('\n'); bool tracker; var taken = new HashSet<string>(Taken(lines, out tracker).Select(b => b.Text));
+            if (taken.Count == 0) return null;
+            bool allTrackers = !lines.Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*TBEACON\s", System.Text.RegularExpressions.RegexOptions.IgnoreCase) && !taken.Contains(l.Trim()));
+            return string.Join("\n", lines.Select(l => taken.Contains(l.Trim()) || (tracker && allTrackers && System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*(GPSNMEA|SMARTBEACON(ING)?)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                ? "# (sent by CommsUnit) " + l : l));
+        }
+
+        // ---- sending
+        static Timer timer; static readonly Dictionary<string, DateTime> next = new Dictionary<string, DateTime>();
+        public static string Detail = "";
+        public static void Init() { timer = new Timer(_ => Tick(), null, 15000, 15000); }
+        static double Mins(string v, double d)
+        {
+            if (string.IsNullOrEmpty(v)) return d; var p = v.Split(':'); double a, b = 0; var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (!double.TryParse(p[0], System.Globalization.NumberStyles.Float, inv, out a)) return d;
+            if (p.Length > 1) double.TryParse(p[1], System.Globalization.NumberStyles.Float, inv, out b);
+            return p.Length > 1 ? a + b / 60 : a;
+        }
+        static List<B> current = new List<B>(); static string gpsPort; static int gpsBaud; static string[] smart;
+        static void Tick()
+        {
+            try
+            {
+                if (Demo.Playing) return;
+                bool kiss = KissTnc.Current != null;
+                if (!kiss && !Jobs.TncRunning) { lock (next) next.Clear(); return; }
+                string text = ""; try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) text = File.ReadAllText(cp); } catch { }
+                var lines = text.Replace("\r\n", "\n").Split('\n'); bool tracker;
+                var list = Taken(lines, out tracker); current = list;
+                // a Dire Wolf started before 3.29 (or from a config CommsUnit couldn't make a copy of) still sends its own
+                if (!kiss && !Jobs.RunsBeaconsHere) return;
+                var gm = lines.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"^\s*GPSNMEA\s+(\S+)(?:\s+(\d+))?", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).FirstOrDefault(m => m.Success);
+                gpsPort = tracker && gm != null ? gm.Groups[1].Value : null; gpsBaud = gm != null && gm.Groups[2].Success ? int.Parse(gm.Groups[2].Value) : 4800;
+                var sm = lines.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"^\s*SMARTBEACON(?:ING)?\s+(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).FirstOrDefault(m => m.Success);
+                smart = sm != null ? sm.Groups[1].Value.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries) : null;
+                if (gpsPort != null) GpsReader.Want(gpsPort, gpsBaud); else GpsReader.Want(null, 0);
+                var now = DateTime.UtcNow;
+                foreach (var b in list)
+                {
+                    string v; DateTime t;
+                    lock (next) { if (!next.TryGetValue(b.Text, out t)) { next[b.Text] = now.AddMinutes(Mins(b.Kv.TryGetValue("delay", out v) ? v : null, 1)); continue; } }
+                    if (b.Kind == "TBEACON") { TrackerTick(b, now); continue; }
+                    if (now < t) continue;
+                    lock (next) next[b.Text] = now.AddMinutes(Math.Max(0.5, Mins(b.Kv.TryGetValue("every", out v) ? v : null, 10)));
+                    Send(b, InfoFor(b, null));
+                }
+                lock (next) foreach (var k in next.Keys.Where(k => !list.Any(b => b.Text == k)).ToList()) next.Remove(k);
+            }
+            catch (Exception ex) { Log.Write("Beacons: " + ex.Message); }
+        }
+        static string InfoFor(B b, Dictionary<string, object> fix)
+        {
+            string v; var kv = b.Kv; var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (b.Kind == "CBEACON") return kv["info"];
+            double lat, lon;
+            if (fix != null) { lat = Convert.ToDouble(fix["lat"]); lon = Convert.ToDouble(fix["lon"]); }
+            else { lat = double.Parse(kv["lat"], inv); lon = double.Parse(kv["long"], inv); }
+            var o = new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", Sym(kv) }, { "name", kv.TryGetValue("objname", out v) ? v : "" }, { "comment", kv.TryGetValue("comment", out v) ? v : "" } };
+            if (b.Kind == "OBEACON") return ObjectBeacons.Info(o, false);
+            string ext = "";
+            if (fix != null && fix.ContainsKey("crs") && fix.ContainsKey("spd"))
+            { int c = (int)Math.Round(Convert.ToDouble(fix["crs"])) % 360; if (c == 0) c = 360; ext = c.ToString("000") + "/" + Math.Min(999, (int)Math.Round(Convert.ToDouble(fix["spd"]))).ToString("000"); }
+            return (kv.TryGetValue("messaging", out v) && v == "1" ? "=" : "!") + ObjectBeacons.Position(o) + ext + (kv.TryGetValue("comment", out v) ? v : "");
+        }
+        static void Send(B b, string info)
+        {
+            string call = Station.Call(); if (string.IsNullOrEmpty(call) || call == "N0CALL") return;
+            string v; bool ig = b.Kv.TryGetValue("sendto", out v) && v.ToUpperInvariant() == "IG";
+            if (ig) { var e = AprsIs.Send(call, info, "beacon"); Detail = e ?? ""; return; }
+            if (RadioShare.Quiet) { Detail = "Paused: Winlink is using the APRS radio"; return; }
+            if (ObjectBeacons.SendPacket(call, b.Kv.TryGetValue("via", out v) ? v.ToUpperInvariant() : "", info)) Detail = "";
+        }
+        // TBEACON: SmartBeaconing (speeds in mph, times m:ss), or a fixed rate, from the GPS CommsUnit reads
+        static DateTime lastTrack = DateTime.MinValue; static double lastCrs = -1;
+        static void TrackerTick(B b, DateTime now)
+        {
+            var fix = GpsReader.Fix; if (fix == null) { Detail = GpsReader.Error ?? "Waiting for a GPS fix"; return; }
+            double mph = fix.ContainsKey("spd") ? Convert.ToDouble(fix["spd"]) * 1.15078 : 0, crs = fix.ContainsKey("crs") ? Convert.ToDouble(fix["crs"]) : -1;
+            double gapMin; string v; bool turn = false;
+            if (smart != null && smart.Length >= 7)
+            {
+                var inv = System.Globalization.CultureInfo.InvariantCulture; Func<int, double> n = i => { double d; double.TryParse(smart[i], System.Globalization.NumberStyles.Float, inv, out d); return d; };
+                double fast = n(0), fastRate = Mins(smart[1], 1.5), slow = n(2), slowRate = Mins(smart[3], 15), turnTime = Mins(smart[4], 0.25), turnAngle = n(5), turnSlope = n(6);
+                gapMin = mph <= slow ? slowRate : mph >= fast ? fastRate : fastRate * fast / mph;
+                if (mph > slow && crs >= 0 && lastCrs >= 0)
+                {
+                    double d = Math.Abs(crs - lastCrs); if (d > 180) d = 360 - d;
+                    turn = d > turnAngle + turnSlope / mph && (now - lastTrack).TotalMinutes >= turnTime;
+                }
+            }
+            else gapMin = Math.Max(0.5, Mins(b.Kv.TryGetValue("every", out v) ? v : null, 10));
+            if (!turn && (now - lastTrack).TotalMinutes < gapMin) return;
+            lastTrack = now; lastCrs = crs;
+            Send(b, InfoFor(b, fix));
+        }
+        public static Dictionary<string, object> Status()
+        {
+            return new Dictionary<string, object> { { "count", current.Count }, { "detail", Detail }, { "here", KissTnc.Current != null || Jobs.RunsBeaconsHere }, { "gps", GpsReader.Port } };
+        }
+    }
+
+    // The GPS for tracker beacons, kept open while CommsUnit sends them (Dire Wolf doesn't read it then).
+    static class GpsReader
+    {
+        public static volatile Dictionary<string, object> Fix; public static string Error, Port; static int baud; static Thread th; static volatile bool stop;
+        static DateTime fixAt;
+        public static void Want(string port, int b)
+        {
+            if (port == Port && b == baud) { if (Fix != null && (DateTime.UtcNow - fixAt).TotalMinutes > 2) Fix = null; return; }
+            stop = true; if (th != null) th.Join(3000); Port = port; baud = b; Fix = null; Error = null;
+            if (port == null) return;
+            stop = false; th = new Thread(Run) { IsBackground = true, Name = "gps" }; th.Start();
+        }
+        static void Run()
+        {
+            string port = Port; int sats = -1;
+            while (!stop)
+            {
+                try
+                {
+                    if (Devices.Fake && port.StartsWith("file:"))
+                    {
+                        foreach (var l in File.ReadAllLines(port.Substring(5))) { if (stop) return; var f = Gps.Parse(l.Trim(), ref sats); if (f != null && f.ContainsKey("spd")) { Fix = f; fixAt = DateTime.UtcNow; } Thread.Sleep(200); }
+                        Thread.Sleep(1000); continue;
+                    }
+                    using (var sp = new System.IO.Ports.SerialPort(port, baud) { ReadTimeout = 2000, NewLine = "\n" })
+                    {
+                        sp.Open(); try { sp.DtrEnable = true; } catch { } Error = null;
+                        while (!stop)
+                        {
+                            string l; try { l = sp.ReadLine().Trim(); } catch (TimeoutException) { continue; }
+                            if (!l.StartsWith("$") || !Gps.ChecksumOk(l)) continue;
+                            var f = Gps.Parse(l, ref sats); if (f != null && f.ContainsKey("spd")) { Fix = f; fixAt = DateTime.UtcNow; }
+                        }
+                    }
+                }
+                catch (Exception ex) { Error = "GPS on " + port + ": " + ex.Message; Fix = null; for (int i = 0; i < 20 && !stop; i++) Thread.Sleep(500); }
+            }
         }
     }
 
@@ -10136,7 +10441,7 @@ namespace CommsUnit
             try
             {
                 long last; long.TryParse(Settings.Get("updLast") ?? "0", out last);
-                if (AutoCheck && Jobs.Now() - last > 23L * 3600000) Check(false);
+                if (AutoCheck && Jobs.Now() - last > 55L * 60000) Check(false);   // 3.29: hourly
                 if (AutoInstall && Available != null && !busy) { Log.Write("Updates: installing " + Available + " automatically"); Install(); }
             }
             catch (Exception ex) { Log.Write("Updates: " + ex.Message); }
@@ -13313,7 +13618,7 @@ namespace CommsUnit
 
         // CommsUnit's own position beacon by radio, from the PBEACON line in Configuration (Dire Wolf isn't there to send it).
         static Timer beaconTimer; static DateTime nextBeacon = DateTime.MinValue;
-        public static void InitBeacon() { beaconTimer = new Timer(_ => BeaconTick(), null, 30000, 30000); }
+        public static void InitBeacon() { Beacons.Init(); }   // 3.29: one beacon engine for the KISS TNC and Dire Wolf
         static void BeaconTick()
         {
             try
@@ -13447,6 +13752,26 @@ namespace CommsUnit
                     }
                 }
             }
+            if (tool == "direwolf" && !args.Any(a => a.StartsWith("-x")))
+            {
+                // 3.29: Dire Wolf on a short leash: it runs from a copy without the beacons CommsUnit sends itself
+                RunsBeaconsHere = false;
+                try
+                {
+                    string userConf = ConfPath(args, cwd), userText = File.Exists(userConf) ? File.ReadAllText(userConf) : "";
+                    RunningRuntime = Beacons.Runtime(userText) ?? userText;
+                    string from = ConfPath(runArgs ?? args, cwd); var rt = File.Exists(from) ? Beacons.Runtime(File.ReadAllText(from)) : null;
+                    if (rt != null)
+                    {
+                        string outp = Path.Combine(Program.AppDataDir, "direwolf-run.conf");
+                        File.WriteAllText(outp, "# Made by CommsUnit from " + userConf + ": CommsUnit sends the beacons itself. Edit the original, not this copy.\n" + rt);
+                        if (runArgs == null) runArgs = new List<string>(args);
+                        int ci = runArgs.IndexOf("-c"); if (ci >= 0 && ci + 1 < runArgs.Count) runArgs[ci + 1] = outp; else { runArgs.Insert(0, outp); runArgs.Insert(0, "-c"); }
+                        RunsBeaconsHere = true;
+                    }
+                }
+                catch (Exception ex) { Log.Write("Couldn't make Dire Wolf's run copy, so it sends its own beacons: " + ex.Message); }
+            }
             if (tool == "direwolf" && RadioShare.Quiet && !args.Any(a => a.StartsWith("-x")))
             {
                 if (runArgs == null) runArgs = new List<string>(args);
@@ -13498,7 +13823,7 @@ namespace CommsUnit
             {
                 string err = cat.Open();
                 if (err != null) Line(job, "out", "CommsUnit: couldn't open " + cat.Port + " for CAT push to talk: " + err);
-                else { Line(job, "out", "CommsUnit: CAT push to talk (" + cat.Describe + ") on " + cat.Port + " at " + cat.Baud + " baud."); if (!job.IsCalibration) AprsCat = cat; }
+                else { Line(job, "out", "CommsUnit: CAT push to talk (" + cat.Describe + ") on " + cat.Port + " at " + cat.Baud + " baud."); if (!job.IsCalibration) { AprsCat = cat; RadioShare.OnCatReady(); } }
             }
 
             if (tool == "direwolf" && Program.IsWindows && Settings.Get("usePty") != "false")
@@ -13652,7 +13977,11 @@ namespace CommsUnit
         }
 
         public static bool TncRunning { get { lock (jobs) return jobs.Values.Any(x => x.Tool == "direwolf" && !x.IsCalibration); } }
-        public static volatile CatPtt AprsCat;   // the APRS radio's CAT control while Dire Wolf runs (3.28: tuned for Winlink)
+        public static volatile CatPtt AprsCat;
+        public static volatile bool RunsBeaconsHere;   // 3.29: the running Dire Wolf leaves the beacons to CommsUnit
+        public static string RunningRuntime;           // what the running Dire Wolf was started with, to tell whether a save needs a restart
+        static string Norm(string t) { return string.Join("\n", t.Replace("\r\n", "\n").Split('\n').Select(l => System.Text.RegularExpressions.Regex.Replace(l.Trim(), @"\s+", " ")).Where(l => l.Length > 0 && !l.StartsWith("#"))); }
+        public static bool NeedsRestartFor(string newText) { var rt = Beacons.Runtime(newText) ?? newText; return RunningRuntime == null || Norm(rt) != Norm(RunningRuntime); }   // the APRS radio's CAT control while Dire Wolf runs (3.28: tuned for Winlink)
         public static DateTime LastRx = DateTime.MinValue;   // last packet heard on the radio
         // The config the TNC uses (or will use): the -c from the last start, in the Dire Wolf folder.
         public static string TncConfPath()
@@ -14859,7 +15188,9 @@ namespace CommsUnit
             {
                 throw new Exception("Windows would not let me save " + p + ". If Dire Wolf is under Program Files, move the folder somewhere like Documents.");
             }
-            SendJson(s, new Dictionary<string, object> { { "ok", true }, { "path", p } });
+            var res = new Dictionary<string, object> { { "ok", true }, { "path", p } };
+            try { if (string.Equals(Path.GetFullPath(p), Path.GetFullPath(Jobs.TncConfPath()), StringComparison.OrdinalIgnoreCase)) res["tncRestart"] = Jobs.NeedsRestartFor(File.ReadAllText(p)); } catch { }
+            SendJson(s, res);
         }
 
         void ListDir(Request r, Stream s)

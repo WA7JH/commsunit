@@ -201,7 +201,7 @@ In **Configuration > Winlink**, **How mail goes out** is **Automatic** to start 
 
 Before an event, add your group's **Message Pickup Stations** in Configuration > Winlink (HF gateways that hold your mail by radio when the internet is gone). Offline, Automatic tries them radio-only; by hand, tick **Radio-only** in the gateway list. To reach another station directly, type its callsign and **Connect** (peer-to-peer). On any ICS form, **Send by Winlink** sends it as a message with the form attached.
 
-Only one radio? Tick **Use the APRS radio for packet Winlink too** in Configuration > Winlink. CommsUnit turns APRS off for the session, tunes the radio to the gateway and back, then turns APRS on again.
+Only one radio? In Configuration > Connections, on the APRS card, tick **Winlink packet too** or **Winlink VARA FM too**. CommsUnit pauses APRS for the session, tunes the radio to the gateway and back, then turns APRS on again.
 
 ### When a Net Control is running
 

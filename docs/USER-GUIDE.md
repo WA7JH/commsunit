@@ -64,7 +64,7 @@ You can run it again any time from **Configuration**.
 
 From 3.14, CommsUnit updates itself:
 
-- **Checks automatically** about once a day against the project's GitHub releases. When a newer version is ready, an amber **Update** chip appears in the top bar (and a note on the tray icon when it's running as a service). Click it to read what's new and **Install now**.
+- **Checks automatically** every hour (3.29) against the project's GitHub releases. When a newer version is ready, an amber **Update** chip appears in the top bar (and a note on the tray icon when it's running as a service). Click it to read what's new and **Install now**.
 - **Installing** puts the new version in place and restarts CommsUnit, which takes about 15 seconds. The TNC stops while it does, and open windows reconnect by themselves. As a service, Windows starts the service again; nothing to do in Services.
 - **Linked stations** get the update from the services host over the links, so a field station without internet can update too.
 - **Configuration > Updates** has **Check now**, **Go back to the previous version** (the one before the last update is kept), **Make a desktop shortcut**, and two settings: check automatically (on), and install automatically (off, so an update never happens mid-net unless you choose that).
@@ -252,13 +252,15 @@ The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't 
 Your location is set under **Station**, with your callsign. It can come from:
 
 - **A fixed location:** typed in, a grid square, an address, or read once from a GPS.
-- **For a mobile station,** live from a GPS receiver on a COM port. Dire Wolf then sends tracker beacons, with SmartBeaconing or on a fixed schedule. Dire Wolf needs that COM port to itself while the TNC runs.
+- **For a mobile station,** live from a GPS receiver on a COM port. CommsUnit then sends tracker beacons (Dire Wolf did before 3.29), with SmartBeaconing or on a fixed schedule. Dire Wolf needs that COM port to itself while the TNC runs.
 
 **Read position** works with Windows location, or with a GPS receiver on a COM port such as a USB GPS puck.
 
 Windows location has to be allowed for desktop apps: **Windows Settings > Privacy & security > Location**, turn on **Location services** and **Let desktop apps access your location**. It can't feed Dire Wolf's live beacons; that needs a GPS on a COM port.
 
 ### APRS: beacon, digipeater and IGate
+
+**CommsUnit sends the beacons (3.29).** The beacons in direwolf.conf (your position beacon, object beacons, custom beacons, and the tracker beacon with its GPS and SmartBeaconing) are sent by CommsUnit, not Dire Wolf. Dire Wolf runs from a copy of direwolf.conf without them, so changing a beacon saves without restarting the TNC, and pausing APRS for Winlink is instant. A beacon line using something CommsUnit doesn't do (a named symbol like `symbol="digi"`, compressed positions, a command for the comment, a destination) stays with Dire Wolf as before. For a tracker beacon, CommsUnit reads the GPS on its COM port itself.
 
 The APRS group sets your beacon (comment, path and schedule), digipeating and Dire Wolf's IGate. The beacon sends the position and symbol set under **Station**. **Send to** picks where it goes: **Radio**, **Internet** (APRS-IS, through the IGate) or **Both**. Both writes a second beacon line that goes straight to APRS-IS, so your position shows on the internet even when no IGate hears you; it needs the IGate set up with its login and passcode. Every symbol picker shows the full APRS symbol set, with search and overlay letters.
 
@@ -434,13 +436,15 @@ On the Winlink page, **Send/receive by** starts at **Automatic**. With mail in t
 
 **AnyTone AT-D578.** With Digirig's "with CAT" (UART) cable, choose **CAT command** and **AnyTone AT-D578 (UART cable)** for the data radio. Keep side A in VFO mode, on analog FM and simplex, with **Hand Type** at **Uart-Det**. The front panel locks for a few seconds while CommsUnit tunes. CommsUnit reads the frequency back from the radio; if it isn't right, the session stops before anything is sent and says why. Power, bandwidth and tone stay as you set them on the radio. Protocol notes are in [ANYTONE-D578-CAT.md](ANYTONE-D578-CAT.md).
 
-**Winlink on the APRS radio (3.28).** For a station with one radio. In **Configuration > Winlink**, tick **Use the APRS radio for packet Winlink too**, and check **APRS frequency to go back to** (144.390 to start with). The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578). **Packet on the APRS radio** then appears under **Send/receive by**. For each session:
+**Winlink on the APRS radio (3.28, 3.29).** For a station with one radio. In **Configuration > Connections**, on the **APRS** card, tick **Winlink packet too (shares the radio)**, **Winlink VARA FM too (hands over the sound card)**, or both, and check **APRS frequency to go back to** (144.390 to start with). The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578). **Packet on the APRS radio** and **VARA FM on the APRS radio** then appear under **Send/receive by**. For each session:
 
-1. CommsUnit stops all APRS transmitting: Dire Wolf restarts without its beacons, digipeating and igate transmit, and CommsUnit holds its own objects, messages and packet terminal.
-2. It tunes the radio to the gateway over CAT and runs the session through Dire Wolf.
-3. It tunes the radio back to the APRS frequency, then turns APRS on again.
+1. CommsUnit pauses all APRS transmitting. An amber **APRS paused** chip shows in the top bar, with how long.
+2. It tunes the radio to the gateway over CAT. For packet the session runs through Dire Wolf. For VARA FM, Dire Wolf stops so VARA can have the sound card (APRS receive pauses too), and CommsUnit keeps the radio's COM port for tuning and push to talk.
+3. It tunes the radio back to the APRS frequency, starts Dire Wolf again if it stopped, and turns APRS on again.
 
-If the radio can't be put back, APRS transmitting stays off, even if CommsUnit restarts, and the Winlink page says why. Put the radio back on the APRS frequency yourself, or fix its CAT connection, then click **Try again**. Only gateways from the list (which have a frequency) are offered on the APRS radio: no typed callsigns or peer-to-peer. Automatic uses it only on your approved frequencies. VARA on the APRS radio isn't offered, because Dire Wolf holds its sound card.
+**VARA FM for the APRS radio** is a copy of VARA FM with its own settings, so a VARA FM you use with another radio is left alone. On the APRS card, **Set it up** copies your installed VARA FM and opens the copy: in its Settings, choose the APRS radio's sound card (the Digirig) once. If another VARA FM uses TCP port 8300, give the copy another port in its settings and the same port on the APRS card.
+
+**If something goes wrong:** before a session CommsUnit notes that it started. If CommsUnit or the PC stops mid-session, the next start keeps APRS off, closes the VARA copy and puts the radio back on the APRS frequency by itself. If the radio can't be put back, APRS transmitting stays off, even across restarts, the chip turns to **APRS off: radio not back**, and the Winlink page says why: put the radio back yourself or fix its CAT connection, then click **Try again**. Only gateways from the list are offered on the APRS radio (no typed callsigns or peer-to-peer). Automatic uses it only on your approved frequencies.
 
 #### Sharing the mailbox through Net Control
 

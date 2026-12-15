@@ -1014,6 +1014,20 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.29.0
+- CommsUnit sends the beacons from direwolf.conf itself (position, object,
+  custom and tracker beacons, with the GPS and SmartBeaconing). Dire Wolf
+  runs from a copy without them, so a beacon change no longer restarts the
+  TNC and pausing APRS is instant. Lines CommsUnit can't send stay with
+  Dire Wolf.
+- Winlink VARA FM on the APRS radio: Dire Wolf steps aside so VARA FM (a
+  copy just for this radio) can have the sound card, then comes back.
+- Sharing the APRS radio is now set on the APRS card in Configuration >
+  Connections (packet, VARA FM, the frequency to go back to).
+- An "APRS paused" chip in the top bar while Winlink has the radio.
+- After a crash mid-session, the next start puts the radio back by itself.
+- Updates are checked every hour.
+
 What's new in 3.28.0
 - Winlink on the APRS radio: for one-radio stations, packet Winlink can use
   the APRS radio. For each session CommsUnit turns all APRS transmitting

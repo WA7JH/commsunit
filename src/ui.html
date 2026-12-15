@@ -853,6 +853,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <button class="chip ncbtn" id="ncBtn" hidden type="button"></button>
       <button class="chip updchip" id="updChip" hidden type="button" title="A newer CommsUnit is ready to install"><i></i><span></span></button>
       <button class="chip svcchip" id="svcChip" hidden type="button" title="CommsUnit is running as a Windows service. This window is a view onto it; closing it leaves the station running."><i></i><span>Service</span></button>
+      <button class="chip" id="chipAprsPause" type="button" hidden style="border-color:var(--amber,#e0a030)" title="APRS transmitting is paused: click for the Winlink page"><i style="background:var(--amber,#e0a030)"></i><span>APRS paused</span></button>
       <button class="chip" id="chipTnc" type="button" style="cursor:pointer" title="Start the TNC"><i></i><span>TNC stopped</span></button>
     </div>
   </header>
@@ -1430,7 +1431,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <h2>Updates</h2>
         <div id="updState" class="small" style="margin-bottom:10px"></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn sm" id="updCheck" type="button">Check now</button><button class="btn sm primary" id="updInstall" type="button" hidden>Install…</button><button class="btn sm ghost" id="updBack" type="button" hidden>Go back to the previous version…</button><button class="btn sm ghost" id="updLink" type="button" hidden title="Puts a CommsUnit shortcut on your desktop">Make a desktop shortcut</button></div>
-        <label class="check"><input type="checkbox" id="updAutoCheck"> Check for updates automatically, about once a day</label>
+        <label class="check"><input type="checkbox" id="updAutoCheck"> Check for updates automatically, every hour</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="updAutoInstall"> Install updates automatically</label>
         <p class="hint" style="margin-top:8px">Updates come from the project's GitHub releases. A linked station gets them from the services host over the links, so a station without internet can update too. Installing restarts CommsUnit for about 15 seconds. Shortcuts to CommsUnit on the desktop, in the Start menu and on the taskbar keep working after an update.</p>
       </div>
@@ -2303,7 +2304,7 @@ function connectEvents(){
     if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'wl'){ WLM.onEvent(ev); return; }
-    if (ev.type === 'aprsShare'){ WLM.status && WLM.status().then(() => WLM.renderStat()).catch(() => {}); return; }
+    if (ev.type === 'aprsShare'){ APRSP.show(ev); WLM.status && WLM.status().then(() => { WLM.renderStat(); if (typeof CONN !== 'undefined') CONN.render(); }).catch(() => {}); return; }
     if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     if (ev.type === 'service'){ WSVC.load(); return; }
     if (ev.type === 'geofence'){ GEO.alert(ev.alert); return; }
@@ -3508,11 +3509,11 @@ const AUTORS = {
 };
 CF.saveFile = async () => {
   try {
-    await api('/api/write', {path:CF.file, text:CF.text, backup:true});
+    const wr = await api('/api/write', {path:CF.file, text:CF.text, backup:true});
     CF.saved = CF.text; cfDirty(); $('#cfState').textContent = 'Saved. The previous version is in '+CF.file+'.bak';
     readStation(CF.text);
-    toast('Saved '+CF.file);
-    if (TNC.running) { CF.savedSinceStart = true; AUTORS.soon(); }
+    toast('Saved '+CF.file + (TNC.running && wr && wr.tncRestart === false ? '. CommsUnit sends the beacons, so the TNC keeps running.' : ''));
+    if (TNC.running && !(wr && wr.tncRestart === false)) { CF.savedSinceStart = true; AUTORS.soon(); }
   } catch(e){ toast(e.message, true); }
 };
 // The Save at the top saves everything on the Configuration page that has unsaved changes:
@@ -4985,7 +4986,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-neta
 const CONN = {
   list:[], status:{}, vara:{}, wiz:null, t:null, logs:{},
   MODES:{packet:'Packet', varafm:'VARA FM', varahf:'VARA HF'},
-  async load(){ try { const r = await api('/api/connections'); this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; } catch(e){ return; } this.render(); },
+  async load(){ try { const r = await api('/api/connections'); this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; } catch(e){ return; } this.render(); try { await WLM.status(); this.render(); } catch(e){} },
+  async share(o){ try { await api('/api/winlink', Object.assign({action:'settings'}, o)); await WLM.status(); this.render(); } catch(e){ toast(e.message, true); this.render(); } },
   async refresh(){ if ($('#connPanel') && $('#connPanel').offsetParent) await this.load(); },
   aprsCard(){
     const t = CF.text || '', ad = getDirective(t, 'ADEVICE') || '', ptt = getDirective(t, 'PTT') || '', p = typeof rsProfile === 'function' ? rsProfile() : null;
@@ -4997,8 +4999,16 @@ const CONN = {
     const sub = kiss ? 'KISS TNC on ' + kcom + (KTNC.cfg.baud ? ' at ' + KTNC.cfg.baud + ' baud' : '') : [radio && !/^Pick|^Other/i.test(radio) ? radio : '', ad ? 'sound card ' + splitQuoted(ad)[0] : 'no sound card chosen yet', ptt ? 'PTT ' + ptt : /CAT PTT/.test(t) ? 'PTT by CAT' : ''].filter(Boolean).join(' · ');
     const st = (TNC.running ? '<span class="ok">● ' + (kiss ? 'KISS TNC on ' + esc(kcom) + ' running' : 'Dire Wolf running') + '</span>' : '<span>○ TNC stopped</span>')
       + (unsaved ? ' <span class="bad">' + (picked === 'kiss' ? 'KISS TNC' : 'Dire Wolf') + ' chosen below, not saved yet</span>' : '');
-    return `<div class="conn-card"><div class="cc-top"><b>APRS</b><div class="chips"><span class="chip lock" title="APRS has its own radio. It can't carry other modes.">🔒 APRS only</span></div></div>
-      <div class="cc-sub">${esc(sub)}</div><div class="cc-st">${st}<span class="hint">Set up in the sections below.</span></div></div>`;
+    const sh = (typeof WLM !== 'undefined' && WLM.st && WLM.st.aprsShare) || {}, shared = sh.on || sh.vara;
+    const share = kiss ? '' : `<div class="cc-share" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">
+        <label class="check"><input type="checkbox" data-share="aprsShare"${sh.on ? ' checked' : ''}> Winlink packet too (shares the radio)</label>
+        <label class="check"><input type="checkbox" data-share="aprsVara"${sh.vara ? ' checked' : ''}> Winlink VARA FM too (hands over the sound card)</label>
+        ${sh.vara ? `<div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0">${sh.varaReady ? '✓ VARA FM for this radio is set up.' : 'VARA FM for this radio isn\'t set up yet.'} <button class="btn sm" type="button" data-sharevara>${sh.varaReady ? 'Open its settings' : 'Set it up'}</button>
+          <label class="small" style="display:inline-flex;gap:6px;align-items:center">TCP port <input data-shareport value="${esc(String(sh.varaPort || 8300))}" style="width:80px"></label></div>` : ''}
+        ${shared ? `<label class="small" style="display:inline-flex;gap:6px;align-items:center">APRS frequency to go back to (MHz) <input data-sharefreq value="${esc(Number(sh.freq || 144.39).toFixed(3))}" style="width:100px"></label>` : ''}
+        <div class="hint">${shared ? `For each Winlink session CommsUnit pauses APRS transmitting, tunes this radio to the gateway over CAT, then puts it back on the APRS frequency and turns APRS on again.${sh.vara ? ' For VARA FM, Dire Wolf stops so VARA can have the sound card, and APRS receive is paused too.' : ''} If the radio can't be put back, APRS stays off until it is.` : 'For a station with one radio: let Winlink sessions borrow this radio.'}${sh.tnc && !sh.can ? ' <b>Needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578).</b>' : ''}</div></div>`;
+    return `<div class="conn-card"><div class="cc-top"><b>APRS</b><div class="chips">${shared ? '<span class="chip lock" title="APRS radio, lent to Winlink sessions">🔒 APRS + Winlink</span>' : '<span class="chip lock" title="APRS has its own radio. It can\'t carry other modes.">🔒 APRS only</span>'}</div></div>
+      <div class="cc-sub">${esc(sub)}</div><div class="cc-st">${st}<span class="hint">Set up in the sections below.</span></div>${share}</div>`;
   },
   card(c){
     const ms = (c.modes || []).map(m => `<span class="chip">${this.MODES[m] || m}</span>`).join('');
@@ -7240,7 +7250,7 @@ $('#fmIap').onclick = () => FORMS.printIap();
 var WLM = {
   box: 'in', list: [], cur: null, st: null, pres: {claims:{}, readers:{}}, mode: 'none', compose: null, lastTouch: 0, readBeat: null,
   async call(op, args){ const r = await api('/api/winlink', {action:'mail', op, args: args || {}}); this.remote = r.remote; this.holderName = r.holder; return r.result; },
-  async status(){ try { this.st = await api('/api/winlink'); } catch(e){ this.st = null; } this.renderStat(); return this.st; },
+  async status(){ try { this.st = await api('/api/winlink'); } catch(e){ this.st = null; } try { APRSP.show(this.st && this.st.aprsShare); } catch(e){} this.renderStat(); return this.st; },
   open(){ this.status().then(() => this.load()); },
   on(){ return $('section[data-page="winlink"]').classList.contains('on'); },
   async load(){
@@ -7433,9 +7443,7 @@ var WLM = {
         <label>Message Pickup Stations<div class="small" id="wsMpsList">${(s.mps || []).length ? 'Yours: <b>' + s.mps.map(esc).join(', ') + '</b>' : 'None set yet.'}</div>
           <div class="row" style="gap:8px;flex-wrap:wrap"><input id="wsMpsAdd" placeholder="HF gateway callsign, like W7SRZ" style="max-width:240px"><button class="btn sm" type="button" id="wsMpsBtn">Add</button><button class="btn sm ghost" type="button" id="wsMpsRef">Check with Winlink</button><button class="btn sm ghost" type="button" id="wsMpsClr">Clear all</button></div>
           <span class="hint">When the internet is down, HF gateways on the Hybrid network pass mail between themselves by radio and hold yours at these stations. Automatic then tries them radio-only. Changing them needs the internet. Choose them with your group (KARS).</span></label>
-        <label class="check"><input type="checkbox" id="wsAprsShare"${(s.aprsShare || {}).on ? ' checked' : ''}> Use the APRS radio for packet Winlink too</label>
-        <div class="hint" style="margin:-4px 0 8px">For a station with one radio. For each session CommsUnit stops beacons, digipeating and igate transmit, tunes the radio to the gateway over CAT, and afterwards tunes it back and turns APRS on again. If the radio can't be put back, APRS stays off until it is. Needs CAT push to talk on the APRS radio (Icom, Kenwood, Yaesu or AnyTone AT-D578)${(s.aprsShare || {}).tnc && !(s.aprsShare || {}).can ? ': <b>your APRS radio doesn\'t have it</b>' : ''}. Only gateways from the list are offered on it, since it needs their frequency. Automatic uses it only on your approved frequencies.</div>
-        <label>APRS frequency to go back to (MHz)<input id="wsAprsFreq" value="${esc(Number((s.aprsShare || {}).freq || 144.39).toFixed(3))}" style="max-width:140px"></label>
+        <div class="hint" style="margin:0 0 8px">Only one radio? Let Winlink use the APRS radio: <a href="#" data-gotoconn>Configuration > Connections</a>, on the APRS card.</div>
         <label>Listen for peer-to-peer<select id="wsP2P"><option value="">Off</option>${(s.paths || []).filter(p => p.kind === 'packet' && !p.aprs).map(p => `<option value="${esc(p.id)}"${s.p2p === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><span class="hint">Other stations can connect straight to this one by packet and exchange messages addressed to each other. ${s.listening ? 'Listening now.' : ''} Paused during your own sessions.</span></label>
         <label>Ways out<div class="small" style="display:grid;gap:4px">${(s.paths || []).map(p => `<span>${p.ready === false ? '○' : '●'} ${esc(p.name)}${p.kind === 'varahf' || p.kind === 'varafm' ? (p.licensed ? ' · licensed' : p.unlicensed ? ' · unlicensed (slower)' : '') : ''}${p.ready === false ? ' · not ready' : ''}</span>`).join('')}</div><span class="hint">Radios for Winlink are data connections in Configuration > Connections (packet, VARA FM, VARA HF). Choose one under Send/receive by on the Winlink page, then a gateway.</span></label>
         <label>ARDOP modem (optional)<input id="wsArdop" value="${esc(s.ardop || '')}" placeholder="host:port of an ARDOP modem you run, like 127.0.0.1:8515"><span class="hint">For ARDOP HF sessions. Start ardopcf yourself with your radio's audio and push to talk.</span></label>
@@ -7452,7 +7460,7 @@ var WLM = {
     const clr = $('#wsPassClr'); if (clr) clr.onclick = async () => { if (!confirm('Forget the saved Winlink password?')) return; try { await api('/api/winlink', {action:'clear'}); this.settings(); } catch(e){ toast(e.message, true); } };
     $('#wsPat').onclick = async () => { const b = $('#wsPat'); b.disabled = true; b.textContent = 'Downloading…'; try { await api('/api/winlink', {action:'installPat'}); toast('Pat is ready.'); this.settings(); } catch(e){ toast(e.message, true); b.disabled = false; b.textContent = 'Download Pat'; } };
     $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, sendAs: $('#wsSendAs').value, auto: $('#wsAuto').value, patPath: $('#wsPatPath').value, ardop: $('#wsArdop').value, route: $('#wsRoute').value, approved: $('#wsApproved').value, postOffice: $('#wsPO').value,
-      fixedPath: $('#wsFixedPath').value, fixedGw: $('#wsFixedGw').value, fixedDial: $('#wsFixedDial').value, p2p: $('#wsP2P').value, aprsShare: $('#wsAprsShare').checked ? '1' : '0', aprsFreq: $('#wsAprsFreq').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
+      fixedPath: $('#wsFixedPath').value, fixedGw: $('#wsFixedGw').value, fixedDial: $('#wsFixedDial').value, p2p: $('#wsP2P').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
   },
   goSettings(){ go('setup'); setTimeout(() => { try { CFM.opened.add('Winlink'); CFM.show('wl', true); } catch(e){} }, 50); },
   onEvent(ev){
@@ -7465,6 +7473,31 @@ var WLM = {
 document.querySelector('.wlboxes').addEventListener('click', async e => { const b = e.target.closest('[data-wlbox]'); if (!b) return; if (WLM.compose && !(await WLM.leaveCompose(true))) return; $$('.wlboxes button').forEach(x => x.classList.toggle('on', x === b)); WLM.box = b.dataset.wlbox; WLM.load(); });
 $('#wlList').addEventListener('click', e => { const b = e.target.closest('[data-wlmid]'); if (b) WLM.show(b.dataset.wlmid); });
 $('#wlPane').addEventListener('click', e => { const b = e.target.closest('[data-wla]'); if (b && !b.disabled) WLM.act(b.dataset.wla); });
+// 3.29: the APRS paused chip, and the sharing settings on the APRS card in Connections
+const APRSP = {
+  since:0, t:null,
+  show(st){
+    const c = $('#chipAprsPause'); if (!c) return; const on = !!(st && (st.quiet || st.held));
+    if (on && !this.since) this.since = Date.now(); if (!on) this.since = 0;
+    c.hidden = !on; c.classList.toggle('bad', !!(st && st.held));
+    const upd = () => { if (!this.since) return; const m = Math.floor((Date.now() - this.since) / 60000);
+      c.querySelector('span').textContent = (st.held ? 'APRS off: radio not back' : 'APRS paused: Winlink' + (st.mode === 'vara' ? ' on VARA FM' : '')) + (m ? ' · ' + m + ' min' : ''); };
+    clearInterval(this.t); if (on) { upd(); this.t = setInterval(upd, 30000); }
+  }
+};
+$('#chipAprsPause').addEventListener('click', () => { const b = document.querySelector('[data-go=winlink]'); if (b) b.click(); });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches('[data-share]')) CONN.share({[t.dataset.share]: t.checked ? '1' : '0'});
+  else if (t.matches('[data-sharefreq]')) CONN.share({aprsFreq: t.value});
+  else if (t.matches('[data-shareport]')) CONN.share({aprsVaraPort: t.value});
+});
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-gotoconn]')) { e.preventDefault(); const b = document.querySelector('[data-go=setup]'); if (b) b.click(); setTimeout(() => { const p = $('#connPanel'); if (p) p.scrollIntoView({behavior:'smooth'}); }, 300); return; }
+  const v = e.target.closest('[data-sharevara]'); if (!v) return; v.disabled = true; v.textContent = 'Working…';
+  try { const r = await api('/api/winlink', {action:'mail', op:'aprsVaraSetup', args:{open:true}}); toast((r.result || r).message || 'Done'); } catch(x){ toast(x.message, true); }
+  await WLM.status(); CONN.render();
+});
 $('#wlBanner').addEventListener('click', async e => {
   const b = e.target.closest('[data-wlaprs]'); if (!b) return; b.disabled = true; b.textContent = 'Tuning back…';
   try { await WLM.call('aprsRetry', {}); toast('The APRS radio is back on the APRS frequency, and APRS is on again.'); } catch(x){ toast(x.message, true); }
