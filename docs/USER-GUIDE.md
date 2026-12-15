@@ -430,9 +430,17 @@ On the Winlink page, **Send/receive by** starts at **Automatic**. With mail in t
 
 **ICS forms by Winlink (3.27).** On any ICS form, **Send by Winlink** opens a new Winlink message with the form written out as text (anyone can read it, in any Winlink program) and the form itself attached. When a CommsUnit station receives it, **Open as ICS form** next to the attachment makes it a form draft. Winlink Express's own HTML forms aren't included.
 
-**CAT tuning (3.27).** Before a radio session, CommsUnit tunes a Winlink data radio whose push-to-talk is set to CAT (Icom CI-V, Kenwood or Yaesu) to the gateway's dial frequency. Pat doesn't retune the radio itself. The APRS radio is never retuned, so Dire Wolf's beacons can't go out on a Winlink frequency.
+**CAT tuning (3.27).** Before a radio session, CommsUnit tunes a Winlink data radio whose push-to-talk is set to CAT (Icom CI-V, Kenwood or Yaesu) to the gateway's dial frequency. Pat doesn't retune the radio itself. If a tune fails, the session stops before anything is sent. The APRS radio is retuned only if you turn on sharing it (below).
 
 **AnyTone AT-D578.** With Digirig's "with CAT" (UART) cable, choose **CAT command** and **AnyTone AT-D578 (UART cable)** for the data radio. Keep side A in VFO mode, on analog FM and simplex, with **Hand Type** at **Uart-Det**. The front panel locks for a few seconds while CommsUnit tunes. CommsUnit reads the frequency back from the radio; if it isn't right, the session stops before anything is sent and says why. Power, bandwidth and tone stay as you set them on the radio. Protocol notes are in [ANYTONE-D578-CAT.md](ANYTONE-D578-CAT.md).
+
+**Winlink on the APRS radio (3.28).** For a station with one radio. In **Configuration > Winlink**, tick **Use the APRS radio for packet Winlink too**, and check **APRS frequency to go back to** (144.390 to start with). The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578). **Packet on the APRS radio** then appears under **Send/receive by**. For each session:
+
+1. CommsUnit stops all APRS transmitting: Dire Wolf restarts without its beacons, digipeating and igate transmit, and CommsUnit holds its own objects, messages and packet terminal.
+2. It tunes the radio to the gateway over CAT and runs the session through Dire Wolf.
+3. It tunes the radio back to the APRS frequency, then turns APRS on again.
+
+If the radio can't be put back, APRS transmitting stays off, even if CommsUnit restarts, and the Winlink page says why. Put the radio back on the APRS frequency yourself, or fix its CAT connection, then click **Try again**. Only gateways from the list (which have a frequency) are offered on the APRS radio: no typed callsigns or peer-to-peer. Automatic uses it only on your approved frequencies. VARA on the APRS radio isn't offered, because Dire Wolf holds its sound card.
 
 #### Sharing the mailbox through Net Control
 

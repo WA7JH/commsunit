@@ -1014,6 +1014,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.28.0
+- Winlink on the APRS radio: for one-radio stations, packet Winlink can use
+  the APRS radio. For each session CommsUnit turns all APRS transmitting
+  off, tunes the radio to the gateway, then tunes it back and turns APRS on
+  again. If it can't be put back, APRS stays off until it is (Try again on
+  the Winlink page). Configuration > Winlink.
+- CAT tuning for the AnyTone AT-D578 over Digirig's "with CAT" (UART)
+  cable, with checks that side A really changed, is analog and simplex.
+- A failed CAT tune now stops the Winlink session before anything is sent.
+
 What's new in 3.27.0
 - Winlink when the internet is down: Message Pickup Stations in
   Configuration > Winlink, and radio-only sessions on the Hybrid network
