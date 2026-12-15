@@ -197,6 +197,10 @@ Packet needs the TNC running. CommsUnit keys the radio for VARA, as it does for 
 
 In **Configuration > Winlink**, **How mail goes out** is **Automatic** to start with: the internet first, then a post office, then VHF/UHF, then HF, trying the next way if one fails. List your **approved frequencies** (where the Winlink radio is left tuned and automatic control is allowed) and CommsUnit will use radio gateways there by itself. Otherwise it asks before any radio session. The Winlink page shows where waiting mail will go.
 
+### When the internet is down
+
+Before an event, add your group's **Message Pickup Stations** in Configuration > Winlink (HF gateways that hold your mail by radio when the internet is gone). Offline, Automatic tries them radio-only; by hand, tick **Radio-only** in the gateway list. To reach another station directly, type its callsign and **Connect** (peer-to-peer). On any ICS form, **Send by Winlink** sends it as a message with the form attached.
+
 ### When a Net Control is running
 
 Every linked CommsUnit shares Net Control's mailbox:

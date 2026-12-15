@@ -7116,7 +7116,7 @@ const FORMS = {
     p.innerHTML = `<div class="fhead"><h2>${esc(def.title)}</h2><span class="st">${status}</span></div>${rc}<div class="fbody">${this.grid(def.fields, f.data || {}, edit)}${def.chart && !edit ? '<div class="fsec">Organization chart</div>' + orgChart((f.data || {})[def.chart]) : ''}${reply}</div>
       <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</select></label><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn" id="fmSave" type="button">Save draft</button>` : ''}
         ${f.dir === 'in' && def.reply && !f.reply ? '<button class="btn primary" id="fmReply" type="button">Send reply</button>' : ''}
-        <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}</div>`;
+        <span style="flex:1"></span><button class="btn ghost" id="fmWl" type="button" title="Send this form as Winlink email, with the form attached for CommsUnit stations">Send by Winlink</button><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}</div>`;
     if (edit && f.to) $('#fmTo').value = f.to;
   },
   // read the editor back into data
@@ -7126,6 +7126,30 @@ const FORMS = {
     def.fields.filter(f => f.t === 'check').forEach(f => { d[f.k] = [...document.querySelectorAll(`#fmPane [data-ck="${f.k}"]:checked`)].map(x => x.value).join('|'); });
     def.fields.filter(f => f.t === 'table').forEach(f => { const rows = []; document.querySelectorAll(`#fmPane [data-tk="${f.k}"]`).forEach(i => { const r = +i.dataset.r, c = +i.dataset.c; (rows[r] = rows[r] || Array(f.cols.length).fill(''))[c] = i.value; }); d[f.k] = rows.filter(r => r && r.some(x => x.trim())); });
     return d;
+  },
+  // 3.27: the form as plain text (anyone can read it, in any Winlink program), with the form itself attached so a
+  // CommsUnit that receives it can open it as an ICS form
+  text(type, d){
+    const def = FORMDEFS[type], out = [def.title, '='.repeat(Math.min(60, def.title.length)), ''];
+    const all = def.fields.concat(def.reply || []);
+    all.forEach(fl => {
+      if (fl.t === 'head') { out.push('', fl.l.toUpperCase()); return; }
+      const v = d[fl.k], lab = (fl.n === '' ? '' : fl.k.replace(/\D.*$/, '') + '. ') + fl.l;
+      if (fl.t === 'table') { const rows = (v || []).filter(r => (r || []).some(c => String(c || '').trim())); if (!rows.length) return; out.push(lab + ':'); out.push('  ' + fl.cols.join(' | ')); rows.forEach(r => out.push('  ' + fl.cols.map((c, i) => (r[i] || '').toString().trim() || '-').join(' | '))); return; }
+      const val = fl.t === 'check' ? (v || '').split('|').filter(Boolean).join(', ') : String(v || '').trim();
+      if (!val) return;
+      out.push(fl.t === 'area' || val.includes('\n') ? lab + ':\n  ' + val.replace(/\n/g, '\n  ') : lab + ': ' + val);
+    });
+    out.push('', '-- Sent from CommsUnit. The form is attached for CommsUnit stations.');
+    return out.join('\n');
+  },
+  toWinlink(){
+    const f = this.cur; if (!f) return; const def = FORMDEFS[f.type]; const d = f.dir === 'draft' ? this.collect() : (f.data || {});
+    const json = JSON.stringify({commsunit:'ics-form', v:1, type:f.type, data:d});
+    const b64 = btoa(unescape(encodeURIComponent(json)));
+    const subj = 'ICS ' + f.type + ': ' + (this.subject(f.type, d) || def.name);
+    go('winlink');
+    setTimeout(() => WLM.startCompose({subject:subj.slice(0, 128), body:this.text(f.type, d), files:[{name:'CommsUnit-ICS' + f.type + '.json', b64}]}), 400);
   },
   subject(type, d){ const def = FORMDEFS[type]; let s = (d[def.subj] || '').trim(); if (type === '213') s = s || (d['7'] || '').trim().slice(0, 60); return s.slice(0, 120); },
   async save(send){
@@ -7260,7 +7284,7 @@ var WLM = {
     if (!s.remote && !s.busy) el.innerHTML = esc(el.textContent) + (s.counts && s.counts.out ? `<br>Will go by: <b>${esc(s.willGo || 'waiting for a way out')}</b> <a href="#" data-wlchg>Change</a>` : '');
     const ask = !s.remote && (s.asking || []).length ? s.asking : null;
     if (ask) { bn.hidden = false; bn.className = 'note warn';
-      bn.innerHTML = `<b>No automatic way out for ${s.counts.out} waiting message${s.counts.out === 1 ? '' : 's'}.</b> Tune the radio to the gateway's frequency, then send by: ` + ask.map((c, i) => `<button class="btn sm" type="button" data-wlask="${i}">${esc(c.label)}${c.dial ? ' · ' + esc(c.dial) : ''}</button>`).join(' ') + ' <button class="btn sm ghost" type="button" data-wlaskno>Not now</button>'; }
+      bn.innerHTML = `<b>No automatic way out for ${s.counts.out} waiting message${s.counts.out === 1 ? '' : 's'}.</b> Tune the radio to the gateway's frequency (radios with CAT are tuned for you), then send by: ` + ask.map((c, i) => `<button class="btn sm" type="button" data-wlask="${i}">${esc(c.label)}${c.dial ? ' · ' + esc(c.dial) : ''}</button>`).join(' ') + ' <button class="btn sm ghost" type="button" data-wlaskno>Not now</button>'; }
     else bn.className = 'note tip';
   },
   kindName(k){ return {packet:'packet', varafm:'VARA FM', varahf:'VARA HF', ardop:'ARDOP', telnet:'the internet'}[k] || k; },
@@ -7275,18 +7299,20 @@ var WLM = {
     const mine = (r.list || []).filter(g => g.kind === path.kind), byCall = new Map(); mine.forEach(g => { if (!byCall.has(g.call + g.dial)) byCall.set(g.call + g.dial, g); });
     const rows = [...byCall.values()].slice(0, 60), age = r.ts ? this.when(+r.ts) : '';
     const hist = h => !h ? '' : h.lastOk ? `<span class="ok">Worked ${esc(this.when(h.last))}</span>` : `<span class="bad">Failed ${esc(this.when(h.last))}</span>` + (h.ok ? ` · ${h.ok} good` : '');
-    const tune = path.kind === 'varahf' || path.kind === 'ardop' ? 'Tune the radio to the dial frequency (USB) before you connect.' : path.kind === 'varafm' || path.kind === 'packet' ? 'Tune the radio to the gateway\'s frequency before you connect.' : '';
+    const tune = path.cat ? 'CommsUnit tunes the radio to the gateway\'s frequency over CAT.' : path.kind === 'varahf' || path.kind === 'ardop' ? 'Tune the radio to the dial frequency (USB) before you connect.' : path.kind === 'varafm' || path.kind === 'packet' ? 'Tune the radio to the gateway\'s frequency before you connect.' : '';
     $('#wlPane').innerHTML = `<div class="fhead"><h2>Connect by ${esc(path.name)}</h2><span class="wlacts" style="margin-left:auto"><button class="btn sm" data-wlgwref type="button">Refresh list</button></span></div>
       ${path.ready === false ? `<div class="note warn wlnote">${path.kind === 'packet' ? 'Start the TNC first: packet Winlink goes through Dire Wolf.' : 'This modem isn\'t running. Start it from Configuration > Connections.'}</div>` : ''}
       ${(path.kind === 'varahf' || path.kind === 'varafm') && path.unlicensed ? '<div class="note tip wlnote">VARA is running unlicensed (slower), and some gateways limit unregistered stations. Enter your license key in VARA\'s own settings.</div>' : ''}
       ${r.error ? `<div class="note warn wlnote">${esc(r.error)}</div>` : ''}
       <div class="wlform" style="padding-bottom:4px"><div class="hint">${esc(tune)} ${age ? 'Gateway list from ' + esc(age) + '.' : ''}</div>
-      <div class="row" style="gap:8px"><input id="wlGwCall" placeholder="Or type a gateway callsign, like K7KCR-10" style="max-width:320px"><button class="btn sm" data-wlgwgo type="button">Connect</button></div></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input id="wlGwCall" placeholder="Or a gateway or station callsign (peer-to-peer)" style="max-width:340px"><button class="btn sm" data-wlgwgo type="button">Connect</button>
+        ${path.kind !== 'packet' ? `<label class="check small" title="For when the internet is down: HF gateways on the Hybrid network pass mail between themselves by radio, to your Message Pickup Stations"><input type="checkbox" id="wlRO"> Radio-only (Hybrid network)</label>` : ''}</div>
+      <div class="hint">Peer-to-peer: type another station's callsign to send it the messages addressed to it, straight by radio.</div></div>
       ${rows.length ? `<table class="wlgw"><thead><tr><th>Gateway</th><th>Distance</th><th>Dial</th><th>Mode</th><th>Last time</th><th></th></tr></thead><tbody>${rows.map(g => `<tr><td><b>${esc(g.call)}</b> <span class="muted small">${esc(g.grid)}</span></td><td>${g.km != null ? esc(fmtDist(+g.km)) : ''}</td><td class="mono">${esc(g.dial)}</td><td>${esc(g.modes)}</td><td>${hist(g.hist)}</td><td><button class="btn sm primary" data-wlgwc="${esc(g.url)}" data-wlgwn="${esc(g.call)}" type="button">Connect</button></td></tr>`).join('')}</tbody></table>` : `<div class="fempty">No ${esc(this.kindName(path.kind))} gateways in the list${r.error ? '' : '. Refresh it, or type a callsign above'}.</div>`}`;
   },
-  async connect(url, gw, viaPath){
+  async connect(url, gw, viaPath, radioOnly){
     const path = viaPath || $('#wlVia').value;
-    try { const r = await this.call('connect', {path, url, gw}); toast(r && r.busy ? 'A session is already running.' : 'Connecting to ' + gw + '…'); } catch(e){ toast(e.message, true); }
+    try { const r = await this.call('connect', {path, url, gw, radioOnly: !!radioOnly}); toast(r && r.busy ? 'A session is already running.' : 'Connecting to ' + gw + '…'); } catch(e){ toast(e.message, true); }
   },
   async show(mid){
     if (this.compose && !(await this.leaveCompose())) return;
@@ -7305,7 +7331,8 @@ var WLM = {
   holderMe(){ return (this.st && this.st.holder) || ''; },
   renderRead(){
     const m = this.cur; if (!m) return;
-    const att = (m.fileNames || []).map((f, i) => this.remote ? esc(f.name) : `<a href="/api/winlink/file?t=${TOKEN}&box=${esc(m.box)}&mid=${esc(m.mid)}&i=${i}">${esc(f.name)}</a>`).join(', ');
+    const att = (m.fileNames || []).map((f, i) => (this.remote ? esc(f.name) : `<a href="/api/winlink/file?t=${TOKEN}&box=${esc(m.box)}&mid=${esc(m.mid)}&i=${i}">${esc(f.name)}</a>`)
+      + (/^CommsUnit-ICS[\w-]*\.json$/i.test(f.name) ? ` <button class="btn sm" type="button" data-wlform="${i}">Open as ICS form</button>` : '')).join(', ');
     $('#wlPane').innerHTML = `<div class="fhead"><h2>${esc(m.subject || '(no subject)')}</h2><span id="wlChips" class="wc" style="display:flex;gap:4px">${this.chips(m.mid)}</span><span style="margin-left:auto" class="wlacts" id="wlActs"></span></div>
       ${m.note ? `<div class="note warn wlnote">${esc(m.note)}</div>` : ''}
       <div class="wlmeta"><span>From</span><b>${esc(m.from)}</b><span>To</span><div>${esc((m.to || []).join(', '))}</div>${(m.cc || []).length ? `<span>Cc</span><div>${esc(m.cc.join(', '))}</div>` : ''}<span>Date</span><div>${esc(new Date(m.ts).toLocaleString())}</div>${m.by ? `<span>Written at</span><div>${esc(m.by)}</div>` : ''}${att ? `<span>Attached</span><div>${att}</div>` : ''}</div>
@@ -7354,6 +7381,7 @@ var WLM = {
         <label>Cc<input id="wlCc" value="${esc(o.cc || '')}"></label>
         <label>Subject<input id="wlSubj" maxlength="128" value="${esc(o.subject || '')}"></label>
         <label>Message<textarea id="wlBody">${esc(o.body || '')}</textarea></label>
+        ${(o.files || []).length ? `<div class="small muted">Attached: ${o.files.map(x => esc(x.name)).join(', ')}</div>` : ''}
         <div class="wlacts"><button class="btn primary" id="wlSend" type="button">${s.remote ? 'Send to Net Control' : 'Put in outbox'}</button><button class="btn ghost" id="wlcCancel" type="button">Cancel</button></div></div>`;
     const ta = $('#wlBody'); if (o.replyTo){ ta.focus(); ta.setSelectionRange(0, 0); } else $('#wlTo').focus();
     $('#wlPane').oninput = () => { if (o.replyTo && Date.now() - this.lastTouch > 60000) { this.lastTouch = Date.now(); this.call('touch', {mid: o.replyTo}).catch(() => {}); } };
@@ -7361,7 +7389,7 @@ var WLM = {
     $('#wlSend').onclick = async () => {
       const b = $('#wlSend'); b.disabled = true;
       try {
-        const r = await this.call('compose', {from: ($('#wlFrom') || {}).value, to: $('#wlTo').value, cc: $('#wlCc').value, subject: $('#wlSubj').value, body: $('#wlBody').value, replyTo: o.replyTo || ''});
+        const r = await this.call('compose', {from: ($('#wlFrom') || {}).value, to: $('#wlTo').value, cc: $('#wlCc').value, subject: $('#wlSubj').value, body: $('#wlBody').value, replyTo: o.replyTo || '', files: o.files || []});
         toast(r.review ? 'Sent to Net Control for review.' : 'In the outbox: it goes out with the next session.');
         this.compose = null; this.mode = 'none'; $('#wlPane').innerHTML = '<div class="fempty">Choose a message on the left, or start a new one.</div>';
         if (o.replyTo && this.box === 'in') this.show(o.replyTo); this.load();
@@ -7394,6 +7422,10 @@ var WLM = {
           <label style="flex:1 1 120px">Its frequency (MHz)<input id="wsFixedDial" value="${esc((s.fixed || {}).dial || '')}" placeholder="145.050"></label></div></div>
         <label>Frequencies approved for automatic radio sessions<input id="wsApproved" value="${esc(s.approved || '')}" placeholder="MHz, separated by commas, like 145.050, 145.630"><span class="hint">Only where you've checked automatic control is allowed for your license and band, and the Winlink radio is left tuned there. Leave empty for no automatic radio sessions.</span></label>
         <label>Post office (optional)<input id="wsPO" value="${esc(s.postOffice || '')}" placeholder="host:port of a Winlink post office on your LAN or mesh, like 10.0.0.5:8772"><span class="hint">An RMS Relay set up as a local post office. Automatic tries it right after the internet.</span></label>
+        <label>Message Pickup Stations<div class="small" id="wsMpsList">${(s.mps || []).length ? 'Yours: <b>' + s.mps.map(esc).join(', ') + '</b>' : 'None set yet.'}</div>
+          <div class="row" style="gap:8px;flex-wrap:wrap"><input id="wsMpsAdd" placeholder="HF gateway callsign, like W7SRZ" style="max-width:240px"><button class="btn sm" type="button" id="wsMpsBtn">Add</button><button class="btn sm ghost" type="button" id="wsMpsRef">Check with Winlink</button><button class="btn sm ghost" type="button" id="wsMpsClr">Clear all</button></div>
+          <span class="hint">When the internet is down, HF gateways on the Hybrid network pass mail between themselves by radio and hold yours at these stations. Automatic then tries them radio-only. Changing them needs the internet. Choose them with your group (KARS).</span></label>
+        <label>Listen for peer-to-peer<select id="wsP2P"><option value="">Off</option>${(s.paths || []).filter(p => p.kind === 'packet').map(p => `<option value="${esc(p.id)}"${s.p2p === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><span class="hint">Other stations can connect straight to this one by packet and exchange messages addressed to each other. ${s.listening ? 'Listening now.' : ''} Paused during your own sessions.</span></label>
         <label>Ways out<div class="small" style="display:grid;gap:4px">${(s.paths || []).map(p => `<span>${p.ready === false ? '○' : '●'} ${esc(p.name)}${p.kind === 'varahf' || p.kind === 'varafm' ? (p.licensed ? ' · licensed' : p.unlicensed ? ' · unlicensed (slower)' : '') : ''}${p.ready === false ? ' · not ready' : ''}</span>`).join('')}</div><span class="hint">Radios for Winlink are data connections in Configuration > Connections (packet, VARA FM, VARA HF). Choose one under Send/receive by on the Winlink page, then a gateway.</span></label>
         <label>ARDOP modem (optional)<input id="wsArdop" value="${esc(s.ardop || '')}" placeholder="host:port of an ARDOP modem you run, like 127.0.0.1:8515"><span class="hint">For ARDOP HF sessions. Start ardopcf yourself with your radio's audio and push to talk.</span></label>
         <label>Pat, the Winlink client<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span>${s.pat ? 'Ready' + (s.patVersion ? ' (' + esc(s.patVersion) + ')' : '') : 'Not installed'}</span><button class="btn sm" id="wsPat" type="button">${s.pat && !s.ownPat ? 'Update Pat' : 'Download Pat'}</button></div>
@@ -7401,11 +7433,15 @@ var WLM = {
         <div class="wlacts"><button class="btn primary" id="wsSave" type="button">Save settings</button></div>
       </div>`;
     $('#wsRoute').onchange = () => { $('#wsFixedBox').hidden = $('#wsRoute').value !== 'fixed'; };
+    const mps = async (act) => { const b = $('#wsMpsList'); b.textContent = 'Asking Winlink…';
+      try { const r = await this.call('mps', {act, call: $('#wsMpsAdd').value}); b.innerHTML = (r.mine || []).length ? 'Yours: <b>' + r.mine.map(esc).join(', ') + '</b>' : 'None set.'; if (r.hybrid) b.innerHTML += ` <span class="muted">· ${r.hybrid} Hybrid stations known</span>`; if (r.error) toast(r.error, true); if (act === 'add') $('#wsMpsAdd').value = ''; }
+      catch(e){ b.textContent = ''; toast(e.message, true); } };
+    $('#wsMpsBtn').onclick = () => mps('add'); $('#wsMpsRef').onclick = () => mps('list'); $('#wsMpsClr').onclick = () => { if (confirm('Clear all your Message Pickup Stations with Winlink?')) mps('clear'); };
     $('#wsPassSave').onclick = async () => { try { await api('/api/winlink', {action:'setPassword', password: $('#wsPass').value}); $('#wsPass').value = ''; toast('Winlink password saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
     const clr = $('#wsPassClr'); if (clr) clr.onclick = async () => { if (!confirm('Forget the saved Winlink password?')) return; try { await api('/api/winlink', {action:'clear'}); this.settings(); } catch(e){ toast(e.message, true); } };
     $('#wsPat').onclick = async () => { const b = $('#wsPat'); b.disabled = true; b.textContent = 'Downloading…'; try { await api('/api/winlink', {action:'installPat'}); toast('Pat is ready.'); this.settings(); } catch(e){ toast(e.message, true); b.disabled = false; b.textContent = 'Download Pat'; } };
     $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, sendAs: $('#wsSendAs').value, auto: $('#wsAuto').value, patPath: $('#wsPatPath').value, ardop: $('#wsArdop').value, route: $('#wsRoute').value, approved: $('#wsApproved').value, postOffice: $('#wsPO').value,
-      fixedPath: $('#wsFixedPath').value, fixedGw: $('#wsFixedGw').value, fixedDial: $('#wsFixedDial').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
+      fixedPath: $('#wsFixedPath').value, fixedGw: $('#wsFixedGw').value, fixedDial: $('#wsFixedDial').value, p2p: $('#wsP2P').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
   },
   goSettings(){ go('setup'); setTimeout(() => { try { CFM.opened.add('Winlink'); CFM.show('wl', true); } catch(e){} }, 50); },
   onEvent(ev){
@@ -7418,6 +7454,15 @@ var WLM = {
 document.querySelector('.wlboxes').addEventListener('click', async e => { const b = e.target.closest('[data-wlbox]'); if (!b) return; if (WLM.compose && !(await WLM.leaveCompose(true))) return; $$('.wlboxes button').forEach(x => x.classList.toggle('on', x === b)); WLM.box = b.dataset.wlbox; WLM.load(); });
 $('#wlList').addEventListener('click', e => { const b = e.target.closest('[data-wlmid]'); if (b) WLM.show(b.dataset.wlmid); });
 $('#wlPane').addEventListener('click', e => { const b = e.target.closest('[data-wla]'); if (b && !b.disabled) WLM.act(b.dataset.wla); });
+$('#wlPane').addEventListener('click', async e => {
+  const b = e.target.closest('[data-wlform]'); if (!b || !WLM.cur) return;
+  try {
+    const r = await WLM.call('file', {box: WLM.cur.box, mid: WLM.cur.mid, i: b.dataset.wlform});
+    const j = JSON.parse(decodeURIComponent(escape(atob(r.b64))));
+    if (j.commsunit !== 'ics-form' || !FORMDEFS[j.type]) throw new Error('That attachment isn\'t an ICS form this version knows.');
+    go('forms'); setTimeout(() => FORMS.newForm(j.type, j.data || {}), 300); toast('Opened as a new ICS ' + j.type + ' draft. Save or send it from here.');
+  } catch(x){ toast(x.message, true); }
+});
 $('#wlNew').onclick = async () => { if (WLM.compose && !(await WLM.leaveCompose())) return; WLM.startCompose({}); };
 $('#wlSetBtn').onclick = () => WLM.goSettings();
 $('#wlSync').onclick = async () => {
@@ -7432,10 +7477,10 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-wlaskno]')) { WLM.call('askDismiss').then(() => WLM.status()).catch(() => {}); }
 });
 $('#wlPane').addEventListener('click', e => {
-  const c = e.target.closest('[data-wlgwc]'); if (c) { WLM.connect(c.dataset.wlgwc, c.dataset.wlgwn); return; }
+  const c = e.target.closest('[data-wlgwc]'); if (c) { WLM.connect(c.dataset.wlgwc, c.dataset.wlgwn, null, $('#wlRO') && $('#wlRO').checked); return; }
   if (e.target.closest('[data-wlgwref]')) { WLM.gateways(true); return; }
   if (e.target.closest('[data-wlgwgo]')) { const call = ($('#wlGwCall').value || '').trim().toUpperCase(); if (!/^[A-Z0-9]{3,7}(-\d{1,2})?$/.test(call)) { toast('Type a gateway callsign, like K7KCR-10.', true); return; }
-    const k = ((WLM.st.paths || []).find(p => p.id === $('#wlVia').value) || {}).kind; WLM.connect((k === 'packet' ? 'ax25' : k) + ':///' + call, call); }
+    const k = ((WLM.st.paths || []).find(p => p.id === $('#wlVia').value) || {}).kind; WLM.connect((k === 'packet' ? 'ax25' : k) + ':///' + call, call, null, $('#wlRO') && $('#wlRO').checked); }
 });
 setTimeout(() => WLM.status().then(() => WLM.load()), 2500);
 
@@ -7445,6 +7490,7 @@ $('#fmPane').addEventListener('click', async e => {
   const t = e.target;
   if (t.id === 'fmSend') FORMS.save(true); else if (t.id === 'fmSave') FORMS.save(false); else if (t.id === 'fmReply') FORMS.reply(); else if (t.id === 'fmPrint') FORMS.print();
   else if (t.id === 'fmCopy') FORMS.newForm(FORMS.cur.type, FORMS.cur.data);
+  else if (t.id === 'fmWl') FORMS.toWinlink();
   else if (t.id === 'fm309fill') FORMS.fill309();
   else if (t.id === 'fmDel') { if (!confirm('Delete this form from this station? Copies already sent stay where they are.')) return; try { await api('/api/forms', {action:'delete', id:FORMS.cur.id}); FORMS.onGone(FORMS.cur.id); } catch(x){ toast(x.message, true); } }
   else if (t.dataset.addrows) FORMS.addRows(t.dataset.addrows, 5);

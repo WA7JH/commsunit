@@ -1014,6 +1014,19 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.27.0
+- Winlink when the internet is down: Message Pickup Stations in
+  Configuration > Winlink, and radio-only sessions on the Hybrid network
+  (Automatic tries them when offline; or tick Radio-only in the gateway
+  list).
+- Peer-to-peer: type a station's callsign and Connect. Optional listener on
+  a packet radio so other stations can connect to you.
+- ICS forms by Winlink: Send by Winlink on any form (text plus the form
+  attached); Open as ICS form on a CommsUnit station that receives it.
+- CAT tuning: Winlink data radios with CAT push-to-talk (Icom, Kenwood,
+  Yaesu) are tuned to the gateway before a radio session. Fixes radio
+  sessions to gateways listed with a frequency, which Pat refused.
+
 What's new in 3.26.0
 - How Winlink mail goes out (Configuration > Winlink): Automatic tries the
   internet, a post office, VHF/UHF gateways, then HF, and retries on the
