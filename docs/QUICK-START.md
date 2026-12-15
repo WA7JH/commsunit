@@ -2,7 +2,7 @@
 
 # CommsUnit quick start guides
 
-*CommsUnit 3.24 · Imagined by WA7JH · Built by Claude*
+*CommsUnit 3.25 · Imagined by WA7JH · Built by Claude*
 
 **[Download these guides as a PDF](CommsUnit-Quick-Start-Guides.pdf)** to print or share.
 
@@ -166,7 +166,7 @@ A **Backup Net Control** is chosen automatically. If Net Control can't be reache
 
 ## 4. Send Winlink email
 
-**Operate > Winlink** is a Winlink mailbox. Pat, the free Winlink client by LA5NTA, runs the sessions; CommsUnit downloads it, sets it up and runs it. This version sends and receives over the internet; radio sessions come next.
+**Operate > Winlink** is a Winlink mailbox. Pat, the free Winlink client by LA5NTA, runs the sessions; CommsUnit downloads it, sets it up and runs it. It works over the internet and by radio: packet, VARA FM and VARA HF.
 
 ### Set it up once
 
@@ -184,6 +184,14 @@ A **Backup Net Control** is chosen automatically. If Net Control can't be reache
 1. **New message.** Address it to callsigns, tactical addresses or email addresses, separated by commas.
 2. **Put in outbox.** It goes out within a minute, or click **Send/receive** to run a session now.
 3. New mail lands in the **Inbox**, unread in gold. **Reply**, **Reply all** and **Forward** are on each message, and replies show under the message they answer.
+
+### Send and receive by radio
+
+1. Set up the radio as a data connection in **Configuration > Connections** (packet, VARA FM or VARA HF).
+2. On the Winlink page, choose it under **Send/receive by**. The nearest gateways for that mode are listed with their dial frequency and how your last session went.
+3. Tune the radio to the gateway's frequency and click **Connect**. Pat sends your outbox and fetches your mail.
+
+Radio sessions start only when you click Connect. Packet needs the TNC running. CommsUnit keys the radio for VARA, as it does for its own sessions.
 
 ### When a Net Control is running
 

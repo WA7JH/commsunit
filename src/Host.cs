@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.24.0.0")]
+[assembly: AssemblyVersion("3.25.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.24.0.0")]
+[assembly: AssemblyFileVersion("3.25.0.0")]
 
 namespace CommsUnit
 {
@@ -2034,6 +2034,15 @@ namespace CommsUnit
                         lock (gate) { if (op == "delete" && box == "archive") File.Delete(f); else { Directory.CreateDirectory(BoxDir("archive")); File.Move(f, FileOf("archive", mid)); } }
                         Changed("move"); return "OK";
                     }
+                case "paths": return Paths();
+                case "gateways": return Gateways(Str(a, "refresh") == "True" || Str(a, "refresh") == "true");
+                case "connect":
+                    {
+                        string path = Str(a, "path") ?? "telnet", url = Str(a, "url"), gw = Str(a, "gw");
+                        if (busy) return new Dictionary<string, object> { { "busy", true } };
+                        ThreadPool.QueueUserWorkItem(_ => { try { SendReceive(fromName, path, url, gw); } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } });
+                        return new Dictionary<string, object> { { "started", true } };
+                    }
                 case "sendNow":
                     {
                         if (busy) return new Dictionary<string, object> { { "busy", true } };
@@ -2053,7 +2062,7 @@ namespace CommsUnit
                 { "call", Call }, { "tacticals", Tacticals }, { "sendAs", SendAs }, { "auto", AutoMin }, { "hasPassword", Winlink.HasPassword },
                 { "pat", File.Exists(PatExe) }, { "patPath", PatExe }, { "patVersion", Settings.Get("wlPatVer") ?? "" }, { "ownPat", !string.IsNullOrEmpty(Settings.Get("wlPatPath")) },
                 { "busy", busy }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "online", Net.Online },
-                { "holder", Links.MyNamePublic }, { "isNc", Links.IAmNcPublic }, { "counts", Boxes.ToDictionary(b => b, b => (object)Count(b)) }, { "unread", UnreadCount() } };
+                { "holder", Links.MyNamePublic }, { "isNc", Links.IAmNcPublic }, { "ardop", Settings.Get("wlArdop") ?? "" }, { "paths", Paths() }, { "counts", Boxes.ToDictionary(b => b, b => (object)Count(b)) }, { "unread", UnreadCount() } };
         }
 
         // ---- settings (this station's own)
@@ -2064,6 +2073,7 @@ namespace CommsUnit
             if (S("tactical") != null) { var t = Split(S("tactical")).Select(x => x.ToUpperInvariant()).ToList(); foreach (var x in t) if (!System.Text.RegularExpressions.Regex.IsMatch(x, @"^[A-Z][A-Z0-9-]{2,11}$")) throw new Exception(x + " doesn't look like a Winlink tactical address (3 to 12 letters, numbers or dashes, starting with a letter)."); Settings.Set("wlTactical", string.Join(",", t)); }
             if (S("sendAs") != null) Settings.Set("wlSendAs", S("sendAs").Trim().ToUpperInvariant());
             if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240) Settings.Set("wlAuto", m.ToString()); }
+            if (S("ardop") != null) { var ad = S("ardop").Trim(); if (ad.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(ad, @"^[A-Za-z0-9.\-]+:\d{2,5}$")) throw new Exception("The ARDOP modem address is host:port, like 127.0.0.1:8515."); Settings.Set("wlArdop", ad.Length > 0 ? ad : null); }
             if (S("patPath") != null) { var p = S("patPath").Trim(); if (p.Length > 0 && !File.Exists(p)) throw new Exception("There's no file at " + p + "."); Settings.Set("wlPatPath", p.Length > 0 ? p : null); }
             try { foreach (var x in Boxes) Directory.CreateDirectory(BoxDir(x)); } catch { }
             Changed("settings");
@@ -2112,13 +2122,109 @@ namespace CommsUnit
             lon %= 20; lat %= 10; sb.Append((int)(lon / 2)).Append((int)lat); lon %= 2; lat %= 1;
             sb.Append((char)('a' + (int)(lon * 12))).Append((char)('a' + (int)(lat * 24))); return sb.ToString();
         }
-        static void WriteConfig(string password)
+        static void WriteConfig(string password, int agwChannel = 0, int varaPort = 8300)
         {
             Directory.CreateDirectory(Dir);
             var aux = Tacticals.Select(t => (object)t).ToList();
             var cfg = new Dictionary<string, object> { { "mycall", Call }, { "secure_login_password", password ?? "" }, { "auxiliary_addresses", aux }, { "locator", Grid() }, { "http_addr", "localhost:8099" },
-                { "connect_aliases", new Dictionary<string, object> { { "telnet", "telnet://{mycall}:CMSTelnet@cms.winlink.org:8772/wl2k" } } }, { "motd", new List<object>() } };
+                { "connect_aliases", new Dictionary<string, object> { { "telnet", "telnet://{mycall}:CMSTelnet@cms.winlink.org:8772/wl2k" } } }, { "motd", new List<object>() },
+                // 3.25 radio paths: packet through Dire Wolf's AGW port on the data radio's own channel; VARA through
+                // CommsUnit's pass-through (CommsUnit keys the radio); ARDOP to the modem you run
+                { "ax25", new Dictionary<string, object> { { "engine", "agwpe" } } },
+                { "agwpe", new Dictionary<string, object> { { "addr", "127.0.0.1:" + (Agw.Port > 0 ? Agw.Port : 8000) }, { "radio_port", agwChannel } } },
+                { "varafm", new Dictionary<string, object> { { "addr", "127.0.0.1:" + varaPort }, { "ptt_ctrl", false } } },
+                { "varahf", new Dictionary<string, object> { { "addr", "127.0.0.1:" + varaPort }, { "bandwidth", 2300 }, { "ptt_ctrl", false } } },
+                { "ardop", new Dictionary<string, object> { { "addr", ArdopAddr }, { "ptt_ctrl", false }, { "cwid_enabled", true } } } };
             File.WriteAllText(ConfigPath, Program.Json.Serialize(cfg));
+        }
+        public static string ArdopAddr { get { var a = (Settings.Get("wlArdop") ?? "").Trim(); return a.Length > 0 ? a : "127.0.0.1:8515"; } }
+
+        // ---- the ways out: the internet, and the radios set up in Configuration > Connections
+        public static List<Dictionary<string, object>> Paths()
+        {
+            var l = new List<Dictionary<string, object>> { new Dictionary<string, object> { { "id", "telnet" }, { "kind", "telnet" }, { "name", "Internet" }, { "ready", Net.Online } } };
+            int pk = 0;
+            foreach (var c in Connections.List())
+            {
+                string id = Connections.S(c, "id"), nm = Connections.S(c, "name"); if (string.IsNullOrEmpty(nm)) nm = "Data radio";
+                if (Connections.Has(c, "packet") && pk < 2) { pk++; l.Add(new Dictionary<string, object> { { "id", "packet:" + id }, { "kind", "packet" }, { "name", "Packet on " + nm }, { "ch", pk * 2 }, { "ready", Jobs.TncRunning } }); }
+                foreach (var k in new[] { "fm", "hf" })
+                    if (Connections.Has(c, "vara" + k))
+                    {
+                        var v = DataLinks.Get(id + ":" + k);
+                        l.Add(new Dictionary<string, object> { { "id", "vara" + k + ":" + id }, { "kind", "vara" + k }, { "name", "VARA " + k.ToUpper() + " on " + nm }, { "ready", v != null && v.Ready },
+                            { "licensed", v != null && v.Detail != null && v.Detail.StartsWith("Licensed") }, { "unlicensed", v != null && v.Detail != null && v.Detail.Contains("free (slower) mode") }, { "note", v == null ? "not started" : v.Detail ?? "" } });
+                    }
+            }
+            if (!string.IsNullOrEmpty(Settings.Get("wlArdop"))) l.Add(new Dictionary<string, object> { { "id", "ardop" }, { "kind", "ardop" }, { "name", "ARDOP modem at " + ArdopAddr }, { "ready", true } });
+            return l;
+        }
+        static Dictionary<string, object> PathOf(string id) { return Paths().FirstOrDefault(p => Str(p, "id") == (id ?? "telnet")) ?? throw new Exception("That way out isn't set up any more."); }
+
+        // ---- the gateway list (RMS gateways from Winlink, through Pat), kept for working offline
+        static string GwPath { get { return Path.Combine(Dir, "gateways.json"); } }
+        static readonly object gwGate = new object();
+        public static Dictionary<string, object> Gateways(bool refresh)
+        {
+            lock (gwGate)
+            {
+                Dictionary<string, object> cache = null;
+                try { cache = Program.Json.DeserializeObject(File.ReadAllText(GwPath)) as Dictionary<string, object>; } catch { }
+                long ts = cache != null && cache.ContainsKey("ts") ? Convert.ToInt64(cache["ts"]) : 0;
+                string err = null;
+                if ((refresh || cache == null || Jobs.Now() - ts > 24 * 3600000L) && File.Exists(PatExe) && Net.Online)
+                {
+                    try { var list = FetchGateways(refresh); cache = new Dictionary<string, object> { { "ts", Jobs.Now() }, { "list", list } }; File.WriteAllText(GwPath, Program.Json.Serialize(cache)); }
+                    catch (Exception ex) { err = ex.Message; Log.Write("Winlink: couldn't get the gateway list: " + ex.Message); }
+                }
+                else if (cache == null) err = !File.Exists(PatExe) ? "Download Pat first: it fetches the gateway list." : "No gateway list yet. It downloads the first time you're online.";
+                var hist = Sub("gwHist");
+                var outl = new List<object>();
+                if (cache != null && cache["list"] is System.Collections.IEnumerable)
+                    foreach (var o in (System.Collections.IEnumerable)cache["list"]) { var g = o as Dictionary<string, object>; if (g == null) continue; var c = Str(g, "call") + "|" + Str(g, "kind"); g["hist"] = hist.ContainsKey(c) ? hist[c] : null; outl.Add(g); }
+                return new Dictionary<string, object> { { "ts", ts == 0 && cache != null ? cache["ts"] : (object)ts }, { "list", outl }, { "error", err } };
+            }
+        }
+        // `pat rmslist -s` prints one channel a line: callsign [grid] distance azimuth modes dial-freq center-freq quality url
+        static List<object> FetchGateways(bool force)
+        {
+            WriteConfig(null);
+            var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" rmslist -s" + (force ? " -d" : "")) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Dir };
+            string outp, errp;
+            using (var p = Process.Start(psi))
+            {
+                var t = p.StandardError.ReadToEndAsync(); outp = p.StandardOutput.ReadToEnd();
+                if (!p.WaitForExit(90000)) { try { p.Kill(); } catch { } throw new Exception("Pat took too long to get the gateway list."); }
+                errp = t.Result;
+                if (p.ExitCode != 0) throw new Exception((errp ?? "").Trim().Split('\n').LastOrDefault() ?? "Pat couldn't get the gateway list.");
+            }
+            return ParseRmsList(outp);
+        }
+        public static List<object> ParseRmsList(string text)
+        {
+            var l = new List<object>();
+            var re = new System.Text.RegularExpressions.Regex(@"^(\S+)\s+\[(.{0,6})\]\s+(\S*)\s+(\S*)\s+(.{15})\s+(.{14})\s+(.{14})\s+(\S+)\s+(\S+)\s*$");
+            foreach (var raw in (text ?? "").Split('\n'))
+            {
+                var m = re.Match(raw.TrimEnd('\r')); if (!m.Success || m.Groups[1].Value == "callsign") continue;
+                string url = m.Groups[9].Value, scheme = url.Contains(":") ? url.Substring(0, url.IndexOf(':')).ToLowerInvariant() : "";
+                string kind = scheme.StartsWith("ax25") ? "packet" : scheme == "varafm" ? "varafm" : scheme == "varahf" ? "varahf" : scheme == "ardop" ? "ardop" : scheme == "pactor" ? "pactor" : scheme;
+                double dist; double.TryParse(m.Groups[3].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out dist);
+                l.Add(new Dictionary<string, object> { { "call", m.Groups[1].Value.Trim() }, { "grid", m.Groups[2].Value.Trim() }, { "km", dist }, { "az", m.Groups[4].Value.Trim() }, { "modes", m.Groups[5].Value.Trim() },
+                    { "dial", m.Groups[6].Value.Trim() }, { "freq", m.Groups[7].Value.Trim() }, { "qual", m.Groups[8].Value.Trim() }, { "url", url }, { "kind", kind } });
+            }
+            return l;
+        }
+        static void History(string gw, bool ok, string how)
+        {
+            if (string.IsNullOrEmpty(gw)) return;
+            lock (gate)
+            {
+                var h = Sub("gwHist"); var e = (h.ContainsKey(gw + "|" + how) ? h[gw + "|" + how] as Dictionary<string, object> : null) ?? new Dictionary<string, object>();
+                Func<string, long> N = k => e.ContainsKey(k) ? Convert.ToInt64(e[k]) : 0;
+                e[ok ? "ok" : "fail"] = N(ok ? "ok" : "fail") + 1; e["last"] = Jobs.Now(); e["lastOk"] = ok; e["how"] = how; if (ok) e["lastGood"] = Jobs.Now();
+                h[gw + "|" + how] = e; SaveMeta();
+            }
         }
         static void Kick() { if (AutoMin > 0 && Holder && File.Exists(PatExe) && Winlink.HasPassword && Net.Online && !busy) ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); try { SendReceive("outbox"); } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } }); }
         static void Auto()
@@ -2131,27 +2237,51 @@ namespace CommsUnit
             }
             catch (Exception ex) { Log.Write("Winlink: " + ex.Message); }
         }
-        public static Dictionary<string, object> SendReceive(string why)
+        public static Dictionary<string, object> SendReceive(string why) { return SendReceive(why, "telnet", null, null); }
+        public static Dictionary<string, object> SendReceive(string why, string pathId, string url, string gw)
         {
+            pathId = string.IsNullOrEmpty(pathId) ? "telnet" : pathId;
             if (!Holder) throw new Exception("Net Control holds the mailbox and runs the Winlink sessions.");
             if (Call.Length == 0) throw new Exception("Set this station's callsign first.");
             if (!File.Exists(PatExe)) throw new Exception("Pat isn't set up yet: click Download Pat in the Winlink settings.");
             string pw = Winlink.StoredPassword(); if (pw == null) throw new Exception("Save your Winlink password first (Winlink settings).");
-            if (!Net.Online) throw new Exception("No internet right now. Radio sessions come in the next phase.");
+            var path = PathOf(pathId); string kind = Str(path, "kind");
+            if (kind == "telnet") { if (!Net.Online) throw new Exception("No internet right now. Choose one of your radios under Send/receive."); url = "telnet"; gw = "CMS (internet)"; }
+            else
+            {
+                if (string.IsNullOrEmpty(url)) throw new Exception("Choose a gateway to connect to.");
+                var um = System.Text.RegularExpressions.Regex.Match(url, @"^(ax25|ax25\+agwpe|varafm|varahf|ardop):///([A-Za-z0-9-]{3,12})(\?[A-Za-z0-9=&.\-]*)?$");
+                if (!um.Success) throw new Exception("That gateway address isn't one CommsUnit can dial.");
+                string sch = um.Groups[1].Value.ToLowerInvariant(); if (sch.StartsWith("ax25")) sch = "packet";
+                if (sch != kind) throw new Exception("That gateway is for " + sch + ", and this radio does " + kind + ".");
+                if (kind == "packet") url = "ax25:///" + um.Groups[2].Value + um.Groups[3].Value;
+                if (kind == "packet" && !Jobs.TncRunning) throw new Exception("Start the TNC first: packet Winlink goes through Dire Wolf.");
+                if (string.IsNullOrEmpty(gw)) gw = um.Groups[2].Value.ToUpperInvariant();
+            }
             lock (sessGate) { if (busy) throw new Exception("A Winlink session is already running."); busy = true; }
+            VaraLink vara = null; int varaPort = 8300;
             lastRun = Jobs.Now(); int inBefore = Count("in"), outBefore = Count("out"); string output = "";
             Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true } } } });
             try
             {
-                WriteConfig(pw);
-                var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " connect telnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
+                if (kind == "varafm" || kind == "varahf")
+                {
+                    string connId = pathId.Substring(pathId.IndexOf(':') + 1);
+                    vara = DataLinks.Get(connId + ":" + kind.Substring(4)); if (vara == null) throw new Exception("That VARA modem isn't set up. Check Configuration > Connections.");
+                    varaPort = vara.BeginProxy();
+                }
+                WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort);
+                Log.Write("Winlink: connecting to " + gw + " by " + Str(path, "name"));
+                Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true }, { "via", Str(path, "name") }, { "gw", gw } } } });
+                var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " connect " + url) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
                 using (var p = Process.Start(psi))
                 {
                     var sb = new StringBuilder(); object ol = new object();
                     p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (ol) sb.AppendLine(e.Data); };
                     p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (ol) sb.AppendLine(e.Data); };
                     p.BeginOutputReadLine(); p.BeginErrorReadLine(); try { p.StandardInput.Close(); } catch { }
-                    if (!p.WaitForExit(240000)) { try { p.Kill(); } catch { } throw new Exception("The Winlink session took more than 4 minutes and was stopped."); }
+                    int limit = kind == "telnet" ? 240000 : 1200000;   // radio sessions are slow: up to 20 minutes
+                    if (!p.WaitForExit(limit)) { try { p.Kill(); } catch { } throw new Exception("The Winlink session took more than " + limit / 60000 + " minutes and was stopped."); }
                     p.WaitForExit(); lock (ol) output = sb.ToString();
                     int got = Count("in") - inBefore, sent = outBefore - Count("out");
                     if (p.ExitCode != 0)
@@ -2161,15 +2291,17 @@ namespace CommsUnit
                         throw new Exception("The Winlink session failed: " + why2);
                     }
                     lastOk = Jobs.Now();
-                    lastResult = (sent > 0 ? sent + " sent" : "nothing to send") + ", " + (got > 0 ? got + " received" : "no new mail");
-                    Log.Write("Winlink: session over the internet (" + why + "): " + lastResult);
+                    lastResult = (sent > 0 ? sent + " sent" : "nothing to send") + ", " + (got > 0 ? got + " received" : "no new mail") + (kind == "telnet" ? "" : ", via " + gw);
+                    Log.Write("Winlink: session " + (kind == "telnet" ? "over the internet" : "with " + gw + " by " + Str(path, "name")) + " (" + why + "): " + lastResult);
+                    if (kind != "telnet") History(gw, true, kind);
                     return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
                 }
             }
-            catch (Exception ex) { lastResult = ex.Message; if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            catch (Exception ex) { lastResult = ex.Message; if (kind != "telnet") History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
             finally
             {
                 try { WriteConfig(null); } catch { }   // the password stays in CommsUnit's encrypted store, not in Pat's file
+                if (vara != null) try { vara.EndProxy(); } catch { }
                 busy = false; Changed("session");
             }
         }
@@ -2921,7 +3053,7 @@ namespace CommsUnit
                 // VARA ends each line with a bare CR: split on it ourselves (a .NET line reader waits for a possible LF).
                 var st = cmd.GetStream(); var buf = new byte[1024]; var sb = new StringBuilder(); int n;
                 while (!stop && (n = st.Read(buf, 0, buf.Length)) > 0)
-                    for (int i = 0; i < n; i++) { char ch = (char)buf[i]; if (ch == '\r' || ch == '\n') { if (sb.Length > 0) { OnLine(sb.ToString().Trim()); sb.Length = 0; } } else sb.Append(ch); }
+                    for (int i = 0; i < n; i++) { char ch = (char)buf[i]; if (ch == '\r' || ch == '\n') { if (sb.Length > 0) { var ln = sb.ToString().Trim(); OnLine(ln); ToProxy(ln); sb.Length = 0; } } else sb.Append(ch); }
                 if (!stop) Set("error", "VARA " + Kind.ToUpper() + " closed its command port");
             }
             catch (Exception ex) { if (!stop) Set("error", ex.Message); }
@@ -2930,7 +3062,7 @@ namespace CommsUnit
         void ReadData()
         {
             var buf = new byte[4096];
-            try { var st = data.GetStream(); int n; while (!stop && (n = st.Read(buf, 0, buf.Length)) > 0) { BytesIn += n; Events.Publish(new Dictionary<string, object> { { "type", "varaData" }, { "key", Key }, { "text", Encoding.UTF8.GetString(buf, 0, n) } }); } } catch { }
+            try { var st = data.GetStream(); int n; while (!stop && (n = st.Read(buf, 0, buf.Length)) > 0) { BytesIn += n; if (ProxyData(buf, n)) continue; Events.Publish(new Dictionary<string, object> { { "type", "varaData" }, { "key", Key }, { "text", Encoding.UTF8.GetString(buf, 0, n) } }); } } catch { }
         }
         public void Send(string c)
         {
@@ -2964,6 +3096,68 @@ namespace CommsUnit
             }
         }
         public void Listen(bool on) { Listening = on; Send("LISTEN " + (on ? "ON" : "OFF")); Changed(); }
+
+        // ---- Winlink through Pat (3.25): VARA takes one client on its command port, and CommsUnit is it. For a Winlink
+        // session CommsUnit opens a stand-in pair of ports for Pat and passes everything through both ways, still keying
+        // the radio itself when VARA asks (PTT ON / OFF), as it does for its own sessions.
+        TcpListener pxCmdL, pxDataL; TcpClient pxCmd, pxData; volatile bool proxying;
+        public bool Ready { get { return cmd != null && cmd.Connected && State != "error" && State != "stopped"; } }
+        public int BeginProxy()
+        {
+            if (!Ready) throw new Exception("VARA " + Kind.ToUpper() + " on " + Name + " isn't running. Start it from Configuration > Connections.");
+            if (Connected) throw new Exception("VARA " + Kind.ToUpper() + " on " + Name + " is in a session with " + Peer + ".");
+            EndProxy();
+            int p = Port + 100;
+            for (; p < Port + 160; p += 2)
+            {
+                try { pxCmdL = new TcpListener(IPAddress.Loopback, p); pxCmdL.Start(); pxDataL = new TcpListener(IPAddress.Loopback, p + 1); pxDataL.Start(); break; }
+                catch { try { pxCmdL.Stop(); } catch { } try { if (pxDataL != null) pxDataL.Stop(); } catch { } pxCmdL = pxDataL = null; }
+            }
+            if (pxCmdL == null) throw new Exception("No free port for Pat to reach VARA through.");
+            proxying = true; var cl = pxCmdL; var dl = pxDataL;
+            new Thread(() =>
+            {
+                try
+                {
+                    pxCmd = cl.AcceptTcpClient(); var st = pxCmd.GetStream(); var buf = new byte[1024]; var sb = new StringBuilder(); int n;
+                    while (proxying && (n = st.Read(buf, 0, buf.Length)) > 0)
+                        for (int i = 0; i < n; i++) { char ch = (char)buf[i]; if (ch == '\r' || ch == '\n') { if (sb.Length > 0) { Send(sb.ToString().Trim()); sb.Length = 0; } } else sb.Append(ch); }
+                }
+                catch { }
+            }) { IsBackground = true, Name = "vara-px-cmd" }.Start();
+            new Thread(() =>
+            {
+                try
+                {
+                    pxData = dl.AcceptTcpClient(); var st = pxData.GetStream(); var buf = new byte[4096]; int n;
+                    while (proxying && (n = st.Read(buf, 0, buf.Length)) > 0) { if (data != null) { data.GetStream().Write(buf, 0, n); BytesOut += n; } }
+                }
+                catch { }
+            }) { IsBackground = true, Name = "vara-px-data" }.Start();
+            Log.Write("VARA " + Key + ": passing port " + p + " through for a Winlink session");
+            return p;
+        }
+        public void EndProxy()
+        {
+            if (!proxying && pxCmdL == null) return;
+            proxying = false;
+            try { if (pxCmd != null) pxCmd.Close(); } catch { } try { if (pxData != null) pxData.Close(); } catch { }
+            try { if (pxCmdL != null) pxCmdL.Stop(); } catch { } try { if (pxDataL != null) pxDataL.Stop(); } catch { }
+            pxCmd = pxData = null; pxCmdL = pxDataL = null;
+            if (Connected) Send("DISCONNECT");
+            Send("MYCALL " + Call); Send("LISTEN " + (ListenWanted ? "ON" : "OFF")); Listening = ListenWanted; Changed();   // back to CommsUnit's own setup
+        }
+        void ToProxy(string line)
+        {
+            var c = pxCmd; if (!proxying || c == null) return;
+            try { var b = Encoding.ASCII.GetBytes(line + "\r"); c.GetStream().Write(b, 0, b.Length); } catch { }
+        }
+        bool ProxyData(byte[] buf, int n)
+        {
+            var c = pxData; if (!proxying || c == null) return false;
+            try { c.GetStream().Write(buf, 0, n); } catch { }
+            return true;
+        }
         public void Connect(string to) { if (string.IsNullOrEmpty(to)) return; Send("CONNECT " + Call + " " + to.Trim().ToUpperInvariant()); Set("calling", "Calling " + to.Trim().ToUpperInvariant()); }
         public void Disconnect() { Send("DISCONNECT"); }
         public void Stop()

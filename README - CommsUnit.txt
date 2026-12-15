@@ -1014,6 +1014,19 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.25.0
+- Winlink by radio: choose a radio under "Send/receive by" on the Winlink
+  page (packet through Dire Wolf, VARA FM, VARA HF, or an ARDOP modem you
+  run), pick a gateway, and connect. Pat does the session.
+- The Winlink gateway list: the nearest gateways for each mode with their
+  dial frequencies, from Winlink through Pat, refreshed daily and kept for
+  working offline; how your last session with each gateway went.
+- VARA stays CommsUnit's: for a Winlink session CommsUnit passes Pat through
+  to the VARA modem and keys the radio itself, then puts VARA back to
+  listening. The Winlink page notes when VARA runs unlicensed.
+- Configuration > Winlink lists your ways out and takes an ARDOP modem's
+  address.
+
 What's new in 3.24.0
 - Unattended station (Configuration > Station > Windows service): for a
   server nobody watches. It never becomes the Backup Net Control, hands Net

@@ -6,7 +6,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.24. New to CommsUnit? The **[quick start guides](QUICK-START.md)** get you on the air in a few minutes, and cover linking stations, Net Control, Winlink and EOC staff.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.25. New to CommsUnit? The **[quick start guides](QUICK-START.md)** get you on the air in a few minutes, and cover linking stations, Net Control, Winlink and EOC staff.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -396,7 +396,18 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 **Writing:** **New message**, or **Reply**, **Reply all** or **Forward** on a message. Addresses can be callsigns, tactical addresses or email addresses, separated by commas. Replies show under the message they answer.
 
-This version sends and receives over the internet. Radio sessions (packet, VARA FM and VARA HF) come next.
+**Over the internet,** **Send/receive** runs a session with the Winlink servers, and automatic checks run on the schedule you set.
+
+**By radio (3.25):** radios for Winlink are data connections in **Configuration > Connections**: packet (through Dire Wolf, on that radio's own channel), VARA FM and VARA HF. An ARDOP modem you run yourself can be added in Configuration > Winlink.
+
+1. On the Winlink page, choose the radio under **Send/receive by**.
+2. CommsUnit shows the Winlink gateways for that mode, nearest first, with their dial frequency and how your last session with each went. The list comes from Winlink through Pat, is refreshed daily when you're online, and is kept for working offline. **Refresh list** gets a new one.
+3. Tune the radio to the gateway's frequency, then click **Connect** (or type a gateway's callsign).
+4. Pat sends your outbox and fetches your mail. The status line shows the session; radio sessions can take several minutes.
+
+- **VARA:** CommsUnit keeps running the VARA modem and keying the radio, and passes Pat through to it for the session; afterwards VARA goes back to listening for CommsUnit. VARA's license key is entered in VARA's own settings; the Winlink page says when VARA reports it's running unlicensed (slower).
+- **Packet** needs the TNC running.
+- Radio sessions start only when you click Connect. Automatic checks use the internet. Automatic radio paths come in a later version.
 
 #### Sharing the mailbox through Net Control
 

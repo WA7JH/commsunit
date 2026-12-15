@@ -16,7 +16,7 @@ CommsUnit runs Dire Wolf for you and adds a full station console around it:
 - **Map:** APRS stations with the full aprs.fi symbol set, objects and items, tracks, follow, focus, clustering, dark map, pop-out and full screen, offline tile cache.
 - **Objects:** create and beacon your own APRS objects over RF, APRS-IS or both.
 - **Messaging:** APRS messages with acknowledgements over RF or APRS-IS, and every APRS service (WLNK-1, SMS, WXBOT, ANSRVR and more) on one-tap buttons.
-- **Winlink:** a Winlink mailbox run through Pat. With a Net Control, every linked station shares one mailbox: chips show who is reading and who owns the reply, so nobody answers twice, and EOC staff without a license send through Net Control for review.
+- **Winlink:** a Winlink mailbox run through Pat, over the internet or by radio (packet, VARA FM, VARA HF, ARDOP) with a gateway list. With a Net Control, every linked station shares one mailbox: chips show who is reading and who owns the reply, so nobody answers twice, and EOC staff without a license send through Net Control for review.
 - **APRS-IS:** receive by radius, cached between sessions, and verified transmit with your passcode.
 - **Aircraft (ADS-B):** from a local feeder (SBS 30003 or raw 30002) or a USB SDR, with airline colors, FAA registry lookup and law/fire/medical/military highlighting.
 - **Ships (AIS):** from AIS-catcher or any NMEA feed, or a USB SDR.
