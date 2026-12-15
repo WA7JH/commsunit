@@ -1014,6 +1014,28 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.24.0
+- Unattended station (Configuration > Station > Windows service): for a
+  server nobody watches. It never becomes the Backup Net Control, hands Net
+  Control over when asked, and shows no notices that wait for a click. Its
+  choices go in the log.
+- On a Windows service, web links (MarineTraffic and others) open in a new
+  tab of the CommsUnit window, and Show in folder opens through the tray
+  icon. On a normal install, if Windows can't open a link, Edge opens it.
+- The map screen saver works with the Windows service: the tray icon sets
+  it for the person signed in. The screen saver file goes in CommsUnit's
+  data folder when the program folder can't be written.
+- Map sharing waits for its port after a restart (an update, or the service
+  starting or stopping) instead of reporting it as in use.
+- Removing the Windows service: the open window reconnects to the copy that
+  takes over, instead of a second window opening.
+- No more services-host notice that waits for a click; a message says the
+  station is the host, and Decline is in the section the host chip opens.
+- Every section under Configuration > Station, and Winlink, rolls up.
+- Kitsap Transit fast ferries get their blue in labels and the List window,
+  and are named as such in their windows.
+- First-time setup shows the callsign it will save as soon as it opens.
+
 What's new in 3.23.2
 - WLNK-1 login: when WLNK-1 has logged you out and answers an email (SP)
   or reply with "Login [123]:", CommsUnit now holds the rest of the message,

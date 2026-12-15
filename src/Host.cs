@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.23.2.0")]
+[assembly: AssemblyVersion("3.24.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.23.2.0")]
+[assembly: AssemblyFileVersion("3.24.0.0")]
 
 namespace CommsUnit
 {
@@ -56,6 +56,8 @@ namespace CommsUnit
         public static void ClientDisconnected() { Interlocked.Decrement(ref sseClients); lastClientSeen = DateTime.UtcNow; }
 
         public static bool ServiceMode, StartMinimized, TrayOnly; public static string ToolDirArg, MyUrl;
+        // 3.24: an unattended station (a server nobody watches): nothing waits on a click; choices are made for it and logged
+        public static bool Unattended { get { return Settings.Get("unattended") == "true"; } }
         public static int RunPublic(string[] a) { return Run(a); }
         public static bool SelfTestPublic(string url) { return SelfTest(url); }
         [STAThread]
@@ -3589,7 +3591,7 @@ namespace CommsUnit
                 { "internet", latency >= 0 }, { "latency", latency >= 0 ? (object)Math.Round(latency) : null }, { "aprsis", AprsIs.State }, { "links", links },
                 { "aircraft", Adsb.On }, { "ships", Ais.Source != "off" }, { "wx", Tempest.On }, { "signedOff", SignedOffAt },
                 { "gw", IsGateway }, { "gwDecline", GwDeclined },
-                { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" },
+                { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" || Program.Unattended },
                 { "objCall", IsNc ? (Settings.Get("ncObjCall") ?? "") : "" }, { "myObjCall", ObjectCall() ?? "" },
                 { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" } };
             Originate("status", "status", null, d, "s:" + MyId);
@@ -3912,7 +3914,7 @@ namespace CommsUnit
                 if (NcId == null) { BkId = iAmBk ? MyId : null; return; }
                 Func<string, int> hopSum = id => Bfs(g, id).Values.Sum();
                 var cands = new List<Tuple<string, int, double, bool>>();   // id, hop sum, latency (or big), claims
-                if (NcId != MyId && Settings.Get("bkDecline") != "true") cands.Add(Tuple.Create(MyId, hopSum(MyId), latency >= 0 ? latency : 1e9, iAmBk));
+                if (NcId != MyId && Settings.Get("bkDecline") != "true" && !Program.Unattended) cands.Add(Tuple.Create(MyId, hopSum(MyId), latency >= 0 ? latency : 1e9, iAmBk));
                 foreach (var st in all)
                 {
                     string id = J(st, "id"); if (id == null || L(st, "signedOff") > 0 || id == NcId || !reach.ContainsKey(id) || !Fresh(st, 90000) || J(st, "bkDecline") == "True") continue;
@@ -3970,7 +3972,10 @@ namespace CommsUnit
             var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
             switch (J(d, "op"))
             {
-                case "req": if (!iAmNc) return; pendingReq = origin; NcNotice("request", new Dictionary<string, object> { { "from", J(d, "name") ?? NameOf(origin) } }); Changed(); return;
+                case "req":
+                    if (!iAmNc) return; pendingReq = origin; NcNotice("request", new Dictionary<string, object> { { "from", J(d, "name") ?? NameOf(origin) } }); Changed();
+                    if (Program.Unattended) { Log.Write("Unattended station: " + NameOf(origin) + " asked for Net Control; handing it over"); ThreadPool.QueueUserWorkItem(_ => { try { NcAction("release", null); } catch (Exception ex) { Log.Write("Unattended station: " + ex.Message); } }); }
+                    return;
                 case "give":
                     lock (ncGate) { iAmNc = true; iAmBk = false; ncTerm = Math.Max(MaxTerm(), L(d, "term")); ncSince = Jobs.Now(); NcId = MyId; myReqTo = null; SaveNc(); Settings.Set("ncObjCall", J(d, "call") ?? ""); }   // the callsign carries over
                     Log.Write("Links: Net Control handed to this station by " + NameOf(origin));
@@ -4601,6 +4606,7 @@ namespace CommsUnit
         public static string MyNamePublic { get { return MyName; } }
         public static string NcIdPublic { get { return NcId; } }
         public static bool IAmNcPublic { get { return iAmNc; } }
+        public static bool IAmBkPublic { get { return iAmBk; } }
         public static string NcNamePublic { get { return NcId == null ? null : NameOf(NcId); } }
         // ---- the shared Winlink mailbox (3.23): requests to the station holding it (Net Control), and its state to everyone
         static readonly Dictionary<string, ManualResetEventSlim> wlWait = new Dictionary<string, ManualResetEventSlim>();
@@ -4864,7 +4870,7 @@ namespace CommsUnit
                 { "nc", NcId == null ? null : new Dictionary<string, object> { { "id", NcId }, { "name", NameOf(NcId) }, { "me", NcId == MyId }, { "term", ncTerm } } },
                 { "backup", BkId == null ? null : new Dictionary<string, object> { { "id", BkId }, { "name", NameOf(BkId) }, { "me", BkId == MyId } } },
                 { "ncRequest", pendingReq == null ? null : NameOf(pendingReq) }, { "ncRequested", myReqTo != null && myReqTo == NcId },
-                { "bkDecline", Settings.Get("bkDecline") == "true" }, { "objCall", ObjectCall() ?? "" }, { "objCallFrom", ObjectCallSource() },
+                { "bkDecline", Settings.Get("bkDecline") == "true" }, { "unattended", Program.Unattended }, { "objCall", ObjectCall() ?? "" }, { "objCallFrom", ObjectCallSource() },
                 { "ownObjCall", Settings.Get("objCall") ?? "" }, { "ncObjCall", Settings.Get("ncObjCall") ?? "" },
                 { "stations", ms.OrderBy(x => x["reach"] == null ? 99 : Convert.ToInt32(x["reach"])).ThenBy(x => J(x, "name")).ToList() }, { "latency", latency >= 0 ? (object)Math.Round(latency) : null } };
         }
@@ -9130,10 +9136,52 @@ namespace CommsUnit
     // CommsUnit.exe that Windows runs as the screen saver. It shows the shared map full screen in a kiosk browser window and
     // ends at the first key, click or real mouse movement; with "On resume, display logon screen", Windows then asks for
     // the password. It reads from Share the map, so it's view-only.
+    // 3.24: things the Windows service asks its tray icon to do on the signed-in person's desktop (open a folder or a
+    // file). The tray icon collects them every few seconds.
+    static class TrayJobs
+    {
+        static readonly List<Dictionary<string, object>> jobs = new List<Dictionary<string, object>>();
+        static long lastPoll;
+        public static bool TrayAlive { get { return Jobs.Now() - Interlocked.Read(ref lastPoll) < 20000; } }
+        public static bool Add(string kind, string target)
+        {
+            if (!TrayAlive) return false;
+            lock (jobs) { jobs.Add(new Dictionary<string, object> { { "kind", kind }, { "target", target }, { "ts", Jobs.Now() } }); if (jobs.Count > 20) jobs.RemoveAt(0); }
+            return true;
+        }
+        public static List<object> Take()
+        {
+            Interlocked.Exchange(ref lastPoll, Jobs.Now());
+            lock (jobs) { var l = jobs.Where(j => Jobs.Now() - Convert.ToInt64(j["ts"]) < 60000).Cast<object>().ToList(); jobs.Clear(); return l; }
+        }
+        // in the tray icon's process
+        public static void Run(Dictionary<string, object> j)
+        {
+            string kind = Convert.ToString(j["kind"]), t = Convert.ToString(j["target"]);
+            try
+            {
+                if (kind == "reveal") Process.Start("explorer.exe", "/select,\"" + t + "\"");
+                else if (kind == "open") Process.Start(new ProcessStartInfo(t) { UseShellExecute = true });
+            }
+            catch (Exception ex) { Log.Write("Tray icon: couldn't open " + t + ": " + ex.Message); }
+        }
+    }
+
     static class Saver
     {
         const string ScrName = "CommsUnit Map.scr";
-        public static string ScrPath { get { return Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), ScrName); } }
+        // Next to CommsUnit.exe when that folder can be written (3.24: else in CommsUnit's data folder, as for a service
+        // installed in C:\CommsUnit, where the signed-in person can't write)
+        static string ExeScr { get { return Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), ScrName); } }
+        static string DataScr { get { return Path.Combine(Program.AppDataDir, ScrName); } }
+        public static string ScrPath
+        {
+            get
+            {
+                if (File.Exists(ExeScr)) return ExeScr; if (File.Exists(DataScr)) return DataScr;
+                try { string t = Path.Combine(Path.GetDirectoryName(ExeScr), ".cu-write-test"); File.WriteAllText(t, ""); File.Delete(t); return ExeScr; } catch { return DataScr; }
+            }
+        }
         [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint u, IntPtr p, uint f);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetShortPathName(string l, StringBuilder s, uint n);
         [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint cb; public uint t; }
@@ -9233,8 +9281,13 @@ namespace CommsUnit
         static bool IsOurs(string v) { if (string.IsNullOrEmpty(v)) return false; try { return string.Equals(Path.GetFullPath(v), Path.GetFullPath(ScrPath), StringComparison.OrdinalIgnoreCase) || string.Equals(v, Short(ScrPath), StringComparison.OrdinalIgnoreCase) || Path.GetFileName(v).Equals(ScrName, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(v).ToUpperInvariant().StartsWith("COMMSU~"); } catch { return false; } }
         public static Dictionary<string, object> Status()
         {
-            var d = new Dictionary<string, object> { { "windows", Program.IsWindows && !Program.ServiceMode }, { "on", false }, { "minutes", 10 }, { "policy", false } };
-            if (!Program.IsWindows || Program.ServiceMode) return d;
+            var d = new Dictionary<string, object> { { "windows", Program.IsWindows }, { "on", false }, { "minutes", 10 }, { "policy", false } };
+            if (!Program.IsWindows) return d;
+            if (Program.ServiceMode)
+            {
+                var w = Wanted(); d["on"] = w["on"]; d["minutes"] = w["minutes"]; d["viaTray"] = true; d["trayAlive"] = TrayJobs.TrayAlive;
+                d["applied"] = Settings.Get("saverApplied") ?? ""; return d;
+            }
             try
             {
                 using (var k = Key(false))
@@ -9250,11 +9303,36 @@ namespace CommsUnit
             catch { }
             return d;
         }
+        // What the service wants; the tray icon applies it in the signed-in person's own Windows settings.
+        public static Dictionary<string, object> Wanted()
+        {
+            int m; if (!int.TryParse(Settings.Get("saverWantMin"), out m)) m = 10;
+            return new Dictionary<string, object> { { "on", Settings.Get("saverWant") == "true" }, { "minutes", m }, { "set", Settings.Get("saverWant") != null } };
+        }
+        // In the tray icon's process: make the person's screen saver match what the service was asked for.
+        public static void Apply(Dictionary<string, object> want)
+        {
+            if (want == null || !(want["set"] is bool) || !(bool)want["set"]) return;
+            bool on = (bool)want["on"]; int min = Convert.ToInt32(want["minutes"]);
+            try
+            {
+                var st = Status(); bool cur = (bool)st["on"]; int curMin = Convert.ToInt32(st["minutes"]);
+                if (cur == on && (!on || curMin == min)) return;
+                Set(on, min); Settings.Set("saverApplied", Jobs.Now() + " " + Environment.UserName);
+            }
+            catch (Exception ex) { Log.Write("Tray icon: couldn't set the screen saver: " + ex.Message); }
+        }
         public static void Set(bool on, int minutes)
         {
             if (!Program.IsWindows) throw new Exception("The screen saver is for Windows.");
-            if (Program.ServiceMode) throw new Exception("The screen saver is set for the person signed in. Open CommsUnit from its shortcut (not through the Windows service) to set it.");
             minutes = Math.Max(1, Math.Min(120, minutes));
+            if (Program.ServiceMode)
+            {
+                if (on && !MapShare.On) throw new Exception("Turn on Share the map first: the screen saver shows the shared map.");
+                Settings.Set("saverWant", on ? "true" : "false"); Settings.Set("saverWantMin", minutes.ToString());
+                Log.Write("Screen saver: " + (on ? "the map after " + minutes + " min" : "off") + ", set by the tray icon for the person signed in");
+                return;
+            }
             using (var k = Key(true))
             {
                 if (k == null) throw new Exception("Couldn't open the Windows screen saver settings.");
@@ -9685,6 +9763,17 @@ namespace CommsUnit
                         ctx.ExitThread(); return;
                     }
                 }
+                // 3.24: jobs from the service for this desktop (open a folder), and its screen saver setting
+                try
+                {
+                    var tj = GetJson("/api/trayjobs");
+                    if (tj != null)
+                    {
+                        foreach (var j in ((tj.ContainsKey("jobs") ? tj["jobs"] as object[] : null) ?? new object[0]).OfType<Dictionary<string, object>>()) TrayJobs.Run(j);
+                        if (tj.ContainsKey("saver")) Saver.Apply(tj["saver"] as Dictionary<string, object>);
+                    }
+                }
+                catch { }
                 try
                 {
                     var st = GetJson("/api/service"); var up = GetJson("/api/update");
@@ -9701,7 +9790,7 @@ namespace CommsUnit
             };
             timer.Tick += (s, e) => refresh();
             timer.Start(); refresh();
-            Log.Write("Tray icon for the service is showing");
+            Log.Write("Tray icon for the service is showing"); ThreadPool.QueueUserWorkItem(_ => { try { Saver.Refresh(); } catch { } });
             System.Windows.Forms.Application.Run(ctx);
             timer.Stop(); icon.Visible = false; icon.Dispose(); mx.ReleaseMutex();
             if (relaunch) { Log.Write("Tray icon: the service was updated; starting the icon again from the new version"); try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--tray") { UseShellExecute = true }); } catch { } }
@@ -9742,21 +9831,30 @@ namespace CommsUnit
         public static int MaxAgeMin { get { int m; return int.TryParse(Settings.Get("shareAge"), out m) && m >= 10 && m <= 1440 ? m : 120; } }
 
         public static void Init() { if (On) Start(); }
-        public static void Start()
+        public static void Start() { Start(false); }
+        static void Start(bool retry)
         {
             lock (gate)
             {
+                if (!retry) retries = 0;
                 Stop();
                 try
                 {
-                    var l = new TcpListener(IPAddress.Any, Port); l.Start(); listener = l;
+                    var l = new TcpListener(IPAddress.Any, Port); l.Start(); listener = l; retries = 0;
                     State = "on"; Detail = "";
                     new Thread(() => Accept(l)) { IsBackground = true, Name = "map-share" }.Start();
                     Log.Write("Map sharing: view-only map on port " + Port + " (" + string.Join(", ", Addresses()) + ")");
                 }
-                catch (Exception ex) { State = "error"; Detail = "port " + Port + " is in use or blocked: " + ex.Message; Log.Write("Map sharing: " + Detail); }
+                catch (Exception ex)
+                {
+                    // 3.24: right after a restart (an update, the service starting or stopping) the copy before may still hold
+                    // the port for a few seconds: wait for it quietly before calling it an error
+                    if (retries < 15) { State = "starting"; Detail = "waiting for port " + Port; int n = ++retries; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2000); if (On && listener == null && retries == n) Start(true); }); return; }
+                    State = "error"; Detail = "port " + Port + " is in use or blocked: " + ex.Message; Log.Write("Map sharing: " + Detail);
+                }
             }
         }
+        static int retries;
         public static void Stop() { lock (gate) { if (listener != null) { try { listener.Stop(); } catch { } listener = null; } State = "off"; } }
         // This computer's IPv4 addresses, best first for a local viewer: a real network adapter with a gateway (Ethernet,
         // Wi-Fi) on a private range; VPN and tunnel adapters and AMPRNet (44.x) addresses last.
@@ -10703,7 +10801,7 @@ namespace CommsUnit
                 var q = Sc("query " + Name);
                 if (q.Contains("RUNNING")) state = "running"; else if (q.Contains("STOPPED")) state = "stopped"; else if (q.Contains("START_PENDING")) state = "starting"; else if (q.Contains("STOP_PENDING")) state = "stopping"; else if (q.Contains("1060") || q.Contains("does not exist")) state = "none"; else if (q.Length > 0 && !q.StartsWith("ERROR")) state = "other";
             }
-            return new Dictionary<string, object> { { "installed", state != "none" }, { "state", state }, { "thisIsService", Program.ServiceMode }, { "signin", SignInOn }, { "tray", TrayOn }, { "windows", Program.IsWindows }, { "audio", AudioProblem }, { "dataDir", Program.AppDataDir } };
+            return new Dictionary<string, object> { { "installed", state != "none" }, { "state", state }, { "thisIsService", Program.ServiceMode }, { "unattended", Program.Unattended }, { "signin", SignInOn }, { "tray", TrayOn }, { "windows", Program.IsWindows }, { "audio", AudioProblem }, { "dataDir", Program.AppDataDir } };
         }
         // Runs the given sc.exe lines elevated (one administrator prompt) and waits for them.
         static void Elevated(IEnumerable<string> lines, string what)
@@ -10745,6 +10843,7 @@ namespace CommsUnit
         {
             Log.Write("Service: removing itself, as asked from the window");
             try { File.WriteAllText(RemovedFlag, Jobs.Now().ToString()); } catch { }
+            try { File.WriteAllText(Updater.RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() + 30000 } })); } catch { }
             try { SetSignIn(false); } catch { }
             Events.Publish(new Dictionary<string, object> { { "type", "serviceRemoving" }, { "ts", Jobs.Now() } });
             ThreadPool.QueueUserWorkItem(_ =>
@@ -13285,6 +13384,7 @@ namespace CommsUnit
                             var data = WlMail.File_(r.Q.ContainsKey("box") ? r.Q["box"] : "", r.Q.ContainsKey("mid") ? r.Q["mid"] : "", i, out nm);
                             HttpServer.Send(s, 200, "application/octet-stream", data, "Content-Disposition: attachment; filename=\"" + nm.Replace("\"", "") + "\"\r\n"); return;
                         }
+                    case "/api/trayjobs": SendJson(s, new Dictionary<string, object> { { "jobs", TrayJobs.Take() }, { "saver", Saver.Wanted() } }); return;
                     case "/api/ping": { var pong = Ok(); pong["boot"] = Program.BootId; SendJson(s, pong); return; }
                     case "/api/geofences":
                         {
@@ -13345,6 +13445,7 @@ namespace CommsUnit
                                     if (a == "tray") { Settings.Set("svcTray", Bool(b, "on") ? "true" : "false"); WinService.SetTray(Bool(b, "on")); SendJson(s, WinService.Status()); return; }
                                     if (a == "desktopLink") { var l = WinService.MakeDesktopLink(); var st = WinService.Status(); st["link"] = l; SendJson(s, st); return; }
                                     if (a == "signin") { WinService.SetSignIn(Bool(b, "on")); SendJson(s, WinService.Status()); return; }
+                                    if (a == "unattended") { Settings.Set("unattended", Bool(b, "on") ? "true" : "false"); Log.Write("Unattended station: " + (Bool(b, "on") ? "on" : "off")); if (Bool(b, "on") && Links.IAmBkPublic) Links.NcAction("bkDecline", "true"); Links.Changed(); SendJson(s, WinService.Status()); return; }
                                     if (a == "handover") { if (Program.ServiceMode) throw new Exception("This is the service."); SendJson(s, Ok()); WinService.HandOver(); return; }
                                     throw new Exception("Unknown action");
                                 }
@@ -14091,16 +14192,30 @@ namespace CommsUnit
             string target = Str(b, "target") ?? "";
             if (target.StartsWith("http://") || target.StartsWith("https://"))
             {
+                // 3.24: a Windows service has no desktop to open a browser on, so the window opens the page itself
+                if (Program.ServiceMode) { SendJson(s, new Dictionary<string, object> { { "inPage", true } }); return; }
                 if (Program.IsWindows)
                 {
                     try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); Log.Write("Opened " + target); }
-                    catch (Exception ex) { Log.Write("Couldn't open " + target + ": " + ex.Message); throw new Exception("Windows couldn't open the web page: " + ex.Message); }
+                    catch (Exception ex)
+                    {
+                        Log.Write("Couldn't open " + target + " with the default browser: " + ex.Message);
+                        bool done = false;
+                        foreach (var exe in Ui.Browsers()) { if (!File.Exists(exe)) continue; try { Process.Start(new ProcessStartInfo(exe, "\"" + target + "\"") { UseShellExecute = false }); Log.Write("Opened " + target + " in " + Path.GetFileName(exe)); done = true; break; } catch { } }
+                        if (!done) { SendJson(s, new Dictionary<string, object> { { "inPage", true } }); return; }
+                    }
                 }
             }
             else
             {
                 string p = Program.ResolvePath(target);
                 if (!File.Exists(p) && !Directory.Exists(p)) throw new Exception("Not found: " + p);
+                if (Program.IsWindows && Program.ServiceMode)
+                {
+                    // the tray icon runs on the signed-in person's desktop: it opens it there
+                    if (!TrayJobs.Add(Bool(b, "reveal") && File.Exists(p) ? "reveal" : "open", p)) throw new Exception("CommsUnit runs as a Windows service, which can't open windows on your desktop. Turn on its tray icon (Configuration > Station > Windows service) and it opens folders for you.");
+                    SendJson(s, new Dictionary<string, object> { { "viaTray", true } }); return;
+                }
                 if (Program.IsWindows)
                 {
                     if (Bool(b, "reveal") && File.Exists(p)) Process.Start("explorer.exe", "/select,\"" + p + "\"");

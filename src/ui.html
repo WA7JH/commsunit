@@ -744,6 +744,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .mltag.sar{background:#F97316}
 .mltag.hl{background:#FFD60A}
 .mltag.wsf{background:#00843D;color:#fff;box-shadow:inset -5px 0 0 #fff;padding-right:10px}
+.mltag.kt{background:#1F6FB5;color:#fff;box-shadow:inset -5px 0 0 #F47A20;padding-right:10px}
 .mltag.emg{background:#FF2D2D;color:#fff;animation:tag-emg .6s steps(1) infinite}
 .maplist .mlsw.hl{box-shadow:0 0 0 2px #FFD60A}
 .maplist .mlsw.emg{animation:tag-emg .6s steps(1) infinite}
@@ -1375,6 +1376,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm primary" id="svcInstall" type="button">Run as a Windows service…</button><button class="btn sm" id="svcRemove" type="button" hidden>Stop running as a service…</button></div>
         <label class="check" id="svcTrayBox" hidden style="margin-top:10px"><input type="checkbox" id="svcTray"> Show a tray icon when I sign in</label>
         <label class="check" id="svcSignInBox" hidden style="margin-top:6px"><input type="checkbox" id="svcSignIn"> Open the window when I sign in, minimized</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="svcUnatt"> Unattended station: nobody watches this screen</label>
+        <p class="hint" style="margin:2px 0 0 26px">Nothing waits for a click. It never becomes the Backup Net Control, hands Net Control over when another station asks, and shows no notices that need an answer. Every choice it makes goes in the log.</p>
         <p class="hint" style="margin-top:8px">Windows asks an administrator to allow it. Closing the window leaves the station running; the tray icon or the CommsUnit shortcut opens it again.</p>
       </div>
       <div class="panel" id="sharePanel">
@@ -2446,7 +2449,12 @@ document.addEventListener('click', async e => {
   const u = e.target.closest('[data-url]');
   if (u) openThing(u.dataset.url);
 });
-async function openThing(target, reveal){ try { await api('/api/open', {target, reveal:!!reveal}); } catch(e){ toast(e.message, true); } }
+async function openThing(target, reveal){
+  // 3.24: on a Windows service (or a PC with no default browser) CommsUnit can't open the page: this window does
+  const web = /^https?:\/\//i.test(target); let w = null;
+  try { const r = await api('/api/open', {target, reveal:!!reveal}); if (r && r.inPage) { w = window.open(target, '_blank', 'noopener'); if (!w) toast('Your browser blocked the new window. Allow pop-ups for CommsUnit, or open ' + target, true); } else if (r && r.viaTray) toast('Opening it on your desktop through the CommsUnit tray icon.'); }
+  catch(e){ if (web) { window.open(target, '_blank', 'noopener'); return; } toast(e.message, true); }
+}
 
 /* ------------------------------------------------ APRS symbols & helpers */
 const SYMBOLS = [['/-','House','🏠'],['/>','Car','🚗'],['/j','Jeep','🚙'],['/k','Truck','🛻'],['/v','Van','🚐'],['/<','Motorcycle','🏍️'],['/b','Bicycle','🚲'],['/[','Person walking','🚶'],['/s','Boat','⛵'],['/R','RV','🚌'],['/O','Balloon','🎈'],['/\'','Small aircraft','✈️'],['/r','Antenna','📡'],['/#','Digipeater','🔁'],['R&','IGate, receive only','🌐'],['I&','IGate, two way','🌐'],['/_','Weather station','🌦️'],['/y','Yagi antenna at home','📶'],['/E','Event (eyeball)','👁️'],['/+','Red Cross','➕'],['/a','Ambulance','🚑'],['/f','Fire truck','🚒'],['/U','Bus','🚌'],['/;','Campground','⛺'],['/$','Phone','📱'],['/n','Node','🔷']];
@@ -5408,7 +5416,7 @@ const NC = {
     if (d.nc && d.nc.me && d.ncRequest) {
       el.className = 'note tip ncnote'; el.hidden = false;
       el.innerHTML = `<b>${esc(d.ncRequest)} asks for Net Control.</b> <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm primary" data-ncop="release">Release Net Control</button><button class="btn sm ghost" data-ncop="keep">Keep it</button></span>`;
-    } else if (d.backup && d.backup.me && sessionStorage.getItem('dws.bkSeen') !== '1') {
+    } else if (d.backup && d.backup.me && sessionStorage.getItem('dws.bkSeen') !== '1' && !d.unattended) {
       el.className = 'note tip ncnote'; el.hidden = false;
       el.innerHTML = `<b>This station is the Backup Net Control.</b> It was chosen automatically, as the linked station best placed to reach the others. If ${d.nc ? esc(d.nc.name) : 'Net Control'} can't be reached for 2 minutes, this station takes over. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-ncbkok>OK</button><button class="btn sm ghost" data-ncbk="true">Decline</button></span>`;
     } else el.hidden = true;
@@ -5502,17 +5510,17 @@ const GW = {
   show(d){
     this.d = d; const el = $('#gwNote'); if (!el || !d) return;
     const g = d.gateway, dismissed = sessionStorage.getItem('dws.gwSeen') === '1';
-    if (g && g.me && !dismissed) {
+    if (g && g.me && !dismissed && false) {   // 3.24: no notice that waits for a click; the host chip shows it, and its section has Decline
       el.className = 'note tip gwnote'; el.hidden = false;
       const hc = d.hostChosen, why = hc && hc.me && hc.ok ? (hc.by === 'nc' ? 'Net Control assigned it' : 'you asked to host here') : 'it was chosen automatically, because it reaches the internet fastest of the linked CommsUnits';
       el.innerHTML = '<b>This station is the services host.</b> ' + why.charAt(0).toUpperCase() + why.slice(1) + '. It takes in APRS-IS and shares it with all the linked CommsUnits. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-gwok>OK</button><button class="btn sm ghost" data-gwdecline>Decline</button></span>';
-    } else if (d.gwAlone && sessionStorage.getItem('dws.gwAloneSeen') !== '1') {
+    } else if (d.gwAlone && sessionStorage.getItem('dws.gwAloneSeen') !== '1' && !d.unattended) {
       el.className = 'note warn gwnote'; el.hidden = false;
       el.innerHTML = '<b>No other internet connections are available.</b> This station declined to be the APRS-IS gateway, and no other linked CommsUnit has internet, so the linked stations get no APRS-IS. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-gwallow>Be the gateway</button><button class="btn sm ghost" data-gwalonedismiss>Keep it off</button></span>';
     } else el.hidden = true;
   },
   onEvent(ev){
-    if (ev.state === 'elected') { sessionStorage.removeItem('dws.gwSeen'); toast('This station is now the services host for the linked CommsUnits.'); }
+    if (ev.state === 'elected') { sessionStorage.removeItem('dws.gwSeen'); toast('This station is now the services host for the linked CommsUnits. To decline, click the host chip at the top.'); }
     if (ev.state === 'stepped' && ev.to) toast('Services host moved to ' + ev.to + '.');
     if (ev.state === 'hostFailed') toast('This station can\'t host services right now: ' + ev.why + '. The automatic choice hosts until it passes.', true);
     LINK.load();
@@ -5743,13 +5751,14 @@ const SHARE = {
   async load(){ try { this.st = await api('/api/share'); } catch(e){ return; } this.render(); },
   render(){
     const st = this.st || {}; if (!$('#sharePanel')) return;
+    clearTimeout(this.wait); if (st.on && st.state === 'starting') this.wait = setTimeout(() => this.load(), 2500);
     $('#shOn').checked = !!st.on; $('#mpPort').value = st.port || 8750; $('#shAge').value = String(st.age || 120);
     if (document.activeElement !== $('#rkIp') && !$('#rkIp').value) $('#rkIp').value = st.roku || '';
     $('#shFw').hidden = !st.windows;
     const sv = st.saver || {}; $('#shSaverRow').hidden = !sv.windows;
     $('#shSaver').checked = !!sv.on; $('#shSaver').disabled = !st.on && !sv.on;
     const mins = String(sv.minutes || 10); if (![...$('#shSaverMin').options].some(o => o.value === mins)) $('#shSaverMin').insertAdjacentHTML('beforeend', `<option value="${esc(mins)}">${esc(mins)} minutes</option>`); $('#shSaverMin').value = mins;
-    $('#shSaverNote').textContent = sv.policy ? 'Your organization sets the screen saver on this computer, so Windows may not use this one.' : !st.on ? 'Turn on Share the map above first; the screen saver shows the shared map.' : sv.on ? 'On. You can also see it in Windows Settings > Personalization > Lock screen > Screen saver, as "CommsUnit Map".' : '';
+    $('#shSaverNote').textContent = sv.viaTray ? (!st.on ? 'Turn on Share the map above first; the screen saver shows the shared map.' : !sv.trayAlive ? 'CommsUnit runs as a Windows service here. Its tray icon sets the screen saver for the person signed in: turn on the tray icon (Configuration > Station > Windows service) and sign in.' : sv.on ? 'On. The tray icon sets it for the person signed in, within a few seconds.' : 'The tray icon sets it for the person signed in.') : sv.policy ? 'Your organization sets the screen saver on this computer, so Windows may not use this one.' : !st.on ? 'Turn on Share the map above first; the screen saver shows the shared map.' : sv.on ? 'On. You can also see it in Windows Settings > Personalization > Lock screen > Screen saver, as "CommsUnit Map".' : '';
     document.querySelectorAll('[data-shdef]').forEach(i => i.checked = !!(st.defaults || {})[i.dataset.shdef]);
     $('#rkZip').href = '/roku-channel.zip?t=' + encodeURIComponent(TOKEN) + '&ip=' + encodeURIComponent($('#rkIp').value || '');
     const hs = $('#rkHost'), cur = st.rokuHost || '';
@@ -5758,6 +5767,7 @@ const SHARE = {
     const urls = (st.urls || []);
     $('#mpState').innerHTML = !st.on ? '<span class="muted">Off. Nothing is shared.</span>'
       : st.state === 'error' ? `<span class="bad">Couldn't share: ${esc(st.detail)}</span>`
+      : st.state === 'starting' ? `<span class="muted">Starting: ${esc(st.detail)} (the copy before may still be closing).</span>`
       : `Open ${urls.length ? urls.map(u => `<b class="mono">${esc(u)}</b>`).join(' or ') : 'this computer\'s address'} on another device, and enter the PIN <b class="mono" style="font-size:16px;letter-spacing:2px">${esc(st.pin)}</b>.`
         + '<div class="hint">If another device can\'t open it, allow CommsUnit through Windows Firewall for private networks (the button below), and make sure that network is set to Private in Windows.</div>';
   },
@@ -5948,6 +5958,10 @@ const CFM = {
       'Station':{show:true, set:!!MY.call, sum:() => [MY.call, MY.lat != null ? (+MY.lat).toFixed(4) + ', ' + (+MY.lon).toFixed(4) : 'no position'].filter(Boolean).join(' · ')},
       'Client ports':{opt:true, set:act('AGWPORT') || act('KISSPORT'), sum:() => 'AGW ' + (getDirective(t, 'AGWPORT') || '8000') + ' · KISS ' + (getDirective(t, 'KISSPORT') || '8001'), add:'Client ports for other programs'},
       'Backup and restore':{show:true, set:true, sum:() => 'Download a backup, restore one, or open the daily copies'},
+      'Windows service':{show:true, set:true, sum:() => { const w = (typeof WSVC !== 'undefined' && WSVC.st) || {}; return !w.windows ? 'Available on Windows' : !w.installed ? 'Not installed' : (w.state === 'running' ? 'Running as a service' : 'Installed') + (w.unattended ? ' · unattended' : '') + (w.tray ? ' · tray icon' : ''); }},
+      'Share the map':{show:true, set:true, sum:() => { const h = (typeof SHARE !== 'undefined' && SHARE.st) || {}; return h.on ? 'Sharing on port ' + (h.port || 8750) + ((h.saver || {}).on ? ' · screen saver on' : '') + (h.roku ? ' · Roku ' + h.roku : '') : 'Off'; }},
+      'Updates':{show:true, set:true, sum:() => { const u = (typeof UPD !== 'undefined' && UPD.st) || {}; return 'CommsUnit ' + (u.current || '') + (u.available ? ' · ' + u.available + ' ready to install' : ' · up to date') + (u.autoInstall ? ' · installs automatically' : ''); }},
+      'Winlink':{show:true, set:true, sum:() => { const w = (typeof WLM !== 'undefined' && WLM.st) || {}; return w.remote ? 'Through Net Control' : [w.call || 'No account', w.hasPassword ? 'password saved' : 'no password', w.pat ? 'Pat ready' : 'no Pat'].join(' · '); }},
       'Connections':{show:true, set:true, sum:() => { const el = document.getElementById('cfgSt_radio'), t = el ? el.textContent : ''; return t && !/^Nothing/.test(t) ? t : 'Your radios, internet and linked CommsUnits'; }},
       'Internet (APRS-IS)':{opt:true, set:typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.tx, sum:() => ISTX.ready() ? 'Sending, logged in and verified' : 'Sending is on, not verified yet', add:'Internet (APRS-IS) sending'},
       'TNC':{show:aprs, set:chosen && this.aprsSet(), sum:() => dw ? 'Dire Wolf with a sound card' : 'KISS TNC on ' + ((KTNC.cfg && KTNC.cfg.com) || 'a COM port')},
@@ -6348,7 +6362,7 @@ const MLIST = {
         ac.push({k:e.key, name, find:[e.n, e.label, e.call, e.hex, t && t.text].join(' '), meta:(e.alt != null && e.alt !== '' ? Number(e.alt).toLocaleString() + ' ft' : '') , sub:other, sw:c, tag:t, rank:t ? t.rank : 9});
       } else if (e.ship) {
         const name = e.name || String(e.mmsi || e.label);
-        const c = shipColor(e), t = this.shTag(c, isWsf(e));
+        const c = shipColor(e), t = this.shTag(c, isWsf(e), isKt(e));
         sh.push({k:e.key, name, find:[e.name, e.mmsi, e.call, e.label, t && t.text].join(' '), meta:e.sog == null ? '' : e.sog < 0.5 ? 'at anchor' : (Math.round(e.sog*10)/10) + ' kn', sub:e.name ? String(e.mmsi||'') : '', sw:c, ico:`<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${(SHIP_ICONS[shipKind(e, SHTAGS.of(e) || c.role)] || SHIP_ICONS.other).b}</svg>`, ferry:isWsf(e), tag:t, rank:t ? t.rank : 9});
       } else if (e.obj) {
         const hlo = HL.has(e.key) ? {cls:'hl', text:'Highlighted', rank:0.5} : null;
@@ -6369,13 +6383,14 @@ const MLIST = {
     if (em) return {cls:'emg', text:'Emergency' + (em.code ? ' ' + em.code : ''), title:em.text, rank:0};
     return {cg:{cls:'cg', text:'Coast Guard', rank:1}, law:{cls:'law', text:'Law enforcement', rank:2}, fire:{cls:'fire', text:'Firefighting', rank:2}, med:{cls:'med', text:'Medical', rank:2}, hl:{cls:'hl', text:'Highlighted', rank:0.5}}[c.role] || null;
   },
-  shTag(c, ferry){
+  shTag(c, ferry, kt){
     if (c.role === 'cg') return {cls:'cg', text:'Coast Guard', rank:1};
     if (c.role === 'hl') return {cls:'hl', text:'Highlighted', rank:0.5};
     if (c.role === 'law') return {cls:'law', text:'Law enforcement', rank:2};
     if (c.role === 'sar') return {cls:'sar', text:'Search and rescue', rank:2};
     if (c.role === 'med') return {cls:'med', text:'Medical', rank:2};
     if (ferry) return {cls:'wsf', text:'Ferry', rank:4};
+    if (kt) return {cls:'kt', text:'Kitsap ferry', rank:4};
     return null;
   },
   swatch(x){
@@ -7336,7 +7351,7 @@ var WLM = {
     $('#wsPat').onclick = async () => { const b = $('#wsPat'); b.disabled = true; b.textContent = 'Downloading…'; try { await api('/api/winlink', {action:'installPat'}); toast('Pat is ready.'); this.settings(); } catch(e){ toast(e.message, true); b.disabled = false; b.textContent = 'Download Pat'; } };
     $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, sendAs: $('#wsSendAs').value, auto: $('#wsAuto').value, patPath: $('#wsPatPath').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
   },
-  goSettings(){ go('setup'); setTimeout(() => { try { CFM.show('wl', true); } catch(e){} }, 50); },
+  goSettings(){ go('setup'); setTimeout(() => { try { CFM.opened.add('Winlink'); CFM.show('wl', true); } catch(e){} }, 50); },
   onEvent(ev){
     const s = ev.state || {};
     if (s.claims) { this.pres = {claims: s.claims, readers: s.readers || {}}; }
@@ -7597,7 +7612,7 @@ const WSVC = {
     $('#svcInstall').hidden = !!st.installed || !st.windows; $('#svcRemove').hidden = !st.installed;
     $('#svcAudio').hidden = !st.audio; $('#svcAudio').textContent = st.audio || '';
     $('#svcSignInBox').hidden = !st.installed; $('#svcSignIn').checked = !!st.signin;
-    $('#svcTrayBox').hidden = !st.installed; $('#svcTray').checked = !!st.tray;
+    $('#svcTrayBox').hidden = !st.installed; $('#svcTray').checked = !!st.tray; $('#svcUnatt').checked = !!st.unattended;
     const c = $('#svcChip'); if (c) c.hidden = !st.thisIsService;
     const dl = $('#updLink'); if (dl) dl.hidden = !st.windows;
   },
@@ -7612,8 +7627,8 @@ const WSVC = {
   removing(err){
     UPD.waiting = true;
     if (err) { $('#restartCover').hidden = true; UPD.waiting = false; toast('Couldn\'t remove the service: ' + err, true); return; }
-    $('#restartT').textContent = 'Removing the Windows service';
-    $('#restartP').innerHTML = 'The station stops for a moment. With the tray icon running, CommsUnit starts again as an ordinary program and opens a new window by itself; you can close this one.<br><br>If it doesn\'t open within a minute, start CommsUnit from its shortcut.';
+    $('#restartT').textContent = 'Removing the Windows service'; UPD.waiting = false; UPD.restarting('Removing the Windows service');
+    $('#restartP').innerHTML = 'The station stops for a moment. With the tray icon running, CommsUnit starts again as an ordinary program and this window reconnects to it.<br><br>If it doesn\'t open within a minute, start CommsUnit from its shortcut.';
     $('#restartCover').hidden = false;
   },
   async remove(){
@@ -7628,6 +7643,7 @@ const WSVC = {
 $('#svcInstall').onclick = () => WSVC.install();
 $('#updLink').onclick = async () => { try { WSVC.st = await api('/api/service', {action:'desktopLink'}); WSVC.render(); toast('Made a CommsUnit shortcut on your desktop.'); } catch(x){ toast(x.message, true); } };
 $('#svcSignIn').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'signin', on}); WSVC.render(); toast(on ? 'The window will open minimized when you sign in to Windows.' : 'The window won\'t open at sign-in.'); } catch(x){ e.target.checked = !on; toast(x.message, true); } };
+$('#svcUnatt').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'unattended', on}); WSVC.render(); toast(on ? 'Unattended: this station makes its own choices and logs them.' : 'Attended: notices wait for you again.'); } catch(x){ toast(x.message, true); e.target.checked = !on; } };
 $('#svcTray').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'tray', on}); WSVC.render(); toast(on ? 'The tray icon will show when you sign in to Windows.' : 'No tray icon at sign-in.'); } catch(x){ e.target.checked = !on; toast(x.message, true); } };
 $('#svcChip').onclick = () => { go('setup'); try { CFM.show('station', true); } catch(e){} setTimeout(() => { const p = $('#svcPanel'); if (p) p.scrollIntoView({block:'center', behavior:'smooth'}); }, 150); };
 $('#svcRemove').onclick = () => WSVC.remove();
@@ -8962,6 +8978,7 @@ const NAVSTAT = {0:'under way', 1:'at anchor', 2:'not under command', 3:'restric
 function shipTypeName(e){
   const t = e.type;
   if (isWsf(e)) return 'Washington State Ferry';
+  if (isKt(e)) return 'Kitsap Transit fast ferry';
   if (t==null || t<0) return 'Vessel';
   if (t===30) return 'Fishing'; if (t===31||t===32) return 'Towing'; if (t===33) return 'Dredging'; if (t===34) return 'Diving'; if (t===35) return 'Military'; if (t===36) return 'Sailing'; if (t===37) return 'Pleasure craft';
   if (t>=40&&t<50) return 'High speed craft'; if (t===50) return 'Pilot'; if (t===51) return 'Search and rescue'; if (t===52) return 'Tug'; if (t===53) return 'Port tender'; if (t===54) return 'Anti-pollution'; if (t===55) return 'Law enforcement'; if (t===58) return 'Medical transport';
@@ -8970,6 +8987,8 @@ function shipTypeName(e){
 // "WSF KALEETAN", "M/V KALEETAN" or just "KALEETAN" (passenger type, or type not known yet).
 // The fleet by MMSI (WSDOT VesselWatch, December 2026).
 const WSF_MMSI = new Set(['366709770','366772750','367649320','366710820','367480010','368027230','367608860','366772780','366709780','366772760','366749710','366772990','367712660','366772960','366773070','366773040','367463060','366772980','366759130','366773090','367479990']);
+// Kitsap Transit fast ferries (3.24: their colors in labels, the List window and info windows, not only the icon)
+function isKt(e){ const kn = (e.name||'').toUpperCase().trim().replace(/^((M\/?V)\b[ .\/-]*)+/,'').trim(); return !!(KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn]); }
 function isWsf(e){
   if (WSF_MMSI.has(String(e.mmsi||'')) || SHTAGS.of(e) === 'wsf') return true;
   if (e.type!=null && e.type>0 && (e.type<60 || e.type>=70)) return false;
@@ -9001,6 +9020,7 @@ function shipColorBase(e){
   if (t===58) return {role:'med', fill:'#3B82F6', stroke:dark};
   if (t===35) return {role:'', fill:'#8A9399', stroke:dark};
   if (isWsf(e)) return {role:'', fill:'#00843D', stroke:'#FFFFFF'};
+  if (isKt(e)) return {role:'', fill:'#1F6FB5', stroke:'#FFFFFF'};   // Kitsap Fast Ferries livery: blue, with orange
   const c = t>=60&&t<70 ? '#7C3AED' : t>=70&&t<80 ? '#8D6E63' : t>=80&&t<90 ? '#B91C1C' : t===30 ? '#0EA5E9' : (t===31||t===32||t===52) ? '#F59E0B' : (t===36||t===37) ? '#EC4899' : t>=40&&t<50 ? '#14B8A6' : t===50 ? '#FACC15' : '#CBD5E1';
   return {role:'', fill:c, stroke:dark};
 }
@@ -10234,6 +10254,7 @@ const WIZ = {
     const m = /^([A-Z0-9]+)(?:-(\d+))?$/.exec(call);
     $('#wCall').value = m && m[1] !== 'N0CALL' ? m[1] : '';
     $('#wSsid').value = m && m[2] && [...$('#wSsid').options].some(o => o.value===m[2]) ? m[2] : '';
+    $('#wCallOut').textContent = WIZ.callOut() || 'N0CALL';
     if (MY.lat!=null) { $('#wLat').value = MY.lat.toFixed(5); $('#wLon').value = MY.lon.toFixed(5); }
     $('#wBeacon').checked = !!getDirective(CF.text,'PBEACON');
     const panel = $('#rsPanel'); this.home = {parent:panel.parentNode, next:panel.nextSibling}; $('#wizRadioSlot').appendChild(panel);

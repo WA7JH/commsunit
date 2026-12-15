@@ -367,6 +367,7 @@ function acContrail(e){
 const AC_WINGLT = {large:9.5, narrow:9.3, wide:8.6, quad:8.8, rj:10.2, bizjet:11, tprop:8.75, c130:8.8, twin:9.6, small:8.75, smalllo:9.6, fighter:9.6};
 const WSF = ['CATHLAMET','CHELAN','CHETZEMOKA','CHIMACUM','ISSAQUAH','KALEETAN','KENNEWICK','KITSAP','KITTITAS','PUYALLUP','SALISH','SAMISH','SEALTH','SPOKANE','SUQUAMISH','TACOMA','TILLIKUM','TOKITAE','WALLA WALLA','WENATCHEE','YAKIMA'];
 const WSF_MMSI = new Set(['366709770','366772750','367649320','366710820','367480010','368027230','367608860','366772780','366709780','366772760','366749710','366772990','367712660','366772960','366773070','366773040','367463060','366772980','366759130','366773090','367479990']);
+function isKt(e){ const kn = (e.name||'').toUpperCase().trim().replace(/^((M\/?V)\b[ .\/-]*)+/,'').trim(); return !!(KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn]); }
 function isWsf(e){
   if (WSF_MMSI.has(String(e.mmsi||'')) || SHTAGS.of(e) === 'wsf') return true;
   if (e.type!=null && e.type>0 && (e.type<60 || e.type>=70)) return false;
@@ -396,6 +397,7 @@ function shipColorBase(e){
   if (t===58) return {role:'med', fill:'#3B82F6', stroke:dark};
   if (t===35) return {role:'', fill:'#8A9399', stroke:dark};
   if (isWsf(e)) return {role:'', fill:'#00843D', stroke:'#FFFFFF'};
+  if (isKt(e)) return {role:'', fill:'#1F6FB5', stroke:'#FFFFFF'};   // Kitsap Fast Ferries livery: blue, with orange
   const c = t>=60&&t<70 ? '#7C3AED' : t>=70&&t<80 ? '#8D6E63' : t>=80&&t<90 ? '#B91C1C' : t===30 ? '#0EA5E9' : (t===31||t===32||t===52) ? '#F59E0B' : (t===36||t===37) ? '#EC4899' : t>=40&&t<50 ? '#14B8A6' : t===50 ? '#FACC15' : '#CBD5E1';
   return {role:'', fill:c, stroke:dark};
 }
