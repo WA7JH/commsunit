@@ -1,10 +1,12 @@
+<img src="images/logo.png" alt="CommsUnit logo" width="96">
+
 # CommsUnit user guide
 
 *CommsUnit was called Dire Wolf Studio before version 2.0.0. If you are updating, it copies your settings from the old `%LOCALAPPDATA%\DireWolfStudio` folder the first time it starts.*
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.24. New to CommsUnit? The **[quick start guide](QUICK-START.md)** gets you on the air in a few minutes.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.24. New to CommsUnit? The **[quick start guides](QUICK-START.md)** get you on the air in a few minutes, and cover linking stations, Net Control, Winlink and EOC staff.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -312,6 +314,8 @@ These settings are on the Station page:
 
 ## 5. Messages
 
+![A WLNK-1 conversation with its command buttons](images/wlnk1-messages.jpg)
+
 Messages to and from your callsign show as conversations.
 
 - **Acknowledgements:** incoming messages are acknowledged automatically. Sent messages are retried until they're acknowledged, while CommsUnit is running.
@@ -369,6 +373,8 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 - It works while CommsUnit runs, even with the window closed.
 
 ### Winlink email
+
+![The shared Winlink mailbox at Net Control, with Owner and Reading chips](images/winlink-inbox.jpg)
 
 **Operate > Winlink** is a Winlink mailbox. **Pat**, the free Winlink client by LA5NTA, does the Winlink sessions; CommsUnit downloads it, sets it up and runs it for you.
 

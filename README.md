@@ -1,6 +1,8 @@
+<img src="docs/images/logo.png" alt="CommsUnit logo" width="96">
+
 # CommsUnit
 
-An offline-first emergency communications station for amateur radio operators: situational awareness, messaging and digital modes in one Windows program, built on the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC by John Langner, WB2OSZ.
+**Your whole EmComm station on one screen, even when the internet goes down.** CommsUnit puts APRS, Winlink, ICS forms, aircraft, ships, weather and your whole team's stations into one Windows program, built on the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC by John Langner, WB2OSZ. Free and open source.
 
 Formerly **Dire Wolf Studio**. Version 2.0.0 brought the new name.
 
@@ -13,18 +15,22 @@ CommsUnit runs Dire Wolf for you and adds a full station console around it:
 - **Station and TNC:** start/stop, live packet monitor, audio level meter with automatic recording level, CAT/PTT, auto-restart after audio dropouts.
 - **Map:** APRS stations with the full aprs.fi symbol set, objects and items, tracks, follow, focus, clustering, dark map, pop-out and full screen, offline tile cache.
 - **Objects:** create and beacon your own APRS objects over RF, APRS-IS or both.
-- **Messaging:** APRS messages with acknowledgements over RF or APRS-IS.
+- **Messaging:** APRS messages with acknowledgements over RF or APRS-IS, and every APRS service (WLNK-1, SMS, WXBOT, ANSRVR and more) on one-tap buttons.
+- **Winlink:** a Winlink mailbox run through Pat. With a Net Control, every linked station shares one mailbox: chips show who is reading and who owns the reply, so nobody answers twice, and EOC staff without a license send through Net Control for review.
 - **APRS-IS:** receive by radius, cached between sessions, and verified transmit with your passcode.
 - **Aircraft (ADS-B):** from a local feeder (SBS 30003 or raw 30002) or a USB SDR, with airline colors, FAA registry lookup and law/fire/medical/military highlighting.
 - **Ships (AIS):** from AIS-catcher or any NMEA feed, or a USB SDR.
 - **Linked stations:** CommsUnits share what they hear over AREDN, a VPN or the internet, with Net Control, a services host for stations without internet, shared highlights, tags and files, and sign off/rejoin.
 - **Drawing and addresses:** draw areas and lines on the map, and find addresses offline from OpenAddresses or your county's own file.
-- **ICS forms and packet:** ICS 213, 205, 205A, 211, 214 and 309 with receipts; a connected-mode packet terminal; NIFOG and AUXFOG at hand.
-- **Unattended stations:** runs as a Windows service that starts with the computer.
+- **ICS forms and packet:** ICS forms from the 201 to the 221 (plus 309), sent to linked stations with receipts; a connected-mode packet terminal; the NIFOG and other field guides saved for offline use.
+- **Share the map:** a view-only map for the EOC wall, tablets, a Roku TV or your locked computer's screen saver.
+- **Unattended stations:** runs as a Windows service that starts with the computer, with an unattended setting so nothing waits for a click.
 
 ## Quick start and user guide
 
-New to CommsUnit? The **[quick start guide](docs/QUICK-START.md)** takes you from download to your first packets on the map.
+New to CommsUnit? The **[quick start guides](docs/QUICK-START.md)** take you from download to your first packets on the map, then through linking stations, running Net Control, Winlink, and a one-page guide for EOC staff.
+
+![The shared Winlink mailbox at Net Control](docs/images/winlink-inbox.jpg)
 
 The **[CommsUnit user guide](docs/USER-GUIDE.md)** covers setup, the map, aircraft, ships, weather and lightning, messaging, APRS-IS, offline use and troubleshooting.
 
