@@ -1014,6 +1014,19 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.33.0
+- Each connection that carries packet runs its own Dire Wolf. Changing one
+  connection restarts only its own, and the limit of two packet radios
+  besides APRS is gone. The packet terminal reaches each by its name.
+- Each VARA connection gets its own copy of VARA, made by CommsUnit from the
+  one you installed, with its own ports and sound card. Your registration
+  carries over; nothing to set up by hand.
+- Private ports: CommsUnit's own links use 47100 and up (VARA copies 47200
+  and up), so 8000 and 8001 stay free for other programs. One connection at
+  a time shares the standard ports: the APRS connection unless you choose.
+- Kenwood TH-D74/D75 as a TNC: set its tuning port under TNC, and Winlink
+  can borrow it, tuned by CommsUnit. Not yet tested on a real radio.
+
 What's new in 3.32.0
 - A new Connections page. A connection is a radio, how it connects (Radio
   sound modem, Direct to the radio, or TNC) and what it's for: APRS,

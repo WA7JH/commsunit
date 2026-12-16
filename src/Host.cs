@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.32.0.0")]
+[assembly: AssemblyVersion("3.33.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.32.0.0")]
+[assembly: AssemblyFileVersion("3.33.0.0")]
 
 namespace CommsUnit
 {
@@ -373,7 +373,7 @@ namespace CommsUnit
 
         public string Describe
         {
-            get { return Protocol == "anytone" ? "AnyTone mic protocol" : Protocol == "icom" ? "Icom CI-V, address " + Civ.ToString("X2") : Protocol == "yaesu" ? "Yaesu TX1;/TX0;" : "Kenwood/Elecraft TX;/RX;"; }
+            get { return Protocol == "thd75" ? "Kenwood TH-D74/D75 (FO)" : Protocol == "anytone" ? "AnyTone mic protocol" : Protocol == "icom" ? "Icom CI-V, address " + Civ.ToString("X2") : Protocol == "yaesu" ? "Yaesu TX1;/TX0;" : "Kenwood/Elecraft TX;/RX;"; }
         }
 
         public static CatPtt ForConfig(string path)
@@ -440,6 +440,7 @@ namespace CommsUnit
 
         public void Key(bool on)
         {
+            if (Protocol == "thd75") return;   // 3.33: the TH-D74/D75's own TNC keys it; CAT only tunes
             if (on && tuning) { Log.Write("CAT PTT: not keyed, the radio is being tuned"); return; }
             lock (gate)
             {
@@ -456,7 +457,7 @@ namespace CommsUnit
 
         // 3.27: tune the radio (Winlink sessions on a gateway's frequency). Icom CI-V (command 05), Kenwood (FA, 11 digits),
         // Yaesu (FA, 9 digits). AnyTone AT-D578: see TuneAnytone.
-        public bool CanTune { get { return Protocol == "icom" || Protocol == "kenwood" || Protocol == "yaesu" || Protocol == "anytone"; } }
+        public bool CanTune { get { return Protocol == "icom" || Protocol == "kenwood" || Protocol == "yaesu" || Protocol == "anytone" || Protocol == "thd75"; } }
         public string TuneError;   // why the last Tune returned false, in words for the operator
         public bool Tune(double mhz)
         {
@@ -464,6 +465,7 @@ namespace CommsUnit
             if (!CanTune || mhz <= 0) return false;
             long hz = (long)Math.Round(mhz * 1e6);
             if (Protocol == "anytone") return TuneAnytone(hz);
+            if (Protocol == "thd75") return TuneThd75(hz);
             lock (gate)
             {
                 if (Protocol == "icom")
@@ -477,6 +479,35 @@ namespace CommsUnit
             }
             Log.Write("CAT: tuned to " + mhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz (" + Describe + ")");
             return true;
+        }
+
+        // 3.33: Kenwood TH-D74/D75. KISS runs on one interface (menu 983: USB or Bluetooth) and CAT on the other. FO reads
+        // band A's whole VFO setting; CommsUnit writes it back with only the frequency changed, then reads it again to check.
+        // Band A must be in VFO mode. Commands end with a carriage return. Not yet tested on a real radio.
+        bool TuneThd75(long hz)
+        {
+            lock (gate)
+            {
+                try
+                {
+                    if (fakeOut != null) { Write(Encoding.ASCII.GetBytes("FO 0\r")); Write(Encoding.ASCII.GetBytes("FO 0," + hz.ToString("D10") + ",...\r")); Log.Write("CAT: TH-D75 tuned to " + hz + " Hz (test)"); return true; }
+                    if (sp == null) { TuneError = "the CAT port isn't open."; return false; }
+                    sp.ReadTimeout = 1500; sp.NewLine = "\r";
+                    Func<string, string> ask = cmd => { try { sp.DiscardInBuffer(); } catch { } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
+                    var cur = ask("FO 0");
+                    if (!cur.StartsWith("FO 0,")) { TuneError = cur == "N" ? "the radio refused: put band A in VFO mode." : "the radio didn't answer FO (got \"" + cur + "\")."; return false; }
+                    var f = cur.Substring(3).Split(',');
+                    if (f.Length < 3) { TuneError = "the radio's FO answer was too short."; return false; }
+                    f[1] = hz.ToString("D10");
+                    var back = ask("FO " + string.Join(",", f));
+                    if (back == "N" || back == "?") { TuneError = "the radio refused the frequency: put band A in VFO mode."; return false; }
+                    var chk = ask("FO 0"); var g = chk.StartsWith("FO 0,") ? chk.Substring(3).Split(',') : null;
+                    if (g == null || g.Length < 2 || g[1] != f[1]) { TuneError = "the radio didn't take the new frequency."; return false; }
+                    Log.Write("CAT: TH-D74/D75 tuned to " + (hz / 1e6).ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz");
+                    return true;
+                }
+                catch (Exception ex) { TuneError = ex is TimeoutException ? "the radio didn't answer on " + Port + "." : ex.Message; return false; }
+            }
         }
 
         // AnyTone AT-D578: the hand-mic protocol has no frequency command, so for a tune CommsUnit acts as AnyTone's BT-01
@@ -2233,7 +2264,7 @@ namespace CommsUnit
             if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240) Settings.Set("wlAuto", m.ToString()); }
             if (S("aprsVara") != null) Settings.Set("wlAprsVara", S("aprsVara") == "True" || S("aprsVara") == "true" || S("aprsVara") == "1" ? "1" : null);
             if (S("aprsVaraPort") != null) { int vp; if (S("aprsVaraPort").Trim().Length == 0) Settings.Set("wlAprsVaraPort", null); else if (int.TryParse(S("aprsVaraPort"), out vp) && vp > 1024 && vp < 65000) Settings.Set("wlAprsVaraPort", vp.ToString()); else throw new Exception("VARA's TCP port is a number like 8300."); }
-            if (S("aprsShare") != null && KissTnc.Enabled && (S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1")) throw new Exception("CommsUnit can't tune a radio on a KISS TNC, so it can't share it with Winlink. A TNC connection carries one function.");
+            if (S("aprsShare") != null && KissTnc.Enabled && !RadioShare.CanTune && (S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1")) throw new Exception("CommsUnit can't tune a radio on a KISS TNC, so it can't share it with Winlink. A TNC connection carries one function.");
             if (S("aprsShare") != null) Settings.Set("wlAprsShare", S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1" ? "1" : null);
             if (S("aprsFreq") != null) { double f; if (S("aprsFreq").Trim().Length == 0) Settings.Set("wlAprsFreq", null); else if (double.TryParse(S("aprsFreq"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) && f >= 28 && f < 1300) Settings.Set("wlAprsFreq", f.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture)); else throw new Exception("The APRS frequency is in MHz, like 144.390."); }
             if (S("p2p") != null) { Settings.Set("wlP2P", S("p2p").StartsWith("packet:") ? S("p2p") : null); if (P2PPath.Length == 0) StopListener(); else ThreadPool.QueueUserWorkItem(_ => StartListener()); }
@@ -2295,7 +2326,7 @@ namespace CommsUnit
             lon %= 20; lat %= 10; sb.Append((int)(lon / 2)).Append((int)lat); lon %= 2; lat %= 1;
             sb.Append((char)('a' + (int)(lon * 12))).Append((char)('a' + (int)(lat * 24))); return sb.ToString();
         }
-        static void WriteConfig(string password, int agwChannel = 0, int varaPort = 8300)
+        static void WriteConfig(string password, int agwChannel = 0, int varaPort = 8300, int agwPort = 0)
         {
             Directory.CreateDirectory(Dir);
             var aux = Tacticals.Select(t => (object)t).ToList();
@@ -2304,7 +2335,7 @@ namespace CommsUnit
                 // 3.25 radio paths: packet through Dire Wolf's AGW port on the data radio's own channel; VARA through
                 // CommsUnit's pass-through (CommsUnit keys the radio); ARDOP to the modem you run
                 { "ax25", new Dictionary<string, object> { { "engine", "agwpe" } } },
-                { "agwpe", new Dictionary<string, object> { { "addr", "127.0.0.1:" + (Agw.Port > 0 ? Agw.Port : 8000) }, { "radio_port", agwChannel } } },
+                { "agwpe", new Dictionary<string, object> { { "addr", "127.0.0.1:" + (agwPort > 0 ? agwPort : Agw.Port > 0 ? Agw.Port : 8000) }, { "radio_port", agwChannel } } },
                 { "varafm", new Dictionary<string, object> { { "addr", "127.0.0.1:" + varaPort }, { "ptt_ctrl", false } } },
                 { "varahf", new Dictionary<string, object> { { "addr", "127.0.0.1:" + varaPort }, { "bandwidth", 2300 }, { "ptt_ctrl", false } } },
                 { "ardop", new Dictionary<string, object> { { "addr", ArdopAddr }, { "ptt_ctrl", false }, { "cwid_enabled", true } } } };
@@ -2316,9 +2347,9 @@ namespace CommsUnit
         public static List<Dictionary<string, object>> Paths()
         {
             var l = new List<Dictionary<string, object>> { new Dictionary<string, object> { { "id", "telnet" }, { "kind", "telnet" }, { "name", "Internet" }, { "ready", NetUp } } };
-            if (RadioShare.On && KissTnc.Enabled)
-                l.Add(new Dictionary<string, object> { { "id", "packet:kiss" }, { "kind", "packet" }, { "name", "Packet on " + Connections.AprsName }, { "ch", 0 }, { "ready", KissTnc.Current != null && AgwKiss.Port > 0 },
-                    { "aprs", true }, { "manual", true }, { "note", KissTnc.Current == null ? "Start the KISS TNC first." : "You tune the radio by hand: CommsUnit pauses APRS and tells you when." } });
+            if (RadioShare.On && KissTnc.Enabled && RadioShare.CanTune)   // 3.33: a TNC on a radio CommsUnit tunes (TH-D74/D75)
+                l.Add(new Dictionary<string, object> { { "id", "packet:aprs" }, { "kind", "packet" }, { "name", "Packet on " + Connections.AprsName }, { "ch", 0 }, { "ready", KissTnc.Current != null && AgwKiss.Port > 0 && Jobs.AprsCat != null },
+                    { "aprs", true }, { "cat", true }, { "note", KissTnc.Current == null ? "Start the KISS TNC first." : Jobs.AprsCat == null ? "The radio's CAT port (" + KissTnc.TunePort + ") isn't open." : "" } });
             if (RadioShare.On && !KissTnc.Enabled)
                 l.Add(new Dictionary<string, object> { { "id", "packet:aprs" }, { "kind", "packet" }, { "name", "Packet on " + Connections.AprsName }, { "ch", RadioShare.Channel }, { "ready", Jobs.TncRunning && RadioShare.CanTune },
                     { "aprs", true }, { "cat", RadioShare.CanTune }, { "note", !Jobs.TncRunning ? "Start the TNC first." : !RadioShare.CanTune ? "The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) for CommsUnit to tune it." : "" } });
@@ -2330,8 +2361,8 @@ namespace CommsUnit
             {
                 string id = Connections.S(c, "id"), nm = Connections.S(c, "name"); if (string.IsNullOrEmpty(nm)) nm = "Data radio";
                 bool wl = Connections.HasFn(c, "winlink"), wlPk = wl && Connections.WlHas(c, "packet");
-                if (Connections.Has(c, "packet") && pk < 2 && !wlPk) pk++;
-                else if (Connections.Has(c, "packet") && pk < 2) { pk++; l.Add(new Dictionary<string, object> { { "id", "packet:" + id }, { "kind", "packet" }, { "name", "Packet on " + nm }, { "ch", pk * 2 }, { "ready", Jobs.TncRunning }, { "conn", id }, { "cat", CanTuneConn(id) } }); }
+                var dwc = DataLinks.CopyOf(id);   // 3.33: the connection's own Dire Wolf
+                if (wlPk && dwc != null) l.Add(new Dictionary<string, object> { { "id", "packet:" + id }, { "kind", "packet" }, { "name", "Packet on " + nm }, { "ch", 0 }, { "agw", dwc.AgwPort }, { "ready", dwc.Ready }, { "conn", id }, { "cat", CanTuneConn(id) }, { "note", dwc.Ready ? "" : dwc.Detail } });
                 foreach (var k in new[] { "fm", "hf" })
                     if (wl && Connections.Has(c, "vara" + k))
                     {
@@ -2663,6 +2694,7 @@ namespace CommsUnit
                 url = (kind == "packet" ? "ax25" : kind) + ":///" + um.Groups[2].Value + q;
                 bool manual = path.ContainsKey("manual");
                 if (manual) { if (KissTnc.Current == null) throw new Exception("Start the KISS TNC first."); if (!RadioShare.Quiet) throw new Exception("Pause APRS and tune the radio first (the Connect button does both)."); }
+                else if (kind == "packet" && path.ContainsKey("agw")) { var dc = DataLinks.CopyOf(Str(path, "conn")); if (dc == null || !dc.Ready) throw new Exception("Dire Wolf for " + Str(path, "name").Replace("Packet on ", "") + " isn't ready: " + (dc == null ? "it isn't running." : dc.Detail)); }
                 else if (kind == "packet" && !Jobs.TncRunning) throw new Exception("Start the TNC first: packet Winlink goes through Dire Wolf.");
                 if (path.ContainsKey("aprs") && !manual && RadioShare.Held != null) throw new Exception("APRS is held off: " + RadioShare.Held + " Use Try again on the Winlink page first.");
                 if (path.ContainsKey("aprs") && !path.ContainsKey("manual"))
@@ -2686,7 +2718,7 @@ namespace CommsUnit
                     varaPort = vara.BeginProxy();
                 }
                 if (pathId == "packet:aprs") { shared = true; RadioShare.Begin(tuneMhz, false); }
-                WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort);
+                WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort, path.ContainsKey("agw") ? Convert.ToInt32(path["agw"]) : 0);
                 if (tuneMhz > 0 && path.ContainsKey("conn") && !shared)
                 {
                     var own = DataLinks.OwnerOf(Str(path, "conn"));
@@ -3463,7 +3495,7 @@ namespace CommsUnit
             var raw = Settings.Get("connections");
             if (!string.IsNullOrEmpty(raw) && string.IsNullOrEmpty(Settings.Get("connectionsV1"))) Settings.Set("connectionsV1", raw);
             var l = List(); if (l.Count > 0) Settings.Set("connections", Program.Json.Serialize(l));
-            if (KissTnc.Enabled && Settings.Get("wlAprsShare") == "1")
+            if (KissTnc.Enabled && KissTnc.TunePort.Length == 0 && Settings.Get("wlAprsShare") == "1")
             {
                 Settings.Set("wlAprsShare", null);
                 Settings.Set("connNotice", "Winlink by hand-tuning on " + AprsName + " was turned off: CommsUnit now shares a radio only when it can tune it. " + AprsName + " carries APRS. For Winlink, add a connection for a radio CommsUnit can tune, or one that only does Winlink.");
@@ -3562,7 +3594,8 @@ namespace CommsUnit
             var st = new Dictionary<string, object>();
             foreach (var l in DataLinks.All()) st[l.Key] = l.Status();
             return new Dictionary<string, object> { { "list", List() }, { "status", st }, { "aprsName", AprsName },
-                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "fake", Devices.Fake }, { "notice", Notice } };
+                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "fake", Devices.Fake }, { "notice", Notice },
+                { "dw", DataLinks.Copies().ToDictionary(d => d.ConnId, d => (object)d.Status()) }, { "ports", new Dictionary<string, object> { { "base", Ports.Base }, { "std", Ports.Std }, { "aprsAgw", Agw.Port } } } };
         }
     }
 
@@ -3725,6 +3758,165 @@ namespace CommsUnit
         }
     }
 
+    // 3.33: CommsUnit's own ports. Its links to Dire Wolf and VARA use private ports (47100 and up, set under Advanced),
+    // so the standard ones (AGWPE 8000, KISS 8001) stay free for other programs. One connection at a time can share
+    // the standard ports, for YAAC, Winlink Express and the like: the APRS connection unless you pick another.
+    static class Ports
+    {
+        public static int Base { get { int p; return int.TryParse(Settings.Get("privPortBase"), out p) && p > 1024 && p < 64000 ? p : 47100; } }
+        public static string Std { get { var v = Settings.Get("stdPorts"); return string.IsNullOrEmpty(v) ? "aprs" : v; } }   // "aprs", a connection id, or "none"
+        public static int VaraBase { get { return Base + 100; } }
+        const string B = "# CommsUnit data connections begin", E = "# CommsUnit data connections end";
+        // The APRS Dire Wolf's run copy: no data radio channels (they have their own Dire Wolf now), and private ports
+        // unless the APRS connection shares the standard ones.
+        public static string ForDw(string text)
+        {
+            if (text == null) return null;
+            var L = text.Replace("\r\n", "\n").Split('\n').ToList();
+            int a = L.FindIndex(l => l.StartsWith(B)), b = L.FindIndex(l => l.StartsWith(E));
+            if (a >= 0 && b > a) L.RemoveRange(a, b - a + 1);
+            if (Std != "aprs")
+            {
+                L.RemoveAll(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*(AGWPORT|KISSPORT)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+                L.Add("# CommsUnit: private ports, so 8000 and 8001 stay free for other programs");
+                L.Add("AGWPORT " + Base); L.Add("KISSPORT " + (Base + 1));
+            }
+            return string.Join("\n", L);
+        }
+    }
+
+    // 3.33: one Dire Wolf per sound modem connection that carries packet, each with its own config, AGW port and push to
+    // talk. Changing one connection restarts only its copy, and the 3-sound-card limit of one Dire Wolf no longer applies.
+    class DwCopy
+    {
+        public string ConnId, Name, Sig, State = "stopped", Detail = ""; public int Index, AgwPort, KissPort; public DataLinks.PttOwner Ptt;
+        public volatile bool Ready; volatile bool stop; Process proc; Pty pty; Thread th;
+        static readonly System.Text.RegularExpressions.Regex PttLine = new System.Text.RegularExpressions.Regex(@"^\s*PTT\s+(\d+)\s*=\s*([01])\s*$");
+        public string ConfPath { get { return Path.Combine(Program.AppDataDir, "direwolf-" + ConnId + ".conf"); } }
+        static string Q(string d) { d = (d ?? "").Trim(); return d.Contains(" ") && !d.StartsWith("\"") ? "\"" + d + "\"" : d; }
+        public static string Signature(Dictionary<string, object> c, string call)
+        {
+            return string.Join("|", new[] { "adevIn", "adevOut", "baud", "ptt", "pttPort", "catProto", "civ", "catBaud" }.Select(k => Connections.S(c, k))) + "|" + call + "|" + Ports.Std + "|" + Ports.Base;
+        }
+        public void Write(Dictionary<string, object> c, string call)
+        {
+            string ain = Connections.S(c, "adevIn"), aout = Connections.S(c, "adevOut");
+            var sb = new StringBuilder();
+            sb.AppendLine("# Made by CommsUnit for the connection " + Name + ". Change it on Configuration > Connections, not here.");
+            if (Devices.Fake && !Program.IsWindows) sb.AppendLine("ADEVICE UDP:" + (7360 + Index) + " null");   // tests
+            else sb.AppendLine("ADEVICE " + Q(ain) + (aout.Length > 0 && aout != ain ? " " + Q(aout) : ""));
+            sb.AppendLine("CHANNEL 0"); sb.AppendLine("MYCALL " + call);
+            var bd = Connections.S(c, "baud"); sb.AppendLine("MODEM " + (bd.Length > 0 ? bd : "1200"));
+            sb.AppendLine("# push to talk: CommsUnit keys this radio (shared with VARA)");
+            sb.AppendLine("AGWPORT " + AgwPort); sb.AppendLine("KISSPORT " + KissPort);
+            File.WriteAllText(ConfPath, sb.ToString());
+        }
+        public void Start() { stop = false; th = new Thread(Run) { IsBackground = true, Name = "dw-" + ConnId }; th.Start(); }
+        void OnOut(string text)
+        {
+            if (text == null) return;
+            if (!Ready && text.IndexOf("Ready to accept AGW client", StringComparison.Ordinal) >= 0) { Ready = true; State = "ready"; Detail = "Dire Wolf ready on port " + AgwPort; Pub(); var cid = ConnId; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.CopyReady(cid); } catch { } }); }
+            var m = PttLine.Match(text);
+            if (m.Success && Ptt != null)
+            {
+                bool on = m.Groups[2].Value == "1";
+                if (Ptt.Key("dw", on) && on)
+                {
+                    Ptt.PacketUntil = Jobs.Now() + 60000;
+                    foreach (var v in DataLinks.All().Where(x => x.ConnId == ConnId && x.Listening && !x.Connected)) v.Listen(false);
+                }
+            }
+            if (text.IndexOf("Could not open audio device", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("Pointless to continue", StringComparison.OrdinalIgnoreCase) >= 0) Detail = text.Trim();
+        }
+        void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", ConnId } }); }
+        void Run()
+        {
+            int fails = 0;
+            while (!stop)
+            {
+                string exe = Program.ToolPath(Program.ToolDir, "direwolf");
+                if (!File.Exists(exe)) { State = "error"; Detail = "Dire Wolf isn't installed."; Pub(); return; }
+                string args = "-t 0 -a 0 -do -c \"" + ConfPath + "\"";
+                long started = Jobs.Now(); Ready = false; State = "starting"; Pub();
+                var done = new ManualResetEvent(false);
+                try
+                {
+                    if (Program.IsWindows && Settings.Get("usePty") != "false")
+                        pty = Pty.Start(exe, args, Program.AppDataDir, OnOut, code => done.Set());
+                    else
+                    {
+                        proc = new Process { StartInfo = new ProcessStartInfo(exe, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Program.AppDataDir }, EnableRaisingEvents = true };
+                        proc.OutputDataReceived += (s, e) => OnOut(e.Data); proc.ErrorDataReceived += (s, e) => OnOut(e.Data);
+                        proc.Exited += (s, e) => done.Set();
+                        proc.Start(); proc.BeginOutputReadLine(); proc.BeginErrorReadLine();
+                    }
+                    Log.Write("Dire Wolf for " + Name + ": started on AGW port " + AgwPort);
+                }
+                catch (Exception ex) { State = "error"; Detail = "Dire Wolf didn't start: " + ex.Message; Pub(); done.Set(); }
+                done.WaitOne();
+                Ready = false; if (Ptt != null) try { Ptt.Key("dw", false); } catch { }
+                if (stop) break;
+                fails = Jobs.Now() - started < 30000 ? fails + 1 : 0;
+                State = "error"; if (Detail.Length == 0 || Detail.StartsWith("Dire Wolf ready")) Detail = "Dire Wolf stopped"; Pub();
+                Log.Write("Dire Wolf for " + Name + " stopped" + (fails > 0 ? " (" + Detail + ")" : "") + "; starting it again");
+                for (int i = 0; i < Math.Min(60, 5 * (fails + 1)) * 10 && !stop; i++) Thread.Sleep(100);
+            }
+            State = "stopped"; Pub();
+        }
+        public void Stop()
+        {
+            stop = true;
+            try { if (pty != null) pty.Kill(); } catch { }
+            try { if (proc != null && !proc.HasExited) proc.Kill(); } catch { }
+            if (th != null) th.Join(3000);
+            if (Ptt != null) try { Ptt.Key("dw", false); } catch { }
+        }
+        public Dictionary<string, object> Status() { return new Dictionary<string, object> { { "state", State }, { "detail", Detail }, { "agw", AgwPort }, { "kiss", KissPort }, { "ready", Ready }, { "index", Index } }; }
+    }
+
+    // 3.33: each VARA connection runs its own copy of VARA, made by CommsUnit in its own folder from the VARA you installed.
+    // The copy's settings file starts as a copy of yours (so your registration carries over, untouched, on this computer)
+    // with only its ports and sound card changed, and VARA's own push to talk off: CommsUnit keys the radio.
+    static class VaraCopy
+    {
+        public static string Dir(string connId, string kind) { return Path.Combine(Program.AppDataDir, "vara", connId + "-" + kind); }
+        public static string Make(string connId, string kind, int port, string adevIn, string adevOut)
+        {
+            var src = Connections.FindVara(kind); if (string.IsNullOrEmpty(src) || !File.Exists(src)) return null;
+            string from = Path.GetDirectoryName(src), to = Dir(connId, kind), exeName = Path.GetFileName(src), exe = Path.Combine(to, exeName);
+            bool fresh = !File.Exists(exe) || File.GetLastWriteTimeUtc(src) > File.GetLastWriteTimeUtc(exe);
+            if (fresh)
+            {
+                foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+                {
+                    var rel = f.Substring(from.Length).TrimStart('\\', '/'); if (rel.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(to, rel))) continue;
+                    var dst = Path.Combine(to, rel); Directory.CreateDirectory(Path.GetDirectoryName(dst)); File.Copy(f, dst, true);
+                }
+                Log.Write("VARA " + kind.ToUpperInvariant() + " for connection " + connId + ": copied from " + from);
+            }
+            string iniName = kind == "hf" ? "VARA.ini" : "VARAFM.ini", ini = Path.Combine(to, iniName);
+            if (!File.Exists(ini) && File.Exists(Path.Combine(from, iniName))) File.Copy(Path.Combine(from, iniName), ini);
+            var lines = File.Exists(ini) ? File.ReadAllLines(ini).ToList() : new List<string>();
+            Set(lines, "Setup", "TCP Command Port", port.ToString());
+            Set(lines, "Setup", "KISS Port", (port + 2).ToString()); Set(lines, "Setup", "Enable KISS", "0");
+            if (kind == "fm") Set(lines, "Setup", "TCP Scan Port", (port + 3).ToString());
+            if (!string.IsNullOrEmpty(adevIn)) Set(lines, "Soundcard", "Input Device Name", adevIn);
+            if (!string.IsNullOrEmpty(adevOut ?? adevIn)) Set(lines, "Soundcard", "Output Device Name", string.IsNullOrEmpty(adevOut) ? adevIn : adevOut);
+            Set(lines, "PTT", "PTTPort", ""); Set(lines, "PTT", "CATPort", "");   // CommsUnit keys the radio, and holds its COM port
+            File.WriteAllLines(ini, lines);
+            return exe;
+        }
+        // Sets key=value in [section], adding the section or the key if missing. Every other line is kept as it was.
+        static void Set(List<string> L, string section, string key, string value)
+        {
+            int s = L.FindIndex(l => l.Trim().Equals("[" + section + "]", StringComparison.OrdinalIgnoreCase));
+            if (s < 0) { L.Add("[" + section + "]"); L.Add(key + "=" + value); return; }
+            int e = L.FindIndex(s + 1, l => l.TrimStart().StartsWith("[")); if (e < 0) e = L.Count;
+            for (int i = s + 1; i < e; i++) { int q = L[i].IndexOf('='); if (q > 0 && L[i].Substring(0, q).Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) { L[i] = key + "=" + value; return; } }
+            L.Insert(e, key + "=" + value);
+        }
+    }
+
     static class DataLinks
     {
         static readonly Dictionary<string, VaraLink> links = new Dictionary<string, VaraLink>();
@@ -3776,36 +3968,80 @@ namespace CommsUnit
             }
         }
 
+        // 3.33: connections are started and stopped one by one. Saving restarts only the connections that changed.
+        static readonly Dictionary<string, DwCopy> copies = new Dictionary<string, DwCopy>();
+        static readonly Dictionary<string, string> sigs = new Dictionary<string, string>();
+        static readonly Dictionary<string, int> index = new Dictionary<string, int>();
+        public static List<DwCopy> Copies() { lock (links) return copies.Values.OrderBy(x => x.Index).ToList(); }
+        public static DwCopy CopyOf(string connId) { DwCopy d; lock (links) copies.TryGetValue(connId ?? "", out d); return d; }
+        static string FullSig(Dictionary<string, object> c, string call)
+        {
+            var m = Connections.Has(c, "packet") ? "p" : ""; foreach (var k in new[] { "varafm", "varahf" }) if (Connections.Has(c, k)) m += k;
+            return m + "|" + DwCopy.Signature(c, call) + "|" + string.Join("|", new[] { "fmExe", "hfExe", "fmPort", "hfPort", "iface" }.Select(k => Connections.S(c, k)));
+        }
         public static void Reload()
         {
-            StopAll();
             var call = (Station.Call() ?? "N0CALL").ToUpperInvariant();
-            int chan = 2;
-            foreach (var c in Connections.List())
+            var list = Connections.List().Where(c => Connections.S(c, "id").Length > 0 && Connections.S(c, "iface") != "tnc").ToList();
+            var want = new Dictionary<string, string>(); foreach (var c in list) want[Connections.S(c, "id")] = FullSig(c, call);
+            List<string> gone; lock (links) gone = sigs.Keys.Where(id => !want.ContainsKey(id) || want[id] != sigs[id]).ToList();
+            foreach (var id in gone) StopConn(id);
+            foreach (var c in list) { string id = Connections.S(c, "id"); bool have; lock (links) have = sigs.ContainsKey(id); if (!have) StartConn(c, call, want[id]); }
+            lock (links) foreach (var c in list) { DwCopy d; if (copies.TryGetValue(Connections.S(c, "id"), out d)) d.Name = Connections.S(c, "name"); foreach (var v in links.Values.Where(v => v.ConnId == Connections.S(c, "id"))) v.Name = Connections.S(c, "name"); }
+            Agw.SetCopies(Copies());
+        }
+        static void StopConn(string id)
+        {
+            List<VaraLink> ls; DwCopy d; PttOwner o;
+            lock (links)
             {
-                string id = Connections.S(c, "id"); if (id.Length == 0) continue;
-                bool pk = Connections.Has(c, "packet");
-                var owner = new PttOwner { ConnId = id, Method = Connections.S(c, "ptt"), Port = Connections.S(c, "pttPort"), Proto = Connections.S(c, "catProto"), Civ = Connections.S(c, "civ") };
-                int bd; int.TryParse(Connections.S(c, "catBaud"), out bd); owner.Baud = bd;
-                if (pk && chan <= 4) { owner.Channel = chan; chan += 2; }
-                if (owner.Method == "rts" || owner.Method == "dtr" || owner.Method == "cat")
-                {
-                    var err = owner.Open(); if (err != null) Log.Write("Connection " + id + ": push to talk on " + owner.Port + " failed: " + err);
-                    lock (links) { owners.Add(owner); if (owner.Channel >= 0) byChannel[owner.Channel] = owner; }
-                }
-                int n = 0;
-                foreach (var kind in new[] { "fm", "hf" })
-                {
-                    if (!Connections.Has(c, kind == "fm" ? "varafm" : "varahf")) continue;
-                    int port; if (!int.TryParse(Connections.S(c, kind + "Port"), out port) || port <= 0) port = 8300;
-                    string exe = Connections.S(c, kind + "Exe"); if (exe.Length == 0) exe = Connections.FindVara(kind);
-                    var v = new VaraLink { ConnId = id, Kind = kind, Name = Connections.S(c, "name"), Exe = exe, Port = port, Call = call, Ptt = owner.Method == "vox" || owner.Method == "" ? null : owner };
-                    lock (links) links[v.Key] = v; v.Start(); n++;
-                }
+                ls = links.Values.Where(v => v.ConnId == id).ToList(); foreach (var v in ls) links.Remove(v.Key);
+                copies.TryGetValue(id, out d); copies.Remove(id);
+                o = owners.FirstOrDefault(x => x.ConnId == id); if (o != null) owners.Remove(o);
+                sigs.Remove(id);
             }
+            foreach (var v in ls) try { v.Stop(); } catch { }
+            if (d != null) try { d.Stop(); } catch { }
+            if (o != null) try { o.Close(); } catch { }
+        }
+        static void StartConn(Dictionary<string, object> c, string call, string sig)
+        {
+            string id = Connections.S(c, "id"), nm = Connections.S(c, "name");
+            int k; lock (links) { if (!index.TryGetValue(id, out k)) { k = 1; while (index.ContainsValue(k)) k++; index[id] = k; } }
+            var owner = new PttOwner { ConnId = id, Method = Connections.S(c, "ptt"), Port = Connections.S(c, "pttPort"), Proto = Connections.S(c, "catProto"), Civ = Connections.S(c, "civ") };
+            int bd; int.TryParse(Connections.S(c, "catBaud"), out bd); owner.Baud = bd;
+            if (owner.Method == "rts" || owner.Method == "dtr" || owner.Method == "cat")
+            {
+                var err = owner.Open(); if (err != null) Log.Write("Connection " + nm + ": push to talk on " + owner.Port + " failed: " + err);
+                lock (links) owners.Add(owner);
+            }
+            var ptt = owner.Method == "vox" || owner.Method == "" ? null : owner;
+            if (Connections.Has(c, "packet"))
+            {
+                bool std = Ports.Std == id;
+                var d = new DwCopy { ConnId = id, Name = nm, Index = k, AgwPort = std ? 8000 : Ports.Base + 10 * k, KissPort = std ? 8001 : 0, Ptt = ptt, Sig = sig };
+                try { d.Write(c, call); lock (links) copies[id] = d; d.Start(); }
+                catch (Exception ex) { Log.Write("Dire Wolf for " + nm + ": " + ex.Message); }
+            }
+            foreach (var kind in new[] { "fm", "hf" })
+            {
+                if (!Connections.Has(c, kind == "fm" ? "varafm" : "varahf")) continue;
+                string exe = Connections.S(c, kind + "Exe"); int port;
+                if (exe.Length > 0) { if (!int.TryParse(Connections.S(c, kind + "Port"), out port) || port <= 0) port = 8300; }   // a copy you made yourself, as before 3.33
+                else
+                {
+                    port = Ports.VaraBase + 10 * k + (kind == "hf" ? 5 : 0);
+                    try { exe = VaraCopy.Make(id, kind, port, Connections.S(c, "adevIn"), Connections.S(c, "adevOut")) ?? ""; } catch (Exception ex) { Log.Write("VARA " + kind.ToUpperInvariant() + " for " + nm + ": couldn't make its copy: " + ex.Message); exe = ""; }
+                }
+                var v = new VaraLink { ConnId = id, Kind = kind, Name = nm, Exe = exe, Port = port, Call = call, Ptt = ptt };
+                lock (links) links[v.Key] = v; v.Start();
+            }
+            lock (links) sigs[id] = sig;
         }
         public static void StopAll()
         {
+            List<string> ids; lock (links) ids = sigs.Keys.ToList();
+            foreach (var id in ids) StopConn(id);
             List<VaraLink> ls; List<PttOwner> os; lock (links) { ls = links.Values.ToList(); os = owners.ToList(); links.Clear(); owners.Clear(); byChannel.Clear(); }
             foreach (var l in ls) try { l.Stop(); } catch { }
             foreach (var o in os) try { o.Close(); } catch { }
@@ -5900,9 +6136,9 @@ namespace CommsUnit
             get { double v; return double.TryParse(Settings.Get("wlAprsFreq") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v >= 28 && v < 1300 ? v : 144.390; }
         }
         public static string BackText { get { return Back.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz"; } }
-        public static bool CanTune { get { if (KissTnc.Enabled) return false; var c = Jobs.AprsCat; if (c != null) return c.CanTune; var k = CatPtt.ForConfig(Jobs.TncConfPath()); return k != null && k.CanTune; } }
+        public static bool CanTune { get { if (KissTnc.Enabled) return KissTnc.TunePort.Length > 0; var c = Jobs.AprsCat; if (c != null) return c.CanTune; var k = CatPtt.ForConfig(Jobs.TncConfPath()); return k != null && k.CanTune; } }
         // 3.31: a KISS TNC radio (Bluetooth HT and the like) has no CAT here: APRS pauses, you tune it, and say when it's back
-        public static bool Manual { get { return KissTnc.Enabled; } }
+        public static bool Manual { get { return false; } }   // 3.32: no sharing by hand
         public static void Pause()
         {
             lock (gate) { Quiet = true; Held = "Waiting for you to put " + Connections.AprsName + " back on " + BackText + "."; }
@@ -5970,7 +6206,7 @@ namespace CommsUnit
                     if (!vlink.Ready) throw new Exception("VARA FM for the APRS radio didn't start: " + (vlink.LastError.Length > 0 ? vlink.LastError : "no answer on port " + VaraPort));
                     return vlink;
                 }
-                if (DwConf.HasOwnTx(Jobs.TncConfPath()))
+                if (!KissTnc.Enabled && DwConf.HasOwnTx(Jobs.TncConfPath()))
                 {
                     restarted = true;
                     Jobs.RestartTnc("Winlink on the APRS radio: Dire Wolf without its own beacons, digipeating or igate transmit");
@@ -6040,10 +6276,10 @@ namespace CommsUnit
             if (!Jobs.TncRunning) { Jobs.StartTnc(); for (int i = 0; i < 150 && Jobs.AprsCat == null; i++) Thread.Sleep(100); Thread.Sleep(1500); }
             lock (gate)
             {
-                var cat = Jobs.AprsCat; string err = cat == null ? "Dire Wolf (and with it the CAT control) isn't running." : !cat.Tune(Back) ? (cat.TuneError ?? "the radio didn't answer.") : null;
+                var cat = Jobs.AprsCat; string err = cat == null ? (KissTnc.Enabled ? "The radio's CAT port isn't open." : "Dire Wolf (and with it the CAT control) isn't running.") : !cat.Tune(Back) ? (cat.TuneError ?? "the radio didn't answer.") : null;
                 if (err != null) { Hold(err); Pub(); return Held; }
                 Held = null; Quiet = false; Log.Write("Winlink on " + Connections.AprsName + ": back on " + BackText + ", APRS transmitting is on again");
-                if (DwConf.HasOwnTx(Jobs.TncConfPath())) Jobs.RestartTnc("APRS back on " + BackText);
+                if (!KissTnc.Enabled && DwConf.HasOwnTx(Jobs.TncConfPath())) Jobs.RestartTnc("APRS back on " + BackText);
                 Pub(); return null;
             }
         }
@@ -9871,10 +10107,15 @@ namespace CommsUnit
         static string lastError = "";
         // 3.32: Dire Wolf names its radio ports "PortN ..." where N-1 is the radio channel, which is also the AGW port
         // number. Each is shown by the name of the connection on that channel.
-        static Dictionary<string, object> PortInfo(int i, string nm)
+        static Dictionary<string, object> PortInfo(int i, string nm, int off)
         {
             int ch = i; var m = System.Text.RegularExpressions.Regex.Match(nm, @"^Port(\d+)\b"); if (m.Success) ch = int.Parse(m.Groups[1].Value) - 1;
             string conn = null; bool fn = false;
+            if (off > 0)
+            {
+                var b = BackFor(off); var c = b == null ? null : Connections.List().FirstOrDefault(x => Connections.S(x, "id") == b.ConnId);
+                return new Dictionary<string, object> { { "n", off + ch }, { "name", c != null ? Connections.S(c, "name") : nm }, { "dw", nm }, { "packet", c != null && Connections.HasFn(c, "packet") }, { "aprs", false } };
+            }
             if (ch == 0) conn = Connections.AprsName;
             else
             {
@@ -9894,36 +10135,117 @@ namespace CommsUnit
         static string Cs(byte[] b, int off) { int n = 0; while (n < 10 && b[off + n] != 0) n++; return Encoding.ASCII.GetString(b, off, n).Trim().ToUpperInvariant(); }
         static void Write(int port, char kind, byte pid, string from, string to, byte[] data)
         {
+            if (port >= 10)   // 3.33: a connection's own Dire Wolf
+            {
+                var bk = BackFor(port); if (bk == null) throw new IOException("That connection's Dire Wolf isn't running.");
+                data = data ?? new byte[0]; var hb = Hdr(port % 10, kind, pid, from, to, data.Length);
+                lock (bk) { if (bk.ns == null) throw new IOException(bk.Err.Length > 0 ? bk.Err : "not connected to that connection's Dire Wolf"); bk.ns.Write(hb, 0, 36); if (data.Length > 0) bk.ns.Write(data, 0, data.Length); bk.ns.Flush(); }
+                return;
+            }
             if (RadioShare.Quiet && "CvDMVK".IndexOf(kind) >= 0) throw new IOException("Winlink is using the APRS radio right now, so the packet terminal can't transmit.");
             data = data ?? new byte[0]; var h = Hdr(port, kind, pid, from, to, data.Length);
             lock (gate) { if (ns == null) throw new IOException("not connected to Dire Wolf's AGW port"); ns.Write(h, 0, 36); if (data.Length > 0) ns.Write(data, 0, data.Length); ns.Flush(); }
         }
         static bool Ensure()
         {
+            bool fresh = false, main = false;
             lock (gate)
             {
-                if (cli != null && cli.Connected && ns != null) return true;
-                int p = Port; if (p == 0) { lastError = "Start the TNC first: the terminal uses Dire Wolf's AGW port."; return false; }
-                try
+                if (cli != null && cli.Connected && ns != null) main = true;
+                else
                 {
-                    cli = new TcpClient(); var ar = cli.BeginConnect("127.0.0.1", p, null, null);
-                    if (!ar.AsyncWaitHandle.WaitOne(3000) || !cli.Connected) { cli.Close(); cli = null; lastError = "Dire Wolf's AGW port " + p + " didn't answer."; return false; }
-                    cli.EndConnect(ar); cli.NoDelay = true; ns = cli.GetStream(); registered = ""; lastError = "";
-                    rd = new Thread(Reader) { IsBackground = true, Name = "agw" }; rd.Start();
+                    int p = Port;
+                    if (p == 0) lastError = "Start the TNC first: the terminal uses Dire Wolf's AGW port.";
+                    else
+                        try
+                        {
+                            cli = new TcpClient(); var ar = cli.BeginConnect("127.0.0.1", p, null, null);
+                            if (!ar.AsyncWaitHandle.WaitOne(3000) || !cli.Connected) { cli.Close(); cli = null; lastError = "Dire Wolf's AGW port " + p + " didn't answer."; }
+                            else
+                            {
+                                cli.EndConnect(ar); cli.NoDelay = true; ns = cli.GetStream(); registered = ""; lastError = "";
+                                rd = new Thread(Reader) { IsBackground = true, Name = "agw" }; rd.Start(); main = fresh = true;
+                            }
+                        }
+                        catch (Exception e) { cli = null; ns = null; lastError = "Couldn't reach Dire Wolf's AGW port: " + e.Message; }
                 }
-                catch (Exception e) { cli = null; ns = null; lastError = "Couldn't reach Dire Wolf's AGW port: " + e.Message; return false; }
             }
-            try { Write(0, 'G', 0, "", "", null); } catch { }
-            Register();
-            return true;
+            if (fresh) { try { Write(0, 'G', 0, "", "", null); } catch { } Register(); }
+            bool backs = EnsureBacks();   // 3.33: the connections' own Dire Wolfs, outside the main lock
+            if (!main && backs) lastError = "";
+            return main || backs;
         }
+        static bool EnsureBacks() { bool any = false; foreach (var bk in Backs()) if (EnsureBack(bk)) any = true; return any; }
         static void Register()
         {
             string me = Station.Call(); if (string.IsNullOrEmpty(me) || registered == me) return;
-            try { if (registered.Length > 0) Write(0, 'x', 0, registered, "", null); Write(0, 'X', 0, me, "", null); registered = me; } catch { }
+            try { if (ns != null) { if (registered.Length > 0) Write(0, 'x', 0, registered, "", null); Write(0, 'X', 0, me, "", null); registered = me; } } catch { }
         }
         public static void Reset() { lock (gate) { try { if (cli != null) cli.Close(); } catch { } cli = null; ns = null; registered = ""; } lock (sessions) foreach (var s in sessions.Values) if (s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed"); } Push(null); }
         static string Key(int port, string remote, string local) { return port + ":" + remote + ":" + local; }
+        // 3.33: each connection with packet has its own Dire Wolf. The terminal reaches copy k as ports 10k to 10k+9.
+        class Back { public int Base, Port; public string ConnId, Err = "", Reg = ""; public TcpClient cli; public NetworkStream ns; }
+        static readonly List<Back> backs = new List<Back>();
+        static List<Back> Backs() { lock (backs) return backs.ToList(); }
+        static Back BackFor(int port) { lock (backs) return backs.FirstOrDefault(b => b.Base == port / 10 * 10); }
+        public static int PortFor(string connId) { lock (backs) { var b = backs.FirstOrDefault(x => x.ConnId == connId); return b == null ? -1 : b.Base; } }
+        public static void SetCopies(List<DwCopy> cs)
+        {
+            List<Back> drop;
+            lock (backs)
+            {
+                drop = backs.Where(b => !cs.Any(c => c.Index * 10 == b.Base && c.AgwPort == b.Port && c.ConnId == b.ConnId)).ToList();
+                foreach (var b in drop) backs.Remove(b);
+                foreach (var c in cs) if (!backs.Any(b => b.Base == c.Index * 10)) backs.Add(new Back { Base = c.Index * 10, Port = c.AgwPort, ConnId = c.ConnId });
+            }
+            foreach (var b in drop) CloseBack(b, "*** That connection's Dire Wolf stopped");
+            lock (radioPorts) radioPorts.RemoveAll(r => { int n = Convert.ToInt32(r["n"]); return n >= 10 && !Backs().Any(b => b.Base == n / 10 * 10); });
+        }
+        public static void CopyReady(string connId) { var b = Backs().FirstOrDefault(x => x.ConnId == connId); if (b == null) return; CloseBack(b, null); EnsureBack(b); if (Accept) try { SetAccept(true); } catch { } }
+        static void CloseBack(Back b, string why)
+        {
+            lock (b) { try { if (b.cli != null) b.cli.Close(); } catch { } b.cli = null; b.ns = null; b.Reg = ""; }
+            if (why != null) lock (sessions) foreach (var s in sessions.Values.ToList()) if (s.RadioPort / 10 * 10 == b.Base && s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", why); }
+        }
+        static bool EnsureBack(Back b)
+        {
+            var d = DataLinks.CopyOf(b.ConnId);
+            lock (b)
+            {
+                if (b.cli != null && b.cli.Connected && b.ns != null) return true;
+                if (d == null || !d.Ready) { b.Err = "That connection's Dire Wolf isn't ready yet."; return false; }
+                try
+                {
+                    b.cli = new TcpClient(); var ar = b.cli.BeginConnect("127.0.0.1", b.Port, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(3000) || !b.cli.Connected) { b.cli.Close(); b.cli = null; b.Err = "Dire Wolf's AGW port " + b.Port + " didn't answer."; return false; }
+                    b.cli.EndConnect(ar); b.cli.NoDelay = true; b.ns = b.cli.GetStream(); b.Reg = ""; b.Err = "";
+                    var bb = b; new Thread(() => BackReader(bb)) { IsBackground = true, Name = "agw-" + b.Base }.Start();
+                }
+                catch (Exception e) { b.cli = null; b.ns = null; b.Err = "Couldn't reach Dire Wolf's AGW port: " + e.Message; return false; }
+            }
+            try { Write(b.Base, 'G', 0, "", "", null); } catch { }
+            string me = Station.Call();
+            if (!string.IsNullOrEmpty(me)) try { Write(b.Base, 'X', 0, me, "", null); b.Reg = me; } catch { }
+            return true;
+        }
+        static void BackReader(Back b)
+        {
+            var h = new byte[36];
+            try
+            {
+                while (true)
+                {
+                    NetworkStream st; lock (b) st = b.ns; if (st == null) return;
+                    if (!ReadAll(st, h, 36)) break;
+                    int len = BitConverter.ToInt32(h, 28); if (len < 0 || len > 65536) break;
+                    var data = new byte[len]; if (len > 0 && !ReadAll(st, data, len)) break;
+                    try { OnFrame(b.Base + (int)h[0] % 10, (char)h[4], Cs(h, 8), Cs(h, 18), data); } catch (Exception e) { Log.Write("Packet terminal: " + e.Message); }
+                }
+            }
+            catch { }
+            CloseBack(b, "*** Link to that connection's Dire Wolf closed");
+            Push(null);
+        }
         static void Line(Sess s, string dir, string text)
         {
             var l = new Dictionary<string, object> { { "n", Interlocked.Increment(ref seq) }, { "ts", Jobs.Now() }, { "dir", dir }, { "text", text } };
@@ -9958,7 +10280,7 @@ namespace CommsUnit
             {
                 case 'G':
                     {
-                        var t = Text(data).Split(';'); lock (radioPorts) { radioPorts.Clear(); int n; if (int.TryParse(t[0], out n)) for (int i = 0; i < n && i + 1 < t.Length; i++) { var nm = t[i + 1].Trim(); if (nm.Length == 0) continue; radioPorts.Add(PortInfo(i, nm)); } }
+                        var t = Text(data).Split(';'); int off = port / 10 * 10; lock (radioPorts) { radioPorts.RemoveAll(r => Convert.ToInt32(r["n"]) / 10 * 10 == off); int n; if (int.TryParse(t[0], out n)) for (int i = 0; i < n && i + 1 < t.Length; i++) { var nm = t[i + 1].Trim(); if (nm.Length == 0) continue; radioPorts.Add(PortInfo(i, nm, off)); } radioPorts.Sort((x, y) => Convert.ToInt32(x["n"]).CompareTo(Convert.ToInt32(y["n"]))); }
                         Push(null); return;
                     }
                 case 'X': if (data.Length > 0 && data[0] != 1) Log.Write("Packet terminal: Dire Wolf refused callsign " + from); return;
@@ -13931,6 +14253,12 @@ namespace CommsUnit
                     if (openErr != null) { say("KISS TNC: couldn't open " + Com + ": " + openErr.Message.TrimEnd('.') + ". Check the COM port in Configuration > TNC, and that no other program has it open."); code = 1; return; }
                     say("CommsUnit KISS TNC on " + Com + " at " + Baud + " baud.");
                     AgwKiss.Start();   // 3.31: connected packet (Winlink, the terminal) over this TNC
+                    if (TunePort.Length > 0)   // 3.33: the TH-D74/D75's other interface tunes it
+                    {
+                        var tc = new CatPtt { Protocol = "thd75", Port = TunePort, Baud = 9600 }; var te = tc.Open();
+                        if (te == null) { tuneCat = tc; Jobs.AprsCat = tc; say("KISS TNC: tuning by CAT on " + TunePort + " (Kenwood TH-D74/D75)."); RadioShare.OnCatReady(); }
+                        else say("KISS TNC: couldn't open the tuning port " + TunePort + ": " + te + ". Winlink can't borrow this radio until it opens.");
+                    }
                     // Optional text commands first, for TNCs that need switching into KISS mode (one per line).
                     var init = Settings.Get("kissInit") ?? "";
                     foreach (var l in init.Replace("\r\n", "\n").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0))
@@ -13964,7 +14292,9 @@ namespace CommsUnit
                 }
             }) { IsBackground = true, Name = "kiss-tnc" }.Start();
         }
-        public void Stop() { AgwKiss.Stop(); stopping = true; try { if (sp != null) sp.Close(); } catch { } try { if (io != null) io.Close(); } catch { } try { if (lst != null) lst.Stop(); } catch { } done.WaitOne(3000); }
+        static CatPtt tuneCat;
+        public static string TunePort { get { return (Settings.Get("kissCatPort") ?? "").Trim(); } }
+        public void Stop() { AgwKiss.Stop(); if (tuneCat != null) { try { tuneCat.Close(); } catch { } if (Jobs.AprsCat == tuneCat) Jobs.AprsCat = null; tuneCat = null; } stopping = true; try { if (sp != null) sp.Close(); } catch { } try { if (io != null) io.Close(); } catch { } try { if (lst != null) lst.Stop(); } catch { } done.WaitOne(3000); }
 
         public void SendRaw(byte[] kissFrame) { WriteSerial(kissFrame); }
         void WriteSerial(byte[] b) { lock (wgate) { if (io != null) io.Write(b, 0, b.Length); else sp.Write(b, 0, b.Length); } }
@@ -14201,7 +14531,7 @@ namespace CommsUnit
                 if (!args.Any(a => a.StartsWith("-x")))
                 {
                     var srcConf = runArgs != null ? runArgs[runArgs.IndexOf("-c") + 1] : cp; List<string> skipped;
-                    string trimmed = null; try { trimmed = DwConf.WithoutMissingData(srcConf, out skipped); } catch (Exception ex) { skipped = new List<string>(); Log.Write("Data connections check: " + ex.Message); }
+                    string trimmed = null; skipped = new List<string>();   // 3.33: data radios run their own Dire Wolf, so nothing to leave out here
                     if (trimmed != null)
                     {
                         if (runArgs == null) runArgs = new List<string>(args);
@@ -14218,7 +14548,7 @@ namespace CommsUnit
                 try
                 {
                     string userConf = ConfPath(args, cwd), userText = File.Exists(userConf) ? File.ReadAllText(userConf) : "";
-                    RunningRuntime = Beacons.Runtime(userText) ?? userText;
+                    RunningRuntime = Ports.ForDw(Beacons.Runtime(userText) ?? userText);
                     string from = ConfPath(runArgs ?? args, cwd); var rt = File.Exists(from) ? Beacons.Runtime(File.ReadAllText(from)) : null;
                     if (rt != null)
                     {
@@ -14230,6 +14560,20 @@ namespace CommsUnit
                     }
                 }
                 catch (Exception ex) { Log.Write("Couldn't make Dire Wolf's run copy, so it sends its own beacons: " + ex.Message); }
+                // 3.33: data radios have their own Dire Wolf, and CommsUnit's links use private ports
+                try
+                {
+                    string from = ConfPath(runArgs ?? args, cwd), t0 = File.Exists(from) ? File.ReadAllText(from) : null, t1 = Ports.ForDw(t0);
+                    if (t0 != null && t1 != t0.Replace("\r\n", "\n"))
+                    {
+                        string outp = Path.Combine(Program.AppDataDir, "direwolf-run.conf");
+                        if (!string.Equals(Path.GetFullPath(from), Path.GetFullPath(outp), StringComparison.OrdinalIgnoreCase)) t1 = "# Made by CommsUnit from " + from + ". Edit the original, not this copy.\n" + t1;
+                        File.WriteAllText(outp, t1);
+                        if (runArgs == null) runArgs = new List<string>(args);
+                        int ci = runArgs.IndexOf("-c"); if (ci >= 0 && ci + 1 < runArgs.Count) runArgs[ci + 1] = outp; else { runArgs.Insert(0, outp); runArgs.Insert(0, "-c"); }
+                    }
+                }
+                catch (Exception ex) { Log.Write("Couldn't make Dire Wolf's run copy for its ports: " + ex.Message); }
             }
             if (tool == "direwolf" && RadioShare.Quiet && !args.Any(a => a.StartsWith("-x")))
             {
@@ -14440,7 +14784,7 @@ namespace CommsUnit
         public static volatile bool RunsBeaconsHere;   // 3.29: the running Dire Wolf leaves the beacons to CommsUnit
         public static string RunningRuntime;           // what the running Dire Wolf was started with, to tell whether a save needs a restart
         static string Norm(string t) { return string.Join("\n", t.Replace("\r\n", "\n").Split('\n').Select(l => System.Text.RegularExpressions.Regex.Replace(l.Trim(), @"\s+", " ")).Where(l => l.Length > 0 && !l.StartsWith("#"))); }
-        public static bool NeedsRestartFor(string newText) { var rt = Beacons.Runtime(newText) ?? newText; return RunningRuntime == null || Norm(rt) != Norm(RunningRuntime); }   // the APRS radio's CAT control while Dire Wolf runs (3.28: tuned for Winlink)
+        public static bool NeedsRestartFor(string newText) { var rt = Ports.ForDw(Beacons.Runtime(newText) ?? newText); return RunningRuntime == null || Norm(rt) != Norm(RunningRuntime); }   // the APRS radio's CAT control while Dire Wolf runs (3.28: tuned for Winlink)
         public static DateTime LastRx = DateTime.MinValue;   // last packet heard on the radio
         // The config the TNC uses (or will use): the -c from the last start, in the Dire Wolf folder.
         public static string TncConfPath()
@@ -14494,6 +14838,7 @@ namespace CommsUnit
             ShuttingDown = true;
             try { Demo.StopRecording(); } catch { }   // a recording in progress is saved, not lost
             try { Sdr.StopAll(); } catch { }
+            try { DataLinks.StopAll(); } catch { }   // 3.33: the connections' own Dire Wolfs and VARAs
             try { IsCache.Save(); } catch { }
             try { RfCache.Save(); } catch { }
             try { AcTypes.Save(); } catch { }
@@ -15126,7 +15471,7 @@ namespace CommsUnit
                                 if (isTest) { if (terr != null) { SendJson(s, new Dictionary<string, object> { { "error", terr } }, 400); return; } SendJson(s, KissTest.State()); return; }
                             }
                             else if (r.Q.ContainsKey("test")) { SendJson(s, KissTest.State()); return; }
-                            var keys = new[] { "tncType", "kissCom", "kissBaud", "kissTcp", "kissRemote", "kissTxDelay", "kissPersist", "kissSlot", "kissParams", "kissInit" };
+                            var keys = new[] { "tncType", "kissCom", "kissBaud", "kissTcp", "kissRemote", "kissTxDelay", "kissPersist", "kissSlot", "kissParams", "kissInit", "kissCatPort" };
                             if (r.Method == "POST") { var b = Body(r); foreach (var k in keys) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? ""); }
                             var o = new Dictionary<string, object>();
                             foreach (var k in keys) o[k] = Settings.Get(k) ?? "";
@@ -15480,6 +15825,15 @@ namespace CommsUnit
                             {
                                 var b = Body(r); string act = Str(b, "action");
                                 if (act == "dismiss") { Settings.Set("connNotice", null); SendJson(s, Connections.Get()); return; }
+                                if (b.ContainsKey("stdPorts") || b.ContainsKey("privPortBase"))   // 3.33: who shares 8000/8001, and where CommsUnit's own ports start
+                                {
+                                    string was = Ports.Std; int wasBase = Ports.Base;
+                                    if (b.ContainsKey("privPortBase")) { int pb; if (!int.TryParse(Str(b, "privPortBase"), out pb) || pb < 1025 || pb > 64000) throw new Exception("Pick a starting port from 1025 to 64000."); Settings.Set("privPortBase", pb.ToString()); }
+                                    if (b.ContainsKey("stdPorts")) Settings.Set("stdPorts", Str(b, "stdPorts") ?? "none");
+                                    DataLinks.Reload();
+                                    if ((was == "aprs") != (Ports.Std == "aprs") || wasBase != Ports.Base) if (Jobs.TncRunning && !KissTnc.Enabled) ThreadPool.QueueUserWorkItem(_ => { try { Jobs.RestartTnc("ports changed"); } catch { } });
+                                    SendJson(s, Connections.Get()); return;
+                                }
                                 if (b.ContainsKey("aprsName")) Connections.SetAprsName(Str(b, "aprsName"));
                                 if (b.ContainsKey("list")) Connections.Save(b["list"]);
                                 else if (act != null && !b.ContainsKey("aprsName"))
