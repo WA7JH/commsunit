@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.31.0.0")]
+[assembly: AssemblyVersion("3.32.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.31.0.0")]
+[assembly: AssemblyFileVersion("3.32.0.0")]
 
 namespace CommsUnit
 {
@@ -251,6 +251,7 @@ namespace CommsUnit
             }
             else Log.Write("Self-test OK");
 
+            try { Connections.Migrate(); } catch (Exception ex) { Log.Write("Connections: couldn't move to the 3.32 layout: " + ex.Message); }
             // A serial KISS TNC that's been set up starts on its own, like Dire Wolf with a sound card.
             if (Background || Settings.Get("autoStart") == "true" || (KissTnc.Enabled && !string.IsNullOrEmpty(Settings.Get("kissCom")) && Settings.Get("kissAuto") != "false"))
             {
@@ -2232,6 +2233,7 @@ namespace CommsUnit
             if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240) Settings.Set("wlAuto", m.ToString()); }
             if (S("aprsVara") != null) Settings.Set("wlAprsVara", S("aprsVara") == "True" || S("aprsVara") == "true" || S("aprsVara") == "1" ? "1" : null);
             if (S("aprsVaraPort") != null) { int vp; if (S("aprsVaraPort").Trim().Length == 0) Settings.Set("wlAprsVaraPort", null); else if (int.TryParse(S("aprsVaraPort"), out vp) && vp > 1024 && vp < 65000) Settings.Set("wlAprsVaraPort", vp.ToString()); else throw new Exception("VARA's TCP port is a number like 8300."); }
+            if (S("aprsShare") != null && KissTnc.Enabled && (S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1")) throw new Exception("CommsUnit can't tune a radio on a KISS TNC, so it can't share it with Winlink. A TNC connection carries one function.");
             if (S("aprsShare") != null) Settings.Set("wlAprsShare", S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1" ? "1" : null);
             if (S("aprsFreq") != null) { double f; if (S("aprsFreq").Trim().Length == 0) Settings.Set("wlAprsFreq", null); else if (double.TryParse(S("aprsFreq"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) && f >= 28 && f < 1300) Settings.Set("wlAprsFreq", f.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture)); else throw new Exception("The APRS frequency is in MHz, like 144.390."); }
             if (S("p2p") != null) { Settings.Set("wlP2P", S("p2p").StartsWith("packet:") ? S("p2p") : null); if (P2PPath.Length == 0) StopListener(); else ThreadPool.QueueUserWorkItem(_ => StartListener()); }
@@ -2327,9 +2329,11 @@ namespace CommsUnit
             foreach (var c in Connections.List())
             {
                 string id = Connections.S(c, "id"), nm = Connections.S(c, "name"); if (string.IsNullOrEmpty(nm)) nm = "Data radio";
-                if (Connections.Has(c, "packet") && pk < 2) { pk++; l.Add(new Dictionary<string, object> { { "id", "packet:" + id }, { "kind", "packet" }, { "name", "Packet on " + nm }, { "ch", pk * 2 }, { "ready", Jobs.TncRunning }, { "conn", id }, { "cat", CanTuneConn(id) } }); }
+                bool wl = Connections.HasFn(c, "winlink"), wlPk = wl && Connections.WlHas(c, "packet");
+                if (Connections.Has(c, "packet") && pk < 2 && !wlPk) pk++;
+                else if (Connections.Has(c, "packet") && pk < 2) { pk++; l.Add(new Dictionary<string, object> { { "id", "packet:" + id }, { "kind", "packet" }, { "name", "Packet on " + nm }, { "ch", pk * 2 }, { "ready", Jobs.TncRunning }, { "conn", id }, { "cat", CanTuneConn(id) } }); }
                 foreach (var k in new[] { "fm", "hf" })
-                    if (Connections.Has(c, "vara" + k))
+                    if (wl && Connections.Has(c, "vara" + k))
                     {
                         var v = DataLinks.Get(id + ":" + k);
                         l.Add(new Dictionary<string, object> { { "id", "vara" + k + ":" + id }, { "kind", "vara" + k }, { "name", "VARA " + k.ToUpper() + " on " + nm }, { "ready", v != null && v.Ready },
@@ -2669,7 +2673,7 @@ namespace CommsUnit
                 if (string.IsNullOrEmpty(gw)) gw = um.Groups[2].Value.ToUpperInvariant();
             }
             lock (sessGate) { if (busy) throw new Exception("A Winlink session is already running."); busy = true; }
-            VaraLink vara = null; int varaPort = 8300; bool shared = false;
+            VaraLink vara = null; int varaPort = 8300; bool shared = false; DataLinks.PttOwner tunedOwn = null; double homeMhz = 0;
             lastRun = Jobs.Now(); int inBefore = Count("in"), outBefore = Count("out"); string output = "";
             Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true } } } });
             try
@@ -2689,6 +2693,7 @@ namespace CommsUnit
                     if (own != null && own.CanTune)
                     {
                         if (!own.Tune(tuneMhz)) throw new Exception("The radio wasn't tuned, so nothing was sent. " + (own.TuneError ?? "Check its CAT settings."));
+                        tunedOwn = own; homeMhz = Connections.HomeMhz(Str(path, "conn"));
                         Thread.Sleep(1500);
                     }
                 }
@@ -2726,6 +2731,8 @@ namespace CommsUnit
                 try { WriteConfig(null); } catch { }   // the password stays in CommsUnit's encrypted store, not in Pat's file
                 if (vara != null) try { vara.EndProxy(); } catch { }
                 if (shared) try { RadioShare.End(); } catch (Exception ex) { Log.Write("Winlink on the APRS radio: " + ex.Message); }
+                // 3.32: a shared radio goes back to its home frequency after Winlink borrowed it
+                if (tunedOwn != null && homeMhz > 0) try { if (!tunedOwn.Tune(homeMhz)) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch { }
                 ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2000); try { StartListener(); } catch { } });
                 busy = false; Changed("session");
             }
@@ -3411,9 +3418,88 @@ namespace CommsUnit
                   if (arr != null) foreach (var x in arr) { var d = x as Dictionary<string, object>; if (d != null) o.Add(d); }
                   // 3.30: connections saved before names were required get one, never the same as another
                   var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { (Settings.Get("aprsConnName") ?? "APRS radio").Trim() };
-                  foreach (var d in o) { string n = Convert.ToString(d.ContainsKey("name") ? d["name"] : "").Trim(), b0 = n.Length > 0 ? n : "Data radio", nm = b0; for (int i = 2; !used.Add(nm); i++) nm = b0 + " " + i; d["name"] = nm; }
+                  foreach (var d in o) { string n = Convert.ToString(d.ContainsKey("name") ? d["name"] : "").Trim(), b0 = n.Length > 0 ? n : "Data radio", nm = b0; for (int i = 2; !used.Add(nm); i++) nm = b0 + " " + i; d["name"] = nm; Shape(d); }
                   return o; }
             catch { return new List<Dictionary<string, object>>(); }
+        }
+        // 3.32: a connection = a radio + an interface + its functions. Older data connections only listed modes
+        // (packet, varafm, varahf); their functions come from those, keeping everything they did before.
+        public static readonly string[] Functions = { "winlink", "packet" };
+        static List<string> Strs(object v)
+        {
+            var l = new List<string>(); if (v == null) return l;
+            if (v is string) { if (((string)v).Length > 0) l.Add((string)v); return l; }
+            var e = v as System.Collections.IEnumerable; if (e != null) foreach (var x in e) if (x != null) l.Add(Convert.ToString(x));
+            return l;
+        }
+        public static void Shape(Dictionary<string, object> d)
+        {
+            var modes = Strs(d.ContainsKey("modes") ? d["modes"] : null);
+            if (!d.ContainsKey("functions") || Strs(d["functions"]).Count == 0)
+            {
+                var f = new List<string>();
+                if (modes.Any(m => m.StartsWith("vara")) || modes.Contains("packet")) f.Add("winlink");
+                if (modes.Contains("packet")) f.Add("packet");
+                d["functions"] = f.ToArray();
+                if (f.Count > 1) d["kept"] = true;   // did both before 3.32 on one frequency: kept, and the card says so
+            }
+            if (!d.ContainsKey("wlModes")) d["wlModes"] = HasFn(d, "winlink") ? modes.ToArray() : new string[0];
+            if (!d.ContainsKey("iface") || S(d, "iface").Length == 0) d["iface"] = "sound";
+            d["tunable"] = S(d, "ptt") == "cat";
+        }
+        public static bool WlHas(Dictionary<string, object> c, string mode) { return c != null && (c.ContainsKey("wlModes") ? Strs(c["wlModes"]) : Strs(c.ContainsKey("modes") ? c["modes"] : null)).Contains(mode); }
+        public static bool HasFn(Dictionary<string, object> c, string fn) { return c != null && Strs(c.ContainsKey("functions") ? c["functions"] : null).Contains(fn); }
+        public static double HomeMhz(string id)
+        {
+            var c = List().FirstOrDefault(x => S(x, "id") == id); double v;
+            return c != null && double.TryParse(S(c, "homeFreq"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v > 1 && v < 3000 ? v : 0;
+        }
+        public static string Notice { get { return Settings.Get("connNotice") ?? ""; } }
+        // Once, on the first start of 3.32: functions written into the saved list (the old list is kept as connectionsV1),
+        // and the 3.31 "Winlink packet too, you tune the radio by hand" option on a KISS TNC retired.
+        public static void Migrate()
+        {
+            if (Settings.Get("connModel") == "2") return;
+            var raw = Settings.Get("connections");
+            if (!string.IsNullOrEmpty(raw) && string.IsNullOrEmpty(Settings.Get("connectionsV1"))) Settings.Set("connectionsV1", raw);
+            var l = List(); if (l.Count > 0) Settings.Set("connections", Program.Json.Serialize(l));
+            if (KissTnc.Enabled && Settings.Get("wlAprsShare") == "1")
+            {
+                Settings.Set("wlAprsShare", null);
+                Settings.Set("connNotice", "Winlink by hand-tuning on " + AprsName + " was turned off: CommsUnit now shares a radio only when it can tune it. " + AprsName + " carries APRS. For Winlink, add a connection for a radio CommsUnit can tune, or one that only does Winlink.");
+                Log.Write("Connections: turned off Winlink by hand-tuning on the KISS TNC (3.32 shares only radios CommsUnit can tune)");
+            }
+            Settings.Set("connModel", "2");
+            Log.Write("Connections: moved to the 3.32 layout (" + l.Count + " data connection" + (l.Count == 1 ? "" : "s") + ")");
+        }
+        // One device, one connection: a sound card or COM port belongs to one connection.
+        static string Dev(string v) { return (v ?? "").Trim().ToLowerInvariant(); }
+        public static string AprsDevice()
+        {
+            try
+            {
+                if (KissTnc.Enabled) return null;
+                var cp = Jobs.TncConfPath(); if (cp == null || !File.Exists(cp)) return null;
+                foreach (var l in File.ReadAllLines(cp))
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(l, @"^\s*ADEVICE0?\s+(""[^""]*""|\S+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (m.Success) return m.Groups[1].Value.Trim('"');
+                }
+            } catch { }
+            return null;
+        }
+        public static string DeviceClash(System.Collections.IEnumerable list)
+        {
+            var cards = new Dictionary<string, string>(); var ports = new Dictionary<string, string>();
+            var aprsDev = Dev(AprsDevice()); if (aprsDev.Length > 0 && aprsDev != "udp:7355") cards[aprsDev] = AprsName;
+            if (KissTnc.Enabled && !KissTnc.Com.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase)) ports[Dev(KissTnc.Com)] = AprsName;
+            foreach (var c in list.OfType<Dictionary<string, object>>())
+            {
+                string nm = S(c, "name"), a = Dev(S(c, "adevIn")), p = S(c, "ptt") == "vox" ? "" : Dev(S(c, "pttPort")); string other;
+                if (a.Length > 0) { if (cards.TryGetValue(a, out other)) return nm + " and " + other + " can't both use the sound card " + S(c, "adevIn") + ". One device, one connection."; cards[a] = nm; }
+                if (p.Length > 0) { if (ports.TryGetValue(p, out other)) return nm + " and " + other + " can't both use " + S(c, "pttPort") + ". One device, one connection."; ports[p] = nm; }
+            }
+            return null;
         }
         public static string S(Dictionary<string, object> c, string k) { object v; return c != null && c.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
         public static bool Has(Dictionary<string, object> c, string mode)
@@ -3440,7 +3526,23 @@ namespace CommsUnit
                 string n = Convert.ToString(c.ContainsKey("name") ? c["name"] : "").Trim();
                 if (n.Length == 0) throw new Exception("Every connection needs a name.");
                 if (!seen.Add(NameKey(n))) throw new Exception("Two connections can't both be called " + n + ".");
+                var fns = Strs(c.ContainsKey("functions") ? c["functions"] : null).Where(f => Functions.Contains(f)).Distinct().ToList();
+                if (fns.Count == 0) throw new Exception("Pick what " + n + " is for: Winlink or Packet.");
+                bool tunable = S(c, "ptt") == "cat", kept = c.ContainsKey("kept") && Convert.ToString(c["kept"]) == "True";
+                if (fns.Count > 1 && !tunable && !kept) throw new Exception(n + " can only have one function: CommsUnit can share a radio only when it can tune it (CAT push to talk).");
+                c["functions"] = fns.ToArray();
+                var modes = Strs(c.ContainsKey("modes") ? c["modes"] : null);
+                if (fns.Contains("packet") && !modes.Contains("packet")) modes.Insert(0, "packet");
+                if (!fns.Contains("winlink")) modes.RemoveAll(m => m.StartsWith("vara"));
+                var wlm = c.ContainsKey("wlModes") ? Strs(c["wlModes"]) : modes.ToList();
+                wlm = fns.Contains("winlink") ? wlm.Where(m => m == "packet" || m.StartsWith("vara")).Distinct().ToList() : new List<string>();
+                if (fns.Contains("winlink") && wlm.Count == 0) throw new Exception("Pick how " + n + " reaches Winlink: packet, VARA FM or VARA HF.");
+                foreach (var m in wlm) if (!modes.Contains(m)) modes.Add(m);
+                c["wlModes"] = wlm.ToArray();
+                c["modes"] = modes.ToArray();
+                Shape(c);
             }
+            var clash = DeviceClash((System.Collections.IEnumerable)list); if (clash != null) throw new Exception(clash);
             Settings.Set("connections", Program.Json.Serialize(list));
             DataLinks.Reload();
         }
@@ -3460,7 +3562,7 @@ namespace CommsUnit
             var st = new Dictionary<string, object>();
             foreach (var l in DataLinks.All()) st[l.Key] = l.Status();
             return new Dictionary<string, object> { { "list", List() }, { "status", st }, { "aprsName", AprsName },
-                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "fake", Devices.Fake } };
+                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "fake", Devices.Fake }, { "notice", Notice } };
         }
     }
 
@@ -9767,6 +9869,21 @@ namespace CommsUnit
         static readonly Dictionary<string, Sess> sessions = new Dictionary<string, Sess>();
         static readonly List<Dictionary<string, object>> radioPorts = new List<Dictionary<string, object>>();
         static string lastError = "";
+        // 3.32: Dire Wolf names its radio ports "PortN ..." where N-1 is the radio channel, which is also the AGW port
+        // number. Each is shown by the name of the connection on that channel.
+        static Dictionary<string, object> PortInfo(int i, string nm)
+        {
+            int ch = i; var m = System.Text.RegularExpressions.Regex.Match(nm, @"^Port(\d+)\b"); if (m.Success) ch = int.Parse(m.Groups[1].Value) - 1;
+            string conn = null; bool fn = false;
+            if (ch == 0) conn = Connections.AprsName;
+            else
+            {
+                int pk = 0;
+                foreach (var c in Connections.List())
+                    if (Connections.Has(c, "packet") && pk < 2) { pk++; if (pk * 2 == ch) { conn = Connections.S(c, "name"); fn = Connections.HasFn(c, "packet"); break; } }
+            }
+            return new Dictionary<string, object> { { "n", ch }, { "name", conn ?? nm }, { "dw", nm }, { "packet", fn }, { "aprs", ch == 0 } };
+        }
         static byte[] Hdr(int port, char kind, byte pid, string from, string to, int len)
         {
             var h = new byte[36]; h[0] = (byte)port; h[4] = (byte)kind; h[6] = pid;
@@ -9841,7 +9958,7 @@ namespace CommsUnit
             {
                 case 'G':
                     {
-                        var t = Text(data).Split(';'); lock (radioPorts) { radioPorts.Clear(); int n; if (int.TryParse(t[0], out n)) for (int i = 0; i < n && i + 1 < t.Length; i++) radioPorts.Add(new Dictionary<string, object> { { "n", i }, { "name", t[i + 1].Trim() } }); }
+                        var t = Text(data).Split(';'); lock (radioPorts) { radioPorts.Clear(); int n; if (int.TryParse(t[0], out n)) for (int i = 0; i < n && i + 1 < t.Length; i++) { var nm = t[i + 1].Trim(); if (nm.Length == 0) continue; radioPorts.Add(PortInfo(i, nm)); } }
                         Push(null); return;
                     }
                 case 'X': if (data.Length > 0 && data[0] != 1) Log.Write("Packet terminal: Dire Wolf refused callsign " + from); return;
@@ -15362,6 +15479,7 @@ namespace CommsUnit
                             if (r.Method == "POST")
                             {
                                 var b = Body(r); string act = Str(b, "action");
+                                if (act == "dismiss") { Settings.Set("connNotice", null); SendJson(s, Connections.Get()); return; }
                                 if (b.ContainsKey("aprsName")) Connections.SetAprsName(Str(b, "aprsName"));
                                 if (b.ContainsKey("list")) Connections.Save(b["list"]);
                                 else if (act != null && !b.ContainsKey("aprsName"))

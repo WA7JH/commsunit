@@ -123,15 +123,34 @@ Clicking a callsign almost anywhere opens it on the map.
 
 ### Connections: your radios
 
-**Configuration > Connections** lists every connection CommsUnit uses, one card each (3.30):
+**Configuration > Connections** lists every connection CommsUnit uses (3.32). A **connection** is a radio, how it connects to this computer, and what it's for:
 
-- **Every connection has a name you choose,** like "Shack 2m" or "EOC HF". CommsUnit shows it everywhere: on its card, in Winlink's **Send/receive by**, the **APRS paused** chip, the log, and to linked stations. No two connections can have the same name. Under the name, the card shows how it connects, the radio, sound card and push to talk.
-- **How it connects:** a **Sound card interface** (Digirig, SignaLink, a radio's USB sound card) runs packet through Dire Wolf and can also run VARA for Winlink. A **Hardware TNC (KISS)** carries APRS and packet: a USB or serial TNC, or a Bluetooth one (BTECH UV-PRO and UV-50PRO, VGC VR-N76, Mobilinkd, Kenwood TH-D74/D75 and the like) once Windows has paired it and given it a COM port. Bluetooth LE-only devices don't get a COM port, so they can't be used.
-- **What it's allowed to carry:** tick **Packet**, **VARA FM** and/or **VARA HF**. Tick only Packet to keep a sound card connection on packet. One connection can carry several: it listens for every mode it carries and answers in whichever mode a station calls in.
-- **APRS** runs on one connection at a time; its card has the **APRS** chip, and its settings are the sections below the cards (TNC, radio and interface, sound and push to talk). **Rename** gives it a name. To move APRS to another sound card connection, click **Use for APRS** on that connection's card: it becomes the APRS connection, and the old APRS setup becomes a data connection (push to talk has to be RTS, DTR, CAT or none to move). The TNC restarts to pick up the change.
-- **Sharing:** if the APRS connection's radio is controlled over CAT, its card offers **Winlink packet too** and **Winlink VARA FM too** (see Winlink on the APRS radio).
+- **How it connects (the interface):** a **Radio sound modem** (Digirig, SignaLink, DRA-50), **Direct to the radio** (the radio's own USB sound card and CAT, like an IC-7300), or a **TNC** (TinyTrak, Kantronics, Mobilinkd, a radio's KISS mode, over USB, serial or Bluetooth). Bluetooth LE-only devices don't get a COM port, so they can't be used.
+- **What it's for (its functions):** a transmitting radio carries **APRS**, **Winlink** or **Packet** (the packet terminal, BBSes and nodes). An SDR on this computer is a receive-only radio for **ADS-B** and **AIS**.
+- **The rule of thumb:** a radio attached to this computer is a *radio connection*. Data that arrives over a network (APRS-IS, aircraft and ship feeds, linked CommsUnits, the weather station) is a *feed or link*, listed separately under **Feeds and links**.
 
-**Add a connection** walks through four steps: the connection (its name, how it connects and what it carries), the radio and cable (picking your radio fills in the rest), sound card and push to talk, then a check before saving. Each radio needs its own sound card.
+The page has two parts:
+
+- **Radio connections:** one card each, with its name, its functions as chips, how it connects, the radio, sound card, push to talk and frequency, and what it's doing. With more than one function on the page, the chips above the cards (**All**, **APRS**, **Winlink**, **Packet**, **ADS-B**, **AIS**) show only the connections for one function.
+- **Feeds and links:** APRS-IS, aircraft and ship feeds from the network, the weather station, and other CommsUnits. **Change** on each opens its settings.
+
+Rules that keep things simple:
+
+- **Every connection has a name you choose,** like "Shack 2m" or "EOC HF". CommsUnit shows it everywhere: on its card, in Winlink's **Send/receive by**, the packet terminal, the **APRS paused** chip, the log, and to linked stations. No two connections can have the same name.
+- **One device, one connection.** A sound card or COM port belongs to one connection. CommsUnit says which connection already has it.
+- **Sharing a radio:** a connection can have more than one function only when CommsUnit can tune the radio (CAT push to talk: Icom, Kenwood, Yaesu or AnyTone AT-D578). Its card then shows **Shared radio**. One function is the home function and the radio sits on the home frequency; when Winlink borrows the radio, CommsUnit tunes it to the gateway, then back to the home frequency. A radio CommsUnit can't tune, and any TNC connection, has one function.
+- **Kept from before 3.32:** a connection that did Winlink and Packet on one frequency before 3.32 keeps both, and its card says so. If you change its functions, the rule applies.
+
+**APRS** runs on one connection at a time; its card has the **APRS** chip, and its settings are the sections below the cards (TNC, radio and interface, sound and push to talk). **Rename** gives it a name. To move APRS to another sound card connection, click **Use for APRS** on that connection's card: it becomes the APRS connection, and the old APRS setup becomes a data connection (push to talk has to be RTS, DTR, CAT or none to move). The TNC restarts to pick up the change. If CommsUnit can tune the APRS radio, its card has a **Shared radio** box: **Winlink packet borrows it** and **Winlink VARA FM borrows it** (see Winlink on the APRS radio).
+
+**Add a connection** lists radios on this computer (APRS; Winlink or Packet; SDR receiver) and feeds or links (APRS-IS, aircraft and ship feeds, another CommsUnit, the weather station). A Winlink or Packet connection takes four steps:
+
+1. **Name and radio:** the connection's name, and the radio (picking your radio fills in the rest).
+2. **Interface:** how it connects, the sound card, and push to talk. Choosing **CAT command** lets CommsUnit tune the radio, so it can share it between functions.
+3. **Functions:** **Winlink** (tick how it goes out: packet, VARA FM and/or VARA HF; it listens for each and answers in whichever mode a station calls in) and/or **Packet**. A radio CommsUnit can't tune gets one. With both on a radio CommsUnit can tune, the **Shared radio** box sets the home function and home frequency. Packet speed is here too.
+4. **Check and save,** with the one-time VARA setup if it uses VARA.
+
+The packet terminal's **Connection** list shows each radio by its connection name, Packet connections first.
 
 - **Packet** on a data radio is another Dire Wolf channel (channel 2 for the first data radio, 4 for the second). CommsUnit writes it as a marked section at the end of direwolf.conf; change it on the Connections page, not in the file. Dire Wolf can run packet on two data radios besides APRS. Programs that use Dire Wolf's AGW port, such as Winlink Express, can use these channels.
 - **If a data radio's sound card isn't plugged in,** Dire Wolf starts without that radio, so APRS still works, and CommsUnit says so.
@@ -445,7 +464,7 @@ On the Winlink page, **Send/receive by** starts at **Automatic**. With mail in t
 2. It tunes the radio to the gateway over CAT. For packet the session runs through Dire Wolf. For VARA FM, Dire Wolf stops so VARA can have the sound card (APRS receive pauses too), and CommsUnit keeps the radio's COM port for tuning and push to talk.
 3. It tunes the radio back to the APRS frequency, starts Dire Wolf again if it stopped, and turns APRS on again.
 
-**Winlink packet on a KISS or Bluetooth TNC (3.31).** A KISS TNC only passes frames, so CommsUnit does the connected-packet part itself (AX.25: connecting, numbering and acknowledging frames, resending what wasn't heard) and offers it to Pat and the packet terminal the way Dire Wolf does, on AGWPE port 8010. On the APRS card, tick **Winlink packet too (you tune the radio by hand)**. Such radios have no CAT control here, so for each session: click **Connect** on a gateway from the list; CommsUnit pauses APRS and tells you the frequency; tune the radio and click OK; when the session is over, put the radio back on the APRS frequency and click **It's back on 144.390 MHz** on the Winlink page. Automatic routing never uses a hand-tuned radio. VARA needs a sound card connection.
+**Winlink packet on a KISS or Bluetooth TNC (3.31).** A KISS TNC only passes frames, so CommsUnit does the connected-packet part itself (AX.25: connecting, numbering and acknowledging frames, resending what wasn't heard) and offers it to Pat and the packet terminal the way Dire Wolf does, on AGWPE port 8010. Since 3.32 a TNC connection has one function: CommsUnit can't tune a radio on a TNC, so the 3.31 "you tune the radio by hand" option is gone, and updating to 3.32 turns it off (the Connections page says so once).
 
 **VARA FM for the APRS radio** is a copy of VARA FM with its own settings, so a VARA FM you use with another radio is left alone. On the APRS card, **Set it up** copies your installed VARA FM and opens the copy: in its Settings, choose the APRS radio's sound card (the Digirig) once. If another VARA FM uses TCP port 8300, give the copy another port in its settings and the same port on the APRS card.
 
@@ -1110,9 +1129,9 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 
 ### ICS forms
 
-**Operate > ICS forms** fills in ICS forms and sends them to linked CommsUnits. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 309:
+**Operate > ICS forms** fills in ICS forms and sends them to linked CommsUnits. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 217A and 309:
 
-- **Incident Action Plan:** 201 Incident Briefing, 202 Incident Objectives, 203 Organization Assignment List, 204 Assignment List, 205 Incident Radio Communications Plan, 205A Communications List, 206 Medical Plan, 207 Incident Organization Chart, 208 Safety Message/Plan, 215 Operational Planning Worksheet and 215A Incident Action Plan Safety Analysis.
+- **Incident Action Plan:** 201 Incident Briefing, 202 Incident Objectives, 203 Organization Assignment List, 204 Assignment List, 205 Incident Radio Communications Plan, 205A Communications List, 217A Communications Resource Availability Worksheet (3.32), 206 Medical Plan, 207 Incident Organization Chart, 208 Safety Message/Plan, 215 Operational Planning Worksheet and 215A Incident Action Plan Safety Analysis.
 - **Status and resources:** 209 Incident Status Summary, 210 Resource Status Change, 211 Incident Check-In List, 213 General Message, 213 RR Resource Request Message, 214 Activity Log and 218 Support Vehicle/Equipment Inventory.
 - **Air, demobilization and personnel:** 220 Air Operations Summary, 221 Demobilization Check-Out and 225 Incident Personnel Performance Rating.
 - **Communications log:** ICS 309.
@@ -1126,7 +1145,7 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 - **Position lists come filled in:** the 201, 203, 207, 220 and others start with the form's positions (Safety Officer, Supply Unit and so on), so you only type the names.
 - **ICS 207** draws the organization chart from its position list, on screen and on the printout. Positions you add (branches, divisions, groups) go under Operations.
 - **Print IAP** (next to **New**) prints the Incident Action Plan for an incident: a cover page with the contents, then the newest ICS 202, 203, 204 (one per division or group), 205, 205A, 206, 207 and 208 with that incident name, sent, received or saved as drafts.
-- The 215 and 218 print in landscape.
+- The 215, 217A and 218 print in landscape.
 
 ### Reference documents
 

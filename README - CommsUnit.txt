@@ -1014,6 +1014,26 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.32.0
+- A new Connections page. A connection is a radio, how it connects (Radio
+  sound modem, Direct to the radio, or TNC) and what it's for: APRS,
+  Winlink or Packet; ADS-B or AIS for an SDR. Radio connections and Feeds
+  and links (APRS-IS, aircraft and ship feeds, linked CommsUnits, the
+  weather station) are listed separately, with filters by function.
+- The connection editor: name and radio, interface, functions, check and
+  save. A radio CommsUnit can tune (CAT push to talk) can share functions,
+  with a home function and home frequency it goes back to after Winlink;
+  any other radio, and any TNC, has one function.
+- One device, one connection: a sound card or COM port can't be used by
+  two connections.
+- Your setup moves over by itself. Connections that did Winlink and Packet
+  on one frequency keep both. The 3.31 "tune by hand" option on a KISS TNC
+  is turned off, and the page says so once.
+- The packet terminal lists radios by connection name. It also fixes data
+  radio channels being picked by position instead of channel number.
+- ICS 217A Communications Resource Availability Worksheet added to the
+  ICS forms.
+
 What's new in 3.31.0
 - Winlink packet over a KISS TNC, Bluetooth ones included (BTECH UV-PRO,
   VR-N76, Mobilinkd, TH-D74/D75...): CommsUnit does connected-mode AX.25
