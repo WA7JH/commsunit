@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.36.0.0")]
+[assembly: AssemblyVersion("3.37.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.36.0.0")]
+[assembly: AssemblyFileVersion("3.37.0.0")]
 
 namespace CommsUnit
 {
@@ -2560,8 +2560,8 @@ namespace CommsUnit
             {
                 string id = Connections.S(c, "id"), nm = Connections.S(c, "name"); if (string.IsNullOrEmpty(nm)) nm = "Data radio";
                 bool wl = Connections.HasFn(c, "winlink"), wlPk = wl && Connections.WlHas(c, "packet");
-                var dwc = DataLinks.CopyOf(id);   // 3.33: the connection's own Dire Wolf
-                if (wlPk && dwc != null) l.Add(new Dictionary<string, object> { { "id", "packet:" + id }, { "kind", "packet" }, { "name", "Packet on " + nm }, { "ch", 0 }, { "agw", dwc.AgwPort }, { "ready", dwc.Ready }, { "conn", id }, { "cat", CanTuneConn(id) }, { "note", dwc.Ready ? "" : dwc.Detail } });
+                int pagw; string pdet; bool prdy = DataLinks.PacketReady(id, out pagw, out pdet);   // 3.33: its own Dire Wolf; 3.37: or its KISS TNC
+                if (wlPk && pagw > 0) l.Add(new Dictionary<string, object> { { "id", "packet:" + id }, { "kind", "packet" }, { "name", "Packet on " + nm }, { "ch", 0 }, { "agw", pagw }, { "ready", prdy }, { "conn", id }, { "cat", CanTuneConn(id) }, { "note", prdy ? "" : pdet } });
                 foreach (var k in new[] { "fm", "hf" })
                     if (wl && Connections.Has(c, "vara" + k))
                     {
@@ -2893,7 +2893,7 @@ namespace CommsUnit
                 url = (kind == "packet" ? "ax25" : kind) + ":///" + um.Groups[2].Value + q;
                 bool manual = path.ContainsKey("manual");
                 if (manual) { if (KissTnc.Current == null) throw new Exception("Start the KISS TNC first."); if (!RadioShare.Quiet) throw new Exception("Pause APRS and tune the radio first (the Connect button does both)."); }
-                else if (kind == "packet" && path.ContainsKey("agw")) { var dc = DataLinks.CopyOf(Str(path, "conn")); if (dc == null || !dc.Ready) throw new Exception("Dire Wolf for " + Str(path, "name").Replace("Packet on ", "") + " isn't ready: " + (dc == null ? "it isn't running." : dc.Detail)); }
+                else if (kind == "packet" && path.ContainsKey("agw")) { int ag; string dt; if (!DataLinks.PacketReady(Str(path, "conn"), out ag, out dt)) throw new Exception(Str(path, "name").Replace("Packet on ", "") + " isn't ready: " + dt); }
                 else if (kind == "packet" && !Jobs.TncRunning) throw new Exception("Start the TNC first: packet Winlink goes through Dire Wolf.");
                 if (path.ContainsKey("aprs") && !manual && RadioShare.Held != null) throw new Exception("APRS is held off: " + RadioShare.Held + " Use Try again on the Winlink page first.");
                 if (path.ContainsKey("aprs") && !path.ContainsKey("manual"))
@@ -3733,9 +3733,9 @@ namespace CommsUnit
             if (KissTnc.Enabled && !KissTnc.Com.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase)) ports[Dev(KissTnc.Com)] = AprsName;
             foreach (var c in list.OfType<Dictionary<string, object>>())
             {
-                string nm = S(c, "name"), a = Dev(S(c, "adevIn")), p = S(c, "ptt") == "vox" ? "" : Dev(S(c, "pttPort")); string other;
+                string nm = S(c, "name"), a = Dev(S(c, "adevIn")), p = S(c, "iface") == "tnc" ? Dev(S(c, "tncCom")) : S(c, "ptt") == "vox" ? "" : Dev(S(c, "pttPort")); string other;
                 if (a.Length > 0) { if (cards.TryGetValue(a, out other)) return nm + " and " + other + " can't both use the sound card " + S(c, "adevIn") + ". One device, one connection."; cards[a] = nm; }
-                if (p.Length > 0) { if (ports.TryGetValue(p, out other)) return nm + " and " + other + " can't both use " + S(c, "pttPort") + ". One device, one connection."; ports[p] = nm; }
+                if (p.Length > 0) { if (ports.TryGetValue(p, out other)) return nm + " and " + other + " can't both use " + (S(c, "iface") == "tnc" ? S(c, "tncCom") : S(c, "pttPort")) + ". One device, one connection."; ports[p] = nm; }
             }
             return null;
         }
@@ -3766,6 +3766,9 @@ namespace CommsUnit
                 if (!seen.Add(NameKey(n))) throw new Exception("Two connections can't both be called " + n + ".");
                 var fns = Strs(c.ContainsKey("functions") ? c["functions"] : null).Where(f => Functions.Contains(f)).Distinct().ToList();
                 if (fns.Count == 0) throw new Exception("Pick what " + n + " is for: Winlink or Packet.");
+                bool isTnc = S(c, "iface") == "tnc";
+                if (isTnc && S(c, "tncCom").Length == 0) throw new Exception("Pick the COM port of " + n + "'s TNC.");
+                if (isTnc) { c["ptt"] = ""; c["adevIn"] = ""; c["adevOut"] = ""; }
                 bool tunable = S(c, "ptt") == "cat", kept = c.ContainsKey("kept") && Convert.ToString(c["kept"]) == "True";
                 if (fns.Count > 1 && !tunable && !kept) throw new Exception(n + " can only have one function: CommsUnit can share a radio only when it can tune it (CAT push to talk).");
                 c["functions"] = fns.ToArray();
@@ -3773,7 +3776,8 @@ namespace CommsUnit
                 if (fns.Contains("packet") && !modes.Contains("packet")) modes.Insert(0, "packet");
                 if (!fns.Contains("winlink")) modes.RemoveAll(m => m.StartsWith("vara"));
                 var wlm = c.ContainsKey("wlModes") ? Strs(c["wlModes"]) : modes.ToList();
-                wlm = fns.Contains("winlink") ? wlm.Where(m => m == "packet" || m.StartsWith("vara")).Distinct().ToList() : new List<string>();
+                wlm = fns.Contains("winlink") ? wlm.Where(m => m == "packet" || (m.StartsWith("vara") && !isTnc)).Distinct().ToList() : new List<string>();
+                if (isTnc) modes.RemoveAll(m => m.StartsWith("vara"));
                 if (fns.Contains("winlink") && wlm.Count == 0) throw new Exception("Pick how " + n + " reaches Winlink: packet, VARA FM or VARA HF.");
                 foreach (var m in wlm) if (!modes.Contains(m)) modes.Add(m);
                 c["wlModes"] = wlm.ToArray();
@@ -3801,7 +3805,7 @@ namespace CommsUnit
             foreach (var l in DataLinks.All()) st[l.Key] = l.Status();
             return new Dictionary<string, object> { { "list", List() }, { "status", st }, { "aprsName", AprsName },
                 { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "fake", Devices.Fake }, { "notice", Notice },
-                { "dw", DataLinks.Copies().ToDictionary(d => d.ConnId, d => (object)d.Status()) }, { "ports", new Dictionary<string, object> { { "base", Ports.Base }, { "std", Ports.Std }, { "aprsAgw", Agw.Port } } } };
+                { "dw", DataLinks.Copies().Select(d => Tuple.Create(d.ConnId, d.Status())).Concat(DataLinks.Tncs().Select(t => Tuple.Create(t.ConnId, t.Status()))).ToDictionary(x => x.Item1, x => (object)x.Item2) }, { "ports", new Dictionary<string, object> { { "base", Ports.Base }, { "std", Ports.Std }, { "aprsAgw", Agw.Port } } } };
         }
     }
 
@@ -3989,6 +3993,81 @@ namespace CommsUnit
             }
             return string.Join("\n", L);
         }
+    }
+
+    // 3.37: a TNC connection for Winlink or Packet only, without APRS: a KISS TNC on its own COM port (or Bluetooth
+    // serial port), with CommsUnit's own connected-packet engine and AGWPE server in front of it. Packet only; no VARA.
+    class TncConn
+    {
+        public string ConnId, Name, Com, Sig, State = "stopped", Detail = ""; public int Index, Baud, AgwPort; public volatile bool Ready;
+        public AgwServer Server; volatile bool stop; Thread th; System.IO.Ports.SerialPort sp; Stream io; readonly object wgate = new object();
+        public void Start()
+        {
+            Server = new AgwServer { Tx = Send, Desc = () => Name + " (KISS TNC on " + Com + ")" };
+            stop = false; th = new Thread(Run) { IsBackground = true, Name = "tnc-" + ConnId }; th.Start();
+        }
+        bool Send(byte[] raw)
+        {
+            if (!Ready) return false; if (raw == null) return true;
+            lock (wgate) { if (io != null) { io.Write(raw, 0, raw.Length); io.Flush(); } else if (sp != null) sp.Write(raw, 0, raw.Length); else return false; }
+            return true;
+        }
+        void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", ConnId } }); }
+        void Run()
+        {
+            int fails = 0;
+            while (!stop)
+            {
+                try
+                {
+                    State = "starting"; Pub();
+                    if (Devices.Fake && Com.StartsWith("tcp:")) { var tc = new TcpClient(); var hp = Com.Substring(4).Split(':'); tc.Connect(hp[0], int.Parse(hp[1])); io = tc.GetStream(); }   // tests only
+                    else
+                    {
+                        sp = new System.IO.Ports.SerialPort(Com, Baud > 0 ? Baud : 9600, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One) { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 500, WriteTimeout = 2000, DtrEnable = true, RtsEnable = true };
+                        sp.Open();
+                    }
+                    Ready = true; fails = 0;
+                    Send(new byte[] { 0xC0, 0x01, 30, 0xC0 }); Send(new byte[] { 0xC0, 0x02, 63, 0xC0 }); Send(new byte[] { 0xC0, 0x03, 10, 0xC0 });   // TX delay 300 ms, persistence 63, slot 100 ms
+                    Server.Start(AgwPort);
+                    State = "ready"; Detail = "KISS TNC on " + Com; Pub();
+                    Log.Write("TNC connection " + Name + ": KISS TNC on " + Com + ", AGWPE on port " + AgwPort);
+                    ReadLoop();
+                    if (!stop) throw new Exception("lost " + Com + ". Was the TNC unplugged or turned off?");
+                }
+                catch (Exception ex)
+                {
+                    if (stop) break;
+                    fails++; State = "error"; Detail = ex.Message.TrimEnd('.'); Pub();
+                    Log.Write("TNC connection " + Name + ": " + Detail + "; trying again");
+                }
+                finally { Ready = false; try { Server.Stop(); } catch { } Close(); }
+                for (int i = 0; i < Math.Min(60, 5 * fails) * 10 && !stop; i++) Thread.Sleep(100);
+            }
+            State = "stopped"; Pub();
+        }
+        void ReadLoop()
+        {
+            var frame = new MemoryStream(); bool esc = false, inFrame = false; var buf = new byte[1024];
+            while (!stop)
+            {
+                int n;
+                try { n = io != null ? io.Read(buf, 0, buf.Length) : sp.Read(buf, 0, buf.Length); }
+                catch (TimeoutException) { continue; }
+                if (n <= 0) return;
+                for (int i = 0; i < n; i++)
+                {
+                    byte b = buf[i];
+                    if (b == 0xC0) { if (inFrame && frame.Length > 1) { var f = frame.ToArray(); if ((f[0] & 0x0F) == 0) { var ax = new byte[f.Length - 1]; Array.Copy(f, 1, ax, 0, ax.Length); try { Server.Heard(ax); } catch { } } } frame.SetLength(0); inFrame = true; esc = false; continue; }
+                    if (!inFrame) continue;
+                    if (esc) { frame.WriteByte(b == 0xDC ? (byte)0xC0 : b == 0xDD ? (byte)0xDB : b); esc = false; }
+                    else if (b == 0xDB) esc = true; else frame.WriteByte(b);
+                }
+            }
+        }
+        void Close() { try { if (sp != null) sp.Close(); } catch { } sp = null; try { if (io != null) io.Close(); } catch { } io = null; }
+        public void Stop() { stop = true; Close(); try { Server.Stop(); } catch { } if (th != null) th.Join(3000); }
+        public Dictionary<string, object> Status() { return new Dictionary<string, object> { { "state", State }, { "detail", Detail }, { "agw", AgwPort }, { "ready", Ready }, { "index", Index }, { "tnc", true } }; }
     }
 
     // 3.33: one Dire Wolf per sound modem connection that carries packet, each with its own config, AGW port and push to
@@ -4225,6 +4304,16 @@ namespace CommsUnit
 
         // 3.33: connections are started and stopped one by one. Saving restarts only the connections that changed.
         static readonly Dictionary<string, DwCopy> copies = new Dictionary<string, DwCopy>();
+        static readonly Dictionary<string, TncConn> tncs = new Dictionary<string, TncConn>();
+        public static TncConn TncOf(string connId) { TncConn d; lock (links) tncs.TryGetValue(connId ?? "", out d); return d; }
+        public static List<TncConn> Tncs() { lock (links) return tncs.Values.OrderBy(x => x.Index).ToList(); }
+        // A connection's packet port: its own Dire Wolf, or its KISS TNC.
+        public static bool PacketReady(string connId, out int agw, out string detail)
+        {
+            var d = CopyOf(connId); if (d != null) { agw = d.AgwPort; detail = d.Detail; return d.Ready; }
+            var t = TncOf(connId); if (t != null) { agw = t.AgwPort; detail = t.Detail; return t.Ready; }
+            agw = 0; detail = "it isn't running."; return false;
+        }
         static readonly Dictionary<string, string> sigs = new Dictionary<string, string>();
         static readonly Dictionary<string, int> index = new Dictionary<string, int>();
         public static List<DwCopy> Copies() { lock (links) return copies.Values.OrderBy(x => x.Index).ToList(); }
@@ -4232,24 +4321,25 @@ namespace CommsUnit
         static string FullSig(Dictionary<string, object> c, string call)
         {
             var m = Connections.Has(c, "packet") ? "p" : ""; foreach (var k in new[] { "varafm", "varahf" }) if (Connections.Has(c, k)) m += k;
-            return m + "|" + DwCopy.Signature(c, call) + "|" + string.Join("|", new[] { "fmExe", "hfExe", "fmPort", "hfPort", "iface" }.Select(k => Connections.S(c, k)));
+            return m + "|" + DwCopy.Signature(c, call) + "|" + string.Join("|", new[] { "fmExe", "hfExe", "fmPort", "hfPort", "iface", "tncCom", "tncBaud" }.Select(k => Connections.S(c, k)));
         }
         public static void Reload()
         {
             var call = (Station.Call() ?? "N0CALL").ToUpperInvariant();
-            var list = Connections.List().Where(c => Connections.S(c, "id").Length > 0 && Connections.S(c, "iface") != "tnc").ToList();
+            var list = Connections.List().Where(c => Connections.S(c, "id").Length > 0).ToList();
             var want = new Dictionary<string, string>(); foreach (var c in list) want[Connections.S(c, "id")] = FullSig(c, call);
             List<string> gone; lock (links) gone = sigs.Keys.Where(id => !want.ContainsKey(id) || want[id] != sigs[id]).ToList();
             foreach (var id in gone) StopConn(id);
             foreach (var c in list) { string id = Connections.S(c, "id"); bool have; lock (links) have = sigs.ContainsKey(id); if (!have) StartConn(c, call, want[id]); }
-            lock (links) foreach (var c in list) { DwCopy d; if (copies.TryGetValue(Connections.S(c, "id"), out d)) d.Name = Connections.S(c, "name"); foreach (var v in links.Values.Where(v => v.ConnId == Connections.S(c, "id"))) v.Name = Connections.S(c, "name"); }
-            Agw.SetCopies(Copies());
+            lock (links) foreach (var c in list) { DwCopy d; TncConn tn; if (tncs.TryGetValue(Connections.S(c, "id"), out tn)) tn.Name = Connections.S(c, "name"); if (copies.TryGetValue(Connections.S(c, "id"), out d)) d.Name = Connections.S(c, "name"); foreach (var v in links.Values.Where(v => v.ConnId == Connections.S(c, "id"))) v.Name = Connections.S(c, "name"); }
+            Agw.SetCopies(Copies(), Tncs());
         }
         static void StopConn(string id)
         {
-            List<VaraLink> ls; DwCopy d; PttOwner o;
+            List<VaraLink> ls; DwCopy d; PttOwner o; TncConn tn;
             lock (links)
             {
+                tncs.TryGetValue(id, out tn); tncs.Remove(id);
                 ls = links.Values.Where(v => v.ConnId == id).ToList(); foreach (var v in ls) links.Remove(v.Key);
                 copies.TryGetValue(id, out d); copies.Remove(id);
                 o = owners.FirstOrDefault(x => x.ConnId == id); if (o != null) owners.Remove(o);
@@ -4257,12 +4347,19 @@ namespace CommsUnit
             }
             foreach (var v in ls) try { v.Stop(); } catch { }
             if (d != null) try { d.Stop(); } catch { }
+            if (tn != null) try { tn.Stop(); } catch { }
             if (o != null) try { o.Close(); } catch { }
         }
         static void StartConn(Dictionary<string, object> c, string call, string sig)
         {
             string id = Connections.S(c, "id"), nm = Connections.S(c, "name");
             int k; lock (links) { if (!index.TryGetValue(id, out k)) { k = 1; while (index.ContainsValue(k)) k++; index[id] = k; } }
+            if (Connections.S(c, "iface") == "tnc")
+            {
+                int bd2; int.TryParse(Connections.S(c, "tncBaud"), out bd2);
+                var t = new TncConn { ConnId = id, Name = nm, Index = k, Com = Connections.S(c, "tncCom"), Baud = bd2, AgwPort = Ports.Std == id ? 8000 : Ports.Base + 10 * k, Sig = sig };
+                lock (links) { tncs[id] = t; sigs[id] = sig; } t.Start(); return;
+            }
             var owner = new PttOwner { ConnId = id, Method = Connections.S(c, "ptt"), Port = Connections.S(c, "pttPort"), Proto = Connections.S(c, "catProto"), Civ = Connections.S(c, "civ") };
             int bd; int.TryParse(Connections.S(c, "catBaud"), out bd); owner.Baud = bd;
             if (owner.Method == "rts" || owner.Method == "dtr" || owner.Method == "cat")
@@ -6788,7 +6885,8 @@ namespace CommsUnit
             ms.WriteByte(ctl); if (withPid) ms.WriteByte(0xF0); if (info != null) ms.Write(info, 0, info.Length);
             return ms.ToArray();
         }
-        void Tx(byte[] f) { var k = KissTnc.Current; if (k != null) try { k.SendRaw(ObjectBeacons.Kiss(f)); } catch (Exception ex) { Log.Write("AX.25: couldn't send to the TNC: " + ex.Message); } }
+        public Func<byte[], bool> TxRaw;
+        void Tx(byte[] f) { try { if (TxRaw != null) TxRaw(ObjectBeacons.Kiss(f)); else { var k = KissTnc.Current; if (k != null) k.SendRaw(ObjectBeacons.Kiss(f)); } } catch (Exception ex) { Log.Write("AX.25: couldn't send to the TNC: " + ex.Message); } }
         void U(bool cmd, byte ctl) { Tx(Frame(cmd, ctl, null, false)); }
         void S(bool cmd, int type, bool pf) { Tx(Frame(cmd, (byte)((vr << 5) | (pf ? 0x10 : 0) | type), null, false)); ackDue = DateTime.MaxValue; }
 
@@ -6919,30 +7017,42 @@ namespace CommsUnit
     }
 
     // AGWPE on 127.0.0.1 for the KISS TNC: the subset Pat and the packet terminal use.
+    // 3.37: the AGWPE server CommsUnit puts in front of a KISS TNC (connected packet done by Ax25Link). One for the APRS
+    // connection's TNC (AgwKiss.Main, as before) and one for each TNC connection for Winlink or Packet.
+    // Tx(null) only asks whether the TNC is there.
     static class AgwKiss
     {
-        static TcpListener lst; static Timer tick; public static int Port;
-        static readonly List<Ax25Link> links = new List<Ax25Link>();
-        static readonly Dictionary<object, HashSet<string>> calls = new Dictionary<object, HashSet<string>>();
+        public static readonly AgwServer Main = new AgwServer { IsMain = true, Tx = raw => { var k = KissTnc.Current; if (k == null) return false; if (raw != null) k.SendRaw(raw); return true; }, Desc = () => "KISS TNC on " + KissTnc.Com };
+        public static int Port { get { return Main.Port; } }
         public static int Wanted { get { int p; return int.TryParse(Settings.Get("kissAgw"), out p) && p > 1024 && p < 65536 ? p : 8010; } }
-        public static void Start()
+        public static void Start() { Main.Start(Wanted); }
+        public static void Stop() { Main.Stop(); }
+        public static void Heard(byte[] f) { Main.Heard(f); }
+    }
+    class AgwServer
+    {
+        public bool IsMain; public Func<byte[], bool> Tx; public Func<string> Desc;
+        TcpListener lst; Timer tick; public int Port;
+        readonly List<Ax25Link> links = new List<Ax25Link>();
+        readonly Dictionary<object, HashSet<string>> calls = new Dictionary<object, HashSet<string>>();
+        public void Start(int wanted)
         {
             Stop();
-            try { lst = new TcpListener(IPAddress.Loopback, Wanted); lst.Start(); Port = Wanted; }
-            catch (Exception ex) { Log.Write("AGWPE for the KISS TNC couldn't use port " + Wanted + ": " + ex.Message); lst = null; return; }
-            Agw.Port = Port; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.Reset(); if (Agw.Accept) Agw.SetAccept(true); } catch { } });
+            try { lst = new TcpListener(IPAddress.Loopback, wanted); lst.Start(); Port = wanted; }
+            catch (Exception ex) { Log.Write("AGWPE for " + Desc() + " couldn't use port " + wanted + ": " + ex.Message); lst = null; return; }
+            if (IsMain) { Agw.Port = Port; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.Reset(); if (Agw.Accept) Agw.SetAccept(true); } catch { } }); }
             new Thread(Accept) { IsBackground = true, Name = "agw-kiss" }.Start();
             tick = new Timer(_ => { Ax25Link[] ls; lock (links) ls = links.ToArray(); foreach (var l in ls) try { l.Tick(); } catch { } }, null, 200, 200);
-            Log.Write("Packet over the KISS TNC: AGWPE on port " + Port + " (Winlink and the packet terminal use it)");
+            Log.Write("Packet over " + Desc() + ": AGWPE on port " + Port + " (Winlink and the packet terminal use it)");
         }
-        public static void Stop()
+        public void Stop()
         {
             try { if (lst != null) lst.Stop(); } catch { } lst = null;
             if (tick != null) { tick.Dispose(); tick = null; }
             lock (links) links.Clear();
         }
         // a frame the TNC heard
-        public static void Heard(byte[] f)
+        public void Heard(byte[] f)
         {
             if (f.Length < 15) return;
             int at = 14; bool last = (f[13] & 1) != 0;
@@ -6955,11 +7065,11 @@ namespace CommsUnit
             bool mine; lock (calls) mine = calls.Values.Any(s => s.Any(c => Ax25Link.Same(c, dst)));
             if (mine && command && ((f[at] & 0xEF) == 0x2F || (f[at] & 1) == 0))
             {
-                var tmp = new Ax25Link { Me = dst, Peer = src, Up = (k, d) => { } };
+                var tmp = new Ax25Link { Me = dst, Peer = src, Up = (k, d) => { }, TxRaw = Tx };
                 tmp.Heard(f, at, true);
             }
         }
-        static void Accept()
+        void Accept()
         {
             var l = lst;
             while (l != null)
@@ -6976,7 +7086,7 @@ namespace CommsUnit
             BitConverter.GetBytes(len).CopyTo(h, 28); return h;
         }
         static string Field(byte[] h, int at) { int n = 0; while (n < 10 && h[at + n] != 0) n++; return Encoding.ASCII.GetString(h, at, n).Trim(); }
-        static void Client(TcpClient c)
+        void Client(TcpClient c)
         {
             var st = c.GetStream(); var wgate = new object(); var mine = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             lock (calls) calls[c] = mine;
@@ -6997,7 +7107,7 @@ namespace CommsUnit
                     switch (kind)
                     {
                         case 'R': { var d = new byte[8]; BitConverter.GetBytes(2005).CopyTo(d, 0); BitConverter.GetBytes(127).CopyTo(d, 4); send(0, 'R', "", "", d); break; }
-                        case 'G': send(0, 'G', "", "", Encoding.ASCII.GetBytes("1;Port1 KISS TNC on " + KissTnc.Com + ";\0")); break;
+                        case 'G': send(0, 'G', "", "", Encoding.ASCII.GetBytes("1;Port1 " + Desc() + ";\0")); break;
                         case 'g': { var d = new byte[12]; d[1] = 0xFF; d[2] = 30; d[4] = 63; d[5] = 10; d[6] = Ax25Link.Window; send(port, 'g', "", "", d); break; }
                         case 'X': mine.Add(from); send(port, 'X', from, "", new byte[] { 1 }); break;
                         case 'x': mine.Remove(from); break;
@@ -7008,10 +7118,10 @@ namespace CommsUnit
                         {
                             var via = new List<string>();
                             if (kind == 'v' && data.Length > 0) for (int i = 0; i < data[0] && 1 + i * 10 + 10 <= data.Length; i++) via.Add(Encoding.ASCII.GetString(data, 1 + i * 10, 10).TrimEnd('\0', ' '));
-                            if (KissTnc.Current == null) { send(port, 'd', to, from, Encoding.ASCII.GetBytes("*** DISCONNECTED From Station " + to + " (the KISS TNC isn't connected)\r")); break; }
+                            if (!Tx(null)) { send(port, 'd', to, from, Encoding.ASCII.GetBytes("*** DISCONNECTED From Station " + to + " (the KISS TNC isn't connected)\r")); break; }
                             Ax25Link old; lock (links) { old = links.FirstOrDefault(x => Ax25Link.Same(x.Me, from) && Ax25Link.Same(x.Peer, to)); if (old != null) links.Remove(old); }
                             string me = from, peer = to; int pt = port;
-                            var link = new Ax25Link { Me = me, Peer = peer, Via = via.ToArray(), Port = pt, Owner = c };
+                            var link = new Ax25Link { Me = me, Peer = peer, Via = via.ToArray(), Port = pt, Owner = c, TxRaw = Tx };
                             link.Up = (k, d) =>
                             {
                                 send(pt, k[0], peer, me, d);
@@ -7025,14 +7135,14 @@ namespace CommsUnit
                         case 'M': case 'V':
                         {
                             // unproto (UI) frames: a beacon or a terminal's unproto text
-                            if (RadioShare.Quiet && !RadioShare.InSession) break;
+                            if (IsMain && RadioShare.Quiet && !RadioShare.InSession) break;
                             var via = new List<string>(); int off = 0;
                             if (kind == 'V' && data.Length > 0) { for (int i = 0; i < data[0] && 1 + i * 10 + 10 <= data.Length; i++) via.Add(Encoding.ASCII.GetString(data, 1 + i * 10, 10).TrimEnd('\0', ' ')); off = 1 + data[0] * 10; }
                             var info = new byte[Math.Max(0, data.Length - off)]; Array.Copy(data, off, info, 0, info.Length);
                             var ms = new MemoryStream(); ms.Write(Ax25Link.Addr(to, true, false), 0, 7); ms.Write(Ax25Link.Addr(from, false, via.Count == 0), 0, 7);
                             for (int i = 0; i < via.Count; i++) ms.Write(Ax25Link.Addr(via[i], false, i == via.Count - 1), 0, 7);
                             ms.WriteByte(0x03); ms.WriteByte(0xF0); ms.Write(info, 0, info.Length);
-                            var k2 = KissTnc.Current; if (k2 != null) k2.SendRaw(ObjectBeacons.Kiss(ms.ToArray()));
+                            Tx(ObjectBeacons.Kiss(ms.ToArray()));
                             break;
                         }
                     }
@@ -10446,14 +10556,15 @@ namespace CommsUnit
         static List<Back> Backs() { lock (backs) return backs.ToList(); }
         static Back BackFor(int port) { lock (backs) return backs.FirstOrDefault(b => b.Base == port / 10 * 10); }
         public static int PortFor(string connId) { lock (backs) { var b = backs.FirstOrDefault(x => x.ConnId == connId); return b == null ? -1 : b.Base; } }
-        public static void SetCopies(List<DwCopy> cs)
+        public static void SetCopies(List<DwCopy> dws, List<TncConn> tns)
         {
+            var cs = dws.Select(c => Tuple.Create(c.Index, c.AgwPort, c.ConnId)).Concat(tns.Select(t => Tuple.Create(t.Index, t.AgwPort, t.ConnId))).ToList();
             List<Back> drop;
             lock (backs)
             {
-                drop = backs.Where(b => !cs.Any(c => c.Index * 10 == b.Base && c.AgwPort == b.Port && c.ConnId == b.ConnId)).ToList();
+                drop = backs.Where(b => !cs.Any(c => c.Item1 * 10 == b.Base && c.Item2 == b.Port && c.Item3 == b.ConnId)).ToList();
                 foreach (var b in drop) backs.Remove(b);
-                foreach (var c in cs) if (!backs.Any(b => b.Base == c.Index * 10)) backs.Add(new Back { Base = c.Index * 10, Port = c.AgwPort, ConnId = c.ConnId });
+                foreach (var c in cs) if (!backs.Any(b => b.Base == c.Item1 * 10)) backs.Add(new Back { Base = c.Item1 * 10, Port = c.Item2, ConnId = c.Item3 });
             }
             foreach (var b in drop) CloseBack(b, "*** That connection's Dire Wolf stopped");
             lock (radioPorts) radioPorts.RemoveAll(r => { int n = Convert.ToInt32(r["n"]); return n >= 10 && !Backs().Any(b => b.Base == n / 10 * 10); });
@@ -10466,11 +10577,11 @@ namespace CommsUnit
         }
         static bool EnsureBack(Back b)
         {
-            var d = DataLinks.CopyOf(b.ConnId);
+            int agwP; string det; bool rdy = DataLinks.PacketReady(b.ConnId, out agwP, out det);
             lock (b)
             {
                 if (b.cli != null && b.cli.Connected && b.ns != null) return true;
-                if (d == null || !d.Ready) { b.Err = "That connection's Dire Wolf isn't ready yet."; return false; }
+                if (!rdy) { b.Err = "That connection's packet port isn't ready yet: " + det; return false; }
                 try
                 {
                     b.cli = new TcpClient(); var ar = b.cli.BeginConnect("127.0.0.1", b.Port, null, null);

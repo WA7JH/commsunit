@@ -1014,6 +1014,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.37.0
+- TNC connections for Winlink or Packet, without APRS: Add a connection >
+  Winlink or Packet > Interface: TNC. Pick the TNC's COM port (USB or
+  Bluetooth). CommsUnit runs the connected packet itself, as it does for the
+  APRS TNC, and Winlink and the packet terminal can use it. Several TNCs can
+  run at once. A TNC connection carries one function.
+
 What's new in 3.36.0
 - Configuration > Station > Position: Pick on the map. Click the map or drag
   the pin; it shows latitude, longitude and grid square, and Use this spot
