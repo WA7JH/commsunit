@@ -1014,6 +1014,30 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.39.0
+- Adding a Winlink or Packet connection is guided, in six steps: what it's
+  for, your radio (picked from a list), how it connects (only the ways that
+  radio can), Find it, a quick test, then name and save.
+- Find it: CommsUnit looks in Windows for the devices that go with the
+  radio and interface and fills them in: a Digirig's COM port paired with
+  its own sound card, a radio's USB sound card and COM port, a Bluetooth
+  radio or Mobilinkd by its name. Look again after plugging something in;
+  Change by hand still sets anything yourself.
+- Quick tests: listen to the receive audio, read the radio's frequency
+  over CAT, key the radio for one second, or open a TNC's port and listen
+  for packets. Changing a connection pauses it for each test.
+- Radios listed: AnyTone AT-D578, Kenwood TH-D75 and TH-D74, BTECH UV-PRO,
+  VGC VR-N76 and VR-N7500, Kenwood TM-V71/TM-D710, Yaesu FTM mobiles, Icom
+  IC-7300, IC-7300MK2, IC-705, IC-9700, IC-7100, IC-7610, Yaesu FT-991A,
+  FTDX10/FTDX101/FT-710 and FT-891, Kenwood TS-590 and TS-890, Elecraft,
+  and other handhelds, mobiles and radios. Each shows the settings to make
+  on the radio, with menu numbers where they're known.
+- Mobilinkd TNC4, over Bluetooth or USB, is an interface choice for any
+  radio with a mic or data jack.
+- A TH-D74/D75 TNC connection can have a tuning port (the radio's other
+  link), so CommsUnit can tune it and share it between Winlink and Packet.
+- Connection cards show labeled Radio, Interface and Functions lines.
+
 What's new in 3.38.0
 - Weather station: its position is the station's, without asking. Choose
   "Somewhere else" only if the Tempest is mounted elsewhere, then Look up

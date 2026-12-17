@@ -550,6 +550,10 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .conn-card .cc-st{font-size:12.5px;margin-top:5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .conn-card .cc-st .ok{color:var(--green)}.conn-card .cc-st .bad{color:var(--red)}.conn-card .cc-st .tx{color:var(--red);font-weight:700}
 .conn-card .cc-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.cc-lines{display:flex;flex-direction:column;gap:2px}.ccl i{font-style:normal;color:var(--muted);display:inline-block;min-width:78px}
+.radio-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}.radio-pick .rp{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm,6px);padding:8px 10px;color:inherit;cursor:pointer;font:inherit}.radio-pick .rp:hover,.radio-pick .rp:focus-visible{border-color:var(--amber-dim)}.radio-pick .rp.on{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}.radio-pick .rp b{display:block;font-size:13px}.radio-pick .rp span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.ifx{align-items:flex-start;padding:4px 0}.found{list-style:none;margin:0;padding:0;font-size:13px}.found li{padding:2px 0}.found li.ok{color:var(--green,#6c6)}.found li.bad{color:var(--red)}
+.ctest{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}.ctest .ctres{grid-column:1/-1;font-size:13px}.ctest .ctres:empty{display:none}
 .conn-wiz{margin-top:12px;background:var(--well);border:1px solid var(--amber-dim);border-radius:var(--r-md);padding:12px 14px}
 .conn-steps{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .conn-steps span{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--faint)}
@@ -5143,6 +5147,86 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-neta
 /* ================================================ CONNECTIONS */
 // APRS keeps its own radio (the panels below). Data radios are kept by the host ("connections" setting); packet on a data
 // radio is another Dire Wolf channel, written as a marked section at the end of direwolf.conf.
+/* ---- 3.39: radio profiles for the guided connection flow. Each radio lists the interfaces it can use, how it shows up in
+   Windows, how CommsUnit tunes it, and what to set on the radio. Older connections keep their radio ids (the RADIOS list). */
+const IFX = {
+  'usb':          {name:'The radio\'s own USB port', desc:'One USB cable: the radio\'s sound card, push to talk and tuning.', iface:'direct', ptt:'cat', audio:true, port:true},
+  'digirig-cat':  {name:'Digirig with a CAT cable', desc:'The Digirig\'s sound card; push to talk and tuning by CAT over its serial port.', iface:'sound', ptt:'cat', audio:true, port:true, digirig:true},
+  'digirig':      {name:'Digirig', desc:'Sound, and push to talk on the Digirig\'s serial port (RTS). CommsUnit can\'t tune the radio.', iface:'sound', ptt:'rts', audio:true, port:true, digirig:true},
+  'signalink':    {name:'SignaLink USB', desc:'Keys the radio by itself when it hears sound. CommsUnit can\'t tune the radio.', iface:'sound', ptt:'vox', audio:true, signalink:true},
+  'serial':       {name:'Sound card and a serial PTT cable', desc:'Any sound card, and RTS on a COM port for push to talk.', iface:'sound', ptt:'rts', audio:true, port:true},
+  'vox':          {name:'Sound card, radio on VOX', desc:'Any sound card; the radio keys itself on the sound.', iface:'sound', ptt:'vox', audio:true},
+  'tnc-usb':      {name:'The radio\'s built-in TNC, over USB', desc:'Packet only: the radio does the modem. No sound card needed.', iface:'tnc', tnc:'usb'},
+  'tnc-bt':       {name:'The radio\'s built-in TNC, over Bluetooth', desc:'Packet only, no cable: the radio does the modem.', iface:'tnc', tnc:'bt'},
+  'mobilinkd-bt': {name:'Mobilinkd TNC4, over Bluetooth', desc:'Packet only: the TNC4 does the modem, cabled to the radio\'s mic or data jack.', iface:'tnc', tnc:'bt', mobilinkd:true},
+  'mobilinkd-usb':{name:'Mobilinkd TNC4, over USB', desc:'Packet only: the TNC4 does the modem, on a USB-C cable to this computer.', iface:'tnc', tnc:'usb', mobilinkd:true}
+};
+const IFX_STEPS = {
+  'digirig': ['Use the Digirig cable made for your radio.', 'CommsUnit keys the radio with RTS on the Digirig\'s serial port.'],
+  'digirig-cat': ['Use the Digirig CAT cable made for your radio: it carries sound, push to talk and tuning.'],
+  'signalink': ['Use the SignaLink jumper module or cable for your radio.', 'Set the SignaLink\'s DLY knob fairly low (about 9 o\'clock).', 'Set its TX knob near the middle to start; the receive and transmit levels can be adjusted after.'],
+  'serial': ['Most serial PTT cables use RTS. If yours uses DTR, change it under Change by hand on the next step.'],
+  'vox': ['Turn on VOX on the radio or the interface, with the shortest delay.'],
+  'mobilinkd-bt': ['Charge the TNC4 and turn it on.', 'Pair it with this computer: <b>Settings › Bluetooth &amp; devices › Add device</b> in Windows. It shows as <b>Mobilinkd TNC4</b>.', 'Connect it to the radio with the Mobilinkd cable for that radio. Leave the radio\'s squelch open.'],
+  'mobilinkd-usb': ['Connect the TNC4 to this computer with a USB-C data cable (not a charge-only one).', 'Connect it to the radio with the Mobilinkd cable for that radio. Leave the radio\'s squelch open.']
+};
+const D7X_KISS = (n, via) => [
+  `<b>Menu 983</b> (KISS interface): <b>${via === 'bt' ? 'Bluetooth' : 'USB'}</b>.`,
+  via === 'bt' ? `<b>Menu 930</b> (Bluetooth): <b>On</b>. Pair the ${n} with this computer: <b>Menu 934</b> (Pairing Mode) on the radio, and <b>Settings › Bluetooth &amp; devices › Add device</b> in Windows.` : `Install Kenwood's virtual COM port driver for the ${n} before plugging it in, then connect the USB-C cable.`,
+  '<b>Menu 505</b> (Data Speed): <b>1200</b> for most gateways and nodes. <b>Menu 506</b> (Data Band): <b>A</b>.',
+  'Put <b>band A</b> in <b>VFO mode</b>, not a memory channel, so CommsUnit can tune it.',
+  'Turn on KISS: press <b>[F] [5]</b> twice (the first press is APRS, the second KISS). The display shows <b>KISS12</b> (1200 baud); <b>KISS96</b> means Menu 505 is on 9600.'
+];
+const PROFILES = [
+  // VHF/UHF radios
+  {id:'d578', name:'AnyTone AT-D578UV (Plus, Pro, III)', short:'D578', type:'mobile', vhf:true, cat:{proto:'anytone'}, ifaces:['digirig-cat', 'digirig', 'signalink', 'mobilinkd-bt', 'mobilinkd-usb', 'serial'], rec:'digirig-cat',
+    steps:{'digirig-cat':['Use the Digirig <b>AT-D578 cable with CAT</b>, and set the Digirig\'s jumpers for <b>logic levels</b> (the cable\'s instructions show how).', 'Leave the radio\'s <b>Hand Type</b> at <b>Uart-Det</b> (the default).', 'Use side <b>A</b> in <b>VFO mode</b>, on <b>analog FM</b>, <b>simplex</b> (no repeater shift).', 'Turn the radio\'s own APRS off on that side.'],
+           '*':['Use an analog FM channel or VFO, and turn the radio\'s own APRS off on that side.']}},
+  {id:'thd75', name:'Kenwood TH-D75', short:'TH-D75', type:'ht', vhf:true, bt:/TH-?D75/i, usbVid:'2166', usbName:/TH-?D75|JVC|KENWOOD/i, ifaces:['tnc-usb', 'tnc-bt', 'digirig', 'mobilinkd-bt'], rec:'tnc-usb', tune:'thd75',
+    steps:{'tnc-usb':D7X_KISS('TH-D75', 'usb').concat(['Optional: turn on Bluetooth too (<b>Menu 930</b>) and pair the radio, so CommsUnit can tune it over Bluetooth while KISS uses the cable.']), 'tnc-bt':D7X_KISS('TH-D75', 'bt').concat(['Optional: connect the USB-C cable too, so CommsUnit can tune the radio over USB while KISS uses Bluetooth.'])},
+    quirks:['Over Bluetooth the radio can miss the first command after a quiet spell; CommsUnit wakes it and tries again.']},
+  {id:'thd74', name:'Kenwood TH-D74', short:'TH-D74', type:'ht', vhf:true, bt:/TH-?D74/i, usbVid:'2166', usbName:/TH-?D74|JVC|KENWOOD/i, ifaces:['tnc-usb', 'tnc-bt', 'digirig', 'mobilinkd-bt'], rec:'tnc-usb', tune:'thd75',
+    steps:{'tnc-usb':D7X_KISS('TH-D74', 'usb'), 'tnc-bt':D7X_KISS('TH-D74', 'bt')}},
+  {id:'uvpro', name:'BTECH UV-PRO', short:'UV-PRO', type:'ht', vhf:true, bt:/UV-?PRO|UV Pro/i, ifaces:['tnc-bt'], rec:'tnc-bt',
+    steps:{'tnc-bt':['Pair the radio with this computer: <b>Settings › Bluetooth &amp; devices › Add device</b> in Windows. It shows as <b>UV-PRO</b>.', 'Turn on the radio\'s <b>KISS TNC</b> (in the radio\'s settings, or in the BTECH app).', 'Close the BTECH app on your phone while CommsUnit uses the radio: the app\'s Bluetooth connection and the COM port can\'t both be used.', 'Tune the radio to the frequency yourself: CommsUnit can\'t tune the UV-PRO yet.']},
+    quirks:['Windows gives the UV-PRO two Bluetooth COM ports; CommsUnit uses the outgoing one.']},
+  {id:'vrn76', name:'VGC VR-N76', short:'VR-N76', type:'ht', vhf:true, bt:/VR-?N76/i, ifaces:['tnc-bt'], rec:'tnc-bt',
+    steps:{'tnc-bt':['Pair the radio with this computer in Windows\' Bluetooth settings.', 'Turn on the radio\'s <b>KISS TNC</b> (in its settings or the VGC app), and close the app.', 'Tune the radio to the frequency yourself.']}},
+  {id:'vrn7500', name:'VGC VR-N7500', short:'VR-N7500', type:'mobile', vhf:true, bt:/VR-?N7500/i, ifaces:['tnc-bt'], rec:'tnc-bt',
+    steps:{'tnc-bt':['Pair the radio with this computer in Windows\' Bluetooth settings.', 'Turn on the radio\'s <b>KISS TNC</b> (in its settings or the VGC app), and close the app.', 'Tune the radio to the frequency yourself.']}},
+  {id:'tmv71', name:'Kenwood TM-V71 / TM-D710', short:'TM-V71', type:'mobile', vhf:true, ifaces:['digirig', 'signalink', 'mobilinkd-bt', 'mobilinkd-usb'], rec:'digirig',
+    steps:{'*':['Connect the interface to the radio\'s 6-pin <b>DATA</b> jack.', 'In the radio\'s menu set the <b>data band</b> to the side you use and the <b>data speed</b> to <b>1200</b>.']}, quirks:['The TM-D710\'s own TNC isn\'t used for Winlink or Packet connections; use its DATA jack.']},
+  {id:'ftm', name:'Yaesu FTM-400 / FTM-500 / FTM-300 / FTM-6000', short:'Yaesu FTM', type:'mobile', vhf:true, ifaces:['digirig', 'signalink', 'mobilinkd-bt', 'mobilinkd-usb'], rec:'digirig',
+    steps:{'*':['Connect the interface to the radio\'s <b>DATA</b> jack.', 'In the radio\'s DATA settings, set the data speed to <b>1200</b> and the data band to the side you use.']}},
+  {id:'mobile', name:'Other mobile with a 6-pin data jack', short:'Mobile', type:'mobile', vhf:true, ifaces:['digirig', 'signalink', 'mobilinkd-bt', 'mobilinkd-usb', 'serial', 'vox'], rec:'digirig',
+    steps:{'*':['Connect the interface to the radio\'s 6-pin mini-DIN <b>DATA</b> jack with a 1200 baud cable.']}},
+  {id:'ht', name:'Other handheld (Baofeng, BTECH, Yaesu FT-60R and others)', short:'Handheld', type:'ht', vhf:true, ifaces:['digirig', 'mobilinkd-bt', 'mobilinkd-usb', 'signalink', 'vox'], rec:'digirig',
+    steps:{'*':['Handhelds connect through the speaker/mic plug: use the cable made for your radio.', 'Turn VOX off on the radio (unless you chose VOX), and leave the squelch open.']}},
+  // HF and all-band radios
+  {id:'ic7300', name:'Icom IC-7300 (original)', short:'IC-7300', type:'hf', hf:true, vhf:true, cat:{proto:'icom', civ:'94', baud:'19200'}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb'},
+  {id:'ic7300mk2', name:'Icom IC-7300MK2', short:'IC-7300MK2', type:'hf', hf:true, vhf:true, cat:{proto:'icom', civ:'B6', baud:'19200'}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb'},
+  {id:'ic705', name:'Icom IC-705', short:'IC-705', type:'hf', hf:true, vhf:true, cat:{proto:'icom', civ:'A4', baud:'19200'}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb'},
+  {id:'ic9700', name:'Icom IC-9700', short:'IC-9700', type:'base', vhf:true, cat:{proto:'icom', civ:'A2', baud:'19200'}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb'},
+  {id:'ic7100', name:'Icom IC-7100', short:'IC-7100', type:'hf', hf:true, vhf:true, cat:{proto:'icom', civ:'88', baud:'19200'}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb'},
+  {id:'ic7610', name:'Icom IC-7610 / IC-7851', short:'IC-7610', type:'hf', hf:true, cat:{proto:'icom', civ:'98', baud:'19200'}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb'},
+  {id:'ft991', name:'Yaesu FT-991 / FT-991A', short:'FT-991A', type:'hf', hf:true, vhf:true, cat:{proto:'yaesu', baud:'4800', port:/Enhanced/i}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb',
+    steps:{'usb':['Install Yaesu\'s virtual COM port driver before plugging the radio in.', '<b>Menu 031</b> (CAT RATE): <b>4800</b> (the default; CommsUnit uses the same).', '<b>Menu 072</b> (DATA PORT SELECT): <b>USB</b>.', 'Operate in <b>DATA-FM</b> for VHF/UHF packet and VARA FM, or <b>DATA-USB</b> on HF.', 'CommsUnit uses the <b>Enhanced</b> COM port for tuning and push to talk.']}},
+  {id:'ftdx', name:'Yaesu FTDX10 / FTDX101 / FT-710', short:'Yaesu FTDX', type:'hf', hf:true, cat:{proto:'yaesu', baud:'4800', port:/Enhanced/i}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb',
+    steps:{'usb':['Install Yaesu\'s virtual COM port driver before plugging the radio in.', 'In the radio\'s CAT settings, set <b>CAT RATE</b> to <b>4800</b> (CommsUnit\'s setting; change either to match).', 'Set the data input to <b>USB</b> in the radio\'s data settings (the menu names vary by model, so check the manual).', 'Operate in a <b>DATA</b> mode. CommsUnit uses the <b>Enhanced</b> COM port.']}},
+  {id:'ft891', name:'Yaesu FT-891', short:'FT-891', type:'hf', hf:true, vhf:false, cat:{proto:'yaesu', baud:'4800'}, ifaces:['digirig-cat', 'digirig', 'signalink'], rec:'digirig-cat',
+    steps:{'digirig-cat':['Use the Digirig cable for the FT-891: audio on the DATA jack, CAT on the CAT jack.', '<b>Menu 05-06</b> (CAT RATE): <b>4800</b> (the default; CommsUnit uses the same).', 'Operate in <b>DATA-U</b> on HF.']}},
+  {id:'ts590', name:'Kenwood TS-590S / TS-590SG', short:'TS-590', type:'hf', hf:true, cat:{proto:'kenwood', baud:'115200'}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb',
+    steps:{'usb':['Install Kenwood\'s virtual COM port driver (Silicon Labs CP210x) before plugging the radio in.', 'In the radio\'s menu, set the <b>USB baud rate</b> to <b>115200</b> to match CommsUnit, or change CommsUnit\'s CAT speed under Change by hand.', 'Set the data audio input to <b>USB</b>, and operate in a <b>DATA</b> mode.']}},
+  {id:'ts890', name:'Kenwood TS-890S / TS-990S', short:'TS-890', type:'hf', hf:true, cat:{proto:'kenwood', baud:'115200', port:/Standard/i}, ifaces:['usb', 'digirig', 'signalink'], rec:'usb',
+    steps:{'usb':['Install Kenwood\'s virtual COM port driver before plugging the radio in.', 'CommsUnit tunes and keys the radio on the <b>Virtual Standard COM</b> port.', 'Set the data audio source to <b>USB</b>.']}},
+  {id:'elecraft', name:'Elecraft K3 / KX3 / KX2', short:'Elecraft', type:'hf', hf:true, ifaces:['digirig', 'signalink'], rec:'signalink',
+    steps:{'*':['Connect the interface to the radio\'s audio and PTT jacks with the Elecraft cable for your interface.']}},
+  {id:'other', name:'Other radio', short:'Radio', type:'other', hf:true, vhf:true, ifaces:['digirig', 'signalink', 'serial', 'vox', 'mobilinkd-bt', 'mobilinkd-usb'], rec:'digirig'}
+];
+PROFILES.forEach(p => { const r = RADIOS.find(x => x.id === p.id); if (r && r.usb && !(p.steps && p.steps.usb)) { p.steps = Object.assign({}, p.steps, {usb:r.usb.steps.concat(p.cat && p.cat.proto === 'icom' ? ['CommsUnit tunes and keys the radio over CI-V (address <b>' + p.cat.civ + '</b>) on the same USB cable. Leave <b>CI-V USB Port</b> at <b>Unlink from [REMOTE]</b> and <b>CI-V USB Baud Rate</b> at <b>Auto</b>.'] : [])}); } if (r && r.usb) p.usb = r.usb; });
+const PROFILE = id => PROFILES.find(p => p.id === id) || null;
+const radioName = id => { const p = PROFILE(id); if (p) return p.name; const r = RADIOS.find(x => x.id === id); return r ? r.name : ''; };
+
 const CONN = {
   list:[], status:{}, vara:{}, wiz:null, t:null, logs:{},
   MODES:{packet:'Packet', varafm:'VARA FM', varahf:'VARA HF'},
@@ -5189,8 +5273,10 @@ const CONN = {
   },
   card(c){
     const fns = this.fns(c), tun = !!c.tunable, shared = tun && fns.length > 1;
-    const rp = RADIOS.find(r => r.id === c.radio);
-    const sub = c.iface === 'tnc' ? [rp ? rp.name : '', 'KISS TNC on ' + (c.tncCom || '?')].filter(Boolean).join(' · ') : [rp ? rp.name : '', c.adevIn ? 'sound card ' + c.adevIn : 'no sound card', c.ptt === 'cat' ? 'PTT and tuning by CAT on ' + c.pttPort : c.ptt === 'vox' ? 'VOX' : c.ptt ? 'PTT ' + c.ptt.toUpperCase() + ' on ' + c.pttPort : '', c.homeFreq ? Number(c.homeFreq).toFixed(3) + ' MHz' : ''].filter(Boolean).join(' · ');
+    const F = IFX[c.ifc || this.guessIfc(c)];
+    const ifLine = c.iface === 'tnc' ? [(F ? F.name : 'KISS TNC') + ' on ' + (c.tncCom || '?'), c.ptt === 'cat' && c.pttPort ? 'tuning on ' + c.pttPort : ''].filter(Boolean).join(' · ')
+      : [F ? F.name : this.IFACE[c.iface] || 'Radio sound modem', c.adevIn ? 'sound card ' + devLabel(DEV.inputs, c.adevIn) : 'no sound card', c.ptt === 'cat' ? 'PTT and tuning by CAT on ' + c.pttPort : c.ptt === 'vox' ? 'VOX' : c.ptt ? 'PTT ' + c.ptt.toUpperCase() + ' on ' + c.pttPort : ''].filter(Boolean).join(' · ');
+    const sub = `<span class="ccl"><i>Radio</i>${esc(radioName(c.radio) || 'Not chosen')}${c.homeFreq ? ' · ' + esc(Number(c.homeFreq).toFixed(3)) + ' MHz' : ''}</span><span class="ccl"><i>Interface</i>${esc(ifLine)}</span><span class="ccl"><i>Functions</i>${esc(fns.map(f => this.FN[f] + (f === 'winlink' && (c.wlModes || []).length ? ' (' + c.wlModes.map(m => this.MODES[m] || m).join(', ') + ')' : '')).join(', ') || 'none')}${shared ? ' · shared radio, home: ' + esc(this.FN[c.homeFn || 'packet'] || '') : ''}</span>`;
     const lines = [];
     if ((c.modes || []).includes('packet')) { const d = (this.dw || {})[c.id] || {}; if (c.iface === 'tnc') lines.push(d.ready ? '<span class="ok">● KISS TNC on ' + esc(c.tncCom || '') + ' ready</span>' : d.state === 'error' ? `<span class="bad">● TNC: ${esc(d.detail || 'not connected')}</span>` : '<span>○ TNC: ' + esc(d.state || 'starting') + '</span>'); else lines.push(d.ready ? `<span class="ok">● Packet: ${c.baud || 1200} baud, its own Dire Wolf${(this.ports || {}).std === c.id ? ' (on the standard ports)' : ''}</span>` : d.state === 'error' ? `<span class="bad">● Packet: ${esc(d.detail || 'Dire Wolf stopped')}</span>` : `<span>○ Packet: Dire Wolf ${esc(d.state || 'starting')}</span>`); }
     for (const k of ['fm', 'hf']) {
@@ -5207,7 +5293,7 @@ const CONN = {
     const log = this.logs[c.id] ? `<pre class="out" style="max-height:120px;margin-top:6px">${esc(this.logs[c.id].slice(-2000))}</pre>` : '';
     const kept = c.kept && !tun && fns.length > 1 ? `<p class="hint" style="margin:6px 0 0">Kept from before 3.32: Winlink and Packet share this radio on one frequency. CommsUnit now shares a radio only when it can tune it, so if you change this connection, pick one.</p>` : '';
     return `<div class="conn-card" data-conn="${c.id}" data-fn="${fns.join(' ')}"><div class="cc-top"><b>${esc(c.name || 'Data radio')}</b><div class="chips">${this.fnChips(fns, c)}${shared ? '<span class="chip shared" title="CommsUnit tunes this radio for each function">Shared radio</span>' : ''}</div></div>
-      <div class="cc-sub">${this.IFACE[c.iface] || 'Radio sound modem'} · ${esc(sub)}</div><div class="cc-st">${lines.join('')}</div>${kept}
+      <div class="cc-sub cc-lines">${sub}</div><div class="cc-st">${lines.join('')}</div>${kept}
       <div class="cc-acts"><button class="btn sm ghost" data-cedit="${c.id}">Change</button><button class="btn sm ghost" data-cdel="${c.id}">Remove</button>${c.iface !== 'tnc' && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" data-cmkaprs="${c.id}" title="Move APRS to this connection. The connection APRS is on now takes this one's place as a data connection.">Use for APRS</button>` : ''}${vk.map(k => this.vara[k] || c[k + 'Exe'] ? `<button class="btn sm ghost" data-cvara="${c.id}:${k}">Open VARA ${k.toUpperCase()}</button>` : '').join('')}${call}</div>${log}</div>`;
   },
   sdrCard(){
@@ -5300,139 +5386,276 @@ const CONN = {
     try { if (st.tx) { ISTX.st = await api('/api/istx', {tx:false}); $('#isTx').checked = false; } } catch(e){ toast(e.message, true); return; }
     await ISF.apply(false); CFM.opened.delete('Internet (APRS-IS)'); CFM.roll(); ISTX.show(); toast(st.igOn ? 'Removed. The IGate still uses APRS-IS while it\'s on.' : 'Internet connection removed.');
   },
-  // ---- adding or changing a connection: name and radio, interface, functions, check and save (3.32)
+  // ---- 3.39: adding or changing a connection, guided: function, radio, interface, find it, test, name and save
+  STEPS:['Function', 'Radio', 'Interface', 'Find it', 'Test', 'Name and save'],
   open(c){
-    this.wiz = {step: 1, c: JSON.parse(JSON.stringify(c || {id:'c' + Date.now().toString(36), name:'', functions:['winlink'], modes:['varafm'], baud:'1200', ptt:'rts', fmPort:'', hfPort:'', iface:'sound'})), editing: !!c, aprsPick:false};
+    const fresh = !c;
+    this.wiz = {step: 1, c: JSON.parse(JSON.stringify(c || {id:'c' + Date.now().toString(36), name:'', functions:['winlink'], modes:['varafm'], baud:'1200', ptt:'rts', fmPort:'', hfPort:'', iface:'sound'})), editing: !fresh, aprsPick:false, tests:{}, found:null, rq:''};
     const w = this.wiz.c; if (!w.functions || !w.functions.length) w.functions = (w.modes || []).some(m => /^vara/.test(m)) ? ['winlink'] : ['packet'];
     if (!w.wlModes) w.wlModes = (w.modes || []).filter(m => /^vara/.test(m) || (m === 'packet' && w.functions.includes('winlink')));
     if (w.functions.includes('winlink') && !w.wlModes.length) w.wlModes = ['varafm'];
+    if (!fresh && !w.ifc) w.ifc = this.guessIfc(w);
+    if (!fresh && !w.radio) w.radio = 'other';
     this.wiz.fns0 = w.functions.slice().sort().join(',');
+    this.wiz.ifc0 = w.ifc || ''; this.wiz.radio0 = w.radio || '';
     $('#connWiz').hidden = false; this.wizRender(); $('#connWiz').scrollIntoView({block:'nearest'});
+  },
+  // a connection saved before 3.39: which interface it most likely is
+  guessIfc(c){
+    const P = PROFILE(c.radio), has = id => !P || P.ifaces.includes(id);
+    if (c.iface === 'tnc') { const p = (DEV.allPorts || DEV.ports).find(x => x.port === c.tncCom); return p && p.bt ? (p.btName && /mobilinkd/i.test(p.btName) ? 'mobilinkd-bt' : 'tnc-bt') : has('tnc-usb') ? 'tnc-usb' : 'mobilinkd-usb'; }
+    if (c.iface === 'direct') return 'usb';
+    if (c.ptt === 'cat') return 'digirig-cat';
+    if (c.ptt === 'vox') return has('signalink') ? 'signalink' : 'vox';
+    const p = (DEV.allPorts || DEV.ports).find(x => x.port === c.pttPort);
+    return p && (p.usb === '10C4:EA60' || /CP210x/i.test(p.desc || '')) && has('digirig') ? 'digirig' : 'serial';
   },
   close(){ this.wiz = null; $('#connWiz').hidden = true; $('#connWiz').innerHTML = ''; },
   nextPort(kind, c){ const used = this.list.filter(x => x.id !== c.id && (x.modes || []).includes('vara' + kind)).map(x => +x[kind + 'Port'] || 8300); let p = 8300; while (used.includes(p)) p += 10; return p; },
   tunable(c){ return c.ptt === 'cat'; },
+  // can this radio, on this interface, be tuned by CommsUnit?
+  canTune(P, ifc){ const f = IFX[ifc]; if (!f) return false; if (f.iface === 'tnc') return !!(P && P.tune && !f.mobilinkd); return f.ptt === 'cat' && !!(P && P.cat); },
+  ifcList(P){ return (P ? P.ifaces : Object.keys(IFX)).filter(id => IFX[id]); },
+  stepsFor(P, ifc){ const s = (P && P.steps && (P.steps[ifc] || (IFX[ifc].iface !== 'tnc' || IFX[ifc].mobilinkd ? P.steps['*'] : null))) || []; return (IFX_STEPS[ifc] && !(P && P.steps && P.steps[ifc]) ? IFX_STEPS[ifc] : []).concat(s); },
   wizRender(){
-    const w = this.wiz, c = w.c, step = w.step;
-    const names = ['Name and radio', 'Interface', 'Functions', 'Check and save'];
-    let h = `<div class="conn-steps">${names.map((n, i) => `<span class="${i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}"><i>${i + 1 < step ? '✓' : i + 1}</i>${n}</span>`).join('')}</div>`;
+    const w = this.wiz, c = w.c, step = w.step, P = PROFILE(c.radio), F = IFX[c.ifc];
+    let h = `<div class="conn-steps">${this.STEPS.map((n, i) => `<span class="${i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}"><i>${i + 1 < step ? '✓' : i + 1}</i>${n}</span>`).join('')}</div>`;
     if (step === 1) {
-      const opts = RADIOS.map(r => `<option value="${r.id}" ${c.radio === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
-      h += `<div class="fields roomy"><div class="field"><label class="l" for="cwName">Connection name</label><input id="cwName" value="${esc(c.name || '')}" placeholder="Shack 2m" maxlength="40"><span class="hint">Your name for this connection. CommsUnit shows it everywhere: here, in Winlink, in the packet terminal, in the log and to linked stations.</span></div>
-        <div class="field"><label class="l" for="cwRadio">Radio</label><select id="cwRadio"><option value="">Other or not listed</option>${opts}</select><span class="hint">Picking your radio fills in the sound card and push to talk in the next step.</span></div></div>`;
-      const rp = RADIOS.find(r => r.id === c.radio), steps = rp && rp.usb && rp.usb.steps;
-      if (steps) h += `<ol class="steps" style="margin-top:10px"><h3>On the radio</h3>${steps.map(x => `<li>${x}</li>`).join('')}</ol>`;
+      h += `<div class="small" style="margin:0 0 6px"><b>What is this connection for?</b> <span class="muted">(tick one; both only for a radio CommsUnit can tune)</span></div>
+        <label class="check"><input type="checkbox" name="cwFn" value="winlink"${c.functions.includes('winlink') ? ' checked' : ''}> Winlink <span class="muted">: mail through gateways and peer-to-peer, by packet or VARA</span></label>
+        <label class="check"><input type="checkbox" name="cwFn" value="packet"${c.functions.includes('packet') ? ' checked' : ''}> Packet <span class="muted">: the packet terminal, BBSes and nodes</span></label>
+        <p class="hint" style="margin-top:8px">APRS has its own card: ${esc(this.aprsName)}. Aircraft and ships (an SDR) are set up under Aircraft and ships.</p>`;
     } else if (step === 2) {
-      const tnc = c.iface === 'tnc';
-      h += `<div class="small" style="margin:0 0 4px"><b>How the radio connects to this computer</b></div>
-        <label class="check"><input type="radio" name="cwIf" value="sound"${c.iface === 'sound' || !c.iface ? ' checked' : ''}> Radio sound modem <span class="muted">(Digirig, SignaLink, DRA-50): Dire Wolf for packet, VARA for Winlink</span></label>
-        <label class="check"><input type="radio" name="cwIf" value="direct"${c.iface === 'direct' ? ' checked' : ''}> Direct to the radio <span class="muted">(the radio's own USB sound card and CAT, like an IC-7300)</span></label>
-        <label class="check"><input type="radio" name="cwIf" value="tnc"${tnc ? ' checked' : ''}> TNC <span class="muted">(TinyTrak, Kantronics, Mobilinkd, a radio's KISS mode): packet only, no VARA</span></label>`;
-      if (tnc) {
-        const ports = '<option value="">Pick one</option>' + DEV.ports.map(p => `<option value="${esc(p.port)}" ${p.port === c.tncCom ? 'selected' : ''}>${esc(p.port + (p.desc && p.desc !== p.port ? ': ' + p.desc.replace(/\s*\((COM\d+)\)\s*$/, '') : ''))}</option>`).join('') + (c.tncCom && !DEV.ports.some(p => p.port === c.tncCom) ? `<option value="${esc(c.tncCom)}" selected>${esc(c.tncCom)} (not connected now)</option>` : '');
-        h += `<div class="fields roomy" style="margin-top:10px"><div class="field"><label class="l" for="cwTncCom">The TNC's COM port</label><select id="cwTncCom">${ports}</select><span class="hint">For a Bluetooth TNC, the radio's or TNC's Bluetooth port.</span></div>
-          <div class="field"><label class="l" for="cwTncBaud">Speed</label><select id="cwTncBaud">${['1200', '4800', '9600', '19200', '38400', '57600', '115200'].map(b => `<option ${String(c.tncBaud || 9600) === b ? 'selected' : ''}>${b}</option>`).join('')}</select><span class="hint">The serial speed to the TNC, not the radio's packet speed. A USB or Bluetooth TNC usually ignores it.</span></div></div>
-          <p class="small" style="margin:8px 0 0">A TNC connection carries one function, by packet: Winlink or Packet. It doesn't need APRS; your APRS connection, if any, stays as it is.</p>
-          <p class="hint" style="margin-top:6px">One device, one connection. ${this.clash(c) || ''}</p>`;
-      }
-      else {
-        const devOpt = (list, cur) => '<option value="">Pick one</option>' + list.map(d => `<option value="${esc(d.name)}" ${d.name === cur ? 'selected' : ''}>${esc(d.full || d.name)}</option>`).join('');
-        const ports = '<option value="">Pick one</option>' + DEV.ports.map(p => `<option value="${esc(p.port)}" ${p.port === c.pttPort ? 'selected' : ''}>${esc(p.desc)}</option>`).join('');
-        h += `<div class="fields roomy" style="margin-top:10px"><div class="field"><label class="l" for="cwIn">Receive from</label><select id="cwIn">${devOpt(DEV.inputs, c.adevIn)}</select></div>
-        <div class="field"><label class="l" for="cwOut">Transmit to</label><select id="cwOut">${devOpt(DEV.outputs, c.adevOut)}</select></div>
-        <div class="field"><label class="l" for="cwPtt">Push to talk</label><select id="cwPtt">${[['rts', 'RTS on a COM port'], ['dtr', 'DTR on a COM port'], ['cat', 'CAT command (CommsUnit can also tune the radio)'], ['vox', 'VOX (the radio keys on audio)']].map(([v, n]) => `<option value="${v}" ${c.ptt === v ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="hint">CommsUnit keys this radio for packet and VARA, one at a time.</span></div>
-        <div class="field" ${c.ptt === 'vox' ? 'hidden' : ''}><label class="l" for="cwPort">COM port</label><select id="cwPort">${ports}</select></div>
-        <div class="field" ${c.ptt === 'cat' ? '' : 'hidden'}><label class="l" for="cwCat">CAT commands</label><select id="cwCat">${[['icom', 'Icom CI-V'], ['yaesu', 'Yaesu'], ['kenwood', 'Kenwood / Elecraft'], ['anytone', 'AnyTone AT-D578 (UART cable)']].map(([v, n]) => `<option value="${v}" ${c.catProto === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-        <div class="field" ${c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' ? '' : 'hidden'}><label class="l" for="cwCiv">CI-V address (hex)</label><input id="cwCiv" class="mono" value="${esc(c.civ || '')}" placeholder="94"></div>
-        ${c.ptt === 'cat' && c.catProto === 'anytone' ? '<p class="hint">Keep side A in VFO mode, on analog FM and simplex, and Hand Type at Uart-Det. The radio\'s front panel locks for a few seconds while CommsUnit tunes it.</p>' : ''}
-        <div class="field" ${c.ptt === 'cat' && c.catProto !== 'anytone' ? '' : 'hidden'}><label class="l" for="cwCatBaud">CAT speed</label><select id="cwCatBaud">${['4800', '9600', '19200', '38400', '115200'].map(b => `<option ${String(c.catBaud || '19200') === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div></div>
-        <p class="small" style="margin:8px 0 0">${this.tunable(c) ? '✓ CommsUnit can tune this radio, so it can share it between functions.' : 'CommsUnit can\'t tune this radio, so this connection carries one function. Choose CAT push to talk to let it share.'}</p>
-        <p class="hint" style="margin-top:6px">One device, one connection: each sound card and COM port belongs to one connection. ${this.clash(c) || ''}</p>`;
+      const q = (w.rq || '').toLowerCase(), groups = [['ht', 'Handhelds'], ['mobile', 'Mobiles'], ['hf', 'HF and all-band'], ['base', 'VHF/UHF base'], ['other', 'Not listed']];
+      const tag = p => [p.ifaces.some(i => IFX[i].iface === 'tnc' && !IFX[i].mobilinkd) ? 'built-in TNC' : '', p.ifaces.includes('usb') ? 'USB sound and CAT' : '', p.cat || p.tune ? 'CommsUnit can tune it' : ''].filter(Boolean).join(' · ');
+      h += `<div class="row" style="gap:8px;align-items:center;margin-bottom:8px"><b class="small">Which radio?</b><input id="cwRq" placeholder="Search, e.g. 7300 or Kenwood" value="${esc(w.rq || '')}" style="max-width:240px" aria-label="Search radios"></div>`;
+      for (const [g, gn] of groups) {
+        const list = PROFILES.filter(p => p.type === g && (!q || (p.name + ' ' + p.short).toLowerCase().includes(q)));
+        if (!list.length) continue;
+        h += `<div class="small muted" style="margin:8px 0 4px">${gn}</div><div class="radio-pick">${list.map(p => `<button type="button" class="rp${c.radio === p.id ? ' on' : ''}" data-cwradio="${p.id}" aria-pressed="${c.radio === p.id}"><b>${esc(p.name)}</b><span>${esc(tag(p))}</span></button>`).join('')}</div>`;
       }
     } else if (step === 3) {
-      const tun = this.tunable(c) && c.iface !== 'tnc', keep = c.kept && !tun && c.functions.length > 1, multi = tun || keep, type = multi ? 'checkbox' : 'radio';
-      if (c.iface === 'tnc') { c.wlModes = ['packet']; }
-      h += `<div class="small" style="margin:0 0 4px"><b>What this connection is for</b> <span class="muted">${multi ? '(tick one or both)' : '(one: CommsUnit can\'t tune this radio)'}</span></div>
-        <label class="check"><input type="${type}" name="cwFn" value="winlink"${c.functions.includes('winlink') ? ' checked' : ''}> Winlink <span class="muted">: mail through gateways and peer-to-peer</span></label>
-        ${c.functions.includes('winlink') ? `<div class="row" style="gap:14px;flex-wrap:wrap;margin:2px 0 6px 26px">${(c.iface === 'tnc' ? ['packet'] : ['packet', 'varafm', 'varahf']).map(k => `<label class="check"><input type="checkbox" data-cmode="${k}" ${c.wlModes.includes(k) ? 'checked' : ''}${c.iface === 'tnc' ? ' disabled' : ''}> ${this.MODES[k]}</label>`).join('')}</div>` : ''}
-        <label class="check"><input type="${type}" name="cwFn" value="packet"${c.functions.includes('packet') ? ' checked' : ''}> Packet <span class="muted">: the packet terminal, BBSes and nodes</span></label>`;
-      if (keep) h += `<p class="hint" style="margin-top:6px">Kept from before 3.32: this radio does both on one frequency. Untick one to follow the new rule; it can't be ticked again unless CommsUnit can tune the radio.</p>`;
-      if ((c.functions.includes('packet') || c.wlModes.includes('packet'))) h += `<div class="fields roomy" style="margin-top:10px"><div class="field"><label class="l" for="cwBaud">Packet speed</label><select id="cwBaud">${['300', '1200', '9600'].map(b => `<option ${String(c.baud || 1200) === b ? 'selected' : ''}>${b}</option>`).join('')}</select><span class="hint">300 for HF, 1200 for VHF/UHF FM, 9600 needs a 9600-ready radio.</span></div></div>`;
-      if (tun && c.functions.length > 1) h += `<div class="conn-vara" style="margin-top:10px"><b>Shared radio</b> <span class="small muted">(shown because CommsUnit can tune this radio)</span>
-          <div class="fields roomy" style="margin-top:6px"><div class="field"><label class="l" for="cwHomeFn">Home function</label><select id="cwHomeFn">${c.functions.map(f => `<option value="${f}" ${(c.homeFn || 'packet') === f ? 'selected' : ''}>${this.FN[f]}</option>`).join('')}</select></div>
-          <div class="field"><label class="l" for="cwHomeFreq">Home frequency (MHz)</label><input id="cwHomeFreq" class="mono" value="${esc(c.homeFreq || '')}" placeholder="145.050"></div></div>
-          <p class="hint" style="margin:6px 0 0">The radio sits on the home frequency. When Winlink borrows it, CommsUnit tunes it to the gateway, then back to the home frequency when the session is over.</p></div>`;
+      const list = this.ifcList(P);
+      h += `<div class="small" style="margin:0 0 6px"><b>How does the ${esc(P ? P.short : 'radio')} connect to this computer?</b></div>`;
+      h += list.map(id => { const f = IFX[id], t = this.canTune(P, id); return `<label class="check ifx"><input type="radio" name="cwIfc" value="${id}"${c.ifc === id ? ' checked' : ''}> <span><b>${esc(f.name)}</b>${P && P.rec === id ? ' <span class="chip">Recommended</span>' : ''}${t ? ' <span class="chip shared">Can tune</span>' : ''}<span class="hint" style="display:block">${esc(f.desc)}${f.iface === 'tnc' ? '' : ''}</span></span></label>`; }).join('');
+      if (F && c.functions.includes('winlink') && F.iface === 'tnc') h += `<p class="hint">Winlink goes out by packet on a TNC (no VARA).</p>`;
+      const st = F ? this.stepsFor(P, c.ifc) : [];
+      if (st.length) h += `<ol class="steps" style="margin-top:10px"><h3>Set up ${esc(P ? 'the ' + P.short : 'the radio')} and ${esc(F.name.replace(/^The radio's /, 'its '))}</h3>${st.map(x => `<li>${x}</li>`).join('')}</ol>`;
+      if (P && P.quirks) h += `<p class="hint" style="margin-top:6px">${P.quirks.map(esc).join(' ')}</p>`;
+    } else if (step === 4) {
+      h += this.findHtml(c, P, F);
+    } else if (step === 5) {
+      h += this.testHtml(c, P, F);
     } else {
-      const fn = c.functions.map(f => this.FN[f] + (f === 'winlink' ? ' (' + c.wlModes.map(m => this.MODES[m]).join(', ') + ')' : '')).join(' and ');
-      h += c.iface === 'tnc' ? `<p style="margin:0 0 8px"><b>${esc(c.name || 'Data radio')}</b> is for ${fn}, through the KISS TNC on ${esc(c.tncCom || '?')}. CommsUnit runs the connected packet itself and starts it when you save.</p>`
-        : `<p style="margin:0 0 8px"><b>${esc(c.name || 'Data radio')}</b> is for ${fn}. ${this.IFACE[c.iface] || ''}: sound card ${esc(c.adevIn || '(none)')}, push to talk ${c.ptt === 'vox' ? 'by VOX' : esc((c.ptt || '').toUpperCase() + ' on ' + (c.pttPort || '?'))}${c.homeFreq ? ', home frequency ' + esc(c.homeFreq) + ' MHz' : ''}.</p>`;
-      if (c.modes.includes('packet') && c.iface !== 'tnc') h += `<p class="small muted">Packet runs in this connection's own Dire Wolf, which CommsUnit starts and keeps running. Changing this connection restarts only its own Dire Wolf.</p>`;
-      for (const k of ['fm', 'hf']) {
-        if (!c.modes.includes('vara' + k)) continue;
-        const nm = 'VARA ' + k.toUpperCase();
-        const own = !!c[k + 'Exe'], st = this.status[c.id + ':' + k] || {};
-        h += `<div class="conn-vara"><b>${nm}</b> ${this.vara[k] ? `<span class="small muted">installed at ${esc(this.vara[k])}</span>` : `<span class="small" style="color:var(--red)">isn't installed on this computer yet. Install it from EA5HVK's site, then press Check again.</span>`}
-          ${own ? `<p class="small" style="margin:6px 0 0">Uses the copy you made yourself, on TCP port <b class="mono">${esc(c[k + 'Port'] || '8300')}</b>. Set its port, callsign and sound card in its own window, and leave its PTT off.</p>`
-                : `<p class="small" style="margin:6px 0 0">CommsUnit makes this connection its own copy of ${nm}, from the one you installed, with its own ports and this radio's sound card (<b>${esc(c.adevIn || 'not chosen')}</b>). Your registration and callsign carry over from your ${nm} settings. VARA's own push to talk is off: CommsUnit keys the radio. Nothing to set up by hand.</p>`}
-          <details style="margin-top:6px"><summary class="small">Use a copy of ${nm} I made myself</summary><div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><input id="cwExe_${k}" class="mono" value="${esc(c[k + 'Exe'] || '')}" placeholder="Path to the copy's ${k === 'hf' ? 'VARA.exe' : 'VARAFM.exe'} (empty: CommsUnit makes one)" style="min-width:320px"><input id="cwPort_${k}" class="mono" value="${esc(c[k + 'Port'] || '')}" style="width:90px" placeholder="8300" title="Its TCP command port"></div></details>
-          <div class="row" style="margin-top:6px;gap:6px">${st.exe ? `<button class="btn sm" type="button" data-cwopen="${k}">Open this connection's ${nm}</button>` : this.vara[k] ? '' : `<button class="btn sm" type="button" data-cwcheck>Check again</button>`}</div></div>`;
-      }
+      h += this.finalHtml(c, P, F);
     }
-    h += `<div class="row" style="margin-top:14px;gap:8px">${step > 1 ? '<button class="btn" type="button" data-cwback>Back</button>' : ''}${step < 4 ? '<button class="btn primary" type="button" data-cwnext>Next</button>' : `<button class="btn primary" type="button" data-cwsave>${w.editing ? 'Save changes' : 'Add this connection'}</button>`}<button class="btn ghost" type="button" data-cwcancel>Cancel</button></div>`;
+    const last = step === this.STEPS.length, untested = step === 5 && !Object.values(w.tests).some(t => t && t.ok != null);
+    h += `<div class="row" style="margin-top:14px;gap:8px">${step > 1 ? '<button class="btn" type="button" data-cwback>Back</button>' : ''}${!last ? `<button class="btn primary" type="button" data-cwnext>${untested ? 'Skip the tests' : 'Next'}</button>` : `<button class="btn primary" type="button" data-cwsave>${w.editing ? 'Save changes' : 'Add this connection'}</button>`}<button class="btn ghost" type="button" data-cwcancel>Cancel</button></div>`;
     $('#connWiz').innerHTML = h;
   },
+  // ---- step 4: find the devices in Windows
+  used(c){   // ports and sound cards other connections (and APRS) already have
+    const m = new Map(), add = (k, n) => { if (k) m.set(String(k).toLowerCase(), n); };
+    this.list.filter(x => x.id !== c.id).forEach(x => { add(x.adevIn, x.name); add(x.iface === 'tnc' ? x.tncCom : x.ptt !== 'vox' ? x.pttPort : '', x.name); if (x.iface === 'tnc' && x.ptt === 'cat') add(x.pttPort, x.name); });
+    const aprs = splitQuoted(getDirective(CF.text || '', 'ADEVICE') || '')[0], kiss = typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss';
+    if (kiss) { add(KTNC.cfg.com, this.aprsName); add(KTNC.cfg.kissCatPort, this.aprsName); } else { add(aprs, this.aprsName); const pt = (getDirective(CF.text || '', 'PTT') || '').split(/\s+/)[0]; if (/^COM\d+$/i.test(pt)) add(pt, this.aprsName); }
+    return m;
+  },
+  find(c, P, F){
+    const r = {msgs:[]}, used = this.used(c), free = x => !used.has(String(x).toLowerCase());
+    const ports = DEV.ports.filter(p => p.present !== false), ins = DEV.inputs, outs = DEV.outputs;
+    if (!F) return r;
+    if (F.iface === 'tnc') {
+      const want = F.mobilinkd ? /mobilinkd/i : P && P.bt;
+      let cand = F.tnc === 'bt' ? ports.filter(p => p.bt && !p.btIn && (want ? want.test(p.btName || p.desc || '') : true))
+        : ports.filter(p => !p.bt && (F.mobilinkd ? /mobilinkd/i.test(p.desc || '') : (P && P.usbVid && String(p.usb || '').startsWith(P.usbVid)) || (P && P.usbName && P.usbName.test(p.desc || ''))));
+      cand = cand.filter(p => free(p.port));
+      if (cand.length) { r.tncCom = cand[0].port; r.msgs.push({ok:true, t:'Found ' + cand[0].desc + (cand.length > 1 ? ' (and ' + (cand.length - 1) + ' more like it: check it\'s the right one)' : '') + '.'}); }
+      else r.msgs.push({ok:false, t:F.tnc === 'bt' ? 'No paired ' + (F.mobilinkd ? 'Mobilinkd' : P ? P.short : 'radio') + ' Bluetooth port found. Pair it in Windows (Settings › Bluetooth & devices), turn it on, then press Look again.' : 'No USB port for the ' + (F.mobilinkd ? 'Mobilinkd' : P ? P.short : 'radio') + ' found. Plug it in (after installing its driver, if it needs one), then press Look again.'});
+      if (P && P.tune && !F.mobilinkd) {   // the other link tunes the radio
+        const other = F.tnc === 'bt' ? ports.filter(p => !p.bt && ((P.usbVid && String(p.usb || '').startsWith(P.usbVid)) || (P.usbName && P.usbName.test(p.desc || ''))))
+          : ports.filter(p => p.bt && !p.btIn && P.bt && P.bt.test(p.btName || p.desc || ''));
+        const o = other.find(p => free(p.port) && p.port !== r.tncCom);
+        if (o) { r.tunePort = o.port; r.msgs.push({ok:true, t:'Tuning: ' + o.desc + '. CommsUnit tunes the radio on this port while KISS uses the other.'}); }
+        else r.msgs.push({ok:null, t:'Optional: no second link found for tuning (' + (F.tnc === 'bt' ? 'the USB cable' : 'Bluetooth') + '). Without it you tune the radio yourself, and this connection carries one function.'});
+      }
+      return r;
+    }
+    // sound card: the interface's or the radio's own
+    let aRe = F.digirig ? /USB PnP Sound|USB Audio Device|C-Media/i : F.signalink ? /USB Audio CODEC/i : F.ptt === 'cat' && c.ifc === 'usb' ? ((P && P.usb && P.usb.audio) || /USB Audio CODEC/i) : null;
+    let pRe = F.digirig ? null : c.ifc === 'usb' ? ((P && P.cat && P.cat.port) || (P && P.usb && P.usb.port) || /CP210x|Silicon Labs|USB Serial/i) : null;
+    const portOk = p => !p.bt && free(p.port) && (F.digirig ? (p.usb === '10C4:EA60' || /CP210x/i.test(p.desc || '')) : pRe ? pRe.test(p.desc || '') : true);
+    let ain = aRe ? ins.filter(d => aRe.test(d.full || d.name) && free(d.name)) : [], port = null;
+    if (ain.length) {
+      // a COM port in the same box as the sound card (a Digirig, or the radio itself) wins
+      const withPort = ain.find(d => d.unit && ports.some(p => p.unit === d.unit && portOk(p)));
+      const a = withPort || ain[0]; r.adevIn = a.name;
+      const o = outs.find(d => (a.unit && d.unit === a.unit) || (d.full || d.name).replace(/^\w+ \(|\)$/g, '') === (a.full || a.name).replace(/^\w+ \(|\)$/g, '')) || outs.find(d => aRe.test(d.full || d.name));
+      if (o) r.adevOut = o.name;
+      r.msgs.push({ok:true, t:'Sound card: ' + (a.full || a.name) + (ain.length > 1 && !withPort ? ' (' + ain.length + ' alike: check it\'s the right one)' : '') + '.'});
+      if (F.port) port = (a.unit && ports.find(p => p.unit === a.unit && portOk(p))) || null;
+    } else if (aRe) r.msgs.push({ok:false, t:'No ' + (F.digirig ? 'Digirig' : F.signalink ? 'SignaLink' : (P ? P.short : 'radio') + ' USB') + ' sound card found. Plug it in, then press Look again.'});
+    else r.msgs.push({ok:null, t:'Pick the sound card below.'});
+    if (F.port) {
+      if (!port) { const cand = ports.filter(portOk); if (cand.length === 1 || (cand.length && (F.digirig || pRe))) port = cand[0]; }
+      if (port) { r.pttPort = port.port; r.msgs.push({ok:true, t:(F.ptt === 'cat' ? 'Tuning and push to talk' : 'Push to talk') + ': ' + port.desc + (port.unit && r.adevIn ? ', in the same box as the sound card' : '') + '.'}); }
+      else r.msgs.push({ok:false, t:'No matching COM port found. ' + (F.digirig ? 'Check the Digirig is plugged in and its driver (Silicon Labs CP210x) is installed.' : 'Install the radio\'s USB driver and plug it in.') + ' Then press Look again.'});
+    }
+    return r;
+  },
+  applyFind(c, P, F, r, force){
+    const set = (k, v) => { if (v && (force || !c[k])) c[k] = v; };
+    if (F.iface === 'tnc') {
+      set('tncCom', r.tncCom); c.adevIn = c.adevOut = '';
+      if (!c.tncBaud) c.tncBaud = '9600';
+      if (r.tunePort && (force || !c.pttPort)) { c.ptt = 'cat'; c.catProto = P.tune; c.pttPort = r.tunePort; }
+      else if (!r.tunePort && force) { c.ptt = ''; c.pttPort = ''; }
+      return;
+    }
+    set('adevIn', r.adevIn); set('adevOut', r.adevOut || r.adevIn); set('pttPort', r.pttPort);
+    if (force || !c.ptt || c.ptt === '') c.ptt = F.ptt === 'cat' && !(P && P.cat) ? 'rts' : F.ptt;
+    if (c.ptt === 'cat' && P && P.cat) { c.catProto = P.cat.proto; if (P.cat.civ) c.civ = P.cat.civ; if (P.cat.baud && (force || !c.catBaud)) c.catBaud = P.cat.baud; }
+  },
+  findHtml(c, P, F){
+    const w = this.wiz;
+    if (!w.found) { w.found = this.find(c, P, F); this.applyFind(c, P, F, w.found, !w.editing || w.ifc0 !== c.ifc || w.radio0 !== c.radio); }
+    const r = w.found;
+    let h = `<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><b class="small">What CommsUnit found in Windows</b><button class="btn sm" type="button" data-cwfind>Look again</button></div>
+      <ul class="found">${r.msgs.map(m => `<li class="${m.ok === true ? 'ok' : m.ok === false ? 'bad' : ''}">${m.ok === true ? '✓' : m.ok === false ? '⚠' : '•'} ${esc(m.t)}</li>`).join('')}</ul>`;
+    const portOpt = (cur, filt) => '<option value="">Pick one</option>' + DEV.ports.filter(filt || (() => true)).map(p => `<option value="${esc(p.port)}" ${p.port === cur ? 'selected' : ''}>${esc(p.desc)}</option>`).join('') + (cur && !DEV.ports.some(p => p.port === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (not connected now)</option>` : '');
+    if (F.iface === 'tnc') {
+      h += `<div class="fields roomy" style="margin-top:10px"><div class="field"><label class="l" for="cwTncCom">${F.mobilinkd ? 'The TNC4\'s' : 'The radio\'s KISS'} COM port</label><select id="cwTncCom">${portOpt(c.tncCom)}</select></div>
+        <div class="field"><label class="l" for="cwTncBaud">Serial speed</label><select id="cwTncBaud">${['1200', '4800', '9600', '19200', '38400', '57600', '115200'].map(b => `<option ${String(c.tncBaud || 9600) === b ? 'selected' : ''}>${b}</option>`).join('')}</select><span class="hint">USB and Bluetooth ignore it; 9600 is fine.</span></div>
+        ${P && P.tune && !F.mobilinkd ? `<div class="field"><label class="l" for="cwTune">Tuning port (optional)</label><select id="cwTune">${portOpt(c.ptt === 'cat' ? c.pttPort : '').replace('Pick one', 'None: I tune the radio myself')}</select><span class="hint">The radio's other link, ${F.tnc === 'bt' ? 'USB' : 'Bluetooth'}.</span></div>` : ''}</div>`;
+    } else {
+      const devOpt = (list, cur) => '<option value="">Pick one</option>' + list.map(d => `<option value="${esc(d.name)}" ${d.name === cur ? 'selected' : ''}>${esc(d.full || d.name)}</option>`).join('');
+      h += `<div class="fields roomy" style="margin-top:10px"><div class="field"><label class="l" for="cwIn">Receive from</label><select id="cwIn">${devOpt(DEV.inputs, c.adevIn)}</select></div>
+        <div class="field"><label class="l" for="cwOut">Transmit to</label><select id="cwOut">${devOpt(DEV.outputs, c.adevOut)}</select></div>
+        ${c.ptt !== 'vox' ? `<div class="field"><label class="l" for="cwPort">${c.ptt === 'cat' ? 'CAT port (tuning and push to talk)' : 'Push to talk port'}</label><select id="cwPort">${portOpt(c.pttPort)}</select></div>` : ''}</div>
+        <details style="margin-top:8px"${w.byHand ? ' open' : ''} data-cwbyhand><summary class="small">Change by hand</summary>
+        <div class="fields roomy" style="margin-top:8px"><div class="field"><label class="l" for="cwPtt">Push to talk</label><select id="cwPtt">${[['rts', 'RTS on a COM port'], ['dtr', 'DTR on a COM port'], ['cat', 'CAT command (CommsUnit can also tune the radio)'], ['vox', 'VOX (the radio keys on audio)']].map(([v, n]) => `<option value="${v}" ${c.ptt === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="field" ${c.ptt === 'cat' ? '' : 'hidden'}><label class="l" for="cwCat">CAT commands</label><select id="cwCat">${[['icom', 'Icom CI-V'], ['yaesu', 'Yaesu'], ['kenwood', 'Kenwood / Elecraft'], ['anytone', 'AnyTone AT-D578 (UART cable)']].map(([v, n]) => `<option value="${v}" ${c.catProto === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="field" ${c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' ? '' : 'hidden'}><label class="l" for="cwCiv">CI-V address (hex)</label><input id="cwCiv" class="mono" value="${esc(c.civ || '')}" placeholder="94"></div>
+        <div class="field" ${c.ptt === 'cat' && c.catProto !== 'anytone' ? '' : 'hidden'}><label class="l" for="cwCatBaud">CAT speed</label><select id="cwCatBaud">${['4800', '9600', '19200', '38400', '115200'].map(b => `<option ${String(c.catBaud || '19200') === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div></div></details>`;
+    }
+    const cl = this.clash(c); if (cl) h += `<p class="bad small" style="margin-top:8px">${cl}</p>`;
+    h += `<p class="small" style="margin:8px 0 0">${this.tunable(c) ? '✓ CommsUnit can tune this radio, so it can share it between functions.' : 'CommsUnit can\'t tune this radio this way, so this connection carries one function.'}</p>`;
+    return h;
+  },
+  // ---- step 5: quick tests
+  testsFor(c){
+    if (c.iface === 'tnc') return ['kiss'].concat(c.ptt === 'cat' && c.pttPort ? ['cat'] : []);
+    return ['level'].concat(c.ptt === 'cat' ? ['cat'] : []).concat(c.ptt && c.ptt !== 'vox' ? ['ptt'] : []);
+  },
+  TESTS:{level:['Receive audio', 'Listens to the sound card for 3 seconds. Open the squelch or tune to a busy frequency first.'], cat:['Read the frequency', 'Asks the radio which frequency it\'s on, over CAT.'], ptt:['Push to talk', 'Keys the radio for one second.'], kiss:['TNC port', 'Opens the TNC\'s COM port and listens for packets for 10 seconds.']},
+  testHtml(c){
+    const w = this.wiz, list = this.testsFor(c);
+    let h = `<div class="small" style="margin:0 0 6px"><b>Quick tests</b> <span class="muted">(optional, but they catch most setup problems)</span></div>${this.wiz.editing ? '<p class="hint" style="margin:0 0 6px">This connection pauses for each test, then starts again.</p>' : ''}`;
+    h += list.map(k => { const [n, d] = this.TESTS[k], r = w.tests[k];
+      const res = !r ? '' : r.running ? '<span class="muted">Testing…</span>' : `<span class="${r.ok && !r.warn ? 'ok' : r.ok ? '' : 'bad'}">${r.ok && !r.warn ? '✓' : '⚠'} ${esc(r.detail || '')}</span>${r.asked && r.heard == null ? ' <button class="btn sm" type="button" data-cwheard="1">Yes, it transmitted</button><button class="btn sm ghost" type="button" data-cwheard="0">No</button>' : r.heard === false ? ' <span class="bad">Check the push to talk port and method under Find it.</span>' : ''}`;
+      return `<div class="ctest"><div><b>${n}</b><span class="hint" style="display:block">${d}</span>${k === 'ptt' ? `<label class="check small" style="margin-top:4px"><input type="checkbox" id="cwPttOk"${w.pttOk ? ' checked' : ''}> The radio is on a clear frequency, into an antenna or dummy load</label>` : ''}</div><button class="btn sm" type="button" data-cwtest="${k}"${r && r.running ? ' disabled' : ''}>Test</button><div class="ctres">${res}</div></div>`; }).join('');
+    return h;
+  },
+  async runTest(k){
+    const w = this.wiz, c = w.c;
+    if (k === 'ptt' && !($('#cwPttOk') && $('#cwPttOk').checked)) { toast('Tick the box first: the radio will transmit for a second.', true); return; }
+    w.pttOk = k === 'ptt' ? true : w.pttOk;
+    w.tests[k] = {running:true}; this.wizRender();
+    try { w.tests[k] = await api('/api/conntest', Object.assign({test:k, id:w.editing ? c.id : ''}, c)); }
+    catch(e){ w.tests[k] = {ok:false, detail:e.message}; }
+    if (this.wiz === w) this.wizRender();
+  },
+  // ---- step 6: name, Winlink modes, packet speed, sharing, VARA
+  finalHtml(c, P, F){
+    const w = this.wiz, tun = this.tunable(c), hf = !P || P.hf, vhf = !P || P.vhf !== false;
+    if (!c.name) c.name = this.suggestName(c, P);
+    let h = `<div class="fields roomy"><div class="field"><label class="l" for="cwName">Connection name</label><input id="cwName" value="${esc(c.name || '')}" maxlength="40"><span class="hint">CommsUnit shows it everywhere: here, in Winlink, in the packet terminal, in the log and to linked stations.</span></div></div>`;
+    if (c.functions.includes('winlink')) {
+      const modes = c.iface === 'tnc' ? ['packet'] : ['packet'].concat(vhf ? ['varafm'] : []).concat(hf ? ['varahf'] : []);
+      c.wlModes = (c.wlModes || []).filter(m => modes.includes(m)); if (!c.wlModes.length) c.wlModes = [modes.includes('varafm') ? 'varafm' : modes.includes('varahf') ? 'varahf' : 'packet'];
+      h += `<div class="small" style="margin:10px 0 4px"><b>How Winlink goes out on this radio</b></div><div class="row" style="gap:14px;flex-wrap:wrap">${modes.map(k => `<label class="check"><input type="checkbox" data-cmode="${k}" ${c.wlModes.includes(k) ? 'checked' : ''}${c.iface === 'tnc' ? ' disabled' : ''}> ${this.MODES[k]}</label>`).join('')}</div>`;
+    }
+    if (c.functions.includes('packet') || (c.wlModes || []).includes('packet')) {
+      if (c.iface === 'tnc') h += `<p class="hint" style="margin-top:8px">The packet speed is set on the ${F && F.mobilinkd ? 'TNC4 (with Mobilinkd\'s app)' : 'radio'}.</p>`;
+      else h += `<div class="fields roomy" style="margin-top:10px"><div class="field"><label class="l" for="cwBaud">Packet speed</label><select id="cwBaud">${['300', '1200', '9600'].map(b => `<option ${String(c.baud || 1200) === b ? 'selected' : ''}>${b}</option>`).join('')}</select><span class="hint">300 for HF, 1200 for VHF/UHF FM, 9600 needs a 9600-ready radio.</span></div></div>`;
+    }
+    if (tun && c.functions.length > 1) h += `<div class="conn-vara" style="margin-top:10px"><b>Shared radio</b>
+        <div class="fields roomy" style="margin-top:6px"><div class="field"><label class="l" for="cwHomeFn">Home function</label><select id="cwHomeFn">${c.functions.map(f => `<option value="${f}" ${(c.homeFn || 'packet') === f ? 'selected' : ''}>${this.FN[f]}</option>`).join('')}</select></div>
+        <div class="field"><label class="l" for="cwHomeFreq">Home frequency (MHz)</label><input id="cwHomeFreq" class="mono" value="${esc(c.homeFreq || '')}" placeholder="145.050"></div></div>
+        <p class="hint" style="margin:6px 0 0">The radio sits on the home frequency. When Winlink borrows it, CommsUnit tunes it to the gateway, then back again when the session is over.</p></div>`;
+    const fn = c.functions.map(f => this.FN[f] + (f === 'winlink' ? ' (' + (c.wlModes || []).map(m => this.MODES[m]).join(', ') + ')' : '')).join(' and ');
+    h += `<p style="margin:12px 0 8px">${esc(c.name || 'This connection')}: ${esc(radioName(c.radio) || 'a radio')}, ${esc(F ? F.name.replace(/^The radio's /, 'its ') : '')}, for ${esc(fn)}.</p>`;
+    if ((c.modes || []).includes('packet') && c.iface !== 'tnc') h += `<p class="small muted">Packet runs in this connection's own Dire Wolf, which CommsUnit starts and keeps running.</p>`;
+    for (const k of ['fm', 'hf']) {
+      if (!(c.modes || []).includes('vara' + k)) continue;
+      const nm = 'VARA ' + k.toUpperCase(), own = !!c[k + 'Exe'], st = this.status[c.id + ':' + k] || {};
+      h += `<div class="conn-vara"><b>${nm}</b> ${this.vara[k] ? `<span class="small muted">installed at ${esc(this.vara[k])}</span>` : `<span class="small" style="color:var(--red)">isn't installed on this computer yet. Install it from EA5HVK's site, then press Check again.</span>`}
+        ${own ? `<p class="small" style="margin:6px 0 0">Uses the copy you made yourself, on TCP port <b class="mono">${esc(c[k + 'Port'] || '8300')}</b>. Set its port, callsign and sound card in its own window, and leave its PTT off.</p>`
+              : `<p class="small" style="margin:6px 0 0">CommsUnit makes this connection its own copy of ${nm}, from the one you installed, with its own ports and this radio's sound card (<b>${esc(c.adevIn || 'not chosen')}</b>). Your registration and callsign carry over. VARA's own push to talk is off: CommsUnit keys the radio.</p>`}
+        <details style="margin-top:6px"><summary class="small">Use a copy of ${nm} I made myself</summary><div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><input id="cwExe_${k}" class="mono" value="${esc(c[k + 'Exe'] || '')}" placeholder="Path to the copy's ${k === 'hf' ? 'VARA.exe' : 'VARAFM.exe'} (empty: CommsUnit makes one)" style="min-width:320px"><input id="cwPort_${k}" class="mono" value="${esc(c[k + 'Port'] || '')}" style="width:90px" placeholder="8300" title="Its TCP command port"></div></details>
+        <div class="row" style="margin-top:6px;gap:6px">${st.exe ? `<button class="btn sm" type="button" data-cwopen="${k}">Open this connection's ${nm}</button>` : this.vara[k] ? '' : `<button class="btn sm" type="button" data-cwcheck>Check again</button>`}</div></div>`;
+    }
+    return h;
+  },
+  suggestName(c, P){
+    const base = (P ? P.short : 'Radio') + ' ' + c.functions.map(f => this.FN[f]).join(' and '), key = n => n.trim().toLowerCase();
+    let n = base; for (let i = 2; key(n) === key(this.aprsName) || this.list.some(x => x.id !== c.id && key(x.name) === key(n)); i++) n = base + ' ' + i;
+    return n;
+  },
   clash(c){
-    const same = this.list.find(x => x.id !== c.id && x.adevIn && x.adevIn === c.adevIn);
+    const same = this.list.find(x => x.id !== c.id && x.adevIn && c.adevIn && x.adevIn === c.adevIn);
     const aprs = splitQuoted(getDirective(CF.text || '', 'ADEVICE') || '')[0];
-    const myPort = c.iface === 'tnc' ? c.tncCom : c.ptt !== 'vox' ? c.pttPort : '', portOf = x => x.iface === 'tnc' ? x.tncCom : x.ptt !== 'vox' ? x.pttPort : '';
-    const port = myPort && this.list.find(x => x.id !== c.id && portOf(x) === myPort);
-    const kiss = typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss' && myPort && KTNC.cfg.com === myPort;
+    const mine = [c.iface === 'tnc' ? c.tncCom : c.ptt !== 'vox' ? c.pttPort : '', c.iface === 'tnc' && c.ptt === 'cat' ? c.pttPort : ''].filter(Boolean);
+    const portsOf = x => [x.iface === 'tnc' ? x.tncCom : x.ptt !== 'vox' ? x.pttPort : '', x.iface === 'tnc' && x.ptt === 'cat' ? x.pttPort : ''].filter(Boolean);
+    let port = null, which = ''; for (const p of mine) { const o = this.list.find(x => x.id !== c.id && portsOf(x).includes(p)); if (o) { port = o; which = p; break; } }
+    const kissCfg = typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss' ? KTNC.cfg : null, kissP = kissCfg && mine.find(p => p === kissCfg.com || p === kissCfg.kissCatPort);
     if (same) return `⚠ ${esc(same.name)} already uses that sound card.`;
-    if (port) return `⚠ ${esc(port.name)} already uses ${esc(myPort)}.`;
-    if (kiss) return `⚠ ${esc(myPort)} is ${esc(this.aprsName)}'s TNC.`;
-    if (c.adevIn && aprs && aprs === c.adevIn && !(typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss')) return '⚠ That\'s ' + esc(this.aprsName) + '\'s sound card. APRS keeps its own.';
+    if (port) return `⚠ ${esc(port.name)} already uses ${esc(which)}.`;
+    if (kissP) return `⚠ ${esc(kissP)} is ${esc(this.aprsName)}'s.`;
+    if (c.iface !== 'tnc' && c.adevIn && aprs && aprs === c.adevIn && !kissCfg) return '⚠ That\'s ' + esc(this.aprsName) + '\'s sound card. APRS keeps its own.';
     return '';
   },
   collect(){
     const w = this.wiz, c = w.c, v = id => $(id) ? $(id).value.trim() : null;
-    if (w.step === 1) { c.name = v('#cwName') || ''; c.radio = v('#cwRadio'); this.prefill(c); }
-    if (w.step === 2) { const f = $$('[name=cwIf]').find(x => x.checked); c.iface = f ? f.value : 'sound'; if (c.iface === 'tnc') { if ($('#cwTncCom')) c.tncCom = v('#cwTncCom'); if ($('#cwTncBaud')) c.tncBaud = v('#cwTncBaud'); c.ptt = ''; } else { c.adevIn = v('#cwIn'); c.adevOut = v('#cwOut'); c.ptt = v('#cwPtt'); c.pttPort = v('#cwPort'); c.catProto = v('#cwCat'); c.civ = (v('#cwCiv') || '').toUpperCase(); c.catBaud = v('#cwCatBaud'); } }
-    if (w.step === 3) {
-      if ($$('[name=cwFn]').length) c.functions = $$('[name=cwFn]').filter(x => x.checked).map(x => x.value);
+    if (w.step === 1) c.functions = $$('[name=cwFn]').filter(x => x.checked).map(x => x.value);
+    if (w.step === 3) { const f = $$('[name=cwIfc]').find(x => x.checked); if (f && f.value !== c.ifc) { c.ifc = f.value; w.found = null; w.tests = {}; } if (IFX[c.ifc]) c.iface = IFX[c.ifc].iface; }
+    if (w.step === 4) {
+      if (c.iface === 'tnc') { if ($('#cwTncCom')) c.tncCom = v('#cwTncCom'); if ($('#cwTncBaud')) c.tncBaud = v('#cwTncBaud'); if ($('#cwTune')) { const t = v('#cwTune'); if (t) { c.ptt = 'cat'; c.catProto = (PROFILE(c.radio) || {}).tune || 'thd75'; c.pttPort = t; } else { c.ptt = ''; c.pttPort = ''; } } else if (!(PROFILE(c.radio) || {}).tune) { c.ptt = ''; c.pttPort = ''; } c.adevIn = c.adevOut = ''; }
+      else { if ($('#cwIn')) c.adevIn = v('#cwIn'); if ($('#cwOut')) c.adevOut = v('#cwOut'); if ($('#cwPtt')) c.ptt = v('#cwPtt'); if ($('#cwPort')) c.pttPort = v('#cwPort'); if ($('#cwCat')) c.catProto = v('#cwCat'); if ($('#cwCiv')) c.civ = (v('#cwCiv') || '').toUpperCase(); if ($('#cwCatBaud')) c.catBaud = v('#cwCatBaud'); }
+      w.byHand = !!($('[data-cwbyhand]') && $('[data-cwbyhand]').open);
+    }
+    if (w.step === 6) {
+      if ($('#cwName')) c.name = v('#cwName') || '';
       if ($$('[data-cmode]').length) c.wlModes = $$('[data-cmode]').filter(x => x.checked).map(x => x.dataset.cmode);
-      if (c.functions.includes('winlink') && !c.wlModes.length && !$$('[data-cmode]').length) c.wlModes = ['varafm'];
       if ($('#cwBaud')) c.baud = v('#cwBaud');
       if ($('#cwHomeFn')) c.homeFn = v('#cwHomeFn');
       if ($('#cwHomeFreq')) c.homeFreq = v('#cwHomeFreq');
-      if (c.functions.slice().sort().join(',') !== w.fns0) delete c.kept;
+      for (const k of ['fm', 'hf']) { if ($('#cwPort_' + k)) c[k + 'Port'] = v('#cwPort_' + k); if ($('#cwExe_' + k)) c[k + 'Exe'] = v('#cwExe_' + k); }
     }
-    if (w.step === 4) for (const k of ['fm', 'hf']) { if ($('#cwPort_' + k)) c[k + 'Port'] = v('#cwPort_' + k); if ($('#cwExe_' + k)) c[k + 'Exe'] = v('#cwExe_' + k); }
+    if (c.functions.slice().sort().join(',') !== w.fns0) delete c.kept;
+    if (c.iface === 'tnc') c.wlModes = ['packet'];
     const wl = c.functions.includes('winlink') ? (c.wlModes || []) : [];
     c.modes = (c.functions.includes('packet') || wl.includes('packet') ? ['packet'] : []).concat(wl.filter(m => m !== 'packet'));
     if (!(this.tunable(c) && c.functions.length > 1)) { delete c.homeFn; }
   },
-  prefill(c){
-    const rp = RADIOS.find(r => r.id === c.radio); if (!rp) return;
-    const u = rp.usb;
-    if (u && u.audio) { const i = DEV.inputs.find(d => u.audio.test(d.full || d.name)), o = DEV.outputs.find(d => u.audio.test(d.full || d.name)); if (i && !c.adevIn) c.adevIn = i.name; if (o && !c.adevOut) c.adevOut = o.name; }
-    if (u && u.port && !c.pttPort) { const p = DEV.ports.find(p => u.port.test(p.desc)); if (p) c.pttPort = p.port; }
-    if (rp.civ && !c.civ) c.civ = rp.civ;
-    if (!c.name) c.name = rp.name.replace(/\s*\(.*\)/, '');
-  },
   check(){
-    const w = this.wiz, c = w.c;
-    if (w.step === 1) {
+    const w = this.wiz, c = w.c, P = PROFILE(c.radio);
+    if (w.step === 1 && !c.functions.length) return 'Pick what this connection is for: Winlink or Packet.';
+    if (w.step === 2 && !P) return 'Pick the radio (or Other radio at the bottom).';
+    if (w.step === 3) {
+      if (!IFX[c.ifc] || !this.ifcList(P).includes(c.ifc)) return 'Pick how the radio connects.';
+      if (c.functions.length > 1 && !this.canTune(P, c.ifc) && !c.kept) return 'This way CommsUnit can\'t tune the radio, so the connection carries one function. Pick an interface marked Can tune, or go back and pick one function.';
+    }
+    if (w.step === 4) {
+      if (c.iface === 'tnc') { if (!c.tncCom) return 'Pick the TNC\'s COM port.'; }
+      else { if (!c.adevIn) return 'Pick the sound card this radio receives from.'; if (c.ptt !== 'vox' && !c.pttPort) return 'Pick the COM port for ' + (c.ptt === 'cat' ? 'CAT' : 'push to talk') + '.'; }
+      const cl = this.clash(c); if (cl) return cl.replace(/^⚠ /, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      if (c.functions.length > 1 && !this.tunable(c) && !c.kept) return 'Without a way to tune the radio this connection carries one function. Go back and pick one, or choose a tuning port.';
+    }
+    if (w.step === 6) {
       const key = n => (n || '').trim().toLowerCase().replace(/\s+/g, ' ');
       if (!c.name.trim()) return 'Give the connection a name.';
       if (key(c.name) === key(this.aprsName) || this.list.some(x => x.id !== c.id && key(x.name) === key(c.name))) return 'Another connection is already called ' + c.name.trim() + '.';
-    }
-    if (w.step === 2) {
-      if (c.iface === 'tnc') { if (!c.tncCom) return 'Pick the TNC\'s COM port.'; const cl = this.clash(c); return cl ? cl.replace(/^⚠ /, '').replace(/&#39;/g, "'") : null; }
-      if (!c.adevIn) return 'Pick the sound card this radio receives from.'; if (c.ptt !== 'vox' && !c.pttPort) return 'Pick the COM port for push to talk.'; const cl = this.clash(c); if (cl) return cl.replace(/^⚠ /, '').replace(/&#39;/g, "'");
-    }
-    if (w.step === 3) {
-      if (!c.functions.length) return 'Pick what this connection is for: Winlink or Packet.';
-      if (c.functions.length > 1 && !this.tunable(c) && !c.kept) return 'CommsUnit can share a radio only when it can tune it. Pick one function, or go back and choose CAT push to talk.';
       if (c.functions.includes('winlink') && !(c.wlModes || []).length) return 'Tick how Winlink goes out on this radio: packet, VARA FM or VARA HF.';
       if (c.homeFreq && !(+c.homeFreq > 1 && +c.homeFreq < 3000)) return 'Type the home frequency in MHz, for example 145.050.';
     }
@@ -5469,7 +5692,7 @@ const CONN = {
   }
 };
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-aprstnc],[data-isopen],[data-isrm],[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck]');
+  const t = e.target.closest('[data-aprstnc],[data-isopen],[data-isrm],[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck],[data-cwradio],[data-cwfind],[data-cwtest],[data-cwheard]');
   if (!t || !t.closest('#connPanel')) return;
   const W = CONN.wiz;
   if (t.dataset.aprstnc) { const r = $$('[name=tncType]').find(x => x.value === t.dataset.aprstnc); if (r) { r.checked = true; r.dispatchEvent(new Event('change', {bubbles:true})); } CONN.close(); CFM.openSection(t.dataset.aprstnc === 'kiss' ? 'TNC' : 'Radio and interface'); return; }
@@ -5479,7 +5702,11 @@ document.addEventListener('click', async e => {
   if (t.hasAttribute('data-cwcancel')) { CONN.close(); return; }
   if (t.hasAttribute('data-cwback')) { CONN.collect(); W.step--; CONN.wizRender(); return; }
   if (t.hasAttribute('data-cwnext')) { CONN.collect(); const err = CONN.check(); if (err) { toast(err, true); return; } if (!devLoaded) await loadDevices(); W.step++; CONN.wizRender(); return; }
-  if (t.hasAttribute('data-cwsave')) { CONN.collect(); await CONN.save(); return; }
+  if (t.hasAttribute('data-cwsave')) { CONN.collect(); const err = CONN.check(); if (err) { toast(err, true); return; } await CONN.save(); return; }
+  if (t.dataset.cwradio) { CONN.collect(); const P = PROFILE(t.dataset.cwradio); W.c.radio = t.dataset.cwradio; if (!P.ifaces.includes(W.c.ifc)) { W.c.ifc = P.rec; W.c.iface = IFX[P.rec].iface; } W.found = null; W.tests = {}; if (!W.editing) W.c.name = ''; W.step = 3; CONN.wizRender(); return; }
+  if (t.hasAttribute('data-cwfind')) { CONN.collect(); await loadDevices(); W.found = CONN.find(W.c, PROFILE(W.c.radio), IFX[W.c.ifc]); CONN.applyFind(W.c, PROFILE(W.c.radio), IFX[W.c.ifc], W.found, true); CONN.wizRender(); return; }
+  if (t.dataset.cwtest) { CONN.collect(); await CONN.runTest(t.dataset.cwtest); return; }
+  if (t.dataset.cwheard) { const r = W.tests.ptt; if (r) { r.heard = t.dataset.cwheard === '1'; if (!r.heard) { r.ok = false; r.detail = 'The radio didn\'t transmit.'; } } CONN.wizRender(); return; }
   if (t.hasAttribute('data-cwcheck')) { CONN.collect(); await CONN.load(); CONN.wizRender(); return; }
   if (t.dataset.cwopen) { CONN.collect(); const st = CONN.status[W.c.id + ':' + t.dataset.cwopen] || {}, exe = st.exe || W.c[t.dataset.cwopen + 'Exe'] || CONN.vara[t.dataset.cwopen]; if (exe) openThing(exe); return; }
   if (t.dataset.cedit) { if (!devLoaded) await loadDevices(); CONN.open(CONN.list.find(c => c.id === t.dataset.cedit)); return; }
@@ -5488,7 +5715,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.ccall) { const [id] = t.dataset.ccall.split(':'), to = ($('#connTo_' + id) || {}).value || ''; if (!to.trim()) { toast('Type the callsign to call.', true); return; } try { await api('/api/connections', {action:'connect', key:t.dataset.ccall, to:to.trim()}); } catch(err){ toast(err.message, true); } return; }
   if (t.dataset.cdisc) { try { await api('/api/connections', {action:'disconnect', key:t.dataset.cdisc}); } catch(err){ toast(err.message, true); } return; }
 });
-document.addEventListener('change', e => { if (e.target.id === 'cwPtt' || e.target.id === 'cwCat' || e.target.name === 'cwIf' || e.target.name === 'cwFn' || e.target.dataset.cmode) { CONN.collect(); CONN.wizRender(); } });
+document.addEventListener('change', e => { if (!CONN.wiz) return; if (e.target.id === 'cwPtt' || e.target.id === 'cwCat' || e.target.name === 'cwIfc' || e.target.name === 'cwFn' || e.target.id === 'cwTune' || e.target.dataset.cmode) { CONN.collect(); CONN.wizRender(); } });
+document.addEventListener('input', e => { if (e.target.id === 'cwRq' && CONN.wiz) { CONN.wiz.rq = e.target.value; const at = e.target.selectionStart; CONN.wizRender(); const q = $('#cwRq'); if (q) { q.focus(); q.setSelectionRange(at, at); } } });
 $('#connPanel').addEventListener('change', e => {
   const k = e.target.closest('[data-iskm]'); if (!k) return;
   const sel = $('#mapIsKm'); if (![...sel.options].some(o => o.value === k.value)) return;
@@ -7821,7 +8049,6 @@ $('#wlFolders').addEventListener('click', async e => {
 $('#wlList').addEventListener('click', e => { const b = e.target.closest('[data-wlmid]'); if (b) WLM.show(b.dataset.wlmid); });
 $('#wlPane').addEventListener('click', e => { const b = e.target.closest('[data-wla]'); if (b && !b.disabled) WLM.act(b.dataset.wla); });
 // 3.30: name the APRS connection; move APRS onto another (sound card) connection
-document.addEventListener('change', e => { if (e.target.matches('[name=cwIf]') && CONN.wiz) { CONN.collect(); CONN.wizRender(); } });
 document.addEventListener('click', async e => {
   if (e.target.closest('[data-aprsren]')) {
     const n = prompt('Name for the APRS connection:', CONN.aprsName); if (n == null || !n.trim()) return;

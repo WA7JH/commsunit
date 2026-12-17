@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.38.0.0")]
+[assembly: AssemblyVersion("3.39.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.38.0.0")]
+[assembly: AssemblyFileVersion("3.39.0.0")]
 
 namespace CommsUnit
 {
@@ -629,6 +629,82 @@ namespace CommsUnit
         {
             long v = 0; for (int i = 0; i < 4; i++) { int hi = c[i] >> 4, lo = c[i] & 15; if (hi > 9 || lo > 9) return 0; v = v * 100 + hi * 10 + lo; }
             return v * 10;
+        }
+
+        // 3.39: the radio's frequency in MHz, for the quick test when a connection is set up. 0 when it can't tell (TuneError says why).
+        public double ReadFreq()
+        {
+            TuneError = null;
+            if (fakeOut != null) return 145.05;
+            if (sp == null || !sp.IsOpen) { TuneError = "the port isn't open."; return 0; }
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            try
+            {
+                if (Protocol == "thd75")
+                {
+                    lock (gate)
+                    {
+                        sp.ReadTimeout = 2000; sp.NewLine = "\r";
+                        Func<string, string> ask1 = cmd => { try { sp.DiscardInBuffer(); } catch { } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
+                        try { ask1("ID"); } catch (TimeoutException) { Thread.Sleep(300); }
+                        string cur = null; for (int t = 1; t <= 3 && cur == null; t++) { try { cur = ask1("FO 0"); } catch (TimeoutException) { Thread.Sleep(400); } }
+                        if (cur == null) { TuneError = "the radio didn't answer."; return 0; }
+                        if (!cur.StartsWith("FO 0,")) { TuneError = cur == "N" ? "the radio refused: put band A in VFO mode." : "the radio answered \"" + cur + "\"."; return 0; }
+                        long hz; var f = cur.Substring(3).Split(','); return f.Length > 1 && long.TryParse(f[1], out hz) ? hz / 1e6 : 0;
+                    }
+                }
+                if (Protocol == "anytone")
+                {
+                    lock (gate)
+                    {
+                        tuning = true;
+                        try
+                        {
+                            rx.Clear(); try { sp.DiscardInBuffer(); } catch { }
+                            for (int i = 0; i < 3; i++) { Adata(0x61); Thread.Sleep(500); }
+                            var hello = new byte[] { 0x01 }.Concat(Encoding.ASCII.GetBytes("D578UV COM MODE")).ToArray();
+                            bool up = false; for (int i = 0; i < 3 && !up; i++) { Adata(hello); up = AdataReply(1000, 0x03, 0x01) != null; }
+                            if (!up) { TuneError = "the AnyTone didn't answer. Check that Hand Type is Uart-Det and the Digirig is set for logic levels."; return 0; }
+                            var ch = AnytoneSideA(); if (ch == null) { TuneError = "the AnyTone didn't report its frequency."; return 0; }
+                            return AnytoneHz(ch) / 1e6;
+                        }
+                        finally { Adata(); Thread.Sleep(300); Write(new byte[] { 0x06 }); tuning = false; }
+                    }
+                }
+                lock (gate)
+                {
+                    try { sp.DiscardInBuffer(); } catch { }
+                    if (Protocol == "icom")
+                    {
+                        Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x03, 0xFD });
+                        var buf = new List<byte>(); var until = DateTime.UtcNow.AddMilliseconds(1000);
+                        while (DateTime.UtcNow < until)
+                        {
+                            int n = sp.BytesToRead; if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); buf.AddRange(tmp.Take(got)); }
+                            for (int i = 0; i + 10 < buf.Count; i++)
+                                if (buf[i] == 0xFE && buf[i + 1] == 0xFE && buf[i + 2] == 0xE0 && buf[i + 4] == 0x03 && buf[i + 10] == 0xFD)
+                                {
+                                    long v = 0; for (int j = 4; j >= 0; j--) { int b = buf[i + 5 + j]; v = v * 100 + (b >> 4) * 10 + (b & 15); }
+                                    if (buf[i + 3] != Civ) TuneError = "answered from CI-V address " + buf[i + 3].ToString("X2") + ", not " + Civ.ToString("X2") + ".";
+                                    return v / 1e6;
+                                }
+                            Thread.Sleep(30);
+                        }
+                        TuneError = "no answer from CI-V address " + Civ.ToString("X2") + " at " + Baud + " baud."; return 0;
+                    }
+                    Write(Encoding.ASCII.GetBytes("FA;"));
+                    var sb = new StringBuilder(); var end = DateTime.UtcNow.AddMilliseconds(1000);
+                    while (DateTime.UtcNow < end)
+                    {
+                        int n = sp.BytesToRead; if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); sb.Append(Encoding.ASCII.GetString(tmp, 0, got)); }
+                        var m = System.Text.RegularExpressions.Regex.Match(sb.ToString(), @"FA(\d{8,11});");
+                        if (m.Success) return long.Parse(m.Groups[1].Value, ci) / 1e6;
+                        Thread.Sleep(30);
+                    }
+                    TuneError = "no answer to FA; at " + Baud + " baud."; return 0;
+                }
+            }
+            catch (Exception ex) { TuneError = ex.Message; return 0; }
         }
 
         void Write(byte[] b)
@@ -1242,6 +1318,24 @@ namespace CommsUnit
             return new Dictionary<string, object> { { "inputs", result } };
         }
 
+        // 3.39: the loudest peak heard on one recording device over a few seconds (the quick test), or -1.
+        public static int Listen(string name, int ms)
+        {
+            if (Devices.Fake) return name.IndexOf("PnP", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("CODEC", StringComparison.OrdinalIgnoreCase) >= 0 ? 37 : 0;
+            var devs = (List<object>)Devices.Get()["inputs"]; int num = -1;
+            foreach (Dictionary<string, object> d in devs)
+            {
+                string n = Convert.ToString(d["name"]), f = Convert.ToString(d.ContainsKey("full") ? d["full"] : "");
+                if (n == name || f == name || (int.TryParse(name, out num) && Convert.ToInt32(d["num"]) == num)) { num = Convert.ToInt32(d["num"]); break; }
+                num = -1;
+            }
+            if (num < 0) foreach (Dictionary<string, object> d in devs) if (Convert.ToString(d["name"]).StartsWith(name.Length > 31 ? name.Substring(0, 31) : name)) { num = Convert.ToInt32(d["num"]); break; }
+            if (num < 0) return -1;
+            int best = -1; var until = DateTime.UtcNow.AddMilliseconds(ms);
+            while (DateTime.UtcNow < until) { string err; int p = Peak(num, out err); if (p < 0 && best < 0) return -1; best = Math.Max(best, p); }
+            return best;
+        }
+
         // Peak level 0-100 of a short recording from one device, or -1 if it couldn't be opened.
         static int Peak(int device, out string error)
         {
@@ -1352,7 +1446,27 @@ namespace CommsUnit
                 catch (Exception ex) { Log.Write("Sound device list failed: " + ex.Message); }
                 ports = ComPorts();
             }
+            if (Fake)   // 3.39: a Digirig (COM3 with the PnP sound device), a radio with its own USB (COM4, COM5 and the CODEC), a TH-D75 and a Mobilinkd
+            {
+                foreach (Dictionary<string, object> p in ports)
+                {
+                    var pn = Convert.ToString(p["port"]);
+                    if (pn == "COM3") { p["usb"] = "10C4:EA60"; p["chip"] = "CP210x (Digirig, many radio cables)"; p["unit"] = @"USB\VID_1A40&PID_0101\5&DIGIRIG"; }
+                    if (pn == "COM4" || pn == "COM5") { p["usb"] = "10C4:EA70"; p["unit"] = @"USB\VID_08BB&PID_2901\FT991"; }
+                }
+                if (!File.Exists("/tmp/fake_no_d75"))
+                {
+                    var d75 = Describe("COM10", "Standard Serial over Bluetooth link (COM10)", @"BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}_LOCALMFG&0002\8&1A2B&0&001A2B3C4D5E_C00000000", true); d75["btName"] = "TH-D75"; d75["desc"] = "TH-D75 (Bluetooth) (COM10)"; ports.Add(d75);
+                    var mob = Describe("COM12", "Standard Serial over Bluetooth link (COM12)", @"BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}_LOCALMFG&0002\8&1A2B&0&34C9F0112233_C00000000", true); mob["btName"] = "Mobilinkd TNC4"; mob["desc"] = "Mobilinkd TNC4 (Bluetooth) (COM12)"; ports.Add(mob);
+                }
+            }
             return new Dictionary<string, object> { { "inputs", ins }, { "outputs", outs }, { "ports", ports } };
+        }
+        static string FakeUnit(string hw)
+        {
+            if (hw.Contains("VID_0D8C")) return @"USB\VID_1A40&PID_0101\5&DIGIRIG";
+            if (hw.Contains("VID_08BB")) return @"USB\VID_08BB&PID_2901\FT991";
+            return null;
         }
 
         static Dictionary<string, object> Dev(int n, string name, string full)
@@ -1360,7 +1474,7 @@ namespace CommsUnit
             string f = string.IsNullOrEmpty(full) ? (name ?? "").TrimEnd() : full, hw;
             lock (Hardware) Hardware.TryGetValue(f, out hw);
             var d = new Dictionary<string, object> { { "num", n }, { "name", (name ?? "").TrimEnd() }, { "full", f } };
-            if (hw != null) d["hw"] = hw;
+            if (hw != null) { d["hw"] = hw; Vid(d, hw); var un = Fake ? FakeUnit(hw) : Unit(hw); if (un != null) d["unit"] = un; }
             return d;
         }
 
@@ -1496,12 +1610,56 @@ namespace CommsUnit
 
         static Dictionary<string, object> Port(string p, string d) { return new Dictionary<string, object> { { "port", p }, { "desc", d } }; }
 
+        // 3.39: which physical box a device belongs to, so a COM port and a sound card in the same Digirig, radio or
+        // interface can be paired. A function of a composite USB device (MI_xx) counts as the device; a device behind a
+        // hub inside the box (Digirig, IC-7300) counts as that hub. Root hubs and Bluetooth don't count.
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Locate_DevNodeW(out uint inst, string id, int flags);
+        [DllImport("cfgmgr32.dll")] static extern int CM_Get_Parent(out uint parent, uint inst, int flags);
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_IDW(uint inst, StringBuilder buf, int len, int flags);
+        static string IdOf(uint inst) { var sb = new StringBuilder(512); return CM_Get_Device_IDW(inst, sb, sb.Capacity, 0) == 0 ? sb.ToString() : null; }
+        static readonly Dictionary<string, string> units = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public static string Unit(string devId)
+        {
+            if (string.IsNullOrEmpty(devId) || !Program.IsWindows) return null;
+            var id = System.Text.RegularExpressions.Regex.Replace(devId.Trim(), @"^\{\d+\}\.", "");
+            if (id.StartsWith("BTHENUM", StringComparison.OrdinalIgnoreCase)) return null;
+            lock (units) { string u; if (units.TryGetValue(id, out u)) return u; }
+            string res = null;
+            try
+            {
+                uint n; if (CM_Locate_DevNodeW(out n, id, 0) == 0)
+                {
+                    string cur = IdOf(n);
+                    for (int i = 0; i < 4 && cur != null && (cur.IndexOf("&MI_", StringComparison.OrdinalIgnoreCase) >= 0 || !cur.StartsWith("USB\\", StringComparison.OrdinalIgnoreCase)); i++)
+                    { uint p; if (CM_Get_Parent(out p, n, 0) != 0) break; n = p; cur = IdOf(n); }
+                    if (cur != null && cur.StartsWith("USB\\", StringComparison.OrdinalIgnoreCase) && cur.IndexOf("ROOT_HUB", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        res = cur; uint par;
+                        if (CM_Get_Parent(out par, n, 0) == 0)
+                        {
+                            var pid = IdOf(par);
+                            if (pid != null && pid.StartsWith("USB\\", StringComparison.OrdinalIgnoreCase) && pid.IndexOf("ROOT_HUB", StringComparison.OrdinalIgnoreCase) < 0) res = pid;
+                        }
+                    }
+                }
+            }
+            catch { }
+            lock (units) units[id] = res;
+            return res;
+        }
+        static void Vid(Dictionary<string, object> d, string id)
+        {
+            var u = System.Text.RegularExpressions.Regex.Match((id ?? "").ToUpperInvariant(), @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})");
+            if (u.Success) d["usb"] = u.Groups[1].Value + ":" + u.Groups[2].Value;
+        }
+
         // 3.34: what each port is. A Bluetooth port's device ID carries the paired device's address (all zeros for an
         // incoming port), and Windows keeps the device's name by that address. USB ports carry the adapter's VID and PID.
         public static Dictionary<string, object> Describe(string port, string name, string devId, bool present)
         {
             var d = Port(port, name ?? port); d["present"] = present;
             var id = (devId ?? "").ToUpperInvariant();
+            var un = Unit(devId); if (un != null) d["unit"] = un;
             if (id.StartsWith("BTHENUM"))
             {
                 d["bt"] = true;
@@ -3736,6 +3894,8 @@ namespace CommsUnit
             foreach (var c in list.OfType<Dictionary<string, object>>())
             {
                 string nm = S(c, "name"), a = Dev(S(c, "adevIn")), p = S(c, "iface") == "tnc" ? Dev(S(c, "tncCom")) : S(c, "ptt") == "vox" ? "" : Dev(S(c, "pttPort")); string other;
+                string tp = S(c, "iface") == "tnc" && S(c, "ptt") == "cat" ? Dev(S(c, "pttPort")) : "";
+                if (tp.Length > 0 && tp != p) { if (ports.TryGetValue(tp, out other)) return nm + " and " + other + " can't both use " + S(c, "pttPort") + ". One device, one connection."; ports[tp] = nm; }
                 if (a.Length > 0) { if (cards.TryGetValue(a, out other)) return nm + " and " + other + " can't both use the sound card " + S(c, "adevIn") + ". One device, one connection."; cards[a] = nm; }
                 if (p.Length > 0) { if (ports.TryGetValue(p, out other)) return nm + " and " + other + " can't both use " + (S(c, "iface") == "tnc" ? S(c, "tncCom") : S(c, "pttPort")) + ". One device, one connection."; ports[p] = nm; }
             }
@@ -3770,7 +3930,7 @@ namespace CommsUnit
                 if (fns.Count == 0) throw new Exception("Pick what " + n + " is for: Winlink or Packet.");
                 bool isTnc = S(c, "iface") == "tnc";
                 if (isTnc && S(c, "tncCom").Length == 0) throw new Exception("Pick the COM port of " + n + "'s TNC.");
-                if (isTnc) { c["ptt"] = ""; c["adevIn"] = ""; c["adevOut"] = ""; }
+                if (isTnc) { if (S(c, "ptt") != "cat" || S(c, "pttPort").Length == 0) { c["ptt"] = ""; c["pttPort"] = ""; } else c["catProto"] = "thd75"; c["adevIn"] = ""; c["adevOut"] = ""; }   // 3.39: a TH-D74/D75 TNC can have a tuning port
                 bool tunable = S(c, "ptt") == "cat", kept = c.ContainsKey("kept") && Convert.ToString(c["kept"]) == "True";
                 if (fns.Count > 1 && !tunable && !kept) throw new Exception(n + " can only have one function: CommsUnit can share a radio only when it can tune it (CAT push to talk).");
                 c["functions"] = fns.ToArray();
@@ -4253,6 +4413,125 @@ namespace CommsUnit
         static string Ago(long ms) { long m = ms / 60000; return m < 1 ? "less than a minute" : m < 120 ? m + " minute" + (m == 1 ? "" : "s") : (m / 60) + " hours"; }
     }
 
+    // 3.39: the quick tests when a connection is set up: read the radio's frequency over CAT, key it for a second,
+    // listen to the receive audio, or open a TNC's port and wait for a packet. A connection being changed is paused for
+    // the test and started again after; APRS's radio is paused the same way (3.40).
+    static class ConnTest
+    {
+        static string S(Dictionary<string, object> b, string k) { return Connections.S(b, k); }
+        static string Holder(string port, string self)
+        {
+            if (string.IsNullOrEmpty(port)) return null;
+            foreach (var c in Connections.List())
+            {
+                if (Connections.S(c, "id") == self) continue;
+                string p = Connections.S(c, "iface") == "tnc" ? Connections.S(c, "tncCom") : Connections.S(c, "pttPort");
+                if (string.Equals(p, port, StringComparison.OrdinalIgnoreCase) && DataLinks.Running(Connections.S(c, "id"))) return Connections.S(c, "name");
+            }
+            if (self != "aprs" && KissTnc.Enabled && string.Equals(KissTnc.Com, port, StringComparison.OrdinalIgnoreCase)) return Connections.AprsName;
+            return null;
+        }
+        public static Dictionary<string, object> Run(Dictionary<string, object> b)
+        {
+            string test = S(b, "test"), id = S(b, "id"), port = test == "kiss" ? S(b, "tncCom") : S(b, "pttPort");
+            var r = new Dictionary<string, object> { { "test", test } };
+            var who = Holder(port, id);
+            if (who != null && test != "level") { r["ok"] = false; r["detail"] = port + " belongs to " + who + ", which is running. One device, one connection."; return r; }
+            bool paused = false, aprsPaused = false;
+            if (id.Length > 0 && id != "aprs" && DataLinks.Running(id)) { DataLinks.Pause(id); paused = true; Thread.Sleep(400); }
+            if (id == "aprs") aprsPaused = AprsPause();
+            try { Do(test, b, r); }
+            catch (Exception ex) { r["ok"] = false; r["detail"] = ex is UnauthorizedAccessException ? (port + " is in use by another program.") : ex.Message; }
+            finally
+            {
+                if (paused) ThreadPool.QueueUserWorkItem(_ => { try { DataLinks.Reload(); } catch { } });
+                if (aprsPaused) ThreadPool.QueueUserWorkItem(_ => { try { AprsResume(); } catch { } });
+            }
+            Log.Write("Connection test (" + test + (id.Length > 0 ? ", " + id : "") + "): " + (Convert.ToBoolean(r.ContainsKey("ok") ? r["ok"] : false) ? "passed" : "didn't pass") + ". " + S(r, "detail"));
+            return r;
+        }
+        static bool AprsPause()   // the APRS TNC (Dire Wolf or the KISS TNC) runs as one job
+        {
+            if (!Jobs.TncRunning) return false;
+            Jobs.StopTnc(); for (int i = 0; i < 50 && Jobs.TncRunning; i++) Thread.Sleep(100);
+            Thread.Sleep(300); return true;
+        }
+        static void AprsResume() { Jobs.StartTnc(); }
+        static void Do(string test, Dictionary<string, object> b, Dictionary<string, object> r)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            if (test == "level")
+            {
+                string dev = S(b, "adevIn"); if (dev.Length == 0) { r["ok"] = false; r["detail"] = "No sound card chosen."; return; }
+                int peak = Levels.Listen(dev, 3000); r["level"] = peak;
+                if (peak < 0) { r["ok"] = false; r["detail"] = "Couldn't open " + dev + " (in use by another program, or unplugged)."; return; }
+                r["ok"] = true;
+                r["detail"] = peak < 2 ? "Silent. Open the radio's squelch or tune to a busy frequency, then test again. If it stays silent, check the cable and the sound card's recording level." : peak > 90 ? "Very loud (" + peak + "%). Turn the radio's volume or the recording level down a little." : "Hearing the radio (" + peak + "% peak).";
+                if (peak < 2) r["warn"] = true;
+                return;
+            }
+            if (test == "kiss")
+            {
+                string com = S(b, "tncCom"); int baud; int.TryParse(S(b, "tncBaud"), out baud); if (baud <= 0) baud = 9600;
+                if (com.Length == 0) { r["ok"] = false; r["detail"] = "No COM port chosen."; return; }
+                if (Devices.Fake) { r["ok"] = true; r["frames"] = 0; r["detail"] = com + " opened (test)."; return; }
+                using (var sp = new System.IO.Ports.SerialPort(com, baud) { ReadTimeout = 200 })
+                {
+                    sp.Open();
+                    int frames = 0, fend = 0; var until = DateTime.UtcNow.AddSeconds(Math.Max(3, Math.Min(30, Convert.ToInt32(S(b, "secs") == "" ? "10" : S(b, "secs")))));
+                    var buf = new byte[512];
+                    while (DateTime.UtcNow < until)
+                    {
+                        int n = 0; try { n = sp.Read(buf, 0, buf.Length); } catch (TimeoutException) { }
+                        for (int i = 0; i < n; i++) if (buf[i] == 0xC0) { fend++; if (fend % 2 == 0) frames++; }
+                    }
+                    r["ok"] = true; r["frames"] = frames;
+                    r["detail"] = com + " opened" + (frames > 0 ? " and " + frames + " packet" + (frames == 1 ? " came" : "s came") + " in from the TNC." : ". No packets in 10 seconds: fine on a quiet channel. Make sure the radio is in KISS mode.");
+                }
+                return;
+            }
+            string method = S(b, "ptt"), proto = S(b, "catProto"), com2 = S(b, "pttPort"); int cb; int.TryParse(S(b, "catBaud"), out cb);
+            if (test == "cat")
+            {
+                if (method != "cat" && S(b, "catPort").Length == 0) { r["ok"] = false; r["detail"] = "This connection has no CAT control."; return; }
+                if (S(b, "catPort").Length > 0) com2 = S(b, "catPort");
+                var cat = new CatPtt { Protocol = proto, Port = Devices.Fake ? "file:/tmp/conntest.cat" : com2, Baud = proto == "anytone" ? 115200 : cb > 0 ? cb : 19200 }; cat.SetCiv(S(b, "civ"));
+                var err = cat.Open(); if (err != null) { r["ok"] = false; r["detail"] = com2 + ": " + err; return; }
+                try
+                {
+                    double mhz = cat.ReadFreq();
+                    if (mhz <= 0) { r["ok"] = false; r["detail"] = "The radio didn't answer: " + cat.TuneError; return; }
+                    r["ok"] = true; r["mhz"] = mhz; r["detail"] = "The radio is on " + mhz.ToString("0.000###", ci) + " MHz." + (cat.TuneError != null ? " Note: " + cat.TuneError : "");
+                }
+                finally { cat.Close(); }
+                return;
+            }
+            if (test == "ptt")
+            {
+                if (method == "vox" || method == "") { r["ok"] = true; r["detail"] = "VOX: the radio keys itself when CommsUnit sends sound, so there's nothing to test here."; return; }
+                if (method == "cat" && proto == "thd75") { r["ok"] = true; r["detail"] = "The radio's own TNC keys it."; return; }
+                if (method == "cat")
+                {
+                    var cat = new CatPtt { Protocol = proto, Port = Devices.Fake ? "file:/tmp/conntest.cat" : com2, Baud = proto == "anytone" ? 115200 : cb > 0 ? cb : 19200 }; cat.SetCiv(S(b, "civ"));
+                    var err = cat.Open(); if (err != null) { r["ok"] = false; r["detail"] = com2 + ": " + err; return; }
+                    try { Thread.Sleep(proto == "anytone" ? 1200 : 100); cat.Key(true); Thread.Sleep(1000); } finally { cat.Key(false); cat.Close(); }
+                }
+                else if (!Devices.Fake)
+                {
+                    using (var sp = new System.IO.Ports.SerialPort(com2))
+                    {
+                        sp.Open(); sp.RtsEnable = false; sp.DtrEnable = false;
+                        try { if (method == "dtr") sp.DtrEnable = true; else sp.RtsEnable = true; Thread.Sleep(1000); }
+                        finally { sp.RtsEnable = false; sp.DtrEnable = false; }
+                    }
+                }
+                r["ok"] = true; r["asked"] = true; r["detail"] = "Keyed for one second on " + com2 + ". Did the radio transmit?";
+                return;
+            }
+            r["ok"] = false; r["detail"] = "Unknown test.";
+        }
+    }
+
     static class DataLinks
     {
         static readonly Dictionary<string, VaraLink> links = new Dictionary<string, VaraLink>();
@@ -4336,6 +4615,8 @@ namespace CommsUnit
             lock (links) foreach (var c in list) { DwCopy d; TncConn tn; if (tncs.TryGetValue(Connections.S(c, "id"), out tn)) tn.Name = Connections.S(c, "name"); if (copies.TryGetValue(Connections.S(c, "id"), out d)) d.Name = Connections.S(c, "name"); foreach (var v in links.Values.Where(v => v.ConnId == Connections.S(c, "id"))) v.Name = Connections.S(c, "name"); }
             Agw.SetCopies(Copies(), Tncs());
         }
+        public static bool Running(string id) { lock (links) return sigs.ContainsKey(id ?? ""); }
+        public static void Pause(string id) { StopConn(id); }   // 3.39: for a quick test; Reload starts it again
         static void StopConn(string id)
         {
             List<VaraLink> ls; DwCopy d; PttOwner o; TncConn tn;
@@ -4359,6 +4640,12 @@ namespace CommsUnit
             if (Connections.S(c, "iface") == "tnc")
             {
                 int bd2; int.TryParse(Connections.S(c, "tncBaud"), out bd2);
+                if (Connections.S(c, "ptt") == "cat" && Connections.S(c, "pttPort").Length > 0)   // 3.39: the TH-D74/D75's tuning port
+                {
+                    var to = new PttOwner { ConnId = id, Method = "cat", Port = Connections.S(c, "pttPort"), Proto = "thd75", Baud = 9600 };
+                    var terr = to.Open(); if (terr != null) Log.Write("Connection " + nm + ": tuning port " + to.Port + " failed: " + terr);
+                    lock (links) owners.Add(to);
+                }
                 var t = new TncConn { ConnId = id, Name = nm, Index = k, Com = Connections.S(c, "tncCom"), Baud = bd2, AgwPort = Ports.Std == id ? 8000 : Ports.Base + 10 * k, Sig = sig };
                 lock (links) { tncs[id] = t; sigs[id] = sig; } t.Start(); return;
             }
@@ -16224,6 +16511,7 @@ namespace CommsUnit
                             SendJson(s, Connections.Get()); return;
                         }
                     case "/api/devices": SendJson(s, Devices.Get()); return;
+                    case "/api/conntest": SendJson(s, ConnTest.Run(Body(r))); return;
                     case "/api/levels": SendJson(s, Levels.All()); return;
                     case "/api/adapters": SendJson(s, Adapters.List()); return;
                     case "/api/settings": AppSettings(r, s); return;
