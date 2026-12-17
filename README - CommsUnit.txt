@@ -1016,6 +1016,10 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.41.2
+- Roku: Play/Pause opens Show on the map (and closes it). Some Rokus keep
+  the * button for their own sound menu. Install the channel again.
+
 What's new in 3.41.1
 - Fixed: Install on Roku failed with "Object reference not set to an instance
   of an object" in 3.41.0 (the ambient sounds were left out of the build).

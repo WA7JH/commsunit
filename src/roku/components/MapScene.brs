@@ -317,7 +317,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         moveBy(0, -m.H / 4)
     else if key = "down" then
         moveBy(0, m.H / 4)
-    else if key = "fastforward" or key = "play" then
+    else if key = "fastforward" then
         if m.z < 18 then m.z = m.z + 1
         drawTiles() : drawItems()
     else if key = "rewind" or key = "replay" then
@@ -326,7 +326,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     else if key = "OK" then
         m.center = [m.home[0], m.home[1]] : m.z = 11
         drawTiles() : drawItems()
-    else if key = "options" then
+    else if key = "options" or key = "play" then   ' 3.41.2: Play/Pause too, since some Rokus keep * for their own sound menu
         showMenu(true)
     else
         return false
@@ -503,7 +503,7 @@ function menuKey(key as string) as boolean
         end if
         drawItems()
         drawMenu()
-    else if key = "back" or key = "options" then
+    else if key = "back" or key = "options" or key = "play" then
         showMenu(false)
     end if
     return true
