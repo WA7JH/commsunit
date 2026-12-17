@@ -128,6 +128,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 
 .meter{background:var(--well);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px 12px}
 .meter[hidden]{display:none}
+.wlfolders{margin:6px 0;padding:0 12px}.wlfhead{display:flex;align-items:center;justify-content:space-between;margin:2px 0}.wlfrow{display:flex;gap:4px}.wlfrow>button[data-wlbox]{flex:1;text-align:left;background:none;border:1px solid transparent;border-radius:var(--r-md);padding:4px 8px;color:var(--text);cursor:pointer;display:flex;gap:6px;align-items:center}.wlfrow>button[data-wlbox] i{margin-left:auto;font-style:normal;color:var(--muted)}.wlfrow>button.on{border-color:var(--amber);background:var(--panel)}.wlfform{border:1px solid var(--line);border-radius:var(--r-md);padding:8px;margin-top:6px}
 .wlsess{margin:6px 0 0}.wlsess summary{cursor:pointer}.wlsesslog{max-height:260px;overflow:auto;background:var(--well);border:1px solid var(--line);border-radius:var(--r-md);padding:6px 8px;margin-top:4px}.wlsesslog .sl{padding:1px 0}.wlsesslog .sl-err b{color:var(--red)}.wlsesslog .sl-rx b,.wlsesslog .sl-ok b{color:var(--green)}.wlsess[hidden]{display:none}
 .howto{padding:12px 18px;border-bottom:1px solid var(--line);background:var(--well);max-height:48vh;overflow:auto}.howto h3{margin:0 0 6px;font-size:15px}.howto p{margin:6px 0}.howto .tbl{width:100%;border-collapse:collapse;margin:6px 0}.howto .tbl th,.howto .tbl td{text-align:left;vertical-align:top;padding:4px 8px;border-bottom:1px solid var(--line)}.howto[hidden]{display:none}
 .meter .head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
@@ -1010,6 +1011,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <button type="button" data-wlbox="sent">Sent</button>
         <button type="button" data-wlbox="archive">Archive</button>
       </div>
+      <div class="wlfolders" id="wlFolders"></div>
       <div id="wlList"></div>
     </div>
     <div class="thread fpane" id="wlPane"><div class="fempty">Choose a message on the left, or start a new one.</div></div>
@@ -7491,9 +7493,22 @@ var WLM = {
   open(){ this.status().then(() => this.load()); },
   on(){ return $('section[data-page="winlink"]').classList.contains('on'); },
   async load(){
-    try { const r = await this.call('list', {box: this.box}); this.list = r.list || []; this.pres = r.presence || this.pres; this.counts = r.counts || {}; }
+    try { const r = await this.call('list', {box: this.box}); this.list = r.list || []; this.pres = r.presence || this.pres; this.counts = r.counts || {}; try { this.folders = await this.call('folders'); } catch(e){ this.folders = this.folders || []; } this.renderFolders(); }
     catch(e){ this.list = []; $('#wlList').innerHTML = `<div class="fempty">${esc(e.message)}</div>`; return; }
     this.renderList(); this.badge();
+  },
+  // 3.35: your own folders, shareable with linked CommsUnits
+  renderFolders(){
+    const el = $('#wlFolders'); if (!el) return; const F = this.folders || [];
+    el.innerHTML = `<div class="wlfhead"><span class="small muted">Folders</span><button type="button" class="btn sm ghost" data-wlfnew>＋ New folder</button></div>` +
+      F.map(f => `<div class="wlfrow"><button type="button" data-wlbox="${esc(f.id)}" class="${this.box === f.id ? 'on' : ''}">${esc(f.name)} ${f.share !== 'none' ? '<span class="wlchip" title="Shared with ' + (f.share === 'all' ? 'every linked CommsUnit' : 'chosen stations') + (f.from ? ', from ' + esc(f.from) : '') + '">Shared</span>' : ''}<i>${f.count || ''}</i></button><button type="button" class="btn sm ghost" data-wlfedit="${esc(f.id)}" aria-label="Change ${esc(f.name)}">⋯</button></div>`).join('') +
+      (this.fedit ? this.folderForm(this.fedit === 'new' ? {id:'', name:'', share:'none'} : F.find(f => f.id === this.fedit) || {id:'', name:'', share:'none'}) : '');
+  },
+  folderForm(f){
+    return `<div class="wlfform"><div class="field"><label class="l" for="wlfName">Folder name</label><input id="wlfName" value="${esc(f.name)}" maxlength="40" placeholder="Shelter reports"></div>
+      <div class="field"><label class="l" for="wlfShare">Share with</label><select id="wlfShare"><option value="none" ${f.share === 'none' ? 'selected' : ''}>Nobody: this station only</option><option value="all" ${f.share === 'all' ? 'selected' : ''}>Every linked CommsUnit</option></select></div>
+      <p class="hint">A shared folder's messages are copied to linked CommsUnits over the link (never by radio). Everyone can add messages; only the station that filed a message can take it out.</p>
+      <div class="row" style="gap:6px"><button class="btn sm primary" type="button" data-wlfsave="${esc(f.id)}">${f.id ? 'Save' : 'Make the folder'}</button>${f.id ? `<button class="btn sm ghost" type="button" data-wlfdel="${esc(f.id)}">Delete folder</button>` : ''}<button class="btn sm ghost" type="button" data-wlfcancel>Cancel</button></div></div>`;
   },
   badge(){ const c = this.counts || {}; const n = c.unread || 0; const b = $('#wlBadge'); if (b) b.textContent = n ? n : '';
     ['in','review','out'].forEach(k => { const el = $('#wlN_'+k); if (el) el.textContent = k === 'in' ? (n || '') : (c[k] || ''); }); },
@@ -7622,9 +7637,13 @@ var WLM = {
     if (m.box === 'in' || m.box === 'archive') h += `<button class="btn sm primary" data-wla="reply" ${other ? `disabled title="${esc(c.name)} is replying"` : ''}>Reply</button><button class="btn sm" data-wla="replyAll" ${other ? 'disabled' : ''}>Reply all</button><button class="btn sm" data-wla="forward">Forward</button>`;
     if (other && isNcHere) h += `<button class="btn sm ghost" data-wla="free" title="Release ${esc(c.name)}'s claim so someone else can reply">Release claim</button>`;
     if (m.box === 'review' && isNcHere) h += `<button class="btn sm primary" data-wla="approve">Approve and send</button><button class="btn sm" data-wla="decline">Decline</button>`;
-    if (m.box !== 'archive') h += `<button class="btn sm ghost" data-wla="archive">${m.box === 'review' || m.box === 'out' ? 'Withdraw' : 'Archive'}</button>`;
+    const fl = (this.folders || []).filter(f => f.id !== m.box), inF = /^f-/.test(m.box);
+    if (m.box !== 'out' && m.box !== 'review' && fl.length) h += `<select class="sm" data-wlfile aria-label="Move to a folder" style="width:auto"><option value="">Move to a folder…</option>${fl.map(f => `<option value="${esc(f.id)}">${esc(f.name)}${f.share !== 'none' ? ' (shared)' : ''}</option>`).join('')}</select>`;
+    if (inF) { const mine = !m.filedBy || m.filedBy === this.holderMe() || (this.st && !this.st.remote && m.filedBy === (this.st.myName || '')); h += mine ? `<button class="btn sm ghost" data-wla="unfile">Back to Inbox</button><button class="btn sm ghost" data-wla="archive">Archive</button>` : `<span class="small muted">Filed by ${esc(m.filedBy)}: only they can take it out.</span>`; }
+    else if (m.box !== 'archive') h += `<button class="btn sm ghost" data-wla="archive">${m.box === 'review' || m.box === 'out' ? 'Withdraw' : 'Archive'}</button>`;
     else h += `<button class="btn sm ghost" data-wla="delete">Delete</button>`;
     el.innerHTML = h;
+    const sel = el.querySelector('[data-wlfile]'); if (sel) sel.onchange = async () => { const f = sel.value; if (!f) return; try { await this.call('fileTo', {box: m.box, mid: m.mid, folder: f}); toast('Moved to ' + ((this.folders || []).find(x => x.id === f) || {}).name + '.'); this.reading(false); this.cur = null; this.mode = 'none'; $('#wlPane').innerHTML = '<div class="fempty">Choose a message on the left, or start a new one.</div>'; this.load(); } catch(e){ toast(e.message, true); sel.value = ''; } };
   },
   async act(a){
     const m = this.cur; if (!m) return;
@@ -7642,6 +7661,7 @@ var WLM = {
       if (a === 'approve'){ await this.call('approve', {mid: m.mid, from: ($('#wlApFrom') || {}).value}); toast('Approved: it goes out with the next session.'); }
       if (a === 'decline'){ const why = prompt('Why is it declined? The sending station sees this note.', ''); if (why === null) return; await this.call('decline', {mid: m.mid, why}); }
       if (a === 'archive' || a === 'delete'){ if (a === 'delete' && !confirm('Delete this message for good?')) return; await this.call(a, {box: m.box, mid: m.mid}); }
+      if (a === 'unfile'){ await this.call('unfile', {mid: m.mid, folder: m.box, to: 'in'}); }
       this.reading(false); this.cur = null; this.mode = 'none'; $('#wlPane').innerHTML = '<div class="fempty">Choose a message on the left, or start a new one.</div>'; this.load();
     } catch(e){ toast(e.message, true); }
   },
@@ -7727,6 +7747,15 @@ var WLM = {
   }
 };
 document.querySelector('.wlboxes').addEventListener('click', async e => { const b = e.target.closest('[data-wlbox]'); if (!b) return; if (WLM.compose && !(await WLM.leaveCompose(true))) return; $$('.wlboxes button').forEach(x => x.classList.toggle('on', x === b)); WLM.box = b.dataset.wlbox; WLM.load(); });
+$('#wlFolders').addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.wlbox){ if (WLM.compose && !(await WLM.leaveCompose(true))) return; $$('.wlboxes button').forEach(x => x.classList.remove('on')); WLM.box = t.dataset.wlbox; WLM.load(); return; }
+  if (t.hasAttribute('data-wlfnew')){ WLM.fedit = 'new'; WLM.renderFolders(); $('#wlfName').focus(); return; }
+  if (t.dataset.wlfedit){ WLM.fedit = t.dataset.wlfedit; WLM.renderFolders(); return; }
+  if (t.hasAttribute('data-wlfcancel')){ WLM.fedit = null; WLM.renderFolders(); return; }
+  if (t.dataset.wlfsave !== undefined){ try { WLM.folders = await WLM.call('folderSave', {id: t.dataset.wlfsave, name: $('#wlfName').value, share: $('#wlfShare').value}); WLM.fedit = null; WLM.renderFolders(); toast('Folder saved.'); } catch(x){ toast(x.message, true); } return; }
+  if (t.dataset.wlfdel){ if (!confirm('Delete this folder? It has to be empty.')) return; try { WLM.folders = await WLM.call('folderDel', {id: t.dataset.wlfdel}); WLM.fedit = null; if (WLM.box === t.dataset.wlfdel) WLM.box = 'in'; WLM.renderFolders(); WLM.load(); } catch(x){ toast(x.message, true); } }
+});
 $('#wlList').addEventListener('click', e => { const b = e.target.closest('[data-wlmid]'); if (b) WLM.show(b.dataset.wlmid); });
 $('#wlPane').addEventListener('click', e => { const b = e.target.closest('[data-wla]'); if (b && !b.disabled) WLM.act(b.dataset.wla); });
 // 3.30: name the APRS connection; move APRS onto another (sound card) connection

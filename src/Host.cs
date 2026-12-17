@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.34.0.0")]
+[assembly: AssemblyVersion("3.35.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.34.0.0")]
+[assembly: AssemblyFileVersion("3.35.0.0")]
 
 namespace CommsUnit
 {
@@ -2112,7 +2112,7 @@ namespace CommsUnit
         }
         static string FileOf(string box, string mid)
         {
-            if (!System.Text.RegularExpressions.Regex.IsMatch(mid ?? "", @"^[A-Za-z0-9_-]{1,40}$") || !Boxes.Contains(box)) throw new Exception("That message isn't in the mailbox.");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(mid ?? "", @"^[A-Za-z0-9_-]{1,40}$") || !IsBox(box)) throw new Exception("That message isn't in the mailbox.");
             return Path.Combine(BoxDir(box), mid + ".b2f");
         }
         static Msg Load(string box, string mid, bool full)
@@ -2173,22 +2173,22 @@ namespace CommsUnit
                 case "status": return Status();
                 case "list":
                     {
-                        string box = Str(a, "box") ?? "in"; if (!Boxes.Contains(box)) throw new Exception("No such folder.");
+                        string box = Str(a, "box") ?? "in"; if (!IsBox(box)) throw new Exception("No such folder.");
                         var list = new List<object>();
                         lock (gate)
                         {
                             var dir = BoxDir(box);
                             if (Directory.Exists(dir))
                                 foreach (var f in Directory.GetFiles(dir, "*.b2f"))
-                                    try { var m = Parse(File.ReadAllBytes(f), false); m.Box = box; m.Mid = Path.GetFileNameWithoutExtension(f); m.Mtime = File.GetLastWriteTimeUtc(f); list.Add(Summary(m)); } catch { }
+                                    try { var m = Parse(File.ReadAllBytes(f), false); m.Box = box; m.Mid = Path.GetFileNameWithoutExtension(f); m.Mtime = File.GetLastWriteTimeUtc(f); list.Add(WithFiled(Summary(m))); } catch { }
                         }
-                        var counts = Boxes.ToDictionary(b => b, b => (object)Count(b));
+                        var counts = Boxes.Concat(Sub("folders").Keys).ToDictionary(b => b, b => (object)Count(b));
                         counts["unread"] = UnreadCount();
                         return new Dictionary<string, object> { { "box", box }, { "list", list.Cast<Dictionary<string, object>>().OrderByDescending(x => (long)x["ts"]).Cast<object>().ToList() }, { "counts", counts }, { "presence", Presence() } };
                     }
                 case "get":
                     {
-                        var m = Load(Str(a, "box"), Str(a, "mid"), true); var s = Summary(m);
+                        var m = Load(Str(a, "box"), Str(a, "mid"), true); var s = WithFiled(Summary(m));
                         s["body"] = BodyText(m); s["fileNames"] = m.Files.Select(f => (object)new Dictionary<string, object> { { "name", f.Item1 }, { "size", f.Item2.Length } }).ToList();
                         if (m.Box == "in") lock (gate) { var read = Sub("read"); if (!read.ContainsKey(m.Mid)) { read[m.Mid] = Jobs.Now(); SaveMeta(); } }
                         // the replies to it, in order
@@ -2283,9 +2283,64 @@ namespace CommsUnit
                         string box = Str(a, "box"), mid = Str(a, "mid"); var f = FileOf(box, mid);
                         if (box == "review" && !local && Str(Sub("by"), mid) != fromName) throw new Exception("Only Net Control or the station that sent it can remove it.");
                         if (box == "out" && busy) throw new Exception("A Winlink session is running; try again when it's done.");
+                        if (box.StartsWith("f-")) { Unfile(mid, box, "archive", fromName, local); return "OK"; }
                         lock (gate) { if (op == "delete" && box == "archive") File.Delete(f); else { Directory.CreateDirectory(BoxDir("archive")); File.Move(f, FileOf("archive", mid)); } }
                         Changed("move"); return "OK";
                     }
+                case "folders": return FolderList();
+                case "folderSave":
+                    {
+                        string id = Str(a, "id") ?? "", name = (Str(a, "name") ?? "").Trim(), share = Str(a, "share") ?? "none";
+                        if (name.Length == 0 || name.Length > 40) throw new Exception("Give the folder a name, up to 40 characters.");
+                        var fs = Sub("folders");
+                        lock (gate)
+                        {
+                            if (fs.Values.OfType<Dictionary<string, object>>().Any(x => Str(x, "name").Equals(name, StringComparison.OrdinalIgnoreCase)) && !(id.Length > 0 && Str(fs[id] as Dictionary<string, object>, "name").Equals(name, StringComparison.OrdinalIgnoreCase))) throw new Exception("There's already a folder called " + name + ".");
+                            if (id.Length == 0)
+                            {
+                                var slug = System.Text.RegularExpressions.Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-'); if (slug.Length == 0) slug = "folder";
+                                id = "f-" + slug; for (int i = 2; fs.ContainsKey(id); i++) id = "f-" + slug + "-" + i;
+                                fs[id] = new Dictionary<string, object> { { "name", name }, { "share", share }, { "owner", fromName }, { "ts", Jobs.Now() } };
+                                Directory.CreateDirectory(BoxDir(id));
+                            }
+                            else
+                            {
+                                var f = fs.ContainsKey(id) ? fs[id] as Dictionary<string, object> : null; if (f == null) throw new Exception("No such folder.");
+                                if (!local && Str(f, "owner") != fromName) throw new Exception("Only " + Str(f, "owner") + ", who made this folder, can change it.");
+                                f["name"] = name; bool wasShared = Str(f, "share") != "none"; f["share"] = share;
+                                if (!wasShared && share != "none") foreach (var mid in FiledIn(id)) ShareFiled(id, mid, false);
+                            }
+                            SaveMeta();
+                        }
+                        Changed("folders"); return FolderList();
+                    }
+                case "folderDel":
+                    {
+                        string id = Str(a, "id") ?? ""; var fs = Sub("folders");
+                        lock (gate)
+                        {
+                            if (!fs.ContainsKey(id)) throw new Exception("No such folder.");
+                            if (Count(id) > 0) throw new Exception("Move the messages out of the folder first.");
+                            fs.Remove(id); try { Directory.Delete(BoxDir(id)); } catch { } SaveMeta();
+                        }
+                        Changed("folders"); return FolderList();
+                    }
+                case "fileTo":
+                    {
+                        string box = Str(a, "box"), mid = Str(a, "mid"), fid = Str(a, "folder") ?? "";
+                        if (!Sub("folders").ContainsKey(fid)) throw new Exception("No such folder.");
+                        if (box == "out" || box == "review") throw new Exception("Messages waiting to go out can't be filed; file them after they're sent.");
+                        if (box.StartsWith("f-")) { var by0 = Str(Sub("filed")[mid] as Dictionary<string, object>, "by"); if (by0.Length > 0 && by0 != fromName && !(local && by0 == Links.MyNamePublic)) throw new Exception("Only " + by0 + ", who filed it, can move it."); }
+                        lock (gate)
+                        {
+                            var src = FileOf(box, mid); Directory.CreateDirectory(BoxDir(fid)); File.Move(src, FileOf(fid, mid));
+                            Sub("filed")[mid] = new Dictionary<string, object> { { "f", fid }, { "by", local ? Links.MyNamePublic : fromName }, { "at", Jobs.Now() } }; SaveMeta();
+                        }
+                        if (box.StartsWith("f-") && IsShared(box)) ShareFiled(box, mid, true);
+                        if (IsShared(fid)) ShareFiled(fid, mid, false);
+                        Changed("move"); return "OK";
+                    }
+                case "unfile": Unfile(Str(a, "mid"), Str(a, "folder"), Str(a, "to") ?? "in", fromName, local); return "OK";
                 case "paths": return Paths();
                 case "plan": return new Dictionary<string, object> { { "route", Route }, { "plan", Plan() }, { "asking", asking }, { "nextTry", nextTry } };
                 case "route":
@@ -2321,6 +2376,59 @@ namespace CommsUnit
             throw new Exception("Unknown Winlink request.");
         }
         static List<string> Split(string s) { return (s ?? "").Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0).ToList(); }
+        // ---- 3.35: your own folders. A shared folder's messages are copied to linked CommsUnits (over the link, never by
+        // radio); everyone can add to it, and only the station that filed a message can take it out.
+        static bool IsBox(string box) { return Boxes.Contains(box) || (box != null && box.StartsWith("f-") && Sub("folders").ContainsKey(box)); }
+        static bool IsShared(string fid) { var f = Sub("folders").ContainsKey(fid ?? "") ? Sub("folders")[fid] as Dictionary<string, object> : null; return f != null && Str(f, "share") != "none" && Str(f, "share").Length > 0; }
+        static IEnumerable<string> FiledIn(string fid) { var d = BoxDir(fid); return Directory.Exists(d) ? Directory.GetFiles(d, "*.b2f").Select(Path.GetFileNameWithoutExtension).ToList() : new List<string>(); }
+        static object FolderList()
+        {
+            return Sub("folders").Select(kv => { var f = kv.Value as Dictionary<string, object>; return (object)new Dictionary<string, object> { { "id", kv.Key }, { "name", Str(f, "name") }, { "share", Str(f, "share") }, { "owner", Str(f, "owner") }, { "from", Str(f, "from") }, { "count", Count(kv.Key) } }; })
+                .OrderBy(x => Str((Dictionary<string, object>)x, "name")).ToList();
+        }
+        static void Unfile(string mid, string fid, string to, string fromName, bool local)
+        {
+            if (string.IsNullOrEmpty(mid) || string.IsNullOrEmpty(fid) || !Sub("folders").ContainsKey(fid)) throw new Exception("No such message in that folder.");
+            var rec = Sub("filed").ContainsKey(mid) ? Sub("filed")[mid] as Dictionary<string, object> : null; string by = Str(rec, "by");
+            string me = local ? Links.MyNamePublic : fromName;
+            if (by.Length > 0 && by != me && !(local && by == fromName)) throw new Exception("Only " + by + ", who filed it, can take it out of the folder.");
+            if (to != "in" && to != "archive") to = "in";
+            lock (gate) { var src = FileOf(fid, mid); if (File.Exists(src)) { Directory.CreateDirectory(BoxDir(to)); var dst = FileOf(to, mid); if (File.Exists(dst)) File.Delete(src); else File.Move(src, dst); } Sub("filed").Remove(mid); SaveMeta(); }
+            if (IsShared(fid)) ShareFiled(fid, mid, true, by);
+            Changed("move");
+        }
+        static void ShareFiled(string fid, string mid, bool removed, string byWas = null)
+        {
+            try
+            {
+                var f = Sub("folders")[fid] as Dictionary<string, object>; var rec = Sub("filed").ContainsKey(mid) ? Sub("filed")[mid] as Dictionary<string, object> : null;
+                string b64 = null;
+                if (!removed) { var raw = File.ReadAllBytes(FileOf(fid, mid)); if (raw.Length > 512 * 1024) { Log.Write("Winlink folders: " + mid + " is over 512 KB, so it isn't shared"); return; } b64 = Convert.ToBase64String(raw); }
+                Links.ShareWlFile(new Dictionary<string, object> { { "fid", fid }, { "fname", Str(f, "name") }, { "share", Str(f, "share") }, { "mid", mid }, { "b64", b64 }, { "by", byWas ?? Str(rec, "by") }, { "at", rec != null ? rec["at"] : Jobs.Now() }, { "removed", removed } });
+            }
+            catch (Exception ex) { Log.Write("Winlink folders: couldn't share " + mid + ": " + ex.Message); }
+        }
+        // A filed message from a linked station.
+        public static void OnSharedFile(Dictionary<string, object> d, string origin, string originName)
+        {
+            string share = Str(d, "share"), fid = Str(d, "fid"), mid = Str(d, "mid");
+            if (string.IsNullOrEmpty(fid) || string.IsNullOrEmpty(mid) || !fid.StartsWith("f-") || mid.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || Call.Length == 0) return;
+            if (share != "all" && !share.Split(',').Contains(Links.MyIdPublic)) return;
+            bool removed = Convert.ToString(d.ContainsKey("removed") ? d["removed"] : "") == "True";
+            Log.Write("Winlink folders: " + (removed ? "taken out of" : "filed in") + " " + Str(d, "fname") + " by " + Str(d, "by") + " (from " + originName + ")");
+            lock (gate)
+            {
+                var fs = Sub("folders");
+                if (!fs.ContainsKey(fid)) fs[fid] = new Dictionary<string, object> { { "name", Str(d, "fname") }, { "share", share }, { "owner", originName }, { "from", originName }, { "ts", Jobs.Now() } };
+                Directory.CreateDirectory(BoxDir(fid));
+                var path = FileOf(fid, mid);
+                if (removed) { var rec = Sub("filed").ContainsKey(mid) ? Sub("filed")[mid] as Dictionary<string, object> : null; if (rec == null || Str(rec, "by") == Str(d, "by")) { try { File.Delete(path); } catch { } Sub("filed").Remove(mid); } }
+                else if (!File.Exists(path) && !string.IsNullOrEmpty(Str(d, "b64"))) { File.WriteAllBytes(path, Convert.FromBase64String(Str(d, "b64"))); Sub("filed")[mid] = new Dictionary<string, object> { { "f", fid }, { "by", Str(d, "by") }, { "at", d.ContainsKey("at") ? d["at"] : Jobs.Now() } }; }
+                SaveMeta();
+            }
+            Changed("move");
+        }
+        static Dictionary<string, object> WithFiled(Dictionary<string, object> s) { var rec = Sub("filed").ContainsKey(Str(s, "mid") ?? "") ? Sub("filed")[Str(s, "mid")] as Dictionary<string, object> : null; if (rec != null) { s["filedBy"] = Str(rec, "by"); s["filedAt"] = rec["at"]; } return s; }
         static int Count(string box) { try { var d = BoxDir(box); return Directory.Exists(d) ? Directory.GetFiles(d, "*.b2f").Length : 0; } catch { return 0; } }
         static int UnreadCount() { try { var read = Sub("read"); var d = BoxDir("in"); return Directory.Exists(d) ? Directory.GetFiles(d, "*.b2f").Count(f => !read.ContainsKey(Path.GetFileNameWithoutExtension(f))) : 0; } catch { return 0; } }
 
@@ -4609,7 +4717,7 @@ namespace CommsUnit
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
         static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
-        static bool Chatty(string k) { return k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
+        static bool Chatty(string k) { return k == "wlFile" || k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
             lock (seen) { if (seen.ContainsKey(id)) return false; seen[id] = Jobs.Now() + (Live(kind) ? 120000L : Chatty(kind) ? 8 * 86400000L : 3 * 3600000L); return true; }
@@ -4777,6 +4885,7 @@ namespace CommsUnit
                 case "chatAck": OnChatAck(msg); return;
                 case "wlReq": OnWlReq(msg, origin); return;
                 case "wlResp": OnWlResp(msg); return;
+                case "wlFile": { var fd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (fd != null && origin != MyId) WlMail.OnSharedFile(fd, origin, J(msg, "on") ?? NameOf(origin)); return; }
                 case "wlState": { var wd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var ws = wd != null && wd.ContainsKey("state") ? wd["state"] as Dictionary<string, object> : null; if (ws != null && origin == NcId) WlMail.OnRemoteState(ws); return; }
                 case "isRel": OnIsRel(msg, origin); return;
                 case "netReq": OnNetReq(msg, origin); return;
@@ -5775,6 +5884,7 @@ namespace CommsUnit
             string rid = J(d, "rid"); ManualResetEventSlim w; lock (wlWait) { if (!wlWait.TryGetValue(rid ?? "", out w)) return; wlGot[rid] = d; } w.Set();
         }
         public static void ShareWlState(Dictionary<string, object> st) { if (on && iAmNc) Originate("wlState", "chat", null, new Dictionary<string, object> { { "state", st } }, null); }
+        public static void ShareWlFile(Dictionary<string, object> d) { if (!on) return; var e = Originate("wlFile", "chat", null, d, "wf:" + J(d, "fid") + ":" + J(d, "mid")); Log.Write("Winlink folders: shared " + J(d, "mid") + (Convert.ToString(d["removed"]) == "True" ? " (taken out)" : "") + " with linked stations" + (e == null ? " (not sent)" : "")); }
         public static void ShareObjLog(Dictionary<string, object> e) { if (on) Originate("objLog", "chat", null, new Dictionary<string, object> { { "entry", e } }, "ol:"); }
         // Which linked station sends objects under this callsign: one id, "*" if several might (a shared club call), or null.
         public static string OwnerIdFor(string call)

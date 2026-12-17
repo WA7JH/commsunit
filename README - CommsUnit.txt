@@ -1014,6 +1014,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.35.0
+- Winlink folders: make your own folders under Inbox, Outbox and the rest,
+  and move messages into them. A folder can be shared with every linked
+  CommsUnit: its messages are copied to them over the link (never by
+  radio), and a station that was off catches up when it reconnects.
+  Everyone can add to a shared folder; only the station that filed a
+  message can take it out.
+
 What's new in 3.34.0
 - Port lists name Bluetooth ports by radio (for example "UV-PRO
   (Bluetooth)") and leave out incoming Bluetooth ports and ports from old
