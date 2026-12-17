@@ -38,6 +38,7 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
   <label><input type="checkbox" data-opt="labels"> Labels</label>
   <label><input type="checkbox" data-opt="s"> APRS stations</label>
   <label><input type="checkbox" data-opt="o"> APRS objects</label>
+  <label title="Stations and objects heard on the internet, not by radio"><input type="checkbox" data-opt="inet"> From APRS-IS</label>
   <label><input type="checkbox" data-opt="a"> Aircraft</label>
   <label><input type="checkbox" data-opt="v"> Ships</label>
   <label><input type="checkbox" data-opt="n"> Buoys and lights</label>
@@ -118,15 +119,15 @@ async function load(){
     const r = await fetch('/items.json', {cache:'no-store', credentials:'same-origin'});
     if (r.status === 403) { location.href = '/'; return; }
     const d = await r.json(); last = Date.now(); data = d;
-    if (!opts) { opts = Object.assign({dark:true, labels:true, s:true, o:true, a:true, v:true, n:true, shapes:true, anim:true}, d.defaults || {}); applyOpts(); }
-    else ['n', 'anim'].forEach(k => { if (opts[k] == null) { opts[k] = d.defaults && d.defaults[k] != null ? d.defaults[k] : true; applyOpts(); } });
+    if (!opts) { opts = Object.assign({dark:true, labels:true, s:true, o:true, a:true, v:true, n:true, shapes:true, anim:true, inet:true}, d.defaults || {}); applyOpts(); }
+    else ['n', 'anim', 'inet'].forEach(k => { if (opts[k] == null) { opts[k] = d.defaults && d.defaults[k] != null ? d.defaults[k] : true; applyOpts(); } });
     document.getElementById('who').textContent = d.name || d.call || 'CommsUnit';
     if (d.home) home = [d.home.lat, d.home.lon];
     if (first && home) { map.setView(home, 10); first = false; }
     const seen = new Set();
     shapes.clearLayers();
     d.items.forEach(it => {
-      if (!opts[it.k]) return;
+      if (!opts[it.k] || (it.src === 'is' && opts.inet === false)) return;
       seen.add(it.id);
       draw(it);
       if (opts.shapes) (it.shapes || []).forEach(s => { const st = {color:s.color, weight:3, opacity:.95, fill:s.closed && s.fill, fillColor:s.color, fillOpacity:.25, interactive:false}; (s.closed ? L.polygon(s.pts, st) : L.polyline(s.pts, st)).addTo(shapes); });

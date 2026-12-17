@@ -11,7 +11,7 @@ sub init()
     m.center = [m.home[0], m.home[1]]
     m.z = 11
     ' what to show: CommsUnit's defaults, then the choices made on this TV (kept in the Roku's registry)
-    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true }
+    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true }
     if m.cfg.defaults <> invalid then
         for each k in m.opts
             if m.cfg.defaults[k] <> invalid then m.opts[k] = m.cfg.defaults[k]
@@ -26,7 +26,7 @@ sub init()
             end for
         end if
     end if
-    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"]]
+    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"]]
     m.menuAt = 0
     m.items = []
     m.gotHome = false
@@ -199,7 +199,7 @@ sub drawItems()
             end for
         end if
         xy = screenXY(it.lat, it.lon)
-        if m.opts[it.k] = true and xy[0] > -40 and xy[0] < m.W + 40 and xy[1] > 40 and xy[1] < m.H - 20 and shown < 500 then
+        if m.opts[it.k] = true and (it.src <> "is" or m.opts.inet = true) and xy[0] > -40 and xy[0] < m.W + 40 and xy[1] > 40 and xy[1] < m.H - 20 and shown < 500 then
             shown = shown + 1
             g = CreateObject("roSGNode", "Group")
             g.translation = [xy[0], xy[1]]

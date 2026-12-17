@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.39.0.0")]
+[assembly: AssemblyVersion("3.40.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.39.0.0")]
+[assembly: AssemblyFileVersion("3.40.0.0")]
 
 namespace CommsUnit
 {
@@ -3965,7 +3965,7 @@ namespace CommsUnit
         {
             var st = new Dictionary<string, object>();
             foreach (var l in DataLinks.All()) st[l.Key] = l.Status();
-            return new Dictionary<string, object> { { "list", List() }, { "status", st }, { "aprsName", AprsName },
+            return new Dictionary<string, object> { { "list", List() }, { "status", st }, { "aprsName", AprsName }, { "aprsRadio", Settings.Get("aprsRadio") ?? "" }, { "aprsIfc", Settings.Get("aprsIfc") ?? "" },
                 { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "fake", Devices.Fake }, { "notice", Notice },
                 { "dw", DataLinks.Copies().Select(d => Tuple.Create(d.ConnId, d.Status())).Concat(DataLinks.Tncs().Select(t => Tuple.Create(t.ConnId, t.Status()))).ToDictionary(x => x.Item1, x => (object)x.Item2) }, { "ports", new Dictionary<string, object> { { "base", Ports.Base }, { "std", Ports.Std }, { "aprsAgw", Agw.Port } } } };
         }
@@ -12457,7 +12457,7 @@ namespace CommsUnit
         {
             Dictionary<string, object> d = null;
             try { d = Program.Json.DeserializeObject(Settings.Get("shareDefaults") ?? "") as Dictionary<string, object>; } catch { }
-            var r = new Dictionary<string, object> { { "dark", true }, { "labels", true }, { "s", true }, { "o", true }, { "a", true }, { "v", true }, { "n", true }, { "shapes", true }, { "anim", true } };
+            var r = new Dictionary<string, object> { { "dark", true }, { "labels", true }, { "s", true }, { "o", true }, { "a", true }, { "v", true }, { "n", true }, { "shapes", true }, { "anim", true }, { "inet", true } };
             if (d != null) foreach (var k in r.Keys.ToList()) { object v; if (d.TryGetValue(k, out v) && v is bool) r[k] = v; }
             return r;
         }
@@ -12508,13 +12508,14 @@ namespace CommsUnit
                 KeyValuePair<long, string> have;
                 if (!byKey.TryGetValue(kv.Key, out have) || have.Key < kv.Value.Key) byKey[kv.Key] = kv.Value;
             }
+            var rfKeys = new HashSet<string>(RfCache.Snapshot().Where(kv => kv.Value.Key >= cut).Select(kv => kv.Key));
             var items = new List<Dictionary<string, object>>();
             var killed = new HashSet<string>();
             foreach (var kv in byKey)
             {
                 var p = Aprs.Parse(kv.Value.Value); if (p == null || p.Lat == null) continue;
                 if (p.Kill) { killed.Add(kv.Key); continue; }
-                items.Add(p.ToItem(kv.Key, kv.Value.Key));
+                var item = p.ToItem(kv.Key, kv.Value.Key); item["src"] = rfKeys.Contains(kv.Key) ? "rf" : "is"; items.Add(item);   // 3.40: screens can hide APRS-IS
             }
             foreach (var o in ObjectBeacons.List())
             {
@@ -16467,6 +16468,7 @@ namespace CommsUnit
                                 else if (act == "signoff") { string did; try { did = Links.SignOff(); } catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; } var res = Links.Get(); res["handed"] = did; SendJson(s, res); return; }
                                 else if (act == "rejoin") Links.Rejoin();
                                 else if (act == "testRf") { Links.TestRf(Str(b, "line") ?? ""); SendJson(s, Ok()); return; }
+                                else if (act == "testIs" && Devices.Fake) { IsCache.Add(Str(b, "line") ?? "", Jobs.Now()); SendJson(s, Ok()); return; }
                                 else if (act == "gwDecline") Links.SetDecline(Str(b, "on") == "true");
                                 else if (act == "nc") Links.NcAction(Str(b, "op"), Str(b, "on"));
                                 else if (act == "objCall") Links.SetObjectCall(Str(b, "which"), Str(b, "call"));
@@ -16497,6 +16499,7 @@ namespace CommsUnit
                                     SendJson(s, Connections.Get()); return;
                                 }
                                 if (b.ContainsKey("aprsName")) Connections.SetAprsName(Str(b, "aprsName"));
+                                if (b.ContainsKey("aprsRadio")) { Settings.Set("aprsRadio", Str(b, "aprsRadio") ?? ""); Settings.Set("aprsIfc", Str(b, "aprsIfc") ?? ""); SendJson(s, Connections.Get()); return; }   // 3.40: the APRS connection's radio and interface
                                 if (b.ContainsKey("list")) Connections.Save(b["list"]);
                                 else if (act != null && !b.ContainsKey("aprsName"))
                                 {

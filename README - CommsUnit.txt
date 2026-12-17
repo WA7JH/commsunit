@@ -1014,6 +1014,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.40.0
+- The APRS connection is changed in the same guided editor as the others:
+  Change on its card. It starts from what's already set up (direwolf.conf
+  or the KISS TNC settings), so nothing has to be set up again. Moving
+  between Dire Wolf and a KISS TNC is picking another interface.
+- The APRS card shows Radio, Interface and Functions lines, with Change,
+  Rename, Calibrate transmit level, and Settings by hand. The detailed TNC,
+  radio, sound card and push to talk sections stay out of the way until
+  Settings by hand opens them.
+- For APRS the editor also offers the AIOC, DRA boards, USB sound adapters
+  with a PTT pin, and the Yaesu SCU-17.
+- Shared map and Roku: From APRS-IS on the Show menu hides stations and
+  objects heard only on the internet. New screens start with it on unless
+  you untick it under Share the map. Install the Roku channel again to get
+  it on the TV.
+
 What's new in 3.39.0
 - Adding a Winlink or Packet connection is guided, in six steps: what it's
   for, your radio (picked from a list), how it connects (only the ways that
