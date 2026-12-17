@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.41.0.0")]
+[assembly: AssemblyVersion("3.41.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.41.0.0")]
+[assembly: AssemblyFileVersion("3.41.1.0")]
 
 namespace CommsUnit
 {
@@ -12578,7 +12578,7 @@ namespace CommsUnit
             {
                 using (var z = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
                 {
-                    foreach (var f in RokuFiles) { var e = z.CreateEntry(f); using (var o = e.Open()) { var b = HttpServer.Resource("roku/" + f); o.Write(b, 0, b.Length); } }
+                    foreach (var f in RokuFiles) { var b = HttpServer.Resource("roku/" + f); if (b == null) { Log.Write("Roku channel: " + f + " is missing from this build; left out"); continue; } var e = z.CreateEntry(f); using (var o = e.Open()) o.Write(b, 0, b.Length); }
                     var c = z.CreateEntry("config.json"); using (var o = c.Open()) { var b = Encoding.UTF8.GetBytes(Program.Json.Serialize(cfg)); o.Write(b, 0, b.Length); }
                 }
                 return ms.ToArray();
