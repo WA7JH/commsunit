@@ -163,9 +163,33 @@ sub drawTiles()
                 p.translation = [tx * 256 - left, ty * 256 - top]
                 p.loadDisplayMode = "noScale"
                 p.uri = m.base + "/tile/" + m.z.ToStr() + "/" + x.ToStr() + "/" + ty.ToStr() + ".png?" + m.pin + m.darkq
+                p.observeField("loadStatus", "tileStatus")
                 m.tiles.appendChild(p)
             end for
         end if
+    end for
+end sub
+
+' 3.41.4: a tile that failed to load is asked for again, twice, a few seconds apart
+sub tileStatus(ev as object)
+    p = ev.getRoSGNode()
+    if p.loadStatus <> "failed" then return
+    if m.retryTiles = invalid then m.retryTiles = []
+    m.retryTiles.Push(p)
+    if m.retryTimer = invalid then
+        m.retryTimer = CreateObject("roSGNode", "Timer") : m.retryTimer.duration = 3 : m.retryTimer.repeat = false
+        m.retryTimer.observeField("fire", "tileRetry")
+    end if
+    m.retryTimer.control = "start"
+end sub
+sub tileRetry()
+    list = m.retryTiles : m.retryTiles = []
+    if list = invalid then return
+    for each p in list
+        n = 0 : u = p.uri
+        r = u.Instr("&r=")
+        if r > 0 then n = Val(u.Mid(r + 3)) : u = u.Left(r)
+        if n < 2 and p.getParent() <> invalid then p.uri = u + "&r=" + (n + 1).ToStr()
     end for
 end sub
 

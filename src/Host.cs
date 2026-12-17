@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.41.3.0")]
+[assembly: AssemblyVersion("3.41.4.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.41.3.0")]
+[assembly: AssemblyFileVersion("3.41.4.0")]
 
 namespace CommsUnit
 {
@@ -9649,7 +9649,19 @@ namespace CommsUnit
                 return null;
             }
         }
+        // 3.41.4: .NET allows only 2 connections to a host unless told otherwise, so a map, a shared screen and a Roku asking
+        // for dozens of tiles at once queued until their 15 second timeout and came back blank. Six at a time (what a
+        // browser uses), and one fetch per tile however many screens ask for it.
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> inFlight = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
+        static int limitSet;
         public static void Serve(string path, Stream s, bool fresh = false)
+        {
+            if (Interlocked.Exchange(ref limitSet, 1) == 0) { if (ServicePointManager.DefaultConnectionLimit < 6) ServicePointManager.DefaultConnectionLimit = 6; }
+            var gate = inFlight.GetOrAdd(path, _ => new object());
+            lock (gate) ServeOne(path, s, fresh);
+            object rm; inFlight.TryRemove(path, out rm);
+        }
+        static void ServeOne(string path, Stream s, bool fresh)
         {
             var m = Rx.Match(path);
             int z = m.Success ? int.Parse(m.Groups[1].Value) : -1;
@@ -9698,7 +9710,7 @@ namespace CommsUnit
             {
                 ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
                 var req = (HttpWebRequest)WebRequest.Create(osm);
-                req.UserAgent = UserAgent; req.Timeout = 15000; req.ReadWriteTimeout = 15000;
+                req.UserAgent = UserAgent; req.Timeout = 20000; req.ReadWriteTimeout = 20000;
                 if (cached != null && etag != null) req.Headers[HttpRequestHeader.IfNoneMatch] = etag;
                 if (cached != null && lastMod != null) req.Headers[HttpRequestHeader.IfModifiedSince] = lastMod;
                 HttpWebResponse resp;

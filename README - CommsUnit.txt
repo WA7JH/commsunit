@@ -1016,6 +1016,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.41.4
+- Fixed: map tiles that came and went, leaving blank squares. CommsUnit
+  fetched only two tiles at a time, so with several screens (the map, a
+  shared screen, a Roku) the rest timed out. Now six at a time, one fetch
+  per tile however many screens ask, and a tile that fails is asked for
+  again on the map, the shared map and the Roku.
+
 What's new in 3.41.3
 - Roku ambient sound: the ship's horn and the airliner now play (stereo
   clips, each played only once it has loaded). The horn sounds once when

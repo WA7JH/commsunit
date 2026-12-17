@@ -3948,7 +3948,7 @@ const PICK = {
     $('#pickDlg').showModal();
     if (!this.map) {
       this.map = L.map('pickMap', {worldCopyJump:true, maxZoom:18});
-      L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
+      tileRetry(L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'})).addTo(this.map);
       this.pin = L.marker(start, {draggable:true, keyboard:true, title:'Your position'}).addTo(this.map);
       this.pin.on('dragend', () => this.set(this.pin.getLatLng()));
       this.map.on('click', e => this.set(e.latlng));
@@ -5238,6 +5238,8 @@ PROFILES.forEach(p => { const r = RADIOS.find(x => x.id === p.id); if (r && r.us
 const PROFILE = id => PROFILES.find(p => p.id === id) || null;
 const radioName = id => { const p = PROFILE(id); if (p) return p.name; const r = RADIOS.find(x => x.id === id); return r ? r.name : ''; };
 
+// 3.41.4: a map tile that didn't load is asked for again (twice, a few seconds apart) rather than left blank.
+function tileRetry(layer){ layer.on('tileerror', e => { const t = e.tile, n = +(t.dataset.retry || 0); if (n >= 2) return; t.dataset.retry = n + 1; setTimeout(() => { t.src = t.src.replace(/[&?]r=\d+$/, '') + (t.src.includes('?') ? '&' : '?') + 'r=' + (n + 1); }, 2000 * (n + 1)); }); return layer; }
 const CONN = {
   list:[], status:{}, vara:{}, wiz:null, t:null, logs:{},
   MODES:{packet:'Packet', varafm:'VARA FM', varahf:'VARA HF'},
@@ -8616,7 +8618,7 @@ const MAP = {
       this.map = L.map('mapBox', {worldCopyJump:true, maxZoom:18}).setView(MY.lat!=null ? [MY.lat, MY.lon] : [47.6, -122.5], MY.lat!=null ? 9 : 7);
       this.applyView();
       this.makeCluster();
-      const tiles = this.tiles = L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
+      const tiles = this.tiles = tileRetry(L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'})).addTo(this.map);
       this.base = tiles; tiles.setOpacity((+$('#mapFade').value||100)/100);
       // Add object in the map's upper right, also when the controls are hidden or in full screen.
       const AddC = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn primary'); b.type='button'; b.textContent='Add object'; b.title='Place a new APRS object on the map'; L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); $('#mapAddObj').click(); }); L.DomEvent.disableClickPropagation(b); return b; }});

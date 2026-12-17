@@ -67,7 +67,7 @@ const box = document.getElementById('mapBox');
 MAPDRAW.sz = () => Math.round(Math.max(16, Math.min(48, 26 * Math.pow(2, (map.getZoom() - 11) * 0.15))));
 MAPDRAW.follow = null;
 const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-L.tileLayer('/tile/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+L.tileLayer('/tile/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap contributors'}).on('tileerror', e => { const t = e.tile, n = +(t.dataset.retry || 0); if (n >= 2) return; t.dataset.retry = n + 1; setTimeout(() => { t.src = t.src.replace(/[&?]r=\d+$/, '') + (t.src.includes('?') ? '&' : '?') + 'r=' + (n + 1); }, 2000 * (n + 1)); }).addTo(map);
 const marks = {}, ents = {}, shapes = L.layerGroup().addTo(map);
 let first = true, last = 0, home = null, data = null;
 // What to show: CommsUnit's defaults for new screens, then this browser's own choices.
