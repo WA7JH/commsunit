@@ -1014,6 +1014,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.41.0
+- Roku: Ambient sound, on the TV's Show on the map list (press *). Surf
+  all the time, and now and then a ship's horn when ships are on the map or
+  an airliner passing over when aircraft are. Off until you turn it on.
+  Install the channel again (Share the map > Install on Roku) to get it.
+
 What's new in 3.40.0
 - The APRS connection is changed in the same guided editor as the others:
   Change on its card. It starts from what's already set up (direwolf.conf

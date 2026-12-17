@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.40.0.0")]
+[assembly: AssemblyVersion("3.41.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.40.0.0")]
+[assembly: AssemblyFileVersion("3.41.0.0")]
 
 namespace CommsUnit
 {
@@ -12561,7 +12561,7 @@ namespace CommsUnit
         }
 
         // ---- the Roku channel: the channel's files with this station's address and PIN, as the zip Roku installs
-        static readonly string[] RokuFiles = { "manifest", "source/main.brs", "components/MapScene.xml", "components/MapScene.brs", "components/Fetch.xml", "components/Fetch.brs", "images/icon_hd.png", "images/icon_fhd.png", "images/splash_fhd.png" };
+        static readonly string[] RokuFiles = { "manifest", "source/main.brs", "components/MapScene.xml", "components/MapScene.brs", "components/Fetch.xml", "components/Fetch.brs", "images/icon_hd.png", "images/icon_fhd.png", "images/splash_fhd.png", "sounds/surf.mp3", "sounds/horn.wav", "sounds/plane.wav" };
         public static string AddressFor(string rokuIp)
         {
             var pick = Settings.Get("rokuHost"); if (!string.IsNullOrEmpty(pick)) return pick;   // chosen in Configuration

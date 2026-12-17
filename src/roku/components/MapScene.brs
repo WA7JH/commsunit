@@ -11,7 +11,7 @@ sub init()
     m.center = [m.home[0], m.home[1]]
     m.z = 11
     ' what to show: CommsUnit's defaults, then the choices made on this TV (kept in the Roku's registry)
-    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true }
+    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true, sound: false }
     if m.cfg.defaults <> invalid then
         for each k in m.opts
             if m.cfg.defaults[k] <> invalid then m.opts[k] = m.cfg.defaults[k]
@@ -26,7 +26,7 @@ sub init()
             end for
         end if
     end if
-    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"]]
+    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"], ["sound", "Ambient sound"]]
     m.menuAt = 0
     m.items = []
     m.gotHome = false
@@ -63,9 +63,46 @@ sub init()
     m.timer = m.top.findNode("refresh")
     m.timer.observeField("fire", "load")
     m.timer.control = "start"
+    m.counts = { s: 0, o: 0, a: 0, v: 0, n: 0 }
+    m.sndTimer = m.top.findNode("sndTick")
+    m.sndTimer.observeField("fire", "soundTick")
+    m.lastSfx = -1000
+    applySound()
     m.top.setFocus(true)
     drawTiles()
     load()
+end sub
+
+' ---- ambient sound: surf all the time; now and then a ship's horn when ships are on the map, or an airliner passing
+' over when aircraft are. Made by CommsUnit, not recordings.
+sub applySound()
+    if m.opts.sound = true then
+        if m.surf = invalid then
+            m.surf = CreateObject("roSGNode", "Audio")
+            c = CreateObject("roSGNode", "ContentNode")
+            c.url = "pkg:/sounds/surf.mp3" : c.streamFormat = "mp3"
+            m.surf.content = c : m.surf.loop = true
+            m.top.appendChild(m.surf)
+            m.horn = CreateObject("roSGNode", "SoundEffect") : m.horn.uri = "pkg:/sounds/horn.wav" : m.horn.volume = 30
+            m.plane = CreateObject("roSGNode", "SoundEffect") : m.plane.uri = "pkg:/sounds/plane.wav" : m.plane.volume = 45
+            m.top.appendChild(m.horn) : m.top.appendChild(m.plane)
+        end if
+        m.surf.control = "play"
+        m.sndTimer.control = "start"
+    else
+        if m.surf <> invalid then m.surf.control = "stop"
+        m.sndTimer.control = "stop"
+    end if
+end sub
+sub soundTick()
+    if m.opts.sound <> true or m.horn = invalid then return
+    now = m.clock.TotalMilliseconds() / 1000
+    if now - m.lastSfx < 90 then return
+    if m.opts.v = true and m.counts.v > 0 and Rnd(0) < 0.08 then
+        m.horn.control = "play" : m.lastSfx = now
+    else if m.opts.a = true and m.counts.a > 0 and Rnd(0) < 0.1 then
+        m.plane.control = "play" : m.lastSfx = now
+    end if
 end sub
 
 ' ---- Web Mercator: degrees to world pixels at zoom z
@@ -258,6 +295,7 @@ sub drawItems()
     if counts.v > 0 then txt = txt + "   " + counts.v.ToStr() + " ships"
     if counts.n > 0 then txt = txt + "   " + counts.n.ToStr() + " buoys and lights"
     m.top.findNode("counts").text = txt
+    m.counts = counts
 end sub
 
 sub moveBy(dx as float, dy as float)
@@ -458,6 +496,7 @@ function menuKey(key as string) as boolean
         m.reg.Flush()
         if k = "awake" then applyAwake()
         if k = "anim" then applyAnim()
+        if k = "sound" then applySound()
         if k = "dark" then
             applyDark()
             drawTiles()
