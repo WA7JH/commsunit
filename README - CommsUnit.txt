@@ -1014,6 +1014,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.38.0
+- Weather station: its position is the station's, without asking. Choose
+  "Somewhere else" only if the Tempest is mounted elsewhere, then Look up
+  an address or Pick on the map. A position typed in before is kept under
+  Somewhere else, but no longer used unless you choose it.
+
 What's new in 3.37.0
 - TNC connections for Winlink or Packet, without APRS: Add a connection >
   Winlink or Packet > Interface: TNC. Pick the TNC's COM port (USB or

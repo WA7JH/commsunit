@@ -999,7 +999,7 @@ CommsUnit reads a **Tempest** weather station straight from its hub on your netw
 - **On the map,** a small button at the bottom left shows the temperature and wind. Click it to open the page.
 - **Setting up:** on the Weather station page, tick **Use my Tempest weather station** and enter the station's height above sea level. This computer must be on the same network as the hub; Windows may ask to allow CommsUnit through the firewall.
 - **APRS weather reports:** choose **By radio**, **By internet** or **Both**, how often, the callsign (left blank, reports go out as your callsign with SSID 13, such as WA7JH-13, so the weather station is its own station and your main callsign stays your regular station), path and comment. **Send a report now** sends one immediately, and the page shows exactly what goes out.
-- **Where it is:** the **Latitude** and **Longitude** fields put the weather station where the Tempest is actually mounted. Leave them blank to use your station's location. Your weather station shows on your own map right away, as the anemometer with its live temperature and wind, without waiting to hear the report back.
+- **Where it is** (3.38): **At the station** uses your station's position, so there's nothing to enter. Choose **Somewhere else** only if the Tempest is mounted away from the station, then **Look up** a grid square or address, **Pick on the map**, or type the latitude and longitude. Your weather station shows on the map and in APRS weather reports at that position.
 - **Lightning:** strikes the Tempest detects also feed **Lightning distance** on the map. The Tempest gives distance only, not direction.
 
 ### Weather labels

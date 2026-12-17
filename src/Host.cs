@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.37.0.0")]
+[assembly: AssemblyVersion("3.38.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.37.0.0")]
+[assembly: AssemblyFileVersion("3.38.0.0")]
 
 namespace CommsUnit
 {
@@ -1703,6 +1703,7 @@ namespace CommsUnit
         public static Dictionary<string, object> WxPos()
         {
             double la, lo;
+            if (Settings.Get("wxAtStation") != "false") return Station.Pos();   // 3.38: at the station unless you said it's somewhere else
             if (double.TryParse(Settings.Get("wxLat") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out la)
              && double.TryParse(Settings.Get("wxLon") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lo)
              && Math.Abs(la) <= 90 && Math.Abs(lo) <= 180 && !(la == 0 && lo == 0))
@@ -1789,7 +1790,8 @@ namespace CommsUnit
         public static Dictionary<string, object> Now()
         {
             var r = new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port } };
-            foreach (var k in new[] { "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxPort", "wxLat", "wxLon" }) r[k] = Settings.Get(k) ?? "";
+            foreach (var k in new[] { "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxPort", "wxLat", "wxLon", "wxAtStation" }) r[k] = Settings.Get(k) ?? "";
+            { var sp = Station.Pos(); if (sp != null) r["stationPos"] = sp; }
             r["call"] = WxCall(); r["pos"] = WxPos();
             lock (gate)
             {
@@ -15727,7 +15729,7 @@ namespace CommsUnit
                                 else if (b.ContainsKey("test") && Devices.Fake) Tempest.Handle(Str(b, "test"), "test");
                                 else
                                 {
-                                    foreach (var k in new[] { "wxOn", "wxPort", "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxLat", "wxLon" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? "");
+                                    foreach (var k in new[] { "wxOn", "wxPort", "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxLat", "wxLon", "wxAtStation" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? "");
                                     if (b.ContainsKey("wxOn") || b.ContainsKey("wxPort")) Tempest.Apply();
                                 }
                             }
