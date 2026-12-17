@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.33.1.0")]
+[assembly: AssemblyVersion("3.34.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.33.1.0")]
+[assembly: AssemblyFileVersion("3.34.0.0")]
 
 namespace CommsUnit
 {
@@ -473,12 +473,43 @@ namespace CommsUnit
                     var d = hz.ToString("D10"); var b = new byte[5];
                     for (int i = 0; i < 5; i++) { int hi = d[8 - 2 * i] - '0', lo = d[9 - 2 * i] - '0'; b[i] = (byte)(hi << 4 | lo); }
                     Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x05, b[0], b[1], b[2], b[3], b[4], 0xFD });
+                    // 3.34: a repeater shift left on would put the transmitter off the gateway's frequency. Icom radios
+                    // report it (command 0F: 10 simplex, 11 DUP-, 12 DUP+), so check and stop before anything is sent.
+                    var dup = IcomDuplex();
+                    if (dup == 0x11 || dup == 0x12)
+                    {
+                        TuneError = "the radio has a repeater shift on (" + (dup == 0x11 ? "DUP-" : "DUP+") + "), so it would transmit off the gateway's frequency. Set it to simplex and try again.";
+                        Log.Write("CAT: tuned, but the radio's shift is " + (dup == 0x11 ? "DUP-" : "DUP+") + "; stopped before transmitting");
+                        return false;
+                    }
                 }
                 else if (Protocol == "kenwood") Write(Encoding.ASCII.GetBytes("FA" + hz.ToString("D11") + ";"));
                 else Write(Encoding.ASCII.GetBytes("FA" + hz.ToString("D9") + ";"));
             }
             Log.Write("CAT: tuned to " + mhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz (" + Describe + ")");
             return true;
+        }
+
+        // Reads an Icom radio's duplex setting over CI-V. -1 when it can't tell (no answer, or a test port).
+        int IcomDuplex()
+        {
+            if (sp == null) return -1;
+            try
+            {
+                try { sp.DiscardInBuffer(); } catch { }
+                Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x0F, 0xFD });
+                var buf = new List<byte>(); var until = DateTime.UtcNow.AddMilliseconds(600);
+                while (DateTime.UtcNow < until)
+                {
+                    int n = 0; try { n = sp.BytesToRead; } catch { }
+                    if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); for (int i = 0; i < got; i++) buf.Add(tmp[i]); }
+                    for (int i = 0; i + 6 < buf.Count + 1 && i + 6 <= buf.Count; i++)
+                        if (buf[i] == 0xFE && buf[i + 1] == 0xFE && buf[i + 2] == 0xE0 && buf[i + 3] == Civ && buf[i + 4] == 0x0F && i + 6 < buf.Count && buf[i + 6] == 0xFD) return buf[i + 5];
+                    Thread.Sleep(30);
+                }
+            }
+            catch { }
+            return -1;
         }
 
         // 3.33: Kenwood TH-D74/D75. KISS runs on one interface (menu 983: USB or Bluetooth) and CAT on the other. FO reads
@@ -1298,7 +1329,7 @@ namespace CommsUnit
                 outs.Add(Dev(0, "Speakers (Realtek(R) Audio)", "Speakers (Realtek(R) Audio)")); outs.Add(Dev(1, "Speakers (USB Audio CODEC )", "Speakers (USB Audio CODEC )"));
                 outs.Add(Dev(2, "HP 27sv (HD Audio Driver for Di", "HP 27sv (HD Audio Driver for Display Audio)"));
                 if (!unplugged) outs.Add(Dev(3, "Speakers (2- USB PnP Sound Devi", "Speakers (2- USB PnP Sound Device)"));
-                ports.Add(Port("COM3", "Silicon Labs CP210x USB to UART Bridge (COM3)")); ports.Add(Port("COM4", "Silicon Labs Dual CP2105 USB to UART Bridge: Enhanced COM Port (COM4)")); ports.Add(Port("COM5", "Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COM5)"));
+                ports.Add(Port("COM3", "Silicon Labs CP210x USB to UART Bridge (COM3)")); ports.Add(Port("COM4", "Silicon Labs Dual CP2105 USB to UART Bridge: Enhanced COM Port (COM4)")); ports.Add(Port("COM5", "Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COM5)")); { var bt = Describe("COM6", "Standard Serial over Bluetooth link (COM6)", @"BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}_LOCALMFG&0002\8&1A2B&0&38D20001C95D_C00000000", true); bt["btName"] = "UV-PRO"; bt["desc"] = "UV-PRO (Bluetooth) (COM6)"; ports.Add(bt); ports.Add(Describe("COM7", "Standard Serial over Bluetooth link (COM7)", @"BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}_LOCALMFG&0000\8&1A2B&0&000000000000_00000000", true)); ports.Add(Describe("COM9", "BTech UV Pro (COM9)", @"BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}_LOCALMFG&0002\8&9F&0&38D20001C95D_C00000000", false)); }
             }
             else if (Program.IsWindows)
             {
@@ -1465,18 +1496,65 @@ namespace CommsUnit
 
         static Dictionary<string, object> Port(string p, string d) { return new Dictionary<string, object> { { "port", p }, { "desc", d } }; }
 
+        // 3.34: what each port is. A Bluetooth port's device ID carries the paired device's address (all zeros for an
+        // incoming port), and Windows keeps the device's name by that address. USB ports carry the adapter's VID and PID.
+        public static Dictionary<string, object> Describe(string port, string name, string devId, bool present)
+        {
+            var d = Port(port, name ?? port); d["present"] = present;
+            var id = (devId ?? "").ToUpperInvariant();
+            if (id.StartsWith("BTHENUM"))
+            {
+                d["bt"] = true;
+                var m = System.Text.RegularExpressions.Regex.Match(id, @"&([0-9A-F]{12})_");
+                string mac = m.Success ? m.Groups[1].Value : "";
+                bool incoming = mac.Length == 0 || mac.Trim('0').Length == 0;
+                d["btIn"] = incoming;
+                if (!incoming)
+                {
+                    d["mac"] = string.Join(":", Enumerable.Range(0, 6).Select(i => mac.Substring(i * 2, 2)));
+                    var bn = BtName(mac); if (bn != null) { d["btName"] = bn; d["desc"] = bn + " (Bluetooth) (" + port + ")"; }
+                }
+                else d["desc"] = "Incoming Bluetooth port, not used by CommsUnit (" + port + ")";
+            }
+            else
+            {
+                var u = System.Text.RegularExpressions.Regex.Match(id, @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})");
+                if (u.Success)
+                {
+                    string vp = u.Groups[1].Value + ":" + u.Groups[2].Value; d["usb"] = vp;
+                    string chip = vp == "10C4:EA60" ? "CP210x (Digirig, many radio cables)" : u.Groups[1].Value == "0403" ? "FTDI" : u.Groups[1].Value == "1A86" ? "CH340" : u.Groups[1].Value == "067B" ? "Prolific" : null;
+                    if (chip != null) d["chip"] = chip;
+                }
+            }
+            return d;
+        }
+        static string BtName(string mac)
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters\Devices\" + mac.ToLowerInvariant()))
+                {
+                    var v = k == null ? null : k.GetValue("Name") as byte[]; if (v == null) return null;
+                    int n = Array.IndexOf(v, (byte)0); var t = Encoding.UTF8.GetString(v, 0, n < 0 ? v.Length : n).Trim();
+                    return t.Length > 0 ? t : null;
+                }
+            }
+            catch { return null; }
+        }
+
         static List<object> ComPorts()
         {
             var result = new List<object>();
             var names = new List<string>();
             try { names.AddRange(System.IO.Ports.SerialPort.GetPortNames()); } catch { }
             var desc = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); var present = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             // Friendly names (e.g. "...: Standard COM Port (COM5)") come from WMI; give it a few seconds at most.
             var t = new Thread(() =>
             {
                 try
                 {
-                    using (var q = new System.Management.ManagementObjectSearcher("SELECT Name FROM Win32_PnPEntity WHERE Name LIKE '%(COM%'"))
+                    using (var q = new System.Management.ManagementObjectSearcher("SELECT Name, DeviceID, Present FROM Win32_PnPEntity WHERE Name LIKE '%(COM%'"))
                         foreach (System.Management.ManagementBaseObject mo in q.Get())
                         {
                             string nm = Convert.ToString(mo["Name"]);
@@ -1485,7 +1563,7 @@ namespace CommsUnit
                             int b = nm.IndexOf(')', a);
                             if (b < 0) continue;
                             string port = nm.Substring(a + 1, b - a - 1);
-                            lock (desc) desc[port] = nm;
+                            lock (desc) { desc[port] = nm; ids[port] = Convert.ToString(mo["DeviceID"]); try { var pr = mo["Present"]; if (pr != null) present[port] = Convert.ToBoolean(pr); } catch { } }
                         }
                 }
                 catch (Exception ex) { Log.Write("COM port names failed: " + ex.Message); }
@@ -1494,10 +1572,11 @@ namespace CommsUnit
             t.Join(4000);
             lock (desc) foreach (var k in desc.Keys) if (!names.Contains(k)) names.Add(k);
             names = names.Distinct().OrderBy(x => { int v; return int.TryParse(x.Replace("COM", ""), out v) ? v : 999; }).ToList();
+            var live = new HashSet<string>(StringComparer.OrdinalIgnoreCase); try { foreach (var n in System.IO.Ports.SerialPort.GetPortNames()) live.Add(n); } catch { }
             foreach (var p in names)
             {
-                string d; lock (desc) desc.TryGetValue(p, out d);
-                result.Add(Port(p, d ?? p));
+                string d, id; bool pr; lock (desc) { desc.TryGetValue(p, out d); ids.TryGetValue(p, out id); if (!present.TryGetValue(p, out pr)) pr = live.Contains(p); }
+                result.Add(Describe(p, d ?? p, id, pr || live.Contains(p)));
             }
             return result;
         }
@@ -2260,7 +2339,7 @@ namespace CommsUnit
             return new Dictionary<string, object> {
                 { "call", Call }, { "tacticals", Tacticals }, { "sendAs", SendAs }, { "auto", AutoMin }, { "hasPassword", Winlink.HasPassword },
                 { "pat", File.Exists(PatExe) }, { "patGone", !File.Exists(PatExe) && string.IsNullOrEmpty(Settings.Get("wlPatPath")) && !string.IsNullOrEmpty(Settings.Get("wlPatVer")) }, { "patPath", PatExe }, { "patVersion", Settings.Get("wlPatVer") ?? "" }, { "ownPat", !string.IsNullOrEmpty(Settings.Get("wlPatPath")) },
-                { "busy", busy }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "online", NetUp },
+                { "busy", busy }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "sessLog", WlSession.Lines() }, { "online", NetUp },
                 { "holder", Links.MyNamePublic }, { "isNc", Links.IAmNcPublic }, { "ardop", Settings.Get("wlArdop") ?? "" }, { "paths", Paths() }, { "route", Route }, { "approved", Settings.Get("wlApproved") ?? "" }, { "p2p", P2PPath }, { "listening", listener != null && !listener.HasExited }, { "aprsShare", RadioShare.Status() },
                 { "mps", Settings.Get("wlMps") == null ? null : Program.Json.DeserializeObject(Settings.Get("wlMps")) }, { "postOffice", Settings.Get("wlPostOffice") ?? "" },
                 { "fixed", Program.Json.DeserializeObject(Settings.Get("wlFixed") ?? "{}") }, { "willGo", WillGo() }, { "asking", asking }, { "nextTry", nextTry }, { "lastPath", lastPath }, { "unattended", Program.Unattended }, { "counts", Boxes.ToDictionary(b => b, b => (object)Count(b)) }, { "unread", UnreadCount() } };
@@ -2729,7 +2808,9 @@ namespace CommsUnit
                     vara = DataLinks.Get(connId + ":" + kind.Substring(4)); if (vara == null) throw new Exception("That VARA modem isn't set up. Check Configuration > Connections.");
                     varaPort = vara.BeginProxy();
                 }
-                if (pathId == "packet:aprs") { shared = true; RadioShare.Begin(tuneMhz, false); }
+                WlSession.Start(gw, Call);
+                WlSession.Add("me", "Calling " + gw + " by " + Str(path, "name") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : "") + ".");
+                if (pathId == "packet:aprs") { shared = true; RadioShare.Begin(tuneMhz, false); WlSession.Add("me", "APRS paused; the radio is tuned to the gateway."); }
                 WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort, path.ContainsKey("agw") ? Convert.ToInt32(path["agw"]) : 0);
                 if (tuneMhz > 0 && path.ContainsKey("conn") && !shared)
                 {
@@ -2738,18 +2819,21 @@ namespace CommsUnit
                     {
                         if (!own.Tune(tuneMhz)) throw new Exception("The radio wasn't tuned, so nothing was sent. " + (own.TuneError ?? "Check its CAT settings."));
                         tunedOwn = own; homeMhz = Connections.HomeMhz(Str(path, "conn"));
+                        WlSession.Add("me", "Tuned the radio to " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz.");
                         Thread.Sleep(1500);
                     }
                 }
                 StopListener();   // a peer-to-peer listener shares the mailbox and the radio: paused for the session
+                if (kind != "telnet" && kind != "po") try { WlSession.ChannelCheck(gw, 4); } catch { }
                 Log.Write("Winlink: connecting to " + gw + " by " + Str(path, "name") + (url.Contains("radio_only=true") ? " (radio-only)" : "") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : ""));
                 Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true }, { "via", Str(path, "name") }, { "gw", gw } } } });
                 var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " connect " + url) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
                 using (var p = Process.Start(psi))
                 {
                     var sb = new StringBuilder(); object ol = new object();
-                    p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (ol) sb.AppendLine(e.Data); };
-                    p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (ol) sb.AppendLine(e.Data); };
+                    Action<string> pat = d => { var x = System.Text.RegularExpressions.Regex.Replace(d, @"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d ", "").Trim(); if (x.Length > 0) WlSession.Add("pat", x); };
+                    p.OutputDataReceived += (s, e) => { if (e.Data != null) { lock (ol) sb.AppendLine(e.Data); pat(e.Data); } };
+                    p.ErrorDataReceived += (s, e) => { if (e.Data != null) { lock (ol) sb.AppendLine(e.Data); pat(e.Data); } };
                     p.BeginOutputReadLine(); p.BeginErrorReadLine(); try { p.StandardInput.Close(); } catch { }
                     int limit = kind == "telnet" || kind == "po" ? 240000 : 1200000;   // radio sessions are slow: up to 20 minutes
                     if (!p.WaitForExit(limit)) { try { p.Kill(); } catch { } throw new Exception("The Winlink session took more than " + limit / 60000 + " minutes and was stopped."); }
@@ -2764,18 +2848,20 @@ namespace CommsUnit
                     lastOk = Jobs.Now();
                     lastResult = (sent > 0 ? sent + " sent" : "nothing to send") + ", " + (got > 0 ? got + " received" : "no new mail") + (kind == "telnet" ? "" : ", via " + gw);
                     lastPath = kind == "telnet" ? "Internet" : Str(path, "name") + (kind == "po" ? "" : ", " + gw);
+                    try { WlSession.Add("ok", lastResult + "."); } catch { }
                     Log.Write("Winlink: session " + (kind == "telnet" ? "over the internet" : "with " + gw + " by " + Str(path, "name")) + " (" + why + "): " + lastResult);
                     if (kind != "telnet" && kind != "po") History(gw, true, kind);
                     return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
                 }
             }
-            catch (Exception ex) { lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po") History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch { } lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po") History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
             finally
             {
                 try { WriteConfig(null); } catch { }   // the password stays in CommsUnit's encrypted store, not in Pat's file
                 if (vara != null) try { vara.EndProxy(); } catch { }
                 if (shared) try { RadioShare.End(); } catch (Exception ex) { Log.Write("Winlink on the APRS radio: " + ex.Message); }
                 // 3.32: a shared radio goes back to its home frequency after Winlink borrowed it
+                try { WlSession.Stop(); } catch { }
                 if (tunedOwn != null && homeMhz > 0) try { if (!tunedOwn.Tune(homeMhz)) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch { }
                 ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2000); try { StartListener(); } catch { } });
                 busy = false; Changed("session");
@@ -3827,6 +3913,7 @@ namespace CommsUnit
         void OnOut(string text)
         {
             if (text == null) return;
+            try { foreach (var ln in text.Split('\n')) WlSession.OnDw(ln); } catch { }
             if (!Ready && text.IndexOf("Ready to accept AGW client", StringComparison.Ordinal) >= 0) { Ready = true; State = "ready"; Detail = "Dire Wolf ready on port " + AgwPort; Pub(); var cid = ConnId; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.CopyReady(cid); } catch { } }); }
             var m = PttLine.Match(text);
             if (m.Success && Ptt != null)
@@ -3927,6 +4014,54 @@ namespace CommsUnit
             for (int i = s + 1; i < e; i++) { int q = L[i].IndexOf('='); if (q > 0 && L[i].Substring(0, q).Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) { L[i] = key + "=" + value; return; } }
             L.Insert(e, key + "=" + value);
         }
+    }
+
+    // 3.34: the Winlink Session pane. A running log of the last session (what CommsUnit did, what Pat said, what went out
+    // and came back on the channel) and a short channel check before calling over the radio. Fed by every Dire Wolf's
+    // output, so it also knows when a station was last decoded.
+    static class WlSession
+    {
+        static readonly List<Dictionary<string, object>> lines = new List<Dictionary<string, object>>();
+        static readonly Dictionary<string, long> heard = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        static volatile bool watching; static volatile int dcd; static string gwCall = "", myCall = "";
+        static readonly System.Text.RegularExpressions.Regex Frame = new System.Text.RegularExpressions.Regex(@"^\[(\d)([.\d]*|L)\]\s+([A-Z0-9]+(?:-\d+)?)>([A-Z0-9]+(?:-\d+)?)");
+        public static List<Dictionary<string, object>> Lines() { lock (lines) return lines.ToList(); }
+        public static void Start(string gw, string me) { lock (lines) lines.Clear(); gwCall = (gw ?? "").ToUpperInvariant(); myCall = (me ?? "").ToUpperInvariant(); watching = true; dcd = 0; }
+        public static void Stop() { watching = false; }
+        public static void Add(string kind, string text)
+        {
+            var l = new Dictionary<string, object> { { "t", Jobs.Now() }, { "k", kind }, { "x", text } };
+            lock (lines) { lines.Add(l); if (lines.Count > 400) lines.RemoveAt(0); }
+            Events.Publish(new Dictionary<string, object> { { "type", "wlsess" }, { "line", l } });
+        }
+        public static long LastHeard(string call) { long t; lock (heard) return heard.TryGetValue(call ?? "", out t) ? t : 0; }
+        // Every line any Dire Wolf prints passes through here.
+        public static void OnDw(string text)
+        {
+            if (text == null) return; var tx = text.Trim(); if (tx.Length == 0) return;
+            var m = Frame.Match(tx);
+            if (m.Success)
+            {
+                string from = m.Groups[3].Value, to = m.Groups[4].Value; bool sent = m.Groups[2].Value == "L";
+                if (!sent) lock (heard) heard[from] = Jobs.Now();
+                if (watching && gwCall.Length > 0 && (from == gwCall || to == gwCall)) Add(sent ? "tx" : "rx", tx.Substring(tx.IndexOf(']') + 1).Trim());
+                else if (watching && gwCall.Length > 0 && !sent && from.StartsWith(gwCall.Split('-')[0])) Add("rx", tx.Substring(tx.IndexOf(']') + 1).Trim());
+                return;
+            }
+            if (!watching) return;
+            if (System.Text.RegularExpressions.Regex.IsMatch(tx, @"^DCD \d+ = 1")) dcd++;
+            else if (tx.StartsWith("Attempting connect") || tx.StartsWith("Failed to connect") || tx.StartsWith("Connected to") || tx.StartsWith("Disconnected from") || tx.Contains("RETRYOUT")) Add("dw", tx);
+        }
+        // Listens on the gateway's frequency for a few seconds before calling.
+        public static void ChannelCheck(string gw, int seconds)
+        {
+            int before = dcd; Add("me", "Checking the channel for " + seconds + " seconds…");
+            Thread.Sleep(seconds * 1000);
+            int busy = dcd - before; long lh = LastHeard(gw);
+            string heardTxt = lh > 0 ? gw + " was last decoded " + Ago(Jobs.Now() - lh) + " ago." : gw + " hasn't been decoded by this station today.";
+            Add("me", (busy == 0 ? "The channel is quiet. " : "Signal on the channel " + busy + " time" + (busy == 1 ? "" : "s") + " while listening; it may be busy. ") + heardTxt);
+        }
+        static string Ago(long ms) { long m = ms / 60000; return m < 1 ? "less than a minute" : m < 120 ? m + " minute" + (m == 1 ? "" : "s") : (m / 60) + " hours"; }
     }
 
     static class DataLinks
@@ -14615,7 +14750,7 @@ namespace CommsUnit
             Action<string> onOut = text =>
             {
                 if (cat != null) cat.OnLine(text);      // key or unkey first, then report
-                if (tool == "direwolf") DataLinks.OnDwLine(text);
+                if (tool == "direwolf") { DataLinks.OnDwLine(text); try { foreach (var ln in (text ?? "").Split('\n')) WlSession.OnDw(ln); } catch { } }
                 Line(job, "out", text);
             };
             int finished = 0;

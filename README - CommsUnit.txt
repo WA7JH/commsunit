@@ -1014,6 +1014,20 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.34.0
+- Port lists name Bluetooth ports by radio (for example "UV-PRO
+  (Bluetooth)") and leave out incoming Bluetooth ports and ports from old
+  pairings or unplugged adapters. A port a connection uses stays listed.
+- ICS forms: Winlink is in the Send to list, with a To box; one Send button.
+- APRS services, Groups and Bulletins have a How to use guide with examples.
+- Winlink: Session details under Send/receive: a channel check before a
+  radio call (is the channel busy, when was the gateway last decoded), what
+  was sent and heard, and what Pat said.
+- Icom radios: when tuning for Winlink, CommsUnit checks for a repeater
+  shift (DUP+ or DUP-) and stops before transmitting off the gateway's
+  frequency.
+- The receive audio meter is hidden for a KISS TNC.
+
 What's new in 3.33.1
 - Kenwood TH-D74/D75: tested on a TH-D75. CommsUnit now wakes the radio and
   retries when it misses a tuning command over Bluetooth, and the setup

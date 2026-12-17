@@ -127,6 +127,9 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .startbtn.running .ring svg{stroke:var(--green)}
 
 .meter{background:var(--well);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px 12px}
+.meter[hidden]{display:none}
+.wlsess{margin:6px 0 0}.wlsess summary{cursor:pointer}.wlsesslog{max-height:260px;overflow:auto;background:var(--well);border:1px solid var(--line);border-radius:var(--r-md);padding:6px 8px;margin-top:4px}.wlsesslog .sl{padding:1px 0}.wlsesslog .sl-err b{color:var(--red)}.wlsesslog .sl-rx b,.wlsesslog .sl-ok b{color:var(--green)}.wlsess[hidden]{display:none}
+.howto{padding:12px 18px;border-bottom:1px solid var(--line);background:var(--well);max-height:48vh;overflow:auto}.howto h3{margin:0 0 6px;font-size:15px}.howto p{margin:6px 0}.howto .tbl{width:100%;border-collapse:collapse;margin:6px 0}.howto .tbl th,.howto .tbl td{text-align:left;vertical-align:top;padding:4px 8px;border-bottom:1px solid var(--line)}.howto[hidden]{display:none}
 .meter .head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
 .meter .val{font-family:var(--display);font-size:40px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;min-width:2.2ch}
 .meter .who{color:var(--muted);font-size:12.5px}
@@ -876,7 +879,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <span><b id="tncBtnLabel">Start TNC</b><span id="tncBtnSub">Uses direwolf.conf</span></span>
       </button>
 
-      <div class="meter" aria-live="polite">
+      <div class="meter" id="rxMeter" aria-live="polite">
         <div class="head">
           <span class="val" id="mVal">--</span>
           <span><span class="small muted">Receive audio level</span><br><span class="who" id="mWho">Waiting for audio</span></span>
@@ -999,6 +1002,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="fnew"><button class="btn primary sm" id="wlNew" type="button">New message</button><button class="btn sm" id="wlSync" type="button" title="Send the outbox and check for new mail now">Send/receive</button><button class="btn ghost sm" id="wlSetBtn" type="button" title="Winlink settings">Settings</button></div>
       <div class="wlvia"><label class="small muted" for="wlVia">Send/receive by</label><select id="wlVia"><option value="telnet">Internet</option></select></div>
       <div class="wlstat small muted" id="wlStat"></div>
+      <details class="wlsess small" id="wlSess" hidden><summary>Session details</summary><div class="wlsesslog" id="wlSessLog" role="log" aria-live="polite"></div></details>
       <div class="wlboxes" role="tablist">
         <button type="button" data-wlbox="in" class="on">Inbox <i id="wlN_in"></i></button>
         <button type="button" data-wlbox="review">Waiting for review <i id="wlN_review"></i></button>
@@ -2147,21 +2151,21 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 
 <div class="overlay" id="svcDlg" role="dialog" aria-modal="true" aria-labelledby="svcTitle" style="z-index:30">
   <div class="wizard" style="width:min(900px,100%)">
-    <header><div><h1 id="svcTitle" style="font-size:19px">APRS services</h1><div class="small muted">Pick what you want; CommsUnit writes the message and the answer arrives in Messages.</div></div><button class="btn ghost sm" id="svcClose" style="margin-left:auto">Close</button></header>
-    <div class="svcwrap"><nav class="svcnav" id="svcNav" aria-label="Services"></nav><div class="wbody svcform" id="svcForm"></div></div>
+    <header><div><h1 id="svcTitle" style="font-size:19px">APRS services</h1><div class="small muted">Pick what you want; CommsUnit writes the message and the answer arrives in Messages.</div></div><button class="btn ghost sm" type="button" style="margin-left:auto;margin-right:6px" data-howto="svc" aria-expanded="false" aria-controls="howto-svc">How to use</button><button class="btn ghost sm" id="svcClose" style="margin-left:0">Close</button></header>
+    <div class="howto" id="howto-svc" hidden></div><div class="svcwrap"><nav class="svcnav" id="svcNav" aria-label="Services"></nav><div class="wbody svcform" id="svcForm"></div></div>
     <footer><span class="small muted">Services count toward the transmit limits, like any message.</span><span style="margin-left:auto"></span><button class="btn primary" id="svcSend">Send</button></footer>
   </div>
 </div>
 <div class="overlay" id="groupsDlg" role="dialog" aria-modal="true" aria-labelledby="groupsTitle" style="z-index:30">
   <div class="wizard" style="width:min(820px,100%)">
-    <header><div><h1 id="groupsTitle" style="font-size:19px">Groups</h1><div class="small muted">Join APRS groups to message everyone in them, or host your own from this station.</div></div><button class="btn ghost sm" id="groupsClose" style="margin-left:auto">Close</button></header>
-    <div class="wbody groupsbody" id="groupsBody"></div>
+    <header><div><h1 id="groupsTitle" style="font-size:19px">Groups</h1><div class="small muted">Join APRS groups to message everyone in them, or host your own from this station.</div></div><button class="btn ghost sm" type="button" style="margin-left:auto;margin-right:6px" data-howto="groups" aria-expanded="false" aria-controls="howto-groups">How to use</button><button class="btn ghost sm" id="groupsClose" style="margin-left:0">Close</button></header>
+    <div class="howto" id="howto-groups" hidden></div><div class="wbody groupsbody" id="groupsBody"></div>
   </div>
 </div>
 <div class="overlay" id="blnDlg" role="dialog" aria-modal="true" aria-labelledby="blnTitle" style="z-index:30">
   <div class="wizard" style="width:min(860px,100%)">
-    <header><div><h1 id="blnTitle" style="font-size:19px">Bulletins</h1><div class="small muted">Announcements stations send to everyone: BLN0 to BLN9 bulletins, BLNA to BLNZ announcements, and group bulletins. Heard ones stay for 48 hours.</div></div><button class="btn ghost sm" id="blnClose" style="margin-left:auto">Close</button></header>
-    <div class="wbody" id="blnBody">
+    <header><div><h1 id="blnTitle" style="font-size:19px">Bulletins</h1><div class="small muted">Announcements stations send to everyone: BLN0 to BLN9 bulletins, BLNA to BLNZ announcements, and group bulletins. Heard ones stay for 48 hours.</div></div><button class="btn ghost sm" type="button" style="margin-left:auto;margin-right:6px" data-howto="bln" aria-expanded="false" aria-controls="howto-bln">How to use</button><button class="btn ghost sm" id="blnClose" style="margin-left:0">Close</button></header>
+    <div class="howto" id="howto-bln" hidden></div><div class="wbody" id="blnBody">
       <h3 style="margin:0 0 6px;font-size:14px">Heard</h3>
       <div id="blnHeard" class="small"></div>
       <h3 style="margin:16px 0 6px;font-size:14px">Send a bulletin</h3>
@@ -2337,6 +2341,7 @@ function connectEvents(){
     if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'wl'){ WLM.onEvent(ev); return; }
+    if (ev.type === 'wlsess'){ WLM.sessLine(ev.line); return; }
     if (ev.type === 'aprsShare'){ APRSP.show(ev); WLM.status && WLM.status().then(() => { WLM.renderStat(); if (typeof CONN !== 'undefined') CONN.render(); }).catch(() => {}); return; }
     if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
     if (ev.type === 'service'){ WSVC.load(); return; }
@@ -3231,8 +3236,18 @@ $('#rsPort').addEventListener('change', e => { e.stopPropagation(); RS.port = $(
 $('#rsRefresh').onclick = async () => { await loadDevices(); if (rsProfile()) rsApply(); toast('Found '+DEV.inputs.length+' recording, '+DEV.outputs.length+' playback devices and '+DEV.ports.length+' COM ports'); };
 
 let DEV = {inputs:[], outputs:[], ports:[]}, devLoaded = false;
+// 3.34: the port lists show Bluetooth ports by radio name and leave out incoming Bluetooth ports and ports left over
+// from old pairings or unplugged adapters. A port a connection already uses stays listed (marked) so nothing is lost.
+function devTidy(d){
+  if (!d || !d.ports) return d;
+  const used = new Set([].concat((typeof CONN !== 'undefined' ? CONN.list : []).map(c => c.pttPort), [typeof KTNC !== 'undefined' && KTNC.cfg ? KTNC.cfg.com : '', typeof KTNC !== 'undefined' && KTNC.cfg ? KTNC.cfg.kissCatPort : '']).filter(Boolean));
+  d.allPorts = d.ports;
+  d.ports = d.ports.filter(p => !p.btIn && p.present !== false || used.has(p.port)).map(p => Object.assign({}, p, p.present === false ? {desc:(p.desc || p.port) + ' (not connected now)'} : {}));
+  d.ports.sort((a, b) => (b.btName ? 1 : 0) - (a.btName ? 1 : 0) || (parseInt(a.port.replace(/\D/g, '')) || 999) - (parseInt(b.port.replace(/\D/g, '')) || 999));
+  return d;
+}
 async function loadDevices(){
-  try { DEV = await api('/api/devices'); devLoaded = true; } catch(e){ toast(e.message, true); }
+  try { DEV = devTidy(await api('/api/devices')); devLoaded = true; } catch(e){ toast(e.message, true); }
   $('#comList').innerHTML = DEV.ports.map(p => `<option value="${esc(p.port)}">${esc(p.desc)}</option>`).join('');
   renderDevSelects();
   rsRender();
@@ -4258,6 +4273,48 @@ $('#thrDelete').onclick = () => { if (MSG.cur && MSG.cur.startsWith('grp:')) { G
 // messaging (acknowledgements and retries), and the answer arrives in that service's conversation.
 const SVC_NAMES = {'SMS':'Text messages to phones', 'SMSGTE':'Text messages (old SMSGTE gateway)', 'WLNK-1':'Winlink email (APRSLink)', 'ANSRVR':'Groups (ANSRVR)', 'WHO-IS':'Callsign lookup', 'WHERE':'Where is a station (offline)', 'WXBOT':'Weather (WXBOT)', 'AVRS':'Voice node finder (offline)', 'QRU':'Nearby places'};
 const QRU_CATS = [['INFO','What kinds of places are near me?'],['HOSP','Hospitals'],['POLI','Police'],['FIRE','Fire stations'],['AMBU','Ambulance'],['FUEL','Fuel'],['FOOD','Food'],['AIRP','Airports'],['HELI','Helipads'],['RP2M','2 m repeaters'],['RP70','70 cm repeaters'],['RP6M','6 m repeaters'],['ECHO','EchoLink nodes'],['CLUB','Radio clubs'],['SHOP','Radio shops'],['CIVD','Civil defense'],['VETE','Veterinarians']];
+// 3.34: "How to use" guides with examples on the APRS services, Groups and Bulletins pages
+const HOWTO = {
+  svc:`<h3>How APRS services work</h3>
+    <p>A service is a station that answers messages: you message its callsign, it messages you back. Pick a service on the left and fill in the form; CommsUnit writes the message (APRS messages are 67 characters at most) and the answer arrives in <b>Messages</b>. Services marked as needing the internet only answer if your message reaches an IGate, a station that passes APRS traffic to the internet.</p>
+    <table class="tbl small"><thead><tr><th>To</th><th>You send</th><th>What happens</th></tr></thead><tbody>
+      <tr><td class="mono">SMS</td><td class="mono">@3605551234 On my way, there by 1900</td><td>Texts the phone. Its owner signs up once (the SMS Gateway page at aprs.wiki); replies come back from SMS. <span class="mono">APRSM</span> gets texts you missed.</td></tr>
+      <tr><td class="mono">WLNK-1</td><td class="mono">SMS name@example.com Arrived at the EOC</td><td>A one-line email from your Winlink account. <span class="mono">L</span> lists your newest mail, <span class="mono">R1</span> reads message 1, <span class="mono">SP address subject</span> then lines then <span class="mono">/EX</span> sends a longer one.</td></tr>
+      <tr><td class="mono">WXBOT</td><td class="mono">Bremerton,WA</td><td>The forecast for a place. A ZIP code like <span class="mono">98312</span> works too; an airport code like <span class="mono">KPWT</span> gets its current conditions.</td></tr>
+      <tr><td class="mono">WHO-IS</td><td class="mono">KF7ZYF</td><td>The name and location on that callsign's license.</td></tr>
+      <tr><td class="mono">ANSRVR</td><td class="mono">J KARS</td><td>Joins a group. See Groups for the rest.</td></tr>
+      <tr><td><i>a station</i></td><td class="mono">?APRSP</td><td>Asks that station to send its position now. <span class="mono">?APRSD</span> asks who it hears directly.</td></tr>
+    </tbody></table>
+    <p class="muted">Every service message counts toward the transmit limits, like any message. If no answer comes within a few minutes, your message probably didn't reach an IGate: check the path, or try again from higher ground.</p>`,
+  groups:`<h3>How APRS groups work</h3>
+    <p>A group lets one message reach everyone in it. There are two kinds:</p>
+    <p><b>Worldwide groups, through ANSRVR</b> (needs an IGate). Send these to <span class="mono">ANSRVR</span>:</p>
+    <table class="tbl small"><thead><tr><th>You send</th><th>What it does</th></tr></thead><tbody>
+      <tr><td class="mono">J KARS</td><td>Join KARS. Membership lapses after 12 hours; CommsUnit renews it for you while you're in the group.</td></tr>
+      <tr><td class="mono">CQ KARS Net starts 1900 on V01</td><td>Sends to everyone in KARS.</td></tr>
+      <tr><td class="mono">U KARS</td><td>Leave KARS.</td></tr>
+      <tr><td class="mono">L</td><td>Which groups am I in?</td></tr>
+      <tr><td class="mono">D KARS</td><td>Describe the group.</td></tr>
+    </tbody></table>
+    <p>ANSRVR answers with a note like <span class="mono">N:KARS 0 Messages Sent</span> after a CQ: the number is how many members it reached.</p>
+    <p><b>Groups you host from this station</b> work over the radio, with no internet: members message your group's name and this station passes it on to everyone in it. Useful for a local net or a SAR team when the internet is down. Set them up under <b>Host groups</b>.</p>`,
+  bln:`<h3>How bulletins work</h3>
+    <p>A bulletin is a short announcement to everyone, shown on their bulletin board instead of as a message to them. Each line is up to 67 characters.</p>
+    <table class="tbl small"><thead><tr><th>Line</th><th>Use it for</th><th>Example</th></tr></thead><tbody>
+      <tr><td class="mono">BLN0–BLN9</td><td>General bulletins. A longer notice uses several lines in order: BLN1, BLN2…</td><td class="mono">BLN1 ARES net tonight 1900 on the 146.62 repeater</td></tr>
+      <tr><td class="mono">BLNA–BLNZ</td><td>Announcements of events, usually kept up for days.</td><td class="mono">BLNA Field Day June 27-28 at the fairgrounds</td></tr>
+      <tr><td class="mono">BLN1KARS</td><td>A group bulletin: the line number plus the group's name (up to 5 characters). Stations can show only their groups' bulletins.</td><td class="mono">BLN1KARS This is an exercise - KARS members switch to V01</td></tr>
+    </tbody></table>
+    <p>CommsUnit sends a bulletin now, twice more 5 minutes apart, then on the schedule you pick, for as long as you pick. Sending again on the same line replaces it; stop one from the list of yours under the form. Bulletins you hear stay for 48 hours.</p>
+    <p class="muted">Keep the schedule gentle: every 30 minutes is plenty for most bulletins, and the channel is shared.</p>`,
+  toggle(key, btn){
+    const box = document.getElementById('howto-' + key); if (!box) return;
+    const show = box.hidden; box.hidden = !show; if (show && !box.innerHTML) box.innerHTML = this[key];
+    btn.setAttribute('aria-expanded', String(show)); btn.textContent = show ? 'Hide how to use' : 'How to use';
+  }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-howto]'); if (b) HOWTO.toggle(b.dataset.howto, b); });
+
 const SVC = {
   cur:null, preset:{},
   phones(){ try { return JSON.parse(localStorage.getItem('dws.phones')||'[]'); } catch(e){ return []; } },
@@ -5855,7 +5912,7 @@ const KEPT = (() => {
     'Beacon': 'Radio beacons are saved in direwolf.conf; the internet beacon is kept in CommsUnit\'s settings.',
     'Radio and interface': 'Radio settings are saved in direwolf.conf; which radio you picked is kept in CommsUnit\'s settings.',
     'Push to talk': 'PTT lines are saved in direwolf.conf; CAT push to talk is kept in CommsUnit\'s settings.',
-    'Connections': 'Kept in CommsUnit\'s settings. Packet radios also add their channels to direwolf.conf.',
+    'Connections': 'Kept in CommsUnit\'s settings. Each connection that carries packet runs its own Dire Wolf; direwolf.conf is only for the APRS connection.',
     'TNC': CU, 'Backup and restore': 'Backups hold both CommsUnit\'s settings and direwolf.conf.', 'Windows service': 'Set up in Windows; nothing is saved in direwolf.conf.', 'Updates': CU, 'Share the map': CU,
     'Tactical names': CU, 'Digipeater': CU, 'Internet gateway (IGate)': CU, 'Internet (APRS-IS)': CU, 'Answering queries': CU,
     'Aircraft (ADS-B)': CU, 'Ships (AIS)': CU, 'Address search': CU, 'Winlink': 'Kept in CommsUnit\'s settings; the password is encrypted on this computer.'
@@ -7289,10 +7346,11 @@ const FORMS = {
       else if (f.dir === 'in') { const now = new Date(); const rd = {'10n':this.myName || '', '10dt':localDay(now) + ' ' + now.toTimeString().slice(0, 5)}; reply = `<div class="fsec">Reply</div>` + this.grid(def.reply, rd, true, 'rp'); }
     }
     p.innerHTML = `<div class="fhead"><h2>${esc(def.title)}</h2><span class="st">${status}</span></div>${rc}<div class="fbody">${this.grid(def.fields, f.data || {}, edit)}${def.chart && !edit ? '<div class="fsec">Organization chart</div>' + orgChart((f.data || {})[def.chart]) : ''}${reply}</div>
-      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</select></label><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn" id="fmSave" type="button">Save draft</button>` : ''}
+      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup><optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:260px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn" id="fmSave" type="button">Save draft</button>` : ''}
         ${f.dir === 'in' && def.reply && !f.reply ? '<button class="btn primary" id="fmReply" type="button">Send reply</button>' : ''}
-        <span style="flex:1"></span><button class="btn ghost" id="fmWl" type="button" title="Send this form as Winlink email, with the form attached for CommsUnit stations">Send by Winlink</button><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}</div>`;
+        <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}</div>`;
     if (edit && f.to) $('#fmTo').value = f.to;
+    if (edit) $('#fmTo').onchange = () => { const w = $('#fmTo').value === 'wl:'; $('#fmWlTo').hidden = !w; if (w) $('#fmWlTo').focus(); };
   },
   // read the editor back into data
   collect(){
@@ -7318,6 +7376,21 @@ const FORMS = {
     out.push('', '-- Sent from CommsUnit. The form is attached for CommsUnit stations.');
     return out.join('\n');
   },
+  // 3.34: Winlink is one of the Send to choices. The form goes into the Winlink outbox, with the form attached for
+  // CommsUnit stations, and out with the next session.
+  async sendWinlink(d){
+    const f = this.cur, def = FORMDEFS[f.type], to = $('#fmWlTo').value.trim();
+    if (!to) { toast('Type who it goes to: callsigns, tactical addresses or email addresses.', true); $('#fmWlTo').focus(); return; }
+    if (f.type === '213' && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; }
+    const json = JSON.stringify({commsunit:'ics-form', v:1, type:f.type, data:d});
+    const b64 = btoa(unescape(encodeURIComponent(json)));
+    const subj = ('ICS ' + f.type + ': ' + (this.subject(f.type, d) || def.name)).slice(0, 128);
+    try {
+      const r = await WLM.call('compose', {to, cc:'', subject:subj, body:this.text(f.type, d), replyTo:'', files:[{name:'CommsUnit-ICS' + f.type + '.json', b64}]});
+      toast(r && r.review ? 'Sent to Net Control for review.' : 'In the Winlink outbox: it goes out with the next session.');
+      try { const r2 = await api('/api/forms', {action:'save', id:f.id || '', type:f.type, subject:this.subject(f.type, d), data:d, to:''}); this.onEvent(r2); } catch(e){}
+    } catch(e){ toast(e.message, true); }
+  },
   toWinlink(){
     const f = this.cur; if (!f) return; const def = FORMDEFS[f.type]; const d = f.dir === 'draft' ? this.collect() : (f.data || {});
     const json = JSON.stringify({commsunit:'ics-form', v:1, type:f.type, data:d});
@@ -7330,6 +7403,7 @@ const FORMS = {
   async save(send){
     const d = this.collect(), to = send ? $('#fmTo').value : '';
     if (send && !to) { toast('Choose who it goes to.', true); $('#fmTo').focus(); return; }
+    if (send && to === 'wl:') return this.sendWinlink(d);
     if (this.cur.type === '213' && send && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; }
     if (d['1']) try { localStorage.setItem('dws.formIncident', d['1']); } catch(e){}
     try { const r = await api('/api/forms', {action:send ? 'send' : 'save', id:this.cur.id || '', type:this.cur.type, subject:this.subject(this.cur.type, d), data:d, to}); this.onEvent(r); this.box = send ? 'out' : 'draft'; this.open(r.id, true); toast(send ? 'Sent to ' + r.toName + '.' : 'Draft saved.'); }
@@ -7437,8 +7511,13 @@ var WLM = {
       <span class="wc">${m.by && this.box !== 'in' ? `<span class="wlchip">From ${esc(m.by)}</span>` : ''}${(m.replies || []).length ? `<span class="wlchip">Replied</span>` : ''}${m.note ? `<span class="wlchip">Declined</span>` : ''}${this.chips(m.mid)}</span></button>`).join('')
       : `<div class="fempty">${{in:'No mail yet. Send/receive checks for new mail.', review:'Nothing is waiting. Messages from linked stations wait here for Net Control to approve them.', out:'The outbox is empty.', sent:'Nothing sent yet.', archive:'The archive is empty.'}[this.box]}</div>`;
   },
+  // 3.34: the Session pane: the channel check, what went out and came back, and what Pat said
+  sessFmt(l){ const k = {me:'', pat:'Pat', tx:'Sent', rx:'Heard', dw:'Dire Wolf', err:'Stopped', ok:'Done'}[l.k] || ''; return `<div class="sl sl-${esc(l.k)}"><span class="mono muted">${new Date(l.t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</span> ${k ? `<b>${k}</b> ` : ''}<span class="${l.k === 'tx' || l.k === 'rx' ? 'mono' : ''}">${esc(l.x)}</span></div>`; },
+  sessRender(){ const d = $('#wlSess'), b = $('#wlSessLog'); if (!d) return; const L = (this.st && this.st.sessLog) || []; d.hidden = !L.length; b.innerHTML = L.map(l => this.sessFmt(l)).join(''); b.scrollTop = b.scrollHeight; },
+  sessLine(l){ if (!this.st) return; const L = this.st.sessLog = this.st.sessLog || []; if (L.length && l.k === 'me' && /^Calling /.test(l.x)) L.length = 0; L.push(l); const d = $('#wlSess'); if (d){ if (d.hidden || /^Calling /.test(l.x)) d.open = true; d.hidden = false; const b = $('#wlSessLog'); b.insertAdjacentHTML('beforeend', this.sessFmt(l)); b.scrollTop = b.scrollHeight; } },
   renderStat(){
     const s = this.st; const el = $('#wlStat'), bn = $('#wlBanner'); if (!el) return;
+    this.sessRender();
     if (!s){ el.textContent = ''; return; }
     if (s.remote){ bn.hidden = false; bn.innerHTML = `This is Net Control's shared mailbox (<b>${esc(s.ncName || '')}</b>). Messages you write wait for Net Control to review them, then go out under its callsign or tactical address.`; }
     const WL_SET_LINK = '<a href="#" id="' + 'wlBnSet">Configuration, Winlink</a>';
@@ -7758,7 +7837,7 @@ $('#fmPane').addEventListener('click', async e => {
   const t = e.target;
   if (t.id === 'fmSend') FORMS.save(true); else if (t.id === 'fmSave') FORMS.save(false); else if (t.id === 'fmReply') FORMS.reply(); else if (t.id === 'fmPrint') FORMS.print();
   else if (t.id === 'fmCopy') FORMS.newForm(FORMS.cur.type, FORMS.cur.data);
-  else if (t.id === 'fmWl') FORMS.toWinlink();
+
   else if (t.id === 'fm309fill') FORMS.fill309();
   else if (t.id === 'fmDel') { if (!confirm('Delete this form from this station? Copies already sent stay where they are.')) return; try { await api('/api/forms', {action:'delete', id:FORMS.cur.id}); FORMS.onGone(FORMS.cur.id); } catch(x){ toast(x.message, true); } }
   else if (t.dataset.addrows) FORMS.addRows(t.dataset.addrows, 5);
@@ -10195,7 +10274,9 @@ gpsWidget($('#llGps'), (la, lo) => { $('#llLat').value = la.toFixed(5); $('#llLo
 const KTNC = {
   cfg:null,
   async load(){ try { this.cfg = await api('/api/kisstnc'); } catch(e){ return; } this.show(); },
-  show(){
+  // 3.34: a KISS TNC decodes in the radio, so there's no receive audio for CommsUnit to measure
+  meter(){ const m = $('#rxMeter'); if (m) m.hidden = !!(this.cfg && this.cfg.type === 'kiss'); },
+  show(){ this.meter();
     const c = this.cfg; if (!c) return;
     $$('[name=tncType]').forEach(r => r.checked = r.value === c.type);
     $('#kissBaud').value = String(c.baud); $('#kissTcp').value = c.tcp; $('#kissRemote').checked = !!c.remote;
@@ -10600,7 +10681,7 @@ $('#fdUnplugged').onclick = async () => {
       await new Promise(res => setTimeout(res, 1500));   // Windows adds recording and playback a moment apart
       try { r = await api('/api/devices'); } catch(e){}
       const ni = r.inputs.filter(d => !was.has('i:'+(d.full||d.name))), no = r.outputs.filter(d => !was.has('o:'+(d.full||d.name)));
-      clearInterval(FD.poll); FD.poll = null; DEV = r; devLoaded = true;
+      clearInterval(FD.poll); FD.poll = null; DEV = devTidy(r); devLoaded = true;
       $('#fdUnplugged').disabled = false; $('#fdUnplugged').textContent = "It's unplugged";
       $('#fdPlugState').textContent = '';
       const dup = (arr, d) => arr.filter(x => x.name===d.name).length > 1 ? String(d.num) : d.name;
