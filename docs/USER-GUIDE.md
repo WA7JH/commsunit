@@ -289,7 +289,7 @@ The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't 
 
 Your location is set under **Station**, with your callsign. It can come from:
 
-- **A fixed location:** typed in, a grid square, an address, or read once from a GPS.
+- **A fixed location:** typed in, a grid square, an address, read once from a GPS, or **Pick on the map** (3.36): click the map or drag the pin, then **Use this spot**. It shows the latitude, longitude and grid square as you go, and works on saved map tiles without the internet.
 - **For a mobile station,** live from a GPS receiver on a COM port. CommsUnit then sends tracker beacons (Dire Wolf did before 3.29), with SmartBeaconing or on a fixed schedule. Dire Wolf needs that COM port to itself while the TNC runs.
 
 **Read position** works with Windows location, or with a GPS receiver on a COM port such as a USB GPS puck.

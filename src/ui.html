@@ -1348,7 +1348,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
       <div class="bm-fixed">
         <div class="field" style="margin-bottom:10px"><label class="l" for="bFind">Find your location</label>
-          <div class="inline"><input id="bFind" placeholder="Grid square (CN87sn), address, or place name"><button class="btn sm" id="bFindGo">Look up</button></div>
+          <div class="inline"><input id="bFind" placeholder="Grid square (CN87sn), address, or place name"><button class="btn sm" id="bFindGo">Look up</button><button class="btn sm" id="bPickMap" type="button">Pick on the map</button></div>
           <div id="bFindOut"></div></div>
         <div class="gpsbox" id="bGps" style="margin-bottom:12px"></div>
       </div>
@@ -2029,6 +2029,12 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn" id="updDlgNo" type="button">Later</button><button class="btn primary" id="updDlgYes" type="button">Install now</button></div>
 </dialog>
 <div id="restartCover" hidden><div class="panel" style="max-width:420px;text-align:center"><h2 style="margin:0 0 8px" id="restartT">Restarting CommsUnit</h2><p class="muted small" style="margin:0" id="restartP">This window reconnects by itself in a few seconds.</p></div></div>
+<dialog id="pickDlg" class="offdlg" aria-labelledby="pickDlgT" style="max-width:min(980px,94vw);width:94vw">
+  <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><h2 id="pickDlgT" style="margin:0;flex:1">Pick your position</h2><button class="btn sm" type="button" id="pickCancel">Cancel</button><button class="btn sm primary" type="button" id="pickUse">Use this spot</button></div>
+  <p class="muted small" style="margin:6px 0 8px">Click the map or drag the pin. Zoom in for a close fit. Saved map tiles work without the internet.</p>
+  <div id="pickMap" style="height:min(62vh,560px);border-radius:var(--r-md);border:1px solid var(--line)"></div>
+  <p class="small" id="pickOut" style="margin:8px 0 0" aria-live="polite"></p>
+</dialog>
 <dialog id="logDlg" class="offdlg" aria-labelledby="logDlgT" style="max-width:min(1000px,94vw);width:94vw">
   <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><h2 id="logDlgT" style="margin:0;flex:1">CommsUnit's log</h2>
     <input id="logFind" placeholder="Show only lines with…" style="width:220px" aria-label="Show only lines with"><button class="btn sm" type="button" id="logRef">Refresh</button><button class="btn sm" type="button" id="logCopy">Copy</button><button class="btn sm" type="button" id="logOpen">Open the file</button><button class="btn sm primary" type="button" id="logClose">Close</button></div>
@@ -3919,6 +3925,38 @@ $('#bFindGo').onclick = () => findLocation($('#bFind').value, $('#bFindOut'), (l
   toast(label ? 'Location set: '+label.split(',').slice(0,2).join(',') : 'Location set');
 });
 $('#bFind').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); $('#bFindGo').click(); } };
+// 3.36: pick the station position on a map
+const PICK = {
+  map:null, pin:null, ll:null,
+  async open(){
+    try { await MAP.load(); } catch(e){ toast('The map couldn\'t load.', true); return; }
+    const la = parseCoord($('#bLat').value, true), lo = parseCoord($('#bLon').value, false), has = !isNaN(la) && !isNaN(lo);
+    const start = has ? [la, lo] : (typeof MY !== 'undefined' && MY.lat != null ? [MY.lat, MY.lon] : [47.6, -122.5]);
+    $('#pickDlg').showModal();
+    if (!this.map) {
+      this.map = L.map('pickMap', {worldCopyJump:true, maxZoom:18});
+      L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'}).addTo(this.map);
+      this.pin = L.marker(start, {draggable:true, keyboard:true, title:'Your position'}).addTo(this.map);
+      this.pin.on('dragend', () => this.set(this.pin.getLatLng()));
+      this.map.on('click', e => this.set(e.latlng));
+    }
+    this.map.setView(start, has ? 15 : 9); this.pin.setLatLng(start); this.set(L.latLng(start[0], start[1]), true);
+    setTimeout(() => this.map.invalidateSize(), 60);
+  },
+  set(ll, quiet){
+    ll = ll.wrap(); this.ll = ll; this.pin.setLatLng(ll);
+    $('#pickOut').textContent = (quiet ? 'Now: ' : 'Picked: ') + ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5) + ' · grid ' + toGrid(ll.lat, ll.lng);
+  },
+  use(){
+    if (!this.ll) return; const la = this.ll.lat, lo = this.ll.lng;
+    $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5); if (!$('#cBcnOn').checked) $('#cBcnOn').checked = true;
+    formToText(); CF.text = setLocationTag(CF.text, la, lo); $('#cfText').value = CF.text; cfDirty();
+    $('#pickDlg').close(); toast('Position set: ' + la.toFixed(5) + ', ' + lo.toFixed(5) + ' (' + toGrid(la, lo) + '). Save to keep it.');
+  }
+};
+$('#bPickMap').onclick = () => PICK.open();
+$('#pickUse').onclick = () => PICK.use();
+$('#pickCancel').onclick = () => $('#pickDlg').close();
 
 /* ================================================ PLAIN-ENGLISH ERRORS */
 const ERR = {

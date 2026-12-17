@@ -1014,6 +1014,11 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.36.0
+- Configuration > Station > Position: Pick on the map. Click the map or drag
+  the pin; it shows latitude, longitude and grid square, and Use this spot
+  fills in your position. Saved map tiles work without the internet.
+
 What's new in 3.35.0
 - Winlink folders: make your own folders under Inbox, Outbox and the rest,
   and move messages into them. A folder can be shared with every linked
