@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.33.0.0")]
+[assembly: AssemblyVersion("3.33.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.33.0.0")]
+[assembly: AssemblyFileVersion("3.33.1.0")]
 
 namespace CommsUnit
 {
@@ -492,8 +492,12 @@ namespace CommsUnit
                 {
                     if (fakeOut != null) { Write(Encoding.ASCII.GetBytes("FO 0\r")); Write(Encoding.ASCII.GetBytes("FO 0," + hz.ToString("D10") + ",...\r")); Log.Write("CAT: TH-D75 tuned to " + hz + " Hz (test)"); return true; }
                     if (sp == null) { TuneError = "the CAT port isn't open."; return false; }
-                    sp.ReadTimeout = 1500; sp.NewLine = "\r";
-                    Func<string, string> ask = cmd => { try { sp.DiscardInBuffer(); } catch { } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
+                    sp.ReadTimeout = 2000; sp.NewLine = "\r";
+                    // 3.33.1: over Bluetooth the D75 misses the first command after a quiet spell (Windows brings the
+                    // link up on the first bytes), so wake it with ID first and try each command up to three times.
+                    Func<string, string> ask1 = cmd => { try { sp.DiscardInBuffer(); } catch { } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
+                    try { ask1("ID"); } catch (TimeoutException) { Thread.Sleep(300); }
+                    Func<string, string> ask = cmd => { for (int t = 1; ; t++) { try { return ask1(cmd); } catch (TimeoutException) { if (t >= 3) throw; Log.Write("CAT: TH-D74/D75 didn't answer " + cmd.Split(' ')[0] + ", trying again"); Thread.Sleep(400); } } };
                     var cur = ask("FO 0");
                     if (!cur.StartsWith("FO 0,")) { TuneError = cur == "N" ? "the radio refused: put band A in VFO mode." : "the radio didn't answer FO (got \"" + cur + "\")."; return false; }
                     var f = cur.Substring(3).Split(',');
@@ -1877,6 +1881,14 @@ namespace CommsUnit
         static bool NetUp { get { return Net.Online && !Net.OfflineMode; } }   // 3.26: working offline means no internet sessions
         public static string Dir { get { return Path.Combine(Program.AppDataDir, "winlink"); } }
         static string PatDir { get { return Path.Combine(Dir, "pat"); } }
+        // 3.33.1: Windows Security sometimes quarantines pat.exe (a false positive). Say so plainly.
+        public static string Blocked(string msg)
+        {
+            if (msg == null) return null;
+            if (msg.IndexOf("virus", StringComparison.OrdinalIgnoreCase) >= 0 || msg.IndexOf("unwanted software", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Windows Security blocked Pat (pat.exe), most likely a false positive. Open Windows Security › Virus & threat protection › Protection history, find pat.exe and choose Allow on device. If it happens again, add an exclusion for the folder " + PatDir + ".";
+            return null;
+        }
         public static string PatExe
         {
             get
@@ -2247,7 +2259,7 @@ namespace CommsUnit
         {
             return new Dictionary<string, object> {
                 { "call", Call }, { "tacticals", Tacticals }, { "sendAs", SendAs }, { "auto", AutoMin }, { "hasPassword", Winlink.HasPassword },
-                { "pat", File.Exists(PatExe) }, { "patPath", PatExe }, { "patVersion", Settings.Get("wlPatVer") ?? "" }, { "ownPat", !string.IsNullOrEmpty(Settings.Get("wlPatPath")) },
+                { "pat", File.Exists(PatExe) }, { "patGone", !File.Exists(PatExe) && string.IsNullOrEmpty(Settings.Get("wlPatPath")) && !string.IsNullOrEmpty(Settings.Get("wlPatVer")) }, { "patPath", PatExe }, { "patVersion", Settings.Get("wlPatVer") ?? "" }, { "ownPat", !string.IsNullOrEmpty(Settings.Get("wlPatPath")) },
                 { "busy", busy }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "online", NetUp },
                 { "holder", Links.MyNamePublic }, { "isNc", Links.IAmNcPublic }, { "ardop", Settings.Get("wlArdop") ?? "" }, { "paths", Paths() }, { "route", Route }, { "approved", Settings.Get("wlApproved") ?? "" }, { "p2p", P2PPath }, { "listening", listener != null && !listener.HasExited }, { "aprsShare", RadioShare.Status() },
                 { "mps", Settings.Get("wlMps") == null ? null : Program.Json.DeserializeObject(Settings.Get("wlMps")) }, { "postOffice", Settings.Get("wlPostOffice") ?? "" },
@@ -2649,7 +2661,7 @@ namespace CommsUnit
                 attempt++; nextTry = Jobs.Now() + Math.Min(15, 3 + 3 * attempt) * 60000L;
                 string when = DateTime.Now.AddMilliseconds(nextTry - Jobs.Now()).ToString("HH:mm");
                 Log.Write("Winlink: " + Str(pick, "label") + " didn't work (" + ex.Message + "); " + (allowed.Count > 1 ? "next try by " + Str(allowed[attempt % allowed.Count], "label") : "trying again") + " at " + when);
-                lastResult = ex.Message + " Next try " + (allowed.Count > 1 ? "by " + Str(allowed[attempt % allowed.Count], "label") + " " : "") + "at " + when + ".";
+                lastResult = (Blocked(ex.Message) ?? ex.Message) + " Next try " + (allowed.Count > 1 ? "by " + Str(allowed[attempt % allowed.Count], "label") + " " : "") + "at " + when + ".";
                 Changed("session");
             }
         }
@@ -2757,7 +2769,7 @@ namespace CommsUnit
                     return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
                 }
             }
-            catch (Exception ex) { lastResult = ex.Message; if (kind != "telnet" && kind != "po") History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            catch (Exception ex) { lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po") History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
             finally
             {
                 try { WriteConfig(null); } catch { }   // the password stays in CommsUnit's encrypted store, not in Pat's file
@@ -14469,7 +14481,7 @@ namespace CommsUnit
             }
             int delay = RestartDelays[quickFails];
             int gen = restartGen;
-            Log.Write("Dire Wolf stopped on its own (exit code " + code + "). Last words: " + last + ". Restarting in " + delay + " s.");
+            Log.Write((KissTnc.Enabled ? "The KISS TNC" : "Dire Wolf") + " stopped on its own (exit code " + code + "). Last words: " + last + ". Restarting in " + delay + " s.");
             Events.Publish(new Dictionary<string, object> { { "type", "restart" }, { "job", old.Id }, { "tool", "direwolf" }, { "ts", Now() }, { "in", delay }, { "attempt", quickFails + 1 }, { "last", last } });
             var args = old.Args;
             ThreadPool.QueueUserWorkItem(_ =>
@@ -15214,6 +15226,11 @@ namespace CommsUnit
                             string nm; int i; int.TryParse(r.Q.ContainsKey("i") ? r.Q["i"] : "", out i);
                             var data = WlMail.File_(r.Q.ContainsKey("box") ? r.Q["box"] : "", r.Q.ContainsKey("mid") ? r.Q["mid"] : "", i, out nm);
                             HttpServer.Send(s, 200, "application/octet-stream", data, "Content-Disposition: attachment; filename=\"" + nm.Replace("\"", "") + "\"\r\n"); return;
+                        }
+                    case "/api/applog":   // 3.33.1: the end of CommsUnit's own log, for the log viewer
+                        {
+                            string txt = ""; try { using (var fs = new FileStream(Log.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { long n = Math.Min(fs.Length, 200000); fs.Seek(-n, SeekOrigin.End); var buf = new byte[n]; int got = 0; while (got < n) { int r2 = fs.Read(buf, got, (int)n - got); if (r2 <= 0) break; got += r2; } txt = Encoding.UTF8.GetString(buf, 0, got); int nl = txt.IndexOf('\n'); if (n < fs.Length && nl >= 0) txt = txt.Substring(nl + 1); } } catch (Exception ex) { txt = "Couldn't read the log: " + ex.Message; }
+                            SendJson(s, new Dictionary<string, object> { { "text", txt }, { "path", Log.FilePath ?? "" } }); return;
                         }
                     case "/api/trayjobs": SendJson(s, new Dictionary<string, object> { { "jobs", TrayJobs.Take() }, { "saver", Saver.Wanted() } }); return;
                     case "/api/ping": { var pong = Ok(); pong["boot"] = Program.BootId; SendJson(s, pong); return; }

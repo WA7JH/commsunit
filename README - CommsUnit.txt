@@ -1014,6 +1014,15 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.33.1
+- Kenwood TH-D74/D75: tested on a TH-D75. CommsUnit now wakes the radio and
+  retries when it misses a tuning command over Bluetooth, and the setup
+  steps (with every menu number) are next to the tuning port, which is no
+  longer hidden under Timing and start-up commands.
+- Station > Show CommsUnit's log: the log in a window, with a filter.
+- When Windows Security blocks Pat, CommsUnit says so and how to allow it.
+- The console says "KISS TNC stopped", not "Dire Wolf stopped", for a KISS TNC.
+
 What's new in 3.33.0
 - Each connection that carries packet runs its own Dire Wolf. Changing one
   connection restarts only its own, and the limit of two packet radios

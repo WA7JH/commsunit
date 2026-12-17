@@ -935,6 +935,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with the TNC running</label>
         <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
         <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>
+        <p class="hint" style="margin-top:4px"><a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
         <p class="hint" style="margin-top:8px">Automatic starts use the options you last started the TNC with. Right-click the tray icon to open the window, start or stop the TNC, or quit.</p>
       </div>
 
@@ -1484,6 +1485,20 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         </div>
         <label class="check" style="margin-top:8px"><input type="checkbox" id="kissRemote" checked> Allow programs on other computers to use this TNC (remote access)</label>
         <span class="hint" style="display:block">Programs connect to this computer's address on the KISS TCP port. Windows may ask to allow CommsUnit through the firewall the first time.</span>
+        <div class="field" style="margin-top:10px"><label class="l" for="kissCatPort">Tuning port (Kenwood TH-D74/D75)</label><select id="kissCatPort"></select><span class="hint">Optional. With a tuning port, Winlink can borrow this radio: CommsUnit tunes band A to the gateway over CAT and back again afterwards.</span></div>
+        <details class="small" style="margin-top:6px"><summary>Setting up a TH-D74 or TH-D75</summary>
+          <p style="margin:6px 0 4px">KISS goes over one of the radio's connections and tuning over the other. For example, KISS over the USB cable and tuning over Bluetooth:</p>
+          <ol style="margin:0 0 0 18px;padding:0">
+            <li><b>Menu 983</b> (KISS interface): <b>USB</b>.</li>
+            <li><b>Menu 930</b> (Bluetooth): <b>On</b>. Pair it with this computer: <b>Menu 934</b> (Pairing Mode) on the radio, and <b>Settings › Bluetooth &amp; devices › Add device</b> in Windows.</li>
+            <li>Find the COM ports. The USB cable's is in <b>Device Manager › Ports (COM &amp; LPT)</b>. The Bluetooth one is the <b>Outgoing</b> port for the radio in Windows' <b>More Bluetooth settings › COM Ports</b>.</li>
+            <li><b>Menu 505</b> (Data Speed): <b>1200</b> for packet gateways. <b>Menu 506</b> (Data Band): <b>A</b>.</li>
+            <li>Put <b>band A</b> in <b>VFO mode</b>, not a memory channel.</li>
+            <li>Turn on KISS: press <b>[F] [5]</b> twice (the first press is APRS, the second KISS). The display shows <b>KISS12</b> (1200 baud); <b>KISS96</b> means Menu 505 is on 9600.</li>
+            <li>Here: the USB port above as the COM port, the Bluetooth port as the tuning port, then <b>Save TNC</b>. On the APRS card under Connections, tick <b>Winlink packet borrows it</b>.</li>
+          </ol>
+          <p class="hint" style="margin:6px 0 0">A Bluetooth link can miss the first command after a quiet spell; CommsUnit wakes the radio and tries again.</p>
+        </details>
         <details style="margin-top:10px"><summary class="small">Timing and start-up commands</summary>
           <div class="fields" style="margin-top:8px">
             <div class="field"><label class="l" for="kissTxDelay">TX delay (ms)</label><input id="kissTxDelay" type="number" min="0" max="2550" step="10" class="mono" placeholder="300"></div>
@@ -1491,7 +1506,6 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
             <div class="field"><label class="l" for="kissSlot">Slot time (ms)</label><input id="kissSlot" type="number" min="0" max="2550" step="10" class="mono" placeholder="100"></div>
           </div>
           <label class="check"><input type="checkbox" id="kissParams" checked> Send these timing settings to the TNC when it starts</label>
-          <div class="field" style="margin-top:8px"><label class="l" for="kissCatPort">Tuning port (Kenwood TH-D74/D75)</label><select id="kissCatPort"></select><span class="hint">Optional. On a TH-D74 or TH-D75, KISS runs on one connection (menu 983: USB or Bluetooth) and CommsUnit can tune the radio over the other. With a tuning port, Winlink can borrow this radio: CommsUnit tunes band A to the gateway and back. Keep band A in VFO mode. Not yet tested on a real radio.</span></div>
           <div class="field" style="margin-top:8px"><label class="l" for="kissInit">Commands to send first (one per line)</label><textarea id="kissInit" rows="2" class="mono" placeholder="KISS ON&#10;RESTART"></textarea><span class="hint">Only for TNCs that need switching into KISS mode, such as some radios with a built-in TNC. A TinyTrak4 set to AMODE KISS needs none.</span></div>
         </details>
         <div class="note" style="margin-top:10px">With a KISS TNC, CommsUnit does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's sound card and push to talk settings don't apply; the TNC handles keying the radio. CommsUnit's digipeater and IGate (under APRS) work with a KISS TNC too.</div>
@@ -2009,6 +2023,12 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn" id="updDlgNo" type="button">Later</button><button class="btn primary" id="updDlgYes" type="button">Install now</button></div>
 </dialog>
 <div id="restartCover" hidden><div class="panel" style="max-width:420px;text-align:center"><h2 style="margin:0 0 8px" id="restartT">Restarting CommsUnit</h2><p class="muted small" style="margin:0" id="restartP">This window reconnects by itself in a few seconds.</p></div></div>
+<dialog id="logDlg" class="offdlg" aria-labelledby="logDlgT" style="max-width:min(1000px,94vw);width:94vw">
+  <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><h2 id="logDlgT" style="margin:0;flex:1">CommsUnit's log</h2>
+    <input id="logFind" placeholder="Show only lines with…" style="width:220px" aria-label="Show only lines with"><button class="btn sm" type="button" id="logRef">Refresh</button><button class="btn sm" type="button" id="logCopy">Copy</button><button class="btn sm" type="button" id="logOpen">Open the file</button><button class="btn sm primary" type="button" id="logClose">Close</button></div>
+  <p class="muted small" id="logPath" style="margin:6px 0 8px"></p>
+  <pre class="out" id="logText" style="max-height:62vh;min-height:200px;overflow:auto;white-space:pre-wrap"></pre>
+</dialog>
 <dialog id="offDlg" class="offdlg" aria-labelledby="offDlgT">
   <h2 id="offDlgT" style="margin:0 0 10px">Go offline?</h2>
   <p id="offDlgP" style="margin:0 0 8px"></p>
@@ -2672,7 +2692,7 @@ startHooks.push(j => {
     TNC.job = null; KSEND.job = null;
     const asked = TNC.stopping; TNC.stopping = false; TNC.facts.kiss = null;
     TNC.exitNote = code===0 || asked ? 'Stopped' : 'Stopped unexpectedly (exit code '+code+'). See the console.';
-    conLine('— Dire Wolf stopped'+(code && !asked?' with exit code '+code:''), code && !asked?'l-err':'l-dim');
+    conLine('— '+(KTNC.cfg && KTNC.cfg.type === 'kiss' ? 'KISS TNC' : 'Dire Wolf')+' stopped'+(code && !asked?' with exit code '+code:''), code && !asked?'l-err':'l-dim');
     if (code && !asked && !ERR.count()) ERR.add('exit', 'Dire Wolf stopped unexpectedly', 'It exited with code '+code+'. The console at the bottom of this page shows the last thing it said.', '', null, null);
     TNC.exitWaiters.splice(0).forEach(f => f());
     setRunning(false);
@@ -4043,6 +4063,21 @@ $('#setClose').onchange = () => saveAppSetting({keepRunning: $('#setClose').valu
 $('#setAuto').onchange = () => saveAppSetting({autoStart: $('#setAuto').checked});
 $('#setRestart').onchange = () => saveAppSetting({autoRestart: $('#setRestart').checked});
 $('#setDwLog').onclick = e => { e.preventDefault(); openDwLog(); };
+// 3.33.1: CommsUnit's own log, newest at the bottom
+const APPLOG = {
+  text:'', path:'',
+  async load(){ try { const r = await api('/api/applog'); this.text = r.text || ''; this.path = r.path || ''; } catch(e){ this.text = 'Couldn\'t read the log: ' + e.message; } this.show(); },
+  show(){ const q = $('#logFind').value.trim().toLowerCase(), lines = this.text.split('\n'), out = q ? lines.filter(l => l.toLowerCase().includes(q)) : lines;
+    $('#logText').textContent = out.join('\n') || (q ? 'No lines with that.' : 'The log is empty.'); $('#logPath').textContent = this.path ? 'The last part of ' + this.path + (q ? ' · ' + out.length + ' line' + (out.length === 1 ? '' : 's') + ' shown' : '') : '';
+    const t = $('#logText'); t.scrollTop = t.scrollHeight; },
+  open(){ $('#logDlg').showModal(); this.load(); }
+};
+$('#setAppLog').onclick = e => { e.preventDefault(); APPLOG.open(); };
+$('#logRef').onclick = () => APPLOG.load();
+$('#logFind').oninput = () => APPLOG.show();
+$('#logCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#logText').textContent); toast('Copied.'); } catch(e){ toast('Couldn\'t copy: select the text and press Ctrl+C.', true); } };
+$('#logOpen').onclick = () => { if (APPLOG.path) openThing(APPLOG.path, true); };
+$('#logClose').onclick = () => $('#logDlg').close();
 $('#setLogin').onchange = () => { saveAppSetting({runAtLogin: $('#setLogin').checked}); if ($('#setLogin').checked && $('#setClose').value!=='keep') { $('#setClose').value='keep'; saveAppSetting({keepRunning:true}); } };
 $('#setUnits').onchange = () => { UNITS = $('#setUnits').value; saveAppSetting({units: UNITS}); loadMapPrefs(); ISF.apply(); rerenderTraffic(); renderHeard(); };
 
@@ -7406,6 +7441,8 @@ var WLM = {
     const s = this.st; const el = $('#wlStat'), bn = $('#wlBanner'); if (!el) return;
     if (!s){ el.textContent = ''; return; }
     if (s.remote){ bn.hidden = false; bn.innerHTML = `This is Net Control's shared mailbox (<b>${esc(s.ncName || '')}</b>). Messages you write wait for Net Control to review them, then go out under its callsign or tactical address.`; }
+    const WL_SET_LINK = '<a href="#" id="' + 'wlBnSet">Configuration, Winlink</a>';
+    if (s.remote) {} else if (s.patGone){ bn.hidden = false; bn.innerHTML = `Windows Security may have removed Pat (pat.exe), most likely a false positive. Open Windows Security › Virus &amp; threat protection › Protection history, find pat.exe and choose Allow on device, or download it again in ${WL_SET_LINK}.`; }
     else if (!s.pat || !s.hasPassword){ bn.hidden = false; bn.innerHTML = `To send and receive, ${!s.pat ? 'download Pat' : ''}${!s.pat && !s.hasPassword ? ' and ' : ''}${!s.hasPassword ? 'save your Winlink password' : ''} in <a href="#" id="wlBnSet">Configuration, Winlink</a>.`; }
     else if (s.isNc){ bn.hidden = false; bn.innerHTML = `You're Net Control: every linked CommsUnit shares this mailbox. Review what they send under <b>Waiting for review</b>.`; }
     else bn.hidden = true;
@@ -7587,8 +7624,8 @@ var WLM = {
         <label>Listen for peer-to-peer<select id="wsP2P"><option value="">Off</option>${(s.paths || []).filter(p => p.kind === 'packet' && !p.aprs).map(p => `<option value="${esc(p.id)}"${s.p2p === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><span class="hint">Other stations can connect straight to this one by packet and exchange messages addressed to each other. ${s.listening ? 'Listening now.' : ''} Paused during your own sessions.</span></label>
         <label>Ways out<div class="small" style="display:grid;gap:4px">${(s.paths || []).map(p => `<span>${p.ready === false ? '○' : '●'} ${esc(p.name)}${p.kind === 'varahf' || p.kind === 'varafm' ? (p.licensed ? ' · licensed' : p.unlicensed ? ' · unlicensed (slower)' : '') : ''}${p.ready === false ? ' · not ready' : ''}</span>`).join('')}</div><span class="hint">Radios for Winlink are data connections in Configuration > Connections (packet, VARA FM, VARA HF). Choose one under Send/receive by on the Winlink page, then a gateway.</span></label>
         <label>ARDOP modem (optional)<input id="wsArdop" value="${esc(s.ardop || '')}" placeholder="host:port of an ARDOP modem you run, like 127.0.0.1:8515"><span class="hint">For ARDOP HF sessions. Start ardopcf yourself with your radio's audio and push to talk.</span></label>
-        <label>Pat, the Winlink client<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span>${s.pat ? 'Ready' + (s.patVersion ? ' (' + esc(s.patVersion) + ')' : '') : 'Not installed'}</span><button class="btn sm" id="wsPat" type="button">${s.pat && !s.ownPat ? 'Update Pat' : 'Download Pat'}</button></div>
-          <input id="wsPatPath" value="${s.ownPat ? esc(s.patPath) : ''}" placeholder="Or the full path to a pat.exe you already have"><span class="hint">Pat is free, open-source software by LA5NTA (github.com/la5nta/pat). It also downloads the Winlink gateway list.</span></label>
+        <label>Pat, the Winlink client<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span>${s.pat ? 'Ready' + (s.patVersion ? ' (' + esc(s.patVersion) + ')' : '') : s.patGone ? 'Missing' : 'Not installed'}</span><button class="btn sm" id="wsPat" type="button">${s.pat && !s.ownPat ? 'Update Pat' : 'Download Pat'}</button></div>
+          <input id="wsPatPath" value="${s.ownPat ? esc(s.patPath) : ''}" placeholder="Or the full path to a pat.exe you already have">${s.patGone ? `<span class="hint" style="color:var(--amber)">Windows Security may have removed Pat (pat.exe), most likely a false positive. Open Windows Security › Virus &amp; threat protection › Protection history, find pat.exe and choose Allow on device, or download it again here.</span>` : ''}<span class="hint">Pat is free, open-source software by LA5NTA (github.com/la5nta/pat). It also downloads the Winlink gateway list.</span></label>
         <div class="wlacts"><button class="btn primary" id="wsSave" type="button">Save settings</button></div>
       </div>`;
     $('#wsRoute').onchange = () => { $('#wsFixedBox').hidden = $('#wsRoute').value !== 'fixed'; };
