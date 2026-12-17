@@ -156,7 +156,7 @@ The APRS editor also offers interfaces only APRS can use, because Dire Wolf keys
 5. **Test** (optional): **Receive audio** listens to the sound card for 3 seconds; **Read the frequency** asks the radio over CAT; **Push to talk** keys the radio for one second (tick the box first: it transmits), then asks whether it did; **TNC port** opens the TNC's COM port and listens for packets for 10 seconds. When you change a connection, it pauses for each test and starts again after.
 6. **Name and save:** a name is suggested (like *D578 Winlink*). Tick how Winlink goes out (packet, VARA FM, VARA HF: only the ones the radio's bands allow), the packet speed, and for a shared radio the home function and frequency. The one-time VARA setup is here too.
 
-Connection cards show three labeled lines: **Radio**, **Interface** (with its sound card and ports) and **Functions**.
+Connection cards show three labeled lines: **Radio**, **Interface** (with its sound card and ports) and **Functions**. The radios and interfaces CommsUnit knows, and which have been tried on real hardware, are listed in [Supported hardware](SUPPORTED-HARDWARE.md).
 
 The packet terminal's **Connection** list shows each radio by its connection name, Packet connections first.
 

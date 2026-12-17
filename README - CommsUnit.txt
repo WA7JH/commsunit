@@ -7,6 +7,8 @@ Dire Wolf software TNC (direwolf 1.8.1). Formerly Dire Wolf Studio.
 USER GUIDE
 The full user guide is online:
 https://github.com/WA7JH/commsunit/blob/main/docs/USER-GUIDE.md
+Supported radios and interfaces:
+https://github.com/WA7JH/commsunit/blob/main/docs/SUPPORTED-HARDWARE.md
 
 GETTING STARTED
 1. Unzip somewhere you can write to, such as Documents or C:\Radio.
