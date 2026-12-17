@@ -8727,9 +8727,10 @@ const MAP = {
       // position update carries the flashes on instead of restarting them (which made the red beacon double flash).
       const ph = -((Date.now() + parseInt(String(e.hex||'0').slice(-3), 16)) % 1500) + 'ms', an = `style="animation-delay:${ph}"`;
       const sh = AC_SHAPES[e.fam] || AC_SHAPES[e.kind] || AC_SHAPES.large, lp = sh.lights;
+      const small = z < 30;   // 3.41.5: on a small icon the glows swamped the plane and read as a police light bar
       const lights = !lp ? '' : `<circle class="lt nv" cx="${lp.nav[0][0]}" cy="${lp.nav[0][1]}" r="1.1" fill="#ff3b3b"/><circle class="lt nv" cx="${lp.nav[1][0]}" cy="${lp.nav[1][1]}" r="1.1" fill="#2bdc5a"/>`
-        + `<g class="lt st" ${an}>${lp.st.map(([x,y]) => `<circle class="halo" cx="${x}" cy="${y}" r="4" fill="#fff" opacity=".35"/><circle cx="${x}" cy="${y}" r="1.7" fill="#fff"/>`).join('')}</g>`
-        + `<g class="lt bc" ${an}><circle class="halo" cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="3.6" fill="#ff2a2a" opacity=".35"/><circle cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="1.6" fill="#ff2a2a"/></g>`;
+        + `<g class="lt st" ${an}>${lp.st.map(([x,y]) => (small ? '' : `<circle class="halo" cx="${x}" cy="${y}" r="4" fill="#fff" opacity=".35"/>`) + `<circle cx="${x}" cy="${y}" r="${small ? 1.1 : 1.7}" fill="#fff"/>`).join('')}</g>`
+        + `<g class="lt bc" ${an}>${small ? '' : `<circle class="halo" cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="3.6" fill="#ff2a2a" opacity=".35"/>`}<circle cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="${small ? 1.1 : 1.6}" fill="#ff2a2a"/></g>`;
       // Landing lights, by what the aircraft is doing: off above 10,000 ft; on below it; brightest with wig-wag wing
       // lights on final (descending below 2,500 ft); a short taxi light when moving on the ground; helicopters on
       // below 1,000 ft under 60 kt. Needs altitude, and uses vertical rate and on-ground when the feed sends them.

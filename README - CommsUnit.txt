@@ -1016,6 +1016,11 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.41.5
+- Aircraft lights at normal icon sizes are small points again, without
+  the glow around them: on a small plane the glowing red beacon and white
+  strobes swamped the plane and looked like a police or fire light bar.
+
 What's new in 3.41.4
 - Fixed: map tiles that came and went, leaving blank squares. CommsUnit
   fetched only two tiles at a time, so with several screens (the map, a
