@@ -22,7 +22,7 @@ sub init()
         saved = ParseJson(m.reg.Read("opts"))
         if saved <> invalid then
             for each k in m.opts
-                if saved[k] <> invalid then m.opts[k] = saved[k]
+                if saved[k] <> invalid and k <> "sound" then m.opts[k] = saved[k]
             end for
         end if
     end if
@@ -74,7 +74,10 @@ sub init()
 end sub
 
 ' ---- ambient sound: surf all the time; now and then a ship's horn when ships are on the map, or an airliner passing
-' over when aircraft are. Made by CommsUnit, not recordings.
+' over when aircraft are. Made by CommsUnit, not recordings. 3.41.3: the clips are stereo, each plays only once it has
+' loaded, the horn sounds once when the sound is turned on (so you know it works), and the map keeps the remote's focus
+' while the surf plays. The sound starts off each time the channel opens, so a TV that stops passing keys while audio
+' plays can't leave you unable to turn it off.
 sub applySound()
     if m.opts.sound = true then
         if m.surf = invalid then
@@ -83,25 +86,43 @@ sub applySound()
             c.url = "pkg:/sounds/surf.mp3" : c.streamFormat = "mp3"
             m.surf.content = c : m.surf.loop = true
             m.top.appendChild(m.surf)
-            m.horn = CreateObject("roSGNode", "SoundEffect") : m.horn.uri = "pkg:/sounds/horn.wav" : m.horn.volume = 30
-            m.plane = CreateObject("roSGNode", "SoundEffect") : m.plane.uri = "pkg:/sounds/plane.wav" : m.plane.volume = 45
+            m.horn = CreateObject("roSGNode", "SoundEffect") : m.horn.volume = 35
+            m.plane = CreateObject("roSGNode", "SoundEffect") : m.plane.volume = 50
+            m.horn.observeField("loadStatus", "sfxLoaded")
             m.top.appendChild(m.horn) : m.top.appendChild(m.plane)
+            m.horn.uri = "pkg:/sounds/horn.wav" : m.plane.uri = "pkg:/sounds/plane.wav"
         end if
         m.surf.control = "play"
         m.sndTimer.control = "start"
+        m.hornHello = true : sfxLoaded()
+        m.top.setFocus(true)
     else
         if m.surf <> invalid then m.surf.control = "stop"
+        if m.horn <> invalid then m.horn.control = "stop" : m.plane.control = "stop"
         m.sndTimer.control = "stop"
+        m.hornHello = false
+        m.top.setFocus(true)
     end if
 end sub
+sub sfxLoaded()
+    if m.hornHello = true and m.horn <> invalid and m.horn.loadStatus = "ready" then
+        m.hornHello = false
+        m.horn.control = "play" : m.lastSfx = m.clock.TotalMilliseconds() / 1000
+    end if
+end sub
+function sfxPlay(n as object) as boolean
+    if n = invalid or n.loadStatus <> "ready" then return false
+    n.control = "play"
+    return true
+end function
 sub soundTick()
     if m.opts.sound <> true or m.horn = invalid then return
     now = m.clock.TotalMilliseconds() / 1000
     if now - m.lastSfx < 90 then return
     if m.opts.v = true and m.counts.v > 0 and Rnd(0) < 0.08 then
-        m.horn.control = "play" : m.lastSfx = now
+        if sfxPlay(m.horn) then m.lastSfx = now
     else if m.opts.a = true and m.counts.a > 0 and Rnd(0) < 0.1 then
-        m.plane.control = "play" : m.lastSfx = now
+        if sfxPlay(m.plane) then m.lastSfx = now
     end if
 end sub
 

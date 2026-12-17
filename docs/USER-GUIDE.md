@@ -721,7 +721,7 @@ On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms 
 - **Download the channel** saves the same zip, to install it yourself from the Roku's own developer page (open the Roku's IP address in a browser, sign in as `rokudev` with the developer password, and upload the zip).
 - **Keep the TV awake** is on at first, so the Roku's screensaver doesn't cover the map. Turn it off to let the screensaver work as usual. To guard against burn-in on a TV left on all day, the text in the top and bottom bars moves a few pixels every few minutes.
 - A Roku holds one developer channel at a time; installing another one replaces CommsUnit Map.
-- **Ambient sound** (3.41), the last item on **Show on the map** (Play/Pause), is off at first. On, the TV plays the sound of surf, over and over, and now and then a ship's horn across the water (when ships are on the map and shown) or an airliner passing high overhead (when aircraft are), no more than one every minute and a half, for rest or sleep. The TV's own volume sets how loud. The sounds are made by CommsUnit, not recordings. Install the channel again after updating to get it.
+- **Ambient sound** (3.41), the last item on **Show on the map** (Play/Pause), starts off each time the channel opens. Turned on, a ship's horn sounds once to show it's working, then the TV plays the sound of surf, over and over, and now and then a ship's horn across the water (when ships are on the map and shown) or an airliner passing high overhead (when aircraft are), no more than one every minute and a half, for rest or sleep. The TV's own volume sets how loud. The sounds are made by CommsUnit, not recordings. Install the channel again after updating to get it.
 
 ---
 

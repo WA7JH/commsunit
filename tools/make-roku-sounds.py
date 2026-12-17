@@ -28,18 +28,18 @@ loop = norm(loop, -9)
 wf.write('/tmp/surf.wav', R, (loop * 32767).astype(np.int16))
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', '/tmp/surf.wav', '-ac', '1', '-b:a', '56k', out + '/surf.mp3'], check=True)
 # ---- a ship's prolonged blast, heard across the water
-d = 5.5; n = int(d * R); t = np.arange(n) / R; f0 = 98 * (1 + .012 * (1 - np.exp(-t / .25))) * (1 + .002 * np.sin(2 * np.pi * 4.5 * t))
+d = 4.6; n = int(d * R); t = np.arange(n) / R; f0 = 98 * (1 + .012 * (1 - np.exp(-t / .25))) * (1 + .002 * np.sin(2 * np.pi * 4.5 * t))
 ph = 2 * np.pi * np.cumsum(f0) / R
 tone = sum(np.sin(k * ph) / k ** 1.25 for k in range(1, 14))
-on = 3.0; env = np.clip(t / .18, 0, 1) * np.where(t < on, 1, np.exp(-(t - on) / .12))
+on = 2.6; env = np.clip(t / .18, 0, 1) * np.where(t < on, 1, np.exp(-(t - on) / .12))
 horn = lp(tone * env * (1 + .04 * rng.standard_normal(n)), 1300)
 wet = horn.copy()
 for dly, g in [(.31, .35), (.74, .22), (1.3, .12)]:
     k = int(dly * R); wet[k:] += g * lp(horn[:-k], 700)
 wet = norm(wet * np.clip((d - t) / .4, 0, 1), -6)
-wf.write(out + '/horn.wav', R, (wet * 32767).astype(np.int16))
+wf.write(out + '/horn.wav', R, np.repeat((wet * 32767).astype(np.int16)[:, None], 2, axis=1))   # stereo: what Roku's SoundEffect is known to play
 # ---- an airliner high overhead, rising and fading with a little Doppler
-d = 9.0; n = int(d * R); t = np.arange(n) / R; c = .45 * d
+d = 8.0; n = int(d * R); t = np.arange(n) / R; c = .45 * d
 pink = sg.lfilter([0.049922035, -0.095993537, 0.050612699, -0.004408786], [1, -2.494956002, 2.017265875, -0.522189400], rng.standard_normal(n))
 dop = 1 + .07 * np.tanh(-(t - c) / 1.6)
 lo = lp(pink, 1800) ; roar = np.zeros(n)
@@ -50,4 +50,4 @@ rumble = lp(brown(n), 160)
 ph = 2 * np.pi * np.cumsum(2100 * dop) / R; whine = .018 * np.sin(ph)
 env = np.exp(-((t - c) / 2.3) ** 2) * np.clip(t / 1.5, 0, 1) * np.clip((d - t) / 1.5, 0, 1)
 plane = norm((roar + .6 * rumble + whine) * env, -8)
-wf.write(out + '/plane.wav', R, (plane * 32767).astype(np.int16))
+wf.write(out + '/plane.wav', R, np.repeat((plane * 32767).astype(np.int16)[:, None], 2, axis=1))
