@@ -16,6 +16,7 @@ with sync_playwright() as pw:
       document.body.appendChild(st); const css = document.createElement('style'); css.textContent = '#stage *{{animation:none !important;transition:none !important}} #stage .lab,#stage .rolering{{display:none !important}} html,body{{background:transparent !important}}'
         + ' #stage.base .lt{{display:none !important}} #stage.base .lt.nv{{display:inline !important}} #stage.base .ctr{{display:none !important}}'
         + ' #stage.only svg *{{visibility:hidden}} #stage.only .lt{{display:inline !important}} #stage.only .show,#stage.only .show *{{visibility:visible !important}} #stage.only .show{{opacity:1 !important;display:inline !important}} #stage.only .noshow,#stage.only .noshow *{{visibility:hidden !important}}'
+        + ' #stage.base .tico .fr,#stage.base .tico .fw{{display:none !important}} #stage.only .tico .fr.show,#stage.only .tico .fw.show{{opacity:1 !important}}'
         + ' #stage.lts .lt{{display:inline !important}} #stage.plain .lt{{display:none !important}} #stage.plain .hb,#stage.lts .hb{{display:none !important}}';
       document.head.appendChild(css); document.querySelectorAll('body > *:not(#stage)').forEach(e => e.style.visibility = 'hidden'); }}""")
     def shot(html, name, mode='base', show=None, hide=None):
@@ -28,6 +29,10 @@ with sync_playwright() as pw:
             ch = chr(c)
             html = pg.evaluate("([t, c, z]) => MAP.symPic({key:'icon', symT:t, symC:c, lat:47.6, lon:-122.6, rf:true, course:0, label:''}, z)", [t, ch, Z])
             shot(html, 'sym-%02x-%02x' % (ord(t), c)); n += 1
+    # the repeater tower's flashing lights, for the Roku: the white strobe by day, the red beacons at night
+    for when, cls in [('day', '.fw'), ('night', '.fr')]:
+        html = pg.evaluate("([w, z]) => `<svg class=\"tico\" viewBox=\"0 0 24 24\" style=\"width:${z}px;height:${z}px;overflow:visible\">${TOWER.body}${TOWER[w]}</svg>`", [when, Z])
+        shot(html, 'twr-' + when, 'only', cls); n += 1
     fams = pg.evaluate("Object.keys(AC_SHAPES)")
     for f in fams:
         for rn, extra in ROLES.items():

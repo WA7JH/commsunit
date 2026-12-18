@@ -310,7 +310,14 @@ sub drawItems()
             ' flashing lights go on their shared layers, at the same place and heading
             if it.fl <> invalid then
                 for each k in it.fl
-                    if m.ly[k] <> invalid then m.ly[k].appendChild(lightPoster(it.fl[k], it.rot, [xy[0] - 36, xy[1] - 36]))
+                    if m.ly[k] <> invalid then
+                        lp = lightPoster(it.fl[k], it.rot, [xy[0] - 36, xy[1] - 36])
+                        ' a tower's lights are drawn the size of its symbol (36), not an aircraft's (72)
+                        if Left(it.fl[k], 4) = "twr-" then
+                            lp.width = 36 : lp.height = 36 : lp.translation = [xy[0] - 18, xy[1] - 18]
+                        end if
+                        m.ly[k].appendChild(lp)
+                    end if
                 end for
             end if
             if it.lamp <> invalid then addLamp(it, xy)

@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.44.2.0")]
+[assembly: AssemblyVersion("3.44.3.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.44.2.0")]
+[assembly: AssemblyFileVersion("3.44.3.0")]
 
 namespace CommsUnit
 {
@@ -12907,6 +12907,21 @@ namespace CommsUnit
         }
     }
 
+    // Night at a place: the sun more than 0.833 degrees below the horizon (the same rule as the page's isNight).
+    static class Sun
+    {
+        public static bool IsNight(double lat, double lon, DateTime utc)
+        {
+            double d = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays, rad = Math.PI / 180;
+            double g = (357.529 + 0.98560028 * d) % 360, q = (280.459 + 0.98564736 * d) % 360;
+            double L = q + 1.915 * Math.Sin(g * rad) + 0.020 * Math.Sin(2 * g * rad), e = 23.439 - 0.00000036 * d;
+            double ra = Math.Atan2(Math.Cos(e * rad) * Math.Sin(L * rad), Math.Cos(L * rad)) / rad, dec = Math.Asin(Math.Sin(e * rad) * Math.Sin(L * rad)) / rad;
+            double gmst = (18.697374558 + 24.06570982441908 * d) % 24, ha = (gmst * 15 + lon - ra) * rad;
+            double alt = Math.Asin(Math.Sin(lat * rad) * Math.Sin(dec * rad) + Math.Cos(lat * rad) * Math.Cos(dec * rad) * Math.Cos(ha)) / rad;
+            return alt < -0.833;
+        }
+    }
+
     static class MapIcons
     {
         static Dictionary<string, byte[]> files; static Dictionary<string, object> tables;
@@ -12963,6 +12978,12 @@ namespace CommsUnit
             if (Has(name)) it["icon"] = name;
             string key = tab + c;
             if (course >= 0 && (List("vehSym").Contains(key) || List("apacSym").Contains(key))) it["rot"] = course;
+            // 3.44.3: a repeater tower's lights flash on the TV too: the white strobe by day, the red beacons at night
+            if (key == "/r" && it.ContainsKey("lat") && Has("twr-night") && Has("twr-day"))
+            {
+                bool night = Sun.IsNight(Convert.ToDouble(it["lat"]), Convert.ToDouble(it["lon"]), DateTime.UtcNow);
+                it["fl"] = night ? new Dictionary<string, object> { { "bc", "twr-night" } } : new Dictionary<string, object> { { "st", "twr-day" } };
+            }
         }
         public static string ShipKind(Ship v)
         {
