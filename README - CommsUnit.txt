@@ -1016,6 +1016,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.43.0
+- Night mode: everything in dim red on black, to keep your night vision in
+  a dark EOC, a vehicle or a field station. The moon button at the top of
+  the window (or Ctrl+Shift+N) switches it; under Station > App behavior it
+  can come on at sunset and go off at sunrise, at the station's position.
+  The map, icons and pictures turn red too. The shared map and Roku stay
+  as they are.
+
 What's new in 3.42.0
 - A new look: navy, with #69BE28 green for buttons and selection, and a
   new green logo (the app, the Windows icon, browser tabs, the Roku

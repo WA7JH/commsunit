@@ -34,6 +34,10 @@ CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2o
 
 ---
 
+## Night mode
+
+For operating in the dark (a darkened EOC, a vehicle, a field station at night), **night mode** turns the whole window dim red on black (3.43): text, buttons, the map, its icons and pictures. Dim red light barely disturbs eyes that have adjusted to the dark, the way ship bridges and astronomers use it. Click the **☾** button at the top of the window, or press **Ctrl+Shift+N**, to switch it on or off. Under **Station › App behavior**, **Night mode at sunset** turns it on at sunset and off at sunrise, at the station's position; switching it by hand turns that off. The choice is remembered on this computer. The shared map and the Roku stay in their normal colors.
+
 ## Saving changes
 
 Every **Save** button works the same way (3.42). It stays muted until you change something near it, then lights up with **⚠ Unsaved changes** beside it. Click it, and the button reads **Saved ✓** for a moment, or **Not saved** if the change didn't go through (the message at the bottom says why). If you leave a page with unsaved changes, CommsUnit asks first. Switches that take effect at once, like the map's checkboxes, have no Save button. **Download** buttons save a copy to a file (a table as CSV, a terminal session as text).

@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.42.0.0")]
+[assembly: AssemblyVersion("3.43.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.42.0.0")]
+[assembly: AssemblyFileVersion("3.43.0.0")]
 
 namespace CommsUnit
 {
@@ -16537,6 +16537,7 @@ namespace CommsUnit
                     case "/icon.png": ServeResource(s, "icon.png", "image/png"); return;
                     case "/api/events": Sse(r, s); return;
                     case "/api/info": SendJson(s, Info()); return;
+                    case "/api/stationpos": SendJson(s, Station.Pos() ?? new Dictionary<string, object>()); return;   // 3.43: night mode at sunset
                     case "/api/run": Run(r, s); return;
                     case "/api/input": { var b = Body(r); Jobs.Input(Int(b, "job"), Str(b, "text") ?? ""); SendJson(s, Ok()); return; }
                     case "/api/stop": { var b = Body(r); Jobs.Stop(Int(b, "job")); SendJson(s, Ok()); return; }

@@ -37,6 +37,12 @@ a{color:var(--cyan)}
 .small{font-size:12.5px}
 .mono{font-family:var(--mono)}
 
+/* 3.43: night mode. Everything is turned into dim red by its brightness (the filter below), so nothing keeps a color that
+   could spoil dark-adapted eyes, including map tiles, icons and pictures. */
+html.night body{filter:url(#nightRed)}
+html.night{background:#000}
+.nightbtn{cursor:pointer;font-size:14px;line-height:1;padding:3px 9px}
+.nightbtn[aria-pressed="true"]{border-color:#7a1d16;color:#ff6a5a}
 /* ---------- rail ---------- */
 .rail{width:214px;flex:none;background:var(--well);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px;overflow-y:auto}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
@@ -823,6 +829,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="nightRed" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.25 0.55 0.10 0 0.015  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter></svg>
 
 <aside class="rail" aria-label="Sections">
   <div class="brand"><img src="/icon.png?t=__TOKEN__" alt=""><div><b>CommsUnit</b><span>EmComm station</span><span class="credit">Imagined by WA7JH<br>Built by Claude</span><a href="#" class="credit ver" id="verLine" title="About and what changed"></a></div></div>
@@ -876,6 +883,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="right" id="topChips">
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
       <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
+      <button class="chip nightbtn" id="nightBtn" type="button" aria-pressed="false" title="Night mode: dim red, to keep your night vision (Ctrl+Shift+N)" aria-label="Night mode">☾</button>
       <button class="chip netpill ok" id="chipNet" title="Internet: working. Click to work offline."><i></i><span>Online</span></button>
       <button class="chip hostchip" id="hostChip" hidden type="button" title="Services host"><span class="hdot"></span><span class="htxt"></span><span class="harr" aria-hidden="true"></span></button><button class="chip sochip" id="soChip" hidden type="button"></button>
       <button class="chip ncbtn" id="ncBtn" hidden type="button"></button>
@@ -956,6 +964,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setRestart"> Restart the TNC automatically if Dire Wolf stops on its own</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with the TNC running</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="nightAuto" data-nosave> Night mode at sunset, off at sunrise (at the station's position). The ☾ button at the top, or Ctrl+Shift+N, switches it by hand.</label>
         <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
         <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>
         <p class="hint" style="margin-top:4px"><a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
@@ -2537,6 +2546,31 @@ function runOnce(tool, args, stdin){
 const parseArgs = s => { const out=[]; let cur='', q=false, any=false; for (const c of s){ if(c==='"'){q=!q;any=true;continue;} if(!q && /\s/.test(c)){ if(any||cur){out.push(cur);cur='';any=false;} continue;} cur+=c; } if(any||cur) out.push(cur); return out; };
 
 /* ------------------------------------------------ navigation */
+/* ---- 3.43: night mode. The moon button (or Ctrl+Shift+N) turns it on and off; Turn on at sunset follows the sun at the
+   station's position. Remembered on this computer. */
+const NIGHT = {
+  auto: (() => { try { return localStorage.getItem('dws.nightAuto') === '1'; } catch(e){ return false; } })(),
+  set(on, why){
+    document.documentElement.classList.toggle('night', on);
+    const b = $('#nightBtn'); if (b) { b.setAttribute('aria-pressed', on); b.title = (on ? 'Night mode is on' : 'Night mode: dim red, to keep your night vision') + (this.auto ? ' (follows sunset and sunrise)' : '') + ' (Ctrl+Shift+N)'; }
+    try { localStorage.setItem('dws.night', on ? '1' : '0'); } catch(e){}
+    const cb = $('#nightAuto'); if (cb) cb.checked = this.auto;
+  },
+  toggle(){ const on = !document.documentElement.classList.contains('night'); if (this.auto) { this.auto = false; try { localStorage.setItem('dws.nightAuto', '0'); } catch(e){} } this.set(on); toast(on ? 'Night mode on. Ctrl+Shift+N turns it off.' : 'Night mode off.'); },
+  async follow(){
+    if (!this.auto) return;
+    try { if (!this.pos) this.pos = await api('/api/stationpos'); } catch(e){ return; }
+    if (this.pos && this.pos.lat != null) { const n = isNight(+this.pos.lat, +this.pos.lon); if (n !== document.documentElement.classList.contains('night')) this.set(n); }
+  },
+  setAuto(on){ this.auto = on; try { localStorage.setItem('dws.nightAuto', on ? '1' : '0'); } catch(e){} this.pos = null; this.follow(); this.set(document.documentElement.classList.contains('night')); },
+  init(){
+    let on = false; try { on = localStorage.getItem('dws.night') === '1'; } catch(e){}
+    this.set(on); this.follow(); setInterval(() => this.follow(), 60000);
+    $('#nightBtn').addEventListener('click', () => this.toggle());
+    $('#nightAuto').addEventListener('change', e => { this.setAuto(e.target.checked); toast(e.target.checked ? 'Night mode will follow sunset and sunrise.' : 'Night mode is up to you now.'); });
+    document.addEventListener('keydown', e => { if (e.ctrlKey && e.shiftKey && (e.key === 'N' || e.key === 'n')) { e.preventDefault(); this.toggle(); } });
+  }
+};
 function go(page){
   const cur = $('section[data-page].on');
   if (cur && cur.dataset.page !== page && SAVE.unsavedOn(cur.dataset.page).length && !confirm('You have unsaved changes on ' + (cur.dataset.title || 'this page') + '. Leave without saving them?')) return;
@@ -11317,6 +11351,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
   OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){} setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  try { NIGHT.init(); } catch(e){}
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');
   let done = false; try { done = localStorage.getItem('dws.setupDone') === '1'; } catch(e){}
