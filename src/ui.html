@@ -9644,10 +9644,15 @@ function wxStationSvg(e, z){
   return `<span class="sym wxa" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible">${dirMark}${post}${cups}<rect x="15" y="8.6" width="2" height="2.6" rx=".6" fill="currentColor"/></svg></span>`;
 }
 // 3.44.2: a digipeater is its tower and signal, without the white disc behind it
+// A digipeater as a small monopole cell tower: a plain pole with three green panel antennas at the top.
+// Drawn at about two thirds of a normal symbol so digis don't crowd the map (3.45.0).
 function digiSvg(e, z){
   const t = symOf(e)[0], ov = t && t !== '/' && t !== '\\' ? t : '';
-  const o = ov ? `<text x="25" y="29" text-anchor="middle" font-size="10" font-weight="800" font-family="Segoe UI,sans-serif" fill="#14324A" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(ov)}</text>` : '';
-  return `<span class="sym" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible"><path d="M16 10 L12 27 M16 10 L20 27 M13.3 21.5 H18.7 M14.5 16 H17.5 M10.5 27 H21.5" fill="none" stroke="#0E1A2B" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 10 L12 27 M16 10 L20 27 M13.3 21.5 H18.7 M14.5 16 H17.5 M10.5 27 H21.5" fill="none" stroke="#F2F5F8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.2 5.6 A6 6 0 0 0 11.2 14.4 M20.8 5.6 A6 6 0 0 1 20.8 14.4 M7.8 3.2 A10 10 0 0 0 7.8 16.8 M24.2 3.2 A10 10 0 0 1 24.2 16.8" fill="none" stroke="#0E1A2B" stroke-width="4" stroke-linecap="round"/><path d="M11.2 5.6 A6 6 0 0 0 11.2 14.4 M20.8 5.6 A6 6 0 0 1 20.8 14.4 M7.8 3.2 A10 10 0 0 0 7.8 16.8 M24.2 3.2 A10 10 0 0 1 24.2 16.8" fill="none" stroke="#3FD17A" stroke-width="1.9" stroke-linecap="round"/><circle cx="16" cy="10" r="2.6" fill="#3FD17A" stroke="#0E1A2B" stroke-width="1.4"/>${o}</svg></span>`;
+  const s = Math.max(14, Math.round(z * 0.62));
+  const o = ov ? `<text x="25" y="29" text-anchor="middle" font-size="11" font-weight="800" font-family="Segoe UI,sans-serif" fill="#14324A" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(ov)}</text>` : '';
+  const pole = 'M16 11 V28.5 M12.5 28.5 H19.5 M10.5 9.6 H21.5';
+  const ant = [8.6, 14.6, 20.6].map(x => `<rect x="${x}" y="2.5" width="2.8" height="8.6" rx=".7"/>`).join('');
+  return `<span class="sym" style="width:${z}px;height:${z}px;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 32 32" style="width:${s}px;height:${s}px;overflow:visible"><path d="${pole}" fill="none" stroke="#0E1A2B" stroke-width="5" stroke-linecap="round"/><path d="${pole}" fill="none" stroke="#F2F5F8" stroke-width="2.4" stroke-linecap="round"/><g fill="#3FD17A" stroke="#0E1A2B" stroke-width="1.5">${ant}</g>${o}</svg></span>`;
 }
 function eocSvg(e, z){
   const night = NIGHT_ON() && isNight(e.lat, e.lon); e._nl = night;

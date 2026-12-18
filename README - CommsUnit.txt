@@ -1016,6 +1016,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.45.0
+--------------------
+- Digipeaters are drawn as a small monopole cell tower with three green
+  panel antennas, without the radio waves, so they crowd the map less. The
+  Roku map uses the new picture too after you reinstall the channel.
+
 What's new in 3.44.3
 --------------------
 - Repeater towers flash on the Roku map too: the white strobe by day and the
