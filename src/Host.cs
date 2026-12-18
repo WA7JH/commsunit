@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.43.0.0")]
+[assembly: AssemblyVersion("3.44.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.43.0.0")]
+[assembly: AssemblyFileVersion("3.44.0.0")]
 
 namespace CommsUnit
 {
@@ -44,7 +44,7 @@ namespace CommsUnit
         public static readonly string BootId = Guid.NewGuid().ToString("N").Substring(0, 12);   // tells a page this is a new start
         public static int Port;
         public static bool IsWindows = Environment.OSVersion.Platform == PlatformID.Win32NT;
-        public static string AppDataDir;
+        public static string AppDataDir; public static bool Portable;
         public static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
 
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -65,6 +65,9 @@ namespace CommsUnit
         {
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             AppDataDir = Path.Combine(local, "CommsUnit");
+            // 3.44: run from a go-kit (portable.txt next to the exe): settings, mail and maps live in the kit's data folder
+            Portable = File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "portable.txt"));
+            if (Portable) AppDataDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--data" && i + 1 < args.Length) AppDataDir = args[++i];   // the service: this user's folder
@@ -201,7 +204,7 @@ namespace CommsUnit
                     Thread.Sleep(6000);
                 }
             }
-            ToolDir = toolArg ?? Settings.Get("toolDir");
+            ToolDir = toolArg ?? (Portable ? null : Settings.Get("toolDir"));   // a portable CommsUnit uses the Dire Wolf beside it
             if (ToolDir == null || !HasTool(ToolDir, "direwolf")) ToolDir = AppDomain.CurrentDomain.BaseDirectory;
             if (!HasTool(ToolDir, "direwolf"))
             {
@@ -11851,6 +11854,190 @@ namespace CommsUnit
     // ---------------------------------------------------------------- Updates (3.14): checks GitHub about once a day, or gets the
     // update from the services host over the links. Installing swaps the program file (Windows lets a running .exe be renamed),
     // keeps the old one for Roll back, and restarts on the same address so open windows reconnect by themselves.
+    // 3.44: the go-kit. One folder (a USB drive, or anywhere) with CommsUnit and everything it needs, so the station can
+    // be run from it on any Windows PC, or installed from it, without internet:
+    //   CommsUnit\         CommsUnit, Dire Wolf and portable.txt (CommsUnit run from here keeps its settings in data\)
+    //   CommsUnit\data\    the kit's own station: settings, Winlink mail and Pat, map tiles seen so far (copied once)
+    //   Installers\        VARA FM and VARA HF, from Winlink's download site (registration stays on each PC)
+    //   Drivers\           the Silicon Labs CP210x driver, and where to get the others
+    //   Updates\           the newest CommsUnit release, for updating or installing without internet
+    static class GoKit
+    {
+        public static string KitDir { get { var d = Settings.Get("kitDir"); if (!string.IsNullOrEmpty(d)) return d; return Program.Portable ? Path.GetDirectoryName(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/')) : null; } }
+        static volatile bool busy; static string step = "", lastErr = "";
+        static string Manifest { get { return Path.Combine(KitDir, "kit.json"); } }
+        static Dictionary<string, object> Load()
+        {
+            try { if (KitDir != null && File.Exists(Manifest)) return Program.Json.DeserializeObject(File.ReadAllText(Manifest)) as Dictionary<string, object> ?? new Dictionary<string, object>(); } catch { }
+            return new Dictionary<string, object>();
+        }
+        static void Save(Dictionary<string, object> m) { try { File.WriteAllText(Manifest, Program.Json.Serialize(m)); } catch { } }
+        static void Item(Dictionary<string, object> m, string key, string name, string ver, string state, string path, string note)
+        {
+            m[key] = new Dictionary<string, object> { { "name", name }, { "ver", ver ?? "" }, { "state", state }, { "path", path ?? "" }, { "note", note ?? "" }, { "at", Jobs.Now() } };
+            Save(m); Pub();
+        }
+        static void Pub() { try { var st = Status(); st["type"] = "gokit"; Events.Publish(st); } catch { } }
+        public static Dictionary<string, object> Status()
+        {
+            var m = Load(); var items = new List<object>();
+            foreach (var k in new[] { "commsunit", "station", "direwolf", "pat", "varafm", "varahf", "cp210x", "otherdrivers", "release", "maps" })
+            { object v; if (m.TryGetValue(k, out v)) { var d = v as Dictionary<string, object>; if (d != null) { d["key"] = k; items.Add(d); } } }
+            string free = null;
+            try { if (KitDir != null && Directory.Exists(KitDir)) { var di = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(KitDir))); free = (di.AvailableFreeSpace / 1048576) + " MB free on " + di.Name; } } catch { }
+            return new Dictionary<string, object> { { "dir", KitDir ?? "" }, { "busy", busy }, { "step", step }, { "error", lastErr }, { "items", items },
+                { "portable", Program.Portable }, { "free", free ?? "" }, { "exists", KitDir != null && Directory.Exists(KitDir) } };
+        }
+        public static void SetDir(string d)
+        {
+            d = (d ?? "").Trim();
+            if (d.Length > 0 && !Path.IsPathRooted(d)) throw new Exception("Choose a full folder path, like E:\\CommsUnit Kit.");
+            Settings.Set("kitDir", d.Length == 0 ? null : d); Pub();
+        }
+        public static void Build()
+        {
+            if (KitDir == null) throw new Exception("Choose where the kit goes first.");
+            if (busy) throw new Exception("The kit is already being built.");
+            busy = true; lastErr = ""; step = "Starting"; Pub();
+            ThreadPool.QueueUserWorkItem(_ => { try { BuildOnce(); } catch (Exception ex) { lastErr = ex.Message; Log.Write("Go-kit: " + ex.Message); } finally { busy = false; step = ""; Pub(); } });
+        }
+        static void Copy(string from, string to) { Directory.CreateDirectory(Path.GetDirectoryName(to)); if (Path.GetFullPath(from) == Path.GetFullPath(to)) return; File.Copy(from, to, true); }
+        static int CopyTree(string from, string to, Func<string, bool> skip)
+        {
+            int n = 0; if (!Directory.Exists(from)) return 0;
+            foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            {
+                var rel = f.Substring(from.TrimEnd('\\', '/').Length).TrimStart('\\', '/');
+                if (skip != null && skip(rel)) continue;
+                try { Copy(f, Path.Combine(to, rel)); n++; } catch { }   // a file in use (a log) is left out
+            }
+            return n;
+        }
+        static HttpWebResponse Get(string url, int ms) { var q = (HttpWebRequest)WebRequest.Create(url); q.UserAgent = "CommsUnit"; q.Timeout = ms; q.ReadWriteTimeout = Math.Max(ms, 120000); return (HttpWebResponse)q.GetResponse(); }
+        static void Download(string url, string to) { Directory.CreateDirectory(Path.GetDirectoryName(to)); var tmp = to + ".part"; using (var r = Get(url, 30000)) using (var o = File.Create(tmp)) r.GetResponseStream().CopyTo(o); if (File.Exists(to)) File.Delete(to); File.Move(tmp, to); }
+        static void BuildOnce()
+        {
+            string kit = KitDir; Directory.CreateDirectory(kit);
+            var m = Load(); string app = Path.Combine(kit, "CommsUnit"), base0 = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
+            Log.Write("Go-kit: building in " + kit);
+            // 1. CommsUnit and Dire Wolf (the folder CommsUnit runs from, and Dire Wolf's if it's elsewhere)
+            step = "Copying CommsUnit and Dire Wolf"; Pub();
+            Func<string, bool> skipTop = rel => rel.Contains("\\") || rel.Contains("/") || rel.EndsWith(".old") || rel.EndsWith(".log") || rel.EndsWith(".part");
+            int n = CopyTree(base0, app, skipTop);
+            if (!string.Equals(Path.GetFullPath(Program.ToolDir), Path.GetFullPath(base0), StringComparison.OrdinalIgnoreCase)) n += CopyTree(Program.ToolDir, app, skipTop);
+            File.WriteAllText(Path.Combine(app, "portable.txt"), "CommsUnit started from this folder keeps its settings, mail and maps in the data folder next to it.\r\n");
+            Item(m, "commsunit", "CommsUnit (portable)", Updater.CurrentText, "ok", app, n + " files. Run CommsUnit.exe from this folder on any Windows PC.");
+            bool dw = File.Exists(Path.Combine(app, "direwolf.exe")) || File.Exists(Path.Combine(app, "direwolf"));
+            Item(m, "direwolf", "Dire Wolf", dw ? "included" : "", dw ? "ok" : "missing", app, dw ? "In the CommsUnit folder, where CommsUnit expects it." : "Dire Wolf wasn't found next to CommsUnit on this PC, so it isn't in the kit.");
+            // 2. The station: copied once, then the kit keeps its own
+            string data = Path.Combine(app, "data");
+            if (Program.Portable && string.Equals(Path.GetFullPath(Program.AppDataDir), Path.GetFullPath(data), StringComparison.OrdinalIgnoreCase))
+                Item(m, "station", "Your station", "", "ok", data, "This CommsUnit is running from the kit, so the kit's station is the one in use.");
+            else if (!Directory.Exists(data))
+            {
+                step = "Copying your station (settings, mail, maps)"; Pub();
+                int k = CopyTree(Program.AppDataDir, data, rel => rel.StartsWith("updates") || rel.EndsWith(".log") || rel.EndsWith("instance.txt") || rel.EndsWith(".part"));
+                Item(m, "station", "Your station", "", "ok", data, "Copied " + k + " files from this PC: settings, connections, Winlink mail and Pat, and the map tiles seen so far. From now on the kit keeps its own; this PC's station isn't changed.");
+            }
+            else Item(m, "station", "Your station", "", "ok", data, "Kept: the kit already has its own station (settings, mail, maps). Rebuilding the kit doesn't overwrite it.");
+            // 3. Pat
+            step = "Pat"; Pub();
+            try
+            {
+                if (!File.Exists(WlMail.PatExe)) WlMail.InstallPat();
+                string pk = Path.Combine(kit, "Pat", "pat.exe"); Copy(WlMail.PatExe, pk);
+                string inData = Path.Combine(data, "winlink", "pat", "pat.exe"); if (Directory.Exists(data)) Copy(WlMail.PatExe, inData);
+                Thread.Sleep(2500);
+                if (!File.Exists(pk)) Item(m, "pat", "Pat (Winlink)", Settings.Get("wlPatVer"), "blocked", pk, "Windows Security removed pat.exe from the kit (a false positive). Allow it in Protection history, then rebuild.");
+                else Item(m, "pat", "Pat (Winlink)", Settings.Get("wlPatVer"), "ok", pk, "Also in the kit's station, so Winlink works from the kit.");
+            }
+            catch (Exception ex) { Item(m, "pat", "Pat (Winlink)", "", "failed", "", WlMail.Blocked(ex.Message) ?? ex.Message); }
+            // 4. VARA installers, from Winlink's download site
+            step = "VARA installers"; Pub();
+            try
+            {
+                string list; using (var r = Get("https://downloads.winlink.org/VARA%20Products/", 20000)) using (var sr = new StreamReader(r.GetResponseStream())) list = sr.ReadToEnd();
+                foreach (var kv in new[] { new[] { "varafm", "VARA FM" }, new[] { "varahf", "VARA HF" } })
+                {
+                    var mm = System.Text.RegularExpressions.Regex.Match(list, "href=\"([^\"]*" + kv[1].Replace(" ", "(?:%20| )") + "(?:%20| )v([0-9.]+)[^\"]*setup\\.zip)\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (!mm.Success) { Item(m, kv[0], kv[1] + " installer", "", "failed", "", "Winlink's download page didn't list it. Get it from rosmodem.wordpress.com."); continue; }
+                    string href = System.Net.WebUtility.HtmlDecode(mm.Groups[1].Value), ver = mm.Groups[2].Value;
+                    string url = href.StartsWith("http") ? href : new Uri(new Uri("https://downloads.winlink.org/VARA%20Products/"), href).ToString();
+                    string to = Path.Combine(kit, "Installers", kv[1] + " v" + ver + " setup.zip");
+                    if (!File.Exists(to)) { step = "Downloading " + kv[1] + " " + ver; Pub(); Download(url, to); foreach (var old in Directory.GetFiles(Path.Combine(kit, "Installers"), kv[1] + " v*setup.zip")) if (old != to) try { File.Delete(old); } catch { } }
+                    Item(m, kv[0], kv[1] + " installer", ver, "ok", to, "Run it on each PC. Your registration code is entered on that PC, never kept in the kit.");
+                }
+            }
+            catch (Exception ex) { foreach (var k in new[] { "varafm", "varahf" }) if (!m.ContainsKey(k)) Item(m, k, k == "varafm" ? "VARA FM installer" : "VARA HF installer", "", "failed", "", "Couldn't reach Winlink's download site: " + ex.Message); }
+            // 5. Drivers
+            step = "Drivers"; Pub();
+            try
+            {
+                string to = Path.Combine(kit, "Drivers", "CP210x_Universal_Windows_Driver.zip");
+                Download("https://www.silabs.com/documents/public/software/CP210x_Universal_Windows_Driver.zip", to);
+                Item(m, "cp210x", "Silicon Labs CP210x driver", "", "ok", to, "For the Digirig, IC-7300, TS-590, FT-991A and most radio cables. Unzip it, right-click silabser.inf, Install.");
+            }
+            catch (Exception ex) { Item(m, "cp210x", "Silicon Labs CP210x driver", "", "failed", "", ex.Message); }
+            string links = Path.Combine(kit, "Drivers", "Other drivers.txt");
+            File.WriteAllText(links, "Drivers that have to be downloaded from the maker's own site (save them in this folder):\r\n\r\n"
+                + "FTDI (many programming cables, SignaLink-style interfaces): https://ftdichip.com/drivers/vcp-drivers/\r\n"
+                + "Kenwood TH-D74/TH-D75 USB (virtual COM port): https://www.kenwood.com/i/products/info/amateur/software_download.html\r\n"
+                + "Icom USB driver (IC-7300, IC-705, IC-9700, IC-7100, IC-7610): https://www.icomjapan.com/support/\r\n"
+                + "Yaesu virtual COM port driver (FT-991A, FTDX10, FTDX101, FT-710): https://www.yaesu.com/ (Support, then the radio's page)\r\n");
+            Item(m, "otherdrivers", "Other drivers (FTDI, Kenwood, Icom, Yaesu)", "", "links", links, "Their makers don't allow direct downloads; the file has each one's page. Save them in the Drivers folder.");
+            // 6. The newest CommsUnit release, for updates without internet
+            step = "The newest CommsUnit release"; Pub();
+            try
+            {
+                string json; using (var r = Get("https://api.github.com/repos/WA7JH/commsunit/releases/latest", 20000)) using (var sr = new StreamReader(r.GetResponseStream())) json = sr.ReadToEnd();
+                var rel = Program.Json.DeserializeObject(json) as Dictionary<string, object>; string tag = Convert.ToString(rel["tag_name"]).TrimStart('v');
+                var asset = ((System.Collections.IEnumerable)rel["assets"]).OfType<Dictionary<string, object>>().FirstOrDefault(a => Convert.ToString(a["name"]).EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
+                if (asset == null) throw new Exception("the release has no zip");
+                string to = Path.Combine(kit, "Updates", "CommsUnit-" + tag + ".zip");
+                if (!File.Exists(to)) { Download(Convert.ToString(asset["browser_download_url"]), to); foreach (var old in Directory.GetFiles(Path.Combine(kit, "Updates"), "CommsUnit-*.zip")) if (old != to) try { File.Delete(old); } catch { } }
+                Item(m, "release", "CommsUnit release " + tag, tag, "ok", to, "Unzip it into a Dire Wolf folder to install CommsUnit on a PC. A CommsUnit without internet updates from it.");
+            }
+            catch (Exception ex) { Item(m, "release", "CommsUnit release", "", "failed", "", ex.Message); }
+            // 7. Maps: what's been seen, in the station copy
+            try
+            {
+                string td = Path.Combine(data, "tiles"); int t = Directory.Exists(td) ? Directory.GetFiles(td, "*.png", SearchOption.AllDirectories).Length : 0;
+                Item(m, "maps", "Map tiles", t + " tiles", t > 0 ? "ok" : "none", td, "Every part of the map viewed before the kit's station was copied (and everything viewed from the kit since) works without internet.");
+            }
+            catch { }
+            File.WriteAllText(Path.Combine(kit, "README.txt"), "CommsUnit go-kit, built " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + " by CommsUnit " + Updater.CurrentText + ".\r\n\r\n"
+                + "Run the station from here: CommsUnit\\CommsUnit.exe. It keeps its settings, mail and maps in CommsUnit\\data.\r\n"
+                + "Install on a PC: Updates\\CommsUnit-<version>.zip (unzip it into a Dire Wolf folder).\r\n"
+                + "Winlink: Pat is included. VARA FM and VARA HF: Installers folder (enter your registration on each PC).\r\n"
+                + "Drivers: Drivers folder; Other drivers.txt says where to get the rest.\r\n");
+            m["built"] = Jobs.Now(); Save(m);
+            Log.Write("Go-kit: built in " + kit);
+        }
+        // An update without internet: the kit's release, when it's newer than this CommsUnit.
+        public static bool OfferUpdate()
+        {
+            try
+            {
+                var d = KitDir; if (d == null) return false; var u = Path.Combine(d, "Updates"); if (!Directory.Exists(u)) return false;
+                foreach (var z in Directory.GetFiles(u, "CommsUnit-*.zip"))
+                {
+                    Version v; if (!Version.TryParse(Path.GetFileNameWithoutExtension(z).Substring(10), out v) || !(v > Updater.Current3)) continue;
+                    var tmp = Path.Combine(Updater.Dir, "from-kit.zip"); Directory.CreateDirectory(Updater.Dir); File.Copy(z, tmp, true);
+                    Updater.Adopt(tmp, "the go-kit"); return true;
+                }
+            }
+            catch (Exception ex) { Log.Write("Go-kit: couldn't use the kit's update: " + ex.Message); }
+            return false;
+        }
+        public static void Open(string path)
+        {
+            if (string.IsNullOrEmpty(path)) path = KitDir;
+            var kit = KitDir; if (kit == null || !Path.GetFullPath(path).StartsWith(Path.GetFullPath(kit), StringComparison.OrdinalIgnoreCase)) throw new Exception("That isn't in the kit.");
+            if (!Program.IsWindows) throw new Exception("Open it from the kit folder: " + path);
+            Process.Start(new ProcessStartInfo(File.Exists(path) ? "explorer.exe" : path) { Arguments = File.Exists(path) ? "/select,\"" + path + "\"" : "", UseShellExecute = true });
+        }
+    }
+
     static class Updater
     {
         const string Latest = "https://api.github.com/repos/WA7JH/commsunit/releases/latest";
@@ -11866,6 +12053,7 @@ namespace CommsUnit
         public static bool AutoInstall { get { return Settings.Get("updAuto") == "true"; } }
         static Version V(string s) { try { s = (s ?? "").Trim().TrimStart('v', 'V'); var v = new Version(s); return new Version(v.Major, v.Minor, Math.Max(0, v.Build)); } catch { return null; } }
         static Version Cur3 { get { var c = Current; return new Version(c.Major, c.Minor, Math.Max(0, c.Build)); } }
+        public static Version Current3 { get { return Cur3; } }
 
         public static Dictionary<string, object> Info()
         {
@@ -11936,7 +12124,7 @@ namespace CommsUnit
                 Adopt(tmp, "GitHub");
                 return Available != null ? "CommsUnit " + Available + " is ready to install." : "Checked.";
             }
-            catch (Exception ex) { lastErr = ex.Message; Log.Write("Updates: couldn't check: " + ex.Message); if (manual) throw new Exception("Couldn't check for updates: " + ex.Message); return null; }
+            catch (Exception ex) { if (GoKit.OfferUpdate()) return "No internet, so CommsUnit " + Available + " comes from the go-kit. It's ready to install."; lastErr = ex.Message; Log.Write("Updates: couldn't check: " + ex.Message); if (manual) throw new Exception("Couldn't check for updates: " + ex.Message); return null; }
             finally { busy = false; detail = ""; Pub(); }
         }
 
@@ -16537,6 +16725,14 @@ namespace CommsUnit
                     case "/icon.png": ServeResource(s, "icon.png", "image/png"); return;
                     case "/api/events": Sse(r, s); return;
                     case "/api/info": SendJson(s, Info()); return;
+                    case "/api/gokit":
+                        {
+                            var b = r.Method == "POST" ? Body(r) : new Dictionary<string, object>(); string act = Str(b, "action") ?? "status";
+                            if (act == "set") GoKit.SetDir(Str(b, "dir"));
+                            else if (act == "build") GoKit.Build();
+                            else if (act == "open") GoKit.Open(Str(b, "path"));
+                            SendJson(s, GoKit.Status()); return;
+                        }
                     case "/api/stationpos": SendJson(s, Station.Pos() ?? new Dictionary<string, object>()); return;   // 3.43: night mode at sunset
                     case "/api/run": Run(r, s); return;
                     case "/api/input": { var b = Body(r); Jobs.Input(Int(b, "job"), Str(b, "text") ?? ""); SendJson(s, Ok()); return; }

@@ -34,6 +34,19 @@ CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2o
 
 ---
 
+## Go-kit
+
+A **go-kit** is one folder, on a USB drive or anywhere you choose, with CommsUnit and everything it needs (3.44). Under **Configuration › Station › Go-kit**, choose where it goes (**Browse**), then **Build the kit**. Later, **Update the kit** fetches only what's newer. The list shows each piece, its version and when it was fetched, and **Show** opens it in File Explorer.
+
+- **CommsUnit** with **Dire Wolf**, in the kit's CommsUnit folder, marked portable: CommsUnit started from there keeps its settings, Winlink mail and map tiles in the kit (CommsUnit\data), not on the PC. Plug the drive into another Windows PC and run CommsUnit.exe: it's your station.
+- **Your station:** the first build copies this PC's settings, connections, Winlink mail and Pat, and every map tile you've viewed. After that the kit keeps its own station; rebuilding never overwrites it, and this PC's station isn't changed.
+- **Pat** (Winlink's engine). If Windows Security removes it (a false positive), the list says so.
+- **VARA FM and VARA HF installers**, from Winlink's download site. Run them on each PC; the registration code is entered there, never kept in the kit.
+- **Drivers:** the Silicon Labs CP210x driver (the Digirig, IC-7300, TS-590, FT-991A and most radio cables). The FTDI, Kenwood, Icom and Yaesu drivers have to come from their makers' sites: **Other drivers.txt** in the Drivers folder has each page.
+- **The newest CommsUnit release**, in the Updates folder: unzip it into a Dire Wolf folder to install CommsUnit on a PC. A CommsUnit that can't reach the internet updates from the kit.
+
+**Maps without internet:** the kit carries every part of the map that's been viewed, so view the area you'll need (zoomed in as far as you'll need it) before building the kit, or from the kit itself. OpenStreetMap doesn't allow downloading whole areas in advance, so CommsUnit doesn't.
+
 ## Night mode
 
 For operating in the dark (a darkened EOC, a vehicle, a field station at night), **night mode** turns the whole window dim red on black (3.43): text, buttons, the map, its icons and pictures. Dim red light barely disturbs eyes that have adjusted to the dark, the way ship bridges and astronomers use it. Click the **☾** button at the top of the window, or press **Ctrl+Shift+N**, to switch it on or off. Under **Station › App behavior**, **Night mode at sunset** turns it on at sunset and off at sunrise, at the station's position; switching it by hand turns that off. The choice is remembered on this computer. The shared map and the Roku stay in their normal colors.

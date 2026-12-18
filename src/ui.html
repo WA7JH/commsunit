@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CommsUnit</title>
-<link rel="icon" href="/icon.png?t=__TOKEN__">
+<link rel="icon" href="/icon.png?v=342&t=__TOKEN__">
 <link rel="stylesheet" href="/leaflet.css?t=__TOKEN__">
 <link rel="stylesheet" href="/mc.css?t=__TOKEN__">
 <style>
@@ -571,6 +571,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .conn-card .cc-st{font-size:12.5px;margin-top:5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .conn-card .cc-st .ok{color:var(--green)}.conn-card .cc-st .bad{color:var(--red)}.conn-card .cc-st .tx{color:var(--red);font-weight:700}
 .conn-card .cc-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.kittable{width:100%;border-collapse:collapse;font-size:13px}.kittable td{padding:6px 6px;border-top:1px solid var(--line);vertical-align:top}.kittable .km{width:18px;color:var(--green);font-weight:700}.kittable tr.failed .km,.kittable tr.blocked .km,.kittable tr.missing .km{color:var(--warn)}.kittable tr.links .km{color:var(--cyan)}
 .cc-lines{display:flex;flex-direction:column;gap:2px}.ccl i{font-style:normal;color:var(--muted);display:inline-block;min-width:78px}
 .radio-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}.radio-pick .rp{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm,6px);padding:8px 10px;color:inherit;cursor:pointer;font:inherit}.radio-pick .rp:hover,.radio-pick .rp:focus-visible{border-color:var(--amber-dim)}.radio-pick .rp.on{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}.radio-pick .rp b{display:block;font-size:13px}.radio-pick .rp span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
 .ifx{align-items:flex-start;padding:4px 0}.found{list-style:none;margin:0;padding:0;font-size:13px}.found li{padding:2px 0}.found li.ok{color:var(--green,#6c6)}.found li.bad{color:var(--red)}
@@ -1481,6 +1482,13 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <label class="check"><input type="checkbox" id="updAutoCheck"> Check for updates automatically, every hour</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="updAutoInstall"> Install updates automatically</label>
         <p class="hint" style="margin-top:8px">Updates come from the project's GitHub releases. A linked station gets them from the services host over the links, so a station without internet can update too. Installing restarts CommsUnit for about 15 seconds. Shortcuts to CommsUnit on the desktop, in the Start menu and on the taskbar keep working after an update.</p>
+      </div>
+      <div class="panel" id="kitPanel">
+        <h2>Go-kit</h2>
+        <p class="hint" style="margin:0 0 10px">One folder with CommsUnit and everything it needs: Dire Wolf, Pat, the VARA installers, radio drivers, your station's settings and mail, and the map tiles seen so far. Put it on a USB drive to run the station on any Windows PC, or to install and update CommsUnit without internet.</p>
+        <div class="field"><label class="l" for="kitDir">Where the kit goes</label><div class="inline"><input id="kitDir" placeholder="E:\CommsUnit Kit" data-nosave><button class="btn sm" data-pick="folder" data-target="kitDir" type="button">Browse</button></div><span class="hint" id="kitFree"></span></div>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary" id="kitBuild" type="button">Build the kit</button><button class="btn sm" id="kitOpen" type="button" hidden>Open the kit folder</button><span class="small muted" id="kitStep" aria-live="polite"></span></div>
+        <div id="kitList" style="margin-top:10px"></div>
       </div>
     </div>
 
@@ -2437,6 +2445,7 @@ function connectEvents(){
     if (ev.type === 'geofences'){ GEO.load(); return; }
     if (ev.type === 'serviceRemoving'){ if (ev.error) WSVC.removing(ev.error); return; }
     if (ev.type === 'update'){ UPD.onEvent(ev); return; }
+    if (ev.type === 'gokit'){ GOKIT.render(ev); return; }
     if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
     if (ev.type === 'moved'){ UPD.moved(ev.url); return; }
     if (ev.type === 'addr'){ ADDRCFG.onEvent(ev); return; }
@@ -2496,6 +2505,7 @@ function connectEvents(){
     else if (ev.type === 'geofences'){ GEO.load(); return; }
     else if (ev.type === 'serviceRemoving'){ if (ev.error) WSVC.removing(ev.error); return; }
     else if (ev.type === 'update'){ UPD.onEvent(ev); return; }
+    else if (ev.type === 'gokit'){ GOKIT.render(ev); return; }
     else if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
     else if (ev.type === 'moved'){ UPD.moved(ev.url); return; }
     else if (ev.type === 'addr'){ ADDRCFG.onEvent(ev); return; }
@@ -2571,6 +2581,29 @@ const NIGHT = {
     document.addEventListener('keydown', e => { if (e.ctrlKey && e.shiftKey && (e.key === 'N' || e.key === 'n')) { e.preventDefault(); this.toggle(); } });
   }
 };
+/* ---- 3.44: the go-kit */
+const GOKIT = {
+  st:null,
+  async load(){ try { this.render(await api('/api/gokit')); } catch(e){} },
+  render(st){
+    this.st = st; if (!$('#kitPanel')) return;
+    if (document.activeElement !== $('#kitDir')) $('#kitDir').value = st.dir || '';
+    $('#kitFree').textContent = st.portable ? 'This CommsUnit is running from a kit.' : st.free || '';
+    $('#kitBuild').textContent = st.busy ? 'Building…' : (st.items || []).length ? 'Update the kit' : 'Build the kit';
+    $('#kitBuild').disabled = !!st.busy; $('#kitOpen').hidden = !st.exists;
+    $('#kitStep').textContent = st.busy ? st.step + '…' : st.error ? '⚠ ' + st.error : '';
+    const mark = {ok:'✓', links:'↗', none:'•', missing:'⚠', failed:'⚠', blocked:'⚠'};
+    $('#kitList').innerHTML = (st.items || []).length ? `<table class="kittable"><tbody>${st.items.map(i => `<tr class="${i.state}"><td class="km">${mark[i.state] || '•'}</td><td><b>${esc(i.name)}</b>${i.ver ? ` <span class="muted small">${esc(i.ver)}</span>` : ''}<div class="hint">${esc(i.note || '')}</div></td><td class="small muted" style="white-space:nowrap">${i.at ? new Date(i.at).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : ''}</td><td>${i.path ? `<button class="btn sm" type="button" data-kitopen="${esc(i.path)}">Show</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '';
+  }
+};
+document.addEventListener('change', async e => { if (e.target.id !== 'kitDir') return; try { GOKIT.render(await api('/api/gokit', {action:'set', dir:e.target.value})); toast('The kit goes in ' + (e.target.value || '(nowhere yet)') + '.'); } catch(err){ toast(err.message, true); } });
+document.addEventListener('click', async e => {
+  const t = e.target.closest('#kitBuild, #kitOpen, [data-kitopen]'); if (!t) return;
+  try {
+    if (t.id === 'kitBuild') { if ($('#kitDir').value.trim() !== (GOKIT.st && GOKIT.st.dir || '')) await api('/api/gokit', {action:'set', dir:$('#kitDir').value}); GOKIT.render(await api('/api/gokit', {action:'build'})); }
+    else await api('/api/gokit', {action:'open', path:t.dataset.kitopen || ''});
+  } catch(err){ toast(err.message, true); }
+});
 function go(page){
   const cur = $('section[data-page].on');
   if (cur && cur.dataset.page !== page && SAVE.unsavedOn(cur.dataset.page).length && !confirm('You have unsaved changes on ' + (cur.dataset.title || 'this page') + '. Leave without saving them?')) return;
@@ -2582,7 +2615,7 @@ function go(page){
   $('#scroller').scrollTop = 0;
   try { localStorage.setItem('dws.page', page); } catch(e){}
   if (page==='setup' && typeof WLM !== 'undefined') WLM.settings();
-  if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); }
+  if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); GOKIT.load(); }
   if (page==='gpx') gxRefresh();
   if (page==='net') NET.load();
   if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);

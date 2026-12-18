@@ -1016,6 +1016,18 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.44.0
+- Go-kit (Configuration > Station > Go-kit): choose a folder or USB drive
+  and click Build the kit. It gathers CommsUnit and Dire Wolf (ready to run
+  from the kit on any Windows PC, keeping their settings, mail and maps in
+  the kit), your station's settings, Winlink mail and Pat, the map tiles
+  you've viewed, the VARA FM and VARA HF installers, the Silicon Labs
+  CP210x driver (and where to get the others), and the newest CommsUnit
+  release. Update the kit fetches only what's newer. A CommsUnit without
+  internet updates from the kit.
+- Fixed: the taskbar icon could stay amber after 3.42 (the window kept the
+  old picture). If a pinned shortcut still shows it, unpin and pin it again.
+
 What's new in 3.43.0
 - Night mode: everything in dim red on black, to keep your night vision in
   a dark EOC, a vehicle or a field station. The moon button at the top of
