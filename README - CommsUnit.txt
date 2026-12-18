@@ -1016,6 +1016,10 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.44.2
+- Digipeaters on the map are their tower and green signal arcs, without the
+  white disc behind them. On the map, the shared map and the Roku.
+
 What's new in 3.44.1
 - Buoys look like buoys: floating on the water, with a light tower when
   they're lighted. Fixed beacons show their daymark (a green square or red
