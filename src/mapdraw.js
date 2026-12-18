@@ -329,8 +329,11 @@ function wxStationSvg(e, z){
 }
 function digiSvg(e, z){
   const t = symOf(e)[0], ov = t && t !== '/' && t !== '\\' ? t : '';
-  const o = ov ? `<text x="25" y="29" text-anchor="middle" font-size="10" font-weight="800" font-family="Segoe UI,sans-serif" fill="#14324A" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(ov)}</text>` : '';
-  return `<span class="sym" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible"><path d="M16 10 L12 27 M16 10 L20 27 M13.3 21.5 H18.7 M14.5 16 H17.5 M10.5 27 H21.5" fill="none" stroke="#0E1A2B" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 10 L12 27 M16 10 L20 27 M13.3 21.5 H18.7 M14.5 16 H17.5 M10.5 27 H21.5" fill="none" stroke="#F2F5F8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.2 5.6 A6 6 0 0 0 11.2 14.4 M20.8 5.6 A6 6 0 0 1 20.8 14.4 M7.8 3.2 A10 10 0 0 0 7.8 16.8 M24.2 3.2 A10 10 0 0 1 24.2 16.8" fill="none" stroke="#0E1A2B" stroke-width="4" stroke-linecap="round"/><path d="M11.2 5.6 A6 6 0 0 0 11.2 14.4 M20.8 5.6 A6 6 0 0 1 20.8 14.4 M7.8 3.2 A10 10 0 0 0 7.8 16.8 M24.2 3.2 A10 10 0 0 1 24.2 16.8" fill="none" stroke="#3FD17A" stroke-width="1.9" stroke-linecap="round"/><circle cx="16" cy="10" r="2.6" fill="#3FD17A" stroke="#0E1A2B" stroke-width="1.4"/>${o}</svg></span>`;
+  const s = Math.max(14, Math.round(z * 0.62));
+  const o = ov ? `<text x="25" y="29" text-anchor="middle" font-size="11" font-weight="800" font-family="Segoe UI,sans-serif" fill="#14324A" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(ov)}</text>` : '';
+  const pole = 'M16 11 V28.5 M12.5 28.5 H19.5 M10.5 9.6 H21.5';
+  const ant = [8.6, 14.6, 20.6].map(x => `<rect x="${x}" y="2.5" width="2.8" height="8.6" rx=".7"/>`).join('');
+  return `<span class="sym" style="width:${z}px;height:${z}px;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 32 32" style="width:${s}px;height:${s}px;overflow:visible"><path d="${pole}" fill="none" stroke="#0E1A2B" stroke-width="5" stroke-linecap="round"/><path d="${pole}" fill="none" stroke="#F2F5F8" stroke-width="2.4" stroke-linecap="round"/><g fill="#3FD17A" stroke="#0E1A2B" stroke-width="1.5">${ant}</g>${o}</svg></span>`;
 }
 function eocSvg(e, z){
   const night = NIGHT_ON() && isNight(e.lat, e.lon); e._nl = night;
@@ -446,6 +449,7 @@ function symHtml(t, c, size){
   if (t && t !== '/' && t !== '\\') { const o = t.charCodeAt(0) - 33; if (o >= 0 && o < 94) h += `<span style="position:absolute;inset:0;background:url(/sym2.png?t=${TOKEN}) ${pos(o)} / ${sz}"></span>`; }
   return h + '</span>';
 }
+SHIP_ICONS.hosp = {n:'Hospital ship', b:'<path d="M12 0.8C14.4 3.2 15.4 5.9 15.4 7.4V22.2Q15.4 23.2 14.4 23.2H9.6Q8.6 23.2 8.6 22.2V7.4C8.6 5.9 9.6 3.2 12 0.8z" fill="#F2F4F6" stroke="#10161B" stroke-width="0.7"/><rect x="8.75" y="11.2" width="0.5" height="9.6" fill="#1E8449"/><rect x="14.75" y="11.2" width="0.5" height="9.6" fill="#1E8449"/><path d="M11.1 5.2h1.8v1.7h1.7v1.8h-1.7v1.7h-1.8V8.7H9.4V6.9h1.7z" fill="#D62828"/><rect x="9.8" y="12" width="4.4" height="4" rx="0.5" fill="#E4ECF0" stroke="#10161B" stroke-width=".35"/><rect x="10.2" y="12.4" width="3.6" height="0.7" rx="0.2" fill="#22303A"/><path d="M11.3 17.6h1.4v1.3H14v1.4h-1.3v1.3h-1.4v-1.3H10v-1.4h1.3z" fill="#D62828"/>', fy:0.8, ry:23.2, hw:3.4, sail:false, hosp:true};
 Object.assign(SHIP_ICONS, KT_ICONS);
 const MAPDRAW = {
 lab(text, z){ const f = Math.max(10, Math.min(14, Math.round(z*0.48))); return `<span class="lab" style="left:${z+2}px;top:${Math.round((z-f-4)/2)}px;font-size:${f}px">${text}</span>`; },

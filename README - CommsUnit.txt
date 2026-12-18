@@ -1016,6 +1016,11 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.45.1
+--------------------
+- The shared map (web view) now shows hospital ships with their own icon and
+  flashing blue light, and the new monopole digipeater icon.
+
 What's new in 3.45.0
 --------------------
 - Digipeaters are drawn as a small monopole cell tower with three green

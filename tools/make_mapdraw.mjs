@@ -24,7 +24,7 @@ for (const n of ast.body) {
 }
 // statements that add to a declaration after it (Object.assign(SHIP_ICONS, KT_ICONS))
 const extras = [];
-for (const n of ast.body) if (n.type === 'ExpressionStatement') { const s = js.slice(n.start, n.end); if (/^Object\.assign\((SHIP_ICONS|VEH|AC_SHAPES)\b/.test(s)) extras.push(s); }
+for (const n of ast.body) if (n.type === 'ExpressionStatement') { const s = js.slice(n.start, n.end); if (/^(Object\.assign\((SHIP_ICONS|VEH|AC_SHAPES)\b|(SHIP_ICONS|VEH|AC_SHAPES)\.\w+ = )/.test(s)) extras.push(s); }
 // MAP's icon and symPic methods
 let mapMethods = '';
 for (const n of ast.body) if (n.type === 'VariableDeclaration') for (const d of n.declarations) if (d.id.name === 'MAP' && d.init && d.init.type === 'ObjectExpression')
