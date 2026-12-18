@@ -9,7 +9,8 @@ function wxLabel(w){
   const wind = sp != null ? (sp === 0 && !g ? 'calm' : (w.dir != null ? compass(w.dir)+' ' : '') + sp + (km ? ' km/h' : ' mph') + (g > sp ? ' g'+g : '')) : '';
   return [t, wind].filter(Boolean).join(' · ');
 }
-function atonStyle(t){
+function atonStyle(t){ const st = atonStyle0(t); st.float = t >= 20 && t <= 31; return st; }
+function atonStyle0(t){
   if ([24,13].includes(t)) return {kind:'can', fill:'#1E9E54', def:'Fl G 4s'};
   if ([25,14].includes(t)) return {kind:'nun', fill:'#D6333B', def:'Fl R 4s'};
   if ([26,15].includes(t)) return {kind:'can', fill:'#1E9E54', band:'#D6333B', def:'Fl (2+1) G 6s'};
@@ -83,8 +84,11 @@ function atonSvg(st, z, virt){
   const dash = virt ? ' stroke-dasharray="2.5 2"' : '', stroke = virt ? '#E4ECF0' : '#10161B', f = virt ? 'none' : st.fill;
   const band = st.band && !virt ? st.band : null;
   let body;
-  if (st.kind === 'can') body = `<rect x="7" y="7" width="10" height="11" rx="1" fill="${f}" stroke="${stroke}" stroke-width="1.3"${dash}/>` + (band ? `<rect x="7.6" y="11" width="8.8" height="3" fill="${band}"/>` : '');
-  else if (st.kind === 'nun') body = `<path d="M12 5L17.5 18H6.5Z" fill="${f}" stroke="${stroke}" stroke-width="1.3" stroke-linejoin="round"${dash}/>` + (band ? `<rect x="9" y="12" width="6" height="2.6" fill="${band}"/>` : '');
+  // 3.44.1: buoys look like buoys: floating on a waterline, with a light tower on top when lighted
+  const water = `<ellipse cx="12" cy="20" rx="8" ry="1.7" fill="#3B6E9E" opacity="${virt ? .35 : .75}"/>`, tower = lit => lit && !virt ? `<path d="M10.6 9.5L11.3 4.6h1.4l.7 4.9" fill="none" stroke="${stroke}" stroke-width="1.1"/><path d="M10.4 4.6h3.2" stroke="${stroke}" stroke-width="1.1"/>` : '';
+  if (!st.float && (st.kind === 'can' || st.kind === 'nun')) body = `<path d="M12 12v8.5M9.5 20.5h5" stroke="${virt ? '#E4ECF0' : '#8A9399'}" stroke-width="1.4"${dash}/>` + (st.kind === 'can' ? `<rect x="7.5" y="3.5" width="9" height="9" fill="${f}" stroke="${stroke}" stroke-width="1.2"${dash}/>` : `<path d="M12 3L17 12H7Z" fill="${f}" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"${dash}/>`) + (band ? `<rect x="8" y="7" width="8" height="2.2" fill="${band}"/>` : '');   // a fixed beacon: a daymark on a post
+  else if (st.kind === 'can') body = water + tower(st.lit) + `<path d="M7.5 19.5L8.3 9.5h7.4l.8 10z" fill="${f}" stroke="${stroke}" stroke-width="1.3" stroke-linejoin="round"${dash}/>` + (band ? `<rect x="8.1" y="13" width="7.8" height="2.6" fill="${band}"/>` : '');
+  else if (st.kind === 'nun') body = water + tower(st.lit) + `<path d="M12 ${st.lit ? 9 : 6}L17 19.5H7Z" fill="${f}" stroke="${stroke}" stroke-width="1.3" stroke-linejoin="round"${dash}/>` + (band ? `<rect x="9.6" y="14" width="4.8" height="2.4" fill="${band}"/>` : '');
   else if (st.kind === 'pillar') body = `<path d="M9 18L10.5 7h3L15 18Z" fill="${f}" stroke="${stroke}" stroke-width="1.2"${dash}/>` + (band ? `<rect x="9.8" y="11" width="4.4" height="3" fill="${band}"/>` : '') + (st.top ? {NN:'<path d="M10 5l2-3 2 3zM10 8l2-3 2 3z" fill="#141414"/>', SS:'<path d="M10 2l2 3 2-3zM10 5l2 3 2-3z" fill="#141414"/>', EE:'<path d="M10 4.5l2-3 2 3zM10 4.5l2 3 2-3z" fill="#141414"/>', WW:'<path d="M10 1.5l2 3 2-3zM10 7.5l2-3 2 3z" fill="#141414"/>'}[st.top] || '' : '');
   else if (st.kind === 'sphere') body = `<circle cx="12" cy="13" r="5" fill="${f}" stroke="${stroke}" stroke-width="1.3"${dash}/>` + (band && !virt ? '<path d="M10.2 8.4v9.2M13.8 8.4v9.2" stroke="#fff" stroke-width="1.4"/>' : '');
   else if (st.kind === 'light') body = `<path d="M10 19h4l-.8-9h-2.4z" fill="${f === 'none' ? 'none' : '#E9EDF0'}" stroke="${stroke}" stroke-width="1.2"${dash}/><path d="M9 19h6" stroke="${stroke}" stroke-width="1.4"/>`;
@@ -517,7 +521,7 @@ symPic(e, z){
   },
 atonIcon(e, z){
     const st = atonStyle(e.atype), zz = Math.max(14, Math.round(z * 0.85));
-    const ch = !e.virt ? lightChar((e.ll && e.ll.char) || st.def) : null;
+    const ch = !e.virt ? lightChar((e.ll && e.ll.char) || st.def) : null; st.lit = !!ch;
     const lamp = ch ? `<span class="lamp" style="width:${Math.max(5, Math.round(zz/4))}px;height:${Math.max(5, Math.round(zz/4))}px;top:${Math.round(zz*0.08)}px"></span>` : '';
     const off = e.off ? `<span class="offpos" title="Reported off position">!</span>` : '';
     return {html:atonSvg(st, zz, e.virt) + lamp + off + MAPDRAW.lab(esc(e.label), zz), z:zz, ch};

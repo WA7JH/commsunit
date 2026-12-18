@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.44.0.0")]
+[assembly: AssemblyVersion("3.44.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.44.0.0")]
+[assembly: AssemblyFileVersion("3.44.1.0")]
 
 namespace CommsUnit
 {
@@ -15731,12 +15731,21 @@ namespace CommsUnit
     // ---------------------------------------------------------------- UI window
     static class Ui
     {
+        static bool BrowserRunning(string profile) { try { return File.Exists(Path.Combine(profile, "lockfile")) && IsLocked(Path.Combine(profile, "lockfile")); } catch { return false; } }
+        static bool IsLocked(string f) { try { using (File.Open(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) return false; } catch { return true; } }
         public static int PageLoads;   // pages served since this copy started
         public static void Launch(string url) { Launch(url, null); }
         public static void Launch(string url, string kind)
         {
             if (!Program.IsWindows) { Log.Write("Would open window: " + url); return; }
             string profile = Path.Combine(Program.AppDataDir, "WebView");
+            // 3.44.1: the window's taskbar picture is the page's icon, which the browser keeps in its profile. After the
+            // 3.42 logo it kept showing the old one, so forget the stored icons once per version (before the browser starts).
+            if (Settings.Get("iconReset") != Updater.CurrentText && !BrowserRunning(profile))
+            {
+                foreach (var f in new[] { "Favicons", "Favicons-journal" }) try { var fp = Path.Combine(profile, "Default", f); if (File.Exists(fp)) File.Delete(fp); } catch { }
+                Settings.Set("iconReset", Updater.CurrentText);
+            }
             string common = "--app=\"" + url + "\" --user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check " +
                             (kind == "map" ? "--window-size=1280,860 " : "--window-size=1440,920 ") + "--disable-features=Translate,msEdgeSidebarV2 --disable-sync --autoplay-policy=no-user-gesture-required";   // the emergency squawk alarm must sound without a click first
             foreach (var exe in BrowserCandidates())

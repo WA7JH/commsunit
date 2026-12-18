@@ -1016,6 +1016,15 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.44.1
+- Buoys look like buoys: floating on the water, with a light tower when
+  they're lighted. Fixed beacons show their daymark (a green square or red
+  triangle) on a post. On the map, the shared map and the Roku.
+- Fixed: a buoy's light stopped flashing after its details were updated.
+- Fixed: the window's taskbar icon could stay orange after the new logo.
+  CommsUnit now clears the stored icon once after an update. Quit
+  CommsUnit fully (tray icon > Quit) and start it again to see it.
+
 What's new in 3.44.0
 - Go-kit (Configuration > Station > Go-kit): choose a folder or USB drive
   and click Build the kit. It gathers CommsUnit and Dire Wolf (ready to run
