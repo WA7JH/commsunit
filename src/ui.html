@@ -9,9 +9,14 @@
 <link rel="stylesheet" href="/mc.css?t=__TOKEN__">
 <style>
 :root{
-  --chassis:#1B262E; --panel:#22303A; --raised:#2B3B46; --well:#162027; --line:#344652; --line2:#425765;
-  --ink:#E4ECF0; --muted:#8FA2AF; --faint:#647885;
-  --amber:#F0B03C; --amber-dim:#6B5428; --red:#F26B5B; --cyan:#62C6D3; --green:#74CF92;
+  /* 3.42: navy, with #69BE28 green for buttons and selection. Warnings keep amber (--warn), and never rely on color
+     alone (a ⚠ and an outline), since green and amber look alike to many color-blind eyes. "All is well" is teal. */
+  --chassis:#0E1A2B; --panel:#14243A; --raised:#1B2F4B; --well:#0A1422; --line:#233957; --line2:#2E4A6F;
+  --ink:#E6EDF5; --muted:#93A7C3; --faint:#647A9C;
+  --accent:#69BE28; --accent-dim:#2E5716; --on-accent:#0B1A04; --accent-tint:rgba(105,190,40,.14);
+  --warn:#F0B03C; --warn-dim:#6B5428;
+  --amber:var(--accent); --amber-dim:var(--accent-dim);   /* older name for the accent */
+  --red:#F26B5B; --cyan:#62C6D3; --green:#45D0B0;
   --display:'Bahnschrift','DIN Alternate','Barlow','Segoe UI',system-ui,sans-serif;
   --body:'Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,sans-serif;
   --mono:'Cascadia Mono','Cascadia Code',Consolas,'DejaVu Sans Mono',monospace;
@@ -57,8 +62,8 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 .top .right{margin-left:auto;display:flex;gap:8px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:20px;padding:3px 10px;font-size:12.5px;color:var(--muted);white-space:nowrap}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
-.chip.run{color:var(--ink);border-color:#3d6b52}
-.chip.run i{background:var(--green);box-shadow:0 0 0 3px rgba(116,207,146,.18)}
+.chip.run{color:var(--ink);border-color:#2c6b60}
+.chip.run i{background:var(--green);box-shadow:0 0 0 3px rgba(69,208,176,.18)}
 .chip.tx i{background:var(--red)}
 .scroll{flex:1;overflow:auto;padding:20px 24px 40px}
 section[data-page]{display:none}
@@ -91,7 +96,17 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line2);background:var(--raised);border-radius:var(--r-sm);padding:7px 14px;cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:var(--muted)}
 .btn:disabled{opacity:.45;cursor:default}
-.btn.primary{background:var(--amber);border-color:var(--amber);color:#1d1606;font-weight:600}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:var(--on-accent);font-weight:600}
+/* 3.42: every Save works the same: muted until something changes, lit with "Unsaved changes" beside it when it does,
+   then "Saved ✓" (or "Not saved") on the button itself. */
+.btn.save{min-width:86px;transition:filter .15s,opacity .15s}
+.btn.save:not(.dirty):not(.done):not(:hover):not(:focus-visible){filter:saturate(.35) brightness(.82)}
+.btn.save.done{background:var(--green);border-color:var(--green)}
+.btn.save.fail{background:var(--red);border-color:var(--red);color:#1a0604}
+.unsaved{font-size:12px;color:var(--warn);margin-left:8px;white-space:nowrap;align-self:center}.unsaved::before{content:'⚠ '}
+.netpill.warn i,.netpill.bad i,.netpill.offline i{display:none}
+.netpill.warn::before,.netpill.bad::before,.netpill.offline::before{content:'⚠';font-size:12px;line-height:1}
+.chip.bad{color:var(--red);border-color:var(--red)}.chip.bad::before,.chip.lock::before{content:'⚠ '}
 .btn.primary:hover{filter:brightness(1.08)}
 .btn.keyed{background:var(--red);border-color:var(--red);color:#1b0d0b;font-weight:600}
 .btn.danger{background:transparent;border-color:var(--red);color:var(--red)}
@@ -226,7 +241,7 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .keypad button{height:34px;border-radius:var(--r-sm);border:1px solid var(--line2);background:var(--raised);font-family:var(--display);font-size:15px;cursor:pointer}
 .keypad button:hover{border-color:var(--amber)}
 
-.badge{margin-left:auto;background:var(--amber);color:#1d1606;border-radius:10px;font-size:11px;font-weight:700;padding:0 6px;min-width:18px;text-align:center;display:none}
+.badge{margin-left:auto;background:var(--amber);color:var(--on-accent);border-radius:10px;font-size:11px;font-weight:700;padding:0 6px;min-width:18px;text-align:center;display:none}
 .badge.show{display:inline-block}
 .errcard{display:flex;gap:14px;align-items:flex-start;border:1px solid #6b3a35;background:rgba(242,107,91,.08);border-radius:var(--r-md);padding:12px 16px;margin-bottom:12px}
 .errcard .ic{width:26px;height:26px;border-radius:50%;background:var(--red);color:#1b0d0b;display:grid;place-items:center;font-weight:800;flex:none}
@@ -259,8 +274,8 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .svcnav{border-right:1px solid var(--line);padding:8px 0;max-height:62vh;overflow:auto}
 .svccat{font:600 11.5px var(--body);color:var(--muted);padding:10px 16px 4px}
 .svcitem{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:7px 16px;cursor:pointer;font:500 13.5px var(--body);border-left:3px solid transparent}
-.svcitem:hover{background:var(--raised)}.svcitem.on{background:var(--raised);border-left-color:var(--acc,#F0B03C)}
-.svcitem:focus-visible{outline:2px solid var(--acc,#F0B03C);outline-offset:-2px}
+.svcitem:hover{background:var(--raised)}.svcitem.on{background:var(--raised);border-left-color:var(--acc,var(--accent))}
+.svcitem:focus-visible{outline:2px solid var(--acc,var(--accent));outline-offset:-2px}
 .svcform{max-height:62vh;overflow:auto}
 .svcsends{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--raised);font-size:12.5px;line-height:1.6;word-break:break-word}
 .svcsends:empty{display:none}
@@ -273,26 +288,26 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .netpill.ok i{background:var(--green)}
 .netpill.warn{color:#F5B94B;border-color:rgba(245,185,75,.55)} .netpill.warn i{background:#F5B94B}
 .netpill.bad{color:var(--red);border-color:rgba(242,107,91,.6)} .netpill.bad i{background:var(--red)}
-.netpill.offline{color:var(--amber);border-color:var(--amber-dim);background:rgba(240,176,60,.1)} .netpill.offline i{background:var(--amber)}
+.netpill.offline{color:var(--warn);border-color:var(--warn-dim);background:rgba(240,176,60,.1)} .netpill.offline i{background:var(--warn)}
 .netpill:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .offcard{display:flex;gap:18px;align-items:flex-start;margin-bottom:16px}
-.offcard.on{background:rgba(240,176,60,.09);border-color:var(--amber-dim)}
+.offcard.on{background:rgba(240,176,60,.09);border-color:var(--warn-dim)}
 .switch{flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;background:var(--line2);cursor:pointer;display:flex;justify-content:flex-start}
 .switch span{width:24px;height:24px;border-radius:12px;background:var(--ink)}
 .switch[aria-checked="true"]{background:var(--amber);justify-content:flex-end}
 .offlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
 .grid.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
-.netst.paused,.netst.quiet{background:rgba(240,176,60,.16);color:var(--amber)} .netst.down.bad{background:rgba(242,107,91,.16);color:var(--red)}
+.netst.paused,.netst.quiet{background:rgba(240,176,60,.16);color:var(--warn)} .netst.down.bad{background:rgba(242,107,91,.16);color:var(--red)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .offdlg{background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:12px;padding:22px 24px;max-width:480px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 .offdlg::backdrop{background:rgba(0,0,0,.45)}
-.simcap{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:1200;max-width:min(860px,86%);background:rgba(10,15,19,.88);color:#F4F7F9;border:1px solid rgba(240,176,60,.55);border-radius:12px;padding:12px 18px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;text-align:center}
-.simcap b{display:block;font:600 13px/1.3 var(--display);color:#F0B03C;margin-bottom:4px;letter-spacing:.02em}
+.simcap{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:1200;max-width:min(860px,86%);background:rgba(10,15,19,.88);color:#F4F7F9;border:1px solid rgba(105,190,40,.55);border-radius:12px;padding:12px 18px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;text-align:center}
+.simcap b{display:block;font:600 13px/1.3 var(--display);color:var(--accent);margin-bottom:4px;letter-spacing:.02em}
 .simcap span{font:500 18px/1.4 var(--body)}
 .simcap[hidden]{display:none}
 .simfocus{animation:sim-focus 1.2s ease-in-out 4}
-@keyframes sim-focus{0%,100%{filter:drop-shadow(0 0 0 rgba(240,176,60,0))}50%{filter:drop-shadow(0 0 10px #F0B03C) drop-shadow(0 0 4px #FFF)}}
-@media (prefers-reduced-motion: reduce){.simfocus{animation:none;filter:drop-shadow(0 0 8px #F0B03C)}}
+@keyframes sim-focus{0%,100%{filter:drop-shadow(0 0 0 rgba(105,190,40,0))}50%{filter:drop-shadow(0 0 10px var(--accent)) drop-shadow(0 0 4px #FFF)}}
+@media (prefers-reduced-motion: reduce){.simfocus{animation:none;filter:drop-shadow(0 0 8px var(--accent))}}
 .demobar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 24px;background:#3A3020;border-bottom:1px solid var(--amber-dim);color:var(--ink)}
 .demobar[hidden]{display:none}
 .demobar b{color:var(--amber)}
@@ -307,7 +322,7 @@ body.demo #cfText{filter:blur(6px);pointer-events:none}
 .netchip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6}
 .netchip span:empty{display:none}
 .netchip.off{opacity:1;color:#F5B94B;border-color:rgba(245,185,75,.55)}
-.netchip:focus-visible{outline:2px solid var(--acc,#F0B03C);outline-offset:2px;opacity:1}
+.netchip:focus-visible{outline:2px solid var(--acc,var(--accent));outline-offset:2px;opacity:1}
 .netst{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;background:var(--raised);color:var(--muted)}
 .netst.ok{background:rgba(46,160,90,.18);color:#5FD08A}.netst.down{background:rgba(245,185,75,.18);color:#F5B94B}
 .cfgwrap{display:grid;grid-template-columns:210px 1fr;gap:16px;align-items:start}
@@ -315,9 +330,9 @@ body.demo #cfText{filter:blur(6px);pointer-events:none}
 .cfgnav input{margin:4px 10px 8px;width:auto}
 .cfgitem{display:block;text-align:left;background:none;border:0;border-left:3px solid transparent;color:inherit;padding:8px 12px;cursor:pointer}
 .cfgitem b{display:block;font-size:13.5px}.cfgitem span{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
-.cfgitem:hover{background:var(--raised)}.cfgitem.on{background:var(--raised);border-left-color:var(--acc,#F0B03C)}
-.cfgitem:focus-visible{outline:2px solid var(--acc,#F0B03C);outline-offset:-2px}
-.cfghit{outline:2px solid var(--acc,#F0B03C);outline-offset:3px;border-radius:4px}
+.cfgitem:hover{background:var(--raised)}.cfgitem.on{background:var(--raised);border-left-color:var(--acc,var(--accent))}
+.cfgitem:focus-visible{outline:2px solid var(--acc,var(--accent));outline-offset:-2px}
+.cfghit{outline:2px solid var(--acc,var(--accent));outline-offset:3px;border-radius:4px}
 @media (max-width:900px){.cfgwrap{grid-template-columns:1fr}.cfgnav{position:static;flex-direction:row;flex-wrap:wrap}.cfgnav input{flex-basis:100%}}
 .mapwx #mapWxTime.stale{color:#F5B94B}
 .wxalert{border-color:#E11D48;color:#FFB4C1}
@@ -335,7 +350,7 @@ body.popup-open .wxalert-ctl{z-index:350}
 .wxcharts{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}.wxchart svg{color:var(--muted,#A9B6BF)}
 .wxkey{margin-left:auto;font-size:11.5px;background:none!important;padding:0!important}.wxkey i{display:inline-block;width:10px;height:3px;margin:0 4px 2px 8px;vertical-align:middle}
 .aprs.approx{opacity:.7}.aprs.approx::before{content:'';position:absolute;inset:-5px;border:1.5px dashed #9FB3BF;border-radius:50%}
-.blnrow{padding:6px 0;border-bottom:1px solid var(--line)}#blnCnt:not(:empty){background:var(--accent,#F0B03C);color:#10202a;border-radius:8px;padding:0 6px;font-size:11px;margin-left:4px}
+.blnrow{padding:6px 0;border-bottom:1px solid var(--line)}#blnCnt:not(:empty){background:var(--accent);color:#10202a;border-radius:8px;padding:0 6px;font-size:11px;margin-left:4px}
 .panel.dimmed{opacity:.55}
 .tring-lab{background:none;border:0}.tring-lab span{display:inline-block;transform:translate(-50%,-115%);font:600 11px/1 var(--body);white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
 .ltgnear-ctl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1140;pointer-events:none;background:rgba(16,22,27,.92);border:1px solid #344652;border-radius:8px;padding:6px 11px;color:#fff;font:600 12.5px/1.25 var(--body);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.4)}
@@ -392,9 +407,9 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .playbar{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:900;background:var(--panel,#1b232b);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:min(820px,calc(100% - 260px));box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .playbar select{width:auto;flex:0 0 auto}.playbar .pt{font:600 18px/1.1 var(--mono,monospace);min-width:13ch;text-align:center}.playbar input[type=range]{flex:1;min-width:200px}.playbar .pk{display:flex;gap:6px;flex-wrap:wrap;width:100%;font-size:12px}.playbar .pk span{border:1px solid var(--line);border-radius:999px;padding:1px 8px}.playbar .pk button{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 4px}
 .playmk{position:relative}.playmk .pl{position:absolute;left:100%;top:-4px;margin-left:4px;white-space:nowrap;font:600 11px/1.25 system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}.playmk .pl i{display:block;font-weight:400;font-style:normal;opacity:.85;max-width:240px;overflow:hidden;text-overflow:ellipsis}.playmk.dead{opacity:.35}
-.hostchip{cursor:pointer;gap:6px}.sochip{cursor:pointer;margin-left:6px}.svcchip{cursor:pointer}.chip.updchip{cursor:pointer;border-color:#F0B03C;color:#F0B03C}.chip.updchip i{background:#F0B03C}.cmdbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 0;border-top:1px solid var(--line,#2a3440)}.cmdbar[hidden],.thrform[hidden]{display:none}.cmdbar .btn{font-size:12.5px;padding:4px 10px}.cmdbar .sep{flex-basis:100%;height:0}.cmdbar .btn.ctx{border-color:var(--accent,#F0B03C);color:var(--accent,#F0B03C)}.thrform{margin:8px 12px 0;padding:10px 12px;border:1px solid var(--line,#2a3440);border-radius:8px;max-height:46vh;overflow:auto}.thrform .svcform{padding:0}#restartCover{position:fixed;inset:0;z-index:99999;background:rgba(10,14,18,.82);display:flex;align-items:center;justify-content:center}#restartCover[hidden]{display:none}.svcchip i{background:var(--ok,#3fb950)}.sochip.rejoin{border-color:var(--accent);color:var(--accent)}.hostchip .hdot{width:8px;height:8px;border-radius:50%;background:var(--ok,#3fb950);display:inline-block}.hostchip.amber .hdot{background:#F0B03C}.hostchip.red .hdot{background:#E5484D}.hostchip .harr{display:inline-block;width:10px;opacity:0;font-size:11px;transition:opacity .25s}.hostchip.flash .harr{opacity:1}
-.ncbtn{cursor:pointer;font-weight:600}.ncbtn.held{border-color:#F0B03C;color:#F0B03C}.ncbtn.req{border-color:var(--amber-dim)}.ncbtn.release{background:#F0B03C;color:#10161B;border-color:#F0B03C}
-.oreq{background:none;border:0}@keyframes oreqpulse{0%,100%{outline-color:#F0B03C}50%{outline-color:rgba(240,176,60,.2)}}
+.hostchip{cursor:pointer;gap:6px}.sochip{cursor:pointer;margin-left:6px}.svcchip{cursor:pointer}.chip.updchip{cursor:pointer;border-color:var(--accent);color:var(--accent)}.chip.updchip i{background:var(--accent)}.cmdbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 0;border-top:1px solid var(--line,#2a3440)}.cmdbar[hidden],.thrform[hidden]{display:none}.cmdbar .btn{font-size:12.5px;padding:4px 10px}.cmdbar .sep{flex-basis:100%;height:0}.cmdbar .btn.ctx{border-color:var(--accent);color:var(--accent)}.thrform{margin:8px 12px 0;padding:10px 12px;border:1px solid var(--line,#2a3440);border-radius:8px;max-height:46vh;overflow:auto}.thrform .svcform{padding:0}#restartCover{position:fixed;inset:0;z-index:99999;background:rgba(10,14,18,.82);display:flex;align-items:center;justify-content:center}#restartCover[hidden]{display:none}.svcchip i{background:var(--ok,#3fb950)}.sochip.rejoin{border-color:var(--accent);color:var(--accent)}.hostchip .hdot{width:8px;height:8px;border-radius:50%;background:var(--ok,#3fb950);display:inline-block}.hostchip.amber .hdot{background:var(--accent)}.hostchip.red .hdot{background:#E5484D}.hostchip .harr{display:inline-block;width:10px;opacity:0;font-size:11px;transition:opacity .25s}.hostchip.flash .harr{opacity:1}
+.ncbtn{cursor:pointer;font-weight:600}.ncbtn.held{border-color:var(--accent);color:var(--accent)}.ncbtn.req{border-color:var(--amber-dim)}.ncbtn.release{background:var(--accent);color:#10161B;border-color:var(--accent)}
+.oreq{background:none;border:0}@keyframes oreqpulse{0%,100%{outline-color:var(--accent)}50%{outline-color:rgba(105,190,40,.2)}}
 .notestack{position:fixed;right:16px;bottom:16px;z-index:1900;display:flex;flex-direction:column;gap:8px;max-width:560px}
 .notestack .note{margin:0;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .conv.on{background:var(--raised)}
@@ -421,10 +436,10 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 @media (prefers-reduced-motion: reduce){.tico .fr,.tico .fw{animation:none}}
 .mlico{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;flex:none;font-style:normal;margin-right:6px}
 .pp-sym{display:inline-flex;align-items:center;gap:6px;font-size:12px}.pp-sym .sym{flex:none}
-.aprs.followed .apacico{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
+.aprs.followed .apacico{outline:2px solid var(--accent);outline-offset:1px;border-radius:4px}
 .tgroup{position:relative}.tgcount{position:absolute;right:-8px;top:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#E5484D;color:#fff;font:700 10.5px/16px var(--body);text-align:center;box-shadow:0 0 0 1.5px #10161B}
-.aprs.followed .tico{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
-.aprs.followed .sym,.aprs.followed .vico{outline:2px solid #F0B03C;outline-offset:1px;border-radius:4px}
+.aprs.followed .tico{outline:2px solid var(--accent);outline-offset:1px;border-radius:4px}
+.aprs.followed .sym,.aprs.followed .vico{outline:2px solid var(--accent);outline-offset:1px;border-radius:4px}
 .vico{overflow:visible;display:inline-block;vertical-align:middle}
 .vico .fa circle,.vico .fb circle,.vico .fbeacon{display:none}.vico .fa,.vico .fb{opacity:.55}
 .vico.flash .fa circle,.vico.flash .fb circle,.vico.flash .fbeacon{display:inline}.vico.flash .fa,.vico.flash .fb{opacity:1}
@@ -465,7 +480,7 @@ body.mapOnly #mapPop,body.mapOnly #objPanel{display:none}
 .srcpick{display:grid;gap:6px;margin:4px 0 12px}
 .srcpick label{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);cursor:pointer}
 .srcpick label span{grid-column:2;color:var(--ink2);font-size:13px}
-.srcpick label:has(input:checked){border-color:#F0B03C;background:var(--raised)}
+.srcpick label:has(input:checked){border-color:var(--accent);background:var(--raised)}
 .sdrbox{border:1px solid var(--line);border-radius:var(--r-sm);padding:12px;margin-bottom:10px}
 .sdrdev{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .sdrdev:first-child{border-top:0}
@@ -481,7 +496,7 @@ body.mapOnly #mapPop,body.mapOnly #objPanel{display:none}
 .acico .hb{animation:sh-hb 1s steps(1,end) infinite}@keyframes sh-hb{0%{opacity:1}50%{opacity:.06}}
 @media (prefers-reduced-motion: reduce){.acico.shico > path:first-child{animation:none}}
 section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .mapview,section[data-page="map"].ctlhidden #mapNote{display:none}
-.mapctl-btn.primary{background:#F0B03C;color:#10161B;border-color:#F0B03C}
+.mapctl-btn.primary{background:var(--accent);color:#10161B;border-color:var(--accent)}
 .mapctl-btn{background:var(--raised);color:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:5px 10px;font:600 12.5px var(--display);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 #mapBox{--pp-bg:#FFFFFF;--pp-ink:#18222A;--pp-mute:#6A7780;--pp-line:#E5EAED;--pp-btn:#F0F3F5;--pp-btnh:#E2E8EC;--pp-acc:#0B6E99}
 #mapBox.dark{--pp-bg:#1C252C;--pp-ink:#E6EDF1;--pp-mute:#93A2AC;--pp-line:#2C3840;--pp-btn:#27323A;--pp-btnh:#323F48;--pp-acc:#62C6D3}
@@ -524,7 +539,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .pp{padding:14px 14px 12px}
 #mapBox .marker-cluster{background:rgba(98,198,211,.35)}
 #mapBox .marker-cluster div{background:rgba(27,38,46,.88);color:#E4ECF0;font:700 12px var(--display, system-ui)}
-#mapBox .marker-cluster-medium{background:rgba(240,176,60,.35)}
+#mapBox .marker-cluster-medium{background:rgba(105,190,40,.35)}
 #mapBox .marker-cluster-large{background:rgba(229,72,77,.35)}
 .aprs.stale{opacity:.45}
 .cfg-addbar{display:flex;justify-content:flex-end;margin:0 0 10px}.cfg-addbar select{width:auto;min-width:220px;font-weight:600}
@@ -540,7 +555,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .conn-card .cc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.conn-card .cc-top b{font-size:14px}
 .conn-card .cc-top .chips{display:flex;gap:5px;margin-left:auto;flex-wrap:wrap}
 .chip{font-size:11px;padding:1px 8px;border-radius:9px;background:var(--panel);border:1px solid var(--line2);color:var(--muted)}
-.chip.lock{color:var(--amber);border-color:var(--amber-dim)}
+.chip.lock{color:var(--warn);border-color:var(--warn-dim)}
 .chip.fn-aprs,.chip.fn-winlink,.chip.fn-packet,.chip.fn-adsb,.chip.fn-ais{color:var(--text);font-weight:600}
 .chip.shared{color:var(--green);border-color:var(--green)}
 .conn-h{margin:14px 0 6px;font-size:14px}
@@ -558,7 +573,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .conn-steps{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .conn-steps span{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--faint)}
 .conn-steps span i{font-style:normal;width:20px;height:20px;border-radius:10px;border:1px solid var(--line2);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
-.conn-steps span.on{color:var(--ink)}.conn-steps span.on i{background:var(--amber);border-color:var(--amber);color:#1b1408}
+.conn-steps span.on{color:var(--ink)}.conn-steps span.on i{background:var(--amber);border-color:var(--amber);color:var(--on-accent)}
 .conn-steps span.done i{background:var(--green);border-color:var(--green);color:#10241a}
 .conn-for{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .conn-for button{text-align:left;background:var(--panel);border:1px solid var(--line2);border-radius:7px;padding:10px 12px;color:var(--ink);cursor:pointer}
@@ -601,11 +616,11 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .ackey .cnt{color:var(--faint)}
 .ackey .only{font-size:11.5px;color:var(--faint);text-decoration:none;margin-left:2px}
 .ackey .only:hover{color:var(--ink)}
-.ackey .only.on{color:#F0B03C}
+.ackey .only.on{color:var(--accent)}
 .osymgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:4px;max-height:220px;overflow:auto;padding:6px;background:var(--well);border:1px solid var(--line);border-radius:var(--r-sm)}
 .osymgrid button{background:none;border:1px solid transparent;border-radius:6px;padding:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;min-width:0}
 .osymgrid button:hover{border-color:var(--line2);background:var(--raised)}
-.osymgrid button.on{border-color:#F0B03C;background:var(--raised)}
+.osymgrid button.on{border-color:var(--accent);background:var(--raised)}
 .osymgrid .none{grid-column:1/-1;color:var(--ink2);font-size:13px;padding:8px}
 .objrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .objrow:first-child{border-top:0}
@@ -646,7 +661,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .reflist{display:flex;flex-direction:column;gap:10px}
 .refdoc{display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px;flex-wrap:wrap}
 .refdoc .ri{width:38px;height:46px;border-radius:5px;background:var(--well);display:flex;align-items:center;justify-content:center;font:700 10px var(--mono);color:var(--muted);border:1px solid var(--line)}
-.refdoc.saved .ri{color:#F0B03C;border-color:#F0B03C}
+.refdoc.saved .ri{color:var(--accent);border-color:var(--accent)}
 .refdoc .rt{flex:1;min-width:240px}.refdoc .rt b{display:block}.refdoc .rt span{font-size:12.5px;color:var(--muted)}
 .refdoc .rb{display:flex;gap:6px;flex-wrap:wrap}.refdoc .rb a.btn{text-decoration:none}
 .formwrap{grid-template-columns:300px 1fr}
@@ -654,11 +669,11 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .wlstat{padding:6px 12px;border-bottom:1px solid var(--line);min-height:16px}
 .wlboxes{display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
 .wlboxes button{display:flex;justify-content:space-between;padding:7px 14px;background:none;border:0;border-left:3px solid transparent;color:var(--muted);font:inherit;font-size:13px;text-align:left;cursor:pointer}
-.wlboxes button.on{color:var(--ink);border-left-color:#F0B03C;font-weight:600;background:var(--chassis)}.wlboxes i{font-style:normal;color:#F0B03C}
+.wlboxes button.on{color:var(--ink);border-left-color:var(--accent);font-weight:600;background:var(--chassis)}.wlboxes i{font-style:normal;color:var(--accent)}
 .wlitem .wf{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}.wlitem b{display:block;font-weight:500;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wlitem.unread b{color:#F0B03C;font-weight:600}.wlitem .wc{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.wlitem .wc:empty{display:none}
+.wlitem.unread b{color:var(--accent);font-weight:600}.wlitem .wc{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.wlitem .wc:empty{display:none}
 .wlchip{display:inline-flex;align-items:center;gap:5px;border-radius:12px;padding:1px 8px;font-size:11.5px;border:1px solid var(--line2);color:var(--muted)}
-.wlchip.own{border-color:#F0B03C;color:#F0B03C}.wlchip.rd i{width:7px;height:7px;border-radius:50%;background:#3FB27F}
+.wlchip.own{border-color:var(--accent);color:var(--accent)}.wlchip.rd i{width:7px;height:7px;border-radius:50%;background:#3FB27F}
 .wlmeta{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;padding:12px 18px;border-bottom:1px solid var(--line)}.wlmeta span{color:var(--muted)}
 .wlbody{padding:16px 18px;white-space:pre-wrap;font-family:var(--mono);font-size:13px;line-height:1.5}
 .wlthread{border-top:1px solid var(--line);padding:10px 18px}.wlthread h3{font-size:13px;margin:6px 0;color:var(--muted);font-weight:600}
@@ -673,8 +688,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .wlgw .ok{color:#3FB27F}.wlgw .bad{color:#E5484D}
 .fnew{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line)}.fnew select{flex:1;min-width:0}
 .ftabs{display:flex;border-bottom:1px solid var(--line)}.ftabs button{flex:1;padding:8px 4px;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
-.ftabs button.on{color:var(--ink);border-bottom-color:#F0B03C;font-weight:600}.ftabs i{font-style:normal;color:#F0B03C}
-.fitem .ft{font-family:var(--mono);font-size:11.5px;color:var(--muted)}.fitem.unread b{color:#F0B03C}
+.ftabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}.ftabs i{font-style:normal;color:var(--accent)}
+.fitem .ft{font-family:var(--mono);font-size:11.5px;color:var(--muted)}.fitem.unread b{color:var(--accent)}
 .fpane{overflow:auto;padding:0}
 .fempty{padding:40px;color:var(--muted)}
 .fhead{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:var(--panel);z-index:2}
@@ -702,12 +717,12 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .pttab{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .pttab small{color:var(--muted);font-size:11.5px}
 .pttab i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
-.pttab.connected i{background:#3fb950}.pttab.connecting i,.pttab.disconnecting i{background:#F0B03C}
-.pttab.on{background:var(--well);border-color:#F0B03C}
-.pttab.new{box-shadow:inset 0 -2px 0 #F0B03C}
+.pttab.connected i{background:#3fb950}.pttab.connecting i,.pttab.disconnecting i{background:var(--warn)}
+.pttab.on{background:var(--well);border-color:var(--accent)}
+.pttab.new{box-shadow:inset 0 -2px 0 var(--accent)}
 .pttab .x{margin-left:2px;color:var(--muted);font-weight:400;padding:0 3px}.pttab .x:hover{color:var(--ink)}
 .ptout{height:min(56vh,560px);min-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0}
-.ptout .pt-tx{color:#F0B03C}.ptout .pt-sys{color:var(--muted);font-style:italic}
+.ptout .pt-tx{color:var(--accent)}.ptout .pt-sys{color:var(--muted);font-style:italic}
 .pp-hl{margin:6px 0 2px;padding:6px 9px;border-radius:7px;background:rgba(255,214,10,.14);border-left:3px solid #FFD60A;font-size:12.5px}.pp-hl div{margin-top:2px;color:var(--ink)}
 .hlring{pointer-events:none}
 .wxlist{position:absolute;z-index:1001;top:60px;left:60px;width:min(1150px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--panel,#22303A);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;min-width:360px;min-height:180px;resize:both;overflow:hidden}
@@ -724,7 +739,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .wxlist table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .wxlist th,.wxlist td{padding:8px 11px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .wxlist thead th{position:sticky;top:0;background:var(--panel,#22303A);font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;z-index:1}
-.wxlist thead th[aria-sort]{color:#F0B03C}
+.wxlist thead th[aria-sort]{color:var(--accent)}
 .wxlist thead th:first-child,.wxlist tbody th{text-align:left}
 .wxlist tbody tr{cursor:pointer}
 .wxlist tbody tr:hover,.wxlist tbody tr:focus-visible{background:var(--well);outline:none}
@@ -735,7 +750,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .wxlist .src{font-size:11.5px;color:var(--muted)}
 .wxlist .wxf{display:flex;align-items:center;gap:14px;padding:9px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);flex-wrap:wrap}
 .wxlist .grad{display:inline-block;width:120px;height:8px;border-radius:4px;vertical-align:1px;margin:0 6px}
-.wxlist .wxf button{background:none;border:0;color:#F0B03C;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}
+.wxlist .wxf button{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}
 .maplist .mlh{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;cursor:move;user-select:none;border-bottom:1px solid var(--line);touch-action:none}
 .maplist .mlh b{flex:1;font-weight:600}
 .maplist .mlh button{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
@@ -792,7 +807,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .gpsbox .state.ok{color:var(--green)} .gpsbox .state.bad{color:var(--red)}
 .symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}
 .symgrid button{display:flex;gap:8px;align-items:center;background:var(--well);border:1px solid var(--line2);border-radius:var(--r-sm);padding:6px 8px;cursor:pointer;text-align:left;font-size:13px}
-.symgrid button.on{border-color:var(--amber);background:#2e2a1c}
+.symgrid button.on{border-color:var(--amber);background:var(--accent-tint)}
 .symgrid button span{font-size:18px;width:24px;text-align:center}
 @media (max-width:1100px){.deck{grid-template-columns:1fr}.g3{grid-template-columns:1fr 1fr}}
 @media (max-width:820px){.rail{width:60px;padding:10px 6px}.rail .brand div,.nav span,.navgroup,.rail .foot{display:none}.nav{justify-content:center}.g2,.g3{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.scroll{padding:16px}}
@@ -800,8 +815,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .kept{font-size:11.5px;color:var(--muted);margin:-6px 0 10px;opacity:.85}
 .btn[hidden],.chip[hidden]{display:none}   /* .btn and .chip set display, which would beat the hidden attribute */
 #mapBox.fullwin{position:fixed !important;inset:0;height:auto !important;z-index:1500;border-radius:0;margin:0}
-#mapWinCtl.on{background:var(--amber,#F0B03C);color:#111}
-#geoPickBar{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:2100;background:var(--raised);border:1px solid var(--amber,#F0B03C);border-radius:999px;padding:8px 10px 8px 16px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#mapWinCtl.on{background:var(--accent);color:#111}
+#geoPickBar{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:2100;background:var(--raised);border:1px solid var(--accent);border-radius:999px;padding:8px 10px 8px 16px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 #geoPickBar[hidden]{display:none}.geoitem{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.geoitem b{display:block}.geoitem .small{color:var(--muted)}
 .geolog{max-height:220px;overflow:auto;font-size:12.5px;margin-top:6px}.geolog div{padding:4px 0;border-bottom:1px solid var(--line)}
 .leaflet-container.geopick{cursor:crosshair}
@@ -1035,7 +1050,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="cmdbar" id="thrCmds" hidden></div>
       <div class="thrform" id="thrForm" hidden><div id="thrFormHost"></div><div class="row end" style="gap:8px;margin-top:8px"><button class="btn sm ghost" id="thrFormCancel" type="button">Cancel</button><button class="btn sm primary" id="thrFormSend" type="button">Send</button></div></div>
       <div class="thrform" id="thrPass" hidden><b>Winlink password</b><p class="hint" style="margin:4px 0 8px">Saved encrypted on this computer, never shown again, and never sent to linked stations or put in backups. When Winlink's APRS gateway (WLNK-1) asks you to log in, CommsUnit answers for you. Each answer gives away the three characters Winlink asks for (plus three random ones), and it travels in the clear, so use a Winlink password you don't use anywhere else.</p>
-        <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><input id="wlPass" type="password" maxlength="12" autocomplete="off" placeholder="Winlink password" style="max-width:14em"><button class="btn sm primary" id="wlSave" type="button">Save</button><button class="btn sm ghost" id="wlClear" type="button">Remove the saved password</button><button class="btn sm ghost" id="wlCancel" type="button">Close</button><span class="small muted" id="wlState"></span></div></div>
+        <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><input id="wlPass" type="password" maxlength="12" autocomplete="off" placeholder="Winlink password" style="max-width:14em"><button class="btn primary save" id="wlSave" type="button">Save</button><button class="btn sm ghost" id="wlClear" type="button">Remove the saved password</button><button class="btn sm ghost" id="wlCancel" type="button">Close</button><span class="small muted" id="wlState"></span></div></div>
       <div class="compose"><input id="thrText" maxlength="67" placeholder="Message (up to 67 characters)" disabled><button class="btn primary" id="thrSend" disabled>Send</button></div>
     </div>
   </div>
@@ -1179,14 +1194,14 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="field"><label class="l" for="wxsPath">Radio path</label><input id="wxsPath" class="mono" placeholder="WIDE2-1"></div>
       <div class="field"><label class="l" for="wxsComment">Comment</label><input id="wxsComment" maxlength="30" placeholder="Tempest"></div>
     </div>
-    <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm primary" id="wxsSave" type="button">Save</button><button class="btn sm" id="wxsSendNow" type="button">Send a report now</button><span class="small muted" id="wxsLast"></span></div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn primary save" id="wxsSave" type="button">Save</button><button class="btn sm" id="wxsSendNow" type="button">Send a report now</button><span class="small muted" id="wxsLast"></span></div>
     <div class="small mono muted" id="wxsPkt" style="margin-top:6px;word-break:break-all"></div>
   </div>
 </section>
 
 <section data-page="heard" data-title="Heard stations" data-sub="Every station decoded since the TNC started">
   <div class="panel">
-    <h2>Stations <span class="act"><input id="hdFilter" placeholder="Filter by callsign or text" style="width:220px;padding:4px 8px"><button class="btn sm ghost" id="hdExport">Save as CSV</button></span></h2>
+    <h2>Stations <span class="act"><input id="hdFilter" placeholder="Filter by callsign or text" style="width:220px;padding:4px 8px"><button class="btn sm" id="hdExport">Download CSV</button></span></h2>
     <div style="overflow:auto">
       <table id="hdTable">
         <thead><tr>
@@ -1268,7 +1283,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <button class="btn sm ghost ptcmd" type="button" data-c="N" disabled>N (nodes)</button>
       <button class="btn sm ghost ptcmd" type="button" data-c="B" disabled>B (bye)</button>
       <span style="flex:1"></span>
-      <button class="btn sm ghost" id="ptSave" type="button" disabled>Save session as text</button>
+      <button class="btn sm" id="ptSave" type="button" disabled>Download the session</button>
     </div>
   </div>
 </section>
@@ -1294,7 +1309,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <span class="small muted">Other TNCs:</span>
       <button class="btn sm ghost stcmd" type="button" data-c="KISS ON|RESTART" disabled>KISS ON, RESTART (TNC2, Kenwood)</button>
       <button class="btn sm ghost stcmd" type="button" data-c="INTFACE KISS|RESET" disabled>INTFACE KISS, RESET (Kantronics)</button>
-      <span style="margin-left:auto"></span><button class="btn sm ghost" type="button" id="stSave">Save to file</button><button class="btn sm ghost" type="button" id="stClear">Clear</button>
+      <span style="margin-left:auto"></span><button class="btn sm" type="button" id="stSave">Download</button><button class="btn sm ghost" type="button" id="stClear">Clear</button>
     </div>
   </div>
   <div class="panel">
@@ -1334,7 +1349,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="row" style="margin-bottom:14px">
     <select id="cfFile" style="width:auto;min-width:200px"></select>
     <button class="btn" id="cfReload">Reload from disk</button>
-    <button class="btn primary" id="cfSave" disabled>Save</button>
+    <button class="btn primary save" id="cfSave" disabled>Save</button>
     <span class="muted small" id="cfState"></span>
     <span style="margin-left:auto" class="row"><button class="btn ghost sm" id="wizAgain">Run first-time setup</button><button class="btn ghost sm" id="cfOpenFolder">Show in folder</button><button class="btn ghost sm" id="cfNew">New file from this one</button></span>
   </div>
@@ -1478,7 +1493,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <label class="check"><input type="checkbox" id="lkOn"> Let this station link with other CommsUnits</label>
         <div class="field" style="min-width:180px"><label class="l" for="lkName">This station's name</label><input id="lkName" placeholder="Your callsign"></div>
         <div class="field" style="width:100px"><label class="l" for="lkPort">Link port</label><input id="lkPort" class="mono" placeholder="7373"></div>
-        <button class="btn sm" id="lkSave" type="button">Save</button>
+        <button class="btn primary save" id="lkSave" type="button">Save</button>
       </div>
       <p class="hint" style="margin:6px 0 10px">Linked stations share what they hear: the map, messages and bulletins, and weather. Stations on this network show up on their own; others are added by address. Windows may ask to let CommsUnit through the firewall the first time.</p>
       <div id="lkList" class="conn-list"></div>
@@ -1527,7 +1542,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         </details>
         <div class="note" style="margin-top:10px">With a KISS TNC, CommsUnit does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's sound card and push to talk settings don't apply; the TNC handles keying the radio. CommsUnit's digipeater and IGate (under APRS) work with a KISS TNC too.</div>
       </div>
-      <div class="row" style="margin-top:10px"><button class="btn sm primary" id="kissSave" type="button">Save TNC</button><button class="btn sm" id="kissTest" type="button" title="Check the port, that the TNC is in KISS mode, and that it hears packets">Test</button><button class="btn sm ghost" id="kissTerm" type="button" title="Talk to the TNC's own command mode">Open terminal</button><span class="state" id="kissState"></span></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary save" id="kissSave" type="button">Save</button><button class="btn sm" id="kissTest" type="button" title="Check the port, that the TNC is in KISS mode, and that it hears packets">Test</button><button class="btn sm ghost" id="kissTerm" type="button" title="Talk to the TNC's own command mode">Open terminal</button><span class="state" id="kissState"></span></div>
       <div id="kissTestBox" class="kisstest" hidden></div>
     </div>
 
@@ -1620,7 +1635,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <h2>Tactical names</h2>
       <p class="muted small" style="margin-bottom:8px">Show a station or object under a name such as AID 3, NET CONTROL or SAG WAGON. One per line: callsign or object name, tactical name, and an optional APRS symbol (such as /a for an ambulance). You can also use Tactical name in a station's window on the map.</p>
       <textarea id="tactList" rows="4" class="mono" placeholder="KE7ABC-9,AID 3,/a&#10;N7XYZ,NET CONTROL&#10;KC7DEF-7,SAG WAGON,/k"></textarea>
-      <div class="row" style="margin-top:6px;gap:8px"><button class="btn sm primary" id="tactSave" type="button">Save tactical names</button><button class="btn sm" id="tactImport" type="button">Import CSV…</button><button class="btn sm ghost" id="tactExport" type="button">Export CSV</button><input type="file" id="tactFile" accept=".csv,text/csv,text/plain" style="display:none"></div>
+      <div class="row" style="margin-top:6px;gap:8px"><button class="btn primary save" id="tactSave" type="button">Save</button><button class="btn sm" id="tactImport" type="button">Import CSV…</button><button class="btn sm ghost" id="tactExport" type="button">Export CSV</button><input type="file" id="tactFile" accept=".csv,text/csv,text/plain" style="display:none"></div>
     </div>
 
     <div class="grid g2">
@@ -1633,7 +1648,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <div class="field"><label class="l" for="dgAlias">Also answer to</label><input id="dgAlias" placeholder="Optional aliases, e.g. SAR" class="mono"><span class="hint">Your own callsign always works.</span></div>
         </div>
         <div class="note" id="dgMove" hidden style="margin-top:10px"></div>
-        <div class="row" style="margin-top:10px;gap:10px"><button class="btn sm primary" id="dgSave" type="button">Save</button><span class="small muted" id="dgSt"></span></div>
+        <div class="row" style="margin-top:10px;gap:10px"><button class="btn primary save" id="dgSave" type="button">Save</button><span class="small muted" id="dgSt"></span></div>
         <p class="hint" style="margin-top:8px">CommsUnit repeats what your TNC hears, with Dire Wolf or a KISS TNC, adding your callsign to the path. Duplicates within 30 seconds aren't repeated.</p>
       </div>
       <div class="panel" id="igPanel">
@@ -1645,7 +1660,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <div class="field"><label class="l" for="igPath">Radio path for those messages</label><input id="igPath" class="mono" placeholder="WIDE1-1"></div>
         </div>
         <div class="note" id="igMove" hidden style="margin-top:10px"></div>
-        <div class="row" style="margin-top:10px;gap:10px"><button class="btn sm primary" id="igSave" type="button">Save</button><span class="small muted" id="igSt"></span></div>
+        <div class="row" style="margin-top:10px;gap:10px"><button class="btn primary save" id="igSave" type="button">Save</button><span class="small muted" id="igSt"></span></div>
         <p class="hint" style="margin-top:8px">Uses CommsUnit's own APRS-IS connection (the Internet group), logged in with your callsign and passcode. Packets marked NOGATE, RFONLY or TCPIP stay off the internet.</p>
       </div>
       <div hidden id="dwDigiOld">
@@ -1698,7 +1713,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="field"><button class="btn" id="isBcnNow">Send beacon now</button></div>
     </div>
     <div class="small" id="isIgNote" style="margin-top:6px;display:none"></div>
-    <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" id="isTxSave">Save</button><span class="state" id="isTxState"></span></div>
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary save" id="isTxSave">Save</button><span class="state" id="isTxState"></span></div>
     <p class="hint" style="margin-top:8px">Safeguards: at most 20 packets a minute, the same packet at most once every 20 seconds, and every packet sent is shown on the Station page and written to the log.</p>
     <h3 style="margin:16px 0 4px;font-size:14px">Also send as</h3>
     <p class="hint" style="margin:0 0 8px">For objects sent under a club or group callsign you're authorized to use, such as your club's call. APRS-IS only takes packets from the callsign that logged in, so CommsUnit logs in a second time as that call. Used for objects only; your position beacon always uses your own call.</p>
@@ -1707,7 +1722,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="field"><label class="l" for="isAlsoPass">Its APRS-IS passcode</label><input id="isAlsoPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
       <div class="field"><button class="btn" id="isAlsoGen" type="button">Generate passcode</button></div>
     </div>
-    <div class="row" style="margin-top:8px;gap:8px;align-items:center"><button class="btn sm" id="isAlsoSave" type="button">Save</button><button class="btn sm ghost" id="isAlsoRemove" type="button">Remove</button><span class="state" id="isAlsoState"></span></div>
+    <div class="row" style="margin-top:8px;gap:8px;align-items:center"><button class="btn primary save" id="isAlsoSave" type="button">Save</button><button class="btn sm ghost" id="isAlsoRemove" type="button">Remove</button><span class="state" id="isAlsoState"></span></div>
   </div>
   <div class="panel" id="aaPanel">
     <h2>Answering queries</h2>
@@ -1737,12 +1752,12 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <h3 style="margin:16px 0 4px;font-size:14px">More aircraft sources</h3>
     <p class="hint" style="margin:0 0 6px">Use these at the same time as the source above, for example a 978 MHz UAT receiver (dump978-fa or skyaware978) next to your 1090 MHz feeder. A plane heard by more than one source shows once. <b>Decoded aircraft list</b> is the aircraft.json file that dump1090-fa, dump978-fa, readsb and tar1090 publish, such as <span class="mono">http://192.168.1.20/skyaware978/data/aircraft.json</span>; CommsUnit reads it about once a second.</p>
     <div id="acFeeds"></div>
-    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="acFeedAdd">Add a source</button><button class="btn sm primary" id="acFeedSave">Save sources</button></div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="acFeedAdd">Add a source</button><button class="btn primary save" id="acFeedSave">Save sources</button></div>
     <h3 style="margin:16px 0 4px;font-size:14px">Tail numbers and owners</h3>
     <p class="hint" style="margin:0 0 8px">US tail numbers are worked out from each aircraft's address. Owner and model come from the FAA's public aircraft registry, a free download of about 60 MB that refreshes monthly. Law enforcement aircraft flash red and blue, firefighting red and amber, and medical blue and white, going by the owner's name and the callsign.</p>
     <div class="row" style="gap:10px"><button class="btn sm" id="acRegGet">Download FAA registry</button><span class="small muted" id="acRegState"></span></div>
     <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn sm" id="acRolesSave">Save tags</button></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="acTypeLookup" checked> Look up each aircraft's type online (hexdb.io) so it's drawn with the right shape</label>
     <p class="hint" style="margin:2px 0 0 26px">Each aircraft is looked up once and the answer is saved, so shapes work offline afterwards. Your feeder's own type codes (readsb or tar1090 aircraft lists) and the FAA registry are used first. <span id="acTypeCount"></span></p>
     <h3 style="margin:16px 0 4px;font-size:14px">Emergency squawks</h3>
@@ -1761,7 +1776,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="field"><label class="l" for="acsAutoEvery">Update</label><select id="acsAutoEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
       <div class="field"><label class="l" for="acsAutoPath">Path</label><input id="acsAutoPath" class="mono" value="WIDE2-1"></div>
     </div>
-    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="acsAutoSave">Save</button><span class="small muted" id="acsNow"></span></div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="acsAutoSave">Save</button><span class="small muted" id="acsNow"></span></div>
   </div>
   <div class="panel" id="shPanel">
     <h2>Ships (AIS)</h2>
@@ -1784,15 +1799,15 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <span class="hint" style="display:block">Ships send their name only about every 6 minutes. AIS-catcher's web view lists every ship it already knows, so new ships are named right away. CommsUnit reads it when it connects and every 3 minutes.</span>
       <div class="row" style="margin-top:6px;gap:8px;align-items:flex-end">
         <div class="field" style="flex:1;min-width:240px;margin:0"><label class="l" for="shWeb">Web view address</label><input id="shWeb" class="mono" placeholder="http://127.0.0.1:8100"></div>
-        <button class="btn sm" id="shWebSave" type="button">Save address</button>
+        <button class="btn primary save" id="shWebSave" type="button">Save address</button>
         <button class="btn sm ghost" id="shWebReset" type="button" title="Go back to the usual address">Use the default</button>
       </div>
       <div class="state" id="shWebState" style="margin-top:6px"></div>
     </div>
     <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), law, sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn sm" id="shRolesSave" type="button">Save tags</button></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div>
     <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The Name this ship button in a ship's window adds lines here for you.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn sm" id="shNamesSave" type="button">Save names</button></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shNamesSave" type="button">Save names</button></div>
     <h3 style="margin:16px 0 4px;font-size:14px">Send ships to APRS</h3>
     <p class="hint" style="margin:0 0 8px">Any ship can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the ship turns or changes speed; ships at anchor or tied up slow down to every 30 minutes. Ships count toward the same 10-at-once limit as aircraft.</p>
     <label class="check"><input type="checkbox" id="shsAuto"> Automatically send:</label>
@@ -1805,7 +1820,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="field"><label class="l" for="shsEvery">Update</label><select id="shsEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
       <div class="field"><label class="l" for="shsPath">Path</label><input id="shsPath" class="mono" value="WIDE2-1"></div>
     </div>
-    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="shsSave">Save</button></div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="shsSave">Save</button></div>
   </div>
   <div class="panel" id="sdrPanel">
     <h2>SDR receivers on this computer</h2>
@@ -1823,7 +1838,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <p class="hint" style="margin:0 0 8px">Needs your own free key: make an account at <a href="https://batch.openaddresses.io" target="_blank" rel="noopener">batch.openaddresses.io</a>, then copy a key from Profile, Tokens. Each area's data keeps the license its county or city publishes it under.</p>
     <div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">
       <div class="field" style="flex:1;min-width:240px"><label class="l" for="oaKey">OpenAddresses key</label><input id="oaKey" class="mono" type="password" autocomplete="off" placeholder="Paste your key"></div>
-      <button class="btn sm" id="oaKeySave" type="button">Save key</button>
+      <button class="btn primary save" id="oaKeySave" type="button">Save key</button>
       <div class="field" style="width:120px"><label class="l" for="oaState">State</label><select id="oaState"></select></div>
       <button class="btn sm" id="oaShow" type="button">Show areas</button>
     </div>
@@ -2138,7 +2153,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="state" id="geoState" style="margin-top:10px"></div>
     </div>
     <footer id="geoFootList"><button class="btn ghost" id="geoClear" type="button">Clear alert history</button><span style="margin-left:auto"></span><button class="btn primary" id="geoNew" type="button">New geofence</button></footer>
-    <footer id="geoFootEdit" hidden><button class="btn ghost" id="geoDel" type="button">Delete</button><span style="margin-left:auto"></span><button class="btn ghost" id="geoBack" type="button">Back</button><button class="btn primary" id="geoSave" type="button">Save</button></footer>
+    <footer id="geoFootEdit" hidden><button class="btn ghost" id="geoDel" type="button">Delete</button><span style="margin-left:auto"></span><button class="btn ghost" id="geoBack" type="button">Back</button><button class="btn primary save" id="geoSave" type="button">Save</button></footer>
   </div>
 </div>
 <div id="geoPickBar" hidden><span id="geoPickText"></span><button class="btn sm" type="button" id="geoPickDone" hidden>Finish</button><button class="btn sm ghost" type="button" id="geoPickUndo" hidden>Undo</button><button class="btn sm ghost" type="button" id="geoPickCancel">Cancel</button></div>
@@ -2164,7 +2179,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
       <div class="state" id="objState" style="margin-top:10px"></div>
     </div>
-    <footer><button class="btn ghost" id="objDelete" style="display:none" title="Delete it and remove it from every map">Delete</button><span style="margin-left:auto"></span><button class="btn ghost" id="objHl" style="display:none" title="Yellow rings on this map and every linked map">Highlight</button><button class="btn ghost" id="objHist" style="display:none" title="Play back this object's history">History</button><button class="btn ghost" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary" id="objSave">Save and send</button></footer>
+    <footer><button class="btn ghost" id="objDelete" style="display:none" title="Delete it and remove it from every map">Delete</button><span style="margin-left:auto"></span><button class="btn ghost" id="objHl" style="display:none" title="Yellow rings on this map and every linked map">Highlight</button><button class="btn ghost" id="objHist" style="display:none" title="Play back this object's history">History</button><button class="btn ghost" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary save" id="objSave">Save and send</button></footer>
   </div>
 </div>
 
@@ -2207,7 +2222,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="wizard" style="width:min(860px,100%)">
     <header><div><h1 id="grpTitle" style="font-size:19px">Groups you host</h1><div class="small muted">Stations message the group name; CommsUnit relays to every member. Works while CommsUnit runs, even with the window closed.</div></div><button class="btn ghost sm" id="grpClose" style="margin-left:auto">Cancel</button></header>
     <div class="svcwrap"><nav class="svcnav" id="grpList" aria-label="Groups"></nav><div class="wbody svcform" id="grpEdit"></div></div>
-    <footer><span class="state" id="grpState"></span><span style="margin-left:auto"></span><button class="btn primary" id="grpSave">Save groups</button></footer>
+    <footer><span class="state" id="grpState"></span><span style="margin-left:auto"></span><button class="btn primary save" id="grpSave">Save</button></footer>
   </div>
 </div>
 <div class="overlay" id="acsDlg" role="dialog" aria-modal="true" aria-labelledby="acsTitle" style="z-index:30">
@@ -2326,16 +2341,61 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const stripAnsi = s => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, '');
 let INFO = {tools:{}, confs:[], docs:[], windows:true, sep:'\\'};
 
-function toast(msg, err){ const t=$('#toast'); t.textContent=msg; t.className='toast show'+(err?' err':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast'+(err?' err':''), err?6000:2800); }
+function toast(msg, err){ if (err && typeof SAVE !== 'undefined') SAVE.failed(); const t=$('#toast'); t.textContent=msg; t.className='toast show'+(err?' err':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast'+(err?' err':''), err?6000:2800); }
 
 async function api(path, body){
   const opt = {headers:{'X-Token':TOKEN}};
   if (body !== undefined){ opt.method='POST'; opt.body=JSON.stringify(body); opt.headers['Content-Type']='application/json'; }
   const r = await fetch(path, opt);
   const j = await r.json().catch(()=>({error:'No response from CommsUnit.'}));
-  if (!r.ok || j.error) throw new Error(j.error || ('Request failed: '+r.status));
+  if (!r.ok || j.error) { if (body !== undefined) SAVE.failed(); throw new Error(j.error || ('Request failed: '+r.status)); }
+  if (body !== undefined) SAVE.saved();
   return j;
 }
+
+/* ---- 3.42: every Save button works the same. A change typed or ticked near a Save button (in the same panel, and
+   not nearer another Save) marks it: lit, with "Unsaved changes" beside it. Clicking it: when the save goes through,
+   the button reads "Saved ✓" for a moment; if it fails (an error comes back, or the page shows an error), "Not saved".
+   Leaving a page with unsaved changes asks first. */
+const SAVE = {
+  pending:null,
+  scope(b){
+    let s = b, p = b.parentElement;
+    while (p && p !== document.body) {
+      if ([...p.querySelectorAll('.btn.save')].some(x => x !== b)) break;
+      s = p; if (p.matches('.panel, section[data-page], #connWiz, dialog, .modal')) break;
+      p = p.parentElement;
+    }
+    return s;
+  },
+  mark(target){
+    if (!target || !target.closest || target.closest('.btn')) return;
+    if (target.matches('input[type=search], [data-nosave]') || /^(search|find|filter)/i.test(target.placeholder || '') || /find|filter|search|query/i.test(target.id || '')) return;   // looking, not changing
+    const sec = target.closest('section[data-page], #connWiz, dialog, .modal, body');
+    $$('.btn.save', sec || document).forEach(b => { if (!b.offsetParent) return; if (b.classList.contains('dirty') || !this.scope(b).contains(target)) return; this.dirty(b, true); });
+  },
+  dirty(b, on){
+    b.classList.toggle('dirty', on); b.classList.remove('done', 'fail');
+    let u = b.nextElementSibling && b.nextElementSibling.classList.contains('unsaved') ? b.nextElementSibling : null;
+    if (on && !u) { u = document.createElement('span'); u.className = 'unsaved'; u.textContent = 'Unsaved changes'; b.after(u); }
+    if (!on && u) u.remove();
+  },
+  click(b){ this.pending = {b, t:Date.now(), label:b.textContent}; clearTimeout(this._quiet); this._quiet = setTimeout(() => { if (this.pending && this.pending.b === b && !this.pending.api) this.saved(); }, 1500); },
+  saved(){ const p = this.pending; if (!p || Date.now() - p.t > 8000) return; p.api = true; this.pending = null; this.show(p, true); },
+  failed(){ const p = this.pending; if (!p || Date.now() - p.t > 8000) return; this.pending = null; this.show(p, false); },
+  show(p, ok){
+    const b = p.b; if (!b.isConnected) return;
+    if (ok) this.dirty(b, false); else b.classList.remove('done');
+    b.classList.toggle('done', ok); b.classList.toggle('fail', !ok);
+    const was = p.label; b.textContent = ok ? 'Saved ✓' : 'Not saved';
+    clearTimeout(b._sv); b._sv = setTimeout(() => { if (b.isConnected) { b.textContent = was; b.classList.remove('done', 'fail'); } }, ok ? 1600 : 2600);
+  },
+  unsavedOn(page){ const sec = $(`section[data-page="${page}"]`); return sec ? $$('.btn.save.dirty', sec).filter(b => b.offsetParent) : []; }
+};
+document.addEventListener('input', e => { if (e.isTrusted) SAVE.mark(e.target); }, true);
+document.addEventListener('change', e => { if (e.isTrusted) SAVE.mark(e.target); }, true);
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.btn.save'); if (b && !b.disabled) SAVE.click(b); }, true);
+window.addEventListener('beforeunload', e => { const cur = ($('section[data-page].on') || {}).dataset; if (cur && SAVE.unsavedOn(cur.page).length) { e.preventDefault(); e.returnValue = ''; } });
 const join = (...p) => p.filter(Boolean).join(INFO.sep);
 
 /* ------------------------------------------------ event stream & jobs */
@@ -2478,6 +2538,9 @@ const parseArgs = s => { const out=[]; let cur='', q=false, any=false; for (cons
 
 /* ------------------------------------------------ navigation */
 function go(page){
+  const cur = $('section[data-page].on');
+  if (cur && cur.dataset.page !== page && SAVE.unsavedOn(cur.dataset.page).length && !confirm('You have unsaved changes on ' + (cur.dataset.title || 'this page') + '. Leave without saving them?')) return;
+  if (cur && cur.dataset.page !== page) $$('.btn.save.dirty', cur).forEach(b => SAVE.dirty(b, false));
   $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.go===page));
   $$('section[data-page]').forEach(s => s.classList.toggle('on', s.dataset.page===page));
   const s = $(`section[data-page="${page}"]`);
@@ -2615,7 +2678,7 @@ function setMeter(level, who){
   const typ = LVL.typical();
   if (typ == null) { $('#mVerdict').textContent = LVL.hist.length ? 'Listening…' : ''; $('#mVerdict').style.color = 'var(--ink2)'; return; }
   $('#mVerdict').textContent = 'Typical '+typ+': ' + (typ<30 ? 'low, turn it up' : typ<=70 ? 'good' : typ<=100 ? 'a bit hot' : 'too loud, turn it down');
-  $('#mVerdict').style.color = typ>=30 && typ<=70 ? 'var(--green)' : typ>100 ? 'var(--red)' : 'var(--amber)';
+  $('#mVerdict').style.color = typ>=30 && typ<=70 ? 'var(--green)' : typ>100 ? 'var(--red)' : 'var(--warn)';
 }
 
 function setRunning(on){
@@ -5081,7 +5144,7 @@ const NET = {
     c.querySelector('span').textContent = this.offline ? 'Offline (your choice)' : on ? 'Online' : vh ? 'Internet through ' + this.viaHost : 'No internet · using saved data';
     c.title = this.offline ? 'You chose to work offline. Click to go back online.' : on ? 'Internet: working. Click to work offline.' : 'The internet isn\'t reachable. Radio, maps you\'ve viewed and saved data still work. Click to work offline.';
     const sw = $('#offSwitch'); sw.setAttribute('aria-checked', this.offline ? 'true' : 'false'); $('#offCard').classList.toggle('on', this.offline);
-    $('#offText').innerHTML = this.offline ? '<b style="color:var(--amber)">CommsUnit is offline because you chose it.</b> Nothing goes to or comes from the internet. Messages and objects set to go by internet wait here and go out when you turn this off.'
+    $('#offText').innerHTML = this.offline ? '<b style="color:var(--warn)">⚠ CommsUnit is offline because you chose it.</b> Nothing goes to or comes from the internet. Messages and objects set to go by internet wait here and go out when you turn this off.'
       : 'Turn this on and CommsUnit makes no internet connections until you turn it off. Your radio, your Pi\'s aircraft and ship feeds, and saved maps keep working. CommsUnit remembers this setting after a restart.';
     if ($('section[data-page="net"]').classList.contains('on')) this.render();
   },
@@ -5359,7 +5422,7 @@ const CONN = {
     $('#portBox').innerHTML = `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
         <div class="field" style="min-width:260px"><label class="l" for="stdPorts">Share the standard ports (AGWPE 8000, KISS 8001) on</label><select id="stdPorts">${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === std ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
         <div class="field" style="width:150px"><label class="l" for="privBase">CommsUnit's own ports from</label><input id="privBase" class="mono" value="${esc(String(base))}"></div>
-        <button class="btn sm" type="button" id="portSave">Save</button></div>
+        <button class="btn primary save" type="button" id="portSave">Save</button></div>
       <p class="hint" style="margin-top:6px">Programs like YAAC and Winlink Express use the standard ports. One connection at a time can share them; CommsUnit's own links to Dire Wolf use private ports (${base} and up) and VARA copies use ${base + 100} and up, so nothing clashes. The ports for VARA you installed yourself (8300, 8301) stay free too. Changing this restarts the Dire Wolf it affects.</p>`;
   },
   onData(ev){ const id = String(ev.key || '').split(':')[0]; this.logs[id] = (this.logs[id] || '') + ev.text; this.render(); },
@@ -5481,7 +5544,7 @@ const CONN = {
       h += this.finalHtml(c, P, F);
     }
     const last = step === this.STEPS.length, untested = step === 5 && !Object.values(w.tests).some(t => t && t.ok != null);
-    h += `<div class="row" style="margin-top:14px;gap:8px">${step > 1 ? '<button class="btn" type="button" data-cwback>Back</button>' : ''}${!last ? `<button class="btn primary" type="button" data-cwnext>${untested ? 'Skip the tests' : 'Next'}</button>` : `<button class="btn primary" type="button" data-cwsave>${w.editing ? 'Save changes' : 'Add this connection'}</button>`}<button class="btn ghost" type="button" data-cwcancel>Cancel</button></div>`;
+    h += `<div class="row" style="margin-top:14px;gap:8px">${step > 1 ? '<button class="btn" type="button" data-cwback>Back</button>' : ''}${!last ? `<button class="btn primary" type="button" data-cwnext>${untested ? 'Skip the tests' : 'Next'}</button>` : `<button class="btn primary save" type="button" data-cwsave>${w.editing ? 'Save' : 'Add this connection'}</button>`}<button class="btn ghost" type="button" data-cwcancel>Cancel</button></div>`;
     $('#connWiz').innerHTML = h;
   },
   // ---- step 4: find the devices in Windows
@@ -5984,7 +6047,7 @@ const OREQ = {
     Object.keys(this.marks).forEach(k => { if (!pend.some(r => r.id === k)) { this.marks[k].remove(); delete this.marks[k]; } });
     pend.forEach(r => {
       if (this.marks[r.id]) return; const o = r.obj || {}, z = MAP.sz();
-      const icon = L.divIcon({className:'aprs oreq', html:`<div style="outline:3px solid #F0B03C;outline-offset:2px;border-radius:50%;animation:oreqpulse 1.4s infinite">${symHtml((o.sym || '/r')[0], (o.sym || '/r')[1], z)}</div>`, iconSize:[z, z], iconAnchor:[z/2, z/2], popupAnchor:[0, -z/2]});
+      const icon = L.divIcon({className:'aprs oreq', html:`<div style="outline:3px solid #69BE28;outline-offset:2px;border-radius:50%;animation:oreqpulse 1.4s infinite">${symHtml((o.sym || '/r')[0], (o.sym || '/r')[1], z)}</div>`, iconSize:[z, z], iconAnchor:[z/2, z/2], popupAnchor:[0, -z/2]});
       const m = L.marker([+o.lat, +o.lon], {icon, zIndexOffset:2000}).addTo(MAP.map);
       m.bindPopup(`<div class="pp"><div class="pp-t">${esc(r.fromName)} asks to ${r.kill ? 'remove' : 'publish'} <b>${esc(r.name)}</b></div><div class="pp-m">${esc(o.comment || '')}</div><input class="mono" data-oreqnote="${esc(r.id)}" placeholder="Note if you deny (what to change)" style="width:100%;margin:6px 0"><div class="pp-a"><a href="#" class="pp-b" data-oreqok="${esc(r.id)}">Approve</a><a href="#" class="pp-b" data-oreqno="${esc(r.id)}">Deny</a></div></div>`);
       this.marks[r.id] = m;
@@ -6246,7 +6309,7 @@ const LINK = {
         <h4 style="margin:12px 0 4px;font-size:12.5px;color:var(--muted)">Security</h4>
         <div class="row" style="gap:10px;padding:4px 0"><span class="ok">✓</span><div><b style="font-size:13px">Signed</b><div class="hint">Always on. Each station can tell traffic really came from the other and wasn't changed or replayed.</div></div></div>
         <label class="check" style="margin-top:6px;align-items:flex-start"><input type="checkbox" id="lkeEnc" ${p.encrypt ? 'checked' : ''}><span><b style="font-size:13px">Encrypt this connection</b><span class="hint" style="display:block">Off by default on amateur data networks: Part 97 doesn't allow encrypting traffic sent on amateur frequencies. Turn it on when this link runs on Part 15 channels or a tunnel. On by default for VPN and internet.</span></span></label>
-        <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm primary" data-lksave="${p.id}">Save</button><button class="btn sm ghost" data-lkcancel>Cancel</button></div>`;
+        <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary save" data-lksave="${p.id}">Save</button><button class="btn sm ghost" data-lkcancel>Cancel</button></div>`;
     }
     return `<div class="conn-card"><div class="cc-top"><b>${esc(p.name || p.call)}</b><span class="hint">${esc(p.call || '')}</span><div class="chips"><span class="chip">CommsUnit</span><span class="chip">${esc(net)}</span>${p.encrypt ? '<span class="chip">Encrypted</span>' : '<span class="chip">Signed</span>'}</div></div>
       <div class="cc-st">${st}<span class="hint">Security code ${esc(p.fingerprint)}</span>${live ? `<span class="hint">${p.in} in · ${p.out} out</span>` : ''}</div>
@@ -6423,7 +6486,7 @@ const GEO = {
   // the zones on the map, dashed
   draw(){
     if (!MAP.map) return; if (!this.layer) this.layer = L.layerGroup().addTo(MAP.map); this.layer.clearLayers();
-    const st = {color:'#F0B03C', weight:2, dashArray:'6 6', fill:true, fillOpacity:.04, interactive:false};
+    const st = {color:'#69BE28', weight:2, dashArray:'6 6', fill:true, fillOpacity:.04, interactive:false};
     (this.st.fences || []).forEach(f => {
       if (f.off) return;
       if (f.kind === 'circle' && f.lat != null) L.circle([f.lat, f.lon], Object.assign({radius:+f.r}, st)).addTo(this.layer);
@@ -6478,7 +6541,7 @@ const GEO = {
   startPick(kind){
     this.read(); $('#geoDlg').classList.remove('show'); go('map');
     const box = MAP.map.getContainer(); box.classList.add('geopick');
-    const bar = $('#geoPickBar'); bar.hidden = false; const pts = [], line = L.polyline([], {color:'#F0B03C', weight:2, dashArray:'6 6'}).addTo(MAP.map);
+    const bar = $('#geoPickBar'); bar.hidden = false; const pts = [], line = L.polyline([], {color:'#69BE28', weight:2, dashArray:'6 6'}).addTo(MAP.map);
     $('#geoPickText').textContent = kind === 'circle' ? 'Click the center of the zone' : 'Click the corners of the area, then Finish';
     $('#geoPickDone').hidden = kind === 'circle'; $('#geoPickUndo').hidden = kind === 'circle';
     const end = ok => { MAP.map.off('click', onClick); box.classList.remove('geopick'); bar.hidden = true; line.remove(); this.pick = null;
@@ -7237,7 +7300,7 @@ const WXLIST = {
       <div class="wxb"></div>
       <div class="wxf"><span>Click a station to show it on the map. Click a column to sort.</span>
         <span>Temperature <span class="lo"></span><span class="grad" aria-hidden="true"></span><span class="hi"></span> same colors as the map's weather station icons</span>
-        <span style="flex:1"></span><span>Dimmed: no report in 2 hours</span><button type="button" class="wxcsv">Save as CSV</button></div>`;
+        <span style="flex:1"></span><span>Dimmed: no report in 2 hours</span><button type="button" class="wxcsv">Download CSV</button></div>`;
     $('#mapBox').appendChild(el); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
     const stops = [10, 32, 50, 65, 78, 90, 105]; el.querySelector('.grad').style.background = 'linear-gradient(90deg,' + stops.map(f => wxTempColor(f) + ' ' + Math.round((f - 10) / 95 * 100) + '%').join(',') + ')';
     const p = this.prefs; if (p.w) { el.style.width = p.w + 'px'; el.style.height = p.h + 'px'; }
@@ -7738,7 +7801,7 @@ const FORMS = {
       else if (f.dir === 'in') { const now = new Date(); const rd = {'10n':this.myName || '', '10dt':localDay(now) + ' ' + now.toTimeString().slice(0, 5)}; reply = `<div class="fsec">Reply</div>` + this.grid(def.reply, rd, true, 'rp'); }
     }
     p.innerHTML = `<div class="fhead"><h2>${esc(def.title)}</h2><span class="st">${status}</span></div>${rc}<div class="fbody">${this.grid(def.fields, f.data || {}, edit)}${def.chart && !edit ? '<div class="fsec">Organization chart</div>' + orgChart((f.data || {})[def.chart]) : ''}${reply}</div>
-      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup><optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:260px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn" id="fmSave" type="button">Save draft</button>` : ''}
+      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup><optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:260px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn primary save" id="fmSave" type="button">Save draft</button>` : ''}
         ${f.dir === 'in' && def.reply && !f.reply ? '<button class="btn primary" id="fmReply" type="button">Send reply</button>' : ''}
         <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}</div>`;
     if (edit && f.to) $('#fmTo').value = f.to;
@@ -7898,7 +7961,7 @@ var WLM = {
     return `<div class="wlfform"><div class="field"><label class="l" for="wlfName">Folder name</label><input id="wlfName" value="${esc(f.name)}" maxlength="40" placeholder="Shelter reports"></div>
       <div class="field"><label class="l" for="wlfShare">Share with</label><select id="wlfShare"><option value="none" ${f.share === 'none' ? 'selected' : ''}>Nobody: this station only</option><option value="all" ${f.share === 'all' ? 'selected' : ''}>Every linked CommsUnit</option></select></div>
       <p class="hint">A shared folder's messages are copied to linked CommsUnits over the link (never by radio). Everyone can add messages; only the station that filed a message can take it out.</p>
-      <div class="row" style="gap:6px"><button class="btn sm primary" type="button" data-wlfsave="${esc(f.id)}">${f.id ? 'Save' : 'Make the folder'}</button>${f.id ? `<button class="btn sm ghost" type="button" data-wlfdel="${esc(f.id)}">Delete folder</button>` : ''}<button class="btn sm ghost" type="button" data-wlfcancel>Cancel</button></div></div>`;
+      <div class="row" style="gap:6px"><button class="btn primary save" type="button" data-wlfsave="${esc(f.id)}">${f.id ? 'Save' : 'Make the folder'}</button>${f.id ? `<button class="btn sm ghost" type="button" data-wlfdel="${esc(f.id)}">Delete folder</button>` : ''}<button class="btn sm ghost" type="button" data-wlfcancel>Cancel</button></div></div>`;
   },
   badge(){ const c = this.counts || {}; const n = c.unread || 0; const b = $('#wlBadge'); if (b) b.textContent = n ? n : '';
     ['in','review','out'].forEach(k => { const el = $('#wlN_'+k); if (el) el.textContent = k === 'in' ? (n || '') : (c[k] || ''); }); },
@@ -8094,7 +8157,7 @@ var WLM = {
     host.innerHTML = `${s.remote ? `<div class="note tip">Net Control (${esc(s.ncName || '')}) runs the Winlink sessions while it holds the shared mailbox.</div>` : ''}
       <div class="wlform" style="max-width:640px;padding:0">
         <label>Winlink account (your callsign, no SSID)<input id="wsCall" value="${esc(s.call || '')}" maxlength="7"></label>
-        <label>Password<div class="row" style="gap:8px"><input id="wsPass" type="password" style="flex:1" maxlength="12" autocomplete="off" placeholder="${s.hasPassword ? 'Saved. Type a new one to change it' : 'Your Winlink password'}"><button class="btn sm" id="wsPassSave" type="button">Save password</button>${s.hasPassword ? '<button class="btn sm ghost" id="wsPassClr" type="button">Forget</button>' : ''}</div><span class="hint">Encrypted on this computer, never shown again, never sent to linked stations or put in backups. Pat gets it only during a session.</span></label>
+        <label>Password<div class="row" style="gap:8px"><input id="wsPass" type="password" style="flex:1" maxlength="12" autocomplete="off" placeholder="${s.hasPassword ? 'Saved. Type a new one to change it' : 'Your Winlink password'}"><button class="btn primary save" id="wsPassSave" type="button">Save password</button>${s.hasPassword ? '<button class="btn sm ghost" id="wsPassClr" type="button">Forget</button>' : ''}</div><span class="hint">Encrypted on this computer, never shown again, never sent to linked stations or put in backups. Pat gets it only during a session.</span></label>
         <label>Tactical addresses (KARS and others)<input id="wsTac" value="${esc((s.tacticals || []).join(', '))}" placeholder="e.g. KARS-EOC, KARS-1"><span class="hint">Mail to these is fetched too, and you can send as them.</span></label>
         <label>Send as<select id="wsSendAs">${[s.call, ...(s.tacticals || [])].filter(Boolean).map(c => `<option${c === s.sendAs ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
         <label>Check for mail every<select id="wsAuto">${[0, 5, 10, 15, 30, 60, 120].map(m => `<option value="${m}"${m === s.auto ? ' selected' : ''}>${m ? m + ' minutes' : 'Only when I click Send/receive'}</option>`).join('')}</select><span class="hint">By the way set under How mail goes out. New outbox messages go out within a minute.</span></label>
@@ -8115,7 +8178,7 @@ var WLM = {
         <label>ARDOP modem (optional)<input id="wsArdop" value="${esc(s.ardop || '')}" placeholder="host:port of an ARDOP modem you run, like 127.0.0.1:8515"><span class="hint">For ARDOP HF sessions. Start ardopcf yourself with your radio's audio and push to talk.</span></label>
         <label>Pat, the Winlink client<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span>${s.pat ? 'Ready' + (s.patVersion ? ' (' + esc(s.patVersion) + ')' : '') : s.patGone ? 'Missing' : 'Not installed'}</span><button class="btn sm" id="wsPat" type="button">${s.pat && !s.ownPat ? 'Update Pat' : 'Download Pat'}</button></div>
           <input id="wsPatPath" value="${s.ownPat ? esc(s.patPath) : ''}" placeholder="Or the full path to a pat.exe you already have">${s.patGone ? `<span class="hint" style="color:var(--amber)">Windows Security may have removed Pat (pat.exe), most likely a false positive. Open Windows Security › Virus &amp; threat protection › Protection history, find pat.exe and choose Allow on device, or download it again here.</span>` : ''}<span class="hint">Pat is free, open-source software by LA5NTA (github.com/la5nta/pat). It also downloads the Winlink gateway list.</span></label>
-        <div class="wlacts"><button class="btn primary" id="wsSave" type="button">Save settings</button></div>
+        <div class="wlacts"><button class="btn primary save" id="wsSave" type="button">Save</button></div>
       </div>`;
     $('#wsRoute').onchange = () => { $('#wsFixedBox').hidden = $('#wsRoute').value !== 'fixed'; };
     const mps = async (act) => { const b = $('#wsMpsList'); b.textContent = 'Asking Winlink…';
@@ -8809,7 +8872,7 @@ const MAP = {
     const show = this.visible(e) && e.track.length > 1 && (this.follow === e.key || this.tracked.has(e.key));
     if (!show) { if (ln) { ln.remove(); delete this.lines[e.key]; } return; }
     const pts = e.track.map(p => [p[0], p[1]]), hi = this.follow === e.key;
-    const style = hi ? {color:'#F0B03C', weight:4, opacity:.95} : {color:'#62C6D3', weight:2.5, opacity:.85};
+    const style = hi ? {color:'#69BE28', weight:4, opacity:.95} : {color:'#62C6D3', weight:2.5, opacity:.85};
     if (!ln) ln = this.lines[e.key] = L.polyline(pts, style).addTo(this.map); else { ln.setLatLngs(pts); ln.setStyle(style); }
   },
   redrawAll(){ let bad = 0; Object.values(this.ents).forEach(e => { try { this.draw(e); } catch(x){ if (!bad++) console.warn('Map: could not draw ' + e.key + ': ' + x.message); } }); this.drawObjs(); this.mine(); },   // one bad entity mustn't stop the rest
@@ -9842,7 +9905,7 @@ $('#tactSave').onclick = async () => { try { await TACT.save($('#tactList').valu
 $('#tactExport').onclick = () => { const blob = new Blob(['Callsign,Tactical name,Symbol\r\n' + TACT.text.replace(/\r?\n/g, '\r\n')], {type:'text/csv'}), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tactical-names.csv'; document.body.appendChild(a); a.click(); a.remove(); toast('Saved tactical-names.csv to your Downloads folder.'); };
 $('#tactImport').onclick = () => $('#tactFile').click();
 $('#tactFile').onchange = async () => { const f = $('#tactFile').files[0]; $('#tactFile').value = ''; if (!f) return; const t = (await f.text()).split(/\r?\n/).filter(l => l.trim() && !/^\s*"?(call|callsign)/i.test(l)).map(l => l.replace(/"/g, '')).join('\n');
-  $('#tactList').value = (TACT.text.trim() ? TACT.text.trim() + '\n' : '') + t; toast('Added. Check the list, then Save tactical names.'); };
+  $('#tactList').value = (TACT.text.trim() ? TACT.text.trim() + '\n' : '') + t; toast('Added. Check the list, then click Save.'); };
 setTimeout(() => TACT.load(), 1200);
 document.addEventListener('click', async ev => { const b = ev.target.closest('[data-shname]'); if (!b) return; ev.preventDefault();
   const mm = b.dataset.shname, e = MAP.ents['sh:'+mm], n = prompt('Name for ship ' + mm + ' (leave empty to remove your name)', e && e.own ? e.name : '');
@@ -10096,7 +10159,7 @@ const SDRUI = {
       <div class="small muted" style="margin-top:4px">${w==='adsb' ? 'Downloaded from gvanem/Dump1090 on GitHub. Works with RTL-SDR and SDRplay.' : 'Downloaded from jvde-github/AIS-catcher on GitHub. Includes the RTL-SDR Blog V4 driver file.'} Needs an antenna for ${w==='adsb'?'1090 MHz':'162 MHz'}.</div>
       <details style="margin-top:8px"><summary class="small muted">Decoder options</summary>
         <div class="field" style="margin-top:6px"><input class="mono" data-sdrargs="${w}" value="${esc(this.st.args[w])}" placeholder="${esc(this.st.defaults[w])}"><span class="hint">Leave empty for the standard options shown. Changes apply the next time the decoder starts.</span></div>
-        <button class="btn sm" data-sdrargsave="${w}">Save options</button> <button class="btn sm ghost" data-sdrlog="${w}">Show decoder output</button>
+        <button class="btn primary save" data-sdrargsave="${w}">Save</button> <button class="btn sm ghost" data-sdrlog="${w}">Show decoder output</button>
         <div class="sdrlog" data-sdrlogbox="${w}">${esc((this.st.tail[w]||[]).join('\n')) || 'Nothing yet.'}</div>
       </details>`;
     const sel = box.querySelector('[data-sdrdev]');

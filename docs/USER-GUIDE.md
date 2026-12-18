@@ -34,6 +34,10 @@ CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2o
 
 ---
 
+## Saving changes
+
+Every **Save** button works the same way (3.42). It stays muted until you change something near it, then lights up with **⚠ Unsaved changes** beside it. Click it, and the button reads **Saved ✓** for a moment, or **Not saved** if the change didn't go through (the message at the bottom says why). If you leave a page with unsaved changes, CommsUnit asks first. Switches that take effect at once, like the map's checkboxes, have no Save button. **Download** buttons save a copy to a file (a table as CSV, a terminal session as text).
+
 ## 1. Getting started
 
 ### What you need
@@ -177,7 +181,7 @@ The packet terminal's **Connection** list shows each radio by its connection nam
   4. **Menu 505** (Data Speed): **1200** for packet gateways. **Menu 506** (Data Band): **A**. In KISS mode these are the only APRS menu settings that apply.
   5. Put **band A** in **VFO mode**, not a memory channel.
   6. Turn on KISS: press **[F] [5]** twice (the first press is APRS, the second KISS). The display shows **KISS12** (1200 baud); **KISS96** means Menu 505 is on 9600.
-  7. In CommsUnit, **Configuration › Connections › TNC**: **Hardware TNC (KISS)**, the USB port as the **COM port**, the Bluetooth port as the **Tuning port (Kenwood TH-D74/D75)**, then **Save TNC**. On the APRS card, tick **Winlink packet borrows it**.
+  7. In CommsUnit, **Configuration › Connections › TNC**: **Hardware TNC (KISS)**, the USB port as the **COM port**, the Bluetooth port as the **Tuning port (Kenwood TH-D74/D75)**, then **Save**. On the APRS card, tick **Winlink packet borrows it**.
 
   A Bluetooth link can miss the first command after a quiet spell, so CommsUnit wakes the radio first and tries each command up to three times (3.33.1).
 - A data radio's card shows what it's doing: listening, in a session (with whom, for how long, speed and signal-to-noise), or not answering because the other mode is busy. **Call a station** starts a VARA session from the card, to test a link.
@@ -253,14 +257,14 @@ With a KISS TNC, **Start TNC** on the Station page runs it in place of Dire Wolf
 
 **Open terminal** (next to Test) opens the **Serial terminal** on the KISS terminal page, for the TNC's own text command mode:
 
-- Pick the COM port and baud rate, then **Connect**. What you type goes to the TNC with a carriage return, and what it prints shows live. **Save to file** keeps the session, handy for recording a TinyTrak4's settings.
+- Pick the COM port and baud rate, then **Connect**. What you type goes to the TNC with a carriage return, and what it prints shows live. **Download** keeps the session, handy for recording a TinyTrak4's settings.
 - **TinyTrak4:** press **Esc ×3**, then power-cycle the TT4: Esc is sent for 10 seconds so its start-up prompt is caught. **DISP** shows its settings, and **Back to KISS** sends AMODE KISS and SOFTRST TRUE.
 - **Other TNCs:** buttons for KISS ON and RESTART (TNC2-style and Kenwood) and INTFACE KISS and RESET (Kantronics).
 - If the KISS TNC is running on that COM port, it's stopped while you're connected (only one program can use a port) and started again when you disconnect.
 
 **Changes restart the TNC.** When you save a change the running TNC uses (Dire Wolf's settings, or the KISS TNC's settings), CommsUnit restarts it about 3 seconds after the last save, never in the middle of sending a packet or during a calibration tone or test. A message says when it's back.
 
-**Test** (next to Save TNC) checks a serial KISS TNC in about 30 seconds:
+**Test** (next to Save) checks a serial KISS TNC in about 30 seconds:
 
 1. **Port:** that the COM port opens, or why not (not on this computer, or in use by another program).
 2. **KISS mode:** a TNC in its text command mode answers with text such as `cmd:`. If it does, **Switch to KISS** sends the commands for it (KISS ON and RESTART for most TNCs and Kenwood radios, INTFACE KISS and RESET for Kantronics, AMODE KISS for a TinyTrak4).
@@ -580,7 +584,7 @@ The **Weather** button next to **List** opens a table of every weather station o
 - Click a column to sort; distance is the default. Type in the box to find a station or place.
 - **Units** switches between °F, mph and inches and °C, km/h and mm.
 - Stations not heard for 2 hours are dimmed. A dash means the station doesn't report that value.
-- Click a row to go to the station. **Save as CSV** saves the table.
+- Click a row to go to the station. **Download CSV** saves the table.
 - Drag the window by its title bar, and resize it from the corner.
 
 ### Drawing areas and routes
@@ -1150,7 +1154,7 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 - **Connect:** type the station (for example `W7XYZ-1`) and, if needed, the digipeaters or nodes to go **Via**, then **Connect**. With more than one radio channel in `direwolf.conf`, choose the **Radio**.
 - **Sessions:** each connection gets a tab: green while connected, amber while connecting. You can have several at once. Type and press Enter to send; the up and down arrows bring back what you typed. **Common commands** sends `?`, `L`, `N` or `B` with one click.
 - **Let stations connect to me:** tick it to accept incoming connections to your callsign; each one opens its own tab. Unticked, incoming connections are turned away.
-- **Save session as text** saves the session with times.
+- **Download the session** saves it as text, with times.
 - Recent stations are listed under the form; click one to fill it in.
 
 ### ICS forms

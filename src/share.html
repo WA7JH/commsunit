@@ -4,11 +4,11 @@
 <link rel="stylesheet" href="/leaflet.css">
 <link rel="stylesheet" href="/mapdraw.css">
 <style>
-html,body{height:100%;margin:0;background:#141b21;color:#e7edf1;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
+html,body{height:100%;margin:0;background:#0E1A2B;color:#e7edf1;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
 #mapBox{position:fixed;inset:0;background:#0f1418;--body:system-ui,-apple-system,"Segoe UI",sans-serif;--display:system-ui,-apple-system,"Segoe UI",sans-serif}
 .bar{position:fixed;top:10px;left:56px;right:10px;z-index:1000;display:flex;gap:8px;align-items:center;pointer-events:none}
-.pill{pointer-events:auto;background:rgba(20,27,33,.88);border:1px solid #2c3840;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
-.pill b{font-weight:600}.pill.warn{border-color:#f0b03c;color:#f0b03c}.sp{flex:1}
+.pill{pointer-events:auto;background:rgba(14,26,43,.9);border:1px solid #233957;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.pill b{font-weight:600}.pill.warn{border-color:#f0b03c;color:#f0b03c}.pill.warn::before{content:"⚠ "}.sp{flex:1}
 button.pill{cursor:pointer;color:inherit;font:inherit}
 .aprs.em .sym{outline:2px solid #ff5a5a;border-radius:4px}
 /* Animations off (the Show menu): lights shine steadily instead of flashing */
@@ -20,8 +20,8 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
 .leaflet-popup-content{font-size:13px;line-height:1.45}.leaflet-popup-content b{font-size:14px}
 .hidelabels .lab{display:none}
 @media (max-width:600px){.pill.opt{display:none}}
-.menu{position:fixed;top:52px;right:10px;z-index:1001;background:rgba(20,27,33,.96);border:1px solid #2c3840;border-radius:10px;padding:8px 14px;display:flex;flex-direction:column;gap:2px}
-.menu[hidden]{display:none}.menu label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:14px;cursor:pointer}.menu input{width:18px;height:18px;accent-color:#f0b03c}
+.menu{position:fixed;top:52px;right:10px;z-index:1001;background:rgba(14,26,43,.96);border:1px solid #233957;border-radius:10px;padding:8px 14px;display:flex;flex-direction:column;gap:2px}
+.menu[hidden]{display:none}.menu label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:14px;cursor:pointer}.menu input{width:18px;height:18px;accent-color:#69BE28}
 </style></head>
 <body>
 <div id="mapBox" class="aclights acnav shnav contrails" role="application" aria-label="Map"></div>

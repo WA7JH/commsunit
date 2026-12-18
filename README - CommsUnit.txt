@@ -1016,6 +1016,18 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.42.0
+- A new look: navy, with #69BE28 green for buttons and selection, and a
+  new green logo (the app, the Windows icon, browser tabs, the Roku
+  channel). Warnings stay amber and always carry a warning sign, so they
+  can't be mistaken for a button by anyone, color-blind or not.
+- Every Save button looks and works the same: muted until you change
+  something, then lit with "Unsaved changes" beside it; after clicking,
+  "Saved" (or "Not saved" if it didn't go through). Leaving a page with
+  unsaved changes asks first.
+- Save to file and Save as CSV are now Download buttons.
+- Install the Roku channel again for its new icon and splash screen.
+
 What's new in 3.41.5
 - Aircraft lights at normal icon sizes are small points again, without
   the glow around them: on a small plane the glowing red beacon and white
