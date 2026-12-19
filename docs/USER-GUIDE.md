@@ -41,9 +41,13 @@ A **go-kit** is one folder, on a USB drive or anywhere you choose, with CommsUni
 - **CommsUnit** with **Dire Wolf**, in the kit's CommsUnit folder, marked portable: CommsUnit started from there keeps its settings, Winlink mail and map tiles in the kit (CommsUnit\data), not on the PC. Plug the drive into another Windows PC and run CommsUnit.exe: it's your station.
 - **Your station:** the first build copies this PC's settings, connections, Winlink mail and Pat, and every map tile you've viewed. After that the kit keeps its own station; rebuilding never overwrites it, and this PC's station isn't changed.
 - **Pat** (Winlink's engine). If Windows Security removes it (a false positive), the list says so.
-- **VARA FM and VARA HF installers**, from Winlink's download site. Run them on each PC; the registration code is entered there, never kept in the kit.
+- **VARA FM and VARA HF installers**, from Winlink's download site. Run them on each PC. The kit itself doesn't carry the registration; a Go Mobile file does, locked with your password.
 - **Drivers:** the Silicon Labs CP210x driver (the Digirig, IC-7300, TS-590, FT-991A and most radio cables). The FTDI, Kenwood, Icom and Yaesu drivers have to come from their makers' sites: **Other drivers.txt** in the Drivers folder has each page.
 - **The newest CommsUnit release**, in the Updates folder: unzip it into a Dire Wolf folder to install CommsUnit on a PC. A CommsUnit that can't reach the internet updates from the kit.
+
+**Go Mobile (3.46):** **Go Mobile…** makes one password-protected file with this whole station: settings, Dire Wolf configuration, Winlink mail and folders, objects and drawings, the Winlink password and your VARA registration. It's saved in the kit's **Go Mobile** folder (or in Downloads if there's no kit). On the other PC, **Import a Go Mobile file…** (or **Restore from a file** under Backup and restore) asks for the password and puts it all back, the VARA registration included where VARA is installed. The password is the only way in: if it's forgotten, the file can't be opened.
+
+The Go-kit section rolls up like the others; click its title to open it.
 
 **Maps without internet:** the kit carries every part of the map that's been viewed, so view the area you'll need (zoomed in as far as you'll need it) before building the kit, or from the kit itself. OpenStreetMap doesn't allow downloading whole areas in advance, so CommsUnit doesn't.
 
@@ -311,9 +315,13 @@ The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't 
 
 **Configuration > Station > Backup and restore:**
 
-- **Download a backup** saves one file with all of CommsUnit's settings, your map choices and your Dire Wolf configuration.
-- **Restore from a file** puts a backup back. Your current settings are saved first, so you can go back.
+- **Download a full backup…** (3.46) saves everything needed to bring the station back quickly: CommsUnit's settings, your map choices, your Dire Wolf configuration, Winlink mail and folders, objects, drawings and logs, the Winlink password, and the VARA FM and VARA HF registration. You choose a password to lock it (at least 8 characters). The file ends in .cubackup.
+- **Download settings only** saves the settings, map choices and Dire Wolf configuration, without passwords or keys, as before.
+- **Restore from a file** puts a backup back: a settings-only backup, a full backup or a Go Mobile file. A full backup or Go Mobile file asks for its password and shows when and where it was made before anything changes. Your current settings are saved first, so you can go back.
 - CommsUnit also keeps a copy **every day** (the last 14) and one **before every restore**, listed in the panel with a Restore button each.
+- **Set a backup password…** makes the daily copies full backups. The password is saved on this PC (protected by Windows), so the copies run on their own and restore here without asking. To restore one on another PC, you type the password. **Change it…** sets a new one; **Stop full daily copies** removes it from this PC.
+- **The password is the only way in.** It's never kept in the file. If it's forgotten, a full backup or Go Mobile file can't be opened, by CommsUnit or by anyone. Keep it somewhere safe.
+- Restoring a full backup on a PC without VARA installed sets everything else and says so; install VARA, then restore the file again to add the registration.
 
 ### Your location
 
@@ -398,7 +406,7 @@ Each APRS service's commands are buttons above the message box in its conversati
 - **Any station:** Ask for its position, Ask its path, Who does it hear?, Ask its software. There's also an **Ask** button in a station's map window.
 - **SMS (text a phone):** through the APRS SMS gateway (callsign SMS, run by NA7Q) in the US, Puerto Rico, Canada, Australia and the UK, with a phone book. The phone's owner signs up once at [aprs.wiki](https://aprs.wiki/) (the SMS Gateway page) before texts get through. Replies come from SMS, starting with the phone number. **Get texts I missed** asks the gateway to resend any you didn't get. (The old SMSGTE gateway has been offline since 2025.)
 - **WLNK-1 (Winlink email through APRSLink):** List my mail, Quick email (one line), New email, My aliases, Nearest gateway, Help, Log off. The buttons follow the conversation: after a mail list, **Read 1**, **Read 2**…; after reading one, **Reply**, **Forward** and **Delete**; while writing an email, **Read it back**, **Send it** and **Start over**. Longer text goes in parts.
-  - **Save my password** keeps your Winlink password encrypted on this computer (never shown again, never in backups, never sent to linked stations). When WLNK-1 answers with a login challenge, CommsUnit sends the answer and then your command again. The answer is the three characters Winlink asks for plus three random ones; it travels in the clear, so use a Winlink password you don't use anywhere else.
+  - **Save my password** keeps your Winlink password encrypted on this computer (never shown again, never sent to linked stations, and only in full backups and Go Mobile files, which are locked with your password). When WLNK-1 answers with a login challenge, CommsUnit sends the answer and then your command again. The answer is the three characters Winlink asks for plus three random ones; it travels in the clear, so use a Winlink password you don't use anywhere else.
 - **ANSRVR (groups):** Join, Send to a group, Leave, My groups, All groups, Describe a group. Groups you join are renewed every 11 hours so your membership doesn't lapse.
 - **WHO-IS:** look up a callsign.
 - **WXBOT (weather):** airport weather (pick from the airports near your station that report weather, or type a code), translated into plain English; forecast for your location (brief or full) or for a city or ZIP; weather at the nearest airport or the nearest weather station. Forecasts are for the US.
@@ -451,7 +459,7 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 **Setting up:** **Configuration > Winlink** (the **Settings** button on the Winlink page goes there):
 
 - **Winlink account:** your callsign, with no SSID.
-- **Password:** saved encrypted on this computer. It's never shown again, never sent to linked stations, and never put in backups. Pat gets it only while a session runs.
+- **Password:** saved encrypted on this computer. It's never shown again and never sent to linked stations. It goes only into full backups and Go Mobile files, which are locked with your password. Pat gets it only while a session runs.
 - **Tactical addresses:** for example `KARS-EOC`. Mail to them is fetched too, and you can send as them.
 - **Send as:** the address your messages go out under.
 - **Check for mail every:** how often CommsUnit runs a session while you're online. New outbox messages go out within a minute.

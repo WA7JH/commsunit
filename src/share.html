@@ -85,7 +85,7 @@ function entity(it){
   if (it.k === 'a') e = {key:'ac:' + (ev.hex || it.id), ac:true, hex:ev.hex || it.id.slice(3), label:ev.call || ev.n || String(ev.hex || it.name).replace(/^~/, ''), alt:ev.alt != null ? ev.alt : it.alt, speed:ev.spd, course:ev.trk != null ? ev.trk : it.crs, n:ev.n, role:ev.role || '', sq:ev.sq || '', em:ev.em || '', kind:ev.kind || '', fam:ev.fam || '', bl:ev.bl || 0, vr:ev.vr, gnd:ev.gnd, cat:ev.cat || ''};
   else if (it.k === 'v') e = {key:'sh:' + (ev.mmsi || it.id), ship:true, mmsi:ev.mmsi, label:ev.name || ev.call || it.name, name:ev.name, type:ev.type, status:ev.status, len:ev.len, sog:ev.sog, cog:ev.cog, hdg:ev.hdg, lastDir:prev.lastDir};
   else if (it.k === 'n') e = {key:'at:' + (ev.mmsi || it.id), aton:true, label:it.name, name:ev.name, mmsi:ev.mmsi, atype:ev.atype, virt:!!ev.virt, off:!!ev.off, ll:ev.ll || null};
-  else e = {key:it.id, symT:it.st || '/', symC:it.sc || '/', label:it.name, rf:it.src !== 'is', is:it.src === 'is', course:it.crs, speed:it.spd, obj:it.k === 'o'};
+  else e = {key:it.id, symT:it.st || '/', symC:it.sc || '/', label:it.name, rf:it.src !== 'is', is:it.src === 'is', course:it.crs, speed:it.spd, obj:it.k === 'o', wx:it.wx || null, last:it.wxts || it.ts};
   e.lat = it.lat; e.lon = it.lon;
   return ents[it.id] = e;
 }
@@ -95,12 +95,23 @@ function iconFor(it, e){
   return ic;
 }
 function ago(ts){ const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago'; }
+// A weather station's readings in the pop-up (US units, as the station sends them; the PC map can switch to metric).
+function wxLines(w, ts){
+  const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'], cmp = d => dirs[Math.round(d / 22.5) % 16];
+  const out = [];
+  if (w.tf != null) out.push('Temperature ' + Math.round(w.tf) + '°F' + (w.hum != null ? ' · humidity ' + w.hum + '%' : ''));
+  if (w.spd != null) out.push('Wind ' + (w.spd < 1 ? 'calm' : (w.dir != null ? cmp(w.dir) + ' ' : '') + Math.round(w.spd) + ' mph') + (w.gust > (w.spd || 0) ? ', gusts ' + w.gust + ' mph' : ''));
+  if (w.mb != null) out.push('Pressure ' + (w.mb * 0.02953).toFixed(2) + ' inHg');
+  const r = w.rMid != null ? w.rMid : w.r24; if (r != null) out.push('Rain today ' + r.toFixed(2) + ' in');
+  if (Date.now() - ts > 2 * 3600e3) out.push('Last weather report ' + ago(ts));
+  return out.map(esc).join('<br>') + '<br>';
+}
 function popup(it){
   const bits = [];
   if (it.spd > 0) bits.push(it.spd + ' km/h' + (it.crs >= 0 ? ' heading ' + it.crs + '°' : ''));
   if (it.alt != null) bits.push(it.alt.toLocaleString() + ' ft');
   return `<b>${esc(it.name)}</b>${it.k === 'o' && it.by ? ' <span style="opacity:.7">object by ' + esc(it.by) + '</span>' : ''}${it.own ? ' <span style="opacity:.7">(this station\'s object)</span>' : ''}<br>`
-    + (it.cmt ? esc(it.cmt) + '<br>' : '') + (bits.length ? esc(bits.join(' · ')) + '<br>' : '')
+    + (it.wx ? wxLines(it.wx, it.wxts || it.ts) : it.cmt ? esc(it.cmt) + '<br>' : '') + (bits.length ? esc(bits.join(' · ')) + '<br>' : '')
     + `<span style="opacity:.7">${it.k === 'a' ? 'Aircraft' : it.k === 'v' ? 'Vessel' : it.src === 'is' ? 'Heard on the internet' : 'Heard by radio'} · ${ago(it.ts)}</span>`;
 }
 // Draw or update one marker. A marker whose picture hasn't changed (apart from animation timing and generated ids) keeps its

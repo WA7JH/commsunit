@@ -1016,6 +1016,25 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.46.0
+--------------------
+- Go Mobile (Configuration > Station > Go-kit): one password-protected file
+  with this whole station: settings, Dire Wolf configuration, Winlink mail
+  and folders, objects and drawings, the Winlink password and your VARA FM
+  and VARA HF registration. Saved in the kit's Go Mobile folder (or
+  Downloads). Import it on another PC to be on the air with the same setup.
+- Full backups: "Download a full backup..." makes the same kind of file.
+  Set a backup password and the daily copies become full backups; the
+  password is saved on this PC so they run on their own. The password is
+  the only way in: if it's forgotten, the file can't be opened.
+- The Go-kit section rolls up like the other sections.
+- Mic-E stations (Kenwood, Yaesu and others) whose packets have unprintable
+  bytes now show their real symbol and comment on the shared map and Roku,
+  instead of a plain circle and a comment like "1c>-/]".
+- The shared map shows weather readings when you click a weather station,
+  including stations that send weather separately from their position, and
+  its anemometer cups spin with the wind.
+
 What's new in 3.45.1
 --------------------
 - The shared map (web view) now shows hospital ships with their own icon and

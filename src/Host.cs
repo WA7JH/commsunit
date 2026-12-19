@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.45.1.0")]
+[assembly: AssemblyVersion("3.46.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.45.1.0")]
+[assembly: AssemblyFileVersion("3.46.0.0")]
 
 namespace CommsUnit
 {
@@ -3145,6 +3145,200 @@ namespace CommsUnit
         }
     }
 
+    // 3.46.0: Go Mobile and secure backups. One password-protected file with everything needed to bring a station back
+    // quickly on this or another PC: CommsUnit's settings, direwolf.conf, Winlink mail and folders, objects, drawings and
+    // logs, the Winlink password, and the VARA FM and VARA HF registration lines. The password is the only way in: it is
+    // never stored in the file, and a forgotten password means the file can't be opened (by anyone, including us).
+    // Format: "CUSEC1" + 4-byte iterations + 16-byte salt + 16-byte IV + AES-256-CBC(gzip(JSON)) + HMAC-SHA256 over all
+    // before it. Keys come from PBKDF2 (HMAC-SHA1, as .NET 4 offers it) with 200,000 rounds: 32 bytes for AES, 32 for the HMAC.
+    static class SecurePack
+    {
+        static readonly byte[] Magic = Encoding.ASCII.GetBytes("CUSEC1");
+        const int Rounds = 200000;
+        public const string PassKey = "bkPassEnc";   // the remembered backup password (Windows data protection, this PC only)
+        static readonly byte[] Entropy = Encoding.UTF8.GetBytes("CommsUnit-backup-password");
+        // Files and folders that aren't worth carrying: rebuilt, downloaded again, or this PC's own.
+        static readonly string[] Skip = { "backups", "tiles", "WebView", "SaverView", "vara", "vara-aprs", "updates", "sdr", "recordings", "reference", "history", "weather", "incoming", "addresses", "logs", "winlink\\pat", "winlink/pat",
+            "settings.json", "settings.json.bak", "settings.json.damaged", "aprsis-cache.txt", "radio-cache.txt", "faa-registry.tsv", "faa-registry.zip", "aircraft-types.tsv", "airports.json", "lightlist.json", "ships-known.tsv",
+            "instance.txt", "restart.json", "service-removed.flag" };
+        const long MaxFile = 25L * 1024 * 1024;
+        public static readonly string[] VaraKeys = { "Registration Code", "Callsign Licence 0", "Callsign Licence 1", "Callsign Licence 2", "Callsign Licence 3" };
+
+        public static void CheckPassword(string pw) { if ((pw ?? "").Length < 8) throw new Exception("Use a password of at least 8 characters."); }
+
+        // ---- the remembered password for the daily copies
+        public static bool HasRemembered { get { return !string.IsNullOrEmpty(Settings.Get(PassKey)); } }
+        public static void Remember(string pw)
+        {
+            if (string.IsNullOrEmpty(pw)) { Settings.Set(PassKey, null); Log.Write("Backups: password forgotten on this computer; daily copies are settings only again"); return; }
+            CheckPassword(pw);
+            Settings.Set(PassKey, Convert.ToBase64String(System.Security.Cryptography.ProtectedData.Protect(Encoding.UTF8.GetBytes(pw), Entropy, System.Security.Cryptography.DataProtectionScope.LocalMachine)));
+            Log.Write("Backups: password saved on this computer; daily copies now include passwords and keys");
+        }
+        public static string Remembered()
+        {
+            var e = Settings.Get(PassKey); if (string.IsNullOrEmpty(e)) return null;
+            try { return Encoding.UTF8.GetString(System.Security.Cryptography.ProtectedData.Unprotect(Convert.FromBase64String(e), Entropy, System.Security.Cryptography.DataProtectionScope.LocalMachine)); }
+            catch { return null; }
+        }
+
+        // ---- what goes in
+        public static Dictionary<string, object> Collect(string kind, Dictionary<string, object> ui)
+        {
+            var d = Backup.Make(); d["kind"] = kind; d["computer"] = Environment.MachineName;
+            try { ((Dictionary<string, object>)d["settings"]).Remove(PassKey); } catch { }
+            if (ui != null) d["ui"] = ui;
+            var sec = new Dictionary<string, object>();
+            try { var wl = Winlink.StoredPassword(); if (!string.IsNullOrEmpty(wl)) sec["winlinkPassword"] = wl; } catch { }
+            var vara = new Dictionary<string, object>();
+            foreach (var k in new[] { "fm", "hf" })
+            {
+                try
+                {
+                    var exe = Connections.FindVara(k); if (exe == null) continue;
+                    var ini = Path.Combine(Path.GetDirectoryName(exe), k == "hf" ? "VARA.ini" : "VARAFM.ini"); if (!File.Exists(ini)) continue;
+                    var got = new Dictionary<string, object>();
+                    foreach (var line in File.ReadAllLines(ini)) { int eq = line.IndexOf('='); if (eq <= 0) continue; var key = line.Substring(0, eq).Trim(); if (VaraKeys.Contains(key, StringComparer.OrdinalIgnoreCase)) got[key] = line.Substring(eq + 1); }
+                    if (got.Count > 0) vara[k] = got;
+                }
+                catch { }
+            }
+            if (vara.Count > 0) sec["vara"] = vara;
+            d["secrets"] = sec;
+            var files = new Dictionary<string, object>();
+            string root = Program.AppDataDir;
+            try
+            {
+                foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                {
+                    var rel = f.Substring(root.Length).TrimStart('\\', '/');
+                    if (Skipped(rel)) continue;
+                    try { var fi = new FileInfo(f); if (fi.Length > MaxFile) continue; files[rel.Replace('\\', '/')] = Convert.ToBase64String(File.ReadAllBytes(f)); } catch { }
+                }
+            }
+            catch { }
+            d["files"] = files;
+            return d;
+        }
+        static bool Skipped(string rel)
+        {
+            var r = rel.Replace('/', '\\');
+            if (r.EndsWith(".log", StringComparison.OrdinalIgnoreCase) || r.EndsWith(".old", StringComparison.OrdinalIgnoreCase) || r.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(r, @"\.log\.\d+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) || r.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) || r.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return true;
+            if (Path.GetFileName(r).StartsWith("direwolf-", StringComparison.OrdinalIgnoreCase) && r.EndsWith(".conf", StringComparison.OrdinalIgnoreCase) && r.IndexOf('\\') < 0) return true;   // run copies, made again
+            foreach (var x in Skip) { var y = x.Replace('/', '\\'); if (r.Equals(y, StringComparison.OrdinalIgnoreCase) || r.StartsWith(y + "\\", StringComparison.OrdinalIgnoreCase)) return true; }
+            return false;
+        }
+
+        // ---- sealing and opening
+        static void Keys(string pw, byte[] salt, int rounds, out byte[] enc, out byte[] mac)
+        {
+            using (var kdf = new System.Security.Cryptography.Rfc2898DeriveBytes(Encoding.UTF8.GetBytes(pw), salt, rounds)) { var k = kdf.GetBytes(64); enc = k.Take(32).ToArray(); mac = k.Skip(32).ToArray(); }
+        }
+        public static byte[] Seal(Dictionary<string, object> d, string pw)
+        {
+            CheckPassword(pw);
+            byte[] plain; using (var ms = new MemoryStream()) { using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionMode.Compress, true)) { var b = Encoding.UTF8.GetBytes(Program.Json.Serialize(d)); gz.Write(b, 0, b.Length); } plain = ms.ToArray(); }
+            var salt = new byte[16]; var iv = new byte[16];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) { rng.GetBytes(salt); rng.GetBytes(iv); }
+            byte[] ek, mk; Keys(pw, salt, Rounds, out ek, out mk);
+            byte[] ct; using (var aes = System.Security.Cryptography.Aes.Create()) { aes.KeySize = 256; aes.Mode = System.Security.Cryptography.CipherMode.CBC; aes.Padding = System.Security.Cryptography.PaddingMode.PKCS7; aes.Key = ek; aes.IV = iv; using (var tr = aes.CreateEncryptor()) ct = tr.TransformFinalBlock(plain, 0, plain.Length); }
+            using (var ms = new MemoryStream())
+            {
+                ms.Write(Magic, 0, Magic.Length); ms.Write(BitConverter.GetBytes(Rounds), 0, 4); ms.Write(salt, 0, 16); ms.Write(iv, 0, 16); ms.Write(ct, 0, ct.Length);
+                var body = ms.ToArray(); byte[] tag; using (var h = new System.Security.Cryptography.HMACSHA256(mk)) tag = h.ComputeHash(body);
+                ms.Write(tag, 0, tag.Length); return ms.ToArray();
+            }
+        }
+        public static bool IsSealed(byte[] b) { return b != null && b.Length > 6 + 4 + 32 + 32 && b.Take(6).SequenceEqual(Magic); }
+        public static Dictionary<string, object> Open(byte[] b, string pw)
+        {
+            if (!IsSealed(b)) throw new Exception("That isn't a CommsUnit Go Mobile or secure backup file.");
+            int rounds = BitConverter.ToInt32(b, 6); if (rounds < 1000 || rounds > 10000000) throw new Exception("That file is damaged.");
+            var salt = new byte[16]; var iv = new byte[16]; Array.Copy(b, 10, salt, 0, 16); Array.Copy(b, 26, iv, 0, 16);
+            byte[] ek, mk; Keys(pw ?? "", salt, rounds, out ek, out mk);
+            byte[] tag; using (var h = new System.Security.Cryptography.HMACSHA256(mk)) tag = h.ComputeHash(b, 0, b.Length - 32);
+            int diff = 0; for (int i = 0; i < 32; i++) diff |= tag[i] ^ b[b.Length - 32 + i];
+            if (diff != 0) throw new Exception("Wrong password, or the file is damaged.");
+            byte[] plain; using (var aes = System.Security.Cryptography.Aes.Create()) { aes.KeySize = 256; aes.Mode = System.Security.Cryptography.CipherMode.CBC; aes.Padding = System.Security.Cryptography.PaddingMode.PKCS7; aes.Key = ek; aes.IV = iv; using (var tr = aes.CreateDecryptor()) plain = tr.TransformFinalBlock(b, 42, b.Length - 42 - 32); }
+            using (var gz = new System.IO.Compression.GZipStream(new MemoryStream(plain), System.IO.Compression.CompressionMode.Decompress)) using (var sr = new StreamReader(gz, Encoding.UTF8))
+                return Program.Json.Deserialize<Dictionary<string, object>>(sr.ReadToEnd());
+        }
+
+        // ---- putting it back
+        public static List<string> Restore(Dictionary<string, object> d)
+        {
+            var notes = new List<string>();
+            Backup.Restore(d);   // settings and direwolf.conf; saves the current state first
+            object fo; if (d.TryGetValue("files", out fo) && fo is Dictionary<string, object>)
+            {
+                int n = 0; string root = Path.GetFullPath(Program.AppDataDir);
+                foreach (var kv in (Dictionary<string, object>)fo)
+                {
+                    try
+                    {
+                        var rel = kv.Key.Replace('/', Path.DirectorySeparatorChar);
+                        if (Skipped(rel) || rel.Contains("..")) continue;
+                        var to = Path.GetFullPath(Path.Combine(root, rel)); if (!to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                        Directory.CreateDirectory(Path.GetDirectoryName(to)); File.WriteAllBytes(to, Convert.FromBase64String(Convert.ToString(kv.Value))); n++;
+                    }
+                    catch (Exception ex) { Log.Write("Restore: " + kv.Key + ": " + ex.Message); }
+                }
+                notes.Add(n + " files (mail, objects, drawings and logs)");
+            }
+            var sec = d.ContainsKey("secrets") ? d["secrets"] as Dictionary<string, object> : null;
+            if (sec != null)
+            {
+                object wl; if (sec.TryGetValue("winlinkPassword", out wl) && wl is string && ((string)wl).Length > 0) { try { Winlink.SetPassword((string)wl); notes.Add("the Winlink password"); } catch (Exception ex) { notes.Add("Winlink password not set: " + ex.Message); } }
+                object vo; if (sec.TryGetValue("vara", out vo) && vo is Dictionary<string, object>)
+                    foreach (var kv in (Dictionary<string, object>)vo)
+                    {
+                        string k = kv.Key, label = k == "hf" ? "VARA HF" : "VARA FM"; var keys = kv.Value as Dictionary<string, object>; if (keys == null) continue;
+                        var exe = Connections.FindVara(k);
+                        if (exe == null) { notes.Add(label + " registration not applied: " + label + " isn't installed here. Install it, then import this file again."); continue; }
+                        var inis = new List<string> { Path.Combine(Path.GetDirectoryName(exe), k == "hf" ? "VARA.ini" : "VARAFM.ini") };
+                        try { var vd = Path.Combine(Program.AppDataDir, "vara"); if (Directory.Exists(vd)) foreach (var dir in Directory.GetDirectories(vd, "*-" + k)) inis.Add(Path.Combine(dir, k == "hf" ? "VARA.ini" : "VARAFM.ini")); } catch { }
+                        if (k == "fm") inis.Add(Path.Combine(Program.AppDataDir, "vara-aprs", "VARAFM.ini"));
+                        bool ok = false;
+                        foreach (var ini in inis)
+                        {
+                            try
+                            {
+                                if (!File.Exists(ini) && ini != inis[0]) continue;
+                                var lines = File.Exists(ini) ? File.ReadAllLines(ini).ToList() : new List<string>();
+                                foreach (var kk in keys) IniSet(lines, "Setup", kk.Key, Convert.ToString(kk.Value));
+                                File.WriteAllLines(ini, lines); if (ini == inis[0]) ok = true;
+                            }
+                            catch (Exception ex) { if (ini == inis[0]) notes.Add(label + " registration not applied: " + ex.Message); }
+                        }
+                        if (ok) notes.Add("the " + label + " registration");
+                    }
+            }
+            Log.Write("Restore: " + string.Join("; ", notes));
+            return notes;
+        }
+        static void IniSet(List<string> L, string section, string key, string value)
+        {
+            int s = L.FindIndex(l => l.Trim().Equals("[" + section + "]", StringComparison.OrdinalIgnoreCase));
+            if (s < 0) { L.Add("[" + section + "]"); L.Add(key + "=" + value); return; }
+            int e = L.FindIndex(s + 1, l => l.TrimStart().StartsWith("[")); if (e < 0) e = L.Count;
+            for (int i = s + 1; i < e; i++) { int eq = L[i].IndexOf('='); if (eq > 0 && L[i].Substring(0, eq).Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) { L[i] = key + "=" + value; return; } }
+            L.Insert(e, key + "=" + value);
+        }
+
+        // ---- Go Mobile: into the kit when there is one, otherwise Downloads
+        public static Dictionary<string, object> GoMobile(string pw, Dictionary<string, object> ui)
+        {
+            var data = Seal(Collect("CommsUnit Go Mobile", ui), pw);
+            string dir = null; var kit = GoKit.KitDir;
+            if (!string.IsNullOrEmpty(kit)) { try { dir = Path.Combine(kit, "Go Mobile"); Directory.CreateDirectory(dir); } catch { dir = null; } }
+            if (dir == null) { dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); try { Directory.CreateDirectory(dir); } catch { dir = Backup.Dir; Directory.CreateDirectory(dir); } }
+            var path = Path.Combine(dir, "CommsUnit-" + System.Text.RegularExpressions.Regex.Replace(Station.Call() ?? Environment.MachineName, @"[^\w-]", "-") + "-" + DateTime.Now.ToString("yyyy-MM-dd-HHmm") + ".cumobile");
+            File.WriteAllBytes(path, data);
+            Log.Write("Go Mobile: saved " + path);
+            return new Dictionary<string, object> { { "ok", true }, { "path", path }, { "dir", dir }, { "inKit", !string.IsNullOrEmpty(kit) && path.StartsWith(kit, StringComparison.OrdinalIgnoreCase) }, { "size", data.Length } };
+        }
+    }
+
     static class Backup
     {
         public static string Dir { get { return Path.Combine(Program.AppDataDir, "backups"); } }
@@ -3167,15 +3361,29 @@ namespace CommsUnit
         }
         static void Daily()
         {
-            string name = "auto-" + DateTime.Now.ToString("yyyy-MM-dd") + ".json";
+            string day = DateTime.Now.ToString("yyyy-MM-dd");
+            var pw = SecurePack.Remembered();
+            if (pw != null)
+            {
+                // 3.46.0: with a backup password saved on this PC, the daily copy is the full, password-protected one
+                string sn = "auto-" + day + ".cubackup";
+                if (!File.Exists(Path.Combine(Dir, sn)))
+                {
+                    Directory.CreateDirectory(Dir); File.WriteAllBytes(Path.Combine(Dir, sn), SecurePack.Seal(SecurePack.Collect("CommsUnit backup (full)", null), pw));
+                    foreach (var f in Directory.GetFiles(Dir, "auto-*.cubackup").OrderByDescending(f => f).Skip(14).ToList()) try { File.Delete(f); } catch { }
+                }
+                return;
+            }
+            string name = "auto-" + day + ".json";
             if (!File.Exists(Path.Combine(Dir, name))) Save(name, Make());
         }
+        public static void DailyNow() { Daily(); }
         public static List<object> List()
         {
             var r = new List<object>();
             try { Directory.CreateDirectory(Dir); } catch { }
-            try { if (Directory.Exists(Dir)) foreach (var f in Directory.GetFiles(Dir, "*.json").OrderByDescending(x => File.GetLastWriteTime(x)))
-                r.Add(new Dictionary<string, object> { { "name", Path.GetFileName(f) }, { "when", File.GetLastWriteTime(f).ToString("yyyy-MM-dd HH:mm") }, { "kind", Path.GetFileName(f).StartsWith("before-restore") ? "Before a restore" : "Daily" } }); } catch { }
+            try { if (Directory.Exists(Dir)) foreach (var f in Directory.GetFiles(Dir, "*.*").Where(x => x.EndsWith(".json") || x.EndsWith(".cubackup")).OrderByDescending(x => File.GetLastWriteTime(x)))
+                r.Add(new Dictionary<string, object> { { "name", Path.GetFileName(f) }, { "when", File.GetLastWriteTime(f).ToString("yyyy-MM-dd HH:mm") }, { "full", f.EndsWith(".cubackup") }, { "kind", Path.GetFileName(f).StartsWith("before-restore") ? "Before a restore" : f.EndsWith(".cubackup") ? "Daily, full (password)" : "Daily, settings only" } }); } catch { }
             return r;
         }
         public static Dictionary<string, object> Read(string name)
@@ -11965,7 +12173,7 @@ namespace CommsUnit
                     string url = href.StartsWith("http") ? href : new Uri(new Uri("https://downloads.winlink.org/VARA%20Products/"), href).ToString();
                     string to = Path.Combine(kit, "Installers", kv[1] + " v" + ver + " setup.zip");
                     if (!File.Exists(to)) { step = "Downloading " + kv[1] + " " + ver; Pub(); Download(url, to); foreach (var old in Directory.GetFiles(Path.Combine(kit, "Installers"), kv[1] + " v*setup.zip")) if (old != to) try { File.Delete(old); } catch { } }
-                    Item(m, kv[0], kv[1] + " installer", ver, "ok", to, "Run it on each PC. Your registration code is entered on that PC, never kept in the kit.");
+                    Item(m, kv[0], kv[1] + " installer", ver, "ok", to, "Run it on each PC. Then import your Go Mobile file there to add your registration, or enter it by hand.");
                 }
             }
             catch (Exception ex) { foreach (var k in new[] { "varafm", "varahf" }) if (!m.ContainsKey(k)) Item(m, k, k == "varafm" ? "VARA FM installer" : "VARA HF installer", "", "failed", "", "Couldn't reach Winlink's download site: " + ex.Message); }
@@ -12008,7 +12216,7 @@ namespace CommsUnit
             File.WriteAllText(Path.Combine(kit, "README.txt"), "CommsUnit go-kit, built " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + " by CommsUnit " + Updater.CurrentText + ".\r\n\r\n"
                 + "Run the station from here: CommsUnit\\CommsUnit.exe. It keeps its settings, mail and maps in CommsUnit\\data.\r\n"
                 + "Install on a PC: Updates\\CommsUnit-<version>.zip (unzip it into a Dire Wolf folder).\r\n"
-                + "Winlink: Pat is included. VARA FM and VARA HF: Installers folder (enter your registration on each PC).\r\n"
+                + "Winlink: Pat is included. VARA FM and VARA HF: Installers folder (install on each PC; a Go Mobile file adds your registration).\r\n"
                 + "Drivers: Drivers folder; Other drivers.txt says where to get the rest.\r\n");
             m["built"] = Jobs.Now(); Save(m);
             Log.Write("Go-kit: built in " + kit);
@@ -12716,6 +12924,7 @@ namespace CommsUnit
                 var p = Aprs.Parse(kv.Value.Value); if (p == null || p.Lat == null) continue;
                 if (p.Kill) { killed.Add(kv.Key); continue; }
                 var item = p.ToItem(kv.Key, kv.Value.Key); item["src"] = rfKeys.Contains(kv.Key) ? "rf" : "is"; items.Add(item);   // 3.40: screens can hide APRS-IS
+                WxCache.Attach(item, p, kv.Value.Key);   // 3.46.0: weather readings for the shared map
             }
             foreach (var o in ObjectBeacons.List())
             {
@@ -13169,6 +13378,8 @@ namespace CommsUnit
         {
             try
             {
+                // Dire Wolf prints unprintable bytes as <0xNN>; Mic-E longitude bytes often are, so put them back first (3.46.0)
+                if (raw.IndexOf("<0x", StringComparison.Ordinal) >= 0) raw = System.Text.RegularExpressions.Regex.Replace(raw, @"<0x([0-9a-fA-F]{2})>", m0 => ((char)Convert.ToInt32(m0.Groups[1].Value, 16)).ToString());
                 int c = raw.IndexOf(':'); if (c < 0) return null;
                 string head = raw.Substring(0, c), info = raw.Substring(c + 1);
                 int gt = head.IndexOf('>'); if (gt < 1 || info.Length == 0) return null;
@@ -13234,6 +13445,10 @@ namespace CommsUnit
             if (sp >= 800) sp -= 800; if (course >= 400) course -= 400;
             if (Math.Abs(lat) > 90 || Math.Abs(lon) > 180) return false;
             Lat = lat; Lon = lon; SymC = info[7].ToString(); SymT = info[8].ToString(); Speed = (int)Math.Round(sp * 1.852); Course = course; Comment = info.Length > 9 ? info.Substring(9) : "";
+            // the radio-type marks Kenwood (] or > first, = or ^ last) and Yaesu (` or ' first, _ and one more last) put round the comment
+            if (Comment.Length > 0 && (Comment[0] == ']' || Comment[0] == '>')) { Comment = Comment.Substring(1); if (Comment.EndsWith("=") || Comment.EndsWith("^")) Comment = Comment.Substring(0, Comment.Length - 1); }
+            else if (Comment.Length > 0 && (Comment[0] == '`' || Comment[0] == '\'')) { Comment = Comment.Substring(1); if (Comment.Length >= 2 && Comment[Comment.Length - 2] == '_') Comment = Comment.Substring(0, Comment.Length - 2); }
+            Comment = Comment.Trim();
             Emerg = d.Substring(0, 3).All(ch => (ch >= '0' && ch <= '9') || ch == 'L');
             return true;
         }
@@ -13744,6 +13959,52 @@ namespace CommsUnit
         }
     }
 
+    // The latest weather report from each station: from a position with the weather symbol, or from a
+    // positionless "_" report (which the position caches don't keep). Lets the shared map show readings.
+    static class WxCache
+    {
+        static readonly object gate = new object();
+        static readonly Dictionary<string, KeyValuePair<long, string>> last = new Dictionary<string, KeyValuePair<long, string>>();
+        public static void Add(string line, long ts)
+        {
+            try
+            {
+                int c = line.IndexOf(':'), gt = line.IndexOf('>'); if (c < 0 || gt < 1 || c + 10 > line.Length) return;
+                string info = line.Substring(c + 1);
+                if (info[0] != '_') return;
+                lock (gate) { last[line.Substring(0, gt).TrimEnd('*')] = new KeyValuePair<long, string>(ts, info.Substring(9)); if (last.Count > 5000) last.Remove(last.OrderBy(x => x.Value.Key).First().Key); }
+            }
+            catch { }
+        }
+        public static void Attach(Dictionary<string, object> item, Aprs p, long ts)
+        {
+            string text = p.SymC == "_" ? p.Comment : null; long at = ts;
+            KeyValuePair<long, string> w; bool have;
+            lock (gate) have = last.TryGetValue(p.Src ?? "", out w);
+            if (have && !p.IsObj && (text == null || Parse(text) == null || w.Key > ts)) { text = w.Value; at = w.Key; }
+            var d = Parse(text); if (d == null) return;
+            item["wx"] = d; item["wxts"] = at;
+        }
+        static System.Text.RegularExpressions.Match M(string s, string rx) { return System.Text.RegularExpressions.Regex.Match(s, rx); }
+        // Same reading rules as the page's aprsWx: wind dir/speed mph, gust, temperature F, humidity, pressure, rain (inches)
+        public static Dictionary<string, object> Parse(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return null;
+            var w = new Dictionary<string, object>(); System.Text.RegularExpressions.Match m;
+            Func<string, bool> num = x => x.Any(char.IsDigit);
+            if ((m = M(s, @"^(\d{3}|\.{3}|\s{3})/(\d{3}|\.{3}|\s{3})")).Success) { if (num(m.Groups[1].Value)) w["dir"] = int.Parse(m.Groups[1].Value); if (num(m.Groups[2].Value)) w["spd"] = int.Parse(m.Groups[2].Value); s = s.Substring(7); }
+            else if ((m = M(s, @"^c(\d{3}|\.{3})s(\d{3}|\.{3})")).Success) { if (num(m.Groups[1].Value)) w["dir"] = int.Parse(m.Groups[1].Value); if (num(m.Groups[2].Value)) w["spd"] = int.Parse(m.Groups[2].Value); s = s.Substring(8); }
+            if ((m = M(s, @"g(\d{3})")).Success) w["gust"] = int.Parse(m.Groups[1].Value);
+            if ((m = M(s, @"t(-?\d{2,3})")).Success) w["tf"] = int.Parse(m.Groups[1].Value);
+            if ((m = M(s, @"h(\d{2})")).Success) { int h = int.Parse(m.Groups[1].Value); w["hum"] = h == 0 ? 100 : h; }
+            if ((m = M(s, @"b(\d{5})")).Success) w["mb"] = int.Parse(m.Groups[1].Value) / 10.0;
+            if ((m = M(s, @"r(\d{3})")).Success) w["r1"] = int.Parse(m.Groups[1].Value) / 100.0;
+            if ((m = M(s, @"p(\d{3})")).Success) w["r24"] = int.Parse(m.Groups[1].Value) / 100.0;
+            if ((m = M(s, @"P(\d{3})")).Success) w["rMid"] = int.Parse(m.Groups[1].Value) / 100.0;
+            return w.ContainsKey("tf") || w.ContainsKey("spd") ? w : null;
+        }
+    }
+
     static class IsCache
     {
         public static List<KeyValuePair<string, KeyValuePair<long, string>>> Snapshot() { lock (gate) return latest.ToList(); }
@@ -13786,6 +14047,7 @@ namespace CommsUnit
         public static void Add(string line, long ts)
         {
             History.Aprs(line, ts); try { ObjectBeacons.CheckHeard(line); } catch { }
+            WxCache.Add(line, ts);
             string k = Key(line); if (k == null) return;
             lock (gate)
             {
@@ -13859,6 +14121,7 @@ namespace CommsUnit
         public static void Add(string line, long ts)
         {
             History.Aprs(line, ts); try { ObjectBeacons.CheckHeard(line); } catch { }
+            WxCache.Add(line, ts);
             string k = Key(line); if (k == null) return;
             lock (gate)
             {
@@ -16295,9 +16558,25 @@ namespace CommsUnit
                                 var b = Body(r); string act = Str(b, "action") ?? "";
                                 if (act == "restore") { Backup.Restore(b.ContainsKey("file") ? b["file"] as Dictionary<string, object> : Backup.Read(Str(b, "name"))); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; }
                                 if (act == "get") { SendJson(s, Backup.Read(Str(b, "name"))); return; }
+                                // 3.46.0: Go Mobile and full (password-protected) backups
+                                if (act == "mobile") { var ui = b.ContainsKey("ui") ? b["ui"] as Dictionary<string, object> : null; SendJson(s, SecurePack.GoMobile(Str(b, "password"), ui)); return; }
+                                if (act == "sealed") { var ui = b.ContainsKey("ui") ? b["ui"] as Dictionary<string, object> : null; var data = SecurePack.Seal(SecurePack.Collect("CommsUnit backup (full)", ui), Str(b, "password")); SendJson(s, new Dictionary<string, object> { { "data", Convert.ToBase64String(data) } }); return; }
+                                if (act == "openFile" || act == "openName")
+                                {
+                                    byte[] data;
+                                    if (act == "openFile") data = Convert.FromBase64String(Str(b, "data") ?? "");
+                                    else { var nm = Str(b, "name") ?? ""; if (!System.Text.RegularExpressions.Regex.IsMatch(nm, @"^[\w.-]+\.cubackup$")) throw new Exception("No such backup."); data = File.ReadAllBytes(Path.Combine(Backup.Dir, nm)); }
+                                    var pw = Str(b, "password"); if (string.IsNullOrEmpty(pw) && act == "openName") pw = SecurePack.Remembered();
+                                    if (string.IsNullOrEmpty(pw)) { SendJson(s, new Dictionary<string, object> { { "needPassword", true } }); return; }
+                                    var d = SecurePack.Open(data, pw);
+                                    if (!Bool(b, "apply")) { SendJson(s, new Dictionary<string, object> { { "made", d.ContainsKey("made") ? d["made"] : "" }, { "kind", d.ContainsKey("kind") ? d["kind"] : "" }, { "computer", d.ContainsKey("computer") ? d["computer"] : "" }, { "version", d.ContainsKey("version") ? d["version"] : "" } }); return; }
+                                    var notes = SecurePack.Restore(d);
+                                    SendJson(s, new Dictionary<string, object> { { "ok", true }, { "notes", notes }, { "ui", d.ContainsKey("ui") ? d["ui"] : null } }); return;
+                                }
+                                if (act == "remember") { SecurePack.Remember(Str(b, "password")); if (SecurePack.HasRemembered) ThreadPool.QueueUserWorkItem(_ => { try { Backup.DailyNow(); } catch (Exception ex) { Log.Write("Backup: " + ex.Message); } }); SendJson(s, new Dictionary<string, object> { { "remembered", SecurePack.HasRemembered } }); return; }
                             }
                             if (r.Q.ContainsKey("make")) { SendJson(s, Backup.Make()); return; }
-                            SendJson(s, new Dictionary<string, object> { { "list", Backup.List() }, { "dir", Backup.Dir } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "list", Backup.List() }, { "dir", Backup.Dir }, { "remembered", SecurePack.HasRemembered }, { "kit", GoKit.KitDir ?? "" } }); return;
                         }
                     case "/api/agw":
                         {
