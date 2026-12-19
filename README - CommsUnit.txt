@@ -1016,6 +1016,30 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.46.2
+--------------------
+From testing on a Kenwood TH-D75 and a BTECH UV-PRO:
+- Stop button. In the packet terminal, Connect turns into a red Stop while a
+  call goes out. On the Winlink page, Send/receive turns into Stop while a
+  session runs; it ends the session, puts the radio back on its home
+  frequency and turns APRS on again.
+- The packet terminal's button names the radio it will use.
+- TH-D74/D75: tuning over the USB cable works. It used to fail with "The
+  semaphore timeout period has expired".
+- The TNC port test opens the port like the real connection does, so a USB
+  radio can be heard in it.
+- TH-D74/D75 setup: Find it says what to set Menu 983 to, and picking the
+  other KISS port swaps the tuning port with it.
+- Connections roll up to one line each. Click one to open it; a connection
+  with a problem opens by itself.
+- Save in the connection editor lights up for a new connection, and when
+  anything changed at any step, not only the name.
+- The Configuration menu no longer says "APRS, not set up" when APRS runs on
+  a KISS TNC, and editing a connection no longer leaves "Unsaved changes" at
+  the top of the page.
+- Winlink page: the last session's result no longer runs into Session details,
+  and a normal session no longer shows "APRS transmitting is off".
+
 What's new in 3.46.1
 --------------------
 - Airline flights (flight numbers like QXE2072) are no longer marked as

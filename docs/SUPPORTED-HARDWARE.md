@@ -11,9 +11,9 @@ Anything not listed still works through **Other radio**, **Other handheld** or *
 | Radio | How it connects | CommsUnit can tune it | Tested |
 | --- | --- | --- | --- |
 | AnyTone AT-D578UV (Plus, Pro, III) | Digirig with the D578 CAT cable (recommended), Digirig, SignaLink, Mobilinkd TNC4, serial PTT cable | Yes, with the Digirig CAT cable (side A, VFO, analog FM) | Yes: tuning and push to talk |
-| Kenwood TH-D75 | Built-in TNC over USB or Bluetooth (KISS), Digirig, Mobilinkd | Yes, over its other link (USB or Bluetooth) | Yes: KISS, and tuning over Bluetooth |
+| Kenwood TH-D75 | Built-in TNC over USB or Bluetooth (KISS), Digirig, Mobilinkd | Yes, over its other link (USB or Bluetooth) | Yes: KISS over USB (send and receive) and tuning over Bluetooth. Tuning over USB needs 3.46.2 |
 | Kenwood TH-D74 | As the TH-D75 | Yes | No |
-| BTECH UV-PRO | Built-in TNC over Bluetooth (KISS) | Not yet | Yes: KISS over Bluetooth |
+| BTECH UV-PRO | Built-in TNC over Bluetooth (KISS) | Not yet | Yes: KISS over Bluetooth, send and receive |
 | VGC VR-N76, VR-N7500 | Built-in TNC over Bluetooth (KISS) | Not yet | No |
 | Kenwood TM-V71 / TM-D710 | DATA jack: Digirig, SignaLink, Mobilinkd | No | No |
 | Yaesu FTM-400 / FTM-500 / FTM-300 / FTM-6000 | DATA jack: Digirig, SignaLink, Mobilinkd | No | No |

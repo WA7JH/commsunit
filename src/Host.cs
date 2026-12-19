@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.46.1.0")]
+[assembly: AssemblyVersion("3.46.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.46.1.0")]
+[assembly: AssemblyFileVersion("3.46.2.0")]
 
 namespace CommsUnit
 {
@@ -361,6 +361,23 @@ namespace CommsUnit
         }
     }
 
+    static class Serial
+    {
+        // Opens a port with DTR and RTS on, as USB radios and TNCs expect. A port that can't set them is opened without.
+        public static System.IO.Ports.SerialPort OpenReady(string port, int baud, int writeMs)
+        {
+            for (bool lines = true; ; lines = false)
+            {
+                var sp = new System.IO.Ports.SerialPort(port, baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
+                { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 500, WriteTimeout = writeMs, DtrEnable = lines, RtsEnable = lines };
+                try { sp.Open(); return sp; }
+                catch (Exception ex) { try { sp.Dispose(); } catch { } if (!lines || ex is UnauthorizedAccessException) throw; }
+            }
+        }
+        // No answer in time. Windows reports a sleeping Bluetooth link or a stalled write as an IOException, not a timeout.
+        public static bool Slow(Exception ex) { return ex is TimeoutException || ex is IOException; }
+    }
+
     // ---------------------------------------------------------------- CAT push to talk (Dire Wolf for Windows has no hamlib)
     // The configuration carries a comment line such as
     //   # CommsUnit CAT PTT: protocol=anytone port=COM5 baud=115200 civ=94 channel=0
@@ -416,10 +433,16 @@ namespace CommsUnit
                 if (Devices.Fake && Port.StartsWith("file:")) fakeOut = new FileStream(Port.Substring(5), FileMode.Create, FileAccess.Write, FileShare.Read);
                 else
                 {
-                    sp = new System.IO.Ports.SerialPort(Port, Baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
-                    { Handshake = System.IO.Ports.Handshake.None, WriteTimeout = 500 };
-                    sp.Open();
-                    try { sp.RtsEnable = false; sp.DtrEnable = false; } catch { }   // don't key anything by accident
+                    // 3.46.2: over USB the TH-D74/D75 ignores the PC until DTR and RTS are on (writes fail with "The semaphore
+                    // timeout period has expired"). They don't key it. Every other radio keeps them off, since they can key some.
+                    if (Protocol == "thd75") { sp = Serial.OpenReady(Port, Baud, 2000); }
+                    else
+                    {
+                        sp = new System.IO.Ports.SerialPort(Port, Baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
+                        { Handshake = System.IO.Ports.Handshake.None, WriteTimeout = 500 };
+                        sp.Open();
+                        try { sp.RtsEnable = false; sp.DtrEnable = false; } catch { }   // don't key anything by accident
+                    }
                 }
                 if (Protocol == "anytone")   // the radio expects the mic's heartbeat about once a second
                     keepAlive = new System.Threading.Timer(_ => { if (tuning) return; lock (gate) { if (!keyed) Write(new byte[] { 0x06 }); } }, null, 0, 1000);
@@ -530,8 +553,8 @@ namespace CommsUnit
                     // 3.33.1: over Bluetooth the D75 misses the first command after a quiet spell (Windows brings the
                     // link up on the first bytes), so wake it with ID first and try each command up to three times.
                     Func<string, string> ask1 = cmd => { try { sp.DiscardInBuffer(); } catch { } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
-                    try { ask1("ID"); } catch (TimeoutException) { Thread.Sleep(300); }
-                    Func<string, string> ask = cmd => { for (int t = 1; ; t++) { try { return ask1(cmd); } catch (TimeoutException) { if (t >= 3) throw; Log.Write("CAT: TH-D74/D75 didn't answer " + cmd.Split(' ')[0] + ", trying again"); Thread.Sleep(400); } } };
+                    try { ask1("ID"); } catch (Exception ex) { if (!Serial.Slow(ex)) throw; Thread.Sleep(300); }
+                    Func<string, string> ask = cmd => { for (int t = 1; ; t++) { try { return ask1(cmd); } catch (Exception ex) { if (t >= 3 || !Serial.Slow(ex)) throw; Log.Write("CAT: TH-D74/D75 didn't answer " + cmd.Split(' ')[0] + ", trying again"); Thread.Sleep(400); } } };
                     var cur = ask("FO 0");
                     if (!cur.StartsWith("FO 0,")) { TuneError = cur == "N" ? "the radio refused: put band A in VFO mode." : "the radio didn't answer FO (got \"" + cur + "\")."; return false; }
                     var f = cur.Substring(3).Split(',');
@@ -649,8 +672,8 @@ namespace CommsUnit
                     {
                         sp.ReadTimeout = 2000; sp.NewLine = "\r";
                         Func<string, string> ask1 = cmd => { try { sp.DiscardInBuffer(); } catch { } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
-                        try { ask1("ID"); } catch (TimeoutException) { Thread.Sleep(300); }
-                        string cur = null; for (int t = 1; t <= 3 && cur == null; t++) { try { cur = ask1("FO 0"); } catch (TimeoutException) { Thread.Sleep(400); } }
+                        try { ask1("ID"); } catch (Exception ex) { if (!Serial.Slow(ex)) throw; Thread.Sleep(300); }
+                        string cur = null; for (int t = 1; t <= 3 && cur == null; t++) { try { cur = ask1("FO 0"); } catch (Exception ex) { if (!Serial.Slow(ex) || (t >= 3 && !(ex is TimeoutException))) throw; Thread.Sleep(400); } }
                         if (cur == null) { TuneError = "the radio didn't answer."; return 0; }
                         if (!cur.StartsWith("FO 0,")) { TuneError = cur == "N" ? "the radio refused: put band A in VFO mode." : "the radio answered \"" + cur + "\"."; return 0; }
                         long hz; var f = cur.Substring(3).Split(','); return f.Length > 1 && long.TryParse(f[1], out hz) ? hz / 1e6 : 0;
@@ -2529,6 +2552,9 @@ namespace CommsUnit
                         ThreadPool.QueueUserWorkItem(_ => { try { SendReceive(fromName, path, url, gw); asking = null; attempt = 0; nextTry = 0; } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } });
                         return new Dictionary<string, object> { { "started", true } };
                     }
+                case "stop":
+                    if (!local) throw new Exception("Only the station running the Winlink session can stop it.");
+                    return new Dictionary<string, object> { { "stopped", StopSession() } };
                 case "sendNow":
                     {
                         if (busy) return new Dictionary<string, object> { { "busy", true } };
@@ -3006,6 +3032,10 @@ namespace CommsUnit
                 SendReceive(why, Str(pick, "path"), Str(pick, "url"), Str(pick, "gw"));
                 attempt = 0; nextTry = 0; asking = null;
             }
+            catch (StoppedException)   // stopped on purpose: no automatic retry until the next regular check
+            {
+                nextTry = Jobs.Now() + Math.Max(15, AutoMin) * 60000L; asking = null;
+            }
             catch (Exception ex)
             {
                 attempt++; nextTry = Jobs.Now() + Math.Min(15, 3 + 3 * attempt) * 60000L;
@@ -3027,6 +3057,37 @@ namespace CommsUnit
                 RouteSend(retry ? "retry" : "schedule");
             }
             catch (Exception ex) { Log.Write("Winlink: " + ex.Message); }
+        }
+        // 3.46.2: Stop. Ends the session that's running: Pat is closed, the link signs off, and the radio goes back to its home
+        // frequency the same way as after any session.
+        class StoppedException : Exception { public StoppedException() : base("You ended the session.") { } }
+        static volatile bool stopAsked; static Process patNow; static readonly object patGate = new object();
+        static void CheckStop() { if (stopAsked) throw new StoppedException(); }
+        public static bool StopSession()
+        {
+            lock (sessGate) { if (!busy) return false; stopAsked = true; }
+            Log.Write("Winlink: session stopped by the operator"); try { WlSession.Add("me", "Stopping…"); } catch { }
+            lock (patGate) { try { if (patNow != null && !patNow.HasExited) patNow.Kill(); } catch { } }
+            Changed("session"); return true;
+        }
+        // After a stop: give the radio a moment to send its sign-off before it's tuned away.
+        static void SignOff(string kind, Dictionary<string, object> path, VaraLink vara)
+        {
+            try
+            {
+                if (kind == "packet")
+                {
+                    Thread.Sleep(2500); var t = DataLinks.TncOf(Str(path, "conn")); var srv = path.ContainsKey("aprs") ? AgwKiss.Main : t == null ? null : t.Server;
+                    if (srv != null) { for (int i = 0; i < 24 && srv.Closing; i++) Thread.Sleep(250); srv.DropClosing(); }
+                }
+                else if (vara != null) { vara.Hangup(); for (int i = 0; i < 40 && vara.Connected; i++) Thread.Sleep(250); Thread.Sleep(500); }
+                else if (kind == "ardop")   // Pat's gone, so tell the modem itself
+                {
+                    var hp = ArdopAddr.Split(':');
+                    using (var c = new TcpClient()) { var ar = c.BeginConnect(hp[0], int.Parse(hp[1]), null, null); if (ar.AsyncWaitHandle.WaitOne(2000) && c.Connected) { var b = Encoding.ASCII.GetBytes("ABORT\r"); c.GetStream().Write(b, 0, b.Length); Thread.Sleep(500); } }
+                }
+            }
+            catch (Exception ex) { Log.Write("Winlink: signing off after Stop: " + ex.Message); }
         }
         public static Dictionary<string, object> SendReceive(string why) { return SendReceive(why, "telnet", null, null); }
         public static Dictionary<string, object> SendReceive(string why, string pathId, string url, string gw)
@@ -3066,7 +3127,7 @@ namespace CommsUnit
                 }
                 if (string.IsNullOrEmpty(gw)) gw = um.Groups[2].Value.ToUpperInvariant();
             }
-            lock (sessGate) { if (busy) throw new Exception("A Winlink session is already running."); busy = true; }
+            lock (sessGate) { if (busy) throw new Exception("A Winlink session is already running."); busy = true; stopAsked = false; }
             VaraLink vara = null; int varaPort = 8300; bool shared = false; DataLinks.PttOwner tunedOwn = null; double homeMhz = 0;
             lastRun = Jobs.Now(); int inBefore = Count("in"), outBefore = Count("out"); string output = "";
             Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true } } } });
@@ -3082,6 +3143,7 @@ namespace CommsUnit
                 WlSession.Start(gw, Call);
                 WlSession.Add("me", "Calling " + gw + " by " + Str(path, "name") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : "") + ".");
                 if (pathId == "packet:aprs") { shared = true; RadioShare.Begin(tuneMhz, false); WlSession.Add("me", "APRS paused; the radio is tuned to the gateway."); }
+                CheckStop();
                 WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort, path.ContainsKey("agw") ? Convert.ToInt32(path["agw"]) : 0);
                 if (tuneMhz > 0 && path.ContainsKey("conn") && !shared)
                 {
@@ -3095,11 +3157,14 @@ namespace CommsUnit
                     }
                 }
                 StopListener();   // a peer-to-peer listener shares the mailbox and the radio: paused for the session
-                if (kind != "telnet" && kind != "po") try { WlSession.ChannelCheck(gw, 4); } catch { }
+                CheckStop();
+                if (kind != "telnet" && kind != "po") try { WlSession.ChannelCheck(gw, 4, () => stopAsked); } catch { }
+                CheckStop();
                 Log.Write("Winlink: connecting to " + gw + " by " + Str(path, "name") + (url.Contains("radio_only=true") ? " (radio-only)" : "") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : ""));
                 Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true }, { "via", Str(path, "name") }, { "gw", gw } } } });
                 var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " connect " + url) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
-                using (var p = Process.Start(psi))
+                Process p0; lock (patGate) { CheckStop(); p0 = patNow = Process.Start(psi); }
+                using (var p = p0)
                 {
                     var sb = new StringBuilder(); object ol = new object();
                     Action<string> pat = d => { var x = System.Text.RegularExpressions.Regex.Replace(d, @"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d ", "").Trim(); if (x.Length > 0) WlSession.Add("pat", x); };
@@ -3108,7 +3173,8 @@ namespace CommsUnit
                     p.BeginOutputReadLine(); p.BeginErrorReadLine(); try { p.StandardInput.Close(); } catch { }
                     int limit = kind == "telnet" || kind == "po" ? 240000 : 1200000;   // radio sessions are slow: up to 20 minutes
                     if (!p.WaitForExit(limit)) { try { p.Kill(); } catch { } throw new Exception("The Winlink session took more than " + limit / 60000 + " minutes and was stopped."); }
-                    p.WaitForExit(); lock (ol) output = sb.ToString();
+                    p.WaitForExit(); lock (ol) output = sb.ToString(); lock (patGate) patNow = null;
+                    if (p.ExitCode != 0) CheckStop();
                     int got = Count("in") - inBefore, sent = outBefore - Count("out");
                     if (p.ExitCode != 0)
                     {
@@ -3125,9 +3191,11 @@ namespace CommsUnit
                     return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
                 }
             }
-            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch { } lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po") History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch { } lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po" && !(ex is StoppedException)) History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
             finally
             {
+                lock (patGate) patNow = null;
+                if (stopAsked) SignOff(kind, path, vara);
                 try { WriteConfig(null); } catch { }   // the password stays in CommsUnit's encrypted store, not in Pat's file
                 if (vara != null) try { vara.EndProxy(); } catch { }
                 if (shared) try { RadioShare.End(); } catch (Exception ex) { Log.Write("Winlink on the APRS radio: " + ex.Message); }
@@ -3135,7 +3203,7 @@ namespace CommsUnit
                 try { WlSession.Stop(); } catch { }
                 if (tunedOwn != null && homeMhz > 0) try { if (!tunedOwn.Tune(homeMhz)) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch { }
                 ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2000); try { StartListener(); } catch { } });
-                busy = false; Changed("session");
+                busy = false; stopAsked = false; Changed("session");
             }
         }
         public static byte[] File_(string box, string mid, int i, out string name)
@@ -4324,6 +4392,7 @@ namespace CommsUnit
         }
         public void Connect(string to) { if (string.IsNullOrEmpty(to)) return; Send("CONNECT " + Call + " " + to.Trim().ToUpperInvariant()); Set("calling", "Calling " + to.Trim().ToUpperInvariant()); }
         public void Disconnect() { Send("DISCONNECT"); }
+        public void Hangup() { Send(Connected ? "DISCONNECT" : "ABORT"); }   // 3.46.2: a call still going out is dropped at once
         public void Stop()
         {
             stop = true; try { if (Connected) Send("DISCONNECT"); } catch { }
@@ -4613,10 +4682,10 @@ namespace CommsUnit
             else if (tx.StartsWith("Attempting connect") || tx.StartsWith("Failed to connect") || tx.StartsWith("Connected to") || tx.StartsWith("Disconnected from") || tx.Contains("RETRYOUT")) Add("dw", tx);
         }
         // Listens on the gateway's frequency for a few seconds before calling.
-        public static void ChannelCheck(string gw, int seconds)
+        public static void ChannelCheck(string gw, int seconds, Func<bool> quit)
         {
             int before = dcd; Add("me", "Checking the channel for " + seconds + " seconds…");
-            Thread.Sleep(seconds * 1000);
+            for (int i = 0; i < seconds * 10; i++) { if (quit()) return; Thread.Sleep(100); }
             int busy = dcd - before; long lh = LastHeard(gw);
             string heardTxt = lh > 0 ? gw + " was last decoded " + Ago(Jobs.Now() - lh) + " ago." : gw + " hasn't been decoded by this station today.";
             Add("me", (busy == 0 ? "The channel is quiet. " : "Signal on the channel " + busy + " time" + (busy == 1 ? "" : "s") + " while listening; it may be busy. ") + heardTxt);
@@ -4686,9 +4755,9 @@ namespace CommsUnit
                 string com = S(b, "tncCom"); int baud; int.TryParse(S(b, "tncBaud"), out baud); if (baud <= 0) baud = 9600;
                 if (com.Length == 0) { r["ok"] = false; r["detail"] = "No COM port chosen."; return; }
                 if (Devices.Fake) { r["ok"] = true; r["frames"] = 0; r["detail"] = com + " opened (test)."; return; }
-                using (var sp = new System.IO.Ports.SerialPort(com, baud) { ReadTimeout = 200 })
+                using (var sp = Serial.OpenReady(com, baud, 2000))   // 3.46.2: opened like the real connection, or a USB radio sends nothing
                 {
-                    sp.Open();
+                    sp.ReadTimeout = 200;
                     int frames = 0, fend = 0; var until = DateTime.UtcNow.AddSeconds(Math.Max(3, Math.Min(30, Convert.ToInt32(S(b, "secs") == "" ? "10" : S(b, "secs")))));
                     var buf = new byte[512];
                     while (DateTime.UtcNow < until)
@@ -7006,7 +7075,7 @@ namespace CommsUnit
         public static string Mode;   // "packet" or "vara" while a session runs
         static bool restarted; static VaraLink vlink; static DataLinks.PttOwner owner;
         static readonly object gate = new object();
-        static void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "aprsShare" }, { "quiet", Quiet }, { "held", Held }, { "mode", InSession ? Mode : null }, { "name", Connections.AprsName }, { "manual", Manual } }); }
+        static void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "aprsShare" }, { "quiet", Quiet }, { "held", InSession ? null : Held }, { "mode", InSession ? Mode : null }, { "name", Connections.AprsName }, { "manual", Manual } }); }
 
         // A copy of VARA FM just for the APRS radio, with its own settings (its sound card is the APRS radio's), so the
         // VARA FM set up for other radios is left alone. Copied once from the installed VARA FM, then opened so the
@@ -7147,7 +7216,7 @@ namespace CommsUnit
 
         public static Dictionary<string, object> Status()
         {
-            return new Dictionary<string, object> { { "name", Connections.AprsName }, { "manual", Manual }, { "on", On }, { "vara", VaraOn }, { "varaReady", VaraReady }, { "varaPort", VaraPort }, { "can", CanTune }, { "tnc", Jobs.TncRunning }, { "freq", Back }, { "quiet", Quiet }, { "held", Held }, { "mode", InSession ? Mode : null } };
+            return new Dictionary<string, object> { { "name", Connections.AprsName }, { "manual", Manual }, { "on", On }, { "vara", VaraOn }, { "varaReady", VaraReady }, { "varaPort", VaraPort }, { "can", CanTune }, { "tnc", Jobs.TncRunning }, { "freq", Back }, { "quiet", Quiet }, { "held", InSession ? null : Held }, { "mode", InSession ? Mode : null } };
         }
     }
 
@@ -7409,6 +7478,10 @@ namespace CommsUnit
             lock (Gate)
             {
                 if (State == "off") { Up("d", Encoding.ASCII.GetBytes("*** DISCONNECTED From Station " + Peer + "\r")); return; }
+                // 3.46.2: a call nobody answered ends now, with one sign-off in case it was heard (as Dire Wolf does), not a
+                // round of retries. Asking again while a sign-off waits for its answer gives up on the answer.
+                if (State == "connecting") { U(true, 0x53); Down("the call was stopped"); return; }
+                if (State == "closing") { Down("disconnected"); return; }
                 State = "closing"; retries = 0; queue.Clear(); U(true, 0x53); t1Due = DateTime.UtcNow.AddMilliseconds(T1ms);
             }
         }
@@ -7507,7 +7580,7 @@ namespace CommsUnit
                 var now = DateTime.UtcNow;
                 if (ackDue <= now && State == "up") S(false, 0x01, false);
                 if (t1Due > now) return;
-                if (++retries > N2) { Down("retry limit reached: " + (State == "connecting" ? "no answer" : "the link dropped")); return; }
+                if (++retries > (State == "closing" ? 3 : N2)) { Down("retry limit reached: " + (State == "connecting" ? "no answer" : "the link dropped")); return; }
                 if (State == "connecting") U(true, 0x3F);
                 else if (State == "closing") U(true, 0x53);
                 else if (State == "up" && sent.Count > 0) { S(true, 0x01, true); }   // poll: what did you hear?
@@ -7534,6 +7607,11 @@ namespace CommsUnit
         public bool IsMain; public Func<byte[], bool> Tx; public Func<string> Desc;
         TcpListener lst; Timer tick; public int Port;
         readonly List<Ax25Link> links = new List<Ax25Link>();
+        static readonly object Orphan = new object();
+        // 3.46.2: links whose program is gone and that are still signing off. Dropped before the radio changes frequency,
+        // so a sign-off meant for a gateway never goes out on the APRS frequency.
+        public bool Closing { get { lock (links) return links.Any(l => l.Owner == Orphan && l.State == "closing"); } }
+        public void DropClosing() { lock (links) links.RemoveAll(l => l.Owner == Orphan); }
         readonly Dictionary<object, HashSet<string>> calls = new Dictionary<object, HashSet<string>>();
         public void Start(int wanted)
         {
@@ -7652,7 +7730,7 @@ namespace CommsUnit
             finally
             {
                 Ax25Link[] mineLinks; lock (links) mineLinks = links.Where(x => x.Owner == c).ToArray();
-                foreach (var l in mineLinks) try { l.Up = (k, d) => { }; l.Disconnect(); } catch { }
+                foreach (var l in mineLinks) try { l.Up = (k, d) => { }; l.Disconnect(); if (l.State == "off") lock (links) links.Remove(l); else l.Owner = Orphan; } catch { }
                 ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(30000); lock (links) foreach (var l in mineLinks) links.Remove(l); });
                 lock (calls) calls.Remove(c); try { c.Close(); } catch { }
             }
@@ -11237,7 +11315,7 @@ namespace CommsUnit
         {
             var s = Find(id); if (s == null) return Err("That session is gone.");
             if (s.State == "closed") return Ok(s);
-            try { Write(s.RadioPort, 'd', 0, s.Local, s.Remote, null); lock (sessions) s.State = "disconnecting"; Line(s, "sys", "*** Disconnecting…"); }
+            try { bool calling; lock (sessions) { calling = s.State == "connecting"; s.State = "disconnecting"; } Line(s, "sys", calling ? "*** Stopping the call…" : "*** Disconnecting…"); Write(s.RadioPort, 'd', 0, s.Local, s.Remote, null); }
             catch { lock (sessions) { s.State = "closed"; s.Ended = Jobs.Now(); } Line(s, "sys", "*** Disconnected"); }
             Push(s); return Ok(s);
         }

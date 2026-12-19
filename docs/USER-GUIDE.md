@@ -6,7 +6,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.26. New to CommsUnit? The **[quick start guides](QUICK-START.md)** get you on the air in a few minutes, and cover linking stations, Net Control, Winlink and EOC staff.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.46. New to CommsUnit? The **[quick start guides](QUICK-START.md)** get you on the air in a few minutes, and cover linking stations, Net Control, Winlink and EOC staff.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -156,7 +156,7 @@ Clicking a callsign almost anywhere opens it on the map.
 
 The page has two parts:
 
-- **Radio connections:** one card each, with its name, its functions as chips, how it connects, the radio, sound card, push to talk and frequency, and what it's doing. With more than one function on the page, the chips above the cards (**All**, **APRS**, **Winlink**, **Packet**, **ADS-B**, **AIS**) show only the connections for one function.
+- **Radio connections:** one card each, with its name, its functions as chips, how it connects, the radio, sound card, push to talk and frequency, and what it's doing. Each card rolls up to one line with its name, radio, frequency, status and functions (3.46.2); click the line to open it, and again to roll it up. A connection with a problem opens by itself. With more than one function on the page, the chips above the cards (**All**, **APRS**, **Winlink**, **Packet**, **ADS-B**, **AIS**) show only the connections for one function.
 - **Feeds and links:** APRS-IS, aircraft and ship feeds from the network, the weather station, and other CommsUnits. **Change** on each opens its settings.
 
 Rules that keep things simple:
@@ -183,12 +183,13 @@ The APRS editor also offers interfaces only APRS can use, because Dire Wolf keys
 
 Connection cards show three labeled lines: **Radio**, **Interface** (with its sound card and ports) and **Functions**. The radios and interfaces CommsUnit knows, and which have been tried on real hardware, are listed in [Supported hardware](SUPPORTED-HARDWARE.md).
 
-The packet terminal's **Connection** list shows each radio by its connection name, Packet connections first.
+The packet terminal's **Connection** list shows each radio by its connection name, Packet connections first. With more than one, the button names the radio it will use, such as **Connect on UV-PRO-Packet** (3.46.2).
 
 - **Packet** on a connection runs in that connection's own copy of Dire Wolf (3.33), which CommsUnit writes the settings for, starts, and starts again if it stops. Changing one connection restarts only its own Dire Wolf, and there's no longer a limit of two packet radios besides APRS. If its sound card isn't plugged in, only that connection waits; APRS isn't affected. (Before 3.33 data radios were channels in direwolf.conf; the first save on the Connections page takes that section out of the file.)
 - **VARA** is EA5HVK's modem, installed separately. Since 3.33 CommsUnit makes each connection its own copy of VARA from the one you installed, in CommsUnit's own folder, with its own ports and the connection's sound card. The copy's settings start from yours, so your registration and callsign carry over (on this computer; CommsUnit never reads them out or sends them anywhere), and VARA's own push to talk is turned off: CommsUnit keys the radio when VARA asks. VARA HF and VARA FM both default to the same ports, so every copy gets its own command, data, KISS and (VARA FM) scan ports. **Use a copy I made myself** in the editor still takes a copy you made by hand, with its port, set up in its own window as before. CommsUnit starts VARA minimized when the radio is in use.
 - **Ports for other programs** (3.33): CommsUnit's own links to Dire Wolf use private ports (47100 and up), and VARA copies use 47200 and up, so the standard ports stay free for other programs. One connection at a time shares the standard ports (AGWPE 8000, KISS 8001), for programs like YAAC or Winlink Express: the APRS connection unless you pick another, or none. The starting port can be changed there too. The ports of the VARA you installed (8300, 8301) are never used by CommsUnit's copies.
 - **Folders** (3.35): under the mailboxes, **＋ New folder** makes a folder, and **⋯** changes or deletes one (a folder has to be empty to delete it). Open a message and use **Move to a folder…** to file it; **Back to Inbox** takes it out. **Share with: Every linked CommsUnit** copies the folder's messages to linked stations over the link, never by radio, and a station that was off catches up when it reconnects. Everyone can add messages to a shared folder; only the station that filed a message can take it out, so two operators can't undo each other's work during an incident. Messages waiting to go out can't be filed. Messages over 512 KB stay on this station.
+- **Stop** (3.46.2): while a Winlink session runs, **Send/receive** turns into a red **Stop**. It ends the session at once: the link signs off, the radio goes back to its home frequency and APRS transmitting comes back on. Mail that didn't go out stays in the outbox, and CommsUnit doesn't retry by itself until its next regular check.
 - **Session details** (3.34): under **Send/receive by** on the Winlink page. For a radio session it starts with a 4-second channel check (whether the channel is busy, and when this station last decoded the gateway), then shows what CommsUnit sent and heard on the channel and what Pat said, ending with the result. If a session fails, this is the first place to look: no **Heard** lines from the gateway means it didn't answer, or its answers weren't decoded.
 - **Repeater shift check** (3.34): on Icom radios, CommsUnit reads the shift after tuning for Winlink. If DUP+ or DUP- is on, it stops before transmitting, because the radio would transmit off the gateway's frequency. Other radios don't report it: keep the VFO on simplex.
 - **Port lists** (3.34) show Bluetooth ports by the radio's name, and leave out incoming Bluetooth ports and ports from old pairings or unplugged adapters.
@@ -196,7 +197,7 @@ The packet terminal's **Connection** list shows each radio by its connection nam
 - **Windows Security and Pat:** Windows Security sometimes quarantines pat.exe, a false positive. CommsUnit then says so plainly. Open **Windows Security › Virus & threat protection › Protection history**, find pat.exe and choose **Allow on device**. If it happens again, add an exclusion for the folder %LOCALAPPDATA%\CommsUnit\winlink\pat.
 - **TNC connections for Winlink or Packet** (3.37): a KISS TNC (Mobilinkd, a TH-D75 or UV-PRO in KISS mode, a TNC-Pi…) can be its own connection, without APRS. **Add a connection › Winlink or Packet**, pick the radio, then its built-in TNC or the Mobilinkd as the interface: pick its COM port (for Bluetooth, the radio's or TNC's outgoing Bluetooth port) and serial speed. CommsUnit does the connected packet itself and offers it to Winlink and the packet terminal on a private port; several TNCs can run at once. A TNC connection carries one function, Winlink or Packet, by packet only (no VARA), except a TH-D74/D75 with a **tuning port** (3.39): the radio's other link, Bluetooth or USB, which CommsUnit uses to tune it, so it can share it between Winlink and Packet. The card shows whether the TNC is connected; if it's unplugged, CommsUnit keeps trying.
 - **Kenwood TH-D74/D75 as a TNC** (3.33, tested on a TH-D75 in 3.33.1): KISS runs on one of the radio's connections and CommsUnit tunes it over the other. The radio takes tuning commands on the second connection while it stays in KISS mode. Set it up like this, for example with KISS over the USB cable and tuning over Bluetooth:
-  1. **Menu 983** (KISS interface): **USB**.
+  1. **Menu 983** (KISS interface): **USB**. It has to match the KISS port you pick in CommsUnit; **Find it** shows which one to set (3.46.2).
   2. **Menu 930** (Bluetooth): **On**. Pair it with the computer: **Menu 934** (Pairing Mode) on the radio, and **Settings › Bluetooth & devices › Add device** in Windows. Windows shows it as "Paired" until a program opens its port; that's normal.
   3. Find the COM ports: the USB cable's in **Device Manager › Ports (COM & LPT)**, the Bluetooth one as the radio's **Outgoing** port in Windows' **More Bluetooth settings › COM Ports**.
   4. **Menu 505** (Data Speed): **1200** for packet gateways. **Menu 506** (Data Band): **A**. In KISS mode these are the only APRS menu settings that apply.
@@ -205,6 +206,8 @@ The packet terminal's **Connection** list shows each radio by its connection nam
   7. In CommsUnit, **Configuration › Connections › TNC**: **Hardware TNC (KISS)**, the USB port as the **COM port**, the Bluetooth port as the **Tuning port (Kenwood TH-D74/D75)**, then **Save**. On the APRS card, tick **Winlink packet borrows it**.
 
   A Bluetooth link can miss the first command after a quiet spell, so CommsUnit wakes the radio first and tries each command up to three times (3.33.1).
+
+  Either way round works: KISS over Bluetooth with tuning over USB needs 3.46.2 or later. Before that, tuning over USB failed with "The semaphore timeout period has expired".
 - A data radio's card shows what it's doing: listening, in a session (with whom, for how long, speed and signal-to-noise), or not answering because the other mode is busy. **Call a station** starts a VARA session from the card, to test a link.
 
 ### Linking with other CommsUnits
@@ -1176,7 +1179,8 @@ Press **Exit presentation mode** on the banner to return to live traffic.
 
 **Operate > Packet terminal** connects to BBSes, nodes and other stations in connected-mode packet (AX.25), through Dire Wolf's AGW port. Start the TNC first.
 
-- **Connect:** type the station (for example `W7XYZ-1`) and, if needed, the digipeaters or nodes to go **Via**, then **Connect**. With more than one radio channel in `direwolf.conf`, choose the **Radio**.
+- **Connect:** type the station (for example `W7XYZ-1`) and, if needed, the digipeaters or nodes to go **Via**, then **Connect**. With more than one radio, choose the **Connection** first.
+- **Stop:** while a call is going out, **Connect** turns into a red **Stop** (3.46.2), whichever connection is picked. It sends one short sign-off and stops calling. Once you're connected, use **Disconnect**.
 - **Sessions:** each connection gets a tab: green while connected, amber while connecting. You can have several at once. Type and press Enter to send; the up and down arrows bring back what you typed. **Common commands** sends `?`, `L`, `N` or `B` with one click.
 - **Let stations connect to me:** tick it to accept incoming connections to your callsign; each one opens its own tab. Unticked, incoming connections are turned away.
 - **Download the session** saves it as text, with times.
