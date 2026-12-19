@@ -1016,6 +1016,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.46.1
+--------------------
+- Airline flights (flight numbers like QXE2072) are no longer marked as
+  police, fire or medical because of words in the registered owner's name,
+  so they don't flash red and blue. Roles you set yourself still apply.
+
 What's new in 3.46.0
 --------------------
 - Go Mobile (Configuration > Station > Go-kit): one password-protected file

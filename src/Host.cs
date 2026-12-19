@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.46.0.0")]
+[assembly: AssemblyVersion("3.46.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.46.0.0")]
+[assembly: AssemblyFileVersion("3.46.1.0")]
 
 namespace CommsUnit
 {
@@ -10217,6 +10217,9 @@ namespace CommsUnit
             string c = (call ?? "").ToUpperInvariant(), o = (owner ?? "").ToUpperInvariant();
             // US Coast Guard: flight ID "C" + 4-digit side number (C6051, C2004), or CG / COASTGUARD prefixes.
             if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^(C\d{4}|CG\d{3,4}|COASTGUARD\d*|COAST GUARD.*)$") || o.Contains("COAST GUARD")) return "cg";
+            // 3.46.1: an airline flight number (QXE2072, ASA1234) is a scheduled flight: the owner's name never makes it police,
+            // fire or medical (a leasing trust or bank as owner can trip those words). Tags you set still apply (Override above).
+            if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^[A-Z]{3}\d{1,4}[A-Z]{0,2}$") && !c.StartsWith("CGX")) o = "";
             if (o.Length > 0 && Law.IsMatch(o)) return "law";
             if (o.Length > 0 && Med.IsMatch(o)) return "med";
             if (o.Length > 0 && Fire.IsMatch(o) && !o.Contains("FIRESTONE")) return "fire";
