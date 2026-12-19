@@ -192,7 +192,7 @@ A **Backup Net Control** is chosen automatically. If Net Control can't be reache
 ### Send and receive by radio
 
 1. Set up the radio in **Configuration > Connections > Add a connection > Winlink or Packet**. Pick Winlink, then your radio and how it connects. CommsUnit finds its sound card and ports, and **Test** checks it hears and transmits. Tick packet, VARA FM or VARA HF at the end.
-2. On the Winlink page, choose it under **Send/receive by**. The nearest gateways for that mode are listed with their dial frequency and how your last session went.
+2. On the Winlink page, choose it under **Send/receive by**, then click **Choose gateway**. The nearest gateways for that mode are listed with their dial frequency and how your last session went.
 3. Tune the radio to the gateway's frequency and click **Connect**. Pat sends your outbox and fetches your mail.
 
 Packet needs the TNC running. CommsUnit keys the radio for VARA, as it does for its own sessions.

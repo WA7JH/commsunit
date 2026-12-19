@@ -1016,6 +1016,43 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.46.3
+--------------------
+Winlink page, rebuilt:
+- One green button. With a radio picked, it connects to the last gateway that
+  worked on that radio and names it. Choose gateway opens the list.
+- Send/receive by now decides for new mail and the automatic checks too. With
+  a radio picked, mail waits in the Outbox until you connect.
+- The right side shows one thing at a time: a folder, a message, the gateway
+  list or the session, with its steps and log.
+- Move to folder can make a new folder, and a move can be undone.
+- Last time in the gateway list updates when a session ends, and frequencies
+  read 145.560 MHz.
+Radios:
+- Icom radios: CommsUnit sets the data mode (USB-D or FM-D) and frequency for
+  a Winlink session or transmit test, then puts both back.
+- Transmit tone, on a connection's card: a steady tone to set the transmit
+  level. Icom radios report power, SWR and ALC, and a high SWR stops it.
+- TX delay and TX tail for each radio.
+- Packet calls through Dire Wolf go out at once instead of trying AX.25 v2.2
+  first.
+- A packet gateway that goes quiet for 2 minutes after connecting ends the
+  call, and APRS comes back on.
+- The channel check listens only to the radio in use. Before, packets on the
+  APRS radio counted as signals on an HF channel.
+- CommsUnit's VARA copies use ports from 28200: VARA loses a port above 32767.
+- Find it finds a radio's COM port even when its name was changed in Windows.
+- A new HF radio connection starts with VARA HF, not VARA FM.
+- AnyTone AT-D578 setup steps: Speaker Mode and Ana Sq Level.
+Windows:
+- Starting CommsUnit again, or opening it from the tray, brings the open
+  window forward instead of opening another. The same goes for the map window.
+- An update no longer opens a second window when the first is minimized.
+- Other programs' windows with CommsUnit in their title, such as the Claude
+  app, are no longer grouped with CommsUnit on the taskbar.
+Map:
+- Anchor lights are larger and warmer, so they show on a light hull.
+
 What's new in 3.46.2
 --------------------
 From testing on a Kenwood TH-D75 and a BTECH UV-PRO:

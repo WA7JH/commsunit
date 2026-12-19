@@ -6,6 +6,7 @@ AnyTone publishes no CAT specification. These notes are reverse-engineered. "Con
 
 - Digirig Mobile in its logic-levels configuration, with the short AT-D578 cable "with CAT".
 - Radio **Hand Type** at **Uart-Det**. Mic-jack pin 1 is shared by serial data and hardware PTT, so RTS keying doesn't work with this cable.
+- **Speaker Mode** at **Mic Spk** and **Ana Sq Level** at **An SQ OFF** (both in **Menu › Settings › Radio Set**), so receive sound reaches the Digirig without a squelch cutting off the start of packets.
 - 115200 baud, 8N1, no handshake. Keep RTS and DTR off.
 
 ## Two protocols on the same pins

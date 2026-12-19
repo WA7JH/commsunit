@@ -17,7 +17,8 @@ Anything not listed still works through **Other radio**, **Other handheld** or *
 | VGC VR-N76, VR-N7500 | Built-in TNC over Bluetooth (KISS) | Not yet | No |
 | Kenwood TM-V71 / TM-D710 | DATA jack: Digirig, SignaLink, Mobilinkd | No | No |
 | Yaesu FTM-400 / FTM-500 / FTM-300 / FTM-6000 | DATA jack: Digirig, SignaLink, Mobilinkd | No | No |
-| Icom IC-7300, IC-7300MK2, IC-705, IC-7100, IC-7610, IC-9700 | The radio's own USB port (recommended), Digirig, SignaLink | Yes, over CI-V on the same USB cable | No |
+| Icom IC-7300 | The radio's own USB port (recommended), Digirig, SignaLink | Yes, over CI-V on the same USB cable | Yes: over its USB port, tuning, push to talk, and Winlink by VARA HF (send and receive) |
+| Icom IC-7300MK2, IC-705, IC-7100, IC-7610, IC-9700 | The radio's own USB port (recommended), Digirig, SignaLink | Yes, over CI-V on the same USB cable | No |
 | Yaesu FT-991 / FT-991A | The radio's own USB port, Digirig, SignaLink, SCU-17 (APRS) | Yes, on the Enhanced COM port | No |
 | Yaesu FTDX10 / FTDX101 / FT-710 | The radio's own USB port, Digirig, SignaLink, SCU-17 (APRS) | Yes | No |
 | Yaesu FT-891 | Digirig with the FT-891 cable (CAT), Digirig, SignaLink | Yes, with the CAT cable | No |
@@ -42,6 +43,8 @@ A radio CommsUnit can tune can be shared: one connection can carry Winlink and P
 
 ## Notes
 
+- **AnyTone AT-D578 with a Digirig:** set **Speaker Mode** to **Mic Spk**, **Ana Sq Level** to **An SQ OFF** and **Hand Type** to **Uart-Det**, all under **Menu › Settings › Radio Set**. If there's no receive sound, check that **Mic Spk Set** is on channel A.
+- **Icom radios** go to USB-D or FM-D by themselves for a Winlink session, and back after (3.46.3, not yet tried on a real radio).
 - **Winlink and Packet over a TNC** go by packet only, not VARA: VARA needs the sound card itself.
 - **Two of the same interface** (two Digirigs, say) are told apart because CommsUnit pairs each COM port with the sound card in the same box. Check the names it found on the Find it step.
 - **Bluetooth radios** have to be paired in Windows first (**Settings › Bluetooth & devices › Add device**). CommsUnit uses the outgoing port and leaves out incoming ports and old pairings.
