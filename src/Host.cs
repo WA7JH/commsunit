@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.47.0.0")]
+[assembly: AssemblyVersion("3.47.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.47.0.0")]
+[assembly: AssemblyFileVersion("3.47.1.0")]
 
 namespace CommsUnit
 {
@@ -451,8 +451,8 @@ namespace CommsUnit
                         try { sp.RtsEnable = false; sp.DtrEnable = false; } catch { }   // don't key anything by accident
                     }
                 }
-                if (Protocol == "anytone")   // the radio expects the mic's heartbeat about once a second
-                    keepAlive = new System.Threading.Timer(_ => { if (tuning) return; lock (gate) { if (!keyed) Write(new byte[] { 0x06 }); } }, null, 0, 1000);
+                if (Protocol == "anytone")   // the radio expects the mic's heartbeat about once a second, while transmitting too (3.47.1: it used to stop then)
+                    keepAlive = new System.Threading.Timer(_ => { if (tuning) return; lock (gate) Write(new byte[] { 0x06 }); }, null, 0, 1000);
                 Log.Write("CAT PTT open: " + Describe + " on " + Port + " at " + Baud);
                 return null;
             }
@@ -2817,6 +2817,7 @@ namespace CommsUnit
             if (S("sendAs") != null) Settings.Set("wlSendAs", S("sendAs").Trim().ToUpperInvariant());
             if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240) Settings.Set("wlAuto", m.ToString()); }
             if (S("aprsVara") != null) Settings.Set("wlAprsVara", S("aprsVara") == "True" || S("aprsVara") == "true" || S("aprsVara") == "1" ? "1" : null);
+            if (S("aprsVara") != null && RadioShare.VaraOn) ThreadPool.QueueUserWorkItem(_ => { try { RadioShare.Prepare(); } catch (Exception ex) { Log.Write("VARA FM for the APRS radio: " + ex.Message); } });   // ticking the box is the setup
             if (S("aprsVaraPort") != null) { int vp; if (S("aprsVaraPort").Trim().Length == 0) Settings.Set("wlAprsVaraPort", null); else if (int.TryParse(S("aprsVaraPort"), out vp) && vp > 1024 && vp < 65000) Settings.Set("wlAprsVaraPort", vp.ToString()); else throw new Exception("VARA's TCP port is a number like 8300."); }
             if (S("aprsShare") != null && KissTnc.Enabled && !RadioShare.CanTune && (S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1")) throw new Exception("CommsUnit can't tune a radio on a KISS TNC, so it can't share it with Winlink. A TNC connection carries one function.");
             if (S("aprsShare") != null) Settings.Set("wlAprsShare", S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1" ? "1" : null);
@@ -2909,7 +2910,7 @@ namespace CommsUnit
                     { "aprs", true }, { "cat", RadioShare.CanTune }, { "note", !Jobs.TncRunning ? "Start the TNC first." : !RadioShare.CanTune ? "The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) for CommsUnit to tune it." : "" } });
             if (RadioShare.VaraOn && !KissTnc.Enabled)
                 l.Add(new Dictionary<string, object> { { "id", "varafm:aprs" }, { "kind", "varafm" }, { "name", "VARA FM on " + Connections.AprsName }, { "ready", RadioShare.CanTune && RadioShare.VaraReady }, { "aprs", true }, { "cat", RadioShare.CanTune },
-                    { "note", !RadioShare.CanTune ? "The APRS radio needs CAT push to talk for CommsUnit to tune and key it." : !RadioShare.VaraReady ? "Set up VARA FM for the APRS radio in Configuration > Connections." : "" } });
+                    { "note", !RadioShare.CanTune ? "The APRS radio needs CAT push to talk for CommsUnit to tune and key it." : !RadioShare.VaraReady ? "VARA FM isn't installed on this computer, or CommsUnit can't find it." : "" }, { "why", !RadioShare.CanTune ? "needs CAT push to talk" : "VARA FM not installed" } });
             int pk = 0;
             foreach (var c in Connections.List())
             {
@@ -2921,8 +2922,8 @@ namespace CommsUnit
                     if (wl && Connections.Has(c, "vara" + k))
                     {
                         var v = DataLinks.Get(id + ":" + k);
-                        l.Add(new Dictionary<string, object> { { "id", "vara" + k + ":" + id }, { "kind", "vara" + k }, { "name", "VARA " + k.ToUpper() + " on " + nm }, { "ready", v != null && v.Ready },
-                            { "conn", id }, { "cat", CanTuneConn(id) }, { "licensed", v != null && v.Detail != null && v.Detail.StartsWith("Licensed") }, { "unlicensed", v != null && v.Detail != null && v.Detail.Contains("free (slower) mode") }, { "note", v == null ? "not started" : v.Detail ?? "" } });
+                        l.Add(new Dictionary<string, object> { { "id", "vara" + k + ":" + id }, { "kind", "vara" + k }, { "name", "VARA " + k.ToUpper() + " on " + nm }, { "ready", v != null && (v.OnDemand ? v.CanOpen : v.Ready) }, { "why", v != null && !v.CanOpen ? "not installed" : "not running" },
+                            { "conn", id }, { "cat", CanTuneConn(id) }, { "licensed", v != null && v.Lic.StartsWith("Licensed") }, { "unlicensed", v != null && v.Lic.Contains("free (slower) mode") }, { "note", v == null ? "not started" : v.LastError.Length > 0 ? v.LastError : v.Detail ?? "" } });
                     }
             }
             if (!string.IsNullOrEmpty(Settings.Get("wlPostOffice"))) l.Insert(1, new Dictionary<string, object> { { "id", "po" }, { "kind", "po" }, { "name", "Post office at " + Settings.Get("wlPostOffice") }, { "ready", true } });
@@ -3353,10 +3354,15 @@ namespace CommsUnit
                 {
                     string connId = pathId.Substring(pathId.IndexOf(':') + 1);
                     vara = DataLinks.Get(connId + ":" + kind.Substring(4)); if (vara == null) throw new Exception("That VARA modem isn't set up. Check Configuration > Connections.");
-                    varaPort = vara.BeginProxy();
+                    if (vara.Connected) throw new Exception("VARA " + vara.Kind.ToUpper() + " on " + vara.Name + " is in a session with " + vara.Peer + ".");
                 }
                 WlSession.Start(gw, Call, kind, path.ContainsKey("aprs") ? "aprs" : Str(path, "conn"), vara);
                 WlSession.Add("me", "Calling " + gw + " by " + Str(path, "name") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : "") + ".");
+                if (vara != null && !shared)
+                {
+                    if (!vara.Ready) { WlSession.Add("me", "Opening VARA " + vara.Kind.ToUpper() + "…"); vara.Open(() => stopAsked); CheckStop(); }
+                    varaPort = vara.BeginProxy();
+                }
                 if (pathId == "packet:aprs") { shared = true; RadioShare.Begin(tuneMhz, false); WlSession.Add("me", "APRS paused; the radio is tuned to the gateway."); }
                 CheckStop();
                 WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort, path.ContainsKey("agw") ? Convert.ToInt32(path["agw"]) : 0);
@@ -3433,9 +3439,10 @@ namespace CommsUnit
             finally
             {
                 lock (patGate) patNow = null;
+                if (vara != null) try { WlSession.VaraSummary(); } catch { }
                 if (stopAsked || cut) SignOff(kind, path, vara);
                 try { WriteConfig(null); } catch { }   // the password stays in CommsUnit's encrypted store, not in Pat's file
-                if (vara != null) try { vara.EndProxy(); } catch { }
+                if (vara != null) try { vara.EndProxy(); if (!shared) vara.Release(); } catch { }
                 if (shared) try { RadioShare.End(); } catch (Exception ex) { Log.Write("Winlink on the APRS radio: " + ex.Message); }
                 // 3.32: a shared radio goes back to its home frequency after Winlink borrowed it
                 try { WlSession.Stop(); } catch { }
@@ -4404,6 +4411,33 @@ namespace CommsUnit
             } catch { }
             return null;
         }
+        // The APRS radio's sound cards by their full Windows names (direwolf.conf may hold only a part of one). Empty when
+        // they can't be told apart or aren't plugged in: then VARA keeps the ones chosen in it.
+        public static void AprsCards(out string ain, out string aout)
+        {
+            ain = aout = "";
+            try
+            {
+                if (KissTnc.Enabled) return; var cp = Jobs.TncConfPath(); if (cp == null || !File.Exists(cp)) return; string a = null, b = null;
+                foreach (var l in File.ReadAllLines(cp))
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(l, @"^\s*ADEVICE0?\s+(""[^""]*""|\S+)(?:\s+(""[^""]*""|\S+))?", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (m.Success) { a = m.Groups[1].Value.Trim('"'); b = m.Groups[2].Success ? m.Groups[2].Value.Trim('"') : a; break; }
+                }
+                if (string.IsNullOrEmpty(a)) return; var d = Devices.Get();
+                ain = Card(d, "inputs", a); aout = Card(d, "outputs", b);
+                if (aout.Length == 0 && a == b && ain.IndexOf('(') >= 0) aout = Card(d, "outputs", ain.Substring(ain.IndexOf('(')));   // one name for both: the same box's other half
+            }
+            catch (Exception ex) { Log.Write("APRS sound card: " + ex.Message); }
+        }
+        static string Card(Dictionary<string, object> d, string key, string want)
+        {
+            int n; if (string.IsNullOrEmpty(want) || int.TryParse(want, out n)) return "";
+            var names = new List<string>(); object v; if (!d.TryGetValue(key, out v)) return "";
+            foreach (var x in (System.Collections.IEnumerable)v) { var o = x as Dictionary<string, object>; if (o != null && S(o, "name").Length > 0) names.Add(S(o, "name")); }
+            var same = names.Where(x => string.Equals(x, want, StringComparison.OrdinalIgnoreCase)).ToList(); if (same.Count > 0) return same[0];
+            var part = names.Where(x => x.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0).Distinct().ToList(); return part.Count == 1 ? part[0] : "";
+        }
         public static string DeviceClash(System.Collections.IEnumerable list)
         {
             var cards = new Dictionary<string, string>(); var ports = new Dictionary<string, string>();
@@ -4497,17 +4531,57 @@ namespace CommsUnit
         public string State = "stopped", Detail = "", Peer = "", Bitrate = "", LastError = "";
         public double Snr = double.NaN; public bool Busy, Listening, Connected, Keyed; public long Since, BytesOut, BytesIn, BufferLeft;
         public DataLinks.PttOwner Ptt;
-        Process proc; TcpClient cmd, data; Thread reader, dreader; volatile bool stop;
+        Process proc; TcpClient cmd, data; Thread dreader; volatile bool stop; volatile int gen;
+        // 3.47.1: opened for a session or a call and closed after, unless the connection keeps it running to answer calls
+        public bool OnDemand; public string Lic = ""; public long LastUse; int closing;
+        public bool CanOpen { get { return Devices.Fake || (!string.IsNullOrEmpty(Exe) && File.Exists(Exe)); } }
+        public bool InUse { get { return Connected || proxying || State == "calling" || State == "starting"; } }
+        // Opens VARA if it isn't running and waits until it answers. quit: the operator pressed Stop.
+        public void Open(Func<bool> quit)
+        {
+            LastUse = Jobs.Now(); if (Ready) return;
+            for (int i = 0; i < 40 && closing != 0; i++) Thread.Sleep(250);   // one just closing: let it finish
+            State = "starting"; LastError = ""; Start();
+            for (int i = 0; i < 80 && !Ready && State != "error"; i++) { if (quit != null && quit()) { Release(); return; } Thread.Sleep(500); }
+            LastUse = Jobs.Now();
+            if (!Ready) { var why = LastError.Length > 0 ? LastError : "no answer on port " + Port; Release(); throw new Exception("VARA " + Kind.ToUpper() + " on " + Name + " didn't open: " + why); }
+        }
+        // Closes a VARA that's only open when needed. One that was already open (you opened it) is left alone.
+        public void Release()
+        {
+            if (!OnDemand || Interlocked.CompareExchange(ref closing, 1, 0) != 0) return;
+            var p = proc; proc = null;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    bool was = Connected; if (was) { Send("DISCONNECT"); for (int i = 0; i < 20 && Connected; i++) Thread.Sleep(250); }
+                    gen++; StopLinks(); Connected = false; Busy = false; Listening = false; Peer = "";
+                    if (p != null) try { if (!p.HasExited) { p.CloseMainWindow(); if (!p.WaitForExit(5000)) p.Kill(); } } catch { }
+                    Idle();
+                }
+                finally { closing = 0; }
+            });
+        }
+        public void Idle() { State = "idle"; Detail = "opens when needed"; Changed(); }
+        void StopLinks()
+        {
+            stop = true;
+            try { if (cmd != null) cmd.Close(); } catch { } try { if (data != null) data.Close(); } catch { }
+            cmd = data = null;
+            if (Keyed && Ptt != null) Ptt.Key(this, false); Keyed = false;
+        }
         public bool ListenWanted = true; long listenPausedUntil;
         public string Key { get { return ConnId + ":" + Kind; } }
 
         public void Start()
         {
-            stop = false;
+            stop = false; gen++;
             new Thread(Run) { IsBackground = true, Name = "vara-" + Key }.Start();
         }
         void Run()
         {
+            int my = gen; Func<bool> off = () => stop || gen != my;   // a later start or a close ends this one
             try
             {
                 if (!Devices.Fake)
@@ -4517,28 +4591,36 @@ namespace CommsUnit
                     if (!running) { proc = Process.Start(new ProcessStartInfo(Exe) { WorkingDirectory = Path.GetDirectoryName(Exe), WindowStyle = ProcessWindowStyle.Minimized, UseShellExecute = true }); Set("starting", "Starting VARA " + Kind.ToUpper()); }
                 }
                 int iniPort = 0;
-                for (int i = 0; i < 40 && !stop; i++)
+                for (int i = 0; i < 40 && !off(); i++)
                 {
                     try { cmd = new TcpClient(); cmd.Connect("127.0.0.1", Port); break; } catch { cmd = null; Thread.Sleep(500); }
                     if (i == 16 && (iniPort = VaraCopy.PortIn(Exe, Kind)) > 0 && iniPort != Port) { Log.Write("VARA " + Key + ": its own settings say port " + iniPort + ", not " + Port + "; using that"); Port = iniPort; }   // 3.46.3: it's been changed in VARA
                 }
                 if (cmd == null)
                 {
-                    if (stop) return;
+                    if (off()) return;
                     iniPort = VaraCopy.PortIn(Exe, Kind);
                     Set("error", "VARA " + Kind.ToUpper() + " didn't answer on port " + Port + ". " + (iniPort == 0 ? "VARA's own settings show port 0: in VARA, open Settings > " + (Kind == "hf" ? "VARA Setup" : "VaraFM Setup") + " and set TCP Ports, Command to " + Port + "." : "Check that VARA is open and its command port is " + Port + " (Settings in VARA).")); return;
                 }
+                if (off()) { try { cmd.Close(); } catch { } return; }
                 try { data = new TcpClient(); data.Connect("127.0.0.1", Port + 1); dreader = new Thread(ReadData) { IsBackground = true }; dreader.Start(); } catch { data = null; }
                 Send("MYCALL " + Call); Send("LISTEN " + (ListenWanted ? "ON" : "OFF")); Listening = ListenWanted;
                 Set("ready", "Listening");
                 // VARA ends each line with a bare CR: split on it ourselves (a .NET line reader waits for a possible LF).
                 var st = cmd.GetStream(); var buf = new byte[1024]; var sb = new StringBuilder(); int n;
-                while (!stop && (n = st.Read(buf, 0, buf.Length)) > 0)
+                while (!off() && (n = st.Read(buf, 0, buf.Length)) > 0)
                     for (int i = 0; i < n; i++) { char ch = (char)buf[i]; if (ch == '\r' || ch == '\n') { if (sb.Length > 0) { var ln = sb.ToString().Trim(); OnLine(ln); ToProxy(ln); sb.Length = 0; } } else sb.Append(ch); }
-                if (!stop) Set("error", "VARA " + Kind.ToUpper() + " closed its command port");
+                if (!off()) Lost("VARA " + Kind.ToUpper() + " closed its command port");
             }
-            catch (Exception ex) { if (!stop) Set("error", ex.Message); }
-            finally { if (Keyed && Ptt != null) Ptt.Key(this, false); Keyed = false; }
+            catch (Exception ex) { if (!off()) Lost(ex.Message); }
+            finally { if (gen == my) { if (Keyed && Ptt != null) Ptt.Key(this, false); Keyed = false; } }
+        }
+        // VARA went away: a problem, unless it's one that's only open when needed and nothing was going on (you closed it)
+        void Lost(string why)
+        {
+            bool use = InUse; Connected = false; Listening = false;
+            try { if (cmd != null) cmd.Close(); } catch { } cmd = null;
+            if (OnDemand && !use) Idle(); else Set("error", why);
         }
         void ReadData()
         {
@@ -4563,29 +4645,30 @@ namespace CommsUnit
                 case "PTT":
                     bool on = w.Length > 1 && w[1].ToUpperInvariant() == "ON";
                     Keyed = on && (Ptt == null || Ptt.Key(this, true)); if (!on && Ptt != null) Ptt.Key(this, false);
+                    if (proxying) try { WlSession.VaraPtt(on, !on || Keyed); } catch { }
                     break;
-                case "CONNECTED": Connected = true; Peer = w.Length > 1 ? w[1] : ""; Since = Jobs.Now(); BytesIn = BytesOut = 0; if (w.Length > 3) Peer = w[1] == Call ? w[2] : w[1];
+                case "CONNECTED": Connected = true; LastUse = Jobs.Now(); Peer = w.Length > 1 ? w[1] : ""; Since = Jobs.Now(); BytesIn = BytesOut = 0; if (w.Length > 3) Peer = w[1] == Call ? w[2] : w[1];
                     DataLinks.SessionStarted(this); Set("session", "In a VARA " + Kind.ToUpper() + " session with " + Peer); break;
-                case "DISCONNECTED": Connected = false; DataLinks.SessionEnded(this); Set("ready", "Listening"); Peer = ""; break;
+                case "DISCONNECTED": Connected = false; LastUse = Jobs.Now(); DataLinks.SessionEnded(this); Set("ready", "Listening"); Peer = ""; break;
                 case "BUSY": Busy = w.Length > 1 && w[1].ToUpperInvariant() == "ON"; Changed(); break;
-                case "SN": double sn; if (w.Length > 1 && double.TryParse(w[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sn)) { Snr = sn; Changed(); } break;
-                case "BITRATE": { var bm = System.Text.RegularExpressions.Regex.Match(l, @"\((\d+)\)\s*(\d+)"); Bitrate = bm.Success ? bm.Groups[2].Value + " bps (level " + bm.Groups[1].Value + ")" : string.Join(" ", w.Skip(1)); Changed(); break; }
-                case "BUFFER": long bl; if (w.Length > 1 && long.TryParse(w[1], out bl)) { BufferLeft = bl; Changed(); } break;
-                case "LINK": if (w.Length > 1 && w[1].ToUpperInvariant() == "UNREGISTERED") { Detail = "VARA is running in its free (slower) mode"; Changed(); } break;
-                case "REGISTERED": Detail = "Licensed (" + string.Join(" ", w.Skip(1)) + ")"; Changed(); break;
+                case "SN": double sn; if (w.Length > 1 && double.TryParse(w[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sn)) { Snr = sn; Changed(); if (proxying) WlSession.VaraSn(sn); } break;
+                case "BITRATE": { var bm = System.Text.RegularExpressions.Regex.Match(l, @"\((\d+)\)\s*(\d+)"); Bitrate = bm.Success ? bm.Groups[2].Value + " bps (level " + bm.Groups[1].Value + ")" : string.Join(" ", w.Skip(1)); Changed(); if (proxying) WlSession.VaraRate(Bitrate); break; }
+                case "BUFFER": long bl; if (w.Length > 1 && long.TryParse(w[1], out bl)) { BufferLeft = bl; Changed(); if (proxying) WlSession.VaraBuffer(bl); } break;
+                case "LINK": if (w.Length > 1 && w[1].ToUpperInvariant() == "UNREGISTERED") { Lic = Detail = "VARA is running in its free (slower) mode"; Changed(); } break;
+                case "REGISTERED": Lic = Detail = "Licensed (" + string.Join(" ", w.Skip(1)) + ")"; Changed(); break;
                 case "MISSING": case "WRONG": LastError = l; Changed(); break;
             }
         }
-        public void Listen(bool on) { Listening = on; Send("LISTEN " + (on ? "ON" : "OFF")); Changed(); }
+        public void Listen(bool on) { if (!Ready) return; Listening = on; Send("LISTEN " + (on ? "ON" : "OFF")); Changed(); }
 
         // ---- Winlink through Pat (3.25): VARA takes one client on its command port, and CommsUnit is it. For a Winlink
         // session CommsUnit opens a stand-in pair of ports for Pat and passes everything through both ways, still keying
         // the radio itself when VARA asks (PTT ON / OFF), as it does for its own sessions.
         TcpListener pxCmdL, pxDataL; TcpClient pxCmd, pxData; volatile bool proxying;
-        public bool Ready { get { return cmd != null && cmd.Connected && State != "error" && State != "stopped"; } }
+        public bool Ready { get { var c = cmd; return closing == 0 && c != null && c.Connected && State != "error" && State != "stopped" && State != "starting" && State != "idle"; } }
         public int BeginProxy()
         {
-            if (!Ready) throw new Exception("VARA " + Kind.ToUpper() + " on " + Name + " isn't running. Start it from Configuration > Connections.");
+            if (!Ready) throw new Exception("VARA " + Kind.ToUpper() + " on " + Name + " isn't running. Check Configuration > Connections.");
             if (Connected) throw new Exception("VARA " + Kind.ToUpper() + " on " + Name + " is in a session with " + Peer + ".");
             EndProxy();
             int p = Port + 100;
@@ -4621,7 +4704,7 @@ namespace CommsUnit
         public void EndProxy()
         {
             if (!proxying && pxCmdL == null) return;
-            proxying = false;
+            proxying = false; LastUse = Jobs.Now();
             try { if (pxCmd != null) pxCmd.Close(); } catch { } try { if (pxData != null) pxData.Close(); } catch { }
             try { if (pxCmdL != null) pxCmdL.Stop(); } catch { } try { if (pxDataL != null) pxDataL.Stop(); } catch { }
             pxCmd = pxData = null; pxCmdL = pxDataL = null;
@@ -4653,7 +4736,7 @@ namespace CommsUnit
         public void Changed() { Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", Key } }); }
         public Dictionary<string, object> Status()
         {
-            return new Dictionary<string, object> { { "kind", Kind }, { "state", State }, { "detail", Detail }, { "error", LastError }, { "peer", Peer }, { "since", Since },
+            return new Dictionary<string, object> { { "kind", Kind }, { "state", State }, { "detail", Detail }, { "error", LastError }, { "peer", Peer }, { "since", Since }, { "onDemand", OnDemand },
                 { "snr", double.IsNaN(Snr) ? null : (object)Snr }, { "bitrate", Bitrate }, { "busy", Busy }, { "listening", Listening }, { "connected", Connected },
                 { "keyed", Keyed }, { "bytesIn", BytesIn }, { "bytesOut", BytesOut }, { "port", Port }, { "exe", Exe } };
         }
@@ -4866,10 +4949,11 @@ namespace CommsUnit
     static class VaraCopy
     {
         public static string Dir(string connId, string kind) { return Path.Combine(Program.AppDataDir, "vara", connId + "-" + kind); }
-        public static string Make(string connId, string kind, int port, string adevIn, string adevOut)
+        public static string Make(string connId, string kind, int port, string adevIn, string adevOut) { return MakeIn(Dir(connId, kind), connId, kind, port, adevIn, adevOut); }
+        public static string MakeIn(string to, string connId, string kind, int port, string adevIn, string adevOut)
         {
             var src = Connections.FindVara(kind); if (string.IsNullOrEmpty(src) || !File.Exists(src)) return null;
-            string from = Path.GetDirectoryName(src), to = Dir(connId, kind), exeName = Path.GetFileName(src), exe = Path.Combine(to, exeName);
+            string from = Path.GetDirectoryName(src), exeName = Path.GetFileName(src), exe = Path.Combine(to, exeName);
             bool fresh = !File.Exists(exe) || File.GetLastWriteTimeUtc(src) > File.GetLastWriteTimeUtc(exe);
             if (fresh)
             {
@@ -4882,6 +4966,13 @@ namespace CommsUnit
             }
             string iniName = kind == "hf" ? "VARA.ini" : "VARAFM.ini", ini = Path.Combine(to, iniName);
             if (!File.Exists(ini) && File.Exists(Path.Combine(from, iniName))) File.Copy(Path.Combine(from, iniName), ini);
+            Setup(to, kind, port, adevIn, adevOut);
+            return exe;
+        }
+        // A copy's own settings file: ports, sound card, and no push to talk port of its own.
+        public static void Setup(string dir, string kind, int port, string adevIn, string adevOut)
+        {
+            var ini = Path.Combine(dir, kind == "hf" ? "VARA.ini" : "VARAFM.ini");
             var lines = File.Exists(ini) ? File.ReadAllLines(ini).ToList() : new List<string>();
             Set(lines, "Setup", "TCP Command Port", port.ToString());
             Set(lines, "Setup", "KISS Port", (port + 2).ToString()); Set(lines, "Setup", "Enable KISS", "0");
@@ -4890,7 +4981,6 @@ namespace CommsUnit
             if (!string.IsNullOrEmpty(adevOut ?? adevIn)) Set(lines, "Soundcard", "Output Device Name", string.IsNullOrEmpty(adevOut) ? adevIn : adevOut);
             Set(lines, "PTT", "PTTPort", ""); Set(lines, "PTT", "CATPort", "");   // CommsUnit keys the radio, and holds its COM port
             File.WriteAllLines(ini, lines);
-            return exe;
         }
         // 3.46.3: the command port in a VARA's own settings file: 0 when it lost it, -1 when there's no telling.
         public static int PortIn(string exe, string kind)
@@ -4925,8 +5015,46 @@ namespace CommsUnit
         public static long GwHeard { get { return LastHeard(gwCall); } }
         static readonly System.Text.RegularExpressions.Regex Frame = new System.Text.RegularExpressions.Regex(@"^\[(\d)([.\d]*|L)\]\s+([A-Z0-9]+(?:-\d+)?)>([A-Z0-9]+(?:-\d+)?)");
         public static List<Dictionary<string, object>> Lines() { lock (lines) return lines.ToList(); }
-        public static void Start(string gw, string me, string kind, string src, VaraLink vara) { mode = kind ?? ""; srcId = src ?? ""; vlink = vara; sending = false; lock (lines) lines.Clear(); gwCall = (gw ?? "").ToUpperInvariant(); myCall = (me ?? "").ToUpperInvariant(); watching = true; dcd = 0; }
+        public static void Start(string gw, string me, string kind, string src, VaraLink vara) { mode = kind ?? ""; srcId = src ?? ""; vlink = vara; sending = false; lock (lines) lines.Clear(); gwCall = (gw ?? "").ToUpperInvariant(); myCall = (me ?? "").ToUpperInvariant(); watching = true; dcd = 0; VaraReset(); }
         public static void Stop() { watching = false; }
+        // 3.47.1: what VARA reports during a session, so a stalled one can be explained afterwards. Each transmission is
+        // a detail line ("Show every packet"); the summary always shows.
+        static readonly object vg = new object();
+        static int vTx, vRefused; static long vOn, vLongest, vTotal, vBuf = -1; static double vSnLo, vSnHi; static bool vSnSeen; static string vRate = "", vSnLast = "";
+        static void VaraReset() { lock (vg) { vTx = vRefused = 0; vOn = vLongest = vTotal = 0; vBuf = -1; vSnSeen = false; vRate = vSnLast = ""; } }
+        static string Sec(long ms) { return (ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s"; }
+        public static void VaraPtt(bool on, bool keyed)
+        {
+            string line = null;
+            lock (vg)
+            {
+                if (on) { if (keyed) { vTx++; vOn = Jobs.Now(); } else { vRefused++; line = "VARA asked to transmit, but the radio wasn't keyed: something else is using it."; } }
+                else if (vOn > 0) { long d = Jobs.Now() - vOn; vOn = 0; vTotal += d; if (d > vLongest) vLongest = d; line = "Transmitted for " + Sec(d) + (vRate.Length > 0 ? " at " + vRate : "") + (vBuf > 0 ? ", " + vBuf + " bytes waiting" : ""); }
+            }
+            if (line != null) Add(on ? "me" : "vr", line);
+        }
+        public static void VaraSn(double sn)
+        {
+            string t = sn.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            lock (vg) { if (!vSnSeen) { vSnLo = vSnHi = sn; vSnSeen = true; } else { vSnLo = Math.Min(vSnLo, sn); vSnHi = Math.Max(vSnHi, sn); } if (vSnLast == t) return; vSnLast = t; }
+            Add("vr", "Signal from the gateway: S/N " + t + " dB");
+        }
+        public static void VaraRate(string r) { lock (vg) { if (vRate == (r ?? "")) return; vRate = r ?? ""; if (vRate.Length == 0) return; } Add("vr", "Speed: " + r); }
+        public static void VaraBuffer(long b) { lock (vg) { if (b == vBuf) return; vBuf = b; } Add("vr", b + " bytes waiting to be sent"); }
+        // left: what VARA still held when the session ended (read before the sign-off empties it)
+        public static void VaraSummary()
+        {
+            string t;
+            lock (vg)
+            {
+                if (vTx == 0 && vRefused == 0 && !vSnSeen) return;
+                Func<double, string> f = d => d.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                t = "VARA: transmitted " + vTx + " time" + (vTx == 1 ? "" : "s") + (vTx > 0 ? ", longest " + Sec(vLongest) + ", " + Sec(vTotal) + " in all" : "")
+                    + (vSnSeen ? "; signal from the gateway S/N " + f(vSnLo) + (vSnHi > vSnLo ? " to " + f(vSnHi) : "") + " dB" : "; no signal report from the gateway")
+                    + (vRate.Length > 0 ? "; last speed " + vRate : "") + (vRefused > 0 ? "; the radio wasn't keyed " + vRefused + " time" + (vRefused == 1 ? "" : "s") : "") + ".";
+            }
+            Add("me", t);
+        }
         public static void Add(string kind, string text)
         {
             // 3.46.3: progress ("subject: 35%") is one line, updated in place
@@ -4934,8 +5062,8 @@ namespace CommsUnit
             if (kind == "pat")
             {
                 if (text.StartsWith("Transmitting", StringComparison.OrdinalIgnoreCase)) sending = true; else if (text.StartsWith("Receiving", StringComparison.OrdinalIgnoreCase)) sending = false;
-                var pm = System.Text.RegularExpressions.Regex.Match(text, @"^(.*): (\d{1,3})%$");
-                if (pm.Success) { prog = pm.Groups[1].Value; if (pm.Groups[2].Value == "100" && sending) text += ", waiting for the gateway to confirm"; }
+                var pm = System.Text.RegularExpressions.Regex.Match(text, @"^(.*):\s+(\d{1,3})%$");
+                if (pm.Success) { text = pm.Groups[1].Value + ": " + pm.Groups[2].Value + "%"; prog = pm.Groups[1].Value; if (pm.Groups[2].Value == "100" && sending) text += ", waiting for the gateway to confirm"; }
             }
             var l = new Dictionary<string, object> { { "t", Jobs.Now() }, { "k", kind }, { "x", text }, { "n", Interlocked.Increment(ref lineNo) } };
             if (prog != null)
@@ -5265,8 +5393,10 @@ namespace CommsUnit
         static string FullSig(Dictionary<string, object> c, string call)
         {
             var m = Connections.Has(c, "packet") ? "p" : ""; foreach (var k in new[] { "varafm", "varahf" }) if (Connections.Has(c, k)) m += k;
-            return m + "|" + DwCopy.Signature(c, call) + "|" + string.Join("|", new[] { "fmExe", "hfExe", "fmPort", "hfPort", "iface", "tncCom", "tncBaud" }.Select(k => Connections.S(c, k)));
+            return m + "|" + DwCopy.Signature(c, call) + "|" + string.Join("|", new[] { "fmExe", "hfExe", "fmPort", "hfPort", "iface", "tncCom", "tncBaud" }.Select(k => Connections.S(c, k))) + "|" + KeepVara(c);
         }
+        // "Keep VARA running so other stations can call me" (off unless it's ticked)
+        static bool KeepVara(Dictionary<string, object> c) { var v = Connections.S(c, "varaKeep"); return v == "True" || v == "true" || v == "1"; }
         public static void Reload()
         {
             var call = (Station.Call() ?? "N0CALL").ToUpperInvariant();
@@ -5337,8 +5467,11 @@ namespace CommsUnit
                     port = Ports.VaraBase + 10 * k + (kind == "hf" ? 5 : 0);
                     try { exe = VaraCopy.Make(id, kind, port, Connections.S(c, "adevIn"), Connections.S(c, "adevOut")) ?? ""; } catch (Exception ex) { Log.Write("VARA " + kind.ToUpperInvariant() + " for " + nm + ": couldn't make its copy: " + ex.Message); exe = ""; }
                 }
-                var v = new VaraLink { ConnId = id, Kind = kind, Name = nm, Exe = exe, Port = port, Call = call, Ptt = ptt };
-                lock (links) links[v.Key] = v; v.Start();
+                var v = new VaraLink { ConnId = id, Kind = kind, Name = nm, Exe = exe, Port = port, Call = call, Ptt = ptt, OnDemand = !KeepVara(c) };
+                if (v.OnDemand) v.ListenWanted = false;
+                lock (links) links[v.Key] = v;
+                if (v.OnDemand) { if (v.CanOpen) v.Idle(); else { v.State = "error"; v.LastError = "VARA " + kind.ToUpperInvariant() + " isn't installed (or CommsUnit can't find it)"; } }
+                else v.Start();
             }
             lock (links) sigs[id] = sig;
         }
@@ -5376,6 +5509,7 @@ namespace CommsUnit
         static void Tick()
         {
             long now = Jobs.Now(); List<PttOwner> os; lock (links) os = owners.ToList();
+            foreach (var v in All().Where(x => x.OnDemand && x.Ready && !x.InUse && now - x.LastUse > 60000)) v.Release();   // after a station call
             foreach (var o in os)
                 if (o.PacketUntil > 0 && now > o.PacketUntil)
                 {
@@ -7451,39 +7585,50 @@ namespace CommsUnit
             Log.Write("Winlink on " + Connections.AprsName + ": APRS transmitting paused while you tune the radio by hand"); Pub();
         }
         public static int Channel { get { var c = Jobs.AprsCat; return c != null ? c.Channel : 0; } }
-        public static int VaraPort { get { int p; return int.TryParse(Settings.Get("wlAprsVaraPort"), out p) && p > 1024 && p < 65000 ? p : 8300; } }
+        public static int VaraPort { get { int p; return int.TryParse(Settings.Get("wlAprsVaraPort"), out p) && p > 1024 && p < 65000 ? p : Ports.VaraBase; } }   // 3.47.1: CommsUnit's own range, out of the way of the VARA you installed
         public static string VaraDir { get { return Path.Combine(Program.AppDataDir, "vara-aprs"); } }
         public static string VaraExe { get { return Path.Combine(VaraDir, "VARAFM.exe"); } }
-        public static bool VaraReady { get { return Devices.Fake || File.Exists(VaraExe); } }
+        public static bool VaraReady { get { return Devices.Fake || File.Exists(VaraExe) || Connections.FindVara("fm") != null; } }
         public static string Mode;   // "packet" or "vara" while a session runs
         static bool restarted; static VaraLink vlink; static DataLinks.PttOwner owner;
         static readonly object gate = new object();
         static void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "aprsShare" }, { "quiet", Quiet }, { "held", InSession ? null : Held }, { "mode", InSession ? Mode : null }, { "name", Connections.AprsName }, { "manual", Manual } }); }
 
-        // A copy of VARA FM just for the APRS radio, with its own settings (its sound card is the APRS radio's), so the
-        // VARA FM set up for other radios is left alone. Copied once from the installed VARA FM, then opened so the
-        // sound card can be chosen in it.
+        // A copy of VARA FM just for the APRS radio, with its own settings, so the VARA FM you use yourself is left alone.
+        // 3.47.1: made and kept up to date by CommsUnit like the other connections' copies: its ports, the APRS radio's
+        // sound card, and no push to talk port of its own (it kept the installed VARA's, and failed on "Unable to open
+        // radio serial port"). Done before every start, so a copy made earlier is put right too.
+        public static string Prepare()
+        {
+            if (Devices.Fake && !Program.IsWindows && Connections.FindVara("fm") == null) return VaraExe;   // tests
+            lock (copyGate)
+            {
+                string adIn, adOut; Connections.AprsCards(out adIn, out adOut); string exe = null;
+                if (!CopyRunning())
+                {
+                    try { exe = VaraCopy.MakeIn(VaraDir, "aprs", "fm", VaraPort, adIn, adOut); }
+                    catch (Exception ex) { Log.Write("VARA FM for the APRS radio: couldn't refresh its copy: " + ex.Message); }
+                    if (exe != null && !string.Equals(exe, VaraExe, StringComparison.OrdinalIgnoreCase)) File.Copy(exe, VaraExe, true);
+                    if (exe == null && File.Exists(VaraExe)) VaraCopy.Setup(VaraDir, "fm", VaraPort, adIn, adOut);
+                }
+                if (!File.Exists(VaraExe)) throw new Exception("VARA FM isn't installed (or CommsUnit can't find it). Install it from rosmodem.wordpress.com, then try again.");
+                return VaraExe;
+            }
+        }
+        static readonly object copyGate = new object();
+        static bool CopyRunning()
+        {
+            if (Devices.Fake) return false;
+            try { return Process.GetProcessesByName("VARAFM").Any(p => { try { return string.Equals(p.MainModule.FileName, VaraExe, StringComparison.OrdinalIgnoreCase); } catch { return false; } }); } catch { return false; }
+        }
         public static string SetupVara(bool open)
         {
-            if (!File.Exists(VaraExe))
-            {
-                var src = Connections.FindVara("fm"); if (string.IsNullOrEmpty(src) || !File.Exists(src)) throw new Exception("VARA FM isn't installed (or CommsUnit can't find it). Install it from rosmodem.wordpress.com, then try again.");
-                var from = Path.GetDirectoryName(src);
-                foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
-                {
-                    var rel = f.Substring(from.Length).TrimStart('\\', '/'); var to = Path.Combine(VaraDir, rel);
-                    Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(f, to, true);
-                }
-                if (!File.Exists(VaraExe)) { var x = Directory.GetFiles(VaraDir, "*.exe").FirstOrDefault(e => Path.GetFileName(e).ToUpperInvariant().StartsWith("VARAFM")); if (x != null) File.Copy(x, VaraExe, true); }
-                Log.Write("VARA FM for the APRS radio: copied from " + from);
-            }
-            if (open)
-            {
-                if (InSession) throw new Exception("A Winlink session is using it right now.");
-                Process.Start(new ProcessStartInfo(VaraExe) { WorkingDirectory = VaraDir, UseShellExecute = true });
-                return "Opened VARA FM for the APRS radio. In its Settings > SoundCard, choose the APRS radio's sound card (the Digirig), then close it.";
-            }
-            return "VARA FM for the APRS radio is ready.";
+            if (InSession) throw new Exception("A Winlink session is using it right now.");
+            if (open && CopyRunning()) return "The APRS radio's VARA FM is already open. Look for it on the taskbar.";
+            Prepare();
+            if (!open) return "VARA FM for the APRS radio is ready.";
+            if (!Devices.Fake) Process.Start(new ProcessStartInfo(VaraExe) { WorkingDirectory = VaraDir, UseShellExecute = true });
+            return "Opened the APRS radio's VARA FM. CommsUnit has set its ports and sound card and turned its push to talk off. Under Settings, VARA Setup, use NARROW for a mic jack or 1200 cable. Close it when you're done.";
         }
 
         public static VaraLink Begin(double mhz, bool vara)
@@ -7496,7 +7641,7 @@ namespace CommsUnit
                 Log.Write("Winlink on " + Connections.AprsName + " (the APRS connection)" + (vara ? " by VARA FM" : "") + ": APRS transmitting is off for the session");
                 if (vara)
                 {
-                    if (!VaraReady) throw new Exception("Set up VARA FM for the APRS radio first: Configuration > Connections, APRS card.");
+                    KillCopy(); Prepare();   // one left open for its settings would still have the old ones
                     var k = CatPtt.ForConfig(Jobs.TncConfPath()); if (k == null || !k.CanTune) throw new Exception("The APRS radio needs CAT push to talk so CommsUnit can tune and key it for VARA.");
                     foreach (var l in DataLinks.All().Where(l => l.Kind == "fm" && (l.Port == VaraPort || l.Port + 1 == VaraPort || l.Port == VaraPort + 1)))
                         throw new Exception("VARA FM on " + l.Name + " uses TCP port " + l.Port + ". Give the APRS radio's VARA FM another port in its settings, and the same port in Configuration > Connections.");
@@ -7539,7 +7684,6 @@ namespace CommsUnit
                     {
                         if (vlink != null) { try { vlink.Stop(); } catch { } vlink = null; KillCopy(); }
                         if (owner != null) { if (!owner.Tune(Back)) err = owner.TuneError ?? "the radio didn't answer."; owner.Close(); owner = null; }
-                        else err = "CommsUnit couldn't reach the radio's COM port.";
                         Thread.Sleep(800);
                         if (err == null) { Held = null; Quiet = false; }
                         else Hold(err);
@@ -7570,7 +7714,7 @@ namespace CommsUnit
         static void KillCopy()
         {
             if (Devices.Fake) return;
-            try { foreach (var p in Process.GetProcessesByName("VARAFM")) { try { if (string.Equals(p.MainModule.FileName, VaraExe, StringComparison.OrdinalIgnoreCase)) { if (!p.WaitForExit(3000)) p.Kill(); } } catch { } } } catch { }
+            try { foreach (var p in Process.GetProcessesByName("VARAFM")) { try { if (string.Equals(p.MainModule.FileName, VaraExe, StringComparison.OrdinalIgnoreCase)) { p.CloseMainWindow(); if (!p.WaitForExit(5000)) { p.Kill(); p.WaitForExit(2000); } } } catch { } } } catch { }
         }
 
         // "Try again", and by itself whenever Dire Wolf starts while APRS is held (after a failed return or a crash)
@@ -17582,7 +17726,15 @@ namespace CommsUnit
                                 else if (act != null && !b.ContainsKey("aprsName"))
                                 {
                                     var v = DataLinks.Get(Str(b, "key") ?? ""); if (v == null) throw new Exception("That VARA modem isn't running.");
-                                    if (act == "connect") v.Connect(Str(b, "to")); else if (act == "disconnect") v.Disconnect();
+                                    if (act == "connect")
+                                    {
+                                        var to = Str(b, "to");
+                                        if (v.Ready) v.Connect(to);
+                                        else if (!v.OnDemand) throw new Exception("That VARA modem isn't running.");
+                                        else if (!v.CanOpen) throw new Exception("VARA " + v.Kind.ToUpper() + " isn't installed (or CommsUnit can't find it).");
+                                        else ThreadPool.QueueUserWorkItem(_ => { try { v.Open(null); v.Connect(to); } catch (Exception ex) { Events.Publish(new Dictionary<string, object> { { "type", "toast" }, { "text", ex.Message }, { "error", true } }); } });
+                                    }
+                                    else if (act == "disconnect") v.Disconnect();
                                     else if (act == "listen") { v.ListenWanted = Str(b, "on") != "false"; v.Listen(v.ListenWanted); }
                                     else if (act == "send") { var e = v.SendData(Str(b, "text") ?? ""); if (e != null) throw new Exception(e); }
                                     else if (act == "restart") { DataLinks.Reload(); }

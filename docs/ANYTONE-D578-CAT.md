@@ -17,7 +17,7 @@ AnyTone publishes no CAT specification. These notes are reverse-engineered. "Con
 | Push to talk | `41 01 00 00 00 00 00 06` on, `41 00 ...` off | not used by CommsUnit |
 | Frequency | none | read and set |
 | Front panel | works | locked until COM mode ends |
-| Heartbeat | `06` each second | `61` each second |
+| Heartbeat | `06` each second, also while transmitting (since 3.47.1) | `61` each second |
 
 CommsUnit keys the radio with the hand-mic protocol and enters COM mode only to tune.
 

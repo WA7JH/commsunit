@@ -151,7 +151,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .meter{background:var(--well);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px 12px}
 .meter[hidden]{display:none}
 .wlfrow{display:flex;gap:2px}.wlfrow>button[data-wlbox]{flex:1;min-width:0}.wlfform{border-top:1px solid var(--line);padding:10px 12px;display:grid;gap:8px}
-.wlsesslog{padding:10px 18px 18px;font-size:13px}.wlsesslog .sl{padding:2px 0;overflow-wrap:anywhere}.wlsesslog .sl-err b{color:var(--red)}.wlsesslog .sl-rx b,.wlsesslog .sl-ok b{color:var(--green)}.wlsesslog.nopk .sl-tx,.wlsesslog.nopk .sl-rx,.wlsesslog.nopk .sl-dw{display:none}
+.wlsesslog{padding:10px 18px 18px;font-size:13px}.wlsesslog .sl{padding:2px 0;overflow-wrap:anywhere}.wlsesslog .sl-err b{color:var(--red)}.wlsesslog .sl-rx b,.wlsesslog .sl-ok b{color:var(--green)}.wlsesslog.nopk .sl-tx,.wlsesslog.nopk .sl-rx,.wlsesslog.nopk .sl-dw,.wlsesslog.nopk .sl-vr{display:none}
 .howto{padding:12px 18px;border-bottom:1px solid var(--line);background:var(--well);max-height:48vh;overflow:auto}.howto h3{margin:0 0 6px;font-size:15px}.howto p{margin:6px 0}.howto .tbl{width:100%;border-collapse:collapse;margin:6px 0}.howto .tbl th,.howto .tbl td{text-align:left;vertical-align:top;padding:4px 8px;border-bottom:1px solid var(--line)}.howto[hidden]{display:none}
 .meter .head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
 .meter .val{font-family:var(--display);font-size:40px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;min-width:2.2ch}
@@ -5454,8 +5454,8 @@ const CONN = {
         <div class="small" style="margin-bottom:4px"><b>Shared radio</b> <span class="muted">(shown because CommsUnit can tune this radio)</span></div>
         <label class="check"><input type="checkbox" data-share="aprsShare"${sh.on ? ' checked' : ''}> Winlink packet borrows it</label>
         ${kiss ? '' : `<label class="check"><input type="checkbox" data-share="aprsVara"${sh.vara ? ' checked' : ''}> Winlink VARA FM borrows it (hands over the sound card)</label>`}
-        ${sh.vara ? `<div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0">${sh.varaReady ? '✓ VARA FM for this radio is set up.' : 'VARA FM for this radio isn\'t set up yet.'} <button class="btn sm" type="button" data-sharevara>${sh.varaReady ? 'Open its settings' : 'Set it up'}</button>
-          <label class="small" style="display:inline-flex;gap:6px;align-items:center">TCP port <input data-shareport value="${esc(String(sh.varaPort || 8300))}" style="width:80px"></label></div>` : ''}
+        ${sh.vara ? `<div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0">${sh.varaReady ? '✓ VARA FM is set up. CommsUnit opens it for each session and closes it after.' : 'VARA FM isn\'t installed on this computer, or CommsUnit can\'t find it.'} <button class="btn sm" type="button" data-sharevara>${sh.varaReady ? 'Open its settings' : 'Check again'}</button>
+          <label class="small" style="display:inline-flex;gap:6px;align-items:center">TCP port <input data-shareport value="${esc(String(sh.varaPort || ''))}" title="CommsUnit's own port for this copy. Leave it alone unless another program uses it." style="width:80px"></label></div>` : ''}
         ${shared ? `<label class="small" style="display:inline-flex;gap:6px;align-items:center">Home frequency, APRS (MHz) <input data-sharefreq value="${esc(Number(sh.freq || 144.39).toFixed(3))}" style="width:100px"></label>` : ''}
         <div class="hint">${shared ? `APRS is the home function. For each Winlink session CommsUnit pauses APRS transmitting, tunes this radio to the gateway over CAT, then puts it back on the home frequency and turns APRS on again.${sh.vara ? ' For VARA FM, Dire Wolf stops so VARA can have the sound card, and APRS receive is paused too.' : ''} If the radio can't be put back, APRS stays off until it is.` : 'For a station with one radio: let Winlink sessions borrow this radio.'}${sh.tnc && !sh.can ? ' <b>Needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578).</b>' : ''}</div></div>`;
     else share = `<div class="cc-share hint" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">One function. To share this radio with Winlink, set up CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) so CommsUnit can tune it.</div>`;
@@ -5485,6 +5485,7 @@ const CONN = {
       if (v.state === 'session') lines.push(`<span class="ok">● ${esc(v.detail)}${v.since ? ', ' + Math.max(1, Math.round((Date.now() - v.since) / 60000)) + ' min' : ''}${v.bitrate ? ' · ' + esc(v.bitrate) : ''}${v.snr != null ? ' · S/N ' + v.snr + ' dB' : ''}</span>`);
       else if (v.state === 'ready') lines.push(`<span class="ok">● ${nm}: ${v.listening ? 'listening' : 'not answering (packet is busy)'}${v.busy ? ' · channel busy' : ''}</span>${v.detail && /free/.test(v.detail) ? `<span class="hint">${esc(v.detail)}</span>` : ''}`);
       else if (v.state === 'error') lines.push(`<span class="bad">● ${nm}: ${esc(v.error || 'not running')}</span>`);
+      else if (v.state === 'idle') lines.push(`<span title="CommsUnit opens VARA for a Winlink session or a call, then closes it">○ ${nm}: opens when needed</span>`);
       else lines.push(`<span>○ ${nm}: ${esc(v.detail || v.state || 'stopped')}</span>`);
       if (v.keyed) lines.push('<span class="tx">TX</span>');
     }
@@ -5685,7 +5686,7 @@ const CONN = {
   // 3.46.2: Save lights up for a new connection, and for one where anything changed at any step
   wizChanged(){
     const w = this.wiz; if (!w.editing) return true; if (!w.start) return false;
-    const pick = c => JSON.stringify([c.iface === 'tnc' ? '' : (c.wlModes || []).slice().sort().join()].concat(['name', 'radio', 'ifc', 'iface', 'functions', 'tncCom', 'tncBaud', 'ptt', 'pttPort', 'catProto', 'catBaud', 'civ', 'adevIn', 'adevOut', 'baud', 'homeFn', 'homeFreq', 'txDelay', 'txTail', 'fmPort', 'hfPort', 'fmExe', 'hfExe'].map(k => c[k] == null ? '' : Array.isArray(c[k]) ? c[k].slice().sort() : String(c[k]))));
+    const pick = c => JSON.stringify([c.iface === 'tnc' ? '' : (c.wlModes || []).slice().sort().join()].concat(['name', 'radio', 'ifc', 'iface', 'functions', 'tncCom', 'tncBaud', 'ptt', 'pttPort', 'catProto', 'catBaud', 'civ', 'adevIn', 'adevOut', 'baud', 'homeFn', 'homeFreq', 'txDelay', 'txTail', 'fmPort', 'hfPort', 'fmExe', 'hfExe', 'varaKeep'].map(k => c[k] == null ? '' : Array.isArray(c[k]) ? c[k].slice().sort() : String(c[k]))));
     return pick(w.c) !== pick(w.start);
   },
   // ---- step 4: find the devices in Windows
@@ -5889,6 +5890,7 @@ const CONN = {
     h += `<p style="margin:12px 0 8px">${esc(c.name || 'This connection')}: ${esc(radioName(c.radio) || 'a radio')}, ${esc(F ? F.name.replace(/^The radio's /, 'its ') : '')}, for ${esc(fn)}.</p>`;
     if ((c.modes || []).includes('packet') && c.iface !== 'tnc') h += `<p class="small muted">Packet runs in this connection's own Dire Wolf, which CommsUnit starts and keeps running.</p>`;
     if (c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' && c.functions.includes('winlink')) h += `<p class="small muted">For each Winlink session CommsUnit puts the radio in its data mode (USB-D or FM-D) and on the gateway's frequency, then puts both back the way they were.</p>`;
+    if ((c.modes || []).some(m => /^vara/.test(m))) h += `<label class="check" style="margin:8px 0"><input type="checkbox" id="cwKeep"${c.varaKeep ? ' checked' : ''}> Keep VARA running so other stations can call me</label><p class="hint" style="margin:0 0 8px">Off: CommsUnit opens VARA for a Winlink session or a call and closes it after. While it's closed, nobody can reach this radio by VARA.</p>`;
     for (const k of ['fm', 'hf']) {
       if (!(c.modes || []).includes('vara' + k)) continue;
       const nm = 'VARA ' + k.toUpperCase(), own = !!c[k + 'Exe'], st = this.status[c.id + ':' + k] || {};
@@ -5931,6 +5933,7 @@ const CONN = {
     if (w.step === 6) {
       if ($('#cwName')) c.name = v('#cwName') || '';
       if ($$('[data-cmode]').length) c.wlModes = $$('[data-cmode]').filter(x => x.checked).map(x => x.dataset.cmode);
+      if ($('#cwKeep')) { if ($('#cwKeep').checked) c.varaKeep = true; else delete c.varaKeep; }
       if ($('#cwBaud')) c.baud = v('#cwBaud');
       if ($('#cwTxd')) { c.txDelay = v('#cwTxd'); c.txTail = v('#cwTxt'); }
       if ($('#cwHomeFn')) c.homeFn = v('#cwHomeFn');
@@ -8220,7 +8223,7 @@ var WLM = {
     pane.scrollTop = top;
   },
   // 3.34: the Session pane: the channel check, what went out and came back, and what Pat said
-  sessFmt(l){ const k = {me:'', pat:'Pat', tx:'Sent', rx:'Heard', dw:'Dire Wolf', err:'Stopped', ok:'Done'}[l.k] || ''; return `<div class="sl sl-${esc(l.k)}" data-n="${l.n || ''}"><span class="mono muted">${new Date(l.t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</span> ${k ? `<b>${k}</b> ` : ''}<span class="${l.k === 'tx' || l.k === 'rx' ? 'mono' : ''}">${esc(l.x)}</span></div>`; },
+  sessFmt(l){ const k = {me:'', pat:'Pat', tx:'Sent', rx:'Heard', dw:'Dire Wolf', vr:'VARA', err:'Stopped', ok:'Done'}[l.k] || ''; return `<div class="sl sl-${esc(l.k)}" data-n="${l.n || ''}"><span class="mono muted">${new Date(l.t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</span> ${k ? `<b>${k}</b> ` : ''}<span class="${l.k === 'tx' || l.k === 'rx' ? 'mono' : ''}">${esc(l.x)}</span></div>`; },
   sessInfo(){   // what the log says about the session: who, by what, and how far it got
     const L = (this.st && this.st.sessLog) || [], busy = !!(this.st && this.st.busy); if (!L.length) return null;
     const c = L.find(l => l.k === 'me' && /^Calling /.test(l.x)), m = c && /^Calling (.+?) by (.+?)(?: on ([\d.]+) MHz)?\.$/.exec(c.x), has = re => L.some(l => re.test(l.x));
@@ -8267,7 +8270,7 @@ var WLM = {
     v.closest('.wlvia').hidden = !!s.remote;
     if (!s.remote && document.activeElement !== v) {
       const def = s.route === 'fixed' ? 'My post office' : s.route === 'ask' ? 'Ask before radio' : 'Automatic';
-      const why = x => x.ready !== false || x.id === via ? '' : x.kind === 'telnet' ? 'no internet' : x.kind === 'packet' ? 'TNC not running' : 'not running';
+      const why = x => x.ready !== false || x.id === via ? '' : x.kind === 'telnet' ? 'no internet' : x.why ? x.why : x.kind === 'packet' ? 'TNC not running' : 'not running';
       v.innerHTML = `<option value="default">Default (${esc(def)})</option><option value="auto">Automatic</option>` + ps.map(x => `<option value="${esc(x.id)}"${why(x) ? ` disabled title="${esc(x.note || '')}"` : ''}>${esc(x.name)}${why(x) ? ' (' + why(x) + ')' : ''}</option>`).join('');
       v.value = via; v.title = via === 'default' ? 'Follows How mail goes out, in the Winlink settings' : '';
     }
@@ -8519,7 +8522,7 @@ $('#wlPane').addEventListener('click', async e => {
   if (q('[data-wlmv]')) { WLM.mvOpen = !WLM.mvOpen; WLM.renderActs(); return; }
   if (b = q('[data-wlto]')) { WLM.moveTo(b.dataset.wlto); return; }
   if (q('[data-wlmvnew]')) { const n = $('#wlmvNew').value.trim(); if (!n) { toast('Type a name for the folder.', true); return; } try { WLM.folders = await WLM.call('folderSave', {id:'', name:n, share:'none'}); const f = WLM.folders.find(x => x.name.toLowerCase() === n.toLowerCase()); await WLM.moveTo(f.id); } catch(x){ toast(x.message, true); } return; }
-  if (q('[data-wlcopy]')) { const t = ((WLM.st || {}).sessLog || []).map(l => new Date(l.t).toLocaleTimeString() + ' ' + ({pat:'Pat: ', tx:'Sent: ', rx:'Heard: ', dw:'Dire Wolf: '}[l.k] || '') + l.x).join('\n'); try { await navigator.clipboard.writeText(t); toast('Copied.'); } catch(x){ toast('Couldn\'t copy: ' + x.message, true); } return; }
+  if (q('[data-wlcopy]')) { const t = ((WLM.st || {}).sessLog || []).map(l => new Date(l.t).toLocaleTimeString() + ' ' + ({pat:'Pat: ', tx:'Sent: ', rx:'Heard: ', dw:'Dire Wolf: ', vr:'VARA: '}[l.k] || '') + l.x).join('\n'); try { await navigator.clipboard.writeText(t); toast('Copied.'); } catch(x){ toast('Couldn\'t copy: ' + x.message, true); } return; }
   if (WLM.mvOpen && !q('.wlmv')) { WLM.mvOpen = false; WLM.renderActs(); }
 });
 $('#wlPane').addEventListener('keydown', e => { if (e.key === 'Escape' && WLM.mvOpen) { WLM.mvOpen = false; if (document.activeElement) document.activeElement.blur(); WLM.renderActs(); } });

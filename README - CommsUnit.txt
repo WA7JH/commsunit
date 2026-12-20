@@ -1016,6 +1016,27 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.47.1
+--------------------
+VARA:
+- CommsUnit opens VARA for a Winlink session or a call and closes it after.
+  To let other stations call you by VARA, change the connection and tick
+  Keep VARA running so other stations can call me.
+- VARA FM on a shared APRS radio no longer stops on "Unable to open radio
+  serial port". Copies made earlier are repaired by themselves.
+- VARA FM on the APRS radio sets itself up when you tick its box: ports,
+  sound card and push to talk. It also updates when you install a newer
+  VARA FM. Check that FM System is NARROW for a mic jack or 1200 cable.
+- The Winlink session log ends with what VARA did: transmissions, the
+  longest one, signal and speed. Show every packet lists each transmission.
+- Send/receive by says why VARA can't be used, not just "not running".
+Radios:
+- AnyTone AT-D578: CommsUnit keeps sending the hand mic's heartbeat while
+  the radio transmits. It used to stop, which may have cut long
+  transmissions short.
+Winlink:
+- Message progress shows on one line in the session log.
+
 What's new in 3.47.0
 --------------------
 Map lights:
