@@ -1016,6 +1016,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.47.0
+--------------------
+Map lights:
+- Aircraft strobes and the red beacon are easier to see. The glow is back on
+  small icons, strobe flashes last longer, and the strobes have a blue edge
+  so they show on the light map.
+- Light brightness, in the map's Aircraft controls: how bright and large the
+  strobes and beacon are.
+- Light brightness, in the map's APRS controls: the same for APRS aircraft,
+  plus repeater tower lights, emergency vehicle light bars and night lights.
+- Each Light brightness slider (APRS, Aircraft, Marine) is saved on its own.
+Aircraft icons:
+- Single-engine airplanes have a wider body, and their landing lights sit out
+  on the wings instead of merging over the middle.
+- The Pilatus PC-12 has its own icon.
+
 What's new in 3.46.3
 --------------------
 Winlink page, rebuilt:

@@ -178,11 +178,14 @@ const AC_SHAPES = {
   twin:{turn:true, d:'M12 2.4c.65 0 1 .6 1 1.4V8.4h8.6c.3 0 .5.2.5.5v1.4c0 .3-.2.5-.5.5H13v7.1h3.2v1.7H13v1.6h-2v-1.6H7.8v-1.7H11v-7.1H2.4c-.3 0-.5-.2-.5-.5V8.9c0-.3.2-.5.5-.5H11V3.8c0-.8.35-1.4 1-1.4zM6.6 6.6v5.6h1.4v-5.6zM16 6.6v5.6h1.4v-5.6zM5.4 6.2v0.6h3.8v-0.6zM14.8 6.2v0.6h3.8v-0.6z',
     lights:{nav:[[2.3,9.6],[21.7,9.6]], st:[[2.3,9.6],[21.7,9.6]], bc:[12,13]}},
   // single engine, high wing (Cessna 172, 182, Caravan)
-  small:{turn:true, d:'M12 1.5c.6 0 1 .5 1 1.2V7.5h9.5V10H13v7.6h3.5v2H13V21h-2v-1.4H7.5v-2H11V10H1.5V7.5H11V2.7c0-.7.4-1.2 1-1.2z',
+  small:{turn:true, d:'M12 1.8c.9 0 1.5.9 1.5 2.2v3.5h9V10h-9v3.2l-.6 4.4h3.6v2h-3.7L12 20.4l-.8-.8H7.5v-2h3.6l-.6-4.4V10h-9V7.5h9V4c0-1.3.6-2.2 1.5-2.2z',
     lights:{nav:[[2,8.75],[22,8.75]], st:[[2,8.75],[22,8.75]], bc:[12,12.5]}},
-  // single engine, low tapered wing (Piper, Cirrus, Bonanza, PC-12)
-  smalllo:{turn:true, d:'M12 1.5c.6 0 1 .5 1 1.2v5.8l8.9.4c.4 0 .6.3.6.6v.9c0 .3-.2.6-.6.6l-8.9.8v6.8l3.4.5v1.7l-3.4-.2V21h-2v-1.4l-3.4.2v-1.7l3.4-.5v-6.8l-8.9-.8c-.4 0-.6-.3-.6-.6v-.9c0-.3.2-.6.6-.6l8.9-.4V2.7c0-.7.4-1.2 1-1.2z',
+  // single engine, low tapered wing (Piper, Cirrus, Bonanza)
+  smalllo:{turn:true, d:'M12 1.8c.9 0 1.5.9 1.5 2.2v4.5l8.4.4c.4 0 .6.3.6.6v.9c0 .3-.2.6-.6.6l-8.4.8v1.7l-.6 4.2 3 .4v1.7l-3.1-.1L12 20.5l-.8-.8-3.1.1v-1.7l3-.4-.6-4.2v-1.7l-8.4-.8c-.4 0-.6-.3-.6-.6v-.9c0-.3.2-.6.6-.6l8.4-.4V4c0-1.3.6-2.2 1.5-2.2z',
     lights:{nav:[[2,9.6],[22,9.6]], st:[[2,9.6],[22,9.6]], bc:[12,13]}},
+  // Pilatus PC-12
+  pc12:{turn:true, d:'M12 .8c.8 0 1.6 1.5 1.6 3.6v4l8.3.8c.4 0 .6.3.6.6v.7c0 .3-.2.6-.6.6l-8.3 1v2.4l-.7 3.9h3c.4 0 .6.2.6.5v1.2c0 .3-.2.5-.6.5h-3.1L12 21.2l-.8-.6H8.1c-.4 0-.6-.2-.6-.5v-1.2c0-.3.2-.5.6-.5h3l-.7-3.9v-2.4l-8.3-1c-.4 0-.6-.3-.6-.6v-.7c0-.3.2-.6.6-.6l8.3-.8v-4C10.4 2.3 11.2.8 12 .8z',
+    lights:{nav:[[2,9.9],[22,9.9]], st:[[2,9.9],[22,9.9]], bc:[12,13]}},
   // fighter (F/A-18, EA-18G Growler, F-35, F-16)
   fighter:{turn:true, d:'M12 1c.5 0 .9.9 1.1 2.4l.6 4.3 6.6 6.4v1.8l-6.2-2.2v3.6l3.4 3.2v1.6l-3.7-1.4-.6 1.3h-2.4l-.6-1.3-3.7 1.4v-1.6l3.4-3.2v-3.6l-6.2 2.2v-1.8l6.6-6.4.6-4.3C11.1 1.9 11.5 1 12 1z',
     lights:{nav:[[4,15.2],[20,15.2]], st:[[4,15.2],[20,15.2]], bc:[12,10.5]}},
@@ -213,16 +216,24 @@ function towerSvg(e, z){
   // Each tower keeps its own place in the flash cycle (from its name, tied to the clock), so towers blink out of step.
   let h = 0; for (const c of String(e.key)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const lights = (n ? TOWER.night : TOWER.day).replace(/class="(fr|fw)"/g, (m, c) => `class="${c}" style="animation-delay:-${(Date.now() + h) % (c === 'fr' ? 2000 : 1500)}ms"`);
-  return `<svg class="tico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;overflow:visible">${TOWER.body}${lights}</svg>`;
+  return `<svg class="tico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;overflow:visible">${TOWER.body}${aprsGlow(lights)}</svg>`;
 }
 const APAC_SYM = {'/X':'heli', "/'":'small', '/^':'narrow', '\\^':'narrow', '/g':'glider', '/O':'balloon'};
+function acLights(lp, an){
+  if (!lp) return '';
+  const c = (p, cls, fill, x) => `<circle class="${cls}" cx="${p[0]}" cy="${p[1]}" r="1" fill="${fill}"${x||''}/>`;
+  return `<circle class="lt nv" cx="${lp.nav[0][0]}" cy="${lp.nav[0][1]}" r="1.1" fill="#ff3b3b"/><circle class="lt nv" cx="${lp.nav[1][0]}" cy="${lp.nav[1][1]}" r="1.1" fill="#2bdc5a"/>`
+    + `<g class="lt st" ${an}>${lp.st.map(p => c(p, 'halo g2', '#6FB4FF') + c(p, 'halo g1', '#fff') + c(p, 'g0', '#fff', ' stroke="#3D8BE0" stroke-width=".3"')).join('')}</g>`
+    + `<g class="lt bc" ${an}>${c(lp.bc, 'halo b1', '#ff2a2a')}${c(lp.bc, 'b0', '#ff2a2a')}</g>`;
+}
+function aprsGlow(svg){
+  return svg.replace(/<circle ([^>]*?)\bopacity="([\d.]+)"/g, '<circle class="gl" $1style="opacity:calc($2*var(--lf,1))"').replace(/stop-opacity="([\d.]+)"/g, 'style="stop-opacity:calc($1*var(--lf,1))"');
+}
 function apAcSvg(e, fam, z){
   const sh = AC_SHAPES[fam], lp = sh.lights, moving = (e.speed||0) >= 3;
   if (moving && e.course != null) e.hdg = e.course;
   const ph = -((Date.now() + (String(e.key).length * 137)) % 1500) + 'ms', an = `style="animation-delay:${ph}"`;
-  const lights = !lp ? '' : `<circle class="lt nv" cx="${lp.nav[0][0]}" cy="${lp.nav[0][1]}" r="1.1" fill="#ff3b3b"/><circle class="lt nv" cx="${lp.nav[1][0]}" cy="${lp.nav[1][1]}" r="1.1" fill="#2bdc5a"/>`
-    + `<g class="lt st" ${an}>${lp.st.map(([x,y]) => `<circle class="halo" cx="${x}" cy="${y}" r="4" fill="#fff" opacity=".35"/><circle cx="${x}" cy="${y}" r="1.7" fill="#fff"/>`).join('')}</g>`
-    + `<g class="lt bc" ${an}><circle class="halo" cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="3.6" fill="#ff2a2a" opacity=".35"/><circle cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="1.6" fill="#ff2a2a"/></g>`;
+  const lights = acLights(lp, an);
   const rotor = (sh.rotors||[]).map(([cx, cy, r, rev]) => { const nb = 2, w = 1.2;
     return `<g class="rotor"><g class="blade${rev ? ' rev' : ''}" style="transform-origin:${cx}px ${cy}px" fill="#F0B03C" fill-opacity=".8">${Array.from({length:nb}, (_, i) => `<path transform="rotate(${180*i} ${cx} ${cy})" d="M${cx-w/2} ${cy}v${-r}h${w}v${r}z"/>`).join('')}</g></g>`; }).join('');
   return `<svg class="acico apacico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${sh.turn ? (e.hdg||0) : 0}deg)">${rotor}<path d="${sh.d}" fill="#F0B03C" stroke="#10161B" stroke-width="1"/>${lights}</svg>`;
@@ -281,7 +292,7 @@ function vehSvg(e, v, z){
   }
   const rot = e.hdg != null ? e.hdg : 0;
   e._nl = night;
-  return `<svg class="vico${flash ? ' flash' : ''}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)">${under}${v.b}${over}</svg>`;
+  return `<svg class="vico${flash ? ' flash' : ''}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)">${aprsGlow(under + v.b + over)}</svg>`;
 }
 const WXSPIN_OK = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function wxTempColor(f){
@@ -338,8 +349,8 @@ function digiSvg(e, z){
 function eocSvg(e, z){
   const night = NIGHT_ON() && isNight(e.lat, e.lon); e._nl = night;
   const lit = night ? '#FFD66B' : '#F3E6C4';
-  const win = [[7,19,4.5,4],[20.5,19,4.5,4],[13.8,19,4.4,9]].map(([x,y,w,h]) => (night ? `<rect x="${x-.9}" y="${y-.9}" width="${w+1.8}" height="${h+1.8}" rx="1" fill="${lit}" opacity=".55" filter="url(#eocg)"/>` : '') + `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".6" fill="${lit}"/>`).join('');
-  return `<span class="sym" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible"><defs><filter id="eocg"><feGaussianBlur stdDeviation=".9"/></filter></defs>${night ? '<circle cx="16" cy="20" r="15" fill="#FFC870" opacity=".18"/>' : ''}<path d="M4 15 L16 4 L28 15 V28 H4 Z" fill="#C8262B" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/><text x="16" y="15.5" text-anchor="middle" font-size="6.6" font-weight="800" font-family="Segoe UI,sans-serif" fill="#fff">EOC</text>${win}</svg></span>`;
+  const win = [[7,19,4.5,4],[20.5,19,4.5,4],[13.8,19,4.4,9]].map(([x,y,w,h]) => (night ? `<rect x="${x-.9}" y="${y-.9}" width="${w+1.8}" height="${h+1.8}" rx="1" fill="${lit}" style="opacity:calc(.55*var(--lf,1))" filter="url(#eocg)"/>` : '') + `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".6" fill="${lit}"/>`).join('');
+  return `<span class="sym" style="width:${z}px;height:${z}px"><svg viewBox="0 0 32 32" style="width:${z}px;height:${z}px;overflow:visible"><defs><filter id="eocg"><feGaussianBlur stdDeviation=".9"/></filter></defs>${night ? aprsGlow('<circle cx="16" cy="20" r="15" fill="#FFC870" opacity=".18"/>') : ''}<path d="M4 15 L16 4 L28 15 V28 H4 Z" fill="#C8262B" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/><text x="16" y="15.5" text-anchor="middle" font-size="6.6" font-weight="800" font-family="Segoe UI,sans-serif" fill="#fff">EOC</text>${win}</svg></span>`;
 }
 function customSym(e, z){
   const k = symKey(e);
@@ -355,9 +366,9 @@ function bldGlow(e, z){
   const night = NIGHT_ON() && isNight(e.lat, e.lon); e._nl = night;
   if (!night) return '';
   const pl = PORCH[k] || PORCH['/-'];   // beside the front door, on the wall
-  return house
+  return aprsGlow(house
     ? `<svg class="bglow" viewBox="0 0 24 24" style="position:absolute;inset:0;width:${z}px;height:${z}px;overflow:visible;pointer-events:none"><defs><radialGradient id="pg${k.charCodeAt(0)}${k.charCodeAt(1)}"><stop offset="0" stop-color="#FFE2A0" stop-opacity=".85"/><stop offset=".45" stop-color="#FFC870" stop-opacity=".45"/><stop offset="1" stop-color="#FFC870" stop-opacity="0"/></radialGradient></defs><circle cx="${pl[0]}" cy="${pl[1]+1.2}" r="4.4" fill="url(#pg${k.charCodeAt(0)}${k.charCodeAt(1)})"/><circle cx="${pl[0]}" cy="${pl[1]}" r="1" fill="#FFF8E0" stroke="#7A5A20" stroke-width=".25"/></svg>`
-    : `<svg class="bglow" viewBox="0 0 24 24" style="position:absolute;inset:0;width:${z}px;height:${z}px;overflow:visible;pointer-events:none"><circle cx="12" cy="13" r="12" fill="#FFC870" opacity=".18"/><rect x="5" y="19.6" width="3" height="2.2" fill="#FFD27A"/><rect x="10.5" y="19.6" width="3" height="2.2" fill="#FFD27A"/><rect x="16" y="19.6" width="3" height="2.2" fill="#FFD27A"/></svg>`;
+    : `<svg class="bglow" viewBox="0 0 24 24" style="position:absolute;inset:0;width:${z}px;height:${z}px;overflow:visible;pointer-events:none"><circle cx="12" cy="13" r="12" fill="#FFC870" opacity=".18"/><rect x="5" y="19.6" width="3" height="2.2" fill="#FFD27A"/><rect x="10.5" y="19.6" width="3" height="2.2" fill="#FFD27A"/><rect x="16" y="19.6" width="3" height="2.2" fill="#FFD27A"/></svg>`);
 }
 const AC_ENG = {large:[[7.5,13.6],[16.5,13.6]], narrow:[[7.35,14.2],[16.65,14.2]], wide:[[6.65,15],[17.35,15]], quad:[[4.7,15.5],[8.25,13.6],[15.75,13.6],[19.3,15.5]],
   rj:[[10.35,17.7],[13.65,17.7]], bizjet:[[10.5,17.5],[13.5,17.5]], fighter:[[12,21.6]]};
@@ -371,7 +382,7 @@ function acContrail(e){
     return `<path d="M${l.join('L')}L${r.join('L')}z" fill="url(#${id})"/>`; };
   return `<g class="ctr"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y0}" x2="0" y2="${y0+L}"><stop offset="0" stop-color="#fff" stop-opacity="${.85*k}"/><stop offset=".5" stop-color="#fff" stop-opacity="${.4*k}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>${xs.map(rib).join('')}</g>`;
 }
-const AC_WINGLT = {large:9.5, narrow:9.3, wide:8.6, quad:8.8, rj:10.2, bizjet:11, tprop:8.75, c130:8.8, twin:9.6, small:8.75, smalllo:9.6, fighter:9.6};
+const AC_WINGLT = {large:9.5, narrow:9.3, wide:8.6, quad:8.8, rj:10.2, bizjet:11, tprop:8.75, c130:8.8, twin:9.6, small:8.75, smalllo:9.6, pc12:9.9, fighter:9.6};
 const WSF = ['CATHLAMET','CHELAN','CHETZEMOKA','CHIMACUM','ISSAQUAH','KALEETAN','KENNEWICK','KITSAP','KITTITAS','PUYALLUP','SALISH','SAMISH','SEALTH','SPOKANE','SUQUAMISH','TACOMA','TILLIKUM','TOKITAE','WALLA WALLA','WENATCHEE','YAKIMA'];
 const WSF_MMSI = new Set(['366709770','366772750','367649320','366710820','367480010','368027230','367608860','366772780','366709780','366772760','366749710','366772990','367712660','366772960','366773070','366773040','367463060','366772980','366759130','366773090','367479990']);
 function isKt(e){ const kn = (e.name||'').toUpperCase().trim().replace(/^((M\/?V)\b[ .\/-]*)+/,'').trim(); return !!(KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn]); }
@@ -428,12 +439,13 @@ function shipKind(e, role){
   if (t >= 40 && t < 50) return 'hsc'; if (t === 50) return 'pilot'; if (t === 35) return 'mil'; if (t === 33) return 'dredge';
   return 'other';
 }
+const ANCH = '#FFE08A';
 function shipLights(e, still, v){
   const lt = (x, y, col, r) => `<circle class="halo" cx="${x}" cy="${y}" r="${r*3.6}" fill="${col}" opacity=".22"/><circle class="halo" cx="${x}" cy="${y}" r="${r*2}" fill="${col}" opacity=".45"/><circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="#10161B" stroke-width=".3"/>`;
   if (e.status === 5) return '';
   const fy = v.fy, ry = v.ry, hw = v.hw;
-  if (v.wsf) return `<g class="lt nv">${still || e.status === 1 ? lt(12, 5.4, '#fff', 1) + lt(12, 18.6, '#fff', 1) : lt(9.4, 5.4, '#ff3b3b', 1.1) + lt(14.6, 5.4, '#2bdc5a', 1.1) + lt(12, 18.6, '#fff', 1)}</g>`;
-  if (still || e.status === 1) return `<g class="lt nv">${(e.len||0) >= 50 ? lt(12, fy+1.6, '#fff', .9) + lt(12, ry-.8, '#fff', .8) : lt(12, (fy+ry)/2, '#fff', 1)}</g>`;
+  if (v.wsf) return `<g class="lt nv">${still || e.status === 1 ? lt(12, 5.4, ANCH, 1.3) + lt(12, 18.6, ANCH, 1.3) : lt(9.4, 5.4, '#ff3b3b', 1.1) + lt(14.6, 5.4, '#2bdc5a', 1.1) + lt(12, 18.6, '#fff', 1)}</g>`;
+  if (still || e.status === 1) return `<g class="lt nv">${(e.len||0) >= 50 ? lt(12, fy+1.6, ANCH, 1.35) + lt(12, ry-.8, ANCH, 1.25) : lt(12, (fy+ry)/2, ANCH, 1.4)}</g>`;
   let o = lt(12-hw+.5, fy+5.4, '#ff3b3b', .85) + lt(12+hw-.5, fy+5.4, '#2bdc5a', .85) + lt(12, ry-.5, '#fff', .75);
   if (v.hosp) return `<g class="lt nv">${o + lt(12, fy+3, '#fff', .85)}</g><g class="hb">${lt(12, fy+9.6, '#3B82F6', 1.1)}</g>`;   // a hospital ship under way: flashing blue (Geneva Conventions signal)
   if (!v.sail && !(e.status === 8)) o += lt(12, fy+3, '#fff', .85);
@@ -476,10 +488,7 @@ icon(e){
       // position update carries the flashes on instead of restarting them (which made the red beacon double flash).
       const ph = -((Date.now() + parseInt(String(e.hex||'0').slice(-3), 16)) % 1500) + 'ms', an = `style="animation-delay:${ph}"`;
       const sh = AC_SHAPES[e.fam] || AC_SHAPES[e.kind] || AC_SHAPES.large, lp = sh.lights;
-      const small = z < 30;   // 3.41.5: on a small icon the glows swamped the plane and read as a police light bar
-      const lights = !lp ? '' : `<circle class="lt nv" cx="${lp.nav[0][0]}" cy="${lp.nav[0][1]}" r="1.1" fill="#ff3b3b"/><circle class="lt nv" cx="${lp.nav[1][0]}" cy="${lp.nav[1][1]}" r="1.1" fill="#2bdc5a"/>`
-        + `<g class="lt st" ${an}>${lp.st.map(([x,y]) => (small ? '' : `<circle class="halo" cx="${x}" cy="${y}" r="4" fill="#fff" opacity=".35"/>`) + `<circle cx="${x}" cy="${y}" r="${small ? 1.1 : 1.7}" fill="#fff"/>`).join('')}</g>`
-        + `<g class="lt bc" ${an}>${small ? '' : `<circle class="halo" cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="3.6" fill="#ff2a2a" opacity=".35"/>`}<circle cx="${lp.bc[0]}" cy="${lp.bc[1]}" r="${small ? 1.1 : 1.6}" fill="#ff2a2a"/></g>`;
+      const lights = acLights(lp, an);
       // Landing lights, by what the aircraft is doing: off above 10,000 ft; on below it; brightest with wig-wag wing
       // lights on final (descending below 2,500 ft); a short taxi light when moving on the ground; helicopters on
       // below 1,000 ft under 60 kt. Needs altitude, and uses vertical rate and on-ground when the feed sends them.
@@ -495,10 +504,10 @@ icon(e){
         if (gnd) return (e.speed||0) >= 3 && !heli ? [`<g class="lt ll">${beam(7, 2.4, .7)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .7)}</g>`] : ['', ''];
         if (e.alt == null || e.alt >= 10000) return ['', ''];
         if (heli) return e.alt < 1000 && (e.speed == null || e.speed < 60) ? [`<g class="lt ll">${beam(12, 3.6, .85)}</g>`, `<g class="lt ll">${dot(nx, ny + 1.4, .8)}</g>`] : ['', ''];
-        const wy = AC_WINGLT[e.fam] || AC_WINGLT[e.kind] || 9.5, ph = (Date.now() % 1000);
-        const w = (side) => `<g class="ww" style="animation-delay:${-((ph + (side ? 500 : 0)) % 1000)}ms">${dot(12 + (side ? 1.6 : -1.6), wy, 1.2)}</g>`;
+        const wy = AC_WINGLT[e.fam] || AC_WINGLT[e.kind] || 9.5, one = /^(small|smalllo|pc12)$/.test(AC_SHAPES[e.fam] ? e.fam : e.kind), wx = one ? 3.4 : 1.6, ph = (Date.now() % 1000);
+        const w = (side) => `<g class="ww" style="animation-delay:${-((ph + (side ? 500 : 0)) % 1000)}ms">${dot(12 + (side ? wx : -wx), wy, one ? .8 : 1.2)}</g>`;
         if (e.alt < 2500 && e.vr != null && e.vr <= -300) return [`<g class="lt ll">${beam(16, 4.2, .9)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .9)}${w(0)}${w(1)}</g>`];
-        return [`<g class="lt ll">${beam(13, 3.6, .85)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, .8)}${dot(10.4, wy, .8)}${dot(13.6, wy, .8)}</g>`];
+        return [`<g class="lt ll">${beam(13, 3.6, .85)}</g>`, `<g class="lt ll">${dot(nx, ny + .6, one ? .65 : .8)}${dot(12 - wx, wy, one ? .5 : .8)}${dot(12 + wx, wy, one ? .5 : .8)}</g>`];
       })();
       // Rotors keep spinning (each about its own hub; tandem and tiltrotor pairs turn opposite ways).
       // Helicopters: as many blades as the real type has (from the built-in table), no ring. Tiltrotor and drone keep the disc.

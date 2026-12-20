@@ -57,6 +57,17 @@
 #mapBox.aclights .acico .ll{display:inline}
 #mapBox.aclights .acico .ww{animation:ac-wigwag 1s steps(1) infinite}
 @media (prefers-reduced-motion: reduce){#mapBox.aclights .acico .ww{animation:none}}
+/* 3.47.0: strobe and beacon glows sized by the Light brightness sliders (--acb aircraft, --apb APRS; 0.15 to 1), so moving one doesn't restart the flashes */
+.acico{--lb:var(--acb,.7)}
+.acico.apacico{--lb:var(--apb,.7)}
+.acico .g0,.acico .g1,.acico .g2,.acico .b0,.acico .b1{transform-box:fill-box;transform-origin:center}
+.acico .g0{transform:scale(calc(1 + .9*var(--lb)))}
+.acico .g1{transform:scale(calc(1.3 + 2*var(--lb)));opacity:calc(.3 + .5*var(--lb))}
+.acico .g2{transform:scale(calc(1.6 + 4*var(--lb)));opacity:calc(.15 + .4*var(--lb))}
+.acico .b0{transform:scale(calc(1 + .8*var(--lb)))}
+.acico .b1{transform:scale(calc(1.3 + 2.4*var(--lb)));opacity:calc(.15 + .35*var(--lb))}
+.vico,.tico,.bglow,.sym{--lf:calc(var(--apb,.7)/.7)}
+.vico .gl,.tico .gl,.bglow .gl,.sym .gl{transform-box:fill-box;transform-origin:center;transform:scale(calc(.65 + .35*var(--lf)))}
 #mapBox.aclights .acico .st{animation:ac-strobe 1.5s linear infinite}
 #mapBox.aclights .acico .bc{animation:ac-beacon 1.5s linear infinite}
 @media (prefers-reduced-motion: reduce){#mapBox.aclights .acico .st,#mapBox.aclights .acico .bc{animation:none;opacity:1}#mapBox.aclights .acico .halo{display:none}}
@@ -87,7 +98,7 @@
 @keyframes sh-hb{0%{opacity:1}50%{opacity:.06}}
 @keyframes rotor-spin{to{transform:rotate(360deg)}}
 @keyframes ac-wigwag{0%{opacity:1}50%{opacity:.08}}
-@keyframes ac-strobe{0%,3.6%{opacity:1}3.7%,8.6%{opacity:0}8.7%,12.3%{opacity:1}12.4%,100%{opacity:0}}
+@keyframes ac-strobe{0%,6%{opacity:1}6.1%,11%{opacity:0}11.1%,17%{opacity:1}17.1%,100%{opacity:0}}
 @keyframes ac-beacon{0%,46.6%{opacity:0}46.7%,57.3%{opacity:1}57.4%,100%{opacity:0}}
 @keyframes ring-law{0%{transform:translate(-50%,-50%) scale(.6);opacity:1;border-color:#E5484D}50%{border-color:#3B82F6}100%{transform:translate(-50%,-50%) scale(1.5);opacity:.25;border-color:#E5484D}}
 @keyframes ring-fire{0%{transform:translate(-50%,-50%) scale(.6);opacity:1;border-color:#E5484D}50%{border-color:#F5A623}100%{transform:translate(-50%,-50%) scale(1.5);opacity:.25;border-color:#E5484D}}

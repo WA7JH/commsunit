@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.46.3.0")]
+[assembly: AssemblyVersion("3.47.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.46.3.0")]
+[assembly: AssemblyFileVersion("3.47.0.0")]
 
 namespace CommsUnit
 {
@@ -15467,7 +15467,7 @@ namespace CommsUnit
             { "C27J", "tprop" }, { "DH8A", "tprop" }, { "DH8B", "tprop" }, { "DH8C", "tprop" }, { "DH8D", "tprop" }, { "AT43", "tprop" }, { "AT45", "tprop" }, { "AT72", "tprop" }, { "AT75", "tprop" }, { "AT76", "tprop" }, { "DHC6", "tprop" }, { "SW4", "tprop" }, { "JS41", "tprop" }, { "SF34", "tprop" }, { "D328", "tprop" }, { "B190", "tprop" }, { "C212", "tprop" }, { "CN35", "tprop" }, { "C295", "tprop" },
             { "BE20", "twin" }, { "BE9L", "twin" }, { "BE30", "twin" }, { "B350", "twin" }, { "BE10", "twin" }, { "BE55", "twin" }, { "BE58", "twin" }, { "BE95", "twin" }, { "PA34", "twin" }, { "PA31", "twin" }, { "PA44", "twin" }, { "PA23", "twin" }, { "PA27", "twin" }, { "C310", "twin" }, { "C340", "twin" }, { "C414", "twin" }, { "C421", "twin" }, { "DA42", "twin" }, { "DA62", "twin" }, { "AC50", "twin" }, { "AC90", "twin" }, { "MU2", "twin" }, { "P68", "twin" }, { "PAY2", "twin" }, { "PAY3", "twin" },
             { "C150", "small" }, { "C152", "small" }, { "C170", "small" }, { "C172", "small" }, { "C177", "small" }, { "C180", "small" }, { "C182", "small" }, { "C185", "small" }, { "C206", "small" }, { "C207", "small" }, { "C210", "small" }, { "C208", "small" }, { "PC6", "small" }, { "DHC2", "small" }, { "DHC3", "small" }, { "AN2", "small" }, { "CH7A", "small" }, { "CH7B", "small" }, { "BL8", "small" }, { "KODI", "small" }, { "GA8", "small" },
-            { "P28A", "smalllo" }, { "P28B", "smalllo" }, { "P28R", "smalllo" }, { "P28T", "smalllo" }, { "P32R", "smalllo" }, { "PA32", "smalllo" }, { "P46T", "smalllo" }, { "PA46", "smalllo" }, { "SR20", "smalllo" }, { "SR22", "smalllo" }, { "S22T", "smalllo" }, { "BE33", "smalllo" }, { "BE35", "smalllo" }, { "BE36", "smalllo" }, { "M20P", "smalllo" }, { "M20T", "smalllo" }, { "DA40", "smalllo" }, { "TBM7", "smalllo" }, { "TBM8", "smalllo" }, { "TBM9", "smalllo" }, { "PC12", "smalllo" }, { "COL4", "smalllo" }, { "RV7", "smalllo" }, { "RV8", "smalllo" }, { "RV10", "smalllo" }, { "AA5", "smalllo" }, { "T6", "smalllo" }, { "TEX2", "smalllo" },
+            { "P28A", "smalllo" }, { "P28B", "smalllo" }, { "P28R", "smalllo" }, { "P28T", "smalllo" }, { "P32R", "smalllo" }, { "PA32", "smalllo" }, { "P46T", "smalllo" }, { "PA46", "smalllo" }, { "SR20", "smalllo" }, { "SR22", "smalllo" }, { "S22T", "smalllo" }, { "BE33", "smalllo" }, { "BE35", "smalllo" }, { "BE36", "smalllo" }, { "M20P", "smalllo" }, { "M20T", "smalllo" }, { "DA40", "smalllo" }, { "TBM7", "smalllo" }, { "TBM8", "smalllo" }, { "TBM9", "smalllo" }, { "PC12", "pc12" }, { "COL4", "smalllo" }, { "RV7", "smalllo" }, { "RV8", "smalllo" }, { "RV10", "smalllo" }, { "AA5", "smalllo" }, { "T6", "smalllo" }, { "TEX2", "smalllo" },
             { "P8", "narrow" }, { "K35R", "quad" }, { "K35E", "quad" }, { "E3TF", "quad" }, { "E3CF", "quad" }, { "C17", "quad" }, { "C5M", "quad" }, { "E6", "quad" }, { "KC46", "wide" }, { "K46", "wide" }, { "C40", "narrow" }, { "C32", "narrow" }, { "C2", "c130" },
             { "Q4", "drone" }, { "Q9", "drone" }, { "MQ9", "drone" }, { "RQ4", "drone" }, { "UAV", "drone" }
         };
@@ -15476,7 +15476,7 @@ namespace CommsUnit
             switch (fam)
             {
                 case "heli": case "h65": case "h60": case "h47": case "v22": return "heli";
-                case "small": case "smalllo": case "twin": return "small";
+                case "small": case "smalllo": case "pc12": case "twin": return "small";
                 case "glider": return "glider"; case "balloon": return "balloon";
                 case "": return kind;
                 default: return "large";

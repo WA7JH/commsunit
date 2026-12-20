@@ -581,6 +581,7 @@ The controls above the map come in five panels. The **Hide controls** button at 
 | My label / My station | Show or hide your callsign, and your own dot. |
 | APRS (stations and objects) | Show or hide everything from APRS, by radio or internet: stations, gateways, digipeaters, weather stations, objects and their tracks. Aircraft, ships, buoys and the weather layers stay. Something you focus on still shows. |
 | Night lights | Vehicle headlights, porch lights and lit buildings at night (on by default). See [Night lights](#night-lights). |
+| Light brightness | How bright the lights on APRS symbols are: aircraft strobes and beacons, repeater tower lights, emergency vehicle light bars and night lights. |
 | Remove after | Stations and objects fade at half this time and disappear after it (default 2 hours, or Never). Your own objects always stay. |
 | Clear all tracks | Turns off every track you've turned on. |
 
@@ -588,7 +589,7 @@ The controls above the map come in five panels. The **Hide controls** button at 
 
 **Windows animation effects.** When Settings > Accessibility > Visual effects > Animation effects is off in Windows, lights and flashing symbols stand still, and a note at the top of the map's controls says so. **Animate anyway** turns the motion back on in CommsUnit only.
 
-**Aircraft:** Aircraft, Aircraft lights, Navigation lights, Contrails. See [Aircraft](#8-aircraft).
+**Aircraft:** Aircraft, Aircraft lights, Light brightness, Navigation lights, Contrails. See [Aircraft](#8-aircraft).
 
 **Marine:** Ships, Running lights, Buoys and lights, Light flashing, Light brightness. See [Ships](#9-ships-ferries-buoys-and-lights).
 
@@ -902,6 +903,7 @@ Tip: port 30003 doesn't carry the aircraft category. If your receiver also publi
 | Switch | What it shows |
 |---|---|
 | **Aircraft lights** | White wingtip strobes alternating with a red anti-collision beacon, plus landing lights. |
+| **Light brightness** | How bright and large the strobes and red beacon are. Navigation and landing lights don't change. |
 | **Navigation lights** | Steady red (left) and green (right) wingtip lights. |
 | **Contrails** | Short contrails behind jets at 26,000 ft and up. |
 
