@@ -22,11 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: . $IDF_PATH/export.sh && idf.py build
-      - run: . $IDF_PATH/export.sh && cd build && esptool.py --chip esp32s3 merge_bin -o remoteid-esp32s3.bin @flash_args
+      # One file to load at 0x0. It goes in its own folder: the program itself has the same name, and must not be overwritten.
+      - run: . $IDF_PATH/export.sh && mkdir -p build/one && cd build && esptool.py --chip esp32s3 merge_bin -o one/remoteid-esp32s3.bin @flash_args
+      - name: Check that the program is in it
+        run: cmp <(tail -c +65537 build/one/remoteid-esp32s3.bin | head -c $(stat -c %s build/remoteid-esp32s3.bin)) build/remoteid-esp32s3.bin && test $(stat -c %s build/remoteid-esp32s3.bin) -gt 500000 && ls -l build/one
       - uses: actions/upload-artifact@v4
         with:
           name: remoteid-esp32s3
-          path: firmware/remoteid-esp32s3/build/remoteid-esp32s3.bin
+          path: firmware/remoteid-esp32s3/build/one/remoteid-esp32s3.bin
 
   build:
     needs: firmware
@@ -69,7 +72,11 @@ jobs:
         run: |
           $tag = "v$env:VER"
           gh release view $tag 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) { Write-Host "Release $tag already exists; nothing to publish."; exit 0 }
+          if ($LASTEXITCODE -eq 0) {
+            if ((gh release view $tag --json assets -q '.assets[].name') -contains 'remoteid-esp32s3.bin') { Write-Host "Release $tag already exists; nothing to publish." }
+            else { gh release upload $tag dist\remoteid-esp32s3.bin }   # the receiver's program was missing
+            exit $LASTEXITCODE
+          }
           # The notes are the README's "What's new in <version>" section.
           $lines = Get-Content 'README - CommsUnit.txt'
           $start = [array]::IndexOf($lines, "What's new in $env:VER")
