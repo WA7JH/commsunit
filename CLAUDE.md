@@ -4,7 +4,7 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 
 ## Related repos
 
-- `WA7JH/pi-skyharbor-feeder` (public) owns the Raspberry Pi feeder and radio decoding. CommsUnit can read its aircraft (SBS, port 30003) and ship (NMEA, port 10110) feeds, and its drone list (`http://<Pi>:8095/map.json`, `drones`, Feeder 2.4.1 and newer). A change to those ports or fields needs a matching change here.
+- `WA7JH/pi-skyharbor-feeder` (public) owns the Raspberry Pi feeder and radio decoding. CommsUnit can read its aircraft (SBS, port 30003) and ship (NMEA, port 10110) feeds, and its drone list (`http://<Pi>:8095/map.json`, `drones`, Feeder 2.4.1 and newer). The same reply gives aircraft types (`aircraft`: `hex`, `t`, `desc`, Feeder 2.6.0 and newer). A change to those ports or fields needs a matching change here.
 - Other related repos may be named in the Claude Project's instructions. If one is private, don't name it or copy its code here without asking Jamie.
 
 ## Working across repos
@@ -20,6 +20,8 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 
 - The source is `src/ui.html`. `src/mapdraw.js` and `src/mapdraw.css` are generated: don't edit them by hand. After changing the drawing code, run `node tools/make_mapdraw.mjs` (needs `acorn` and `acorn-walk`).
 - Other projects copy top-level drawing functions and tables out of `src/ui.html` by name. If you rename, remove or split one, say so.
+- The Feeder (2.6.0 and newer) carries unedited copies of `src/mapdraw.js`, `src/mapdraw.css` and `src/sym*.png` in its `symbols` folder, with their checksums in `sdr_status.py`. When one of those changes here, tell Jamie the Feeder needs new copies.
+- The aircraft type rules in `src/Host.cs` (`FamilyOf`, `Families`, `Blades`, `HeliRefine`, `KindFromFamily`, `KindOf`, `Role`) are ported by hand elsewhere, in the Feeder's `symbols/aircraft.js` for one. When they change, say what to change there.
 
 ## Drone receiver firmware is shared
 
@@ -29,7 +31,6 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 ## Build and release
 
 - `tools/check_map_packs.py` tests map packs. The release build runs it on Windows before publishing.
-
 - `src/Host.cs` is the program; `src/ui.html` is its interface.
 - Build with `build.ps1` on Windows or `./build.sh` on Linux (needs `mono-devel`).
 - A push to `main` with a new version number publishes a release automatically.

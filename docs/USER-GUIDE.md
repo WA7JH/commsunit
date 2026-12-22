@@ -689,7 +689,7 @@ The addresses come from **Configuration, Address search**:
    - **Aircraft and drones only below** so many feet (3.52) skips traffic passing high overhead. It's the altitude they send, not height above the ground, and one that sends none still counts.
 4. Choose when to alert: **It enters**, **It leaves**, **It stays longer than** so many minutes.
 5. Choose how: **On screen, with a sound**, **Tell linked stations** (as CommsUnit chat), and an **APRS message to** a call.
-   - The sound is a soft two-note chime, not the aircraft emergency alarm (3.48): rising when something enters, falling when it leaves, and the same note twice when it stays too long. **Test** plays all three. Its volume follows the emergency alarm's volume slider.
+   - The sound is a soft two-note chime, not the aircraft emergency alarm (3.48): rising when something enters, falling when it leaves, and the same note twice when it stays too long. **Test** plays all three. Its volume follows the emergency alarm's volume slider. Several alerts at once play one after another, up to three (3.53).
 
 Zones show on the map as dashed amber outlines. What's already inside when you save doesn't alert; changes from then on do.
 
@@ -934,7 +934,8 @@ Tip: port 30003 doesn't carry the aircraft category. If your receiver also publi
   - **Airplanes:** airliner, wide-body, four-engine jet, regional jet, business jet, turboprop, C-130, light twin, high-wing and low-wing singles, and military jet.
   - **Helicopters,** with spinning rotors that have the real number of blades: 2 for a Robinson, 4 for a Black Hawk, 5 for an AW139. The Coast Guard's MH-65 Dolphin and MH-60 Jayhawk have their own shapes, and so do the Chinook (tandem rotors) and the Osprey (tiltrotor).
   - **Others:** drone, glider and balloon.
-- **Where the type comes from:** your feeder's type code, then a one-time online lookup per aircraft (hexdb.io, saved so it works offline afterwards), then the FAA registry and the ADS-B category. You can turn the lookup off.
+- **Where the type comes from:** your feeder's type code, then a Pi SkyHarbor Feeder (3.53, below), then a one-time online lookup per aircraft (hexdb.io, saved so it works offline afterwards), then the FAA registry and the ADS-B category. You can turn the online lookup off.
+- **Types from Sky Harbor (3.53):** a Pi SkyHarbor Feeder, 2.6.0 or newer, has its own list of aircraft types. CommsUnit looks for one at the receivers it already uses and asks it whenever an aircraft's type isn't known, so this works without internet and needs no setup. Types CommsUnit doesn't list are then drawn by what they are, such as a single, a twin or a helicopter.
 - **Colors:**
   - Airlines show in their own colors, military aircraft gray, and private aircraft white.
   - Law enforcement flashes red and blue, firefighting red and amber, medical blue and white, and Coast Guard orange and white.
@@ -979,7 +980,7 @@ If Windows is set to reduce animations, lights show steadily instead of flashing
 
 Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emergency), or broadcasting an ADS-B emergency, are shown like this:
 
-- **On the map:** they flash red above everything else, with the code next to their name.
+- **On the map:** they flash red above everything else, with the code next to their name. They show even with **Aircraft** unticked or while **Show only matches** is on (3.53), and on the shared map too. **Focus** still hides everything else.
 - **At the top of CommsUnit:** a red banner lists them with distance and bearing. Click a name to go to it.
 - **Alarm:** a two-tone alarm repeats. **Silence alarm** stops it for those aircraft, and a new emergency sounds again.
 - **Settings,** under **Configuration > Connections > Aircraft (ADS-B) > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.

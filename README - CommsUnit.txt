@@ -1016,6 +1016,24 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.53.0
+--------------------
+Aircraft:
+- Aircraft types from your Pi SkyHarbor Feeder (2.6.0 or newer), so new
+  aircraft get the right shape without internet. CommsUnit finds it by
+  itself at the receivers you already use.
+- With those, types CommsUnit doesn't list are drawn by what they are, such
+  as a single, a twin or a helicopter.
+- An aircraft in an emergency always shows on the map and the shared map,
+  even with Aircraft unticked. The shared map and the Roku now also count
+  an emergency squawk (7500, 7600 or 7700) from every kind of receiver.
+
+Geofences:
+- Fixed: a drone already in a zone could alert twice, once by its radio
+  address and again when its ID arrived.
+- Several alerts at once chime one after another, up to three, instead of
+  on top of each other.
+
 What's new in 3.52.0
 --------------------
 Map without internet:

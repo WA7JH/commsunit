@@ -1616,7 +1616,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
     <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="acTypeLookup" checked> Look up each aircraft's type online (hexdb.io) so it's drawn with the right shape</label>
-    <p class="hint" style="margin:2px 0 0 26px">Each aircraft is looked up once and the answer is saved, so shapes work offline afterwards. Your feeder's own type codes (readsb or tar1090 aircraft lists) and the FAA registry are used first. <span id="acTypeCount"></span></p>
+    <p class="hint" style="margin:2px 0 0 26px">Each aircraft is looked up once and the answer is saved, so shapes work offline afterwards. Your feeder's own type codes (readsb or tar1090 aircraft lists) are used first. A Pi SkyHarbor Feeder (2.6.0 or newer) has types too, and they work without internet, also with this unticked. <span id="acTypeCount"></span></p>
     <h3 style="margin:16px 0 4px;font-size:14px">Emergency squawks</h3>
     <p class="hint" style="margin:0 0 8px">Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700 (emergency), or broadcasting an ADS-B emergency, flash red on the map and raise a red banner at the top of CommsUnit with an alarm. Silence stops the sound for that aircraft; it keeps flashing until the code changes.</p>
     <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
@@ -6877,10 +6877,12 @@ const GEO = {
   // emergency alarm's slider.
   chime(kind){
     const ctx = EMG.audio(); if (!ctx) return;
+    // 3.53.0: several at once play one after another, up to three, not on top of each other
+    const t0 = Math.max(ctx.currentTime + 0.02, this.nextChime || 0); if (t0 - ctx.currentTime > 3.3) return; this.nextChime = t0 + 1.6;
     const notes = {enter:[659.25, 880], leave:[880, 659.25], stay:[880, 880]}[kind] || [880, 880];
     const out = ctx.createGain(); out.gain.value = Math.max(0.02, Math.min(1, EMG.prefs().vol)) * 0.6; out.connect(ctx.destination);
     notes.forEach((f, i) => {
-      const t = ctx.currentTime + 0.02 + i * 0.28;
+      const t = t0 + i * 0.28;
       [[f, 0.8, 1.1], [f * 2, 0.18, 0.6]].forEach(([fr, peak, len]) => {
         const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = fr;
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
@@ -6888,7 +6890,7 @@ const GEO = {
       });
     });
   },
-  testChimes(){ ['enter', 'leave', 'stay'].forEach((k, i) => setTimeout(() => this.chime(k), i * 1600)); },
+  testChimes(){ ['enter', 'leave', 'stay'].forEach(k => this.chime(k)); },
   // an alert from the host
   alert(a){
     this.st.log = [a].concat(this.st.log || []).slice(0, 200);
@@ -9246,6 +9248,7 @@ const MAP = {
   },
   visible(e){ if (this.focusKey && e.key !== this.focusKey) return false;
     if (typeof PLAY !== 'undefined' && PLAY.keys.has(e.key)) return false;   // being played back: the playback marker stands in for it
+    if (e.ac && acEmerg(e)) return true;   // 3.53.0: an emergency shows even with Aircraft unticked
     if (this.onlyQ && this.focusKey !== e.key && !MLIST.matches(e, this.onlyQ)) return false;   // Show only matches
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
@@ -10402,7 +10405,7 @@ async function acRegLoad(){
     $('#acRegGet').textContent = r.state==='ready' ? 'Download again' : 'Download FAA registry';
     $('#acRegGet').disabled = r.state==='downloading' || r.state==='loading';
     if (document.activeElement !== $('#acRoles')) $('#acRoles').value = r.roles || '';
-    $('#acTypeLookup').checked = r.typeLookup !== false; $('#acTypeCount').textContent = r.types ? r.types.toLocaleString() + ' aircraft types saved so far.' : '';
+    $('#acTypeLookup').checked = r.typeLookup !== false; $('#acTypeCount').textContent = r.types ? r.types.toLocaleString() + ' aircraft types saved so far.' : ''; if (r.typePi) $('#acTypeCount').textContent += ' Sky Harbor at ' + r.typePi + ' is asked first.';
     clearTimeout(acRegLoad.t); if (r.state==='downloading' || r.state==='loading') acRegLoad.t = setTimeout(acRegLoad, 1500);
   } catch(e){}
 }

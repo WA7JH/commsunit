@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.52.0.0")]
+[assembly: AssemblyVersion("3.53.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.52.0.0")]
+[assembly: AssemblyFileVersion("3.53.0.0")]
 
 namespace CommsUnit
 {
@@ -3901,7 +3901,7 @@ namespace CommsUnit
     static class AcTypes
     {
         static readonly object gate = new object();
-        static readonly Dictionary<string, string[]> known = new Dictionary<string, string[]>();   // hex -> { code, desc, ticks }
+        static readonly Dictionary<string, string[]> known = new Dictionary<string, string[]>();   // hex -> { code, name, ticks of the online lookup, ICAO description such as L1P }
         static readonly Queue<string> queue = new Queue<string>(); static readonly HashSet<string> queued = new HashSet<string>();
         static string FilePath { get { return Path.Combine(Program.AppDataDir, "aircraft-types.tsv"); } }
         static string Base { get { var v = Settings.Get("hexdbBase"); return string.IsNullOrEmpty(v) ? "https://hexdb.io/api/v2/aircraft/" : v; } }
@@ -3909,15 +3909,16 @@ namespace CommsUnit
         static bool dirty; static Timer saver; public static int Lookups;
         public static void Init()
         {
-            try { if (File.Exists(FilePath)) foreach (var l in File.ReadAllLines(FilePath)) { var f = l.Split('\t'); if (f.Length >= 4) known[f[0]] = new[] { f[1], f[2], f[3] }; } } catch { }
+            try { if (File.Exists(FilePath)) foreach (var l in File.ReadAllLines(FilePath)) { var f = l.Split('\t'); if (f.Length >= 4) known[f[0]] = new[] { f[1], f[2], f[3], f.Length > 4 ? f[4] : "" }; } } catch { }
             saver = new Timer(_ => Save(), null, 60000, 60000);
             new Thread(Worker) { IsBackground = true, Name = "actypes" }.Start();
+            new Thread(PiLoop) { IsBackground = true, Name = "actypes-pi" }.Start();
         }
         public static int Count { get { lock (gate) return known.Count(k => k.Value[0].Length > 0); } }
         // The saved type, or null if not known (yet).
         public static string[] Get(string hex)
         {
-            string[] v; lock (gate) if (known.TryGetValue(hex, out v) && v[0].Length > 0) return new[] { v[0], v[1] };
+            string[] v; lock (gate) if (known.TryGetValue(hex, out v) && v[0].Length > 0) return new[] { v[0], v[1], v[3] };
             return null;
         }
         public static void Want(string hex)
@@ -3926,7 +3927,7 @@ namespace CommsUnit
             lock (gate)
             {
                 string[] v; long t;
-                if (known.TryGetValue(hex, out v) && (v[0].Length > 0 || (long.TryParse(v[2], out t) && (DateTime.UtcNow - new DateTime(t)).TotalDays < 7))) return;   // unknown answers are retried after a week
+                if (known.TryGetValue(hex, out v) && ((v[0].Length > 0 && v[1].Length > 0) || (long.TryParse(v[2], out t) && (DateTime.UtcNow - new DateTime(t)).TotalDays < 7))) return;   // unknown answers are retried after a week
                 if (queued.Contains(hex) || queue.Count > 500) return;
                 queued.Add(hex); queue.Enqueue(hex); Monitor.Pulse(gate);
             }
@@ -3938,6 +3939,8 @@ namespace CommsUnit
                 string hex;
                 lock (gate) { while (queue.Count == 0) Monitor.Wait(gate); hex = queue.Peek(); }
                 if (Net.OfflineMode || Demo.Playing || !Enabled) { Thread.Sleep(5000); continue; }
+                if (PiHost != "" && piWait < 5) { bool said; lock (gate) said = piAsked.ContainsKey(hex); if (!said) { piWait++; Thread.Sleep(1500); continue; } }   // the Pi first
+                piWait = 0;
                 try
                 {
                     string code = "", desc = "";
@@ -3958,12 +3961,61 @@ namespace CommsUnit
                         if (d != null) { object m, ty; d.TryGetValue("manufacturer", out m); d.TryGetValue("type", out ty); desc = ((m ?? "") + " " + (ty ?? "")).Trim(); }
                         if (!System.Text.RegularExpressions.Regex.IsMatch(code, @"^[A-Z0-9]{2,4}$")) code = "";
                     }
-                    lock (gate) { known[hex] = new[] { code, desc.Replace('\t', ' '), DateTime.UtcNow.Ticks.ToString() }; queue.Dequeue(); queued.Remove(hex); dirty = true; }
+                    lock (gate) { string[] had; known.TryGetValue(hex, out had); string pc = had != null ? had[0] : "", pi = had != null ? had[3] : "";   // keep what the Pi said if this doesn't know
+                        known[hex] = new[] { code.Length > 0 ? code : pc, desc.Replace('\t', ' '), DateTime.UtcNow.Ticks.ToString(), code.Length == 0 || code == pc ? pi : "" }; queue.Dequeue(); queued.Remove(hex); dirty = true; }
                     Lookups++; Net.Ok("actypes"); if (code.Length > 0) Adsb.Touch(hex);   // redraw it with its shape now
                 }
                 catch (Exception ex) { Net.Fail("actypes", ex.Message); Thread.Sleep(60000); continue; }   // try again in a minute
                 Thread.Sleep(1500);   // gently: one lookup every 1.5 seconds at most
             }
+        }
+        // ---- types from a Pi SkyHarbor Feeder (3.53.0; Feeder 2.6.0 or newer), which has a list of its own, so they work with no
+        // internet. It's looked for at the receivers already in use, and asked only while an aircraft without a type is in range.
+        public static volatile string PiHost = ""; static int piWait;
+        static readonly Dictionary<string, DateTime> piAsked = new Dictionary<string, DateTime>();   // aircraft it has answered for -> when to ask again
+        static void PiLoop()
+        {
+            var next = new Dictionary<string, DateTime>();
+            while (true)
+            {
+                Thread.Sleep(3000);
+                try
+                {
+                    if (Demo.Playing) continue;
+                    var now = DateTime.UtcNow; List<string> want = Adsb.Untyped();
+                    lock (gate) { foreach (var k in piAsked.Where(x => x.Value < now).Select(x => x.Key).ToList()) piAsked.Remove(k); want.RemoveAll(piAsked.ContainsKey); }
+                    if (want.Count == 0) continue;
+                    var hosts = Drones.Receivers(""); if (PiHost != "" && !hosts.Contains(PiHost)) PiHost = "";
+                    foreach (var h in hosts.OrderBy(x => x == PiHost ? 0 : 1))
+                    {
+                        DateTime at; if (next.TryGetValue(h, out at) && at > now) continue;
+                        Dictionary<string, string[]> got = null; try { got = ReadPi(Drones.PiMap(h)); } catch { }
+                        if (got == null) { next[h] = now.AddMinutes(PiHost == h ? 1 : 10); if (PiHost == h) PiHost = ""; continue; }   // no Sky Harbor there, or an older one
+                        if (PiHost != h) { PiHost = h; Log.Write("Aircraft types: also from Sky Harbor at " + h); }
+                        var fresh = new List<string>();
+                        lock (gate)
+                        {
+                            foreach (var kv in got) if (kv.Value[0] != "") { string[] v; if (known.TryGetValue(kv.Key, out v) && v[0].Length > 0 && (v[0] != kv.Value[0] || v[3] == kv.Value[1])) continue; known[kv.Key] = new[] { kv.Value[0], v != null ? v[1] : "", v != null ? v[2] : "0", kv.Value[1] }; dirty = true; fresh.Add(kv.Key); }
+                            foreach (var x in want) piAsked[x] = now.AddMinutes(got.ContainsKey(x) ? 30 : 1);
+                        }
+                        foreach (var x in fresh) Adsb.Touch(x);
+                        break;
+                    }
+                }
+                catch (Exception ex) { Log.Write("Aircraft types: " + ex.Message); Thread.Sleep(60000); }
+            }
+        }
+        // address -> { type code, ICAO description }, or null when the reply has no types in it
+        static Dictionary<string, string[]> ReadPi(Dictionary<string, object> d)
+        {
+            object o; var l = d != null && d.TryGetValue("aircraft", out o) ? o as object[] : null; if (l == null) return null;
+            var r = new Dictionary<string, string[]>(); bool any = false; Func<Dictionary<string, object>, string, string> str = (a, k) => { object v; return a.TryGetValue(k, out v) && v is string ? ((string)v).Trim().ToUpperInvariant() : ""; };
+            foreach (var a in l.OfType<Dictionary<string, object>>())
+            {
+                any |= a.ContainsKey("t"); string hex = str(a, "hex"), t = str(a, "t"), w = str(a, "desc"); if (!System.Text.RegularExpressions.Regex.IsMatch(hex, "^[0-9A-F]{6}$")) continue;
+                r[hex] = new[] { System.Text.RegularExpressions.Regex.IsMatch(t, "^[A-Z0-9]{2,4}$") ? t : "", System.Text.RegularExpressions.Regex.IsMatch(w, "^[A-Z][A-Z0-9][A-Z-]$") ? w : "" };
+            }
+            return any ? r : null;
         }
         public static void Save()
         {
@@ -14523,7 +14575,7 @@ namespace CommsUnit
                 if (double.IsNaN(a.Lat) || (DateTime.UtcNow - a.PosTime).TotalSeconds > 90) continue;
                 items.Add(new Dictionary<string, object> { { "id", "ac:" + a.Hex }, { "k", "a" }, { "name", string.IsNullOrEmpty(a.Call) ? a.Hex.ToUpperInvariant() : a.Call.Trim() },
                     { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "crs", a.Track }, { "spd", a.Speed < 0 ? -1 : (int)Math.Round(a.Speed * 1.852) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt },
-                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track }, { "e", a.Ev } });
+                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", (!string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none") || a.Squawk == "7500" || a.Squawk == "7600" || a.Squawk == "7700" }, { "ts", now }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track }, { "e", a.Ev } });
                 if (!fences) MapIcons.AircraftLights(items[items.Count - 1], a.Ev);
             }
             items.AddRange(Drones.Items(fences));
@@ -14977,6 +15029,17 @@ namespace CommsUnit
                 if (say != null) Alert(f, it, say);
                 if (stay != null) Alert(f, it, stay);
             }
+        }
+        // A drone first shown by its radio address now has an ID: the same visit goes on under the new name (3.53.0). The old name's
+        // entry stays until it's forgotten, in case a check with it is under way.
+        public static void Renamed(string old, string now)
+        {
+            lock (gate)
+                foreach (var kv in spots.Where(x => x.Key.EndsWith("|" + old)).ToList())
+                {
+                    string to = kv.Key.Substring(0, kv.Key.Length - old.Length) + now;
+                    if (!spots.ContainsKey(to)) spots[to] = new Spot { In = kv.Value.In, Told = kv.Value.Told, Since = kv.Value.Since, Seen = kv.Value.Seen };
+                }
         }
         static double? AltOf(Dictionary<string, object> it)
         {
@@ -15837,7 +15900,7 @@ namespace CommsUnit
             var reg = icao ? AcRegistry.Find(a.Hex) : null;
             string n = reg != null ? reg[0] : icao ? AcRegistry.NNumber(a.Hex) : null;
             var ty = TypeOf(a);
-            string k0 = KindOf(a.Cat, reg, a.Call), fam = FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0);
+            string k0 = KindOf(a.Cat, reg, a.Call), fam = FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0, ty != null && ty.Length > 2 ? ty[2] : "");
             fam = HeliRefine(fam, ty != null ? ty[0] : "", reg != null ? reg[2] : null);
             if (string.IsNullOrEmpty(fam) || !MapIcons.Has("ac-" + fam + "-amber")) fam = k0 == "heli" ? "heli" : k0 == "small" ? "small" : "large";
             string role = a.Role ?? "", call = (a.Call ?? "").Trim();
@@ -16504,7 +16567,9 @@ namespace CommsUnit
 
         // What kind of aircraft: heli, small, large, glider, balloon, or "" if unknown.
         // Its own ADS-B category first, then the FAA registry, then the model name.
-        // The aircraft's type: the feed's own type code first, then the saved online lookup.
+        // Aircraft on the map now whose type isn't known.
+        public static List<string> Untyped() { lock (gate) return planes.Values.Where(a => a.Hex.Length == 6 && !double.IsNaN(a.Lat) && TypeOf(a) == null).Select(a => a.Hex).ToList(); }
+        // The aircraft's type: the feed's own type code first, then what's saved from Sky Harbor or the online lookup.
         public static string[] TypeOf(Aircraft a)
         {
             if (!string.IsNullOrEmpty(a.TypeCode)) return new[] { a.TypeCode, a.TypeDesc ?? "" };
@@ -16512,7 +16577,8 @@ namespace CommsUnit
         }
         // Which silhouette: narrow, wide, quad, rj, bizjet, tprop, c130, twin, small, smalllo, fighter,
         // heli, h65, h60, h47, v22, drone, glider, balloon; or "" to fall back to the general kind.
-        public static string FamilyOf(string code, string desc, string call, string kind)
+        // icao: the type's ICAO description (land, sea, amphibian or helicopter; engines; piston, turboprop, electric or jet), for types not listed here.
+        public static string FamilyOf(string code, string desc, string call, string kind, string icao = "")
         {
             code = (code ?? "").ToUpperInvariant(); string c = (call ?? "").ToUpperInvariant();
             if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^C65\d\d$")) return "h65";     // Coast Guard MH-65 Dolphins are 65xx
@@ -16532,6 +16598,16 @@ namespace CommsUnit
             }
             if (dd.Contains("HELICOPTER")) return "heli";
             if (kind == "heli") return "heli"; if (kind == "glider") return "glider"; if (kind == "balloon") return "balloon";
+            if (icao.Length == 3)
+            {
+                char body = icao[0], engines = icao[1], engine = icao[2];
+                if (body == 'H') return "heli";
+                if ((body == 'L' || body == 'S' || body == 'A') && engine != 'J')
+                {
+                    if (engines == '1') return "small";
+                    if (engines == '2') return engine == 'T' ? "tprop" : "twin";
+                }
+            }
             return "";
         }
         // Helicopters with a shrouded tail rotor (fenestron) get the slim Dolphin body: AS365/MH-65, EC120, EC130,
@@ -16625,7 +16701,7 @@ namespace CommsUnit
                     if (double.IsNaN(a.Lat)) continue;
                     var reg = a.Hex.Length == 6 ? AcRegistry.Find(a.Hex) : null;
                     var ty = TypeOf(a); string k0 = KindOf(a.Cat, reg, a.Call);
-                    r.Add(new Snap { Kind = KindFromFamily(FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0), k0), Hex = a.Hex, Call = a.Call, N = reg != null ? reg[0] : a.Hex.Length == 6 ? AcRegistry.NNumber(a.Hex) : null, Model = reg != null ? reg[2] : null, Role = a.Role,
+                    r.Add(new Snap { Kind = KindFromFamily(FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0, ty != null && ty.Length > 2 ? ty[2] : ""), k0), Hex = a.Hex, Call = a.Call, N = reg != null ? reg[0] : a.Hex.Length == 6 ? AcRegistry.NNumber(a.Hex) : null, Model = reg != null ? reg[2] : null, Role = a.Role,
                         Lat = a.Lat, Lon = a.Lon, Age = (DateTime.UtcNow - a.PosTime).TotalSeconds, Alt = a.Alt, Spd = a.Speed, Trk = a.Track });
                 }
             return r;
@@ -16646,8 +16722,8 @@ namespace CommsUnit
                     var reg = icao ? AcRegistry.Find(a.Hex) : null;
                     string n = reg != null ? reg[0] : icao ? AcRegistry.NNumber(a.Hex) : null;
                     if (a.RoleCall != a.Call || a.RoleReg != (reg != null)) { a.Role = AcRegistry.Role(a.Hex, n, reg != null ? reg[1] : null, a.Call, reg != null ? reg[3] : null); a.RoleCall = a.Call; a.RoleReg = reg != null; }
-                    var ty = TypeOf(a); if (ty == null && icao && string.IsNullOrEmpty(a.TypeCode)) AcTypes.Want(a.Hex);
-                    string k0 = KindOf(a.Cat, reg, a.Call), fam = FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0);
+                    var ty = TypeOf(a); if ((ty == null || ty[1] == "") && icao && string.IsNullOrEmpty(a.TypeCode)) AcTypes.Want(a.Hex);
+                    string k0 = KindOf(a.Cat, reg, a.Call), fam = FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0, ty != null && ty.Length > 2 ? ty[2] : "");
                     string mdl = reg != null ? reg[2] : null; fam = HeliRefine(fam, ty != null ? ty[0] : "", mdl); int blades = BladesOf(fam, ty != null ? ty[0] : "", mdl, a.Call);
                     History.Sample("ac:" + a.Hex, Jobs.Now(), 15000, new Dictionary<string, object> { { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track }, { "call", a.Call }, { "n", n } });
                     list.Add(a.Ev = new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
@@ -16878,7 +16954,7 @@ namespace CommsUnit
             int k = Array.FindIndex(s.Ids, x => !string.IsNullOrEmpty(x));
             if (k < 0 && (now - s.First).TotalSeconds < NoIdSec) return;
             s.Said.Id = k > 0 ? s.Ids[k] : "mac:" + from; s.Said.IdKind = k > 0 ? IdKinds[k] : "";
-            if (s.Key != null && s.Key != s.Said.Id && !senders.Values.Any(o => o != s && o.Key == s.Key)) Drop(s.Key);
+            if (s.Key != null && s.Key != s.Said.Id && !senders.Values.Any(o => o != s && o.Key == s.Key)) { Geofences.Renamed("dr:" + s.Key, "dr:" + s.Said.Id); Drop(s.Key); }
             s.Key = s.Said.Id; Merge(s.Said);
         }
         static bool Message(Sender s, byte[] b, int o, DateTime now)
@@ -16948,7 +17024,7 @@ namespace CommsUnit
             }
         }
         // 3.52.0: looks for a Pi SkyHarbor Feeder's drone list at the address typed and at the receivers CommsUnit already uses.
-        public static Dictionary<string, object> FindList(string typed)
+        public static List<string> Receivers(string typed)
         {
             var hosts = new List<string>(); Action<string> add = h => { h = (h ?? "").Trim(); if (h != "" && !hosts.Contains(h, StringComparer.OrdinalIgnoreCase)) hosts.Add(h); };
             typed = (typed ?? "").Trim(); if (typed != "") { Uri u; if (Uri.TryCreate(typed.Contains("://") ? typed : "http://" + typed, UriKind.Absolute, out u)) add(u.Host); }
@@ -16956,6 +17032,14 @@ namespace CommsUnit
             foreach (var f in Adsb.Feeds.Snapshot(true).Cast<Dictionary<string, object>>()) { Uri u; add(Convert.ToString(f["host"])); if (Uri.TryCreate(Convert.ToString(f["url"]), UriKind.Absolute, out u)) add(u.Host); }
             if (Ais.Source != "sdr" && Ais.Source != "off") add(Settings.Get("aisHost"));
             hosts.RemoveAll(h => !Adsb.Feeds.IsLocal(h) && !typed.Contains(h));   // only this network, and what was typed
+            return hosts;
+        }
+        static string PiUrl(string host) { return "http://" + (host.Contains(":") && !host.StartsWith("[") ? "[" + host + "]" : host) + ":" + (Settings.Get("skyharborPort") ?? "8095") + "/map.json"; }
+        // The whole reply of a Pi SkyHarbor Feeder at this address, or null.
+        public static Dictionary<string, object> PiMap(string host) { return Program.Json.DeserializeObject(Fetch(PiUrl(host))) as Dictionary<string, object>; }
+        public static Dictionary<string, object> FindList(string typed)
+        {
+            var hosts = Receivers(typed); typed = (typed ?? "").Trim();
             if (hosts.Count == 0) throw new Exception("Type the Pi's address in the box first, for example 192.168.1.50.");
             var found = new Dictionary<string, object>[hosts.Count]; var th = new List<Thread>();
             for (int i = 0; i < hosts.Count; i++)
@@ -16999,6 +17083,7 @@ namespace CommsUnit
             var root = Program.Json.DeserializeObject(json) as Dictionary<string, object>; object o;
             if (root == null || !root.TryGetValue("drones", out o) || !(o is System.Collections.IEnumerable) || o is string) throw new ArgumentException("no drones in it");
             double? sent = Num(root, "ts"); var now = DateTime.UtcNow; int n = 0;
+            var listed = new HashSet<string>(((System.Collections.IEnumerable)o).Cast<object>().OfType<Dictionary<string, object>>().Select(x => CleanId(Str(x, "id", 80))));
             foreach (var x in ((System.Collections.IEnumerable)o).Cast<object>().OfType<Dictionary<string, object>>())
             {
                 double? la = Num(x, "lat"), lo = Num(x, "lon"), at = Num(x, "ts"); string id = CleanId(Str(x, "id", 80));
@@ -17012,12 +17097,21 @@ namespace CommsUnit
                 double? pa = Num(p, "lat"), pn = Num(p, "lon");
                 if (pa != null && pn != null && Real(pa.Value, pn.Value)) { string pk = Str(p, "kind", 10); d.PilotLat = pa.Value; d.PilotLon = pn.Value; d.PilotKind = PilotKinds.Contains(pk) ? pk : "takeoff"; }
                 if (age < LostSec) d.Heard[Net1] = d.Seen;
-                lock (gate) Merge(d);
+                lock (gate) { Known(d, listed, now); Merge(d); }
                 n++;
             }
             return n;
         }
 
+        // 3.53.0: a list shows a drone by its radio address until its ID arrives, and doesn't say the two are one. When an address
+        // leaves the list as an ID appears right where it was, it's the same drone.
+        static void Known(Drone d, HashSet<string> listed, DateTime now)
+        {
+            if (d.Id.StartsWith("mac:") || list.ContainsKey(d.Id)) return;
+            double kLat = 111320, kLon = 111320 * Math.Cos(d.Lat * Math.PI / 180); Func<Drone, double> away = o => Math.Sqrt(Math.Pow((o.Lat - d.Lat) * kLat, 2) + Math.Pow((o.Lon - d.Lon) * kLon, 2));
+            var was = list.Values.Where(o => o.Id.StartsWith("mac:") && !listed.Contains(o.Id) && !o.Heard.ContainsKey(Usb) && (now - o.PosTime).TotalSeconds < 10 && away(o) < 300).OrderBy(away).FirstOrDefault();
+            if (was != null) { Geofences.Renamed("dr:" + was.Id, "dr:" + d.Id); Drop(was.Id); }
+        }
         // ---- the one list
         static void Merge(Drone n)
         {
@@ -18916,7 +19010,7 @@ namespace CommsUnit
                             }
                             var fd = AcRegistry.FileDate;
                             SendJson(s, new Dictionary<string, object> { { "state", AcRegistry.State }, { "detail", AcRegistry.Detail }, { "count", AcRegistry.Count },
-                                { "date", fd == DateTime.MinValue ? "" : fd.ToString("yyyy-MM-dd") }, { "roles", Settings.Get("acRoles") ?? "" }, { "typeLookup", AcTypes.Enabled }, { "types", AcTypes.Count } }); return;
+                                { "date", fd == DateTime.MinValue ? "" : fd.ToString("yyyy-MM-dd") }, { "roles", Settings.Get("acRoles") ?? "" }, { "typePi", AcTypes.PiHost }, { "typeLookup", AcTypes.Enabled }, { "types", AcTypes.Count } }); return;
                         }
                     case "/api/popout":
                         {
