@@ -178,7 +178,7 @@ A **Backup Net Control** is chosen automatically. If Net Control can't be reache
 2. **Winlink account:** your callsign with no SSID, such as `WA7JH`.
 3. **Password:** type it and **Save password**. It is encrypted on this computer and never shown, shared or backed up.
 4. **Tactical addresses:** your group's, such as `KARS-EOC`. Mail to them is fetched too.
-5. **Send as**, and **Check for mail every** (15 minutes is a good start).
+5. **Send as**, and **Connect every** (15 minutes is a good start).
 6. **Download Pat.** Then **Save**.
 
 ![Configuration > Winlink](images/winlink-settings.jpg)

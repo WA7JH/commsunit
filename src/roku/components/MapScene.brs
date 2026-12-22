@@ -77,6 +77,8 @@ sub init()
     m.burnTimer.control = "start"
     ' 3.48.0: the clock, local time, 24-hour, 12-hour or off (App behavior in CommsUnit; each update from CommsUnit carries it)
     m.clockFmt = "24"
+    m.clockUtc = true   ' 3.49.0: UTC next to the local time
+    if m.cfg.utc <> invalid then m.clockUtc = m.cfg.utc
     m.wxShort = ""
     if m.cfg.clock <> invalid then m.clockFmt = m.cfg.clock
     m.clockLbl = m.top.findNode("clock")
@@ -244,6 +246,10 @@ sub loaded(ev as object)
     m.top.findNode("msgbox").visible = false
     if d.clock <> invalid and d.clock <> m.clockFmt then
         m.clockFmt = d.clock
+        clockTick()
+    end if
+    if d.utc <> invalid and d.utc <> m.clockUtc then
+        m.clockUtc = d.utc
         clockTick()
     end if
     m.wx = d.wx
@@ -564,6 +570,10 @@ sub clockTick()
     else
         t = Right("0" + h.ToStr(), 2) + ":" + mm
     end if
+    if m.clockUtc then
+        u = CreateObject("roDateTime")
+        t = t + "  ·  " + Right("0" + u.GetHours().ToStr(), 2) + ":" + Right("0" + u.GetMinutes().ToStr(), 2) + " UTC"
+    end if
     if m.barsHidden and m.wxShort <> invalid and m.wxShort <> "" then t = t + "  ·  " + m.wxShort
     m.clockLbl.text = t
 end sub
@@ -613,14 +623,16 @@ end sub
 ' with the bars gone, the clock is small, dim, and somewhere new every minute
 sub moveClock()
     if not m.barsHidden then return
-    m.clockLbl.translation = [80 + Rnd(1560), 60 + Rnd(900)]
+    m.clockLbl.width = 700   ' room for the weather
+    m.clockLbl.translation = [80 + Rnd(1060), 60 + Rnd(900)]
     m.clockLbl.opacity = 0.45
 end sub
 
 sub showBars()
     m.barsHidden = false
     m.barsOut.control = "stop"
-    m.clockLbl.translation = [860, 12]
+    m.clockLbl.width = 400
+    m.clockLbl.translation = [760, 12]
     m.clockLbl.opacity = 1
     m.top.findNode("wxbar").opacity = 1
     clockTick()

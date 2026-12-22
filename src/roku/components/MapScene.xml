@@ -20,8 +20,8 @@
     </Group>
     <Rectangle id="dim" width="1920" height="1080" color="0x000000FF" opacity="0" />
     <Rectangle id="topbar" width="1920" height="64" color="0x141B21E0">
-      <Label id="title" translation="[32,12]" width="820" height="40" color="0xFFFFFFFF" text="CommsUnit map" />
-      <Label id="counts" translation="[1100,14]" width="790" height="40" horizAlign="right" color="0xC8D3DAFF" text="" />
+      <Label id="title" translation="[32,12]" width="720" height="40" color="0xFFFFFFFF" text="CommsUnit map" />
+      <Label id="counts" translation="[1170,14]" width="720" height="40" horizAlign="right" color="0xC8D3DAFF" text="" />
     </Rectangle>
     <!-- 3.48.0: the Tempest's readings, just above the bottom bar (Weather on the menu); fades with the bars -->
     <Rectangle id="wxbar" visible="false" translation="[0,984]" width="1920" height="48" color="0x141B21B4">
@@ -32,7 +32,7 @@
       <Label id="status" translation="[1300,8]" width="590" height="32" horizAlign="right" color="0xC8D3DAFF" text="" />
     </Rectangle>
     <!-- 3.48.0: the clock (local time). Outside the top bar, so it stays when the bars fade, as a small dim label that changes place every minute -->
-    <Label id="clock" translation="[860,12]" width="200" height="40" horizAlign="center" color="0xFFFFFFFF" text="" />
+    <Label id="clock" translation="[760,12]" width="400" height="40" horizAlign="center" color="0xFFFFFFFF" text="" />
     <Timer id="clockTick" repeat="true" duration="5" />
     <Rectangle id="menu" visible="false" translation="[1380,84]" width="500" height="840" color="0x141B21F2">
       <Label id="menuTitle" translation="[30,20]" width="440" height="40" color="0xFFFFFFFF" text="Show on the map" />

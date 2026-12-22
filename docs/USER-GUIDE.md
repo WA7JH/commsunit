@@ -47,6 +47,8 @@ A **go-kit** is one folder, on a USB drive or anywhere you choose, with CommsUni
 
 **Go Mobile (3.46):** **Go Mobile…** makes one password-protected file with this whole station: settings, Dire Wolf configuration, Winlink mail and folders, objects and drawings, the Winlink password and your VARA registration. It's saved in the kit's **Go Mobile** folder (or in Downloads if there's no kit). On the other PC, **Import a Go Mobile file…** (or **Restore from a file** under Backup and restore) asks for the password and puts it all back, the VARA registration included where VARA is installed. The password is the only way in: if it's forgotten, the file can't be opened.
 
+A Go Mobile file has no installers in it, so **Go Mobile…** also offers to build or update the Go-kit in the same step (3.49). It's ticked when you've chosen where the kit goes; if you haven't, tick it and choose the folder there. CommsUnit updates the kit first, then saves the file in it. If something can't be downloaded, or the drive isn't plugged in, it says so and still makes the Go Mobile file.
+
 The Go-kit section rolls up like the others; click its title to open it.
 
 **Maps without internet:** the kit carries every part of the map that's been viewed, so view the area you'll need (zoomed in as far as you'll need it) before building the kit, or from the kit itself. OpenStreetMap doesn't allow downloading whole areas in advance, so CommsUnit doesn't.
@@ -392,6 +394,7 @@ These settings are on the Station page:
 
 - **When the window closes:** stop the TNC and quit, or keep running in the tray. Right-click the tray icon to open the window, start or stop the TNC, view the log, or quit.
 - **Start the TNC when CommsUnit opens.**
+- **Clock (3.48):** 24-hour, 12-hour or off. It shows at the top of every page, on the map, the shared map, the screen saver and the Roku. **Show UTC next to the local time** (3.49), on at first, adds UTC, always in 24-hour time. Point at the clock at the top for both dates. The Roku needs **Install on Roku** again to show UTC.
 - **Start in the tray when you sign in to Windows,** with the TNC running.
 - **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. CommsUnit restarts it after a few seconds and says so. If it keeps stopping right after each restart, CommsUnit stops trying and asks you to check the radio. See [Troubleshooting](#17-troubleshooting).
 
@@ -469,7 +472,7 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 - **Password:** saved encrypted on this computer. It's never shown again and never sent to linked stations. It goes only into full backups and Go Mobile files, which are locked with your password. Pat gets it only while a session runs.
 - **Tactical addresses:** for example `KARS-EOC`. Mail to them is fetched too, and you can send as them.
 - **Send as:** the address your messages go out under.
-- **Check for mail every:** how often CommsUnit runs a session while you're online. New outbox messages go out within a minute.
+- **Connect every:** how often CommsUnit connects by itself to get and send mail, from 5 minutes to 2 hours, or **Only when I click**. It's also on the Winlink page, under the button (3.49).
 - **Download Pat:** gets the newest Windows build of Pat from its GitHub page. Or type the path to a `pat.exe` you already have.
 
 **Folders:**
@@ -483,16 +486,26 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 **The page (3.46.3):** on the left, **New message**, then a box with **Send/receive by**, what's waiting to go, and one green button; below it the folders. The right side shows one thing at a time: a folder's messages, a message, a new message, the gateway list or the session.
 
-**Send/receive by** decides for everything: the button, new mail and the automatic checks.
+**Send/receive by** decides for everything: the button, new mail and the timer.
 
 - **Default** follows **How mail goes out** in Configuration > Winlink.
-- **Automatic**, **Internet** or **Post office** send by themselves that way. New mail goes out within a minute when automatic checks are on.
-- **One of your radios:** nothing goes by itself, not even by the internet. Mail waits in the Outbox until you connect.
+- **Automatic**, **Internet** or **Post office** send by themselves that way. New mail goes out within a minute when the timer is on.
+- **One of your radios:** nothing goes by the internet. Mail waits in the Outbox until you connect, or until the timer does (below).
 - A way that can't be used right now is gray and says why.
+
+**Connect every (3.49),** under the button, is the timer. Pick how often to connect to get and send mail; the line below it shows when the next connection is. Changing the time, or the way under Send/receive by, starts the wait again. With **Only when I click**, new mail waits in the Outbox too.
+
+With a radio picked, the timer calls the last gateway that worked on that radio, and only when all of this is true. Otherwise it doesn't transmit, and the line says why:
+
+- The gateway's frequency is under **Frequencies approved for automatic radio sessions** in **Configuration > Winlink**.
+- **How mail goes out** isn't set to ask before any radio session (an unattended station doesn't ask).
+- CommsUnit can use the radio now, and it isn't a TNC radio you tune by hand.
+
+It makes one call each time; if the call fails, it waits for the next time. A station using Net Control's shared mailbox doesn't show the timer, because Net Control runs the sessions.
 
 With a radio picked, the button connects to the last gateway that worked on that radio and names it, such as **Connect to KD7WDG**. **Choose gateway** opens the list. Until a gateway has worked, the button opens the list too. With **Default** or **Automatic** and no internet, the button offers the last gateway that worked on any of your radios.
 
-**Over the internet,** **Send/receive** runs a session with the Winlink servers, and automatic checks run on the schedule you set.
+**Over the internet,** **Send/receive** runs a session with the Winlink servers, and the timer runs them on the schedule you set.
 
 **By radio (3.25):** radios for Winlink are data connections in **Configuration > Connections**: packet (through Dire Wolf, on that radio's own channel), VARA FM and VARA HF. An ARDOP modem you run yourself can be added in Configuration > Winlink.
 

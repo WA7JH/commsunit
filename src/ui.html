@@ -477,7 +477,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 @media (prefers-reduced-motion: reduce){.acico.cg > path,.acico.law > path,.acico.fire > path,.acico.med > path{animation:none}}
 section[data-page="map"]:fullscreen{background:var(--chassis);padding:14px;overflow:auto}
 section[data-page="map"]:fullscreen #mapBox{height:calc(100vh - 150px)}
-.clockchip{font-variant-numeric:tabular-nums;font-weight:600;cursor:default}
+.clockchip .utc{color:var(--muted);font-weight:500;margin-left:8px}.clockchip{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;cursor:default}
 .mapclock{background:rgba(20,27,33,.78);color:#e8eef2;font:600 13px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:5px 8px;border-radius:6px;pointer-events:none}
 #mapBox:fullscreen{width:100vw;height:100vh;border-radius:0}
 .mapfull-ctl a{display:flex!important;align-items:center;justify-content:center}
@@ -714,6 +714,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 .wlform label.check{display:inline-flex}.wlform textarea{min-height:220px;font-family:var(--mono);font-size:13px}
 .wlacts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .wlnote{margin:10px 18px 0}
+#gmKitWhere[hidden]{display:none}#topChips{flex-wrap:wrap;justify-content:flex-end;row-gap:6px;min-width:0}
+.wltimer{display:grid;gap:4px}.wltimer[hidden]{display:none}.wltimer select{width:100%}.wltimer .no{color:var(--warn)}
 .wlvia{display:grid;gap:4px}.wlvia[hidden]{display:none}.wlvia select{width:100%}
 .wlgw{width:100%;border-collapse:collapse;font-size:13px}.wlgw th{text-align:left;font-weight:500;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line)}
 .wlgw td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}.wlgw td.mono{font-family:var(--mono);font-size:12.5px}.wlgw tr.last td{color:var(--muted)}
@@ -993,7 +995,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with the TNC running</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="nightAuto" data-nosave> Night mode at sunset, off at sunrise (at the station's position). The ☾ button at the top, or Ctrl+Shift+N, switches it by hand.</label>
         <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
-        <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select></div>
+        <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select><label class="check small" style="margin-top:6px"><input type="checkbox" id="setUtc" checked> Show UTC next to the local time</label></div>
         <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>
         <p class="hint" style="margin-top:4px"><a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
         <p class="hint" style="margin-top:8px">Automatic starts use the options you last started the TNC with. Right-click the tray icon to open the window, start or stop the TNC, or quit.</p>
@@ -1062,6 +1064,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="small" id="wlStat" aria-live="polite"></div>
         <button class="btn wlgo" id="wlSync" type="button">Send/receive</button>
         <button class="btn" id="wlPick" type="button" hidden>Choose gateway</button>
+        <div class="wltimer" id="wlTimer" hidden><label class="small muted" for="wlEvery">Connect every</label><select id="wlEvery"></select><div class="small muted" id="wlNext"></div></div>
         <button class="wllast" id="wlSess" type="button" hidden></button>
       </div>
       <div class="wlboxes" role="group" aria-label="Folders">
@@ -1525,7 +1528,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary" id="kitBuild" type="button">Build the kit</button><button class="btn sm" id="kitOpen" type="button" hidden>Open the kit folder</button><span class="small muted" id="kitStep" aria-live="polite"></span></div>
         <div id="kitList" style="margin-top:10px"></div>
         <h3 style="margin:16px 0 6px">Go Mobile</h3>
-        <p class="hint" style="margin:0 0 8px">A complete, password-protected copy of this station: settings, mail, objects and drawings, the Winlink password and your VARA registration. Import it on another PC (or this one) to be on the air with the same setup. It's saved in the kit's Go Mobile folder, or in Downloads if there's no kit.</p>
+        <p class="hint" style="margin:0 0 8px">A complete, password-protected copy of this station: settings, mail, objects and drawings, the Winlink password and your VARA registration. Import it on another PC (or this one) to be on the air with the same setup. It's saved in the kit's Go Mobile folder, or in Downloads if there's no kit. It can build or update the kit in the same step.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm primary" id="gmMake" type="button">Go Mobile…</button><button class="btn sm" id="gmImport" type="button">Import a Go Mobile file…</button><span class="small muted" id="gmStep" aria-live="polite"></span></div>
       </div>
     </div>
@@ -2145,6 +2148,9 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <label class="small" for="pwDlg1">Password</label><input id="pwDlg1" type="password" autocomplete="new-password" data-nosave style="width:100%;margin:4px 0 10px">
     <div id="pwDlgC"><label class="small" for="pwDlg2">Type it again</label><input id="pwDlg2" type="password" autocomplete="new-password" data-nosave style="width:100%;margin:4px 0 10px"></div>
     <div class="note warn small" id="pwDlgW" style="margin:0 0 8px">⚠ Keep this password somewhere safe. If it's forgotten, the file can't be opened, not by CommsUnit and not by anyone.</div>
+    <div id="pwDlgK" hidden style="margin:0 0 8px"><label class="check"><input type="checkbox" id="gmKit"> <span id="gmKitT"></span></label>
+      <div class="inline" id="gmKitWhere" hidden style="margin:6px 0 0"><input id="gmKitDir" placeholder="E:\CommsUnit Kit" aria-label="Where the kit goes" data-nosave><button class="btn sm" data-pick="folder" data-target="gmKitDir" type="button">Browse</button></div>
+      <div class="hint">A Go Mobile file has your station but no installers. The Go-kit has CommsUnit, Dire Wolf, Pat, VARA and drivers.</div></div>
     <div class="small" id="pwDlgE" style="color:var(--red);min-height:1.2em" aria-live="polite"></div>
     <div class="row" style="justify-content:flex-end;gap:10px;margin-top:10px"><button class="btn" id="pwDlgNo" type="button">Cancel</button><button class="btn primary" id="pwDlgYes" type="submit">OK</button></div>
   </form>
@@ -4321,21 +4327,23 @@ async function loadAppSettings(){
   try { APPSET = await api('/api/settings'); } catch(e){ return; }
   $('#setClose').value = APPSET.keepRunning ? 'keep' : 'stop'; $('#setAuto').checked = APPSET.autoStart; $('#setRestart').checked = APPSET.autoRestart !== false; $('#setLogin').checked = APPSET.runAtLogin;
   UNITS = APPSET.units || 'mi'; $('#setUnits').value = UNITS;
-  CLOCK.fmt = APPSET.clock || '24'; $('#setClock').value = CLOCK.fmt; CLOCK.tick();
+  CLOCK.fmt = APPSET.clock || '24'; CLOCK.utc = APPSET.clockUtc !== false; $('#setClock').value = CLOCK.fmt; $('#setUtc').checked = CLOCK.utc; CLOCK.tick();
 }
 async function saveAppSetting(o){ try { APPSET = await api('/api/settings', o); toast('Saved'); } catch(e){ toast(e.message, true); } }
 $('#setClose').onchange = () => saveAppSetting({keepRunning: $('#setClose').value==='keep'});
 $('#setAuto').onchange = () => saveAppSetting({autoStart: $('#setAuto').checked});
 $('#setRestart').onchange = () => saveAppSetting({autoRestart: $('#setRestart').checked});
 $('#setClock').onchange = async () => { CLOCK.fmt = $('#setClock').value; CLOCK.tick(); await saveAppSetting({clock: CLOCK.fmt}); };
+$('#setUtc').onchange = async () => { CLOCK.utc = $('#setUtc').checked; CLOCK.tick(); await saveAppSetting({clockUtc: CLOCK.utc}); };
 // 3.48.0: a clock, local time, 24- or 12-hour (App behavior), at the top and on the map (useful in full screen)
 const CLOCK = {
-  fmt:'24',
+  fmt:'24', utc:true,
+  utcText(d, secs){ return this.utc && this.fmt !== 'off' ? d.toISOString().slice(11, secs ? 19 : 16) + ' UTC' : ''; },   // 3.49.0, always 24-hour
   text(d, secs){ if (this.fmt === 'off') return ''; return d.toLocaleTimeString([], {hour: this.fmt === '12' ? 'numeric' : '2-digit', minute:'2-digit', second: secs ? '2-digit' : undefined, hour12: this.fmt === '12'}); },
   tick(){
-    const d = new Date(), t = this.text(d, true), c = $('#chipClock');
-    if (c) { c.textContent = t; c.hidden = !t; c.title = 'Local time · ' + d.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'}); }
-    const m = document.getElementById('mapClock'); if (m) { m.textContent = this.text(d, false); m.hidden = !t; }
+    const d = new Date(), t = this.text(d, true), u = this.utcText(d, true), c = $('#chipClock');
+    if (c) { c.innerHTML = '<span>' + esc(t) + '</span>' + (u ? '<span class="utc">' + u + '</span>' : ''); c.hidden = !t; const day = z => d.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric', timeZone:z}); c.title = 'Local time · ' + day() + (u ? '\nUTC · ' + day('UTC') : ''); }
+    const m = document.getElementById('mapClock'); if (m) { m.textContent = [this.text(d, false), this.utcText(d, false)].filter(Boolean).join(' · '); m.hidden = !t; }
   }
 };
 setInterval(() => CLOCK.tick(), 1000); CLOCK.tick();
@@ -8222,6 +8230,7 @@ $('#fmNew').onclick = () => FORMS.newForm($('#fmType').value);
 $('#fmIap').onclick = () => FORMS.printIap();
 { const st = document.createElement('style'); st.textContent = OCHART_CSS.replace(/#888/g, 'var(--line2)') + '.fbody .ochart{overflow-x:auto}'; document.head.appendChild(st); }
 /* ------------------------------------------------ Winlink mail (3.23): Pat does the sessions; with a Net Control, its mailbox is shared */
+function wlEvery(cur){ const l = [0, 5, 10, 15, 30, 60, 120]; if (cur > 0 && !l.includes(cur)) l.push(cur); return l.sort((a, b) => a - b).map(m => `<option value="${m}"${m === cur ? ' selected' : ''}>${m ? m + ' minutes' : 'Only when I click'}</option>`).join(''); }
 var WLM = {
   box: 'in', list: [], cur: null, st: null, pres: {claims:{}, readers:{}}, mode: 'list', allPk: localStorage.getItem('dws.wlPk') === '1', compose: null, lastTouch: 0, readBeat: null,
   async call(op, args){ const r = await api('/api/winlink', {action:'mail', op, args: args || {}}); this.remote = r.remote; this.holderName = r.holder; return r.result; },
@@ -8339,9 +8348,10 @@ var WLM = {
     sy.title = stopping ? 'End this Winlink session' : this.go1 ? 'By ' + this.go1.name + ': the last gateway that worked on it' : p ? 'Choose a gateway' : 'Send the outbox and check for new mail now';
     $('#wlPick').hidden = !!s.remote || !p; $('#wlPick').disabled = stopping;
     const it = n === 1 ? 'It goes' : 'They go', msgs = n + ' message' + (n === 1 ? '' : 's') + ' waiting.';
-    el.textContent = s.remote ? '' : s.busy ? 'Winlink session running' + (this.via ? ': ' + this.via : '') + '.' : p ? (n ? msgs + ' ' + it + ' when you connect.' : 'Nothing waiting to send.')
+    el.textContent = s.remote ? '' : s.busy ? 'Winlink session running' + (this.via ? ': ' + this.via : '') + '.' : p ? (n ? msgs + ' ' + it + (s.auto && !s.timerNo ? ' with the next connection.' : ' when you connect.') : 'Nothing waiting to send.')
       : (noWay || (via === 'telnet' && !s.online) ? 'No internet. ' : '') + (!n ? 'Nothing waiting to send.' : /^Waiting/.test(s.lastResult || '') && !s.willGo ? msgs + ' ' + (n === 1 ? 'It waits' : 'They wait') + ' for a way out.' : noWay ? msgs : s.auto && s.willGo && !/^nothing/.test(s.willGo) ? msgs + ' ' + it + ' out next, by ' + (s.willGo === 'Internet' ? 'the internet' : s.willGo) + '.' : msgs + ' Click the button to send.');
     el.hidden = !el.textContent;
+    this.timer();
     const ses = $('#wlSess'), si = this.sessInfo(); ses.hidden = !!s.remote || !(si || s.lastRun);
     if (!ses.hidden) ses.innerHTML = s.busy ? `<b>This session</b>${esc(si && si.gw ? si.gw : 'Starting')}` : `<b>Last session${s.lastRun ? ', ' + esc(this.when(s.lastRun)) : ''}</b><span class="${si && si.err ? 'bad' : ''}">${esc((si && si.err) || s.lastResult || '')}</span>`;
     this.sessRender(); this.nav();
@@ -8355,6 +8365,17 @@ var WLM = {
       bn.innerHTML = sh.manual ? `<b>APRS transmitting is paused.</b> ${s.busy ? 'Winlink is using ' + esc(sh.name || 'the radio') + '.' : 'Put ' + esc(sh.name || 'the radio') + ' back on ' + esc(Number(sh.freq || 144.39).toFixed(3)) + ' MHz, then'} ${s.busy ? '' : `<button class="btn sm" type="button" data-wlaprs>It's back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz</button>`}`
         : `<b>APRS transmitting is off.</b> ${esc(sh.held)} Put the radio back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz yourself or check its CAT connection, then <button class="btn sm" type="button" data-wlaprs>Try again</button>`; }
     else if (!s.remote && sh.quiet && s.busy) { bn.hidden = false; bn.className = 'note tip'; bn.innerHTML = `Winlink is using the APRS radio. Beacons, digipeating and igate transmit are off until the session ends and the radio is back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz.`; }
+  },
+  // 3.49.0: Connect every, and when the next one is
+  timer(){
+    const s = this.st, box = $('#wlTimer'), v = $('#wlEvery'), x = $('#wlNext'); if (!box) return;
+    box.hidden = !s || !!s.remote || !s.pat || !s.hasPassword; if (box.hidden) return;
+    if (document.activeElement !== v) { const o = wlEvery(s.auto); if (v._o !== o) { v.innerHTML = o; v._o = o; } v.value = String(s.auto); }
+    const left = (s.nextCheck || 0) - Date.now(), min = Math.round(left / 60000), noWay = !this.viaPath() && (!s.willGo || /^nothing/.test(s.willGo));
+    const at = new Date(s.nextCheck || 0).toLocaleTimeString([], {hour: CLOCK.fmt === '12' ? 'numeric' : '2-digit', minute:'2-digit', hour12: CLOCK.fmt === '12'});
+    x.className = 'small ' + (s.auto && s.timerNo ? 'no' : 'muted');
+    x.textContent = !s.auto ? 'Off. New mail waits in the Outbox until you click.' : s.busy ? 'Connected now. The wait starts again after this session.' : s.timerNo ? 'Won\'t connect by itself: ' + s.timerNo : noWay ? 'Waiting for a way out.' : min >= 1 ? 'Next: ' + at + ' (in ' + min + ' min)' : 'Next: in about a minute';
+    if (s.auto && !s.busy && left < -90000 && Date.now() - (this.timerAsk || 0) > 60000 && this.on()) { this.timerAsk = Date.now(); this.status(); }   // overdue: ask again
   },
   // the radio picked in Send/receive by, or null (default, automatic, internet and post office send by themselves)
   viaPath(){ const s = this.st || {}; if (s.remote) return null; const p = (s.paths || []).find(x => x.id === s.via); return p && p.kind !== 'telnet' && p.kind !== 'po' ? p : null; },
@@ -8476,7 +8497,7 @@ var WLM = {
   },
   startCompose(o){
     this.reading(false); this.mode = 'compose'; this.compose = o; const s = this.st || {}; this.nav();
-    const vp = this.viaPath(), note = s.remote ? '' : vp ? 'Waits in the Outbox until you connect by ' + vp.name + '.' : !s.auto ? 'Waits in the Outbox until you click Send/receive.' : s.willGo && !/^nothing/.test(s.willGo) ? 'Goes out within a minute, by ' + (s.willGo === 'Internet' ? 'the internet' : s.willGo) + '.' : 'Waits in the Outbox until there\'s a way out.';
+    const vp = this.viaPath(), note = s.remote ? '' : vp ? 'Waits in the Outbox until ' + (s.auto && !s.timerNo ? 'the next connection' : 'you connect') + ' by ' + vp.name + '.' : !s.auto ? 'Waits in the Outbox until you click Send/receive.' : s.willGo && !/^nothing/.test(s.willGo) ? 'Goes out within a minute, by ' + (s.willGo === 'Internet' ? 'the internet' : s.willGo) + '.' : 'Waits in the Outbox until there\'s a way out.';
     const from = s.remote ? `<div class="hint">Goes to Net Control (${esc(s.ncName || '')}) for review, then out under its callsign or tactical address.</div>`
       : `<label>From<select id="wlFrom">${[s.call, ...(s.tacticals || [])].filter(Boolean).map(c => `<option${c === s.sendAs ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
     $('#wlPane').innerHTML = `<div class="fhead"><h2>${o.replyTo ? 'Reply' : 'New message'}</h2>${o.replyTo ? `<span class="wlchip own">You're replying; others can't until you send or cancel</span>` : ''}</div>
@@ -8516,7 +8537,7 @@ var WLM = {
         <label>Password<div class="row" style="gap:8px"><input id="wsPass" type="password" style="flex:1" maxlength="12" autocomplete="off" placeholder="${s.hasPassword ? 'Saved. Type a new one to change it' : 'Your Winlink password'}"><button class="btn primary save" id="wsPassSave" type="button">Save password</button>${s.hasPassword ? '<button class="btn sm ghost" id="wsPassClr" type="button">Forget</button>' : ''}</div><span class="hint">Encrypted on this computer, never shown again, never sent to linked stations. Only full backups and Go Mobile files carry it, locked with your password. Pat gets it only during a session.</span></label>
         <label>Tactical addresses (KARS and others)<input id="wsTac" value="${esc((s.tacticals || []).join(', '))}" placeholder="e.g. KARS-EOC, KARS-1"><span class="hint">Mail to these is fetched too, and you can send as them.</span></label>
         <label>Send as<select id="wsSendAs">${[s.call, ...(s.tacticals || [])].filter(Boolean).map(c => `<option${c === s.sendAs ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-        <label>Check for mail every<select id="wsAuto">${[0, 5, 10, 15, 30, 60, 120].map(m => `<option value="${m}"${m === s.auto ? ' selected' : ''}>${m ? m + ' minutes' : 'Only when I click Send/receive'}</option>`).join('')}</select><span class="hint">By the way picked under Send/receive by on the Winlink page. New outbox messages go out within a minute.</span></label>
+        <label>Connect every<select id="wsAuto">${wlEvery(s.auto)}</select><span class="hint">To get and send mail, by the way picked under Send/receive by. Also on the Winlink page, under the button. With a radio picked, only on a frequency approved below; new messages wait for the next connection. Otherwise they go out within a minute.</span></label>
         <label>How mail goes out<select id="wsRoute"><option value="auto"${s.route === 'auto' ? ' selected' : ''}>Automatic: the best way open (internet, post office, VHF/UHF, then HF)</option><option value="fixed"${s.route === 'fixed' ? ' selected' : ''}>Always use my post office or gateway</option><option value="ask"${s.route === 'ask' ? ' selected' : ''}>Ask me before any radio session</option></select>
           <span class="hint">This is the Default choice under Send/receive by on the Winlink page. Automatic retries on the next way each time one fails. A radio session with nobody clicking Connect runs only on a frequency approved below, where the radio is left tuned.</span></label>
         <div id="wsFixedBox" class="wlform" style="padding:0;gap:8px" ${s.route === 'fixed' ? '' : 'hidden'}><div class="row" style="gap:8px;flex-wrap:wrap">
@@ -8679,6 +8700,8 @@ $('#wlSync').onclick = async () => {
   if (s && !s.remote && s.via !== 'telnet') { try { const r = await WLM.call('route'); toast(r && r.busy ? 'A session is already running.' : r && r.ask ? (r.ask.length ? 'No automatic way out right now: choose how to send it at the top of the page.' : 'No way out right now: no internet, and no radio is ready.') : 'Sending by ' + ((r && r.label) || 'the best way') + '…', !!(r && r.ask)); WLM.status(); } catch(e){ toast(e.message, true); } return; }
   try { const r = await WLM.call('sendNow'); toast(r && r.busy ? 'A session is already running.' : 'Winlink session started.'); } catch(e){ toast(e.message, true); }
 };
+$('#wlEvery').onchange = async () => { const v = $('#wlEvery').value; $('#wlEvery').blur(); try { WLM.st = await api('/api/winlink', {action:'settings', auto:v}); if ($('#wsAuto')) $('#wsAuto').value = v; } catch(e){ toast(e.message, true); await WLM.status(); } WLM.renderStat(); };
+setInterval(() => { if (WLM.st && WLM.on()) WLM.timer(); }, 5000);
 $('#wlVia').onchange = async () => { const v = $('#wlVia').value; $('#wlVia').blur(); try { WLM.st = await api('/api/winlink', {action:'settings', via:v}); } catch(e){ toast(e.message, true); await WLM.status(); } WLM.renderStat(); if (WLM.mode === 'gw') { if (WLM.viaPath()) WLM.gateways(false); else WLM.showList(); } };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-wlask]'); if (a) { const c = ((WLM.st || {}).asking || [])[+a.dataset.wlask]; if (c) WLM.connect(c.url, c.gw, c.path); return; }
@@ -11367,13 +11390,14 @@ const PWD = {
     return new Promise(res => {
       const d = $('#pwDlg'); $('#pwDlgT').textContent = title; $('#pwDlgP').textContent = text || '';
       $('#pwDlg1').value = ''; $('#pwDlg2').value = ''; $('#pwDlgE').textContent = '';
-      $('#pwDlgC').hidden = !opts.confirm; $('#pwDlgW').hidden = !opts.confirm; $('#pwDlgYes').textContent = opts.ok || 'OK';
+      $('#pwDlgC').hidden = !opts.confirm; $('#pwDlgW').hidden = !opts.confirm; $('#pwDlgYes').textContent = opts.ok || 'OK'; $('#pwDlgK').hidden = !opts.kit;
       const done = v => { d.close(); $('#pwForm').onsubmit = null; $('#pwDlgNo').onclick = null; d.oncancel = null; res(v); };
       $('#pwForm').onsubmit = e => {
         e.preventDefault(); const a = $('#pwDlg1').value;
         if (opts.confirm && a.length < 8) { $('#pwDlgE').textContent = 'Use at least 8 characters.'; return; }
         if (!a) { $('#pwDlgE').textContent = 'Type the password.'; return; }
         if (opts.confirm && a !== $('#pwDlg2').value) { $('#pwDlgE').textContent = 'The two passwords don\'t match.'; return; }
+        if (opts.kit && $('#gmKit').checked && !$('#gmKitDir').value.trim()) { $('#pwDlgE').textContent = 'Choose where the kit goes, or untick the Go-kit.'; return; }
         done(a);
       };
       $('#pwDlg1').oninput = $('#pwDlg2').oninput = () => { $('#pwDlgE').textContent = ''; };
@@ -11410,11 +11434,34 @@ const SECB = {
     try { toast('Making the backup…'); const r = await api('/api/backup', {action:'sealed', password:pw, ui:BK.ui()}); this.download(r.data, 'CommsUnit-full-backup-' + new Date().toISOString().slice(0,10) + '.cubackup'); toast('Full backup saved to your Downloads folder.'); } catch(e){ toast(e.message, true); }
   },
   async mobile(){
-    const pw = await PWD.ask('Go Mobile', 'Choose a password to lock the Go Mobile file. You type it when you import the file on the other PC.', {confirm:true, ok:'Make the file'});
+    if (this.making) { toast('A Go Mobile file is already being made.'); return; }
+    // 3.49.0: the Go-kit in the same step
+    await GOKIT.load(); const k = GOKIT.st || {}, built = (k.items || []).length > 0;
+    $('#gmKit').checked = !!k.dir; $('#gmKitDir').value = k.dir || ''; $('#gmKitWhere').hidden = !!k.dir;
+    $('#gmKitT').textContent = k.dir ? (built ? 'Also update the Go-kit in ' : 'Also build the Go-kit in ') + k.dir : 'Also build a Go-kit';
+    $('#gmKit').onchange = () => { $('#gmKitWhere').hidden = !!k.dir || !$('#gmKit').checked; };
+    const pw = await PWD.ask('Go Mobile', 'Choose a password to lock the Go Mobile file. You type it when you import the file on the other PC.', {confirm:true, ok:'Make the file', kit:true});
     if (pw == null) return;
+    this.making = true; $('#gmMake').disabled = true;
+    try { const note = $('#gmKit').checked ? await this.kitFirst($('#gmKitDir').value.trim(), k.dir || '') : ''; await this.mobileFile(pw, note); }
+    finally { this.making = false; $('#gmMake').disabled = false; }
+  },
+  // Builds or updates the kit and waits for it. Returns what went wrong, or ''. The Go Mobile file is made either way.
+  async kitFirst(dir, had){
+    try {
+      if (dir !== had) await api('/api/gokit', {action:'set', dir});
+      let st = GOKIT.st && GOKIT.st.busy ? GOKIT.st : await api('/api/gokit', {action:'build'});
+      while (st.busy) { GOKIT.render(st); $('#gmStep').textContent = 'Go-kit: ' + (st.step || 'working') + '…'; await new Promise(r => setTimeout(r, 1000)); st = await api('/api/gokit'); }
+      GOKIT.render(st);
+      if (st.error) return 'The Go-kit wasn\'t finished: ' + st.error;
+      const bad = (st.items || []).filter(i => /^(failed|missing|blocked)$/.test(i.state)).map(i => i.name);
+      return bad.length ? 'Not everything in the Go-kit could be updated (' + bad.join(', ') + '). The list above says why.' : '';
+    } catch(e){ return 'The Go-kit wasn\'t finished: ' + e.message; }
+  },
+  async mobileFile(pw, note){
     $('#gmStep').textContent = 'Making the file…';
-    try { const r = await api('/api/backup', {action:'mobile', password:pw, ui:BK.ui()}); $('#gmStep').textContent = '✓ Saved ' + r.path; toast(r.inKit ? 'Go Mobile file saved in the kit.' : 'Go Mobile file saved to Downloads.'); openThing(r.dir); }
-    catch(e){ $('#gmStep').textContent = ''; toast(e.message, true); }
+    try { const r = await api('/api/backup', {action:'mobile', password:pw, ui:BK.ui()}); $('#gmStep').textContent = '✓ Saved ' + r.path + (note ? ' ⚠ ' + note : ''); if (note) toast(note, true); else  toast(r.inKit ? 'Go Mobile file saved in the kit.' : 'Go Mobile file saved to Downloads.'); openThing(r.dir); }
+    catch(e){ $('#gmStep').textContent = note ? '⚠ ' + note : ''; toast(e.message, true); }
   },
   // A sealed file (from disk or from the backups folder). Checks the password and shows what it is before restoring.
   async open(req){

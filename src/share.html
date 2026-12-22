@@ -69,8 +69,8 @@ if (SAVER) document.documentElement.classList.add('saver');
 const map = L.map('mapBox', {zoomControl:!SAVER, worldCopyJump:true}).setView([47.6, -122.6], 10);
 const box = document.getElementById('mapBox');
 // 3.48.0: a clock, local time, in the format set in CommsUnit (App behavior): 24-hour, 12-hour or off
-let CLOCKFMT = '24';
-function clockText(){ return CLOCKFMT === 'off' ? '' : new Date().toLocaleTimeString([], {hour: CLOCKFMT === '12' ? 'numeric' : '2-digit', minute:'2-digit', hour12: CLOCKFMT === '12'}); }
+let CLOCKFMT = '24', CLOCKUTC = true;   // 3.49.0: UTC too, always 24-hour
+function clockText(){ const d = new Date(); return CLOCKFMT === 'off' ? '' : d.toLocaleTimeString([], {hour: CLOCKFMT === '12' ? 'numeric' : '2-digit', minute:'2-digit', hour12: CLOCKFMT === '12'}) + (CLOCKUTC ? ' · ' + d.toISOString().slice(11, 16) + ' UTC' : ''); }
 function clockTick(){ const c = document.getElementById('clock'), t = clockText(); c.textContent = t; c.hidden = !t || SAVER; }
 setInterval(clockTick, 1000);
 // 3.48.0: burn-in protection for the screen saver (greatly reduces it; nothing in software rules it out on an OLED or
@@ -180,7 +180,7 @@ async function load(){
     const n = {s:0, o:0, a:0, v:0, n:0}; d.items.forEach(it => n[it.k] = (n[it.k] || 0) + 1);
     document.getElementById('count').textContent = `${n.s} stations · ${n.o} objects` + (n.a ? ` · ${n.a} aircraft` : '') + (n.v ? ` · ${n.v} ships` : '') + (n.n ? ` · ${n.n} buoys and lights` : '');
     document.getElementById('count').classList.remove('warn');
-    if (d.clock) { CLOCKFMT = d.clock; clockTick(); }
+    if (d.clock) { CLOCKFMT = d.clock; CLOCKUTC = d.utc !== false; clockTick(); }
     if (SAVER) BURN.update([clockText(), d.name || d.call || 'CommsUnit', document.getElementById('count').textContent].filter(Boolean).join(' · '), d.items.some(it => it.k === 'a' && it.emerg));
   } catch(e){ document.getElementById('count').textContent = 'Can\'t reach CommsUnit; retrying…'; document.getElementById('count').classList.add('warn'); if (SAVER) BURN.update('Can\'t reach CommsUnit; retrying…', false); }
 }

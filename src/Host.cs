@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.48.0.0")]
+[assembly: AssemblyVersion("3.49.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.48.0.0")]
+[assembly: AssemblyFileVersion("3.49.0.0")]
 
 namespace CommsUnit
 {
@@ -2829,7 +2829,7 @@ namespace CommsUnit
                 { "busy", busy }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "sessLog", WlSession.Lines() }, { "online", NetUp },
                 { "holder", Links.MyNamePublic }, { "isNc", Links.IAmNcPublic }, { "ardop", Settings.Get("wlArdop") ?? "" }, { "paths", Paths() }, { "route", Route }, { "via", Via }, { "lastGws", LastGws(Paths()) }, { "approved", Settings.Get("wlApproved") ?? "" }, { "p2p", P2PPath }, { "listening", listener != null && !listener.HasExited }, { "aprsShare", RadioShare.Status() },
                 { "mps", Settings.Get("wlMps") == null ? null : Program.Json.DeserializeObject(Settings.Get("wlMps")) }, { "postOffice", Settings.Get("wlPostOffice") ?? "" },
-                { "fixed", Program.Json.DeserializeObject(Settings.Get("wlFixed") ?? "{}") }, { "willGo", WillGo() }, { "asking", asking }, { "nextTry", nextTry }, { "lastPath", lastPath }, { "unattended", Program.Unattended }, { "counts", Boxes.ToDictionary(b => b, b => (object)Count(b)) }, { "unread", UnreadCount() } };
+                { "fixed", Program.Json.DeserializeObject(Settings.Get("wlFixed") ?? "{}") }, { "willGo", WillGo() }, { "asking", asking }, { "nextTry", nextTry }, { "nextCheck", NextCheck() }, { "timerNo", TimerBlock() }, { "lastPath", lastPath }, { "unattended", Program.Unattended }, { "counts", Boxes.ToDictionary(b => b, b => (object)Count(b)) }, { "unread", UnreadCount() } };
         }
 
         // ---- settings (this station's own)
@@ -2841,10 +2841,10 @@ namespace CommsUnit
             if (S("via") != null)
             {
                 var v = S("via"); if (v != "default" && v != "auto" && !Paths().Any(p => Str(p, "id") == v)) throw new Exception("That way out isn't set up any more.");
-                Settings.Set("wlVia", v == "default" ? null : v); asking = null; nextTry = 0; attempt = 0; if (Count("out") > 0) Kick();
+                Settings.Set("wlVia", v == "default" ? null : v); asking = null; nextTry = 0; attempt = 0; waitFrom = Jobs.Now(); if (Count("out") > 0) Kick();
             }
             if (S("sendAs") != null) Settings.Set("wlSendAs", S("sendAs").Trim().ToUpperInvariant());
-            if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240) Settings.Set("wlAuto", m.ToString()); }
+            if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240 && m != AutoMin) { Settings.Set("wlAuto", m.ToString()); waitFrom = Jobs.Now(); } }
             if (S("aprsVara") != null) Settings.Set("wlAprsVara", S("aprsVara") == "True" || S("aprsVara") == "true" || S("aprsVara") == "1" ? "1" : null);
             if (S("aprsVara") != null && RadioShare.VaraOn) ThreadPool.QueueUserWorkItem(_ => { try { RadioShare.Prepare(); } catch (Exception ex) { Log.Write("VARA FM for the APRS radio: " + ex.Message); } });   // ticking the box is the setup
             if (S("aprsVaraPort") != null) { int vp; if (S("aprsVaraPort").Trim().Length == 0) Settings.Set("wlAprsVaraPort", null); else if (int.TryParse(S("aprsVaraPort"), out vp) && vp > 1024 && vp < 65000) Settings.Set("wlAprsVaraPort", vp.ToString()); else throw new Exception("VARA's TCP port is a number like 8300."); }
@@ -3254,11 +3254,53 @@ namespace CommsUnit
             return plan;
         }
         static int attempt; static long nextTry; static List<Dictionary<string, object>> asking;
+        // 3.49.0: the timer ("Connect every" on the Winlink page). waitFrom restarts the wait when the interval or the way is
+        // changed, so picking 15 minutes means in 15 minutes, not right away.
+        static long waitFrom; static readonly long upSince = Jobs.Now();
+        static long NextCheck()
+        {
+            if (AutoMin <= 0) return 0;
+            if (nextTry > 0 && !ViaRadio && Count("out") > 0) return nextTry;
+            long from = Math.Max(lastRun, waitFrom); if (ViaRadio) from = Math.Max(from, upSince);
+            return Math.Max(from + AutoMin * 60000L, nextTry);
+        }
+        // With one radio picked, the timer calls the last gateway that worked on it, and only on an approved frequency. Null when
+        // it can; otherwise why it can't.
+        static string RadioBlock(out string id, out string url, out string gw)
+        {
+            id = Via; url = gw = null; string pid = id; var paths = Paths(); var p = paths.FirstOrDefault(x => Str(x, "id") == pid);
+            if (p == null) return "that radio isn't set up any more.";
+            if (p.ContainsKey("manual")) return "this radio is tuned by hand.";
+            if (Route == "ask" && !Program.Unattended) return "How mail goes out is set to ask before any radio session.";
+            object o; LastGws(paths).TryGetValue(id, out o); var g = o as Dictionary<string, object>;
+            if (g == null || string.IsNullOrEmpty(Str(g, "url"))) return "no gateway has worked on this radio yet. Connect to one first.";
+            url = Str(g, "url"); gw = Str(g, "gw"); double f = 0; try { if (g.ContainsKey("mhz")) f = Convert.ToDouble(g["mhz"], System.Globalization.CultureInfo.InvariantCulture); } catch { }
+            var m = System.Text.RegularExpressions.Regex.Match(url, @"[?&]freq=([0-9.]+)"); double khz;   // what the session will really tune to
+            if (m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out khz)) f = khz / 1000.0;
+            if (f <= 0) return "CommsUnit doesn't know " + gw + "'s frequency. Pick a gateway from the list.";
+            if (!Approved().Any(a => Math.Abs(a - f) < 0.0006)) return f.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz isn't on your list of frequencies approved for automatic radio sessions, in the Winlink settings.";
+            if (p.ContainsKey("aprs") && RadioShare.Held != null) return "APRS is held off on that radio.";
+            if (p["ready"] is bool && !(bool)p["ready"]) return "that radio isn't ready" + (string.IsNullOrEmpty(Str(p, "note")) ? "." : ": " + Str(p, "note"));
+            return null;
+        }
+        static string TimerBlock() { try { string a, b, c; return AutoMin > 0 && ViaRadio ? RadioBlock(out a, out b, out c) : null; } catch { return null; } }
+        static void RadioTimer()
+        {
+            string id, url, gw; if (RadioBlock(out id, out url, out gw) != null) return;
+            nextTry = 0;
+            try { SendReceive("schedule", id, url, gw); }
+            catch (StoppedException) { }
+            catch (Exception ex)   // one call each time round: no quick retries by radio
+            {
+                Log.Write("Winlink: the timer's call to " + gw + " didn't work (" + ex.Message + ")"); lastResult = Blocked(ex.Message) ?? ex.Message;
+            }
+            waitFrom = Jobs.Now(); Changed("session");
+        }
         // Nobody clicked: the schedule, a retry, or new mail in the outbox.
         static void RouteSend(string why)
         {
             if (busy || ConnTest.ToneOn || !Holder || !File.Exists(PatExe) || !Winlink.HasPassword || Call.Length == 0) return;
-            if (ViaRadio) { nextTry = 0; asking = null; return; }
+            if (ViaRadio) { asking = null; if (why == "schedule") RadioTimer(); else nextTry = 0; return; }
             var plan = Plan();
             bool ask = EffRoute == "ask" && !Program.Unattended;
             var allowed = plan.Where(c => (bool)c["auto"] && !(ask && Str(c, "kind") != "telnet" && Str(c, "kind") != "po")).ToList();
@@ -3295,8 +3337,8 @@ namespace CommsUnit
             try
             {
                 if (AutoMin <= 0 || !Holder || busy || !File.Exists(PatExe) || !Winlink.HasPassword || Call.Length == 0) return;
-                bool retry = Count("out") > 0 && nextTry > 0 && Jobs.Now() >= nextTry;
-                bool check = Jobs.Now() - lastRun >= AutoMin * 60000L && (nextTry == 0 || Jobs.Now() >= nextTry);
+                bool retry = !ViaRadio && Count("out") > 0 && nextTry > 0 && Jobs.Now() >= nextTry;
+                bool check = Jobs.Now() >= NextCheck();
                 if (!retry && !check) return;
                 RouteSend(retry ? "retry" : "schedule");
             }
@@ -13784,7 +13826,7 @@ namespace CommsUnit
                 }
             var me = Station.Pos();
             return new Dictionary<string, object> { { "ts", now }, { "name", Links.MyName ?? "" }, { "call", Station.Call() ?? "" },
-                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() }, { "clock", HttpServer.Clock }, { "wx", Tempest.Summary() } };
+                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() }, { "clock", HttpServer.Clock }, { "utc", HttpServer.ClockUtc }, { "wx", Tempest.Summary() } };
         }
 
         // ---- the Roku channel: the channel's files with this station's address and PIN, as the zip Roku installs
@@ -13799,7 +13841,7 @@ namespace CommsUnit
         public static byte[] RokuZip(string rokuIp)
         {
             var me = Station.Pos();
-            var cfg = new Dictionary<string, object> { { "host", AddressFor(rokuIp) }, { "port", Port }, { "pin", Pin }, { "defaults", Defaults() }, { "clock", HttpServer.Clock } };
+            var cfg = new Dictionary<string, object> { { "host", AddressFor(rokuIp) }, { "port", Port }, { "pin", Pin }, { "defaults", Defaults() }, { "clock", HttpServer.Clock }, { "utc", HttpServer.ClockUtc } };
             if (me != null) { cfg["lat"] = me["lat"]; cfg["lon"] = me["lon"]; }
             using (var ms = new MemoryStream())
             {
@@ -18145,6 +18187,7 @@ namespace CommsUnit
 
         // 3.48.0: the clock's format, "24", "12" or "off", for the app, the shared map, the screen saver and the Roku
         public static string Clock { get { var c = Settings.Get("clock"); return c == "12" || c == "off" ? c : "24"; } }
+        public static bool ClockUtc { get { return Settings.Get("clockUtc") != "false"; } }   // 3.49.0: UTC next to the local time
         void AppSettings(Request r, Stream s)
         {
             if (r.Method == "POST")
@@ -18154,7 +18197,7 @@ namespace CommsUnit
                 {
                     bool on = kv.Value is bool && (bool)kv.Value;
                     if (kv.Key == "runAtLogin") Startup.Enabled = on;
-                    else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart") Settings.Set(kv.Key, on ? "true" : "false");
+                    else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart" || kv.Key == "clockUtc") Settings.Set(kv.Key, on ? "true" : "false");
                     else if (kv.Key == "units" || kv.Key == "msgState") Settings.Set(kv.Key, Convert.ToString(kv.Value));
                     else if (kv.Key == "clock") { var c = Convert.ToString(kv.Value); Settings.Set("clock", c == "12" || c == "off" ? c : "24"); }
                 }
@@ -18163,7 +18206,7 @@ namespace CommsUnit
                 { "keepRunning", Settings.Get("keepRunning") == "true" }, { "autoStart", Settings.Get("autoStart") == "true" },
                 { "autoRestart", Jobs.AutoRestart }, { "dwLog", Jobs.DwLogPath ?? "" },
                 { "runAtLogin", Startup.Enabled }, { "background", Program.Background }, { "units", Settings.Get("units") ?? "mi" },
-                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }
+                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }, { "clockUtc", ClockUtc }
             });
         }
 

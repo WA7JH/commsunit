@@ -1016,6 +1016,23 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.49.0
+--------------------
+Clock:
+- UTC next to the local time, at the top of every page, on the map, the
+  shared map, the screen saver and the Roku. Turn it off under App behavior
+  on the Station page. Install on Roku again to get it on the TV.
+Winlink:
+- Connect every: a timer under the Send/receive button. Pick how often to
+  connect to get and send mail, and see when the next connection is. It's
+  the setting that was "Check for mail every" in Configuration.
+- The timer now works with a radio picked under Send/receive by too: it
+  calls the last gateway that worked, only on a frequency you've approved
+  for automatic radio sessions. Otherwise it doesn't transmit, and says why.
+Go Mobile:
+- Go Mobile can build or update the Go-kit in the same step, so the
+  installers and your station travel together.
+
 What's new in 3.48.0
 --------------------
 Clock:
