@@ -11,7 +11,7 @@ sub init()
     m.center = [m.home[0], m.home[1]]
     m.z = 11
     ' what to show: CommsUnit's defaults, then the choices made on this TV (kept in the Roku's registry)
-    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true, sound: false }
+    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true, sound: false, burn: true }
     if m.cfg.defaults <> invalid then
         for each k in m.opts
             if m.cfg.defaults[k] <> invalid then m.opts[k] = m.cfg.defaults[k]
@@ -26,7 +26,7 @@ sub init()
             end for
         end if
     end if
-    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"], ["sound", "Ambient sound"]]
+    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"], ["burn", "Burn-in protection"], ["sound", "Ambient sound"]]
     m.menuAt = 0
     m.items = []
     m.gotHome = false
@@ -58,6 +58,31 @@ sub init()
     m.shiftTimer = m.top.findNode("shift")
     m.shiftTimer.observeField("fire", "shiftText")
     m.shiftTimer.control = "start"
+    ' 3.48.0, more against burn-in (Burn-in protection on the menu, on at first): every minute the map drifts a step along a
+    ' path about 60 px each way; a minute after the last key the top and bottom bars fade out (any key, or losing CommsUnit,
+    ' brings them back); after 10 minutes without the remote the picture dims (an aircraft emergency brings it back); every
+    ' 15 minutes the map zooms in one level for 3 minutes. Greatly reduces burn-in; nothing in software rules it out.
+    m.world = m.top.findNode("world")
+    m.dim = m.top.findNode("dim")
+    m.barsOut = m.top.findNode("barsOut")
+    m.drift = [[0, 0], [24, 12], [48, 0], [60, -24], [36, -48], [0, -60], [-36, -48], [-60, -24], [-48, 0], [-24, 12], [0, 36], [24, 60], [0, 48], [-24, 24]]
+    m.driftAt = 0
+    m.burnMin = 0
+    m.zoomed = false
+    m.barsHidden = false
+    m.emerg = false
+    m.idle = CreateObject("roTimespan")
+    m.burnTimer = m.top.findNode("burnTick")
+    m.burnTimer.observeField("fire", "burnTick")
+    m.burnTimer.control = "start"
+    ' 3.48.0: the clock, local time, 24-hour, 12-hour or off (App behavior in CommsUnit; each update from CommsUnit carries it)
+    m.clockFmt = "24"
+    if m.cfg.clock <> invalid then m.clockFmt = m.cfg.clock
+    m.clockLbl = m.top.findNode("clock")
+    m.clockTimer = m.top.findNode("clockTick")
+    m.clockTimer.observeField("fire", "clockTick")
+    m.clockTimer.control = "start"
+    clockTick()
     m.where = m.cfg.host + ":" + m.cfg.port.ToStr()
     m.fails = 0
     m.timer = m.top.findNode("refresh")
@@ -151,8 +176,8 @@ sub drawTiles()
     cx = worldX(m.center[1], m.z) : cy = worldY(m.center[0], m.z)
     left = cx - m.W / 2 : top = cy - m.H / 2
     n = Int(2 ^ m.z)
-    tx0 = Int(left / 256) : ty0 = Int(top / 256)
-    tx1 = Int((left + m.W) / 256) : ty1 = Int((top + m.H) / 256)
+    tx0 = Int((left - 64) / 256) : ty0 = Int((top - 64) / 256)
+    tx1 = Int((left + m.W + 64) / 256) : ty1 = Int((top + m.H + 64) / 256)
     for ty = ty0 to ty1
         if ty >= 0 and ty < n then
             for tx = tx0 to tx1
@@ -208,6 +233,7 @@ sub failed(ev as object)
     m.top.findNode("status").text = "Can't reach CommsUnit; retrying"
     m.top.findNode("msg").text = "Can't reach CommsUnit at " + m.where + ": " + t.error + ". Retrying every 5 seconds."
     if m.fails >= 2 then m.top.findNode("msgbox").visible = true
+    showBars()
 end sub
 
 sub loaded(ev as object)
@@ -215,6 +241,10 @@ sub loaded(ev as object)
     if d = invalid then return
     m.fails = 0
     m.top.findNode("msgbox").visible = false
+    if d.clock <> invalid and d.clock <> m.clockFmt then
+        m.clockFmt = d.clock
+        clockTick()
+    end if
     m.items = d.items
     if d.name <> invalid and d.name <> "" then m.top.findNode("title").text = d.name + "  ·  CommsUnit map (view-only)"
     if not m.gotHome and d.home <> invalid then
@@ -265,6 +295,7 @@ sub drawItems()
     m.lampLy.removeChildrenIndex(m.lampLy.getChildCount(), 0)
     m.lamps = []
     counts = { s: 0, o: 0, a: 0, v: 0, n: 0 }
+    emerg = false
     shown = 0
     for each it in m.items
         counts[it.k] = counts[it.k] + 1
@@ -322,6 +353,7 @@ sub drawItems()
             end if
             if it.lamp <> invalid then addLamp(it, xy)
             if it.emerg <> invalid and it.emerg = true then
+                if it.k = "a" then emerg = true
                 ring = CreateObject("roSGNode", "Rectangle")
                 ring.width = 44 : ring.height = 44 : ring.translation = [-22, -22] : ring.color = "0xFF3B3B60"
                 g.insertChild(ring, 0)
@@ -348,6 +380,8 @@ sub drawItems()
     if counts.n > 0 then txt = txt + "   " + counts.n.ToStr() + " buoys and lights"
     m.top.findNode("counts").text = txt
     m.counts = counts
+    m.emerg = emerg
+    if emerg then m.dim.opacity = 0
 end sub
 
 sub moveBy(dx as float, dy as float)
@@ -360,6 +394,7 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+    wake()
     if m.top.findNode("menu").visible then return menuKey(key)
     if key = "left" then
         moveBy(-m.W / 4, 0)
@@ -492,6 +527,92 @@ sub applyAnim()
     end for
 end sub
 
+' ---- clock (3.48.0)
+sub clockTick()
+    if m.clockFmt = "off" then
+        m.clockLbl.text = ""
+        return
+    end if
+    dt = CreateObject("roDateTime")
+    dt.ToLocalTime()
+    h = dt.GetHours() : mi = dt.GetMinutes()
+    mm = Right("0" + mi.ToStr(), 2)
+    if m.clockFmt = "12" then
+        ap = "AM"
+        if h >= 12 then ap = "PM"
+        h12 = h mod 12
+        if h12 = 0 then h12 = 12
+        m.clockLbl.text = h12.ToStr() + ":" + mm + " " + ap
+    else
+        m.clockLbl.text = Right("0" + h.ToStr(), 2) + ":" + mm
+    end if
+end sub
+
+' ---- burn-in protection (3.48.0)
+sub burnTick()
+    if m.opts.burn <> true then return
+    m.burnMin = m.burnMin + 1
+    m.driftAt = (m.driftAt + 1) mod m.drift.Count()
+    m.world.translation = m.drift[m.driftAt]
+    idle = m.idle.TotalSeconds()
+    moveClock()
+    if idle >= 60 and m.fails = 0 and not m.top.findNode("menu").visible then hideBars()
+    if idle >= 600 and not m.emerg then m.dim.opacity = 0.3 else m.dim.opacity = 0
+    cyc = m.burnMin mod 15
+    if idle >= 60 and cyc = 0 and not m.zoomed and m.z < 18 then
+        m.zoomed = true : m.z = m.z + 1
+        drawTiles() : drawItems()
+    else if cyc = 3 and m.zoomed then
+        unzoom()
+    end if
+end sub
+
+sub unzoom()
+    if not m.zoomed then return
+    m.zoomed = false
+    if m.z > 3 then m.z = m.z - 1
+    drawTiles() : drawItems()
+end sub
+
+' a key: the bars come back, the picture brightens, and a burn-in zoom is undone before the key does its own work
+sub wake()
+    m.idle.Mark()
+    showBars()
+    m.dim.opacity = 0
+    unzoom()
+end sub
+
+sub hideBars()
+    if m.barsHidden then return
+    m.barsHidden = true
+    m.barsOut.control = "start"
+    moveClock()
+end sub
+
+' with the bars gone, the clock is small, dim, and somewhere new every minute
+sub moveClock()
+    if not m.barsHidden then return
+    m.clockLbl.translation = [80 + Rnd(1560), 60 + Rnd(900)]
+    m.clockLbl.opacity = 0.45
+end sub
+
+sub showBars()
+    m.barsHidden = false
+    m.barsOut.control = "stop"
+    m.clockLbl.translation = [860, 12]
+    m.clockLbl.opacity = 1
+    m.top.findNode("topbar").opacity = 1
+    m.top.findNode("bottombar").opacity = 1
+end sub
+
+sub applyBurn()
+    if m.opts.burn = true then return
+    m.world.translation = [0, 0]
+    m.dim.opacity = 0
+    showBars()
+    unzoom()
+end sub
+
 sub shiftText()
     m.shiftAt = (m.shiftAt + 1) mod m.shiftSteps.Count()
     d = m.shiftSteps[m.shiftAt]
@@ -512,15 +633,15 @@ sub drawMenu()
     for i = 0 to m.menuItems.Count() - 1
         item = m.menuItems[i]
         r = CreateObject("roSGNode", "Rectangle")
-        r.translation = [16, i * 56]
-        r.width = 468 : r.height = 50
+        r.translation = [16, i * 52]
+        r.width = 468 : r.height = 48
         if i = m.menuAt then r.color = "0xF0B03CFF" else r.color = "0x00000000"
         l = CreateObject("roSGNode", "Label")
-        l.translation = [20, 9] : l.width = 300 : l.height = 32
+        l.translation = [20, 8] : l.width = 300 : l.height = 32
         l.font = "font:SmallSystemFont"
         l.text = item[1]
         v = CreateObject("roSGNode", "Label")
-        v.translation = [330, 9] : v.width = 120 : v.height = 32 : v.horizAlign = "right"
+        v.translation = [330, 8] : v.width = 120 : v.height = 32 : v.horizAlign = "right"
         v.font = "font:SmallBoldSystemFont"
         if m.opts[item[0]] = true then v.text = "On" else v.text = "Off"
         if i = m.menuAt then
@@ -547,6 +668,7 @@ function menuKey(key as string) as boolean
         m.reg.Write("opts", FormatJson(m.opts))
         m.reg.Flush()
         if k = "awake" then applyAwake()
+        if k = "burn" then applyBurn()
         if k = "anim" then applyAnim()
         if k = "sound" then applySound()
         if k = "dark" then

@@ -1016,6 +1016,41 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.48.0
+--------------------
+Clock:
+- A clock, local time, at the top of every page, on the map, on the shared
+  map, on the screen saver and on the Roku. 24-hour, 12-hour or off, under
+  App behavior on the Station page.
+Ships:
+- Coast Guard ships show in their real colors: cutters white with the red
+  and blue stripe, icebreakers red, buoy tenders black. CommsUnit knows
+  the icebreakers and the 225 ft and 175 ft buoy tenders by name; any
+  other Coast Guard ship is drawn as a cutter. Names like "CG STORIS" are
+  recognized now. Ship tags "icebreaker", "tender" and "cutter" set it too.
+  Coast Guard hulls no longer flash, so their colors show.
+Geofences:
+- A soft chime of its own, not the aircraft emergency alarm: rising when
+  something enters, falling when it leaves, twice when it stays too long.
+  Test plays all three.
+Configuration:
+- Connections now holds Radios; Feeds and links (Internet (APRS-IS),
+  Aircraft, Ships, SDR receivers); and Ports for other programs. Other
+  CommsUnits has its own menu entry. The Aircraft and ships entry is gone.
+APRS from an SDR:
+- New: APRS, receive only, from an RTL-SDR, for a station with no radio
+  that can transmit (no license needed). Add a connection > APRS, receive
+  only, from an SDR. CommsUnit downloads rtl_fm and feeds it to Dire Wolf;
+  nothing transmits.
+Burn-in:
+- Roku: Burn-in protection on its menu, on at first. The map drifts
+  slowly, the bars fade a minute after the last button, the picture dims
+  after 10 minutes and the zoom changes now and then. Install on Roku
+  again to get it.
+- Screen saver: always the dark map, no fixed pills (one small dim line
+  that moves), the map drifts, dims after 10 minutes and zooms now and
+  then. An aircraft emergency brings the picture back to full on both.
+
 What's new in 3.47.1
 --------------------
 VARA:

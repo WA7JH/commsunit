@@ -16,6 +16,10 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
 #mapBox.still .acico .st,#mapBox.still .acico .bc{opacity:1}#mapBox.still .acico .halo{display:none}
 #mapBox.dark{background:#1a1f24}
 .saver,.saver *{cursor:none !important}.saver #showBtn,.saver #home,.saver #showMenu{display:none !important}
+/* 3.48.0, against burn-in on the screen saver: no fixed pills, the map drifts (drawn 64 px past each edge), dims after 10 minutes */
+.saver .bar{display:none !important}.saver #mapBox{inset:-64px}.saver .leaflet-control-container{display:none}
+#saverLine{position:fixed;z-index:1000;font-size:13px;color:#c8d3da;opacity:.45;pointer-events:none;white-space:nowrap}
+#saverDim{position:fixed;inset:0;z-index:999;background:#000;opacity:0;pointer-events:none;transition:opacity 3s}
 #mapBox.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
 .leaflet-popup-content{font-size:13px;line-height:1.45}.leaflet-popup-content b{font-size:14px}
 .hidelabels .lab{display:none}
@@ -28,6 +32,7 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
 <div class="bar">
   <span class="pill"><b id="who">CommsUnit</b> · view-only</span>
   <span class="pill" id="count" aria-live="polite"></span>
+  <span class="pill" id="clock" hidden style="font-variant-numeric:tabular-nums;font-weight:600"></span>
   <span class="pill opt" id="age"></span>
   <span class="sp"></span>
   <button class="pill" id="showBtn" type="button" aria-expanded="false" aria-controls="showMenu">Show ▾</button>
@@ -63,6 +68,34 @@ const SAVER = new URLSearchParams(location.search).get('saver') === '1';
 if (SAVER) document.documentElement.classList.add('saver');
 const map = L.map('mapBox', {zoomControl:!SAVER, worldCopyJump:true}).setView([47.6, -122.6], 10);
 const box = document.getElementById('mapBox');
+// 3.48.0: a clock, local time, in the format set in CommsUnit (App behavior): 24-hour, 12-hour or off
+let CLOCKFMT = '24';
+function clockText(){ return CLOCKFMT === 'off' ? '' : new Date().toLocaleTimeString([], {hour: CLOCKFMT === '12' ? 'numeric' : '2-digit', minute:'2-digit', hour12: CLOCKFMT === '12'}); }
+function clockTick(){ const c = document.getElementById('clock'), t = clockText(); c.textContent = t; c.hidden = !t || SAVER; }
+setInterval(clockTick, 1000);
+// 3.48.0: burn-in protection for the screen saver (greatly reduces it; nothing in software rules it out on an OLED or
+// plasma left on all day). Every minute the whole map moves a step along a path about 60 px each way and the one dim
+// line of text changes place; after 10 minutes the picture dims (an aircraft emergency brings it back); every 15
+// minutes the map zooms in one level for 3 minutes, so coastlines, roads and labels don't stay on the same pixels.
+const BURN = {
+  path:[[0,0],[24,12],[48,0],[60,-24],[36,-48],[0,-60],[-36,-48],[-60,-24],[-48,0],[-24,12],[0,36],[24,60],[0,48],[-24,24]], at:0, t0:Date.now(), zoomed:false, line:null, dim:null, emerg:false,
+  start(){
+    this.line = document.createElement('div'); this.line.id = 'saverLine'; document.body.appendChild(this.line);
+    this.dim = document.createElement('div'); this.dim.id = 'saverDim'; document.body.appendChild(this.dim);
+    setInterval(() => this.tick(), 60000); this.tick();
+  },
+  tick(){
+    this.at = (this.at + 1) % this.path.length; const [dx, dy] = this.path[this.at];
+    box.style.transform = `translate(${dx}px,${dy}px)`;
+    const w = innerWidth, h = innerHeight; this.line.style.left = Math.round(40 + Math.random() * Math.max(0, w - 520)) + 'px'; this.line.style.top = Math.round(30 + Math.random() * Math.max(0, h - 80)) + 'px';
+    const min = (Date.now() - this.t0) / 60000;
+    this.dim.style.opacity = min >= 10 && !this.emerg ? '.3' : '0';
+    const cyc = Math.floor(min) % 15;
+    if (min >= 15 && cyc < 3 && !this.zoomed) { this.zoomed = true; map.setZoom(map.getZoom() + 1); }
+    else if (cyc >= 3 && this.zoomed) { this.zoomed = false; map.setZoom(map.getZoom() - 1); }
+  },
+  update(text, emerg){ if (!this.line) return; this.line.textContent = text; if (emerg !== this.emerg) { this.emerg = emerg; this.dim.style.opacity = emerg ? '0' : this.dim.style.opacity; } }
+};
 // Icon size follows the zoom a little, as on CommsUnit's own map.
 MAPDRAW.sz = () => Math.round(Math.max(16, Math.min(48, 26 * Math.pow(2, (map.getZoom() - 11) * 0.15))));
 MAPDRAW.follow = null;
@@ -130,7 +163,7 @@ async function load(){
     const r = await fetch('/items.json', {cache:'no-store', credentials:'same-origin'});
     if (r.status === 403) { location.href = '/'; return; }
     const d = await r.json(); last = Date.now(); data = d;
-    if (!opts) { opts = Object.assign({dark:true, labels:true, s:true, o:true, a:true, v:true, n:true, shapes:true, anim:true, inet:true}, d.defaults || {}); applyOpts(); }
+    if (!opts) { opts = Object.assign({dark:true, labels:true, s:true, o:true, a:true, v:true, n:true, shapes:true, anim:true, inet:true}, d.defaults || {}); if (SAVER) opts.dark = true; applyOpts(); }
     else ['n', 'anim', 'inet'].forEach(k => { if (opts[k] == null) { opts[k] = d.defaults && d.defaults[k] != null ? d.defaults[k] : true; applyOpts(); } });
     document.getElementById('who').textContent = d.name || d.call || 'CommsUnit';
     if (d.home) home = [d.home.lat, d.home.lon];
@@ -147,7 +180,9 @@ async function load(){
     const n = {s:0, o:0, a:0, v:0, n:0}; d.items.forEach(it => n[it.k] = (n[it.k] || 0) + 1);
     document.getElementById('count').textContent = `${n.s} stations · ${n.o} objects` + (n.a ? ` · ${n.a} aircraft` : '') + (n.v ? ` · ${n.v} ships` : '') + (n.n ? ` · ${n.n} buoys and lights` : '');
     document.getElementById('count').classList.remove('warn');
-  } catch(e){ document.getElementById('count').textContent = 'Can\'t reach CommsUnit; retrying…'; document.getElementById('count').classList.add('warn'); }
+    if (d.clock) { CLOCKFMT = d.clock; clockTick(); }
+    if (SAVER) BURN.update([clockText(), d.name || d.call || 'CommsUnit', document.getElementById('count').textContent].filter(Boolean).join(' · '), d.items.some(it => it.k === 'a' && it.emerg));
+  } catch(e){ document.getElementById('count').textContent = 'Can\'t reach CommsUnit; retrying…'; document.getElementById('count').classList.add('warn'); if (SAVER) BURN.update('Can\'t reach CommsUnit; retrying…', false); }
 }
 setInterval(() => { document.getElementById('age').textContent = last ? 'Updated ' + Math.max(0, Math.round((Date.now() - last) / 1000)) + ' s ago' : ''; }, 1000);
 const menu = document.getElementById('showMenu'), sb = document.getElementById('showBtn');
@@ -156,6 +191,7 @@ menu.addEventListener('change', e => { const k = e.target.dataset.opt; if (!k ||
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { menu.hidden = true; sb.setAttribute('aria-expanded', 'false'); } });
 document.getElementById('home').onclick = () => { if (home) map.setView(home, 10); };
 map.on('zoomend', () => { if (data) { Object.values(marks).forEach(m => m._sig = ''); load(); } });   // icons follow the zoom
+if (SAVER) { if (opts) { opts.dark = true; applyOpts(); } BURN.start(); }
 load(); setInterval(load, 5000);
 </script>
 </body></html>

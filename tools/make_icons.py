@@ -70,7 +70,7 @@ with sync_playwright() as pw:
             html = pg.evaluate("([t, z, v]) => atonSvg(atonStyle(t), Math.max(14, Math.round(z * 0.85)), v)", [t, Z, virt])
             shot(html, 'aton-%d%s' % (t, '-v' if virt else '')); n += 1
     shot('<div style="width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,#fff 0,#fff 28%,rgba(255,255,255,.55) 42%,rgba(255,255,255,0) 72%)"></div>', 'lamp'); n += 1
-    tables = pg.evaluate("({wsf:WSF, wsfMmsi:[...WSF_MMSI], wsfTwo:[...WSF_TWO], ktFerry:KT_FERRY, ktMmsi:KT_MMSI, vehSym:Object.keys(VEH_SYM), apacSym:Object.keys(APAC_SYM)})")
+    tables = pg.evaluate("({wsf:WSF, wsfMmsi:[...WSF_MMSI], wsfTwo:[...WSF_TWO], ktFerry:KT_FERRY, ktMmsi:KT_MMSI, cgMmsi:CG_MMSI, cgClass:CG_CLASS, vehSym:Object.keys(VEH_SYM), apacSym:Object.keys(APAC_SYM)})")
     json.dump(tables, open(os.path.join(OUT, 'ships.json'), 'w'))
     b.close()
 z = os.path.join(OUT, '..', 'icons.zip')

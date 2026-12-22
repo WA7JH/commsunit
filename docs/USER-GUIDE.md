@@ -136,7 +136,7 @@ Clicking a callsign almost anywhere opens it on the map.
 
 ## 3. Configuration
 
-**Configuration** has a menu on the left with four groups: **Station, Connections, APRS**, and **Aircraft and ships**. Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
+**Configuration** has a menu on the left: **Station, Connections, Other CommsUnits, APRS, Winlink** and **Address search**. **Connections** holds your radios; feeds and links (Internet (APRS-IS), Aircraft (ADS-B), Ships (AIS) and SDR receivers); and ports for other programs (3.48). Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
 
 - **Only what you use is shown.** Sections you've set up roll up to their title and a one-line summary; click the title to open one, and again to roll it up. Sections you haven't set up stay out of the way: **Add** at the top of the group lists them (for example a digipeater, an IGate, ADS-B or AIS). On the Connections page, **Add a connection** does the same: an APRS radio, a packet data radio, Internet (APRS-IS) or another CommsUnit.
 - **APRS radio, step by step:** for a new station, CommsUnit first asks how the APRS radio connects, by a **sound card interface** (Dire Wolf) or a **serial KISS TNC**, and then shows only the settings that choice needs.
@@ -216,7 +216,7 @@ The packet terminal's **Connection** list shows each radio by its connection nam
 
 ### Linking with other CommsUnits
 
-Two CommsUnits can share what they hear: an EOC can see everything a field station hears, and the reverse. On **Configuration > Connections**, under **Other CommsUnits**:
+Two CommsUnits can share what they hear: an EOC can see everything a field station hears, and the reverse. On **Configuration > Other CommsUnits** (its own menu entry since 3.48; it was under Connections):
 
 1. Tick **Let this station link with other CommsUnits** on both stations, give each a name, and **Save**. Windows may ask to let CommsUnit through the firewall (link port 7373, and UDP port 7374 for finding stations on the same network).
 2. Stations on the same network show up on their own, with a **Pair** button. A station farther away is added by address and port, with the kind of network: an **amateur data network** (AREDN, HamWAN), a **VPN**, or the **internet**.
@@ -368,9 +368,9 @@ This is on by default. When another station sends `?APRSP`, `?APRST`/`?PING?`, `
 - It works with the window closed.
 - Turn it off under **Answering queries**.
 
-### Aircraft and ships
+### Aircraft, ships and SDR receivers
 
-This group sets where aircraft and ships come from, CommsUnit's own tags, ship names and automatic sending to APRS. See [Aircraft](#8-aircraft), [Ships](#9-ships-ferries-buoys-and-lights) and [SDR receivers](#11-sdr-receivers-on-this-computer).
+Under **Connections**, in **Feeds and links** (3.48; before, a menu entry of their own). These sections set where aircraft and ships come from, CommsUnit's own tags, ship names and automatic sending to APRS. See [Aircraft](#8-aircraft), [Ships](#9-ships-ferries-buoys-and-lights) and [SDR receivers](#11-sdr-receivers-on-this-computer).
 
 ---
 
@@ -675,6 +675,7 @@ The addresses come from **Configuration, Address search**:
 3. Choose what to watch: **Stations**, **Objects**, **Aircraft** and **Ships**, and optionally **only these** calls or names (tactical names work too; `*` matches any characters, for example `MEDIC*`).
 4. Choose when to alert: **It enters**, **It leaves**, **It stays longer than** so many minutes.
 5. Choose how: **On screen, with a sound**, **Tell linked stations** (as CommsUnit chat), and an **APRS message to** a call.
+   - The sound is a soft two-note chime, not the aircraft emergency alarm (3.48): rising when something enters, falling when it leaves, and the same note twice when it stays too long. **Test** plays all three. Its volume follows the emergency alarm's volume slider.
 
 Zones show on the map as dashed amber outlines. What's already inside when you save doesn't alert; changes from then on do. Each alert pops up at the bottom right with **Show**, and the **Recent alerts** list keeps the last ones. Untick a geofence in the list to turn it off for now.
 
@@ -751,7 +752,7 @@ What viewers get: stations and objects heard by radio, by internet and from link
 
 ### The map as your screen saver
 
-**Screen saver**, under Share the map, shows the live map full screen when the computer sits idle (after 1 minute to 1 hour, your choice), and keeps it updating. A key, a click or moving the mouse ends it, and Windows asks for your password, so the computer stays locked. Share the map has to be on. CommsUnit sets it in Windows for you (it's listed in Windows' screen saver settings as **CommsUnit Map**), and turning it off puts back the screen saver you had before. If you lock the computer yourself (Windows key + L), Windows shows its lock screen; whether the screen saver then takes over after the idle time depends on Windows' settings. If your organization sets the screen saver, Windows may ignore this one. On a computer where CommsUnit runs as a Windows service, the tray icon sets it for whoever is signed in, so the tray icon has to be on.
+**Screen saver**, under Share the map, shows the live map full screen when the computer sits idle (after 1 minute to 1 hour, your choice), and keeps it updating. A key, a click or moving the mouse ends it, and Windows asks for your password, so the computer stays locked. Against burn-in (3.48), the screen saver always uses the dark map, has no fixed buttons or pills (just one small dim line with the station's name and counts, which changes place every minute), drifts the map slowly about 60 pixels each way, dims after 10 minutes (an aircraft emergency brings it back), and every 15 minutes zooms in one level for 3 minutes. Share the map has to be on. CommsUnit sets it in Windows for you (it's listed in Windows' screen saver settings as **CommsUnit Map**), and turning it off puts back the screen saver you had before. If you lock the computer yourself (Windows key + L), Windows shows its lock screen; whether the screen saver then takes over after the idle time depends on Windows' settings. If your organization sets the screen saver, Windows may ignore this one. On a computer where CommsUnit runs as a Windows service, the tray icon sets it for whoever is signed in, so the tray icon has to be on.
 
 ### The map on a Roku TV
 
@@ -768,6 +769,7 @@ On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms 
 - The channel has this computer's address, the port and the PIN built in. After **New PIN**, a new port, or if this computer's address changes, click **Install on Roku** again.
 - **Download the channel** saves the same zip, to install it yourself from the Roku's own developer page (open the Roku's IP address in a browser, sign in as `rokudev` with the developer password, and upload the zip).
 - **Keep the TV awake** is on at first, so the Roku's screensaver doesn't cover the map. Turn it off to let the screensaver work as usual. To guard against burn-in on a TV left on all day, the text in the top and bottom bars moves a few pixels every few minutes.
+- **Burn-in protection (3.48)** is on the same menu, on at first. The whole map drifts slowly, about 60 pixels each way, a small step every minute; a minute after the last button the top and bottom bars fade away (any button brings them back, and so does losing touch with CommsUnit); after 10 minutes without the remote the picture dims (an aircraft emergency brings it back to full); and every 15 minutes the map zooms in one level for 3 minutes, so coastlines, roads and labels don't stay on the same pixels. It greatly reduces burn-in; nothing in software can rule it out on an OLED or plasma TV left on all day. Install on Roku again to get it.
 - A Roku holds one developer channel at a time; installing another one replaces CommsUnit Map.
 - **Ambient sound** (3.41), the last item on **Show on the map** (Play/Pause), starts off each time the channel opens. Turned on, a ship's horn sounds once to show it's working, then the TV plays the sound of surf, over and over, and now and then a ship's horn across the water (when ships are on the map and shown) or an airliner passing high overhead (when aircraft are), no more than one every minute and a half, for rest or sleep. The TV's own volume sets how loud. The sounds are made by CommsUnit, not recordings. Install the channel again after updating to get it.
 
@@ -856,7 +858,7 @@ Any station can update or remove any object, for example to mark a blocked road 
 
 ### Where aircraft come from
 
-Set this under **Configuration > Aircraft and ships**:
+Set this under **Configuration > Connections** (3.48: the **Aircraft (ADS-B)**, **Ships (AIS)** and **SDR receivers** sections are under Connections now):
 
 - **I already have a receiver or feeder.**
   - **Decoded positions (BaseStation, port 30003)** is the usual choice.
@@ -887,7 +889,7 @@ Tip: port 30003 doesn't carry the aircraft category. If your receiver also publi
   - Airlines show in their own colors, military aircraft gray, and private aircraft white.
   - Law enforcement flashes red and blue, firefighting red and amber, medical blue and white, and Coast Guard orange and white.
   - See **Aircraft colors and filter** under the map.
-- **Tail numbers and owners:** US tail numbers are worked out from the aircraft's address. Owners and models come from the FAA registry: **Configuration > Aircraft and ships > Download FAA registry** (about 60 MB, refreshed monthly).
+- **Tail numbers and owners:** US tail numbers are worked out from the aircraft's address. Owners and models come from the FAA registry: **Configuration > Connections > Aircraft (ADS-B) > Download FAA registry** (about 60 MB, refreshed monthly).
 - **Your own tags:** for example `N123AB law`, or `cg` and `highlight`.
 
 ### Filter
@@ -930,7 +932,7 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 - **On the map:** they flash red above everything else, with the code next to their name.
 - **At the top of CommsUnit:** a red banner lists them with distance and bearing. Click a name to go to it.
 - **Alarm:** a two-tone alarm repeats. **Silence alarm** stops it for those aircraft, and a new emergency sounds again.
-- **Settings,** under **Configuration > Aircraft and ships > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.
+- **Settings,** under **Configuration > Connections > Aircraft (ADS-B) > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.
 
 ### Sending aircraft to APRS
 
@@ -939,7 +941,7 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 - **How:** by radio, internet or both, every 1 to 10 minutes. It goes out early when the aircraft turns, climbs or changes speed a lot, but never more than once a minute.
 - **On your map:** aircraft being sent show a blue **APRS** tag. CommsUnit's own copy is hidden, so you don't see the aircraft twice.
 - **Stopping:** **Stop sending to APRS** removes it from other stations' maps. It's also removed automatically when the aircraft has had no position for 3 minutes.
-- **Automatic sending:** optionally, under **Configuration > Aircraft and ships**, for every law enforcement, firefighting, medical and Coast Guard aircraft.
+- **Automatic sending:** optionally, under **Configuration > Connections > Aircraft (ADS-B)**, for every law enforcement, firefighting, medical and Coast Guard aircraft.
 - **Limits:** at most 10 aircraft at once.
 
 ---
@@ -955,13 +957,14 @@ Tick **Ships** in the map's Marine panel to show them.
 
 ### What you see
 
-- **Shapes:** ships are drawn from above by type: container and cargo, tanker, passenger, tug, fishing, sailing, pleasure craft, high-speed craft, pilot, search and rescue, law enforcement, Coast Guard cutter, military, dredger and other. Stopped ships keep their last heading.
+- **Shapes:** ships are drawn from above by type: container and cargo, tanker, passenger, tug, fishing, sailing, pleasure craft, high-speed craft, pilot, search and rescue, law enforcement, Coast Guard, military, dredger and other. Stopped ships keep their last heading.
+- **Coast Guard ships (3.48):** shown in their real colors: cutters white with the red and blue stripe, icebreakers red, and buoy tenders black. AIS doesn't say which kind a ship is, so CommsUnit knows the icebreakers (Storis, Healy, Polar Star, Polar Sea, Mackinaw) and the 225 ft and 175 ft buoy tenders by name; any other Coast Guard ship is drawn as a cutter. A ship counts as Coast Guard when its name starts with USCG or contains COAST GUARD, is CG and a number, or is CG or CGC and a name on a military or law enforcement ship. Its window shows the kind after the AIS type, for example **Military · Icebreaker**.
 - **Washington State Ferries:** recognized by MMSI. They're drawn double-ended with one stack or two, depending on their class, in green and white.
 - **Kitsap Transit fast ferries:** drawn as catamarans in their livery, with their blue in labels and the List window, and named **Kitsap Transit fast ferry** in their windows.
 - **Tags:**
-  - Coast Guard and search and rescue vessels flash their hull orange and white, and law enforcement red and blue.
+  - Search and rescue vessels flash their hull orange and white, and law enforcement red and blue. Coast Guard ships don't flash, so their colors show.
   - **Highlight** gives a ship yellow rings.
-  - Add your own tags under **Configuration > Aircraft and ships > Ships**, by MMSI or name: `highlight`, `cg`, `law`, `sar` or `ferry`.
+  - Add your own tags under **Configuration > Connections > Ships (AIS)**, by MMSI or name: `highlight`, `cg`, `law`, `sar` or `ferry`. For a Coast Guard ship CommsUnit doesn't know, `icebreaker`, `tender` or `cutter` sets its kind as well. Tags shared with linked stations carry Coast Guard, not the kind.
 
 ### Running lights
 
@@ -983,7 +986,7 @@ The **Labels** switch now decides whether moored ships show their names, even sh
 **A ship shows its MMSI number until its name arrives, which can take up to about 6 minutes.** Ships broadcast their names separately from their positions.
 
 - **From AIS-catcher's web view:** AIS-catcher's web view lists every ship it already knows. CommsUnit reads that list when it connects and every 3 minutes, so new ships are named right away instead of after up to 6 minutes. Names heard over the air are never replaced.
-  - Turn it on or off, and set the address, under **Configuration > Aircraft and ships > Ships > Get ship names from AIS-catcher's web view**.
+  - Turn it on or off, and set the address, under **Configuration > Connections > Ships (AIS) > Get ship names from AIS-catcher's web view**.
   - The address is filled in for you. For your own receiver it's `http://<receiver address>:8100`, AIS-catcher's usual web port. For an SDR run by CommsUnit it's `http://127.0.0.1:8110`, and CommsUnit turns the web view on itself.
   - Type another address and press **Save address** if yours is different. **Use the default** puts it back.
   - On your own receiver, AIS-catcher's web view has to be turned on: `-N 8100` on its command line, or the web server section of its configuration.
@@ -996,7 +999,7 @@ The **Labels** switch now decides whether moored ships show their names, even sh
 
 - **Removal:** it's removed from other maps when the ship hasn't been heard for 10 minutes, or when you stop it.
 - **Slower updates when still:** ships at anchor or tied up are sent less often.
-- **Automatic sending:** under **Configuration > Aircraft and ships > Ships**, for Coast Guard, law and SAR vessels, and Washington State Ferries.
+- **Automatic sending:** under **Configuration > Connections > Ships (AIS)**, for Coast Guard, law and SAR vessels, and Washington State Ferries.
 
 ### Buoys and lights
 
@@ -1070,7 +1073,7 @@ CommsUnit reads a **Tempest** weather station straight from its hub on your netw
 
 CommsUnit can run an SDR dongle itself for aircraft (1090 MHz) and ships (162 MHz). Each SDR covers one band, so aircraft and ships need one SDR each, with suitable antennas.
 
-**SDR receivers on this computer** (Configuration > Aircraft and ships) lists RTL-SDR, Airspy, HackRF and SDRplay devices, and whether their driver is ready.
+**SDR receivers on this computer** (Configuration > Connections) lists RTL-SDR, Airspy, HackRF and SDRplay devices, and whether their driver is ready.
 
 ### Drivers
 
@@ -1085,6 +1088,16 @@ The first time you start one, CommsUnit downloads its decoder from the official 
 - **AIS-catcher** (jvde-github/AIS-catcher) for ships, including its SDRplay version.
 
 Other programs on your network can use the data on this computer's ports: **30003/30002** for aircraft and **10110** for ships.
+
+### APRS from an SDR (receive only, 3.48)
+
+For a station with an RTL-SDR and no radio that can transmit; no license needed. In **Configuration > Connections > Add a connection**, choose **APRS, receive only, from an SDR**:
+
+1. Pick the SDR, and set the frequency: 144.390 MHz in North America (144.800 in Europe, 145.175 in Australia). Leave **Gain** empty for automatic; **Correction (ppm)** is for a dongle that's a little off frequency.
+2. Tick **Receive APRS with an SDR**, click **Download rtl_fm** the first time (from rtlsdrblog/rtl-sdr-blog on GitHub; it also runs the RTL-SDR Blog V4), and **Save**.
+3. Start the TNC. Dire Wolf now listens through the SDR: stations, objects, messages and bulletins show as heard by radio. With an amateur callsign, the IGate can also pass what it hears to the internet.
+
+How it works: CommsUnit runs rtl_fm and feeds its audio to Dire Wolf, from a copy of direwolf.conf with nothing that transmits (no sound card output, push to talk, beacons, digipeating or IGate to radio). **Beacon**, **Digipeater** and **Transmit level calibration** are hidden while it's on. RTL-SDRs only, and each SDR does one band, so the one for APRS can't also receive aircraft or ships. The SDR needs the WinUSB driver (**Install driver**, above). Untick it and **Save** to go back to a radio.
 
 ### Getting ready to go offline
 

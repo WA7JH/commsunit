@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.47.1.0")]
+[assembly: AssemblyVersion("3.48.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.47.1.0")]
+[assembly: AssemblyFileVersion("3.48.0.0")]
 
 namespace CommsUnit
 {
@@ -4262,7 +4262,7 @@ namespace CommsUnit
             var fr1 = R(true, 4, 9, At(-6, -2), At(6, 3)); var fr2 = R(true, 3, 7, At(-9, 8), At(-2, 12)); var cut = R(true, 3, 8, At(-4, -12), At(0, -4));
             var cargo = R(true, 4, 10, At(2, -20), At(2, -8)); var anch = P(true, At(-1.5, 6)); var late = R(true, 3, 8, At(-2, 20), At(-2, 10));
             Caption(evs, 120500, 2, "Ferries and ships", "Ferries are double-ended. The bridge at the front shows red and green; the one at the back shows white.", "sh:366772980");
-            Caption(evs, 150000, 2, "Ferries and ships", "USCG ACTIVE: tagged Coast Guard vessels flash their hull orange and white.", "sh:366999101");
+            Caption(evs, 150000, 2, "Ferries and ships", "USCG ACTIVE: Coast Guard ships show their real colors: cutters white with the red and blue stripe, icebreakers red, buoy tenders black.", "sh:366999101");
             Caption(evs, 180000, 2, "Ferries and ships", "This ship showed only its MMSI until its name arrived: now it's PACIFIC STAR.", "sh:366999107");
             Caption(evs, 205000, 2, "Ferries and ships", "PACIFIC TANKER is at anchor: white anchor lights fore and aft. Buoys flash their charted patterns.", "sh:538999103");
             for (int ms = 120000; ms < 240000; ms += 4000)
@@ -11192,7 +11192,7 @@ namespace CommsUnit
                 {
                     if (double.IsNaN(s.Lat)) continue;
                     string n = NameOf(s).ToUpperInvariant().Trim(), role = ShipTag(s.Mmsi, n) ??
-                        (System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}") ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : WsfMmsi.Contains(s.Mmsi) || IsWsf(n, s.Type) ? "wsf" : "");
+                        (MapIcons.IsCg(s.Mmsi, n, s.Type) ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : WsfMmsi.Contains(s.Mmsi) || IsWsf(n, s.Type) ? "wsf" : "");
                     r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = NameOf(s), N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.Seen).TotalSeconds,
                         Alt = int.MinValue, Spd = s.Sog < 0 ? -1 : (int)Math.Round(s.Sog), Trk = s.Cog < 0 ? -1 : (int)Math.Round(s.Cog), Ship = true, Sail = s.Type == 36 || s.Status == 8 });
                 }
@@ -11206,6 +11206,20 @@ namespace CommsUnit
             name = (name ?? "").ToUpperInvariant().Trim();
             var sv = Links.SharedTag("sh", mmsi) ?? (name.Length > 0 ? Links.SharedTag("sh", name) : null);
             return sv == null ? null : NormRole(sv);
+        }
+        // The word on your own tag line for this ship (icebreaker, tender, cutter...), for the Coast Guard ship's class.
+        public static string ShipClassWord(string mmsi, string name)
+        {
+            string text = Settings.Get("shRoles"); if (string.IsNullOrEmpty(text)) return null;
+            name = (name ?? "").ToUpperInvariant().Trim();
+            foreach (var raw in text.Split('\n'))
+            {
+                bool pv; var l = Links.StripPrivate(raw.Trim(), out pv).Trim(); if (l.Length == 0 || l.StartsWith("#")) continue;
+                int sp = l.LastIndexOfAny(new[] { ' ', '\t', ',' }); if (sp < 1) continue;
+                string key = l.Substring(0, sp).Trim().TrimEnd(',').ToUpperInvariant();
+                if (key == mmsi || (name.Length > 0 && key == name)) return l.Substring(sp + 1).Trim().ToLowerInvariant();
+            }
+            return null;
         }
         static string OwnShipTag(string mmsi, string name)
         {
@@ -11224,7 +11238,7 @@ namespace CommsUnit
         public static string NormRole(string r)
         {
             r = (r ?? "").Trim().ToLowerInvariant();
-            if (r == "highlight" || r == "hi" || r == "hl") return "hl"; if (r == "coastguard" || r == "uscg" || r == "coast" || r == "cg") return "cg";
+            if (r == "highlight" || r == "hi" || r == "hl") return "hl"; if (r == "coastguard" || r == "uscg" || r == "coast" || r == "cg" || r == "cutter" || r == "icebreaker" || r == "tender" || r == "buoytender") return "cg";
             if (r == "police" || r == "law") return "law"; if (r == "sar" || r == "rescue") return "sar"; if (r == "ferry" || r == "wsf") return "wsf";
             return null;
         }
@@ -11445,13 +11459,16 @@ namespace CommsUnit
             { "ais-sdrplay", new[] { "jvde-github/AIS-catcher", @"^AIS-catcher\.SDRPLAY\.x64\.zip$", "AIS-catcher.exe" } },
             { "adsb", new[] { "gvanem/Dump1090", @"(?i)(x64|win64|64).*\.zip$|\.zip$", "dump1090.exe" } },
             { "zadig", new[] { "pbatard/libwdi", @"(?i)^zadig-[\d.]+\.exe$", "zadig.exe" } },
+            // 3.48.0: rtl_fm, for APRS from an RTL-SDR (the RTL-SDR Blog build, which also runs the V4)
+            { "rtlfm", new[] { "rtlsdrblog/rtl-sdr-blog", @"^Release\.zip$", "rtl_fm.exe" } },
         };
 
         public static string ExePath(string tool)
         {
             string d = Path.Combine(Dir, tool), exe = Tools[tool][2];
             if (!Directory.Exists(d)) return null;
-            return Directory.GetFiles(d, exe, SearchOption.AllDirectories).FirstOrDefault()
+            var all = Directory.GetFiles(d, exe, SearchOption.AllDirectories);
+            return all.FirstOrDefault(f => f.IndexOf("x64", StringComparison.OrdinalIgnoreCase) >= 0) ?? all.FirstOrDefault()   // rtl_fm comes in x64 and x86 folders
                 ?? (tool == "zadig" ? Directory.GetFiles(d, "*.exe").FirstOrDefault() : null);
         }
         public static string Status(string tool) { lock (gate) { string s; return ToolState.TryGetValue(tool, out s) ? s : ExePath(tool) != null ? "ready" : "missing"; } }
@@ -11570,6 +11587,102 @@ namespace CommsUnit
                 bool sdr = w == "adsb" ? Settings.Get("adsbSource") == "sdr" : Settings.Get("aisSource") == "sdr";
                 if (sdr) { try { Start(w); } catch (Exception ex) { Log.Write("SDR: " + ex.Message); } }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- 3.48.0: APRS, receive only, from an SDR
+    // For a station with an RTL-SDR and no radio that can transmit (no license needed). The APRS TNC (Dire Wolf) runs
+    // from a copy of direwolf.conf that reads its audio from rtl_fm (ADEVICE stdin null, 24000 samples a second) and has
+    // nothing that transmits: no sound card output, push to talk, beacons, digipeating or igate to radio. Everything else
+    // (the map, messages and bulletins heard, the igate to the internet) works as with a radio. One SDR per band, as before.
+    static class SdrAprs
+    {
+        static readonly object gate = new object();
+        static Process rtl; static readonly Queue<string> tail = new Queue<string>();
+        public static bool On { get { return Settings.Get("aprsSdr") == "on"; } }
+        public static int Index { get { int i; return int.TryParse(Settings.Get("aprsSdrIndex"), out i) && i >= 0 ? i : 0; } }
+        public static string Freq { get { var f = Settings.Get("aprsSdrFreq"); double d; return f != null && double.TryParse(f, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d) && d >= 24 && d <= 1700 ? d.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) : "144.390"; } }
+        public static string Gain { get { var g = (Settings.Get("aprsSdrGain") ?? "").Trim(); double d; return g.Length > 0 && double.TryParse(g, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d) && d >= 0 && d <= 60 ? g : ""; } }
+        public static int Ppm { get { int p; return int.TryParse(Settings.Get("aprsSdrPpm"), out p) && p > -200 && p < 200 ? p : 0; } }
+        public static string RtlArgs() { return "-d " + Index + " -M fm -f " + Freq + "M -s 24000 -E dc" + (Gain.Length > 0 ? " -g " + Gain : "") + (Ppm != 0 ? " -p " + Ppm : "") + " -"; }
+        public static string[] Tail() { lock (gate) return tail.ToArray(); }
+        public static Dictionary<string, object> State()
+        {
+            return new Dictionary<string, object> { { "on", On }, { "index", Index }, { "freq", Freq }, { "gain", Settings.Get("aprsSdrGain") ?? "" }, { "ppm", Ppm }, { "tool", Sdr.Status("rtlfm") }, { "running", Running }, { "args", RtlArgs() } };
+        }
+        public static bool Running { get { lock (gate) return rtl != null && !rtl.HasExited; } }
+        public static void Set(Dictionary<string, object> b)
+        {
+            Func<string, string> str = k => b.ContainsKey(k) && b[k] != null ? Convert.ToString(b[k], System.Globalization.CultureInfo.InvariantCulture) : null;
+            if (b.ContainsKey("index")) Settings.Set("aprsSdrIndex", str("index"));
+            if (b.ContainsKey("freq")) Settings.Set("aprsSdrFreq", str("freq"));
+            if (b.ContainsKey("gain")) Settings.Set("aprsSdrGain", str("gain") ?? "");
+            if (b.ContainsKey("ppm")) Settings.Set("aprsSdrPpm", str("ppm") ?? "0");
+            if (b.ContainsKey("on"))
+            {
+                bool on = b["on"] is bool ? (bool)b["on"] : str("on") == "true";
+                if (on)
+                {
+                    foreach (var w in new[] { "adsb", "ais" })
+                    {
+                        int i; bool used = (w == "adsb" ? Settings.Get("adsbSource") : Settings.Get("aisSource")) == "sdr" && int.TryParse(Settings.Get(w + "SdrIndex"), out i) && i == Index;
+                        if (used) throw new Exception("That SDR is already receiving " + (w == "adsb" ? "aircraft" : "ships") + ". Each SDR does one band: pick another one, or plug in a second SDR.");
+                    }
+                }
+                Settings.Set("aprsSdr", on ? "on" : "");
+                Log.Write("APRS from an SDR " + (on ? "on: SDR " + (Index + 1) + " on " + Freq + " MHz" : "off"));
+            }
+        }
+        // The run copy of direwolf.conf: audio from rtl_fm, nothing that transmits.
+        static readonly System.Text.RegularExpressions.Regex Drop = new System.Text.RegularExpressions.Regex(@"^\s*(ADEVICE\d*|ARATE|ACHANNELS|PTT|DCD|TXDELAY|TXTAIL|PBEACON|OBEACON|TBEACON|CBEACON|IBEACON|DIGIPEAT|CDIGIPEAT|IGTXVIA|IGTXLIMIT|FX25TX)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        public static string MakeConf(string from)
+        {
+            var src = File.Exists(from) ? File.ReadAllText(from).Replace("\r\n", "\n").Split('\n') : new string[0];
+            var outl = new List<string> { "# Made by CommsUnit from " + from + " for APRS, receive only, from an SDR (rtl_fm). Edit the original, not this copy.",
+                "ADEVICE stdin null", "ARATE 24000", "ACHANNELS 1" };
+            bool other = false;   // channels past 0 belong to other sound cards; this Dire Wolf only has the SDR
+            foreach (var l in src)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(l, @"^\s*CHANNEL\s+(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (m.Success) other = m.Groups[1].Value != "0";
+                if (l.StartsWith(DwConf.DataBegin)) other = true;
+                outl.Add(other || Drop.IsMatch(l) ? "# (receive only, from an SDR) " + l : l);
+            }
+            string outp = Path.Combine(Program.AppDataDir, "direwolf-sdr.conf");
+            File.WriteAllLines(outp, outl);
+            return outp;
+        }
+        // rtl_fm's audio into Dire Wolf's standard input, for as long as Dire Wolf runs.
+        public static void Feed(Process dw, int jobId)
+        {
+            string exe = Sdr.ExePath("rtlfm");
+            if (exe == null) throw new Exception("rtl_fm isn't downloaded yet (Configuration > Connections > APRS from an SDR).");
+            var psi = new ProcessStartInfo(exe, RtlArgs()) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(exe) };
+            var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            p.ErrorDataReceived += (s, e) => { if (e.Data == null) return; lock (gate) { tail.Enqueue(e.Data); while (tail.Count > 40) tail.Dequeue(); } };
+            p.Start(); p.BeginErrorReadLine();
+            lock (gate) rtl = p;
+            Log.Write("APRS from an SDR: started rtl_fm " + psi.Arguments + " for Dire Wolf (job " + jobId + ")");
+            var th = new Thread(() =>
+            {
+                var buf = new byte[4800];
+                try
+                {
+                    var from = p.StandardOutput.BaseStream; var to = dw.StandardInput.BaseStream; int n;
+                    while ((n = from.Read(buf, 0, buf.Length)) > 0) { to.Write(buf, 0, n); to.Flush(); }
+                }
+                catch (Exception ex) { if (!dw.HasExited) Log.Write("APRS from an SDR: audio stopped: " + ex.Message); }
+                try { if (!dw.HasExited) Log.Write("APRS from an SDR: rtl_fm stopped" + (p.HasExited ? " (exit code " + p.ExitCode + "): " + string.Join(" | ", Tail().Skip(Math.Max(0, Tail().Length - 3))) : "")); } catch { }
+                try { dw.StandardInput.Close(); } catch { }   // Dire Wolf then stops too, and is restarted like after a sound card dropout
+            }) { IsBackground = true, Name = "sdr-aprs" };
+            th.Start();
+            dw.Exited += (s, e) => Stop();
+        }
+        public static void Stop()
+        {
+            Process p; lock (gate) { p = rtl; rtl = null; }
+            if (p == null) return;
+            try { if (!p.HasExited) { p.Kill(); p.WaitForExit(3000); } } catch { }
         }
     }
 
@@ -13642,7 +13755,7 @@ namespace CommsUnit
                 }
             var me = Station.Pos();
             return new Dictionary<string, object> { { "ts", now }, { "name", Links.MyName ?? "" }, { "call", Station.Call() ?? "" },
-                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() } };
+                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() }, { "clock", HttpServer.Clock } };
         }
 
         // ---- the Roku channel: the channel's files with this station's address and PIN, as the zip Roku installs
@@ -13657,7 +13770,7 @@ namespace CommsUnit
         public static byte[] RokuZip(string rokuIp)
         {
             var me = Station.Pos();
-            var cfg = new Dictionary<string, object> { { "host", AddressFor(rokuIp) }, { "port", Port }, { "pin", Pin }, { "defaults", Defaults() } };
+            var cfg = new Dictionary<string, object> { { "host", AddressFor(rokuIp) }, { "port", Port }, { "pin", Pin }, { "defaults", Defaults() }, { "clock", HttpServer.Clock } };
             if (me != null) { cfg["lat"] = me["lat"]; cfg["lon"] = me["lon"]; }
             using (var ms = new MemoryStream())
             {
@@ -13870,6 +13983,19 @@ namespace CommsUnit
                 it["fl"] = night ? new Dictionary<string, object> { { "bc", "twr-night" } } : new Dictionary<string, object> { { "st", "twr-day" } };
             }
         }
+        // 3.48.0: Coast Guard ships by class (icebreaker, buoy tender, cutter), from the page's lists (CG_MMSI, CG_CLASS) and your ship tags.
+        public static bool IsCg(string mmsi, string n, int type)
+        {
+            if (Map("cgMmsi", mmsi ?? "") != null || System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}")) return true;
+            return System.Text.RegularExpressions.Regex.IsMatch(n, @"^CGC?\b[ .-]*[A-Z]") && (type <= 0 || type == 35 || type == 55);
+        }
+        static string CgKind(string mmsi, string n)
+        {
+            string w = Ais.ShipClassWord(mmsi, n);
+            if (w == "icebreaker") return "cgIce"; if (w == "tender" || w == "buoytender") return "cgBuoy"; if (w == "cutter") return "cg";
+            string bare = System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(n, @"\s+", " "), @"^((USCGC?|CGC?|COAST ?GUARD)\b[ ./-]*)+", "").Trim();
+            return Map("cgMmsi", mmsi ?? "") ?? Map("cgClass", bare) ?? "cg";
+        }
         public static string ShipKind(Ship v)
         {
             string n = (v.Name ?? "").ToUpperInvariant().Trim(); string kn = System.Text.RegularExpressions.Regex.Replace(n, @"^((M/?V)\b[ ./-]*)+", "").Trim();
@@ -13884,7 +14010,7 @@ namespace CommsUnit
             if (wsf) { string w = System.Text.RegularExpressions.Regex.Replace(n, @"^((WSF|M/?V)\b[ ./-]*)+", "").Trim(); return List("wsfTwo").Contains(w) ? "wsfB" : "wsfA"; }
             var kt = Map("ktMmsi", v.Mmsi) ?? Map("ktFerry", kn); if (kt != null) return kt;
             int t = v.Type;
-            if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}")) return "cg";
+            if (IsCg(v.Mmsi, n, t) || Ais.ShipTag(v.Mmsi, n) == "cg") return CgKind(v.Mmsi, n);
             if (t == 55) return "law"; if (t == 51) return "sar";
             if (t == 58 || v.Mmsi == "367816000" || (System.Text.RegularExpressions.Regex.IsMatch(n, @"^(USNS )?(MERCY|COMFORT)\b") && (t == 35 || n.StartsWith("USNS")))) return "hosp";   // hospital ship
             if (t == 36 || v.Status == 8) return "sail";
@@ -16335,8 +16461,10 @@ namespace CommsUnit
         {
             if (!Program.Tools.Contains(tool)) throw new Exception("Unknown tool: " + tool);
             if (tool == "direwolf" && Demo.Playing) throw new Exception("Presentation mode is replaying a recording, so the radio stays off. Exit presentation mode to start the TNC.");
-            if (tool == "direwolf" && KissTnc.Enabled && !args.Any(a => a.StartsWith("-x"))) return StartKiss(args, auto);
-            if (tool == "direwolf")
+            bool sdrAprs = tool == "direwolf" && SdrAprs.On && !args.Any(a => a.StartsWith("-x"));   // 3.48.0: APRS, receive only, from an SDR
+            if (sdrAprs && Sdr.ExePath("rtlfm") == null) throw new Exception("rtl_fm isn't downloaded yet. Download it under Configuration > Connections > APRS from an SDR.");
+            if (tool == "direwolf" && KissTnc.Enabled && !sdrAprs && !args.Any(a => a.StartsWith("-x"))) return StartKiss(args, auto);
+            if (tool == "direwolf" && !sdrAprs)
             {
                 // Without a sound card in the configuration, Dire Wolf uses the Windows default devices: it would transmit
                 // into the PC speakers and listen to a webcam microphone. Don't start it until one is chosen.
@@ -16421,6 +16549,13 @@ namespace CommsUnit
                 int ci = runArgs.IndexOf("-c"); if (ci >= 0 && ci + 1 < runArgs.Count) runArgs[ci + 1] = q; else { runArgs.Insert(0, q); runArgs.Insert(0, "-c"); }
                 Log.Write("Starting Dire Wolf without beacons, digipeating or igate transmit: " + (RadioShare.Held ?? "Winlink is using the APRS radio"));
             }
+            if (sdrAprs)
+            {
+                if (runArgs == null) runArgs = new List<string>(args);
+                string sc = SdrAprs.MakeConf(ConfPath(runArgs, cwd));
+                int ci = runArgs.IndexOf("-c"); if (ci >= 0 && ci + 1 < runArgs.Count) runArgs[ci + 1] = sc; else { runArgs.Insert(0, sc); runArgs.Insert(0, "-c"); }
+                cat = null; keepStdin = true; stdin = null;
+            }
             var psi = new ProcessStartInfo(exe, BuildArgs(runArgs ?? args))
             {
                 UseShellExecute = false,
@@ -16468,7 +16603,7 @@ namespace CommsUnit
                 else { Line(job, "out", "CommsUnit: CAT push to talk (" + cat.Describe + ") on " + cat.Port + " at " + cat.Baud + " baud."); if (!job.IsCalibration) { AprsCat = cat; RadioShare.OnCatReady(); } }
             }
 
-            if (tool == "direwolf" && Program.IsWindows && Settings.Get("usePty") != "false")
+            if (tool == "direwolf" && Program.IsWindows && Settings.Get("usePty") != "false" && !sdrAprs)
             {
                 try
                 {
@@ -16499,6 +16634,7 @@ namespace CommsUnit
             };
             p.Start();
             Log.Write("Started " + tool + " (job " + job.Id + ", pid " + p.Id + "): " + psi.Arguments + (auto ? " [automatic restart]" : ""));
+            if (sdrAprs) { try { SdrAprs.Feed(p, job.Id); } catch { try { p.Kill(); } catch { } throw; } }
             if (tool == "direwolf") DwLog("--- Started direwolf " + psi.Arguments + (auto ? " (automatic restart)" : ""));
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
@@ -16677,6 +16813,7 @@ namespace CommsUnit
             ShuttingDown = true;
             try { Demo.StopRecording(); } catch { }   // a recording in progress is saved, not lost
             try { Sdr.StopAll(); } catch { }
+            try { SdrAprs.Stop(); } catch { }
             try { DataLinks.StopAll(); } catch { }   // 3.33: the connections' own Dire Wolfs and VARAs
             try { IsCache.Save(); } catch { }
             try { RfCache.Save(); } catch { }
@@ -17545,7 +17682,8 @@ namespace CommsUnit
                                 var b = Body(r);
                                 string act = Str(b, "action") ?? "";
                                 if (act == "install") Sdr.Install(Str(b, "tool"));
-                                else if (act == "installAll") { foreach (var t in new[] { "zadig", "ais", "ais-sdrplay", "adsb" }) if (Sdr.Status(t) != "ready") Sdr.Install(t); }
+                                else if (act == "installAll") { foreach (var t in new[] { "zadig", "ais", "ais-sdrplay", "adsb", "rtlfm" }) if (Sdr.Status(t) != "ready") Sdr.Install(t); }
+                                else if (act == "setAprs") SdrAprs.Set(b);
                                 else if (act == "zadig") Sdr.OpenZadig();
                                 else if (act == "start") Sdr.Start(Str(b, "which"));
                                 else if (act == "stop") Sdr.Stop(Str(b, "which"));
@@ -17562,12 +17700,13 @@ namespace CommsUnit
                             SendJson(s, new Dictionary<string, object> {
                                 { "devices", Sdr.Devices() },
                                 { "tools", new Dictionary<string, object> { { "ais", Sdr.Status(Settings.Get("aisSdrKind") == "sdrplay" ? "ais-sdrplay" : "ais") }, { "adsb", Sdr.Status("adsb") }, { "zadig", Sdr.Status("zadig") } } },
-                                { "all", new Dictionary<string, object> { { "zadig", Sdr.Status("zadig") }, { "ais", Sdr.Status("ais") }, { "ais-sdrplay", Sdr.Status("ais-sdrplay") }, { "adsb", Sdr.Status("adsb") } } },
+                                { "all", new Dictionary<string, object> { { "zadig", Sdr.Status("zadig") }, { "ais", Sdr.Status("ais") }, { "ais-sdrplay", Sdr.Status("ais-sdrplay") }, { "adsb", Sdr.Status("adsb") }, { "rtlfm", Sdr.Status("rtlfm") } } },
+                                { "aprs", SdrAprs.State() },
                                 { "running", new Dictionary<string, object> { { "ais", Sdr.Running("ais") }, { "adsb", Sdr.Running("adsb") } } },
                                 { "index", new Dictionary<string, object> { { "ais", ai }, { "adsb", di } } },
                                 { "args", new Dictionary<string, object> { { "ais", Settings.Get("aisSdrArgs") ?? "" }, { "adsb", Settings.Get("adsbSdrArgs") ?? "" } } },
                                 { "defaults", new Dictionary<string, object> { { "ais", Sdr.DefaultArgs("ais", ai) }, { "adsb", Sdr.DefaultArgs("adsb", di) } } },
-                                { "tail", new Dictionary<string, object> { { "ais", Sdr.Tail("ais") }, { "adsb", Sdr.Tail("adsb") } } } }); return;
+                                { "tail", new Dictionary<string, object> { { "ais", Sdr.Tail("ais") }, { "adsb", Sdr.Tail("adsb") }, { "aprs", SdrAprs.Tail() } } } }); return;
                         }
                     case "/api/adsb":
                         {
@@ -17975,6 +18114,8 @@ namespace CommsUnit
             SendJson(s, Ok());
         }
 
+        // 3.48.0: the clock's format, "24", "12" or "off", for the app, the shared map, the screen saver and the Roku
+        public static string Clock { get { var c = Settings.Get("clock"); return c == "12" || c == "off" ? c : "24"; } }
         void AppSettings(Request r, Stream s)
         {
             if (r.Method == "POST")
@@ -17986,13 +18127,14 @@ namespace CommsUnit
                     if (kv.Key == "runAtLogin") Startup.Enabled = on;
                     else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart") Settings.Set(kv.Key, on ? "true" : "false");
                     else if (kv.Key == "units" || kv.Key == "msgState") Settings.Set(kv.Key, Convert.ToString(kv.Value));
+                    else if (kv.Key == "clock") { var c = Convert.ToString(kv.Value); Settings.Set("clock", c == "12" || c == "off" ? c : "24"); }
                 }
             }
             SendJson(s, new Dictionary<string, object> {
                 { "keepRunning", Settings.Get("keepRunning") == "true" }, { "autoStart", Settings.Get("autoStart") == "true" },
                 { "autoRestart", Jobs.AutoRestart }, { "dwLog", Jobs.DwLogPath ?? "" },
                 { "runAtLogin", Startup.Enabled }, { "background", Program.Background }, { "units", Settings.Get("units") ?? "mi" },
-                { "msgState", Settings.Get("msgState") ?? "" }
+                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }
             });
         }
 

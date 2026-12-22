@@ -79,7 +79,7 @@ In **Configuration > Connections**, click **Rename** on the APRS card and give i
 | --- | --- |
 | Send an APRS message or use WLNK-1, SMS, WXBOT | **Messages** |
 | Put a shelter or road closure on the map | **Map > Add object** |
-| See aircraft or ships | **Configuration > Aircraft and ships** |
+| See aircraft or ships | **Configuration > Connections > Add a connection** (Aircraft, Ships or SDR receiver) |
 | Fill in and send ICS forms | **ICS forms** |
 | Link with other CommsUnits | [Link your stations](#2-link-your-stations) |
 | Show the map on a TV, Roku or screen saver | **Configuration > Station > Share the map** |
@@ -95,7 +95,7 @@ Linked CommsUnits share one map, one chat, ICS forms and messages, over a LAN, A
 
 ### Pair two stations
 
-1. On both computers: **Configuration > Connections > Other CommsUnits**, tick **Let this station link with other CommsUnits**, give it a name (`Kitsap EOC`, `Shelter 2`), and **Save**. Allow CommsUnit through the Windows firewall if asked (port 7373, and UDP 7374 for finding stations nearby).
+1. On both computers: **Configuration > Other CommsUnits**, tick **Let this station link with other CommsUnits**, give it a name (`Kitsap EOC`, `Shelter 2`), and **Save**. Allow CommsUnit through the Windows firewall if asked (port 7373, and UDP 7374 for finding stations nearby).
 2. Stations on the same network show up with a **Pair** button. A station farther away is added by address and port, with its kind of network.
 3. Click **Pair**. The other station shows a 6-digit code: type it on the station that asked.
 4. Check that both show the same **security code**. If they don't, unpair and pair again.

@@ -477,6 +477,8 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 @media (prefers-reduced-motion: reduce){.acico.cg > path,.acico.law > path,.acico.fire > path,.acico.med > path{animation:none}}
 section[data-page="map"]:fullscreen{background:var(--chassis);padding:14px;overflow:auto}
 section[data-page="map"]:fullscreen #mapBox{height:calc(100vh - 150px)}
+.clockchip{font-variant-numeric:tabular-nums;font-weight:600;cursor:default}
+.mapclock{background:rgba(20,27,33,.78);color:#e8eef2;font:600 13px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:5px 8px;border-radius:6px;pointer-events:none}
 #mapBox:fullscreen{width:100vw;height:100vh;border-radius:0}
 .mapfull-ctl a{display:flex!important;align-items:center;justify-content:center}
 body.mapOnly aside.rail,body.mapOnly header.top{display:none}
@@ -498,7 +500,7 @@ body.mapOnly #mapPop,body.mapOnly #objPanel{display:none}
 .acico.sar > path{animation:sh-sar 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){.acico.sar > path{animation:none}}
 .acico.shico > path{animation:none}
-.acico.shico.cg > path:first-child,.acico.shico.sar > path:first-child{animation:ac-cg 1.2s ease-in-out infinite}
+.acico.shico.sar > path:first-child{animation:ac-cg 1.2s ease-in-out infinite}
 .acico.shico.law > path:first-child{animation:ac-law 1.2s ease-in-out infinite}
 .acico .hb{animation:sh-hb 1s steps(1,end) infinite}@keyframes sh-hb{0%{opacity:1}50%{opacity:.06}}
 @media (prefers-reduced-motion: reduce){.acico.shico > path:first-child{animation:none}}
@@ -905,6 +907,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <header class="top">
     <div><h1 id="pageTitle">Station</h1><div class="sub" id="pageSub"></div></div>
     <div class="right" id="topChips">
+      <span class="chip clockchip" id="chipClock" title="Local time on this computer"></span>
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
       <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
       <button class="chip nightbtn" id="nightBtn" type="button" aria-pressed="false" title="Night mode: dim red, to keep your night vision (Ctrl+Shift+N)" aria-label="Night mode">☾</button>
@@ -990,6 +993,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with the TNC running</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="nightAuto" data-nosave> Night mode at sunset, off at sunrise (at the station's position). The ☾ button at the top, or Ctrl+Shift+N, switches it by hand.</label>
         <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
+        <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select></div>
         <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>
         <p class="hint" style="margin-top:4px"><a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
         <p class="hint" style="margin-top:8px">Automatic starts use the options you last started the TNC with. Right-click the tray icon to open the window, start or stop the TNC, or quit.</p>
@@ -1527,19 +1531,149 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
 
     <div class="panel" id="connPanel">
-      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option></optgroup><optgroup label="A feed or link over the network"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option></optgroup></select></span></h2>
+      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option><option value="aprssdr">APRS, receive only, from an SDR (no license needed)</option></optgroup><optgroup label="A feed or link over the network"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option></optgroup></select></span></h2>
       <p class="muted small" id="connIntro" style="margin:-4px 0 10px">A connection is a radio, how it connects (a radio sound modem, a TNC, or direct to the radio) and what it's for: APRS, Winlink or Packet; ADS-B or AIS for an SDR. A radio CommsUnit can tune can share functions; any other radio has one.</p>
       <div id="connNotice" class="note" hidden style="margin-bottom:10px"></div>
-      <h3 class="conn-h">Radio connections</h3>
+      <h3 class="conn-h">Radios</h3>
       <div id="connFilt" class="chips conn-filt" role="group" aria-label="Show connections for" hidden></div>
       <div id="connList" class="conn-list"></div>
       <div id="connWiz" class="conn-wiz" hidden></div>
       <h3 class="conn-h">Feeds and links <span class="muted small" style="font-weight:400">: data that arrives over a network</span></h3>
       <div id="feedList" class="conn-list"></div>
-      <h3 class="conn-h">Ports for other programs</h3>
+    </div>
+  <div class="panel" id="isTxPanel">
+    <h2>Internet (APRS-IS)</h2>
+    <p class="hint" style="margin-top:-4px">Lets CommsUnit send your position, your objects and messages over the internet, even with the radio off. APRS-IS needs your callsign's passcode before it accepts anything you send.</p>
+    <label class="check"><input type="checkbox" id="isTx"> Transmit to APRS-IS</label>
+    <div class="fields" style="grid-template-columns:1fr auto 2fr;align-items:end;margin-top:10px">
+      <div class="field"><label class="l" for="isPass">APRS-IS passcode</label><input id="isPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
+      <div class="field"><button class="btn" id="isGen">Generate from my callsign</button></div>
+      <div class="field"><span class="hint" id="isGenHint">For your own licensed callsign only (Station callsign in Configuration).</span></div>
+    </div>
+    <div class="fields" style="grid-template-columns:2fr auto;align-items:end;margin-top:6px">
+      <div class="field"><label class="l" for="isBcn">Position beacon over the internet</label><select id="isBcn"><option value="0">Off</option><option value="same">Same schedule as my radio beacon</option><option value="10">Every 10 minutes</option><option value="20">Every 20 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select></div>
+      <div class="field"><button class="btn" id="isBcnNow">Send beacon now</button></div>
+    </div>
+    <div class="small" id="isIgNote" style="margin-top:6px;display:none"></div>
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary save" id="isTxSave">Save</button><span class="state" id="isTxState"></span></div>
+    <p class="hint" style="margin-top:8px">Safeguards: at most 20 packets a minute, the same packet at most once every 20 seconds, and every packet sent is shown on the Station page and written to the log.</p>
+    <h3 style="margin:16px 0 4px;font-size:14px">Also send as</h3>
+    <p class="hint" style="margin:0 0 8px">For objects sent under a club or group callsign you're authorized to use, such as your club's call. APRS-IS only takes packets from the callsign that logged in, so CommsUnit logs in a second time as that call. Used for objects only; your position beacon always uses your own call.</p>
+    <div class="fields" style="grid-template-columns:1fr 1fr auto;align-items:end">
+      <div class="field"><label class="l" for="isAlsoCall">Club or group callsign</label><input id="isAlsoCall" class="mono" maxlength="9" placeholder="KC7Z" autocapitalize="characters"></div>
+      <div class="field"><label class="l" for="isAlsoPass">Its APRS-IS passcode</label><input id="isAlsoPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
+      <div class="field"><button class="btn" id="isAlsoGen" type="button">Generate passcode</button></div>
+    </div>
+    <div class="row" style="margin-top:8px;gap:8px;align-items:center"><button class="btn primary save" id="isAlsoSave" type="button">Save</button><button class="btn sm ghost" id="isAlsoRemove" type="button">Remove</button><span class="state" id="isAlsoState"></span></div>
+  </div>
+  <div class="panel" id="acPanel" >
+    <h2>Aircraft (ADS-B)</h2>
+    <p class="hint" style="margin-top:-4px">Shows aircraft from an ADS-B receiver on your network, such as dump1090, readsb or a FlightAware or FlightRadar24 feeder. This is a CommsUnit setting, not part of the Dire Wolf file, and it applies right away. The Aircraft box on the Map page shows or hides them; they keep being collected either way. To stop collecting, choose Off here.</p>
+    <div class="srcpick" role="radiogroup" aria-label="Where aircraft come from">
+      <label><input type="radio" name="acSrc" value="remote"> <b>I already have a receiver or feeder</b><span>Connect to it over the network.</span></label>
+      <label><input type="radio" name="acSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the decoder for you.</span></label>
+      <label><input type="radio" name="acSrc" value="off"> <b>Off</b></label>
+    </div>
+    <div id="acSdrBox" class="sdrbox" style="display:none" data-which="adsb"></div>
+    <div class="fields" id="acRemoteBox" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end">
+      <div class="field"><label class="l" for="acHost">Receiver address</label><input id="acHost" class="mono" placeholder="127.0.0.1"></div>
+      <div class="field"><label class="l" for="acPortSel">Port</label><select id="acPortSel"><option value="std">30003</option><option value="custom">Use a different port</option></select><input id="acPort" class="mono" type="number" min="1" max="65535" style="display:none;margin-top:6px" aria-label="Port number"></div>
+      <div class="field"><label class="l" for="acMode">Format</label><select id="acMode"><option value="sbs">Decoded positions (BaseStation, usually port 30003)</option><option value="raw">Raw messages (usually port 30002)</option></select></div>
+      <div class="field"><button class="btn" id="acSave">Connect</button></div>
+    </div>
+    <div class="state" id="acState" style="margin-top:8px"></div>
+    <h3 style="margin:16px 0 4px;font-size:14px">More aircraft sources</h3>
+    <p class="hint" style="margin:0 0 6px">Use these at the same time as the source above, for example a 978 MHz UAT receiver (dump978-fa or skyaware978) next to your 1090 MHz feeder. A plane heard by more than one source shows once. <b>Decoded aircraft list</b> is the aircraft.json file that dump1090-fa, dump978-fa, readsb and tar1090 publish, such as <span class="mono">http://192.168.1.20/skyaware978/data/aircraft.json</span>; CommsUnit reads it about once a second.</p>
+    <div id="acFeeds"></div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="acFeedAdd">Add a source</button><button class="btn primary save" id="acFeedSave">Save sources</button></div>
+    <h3 style="margin:16px 0 4px;font-size:14px">Tail numbers and owners</h3>
+    <p class="hint" style="margin:0 0 8px">US tail numbers are worked out from each aircraft's address. Owner and model come from the FAA's public aircraft registry, a free download of about 60 MB that refreshes monthly. Law enforcement aircraft flash red and blue, firefighting red and amber, and medical blue and white, going by the owner's name and the callsign.</p>
+    <div class="row" style="gap:10px"><button class="btn sm" id="acRegGet">Download FAA registry</button><span class="small muted" id="acRegState"></span></div>
+    <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="acTypeLookup" checked> Look up each aircraft's type online (hexdb.io) so it's drawn with the right shape</label>
+    <p class="hint" style="margin:2px 0 0 26px">Each aircraft is looked up once and the answer is saved, so shapes work offline afterwards. Your feeder's own type codes (readsb or tar1090 aircraft lists) and the FAA registry are used first. <span id="acTypeCount"></span></p>
+    <h3 style="margin:16px 0 4px;font-size:14px">Emergency squawks</h3>
+    <p class="hint" style="margin:0 0 8px">Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700 (emergency), or broadcasting an ADS-B emergency, flash red on the map and raise a red banner at the top of CommsUnit with an alarm. Silence stops the sound for that aircraft; it keeps flashing until the code changes.</p>
+    <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
+      <label class="check"><input type="checkbox" id="emgSound" checked> Sound the alarm</label>
+      <label class="small" style="display:flex;align-items:center;gap:8px">Volume <input type="range" id="emgVol" min="0.05" max="1" step="0.05" value="0.6" style="width:140px"></label>
+      <label class="check"><input type="checkbox" id="emgSkip7600"> No sound for 7600 (radio failure)</label>
+      <button class="btn sm" id="emgTest">Test alarm</button>
+    </div>
+    <h3 style="margin:16px 0 4px;font-size:14px">Send aircraft to APRS</h3>
+    <p class="hint" style="margin:0 0 8px">Any aircraft can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the aircraft turns, climbs, descends or changes speed; parked aircraft slow down to every 30 minutes. At most 10 aircraft and ships are sent at once, and each counts toward the usual transmit limits.</p>
+    <label class="check"><input type="checkbox" id="acsAuto"> Automatically send law enforcement, firefighting, medical and Coast Guard aircraft</label>
+    <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
+      <div class="field"><label class="l" for="acsAutoVia">Send by</label><select id="acsAutoVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
+      <div class="field"><label class="l" for="acsAutoEvery">Update</label><select id="acsAutoEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
+      <div class="field"><label class="l" for="acsAutoPath">Path</label><input id="acsAutoPath" class="mono" value="WIDE2-1"></div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="acsAutoSave">Save</button><span class="small muted" id="acsNow"></span></div>
+  </div>
+  <div class="panel" id="shPanel">
+    <h2>Ships (AIS)</h2>
+    <p class="hint" style="margin-top:-4px">Shows ships from AIS, the marine position system. The Ships box on the Map page shows or hides them; they keep being tracked either way. To stop, choose Off here.</p>
+    <div class="srcpick" role="radiogroup" aria-label="Where ships come from">
+      <label><input type="radio" name="shSrc" value="remote"> <b>I already have an AIS receiver</b><span>Connect to it over the network (NMEA, usually port 10110).</span></label>
+      <label><input type="radio" name="shSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the AIS-catcher decoder for you.</span></label>
+      <label><input type="radio" name="shSrc" value="off"> <b>Off</b></label>
+    </div>
+    <div id="shSdrBox" class="sdrbox" style="display:none" data-which="ais"></div>
+    <div class="fields" id="shRemoteBox" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end">
+      <div class="field"><label class="l" for="shHost">Receiver address</label><input id="shHost" class="mono" placeholder="127.0.0.1"></div>
+      <div class="field"><label class="l" for="shPort">Port</label><input id="shPort" class="mono" type="number" min="1" max="65535" placeholder="10110"></div>
+      <div class="field"><label class="l" for="shProto">Connection</label><select id="shProto"><option value="tcp">TCP (CommsUnit connects to the receiver)</option><option value="udp">UDP (the receiver sends to this computer)</option></select></div>
+      <div class="field"><button class="btn" id="shSave">Connect</button></div>
+    </div>
+    <div class="state" id="shState" style="margin-top:8px"></div>
+    <div id="shWebBox" style="margin-top:12px">
+      <label class="check"><input type="checkbox" id="shWebOn" checked> Get ship names from AIS-catcher's web view</label>
+      <span class="hint" style="display:block">Ships send their name only about every 6 minutes. AIS-catcher's web view lists every ship it already knows, so new ships are named right away. CommsUnit reads it when it connects and every 3 minutes.</span>
+      <div class="row" style="margin-top:6px;gap:8px;align-items:flex-end">
+        <div class="field" style="flex:1;min-width:240px;margin:0"><label class="l" for="shWeb">Web view address</label><input id="shWeb" class="mono" placeholder="http://127.0.0.1:8100"></div>
+        <button class="btn primary save" id="shWebSave" type="button">Save address</button>
+        <button class="btn sm ghost" id="shWebReset" type="button" title="Go back to the usual address">Use the default</button>
+      </div>
+      <div class="state" id="shWebState" style="margin-top:6px"></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), icebreaker or tender (a Coast Guard icebreaker or buoy tender, in its own colors), law, sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div>
+    <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The Name this ship button in a ship's window adds lines here for you.</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shNamesSave" type="button">Save names</button></div>
+    <h3 style="margin:16px 0 4px;font-size:14px">Send ships to APRS</h3>
+    <p class="hint" style="margin:0 0 8px">Any ship can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the ship turns or changes speed; ships at anchor or tied up slow down to every 30 minutes. Ships count toward the same 10-at-once limit as aircraft.</p>
+    <label class="check"><input type="checkbox" id="shsAuto"> Automatically send:</label>
+    <div class="row" style="gap:16px;margin:6px 0 0 26px;flex-wrap:wrap">
+      <label class="check small"><input type="checkbox" id="shsShips" checked> Coast Guard, law enforcement and search-and-rescue vessels</label>
+      <label class="check small"><input type="checkbox" id="shsWsf"> Washington State Ferries</label>
+    </div>
+    <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
+      <div class="field"><label class="l" for="shsVia">Send by</label><select id="shsVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
+      <div class="field"><label class="l" for="shsEvery">Update</label><select id="shsEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
+      <div class="field"><label class="l" for="shsPath">Path</label><input id="shsPath" class="mono" value="WIDE2-1"></div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="shsSave">Save</button></div>
+  </div>
+  <div class="panel" id="sdrPanel">
+    <h2>SDR receivers on this computer</h2>
+    <p class="hint" style="margin-top:-4px">RTL-SDR dongles (RTL-SDR Blog V3 and V4, NooElec, FlightAware Pro Stick), Airspy, HackRF and SDRplay. Each SDR listens to one band, so aircraft and ships need one each.</p>
+    <div id="sdrList"></div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" id="sdrScan">Look again</button><span class="small muted" id="sdrNote"></span></div>
+    <div class="row" style="margin-top:10px;gap:8px;align-items:center"><button class="btn sm" id="sdrGetAll" title="Downloads Zadig, AIS-catcher (both versions), dump1090 and rtl_fm now, so SDR setup works later without the internet">Download SDR tools for offline use</button><span class="small muted" id="sdrAllNote"></span></div>
+  </div>
+  <div class="panel" id="apSdrPanel">
+    <h2>APRS from an SDR</h2>
+    <p class="hint" style="margin-top:-4px">Receive only, for a station with an RTL-SDR and no radio that can transmit. No license needed. Dire Wolf decodes APRS from the SDR, and everything heard shows on the map and in Messages as from a radio. Beacons, digipeating and anything else that transmits by radio are off. Each SDR does one band, so this one can't also receive aircraft or ships.</p>
+    <div id="apSdrBox"></div>
+  </div>
+    <div class="panel" id="portsPanel">
+      <h2>Ports for other programs</h2>
       <div id="portBox"></div>
-      <div id="lkBlock" hidden>
-      <h3 style="margin:18px 0 6px;font-size:14px">Other CommsUnits</h3>
+    </div>
+    <div class="panel" id="lkPanel">
+      <h2>Other CommsUnits</h2>
+      <div id="lkBlock">
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
         <label class="check"><input type="checkbox" id="lkOn"> Let this station link with other CommsUnits</label>
         <div class="field" style="min-width:180px"><label class="l" for="lkName">This station's name</label><input id="lkName" placeholder="Your callsign"></div>
@@ -1751,31 +1885,6 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <span class="muted small" id="calState"></span>
       </div>
     </div>
-  <div class="panel" id="isTxPanel">
-    <h2>Internet (APRS-IS)</h2>
-    <p class="hint" style="margin-top:-4px">Lets CommsUnit send your position, your objects and messages over the internet, even with the radio off. APRS-IS needs your callsign's passcode before it accepts anything you send.</p>
-    <label class="check"><input type="checkbox" id="isTx"> Transmit to APRS-IS</label>
-    <div class="fields" style="grid-template-columns:1fr auto 2fr;align-items:end;margin-top:10px">
-      <div class="field"><label class="l" for="isPass">APRS-IS passcode</label><input id="isPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
-      <div class="field"><button class="btn" id="isGen">Generate from my callsign</button></div>
-      <div class="field"><span class="hint" id="isGenHint">For your own licensed callsign only (Station callsign in Configuration).</span></div>
-    </div>
-    <div class="fields" style="grid-template-columns:2fr auto;align-items:end;margin-top:6px">
-      <div class="field"><label class="l" for="isBcn">Position beacon over the internet</label><select id="isBcn"><option value="0">Off</option><option value="same">Same schedule as my radio beacon</option><option value="10">Every 10 minutes</option><option value="20">Every 20 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select></div>
-      <div class="field"><button class="btn" id="isBcnNow">Send beacon now</button></div>
-    </div>
-    <div class="small" id="isIgNote" style="margin-top:6px;display:none"></div>
-    <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary save" id="isTxSave">Save</button><span class="state" id="isTxState"></span></div>
-    <p class="hint" style="margin-top:8px">Safeguards: at most 20 packets a minute, the same packet at most once every 20 seconds, and every packet sent is shown on the Station page and written to the log.</p>
-    <h3 style="margin:16px 0 4px;font-size:14px">Also send as</h3>
-    <p class="hint" style="margin:0 0 8px">For objects sent under a club or group callsign you're authorized to use, such as your club's call. APRS-IS only takes packets from the callsign that logged in, so CommsUnit logs in a second time as that call. Used for objects only; your position beacon always uses your own call.</p>
-    <div class="fields" style="grid-template-columns:1fr 1fr auto;align-items:end">
-      <div class="field"><label class="l" for="isAlsoCall">Club or group callsign</label><input id="isAlsoCall" class="mono" maxlength="9" placeholder="KC7Z" autocapitalize="characters"></div>
-      <div class="field"><label class="l" for="isAlsoPass">Its APRS-IS passcode</label><input id="isAlsoPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
-      <div class="field"><button class="btn" id="isAlsoGen" type="button">Generate passcode</button></div>
-    </div>
-    <div class="row" style="margin-top:8px;gap:8px;align-items:center"><button class="btn primary save" id="isAlsoSave" type="button">Save</button><button class="btn sm ghost" id="isAlsoRemove" type="button">Remove</button><span class="state" id="isAlsoState"></span></div>
-  </div>
   <div class="panel" id="aaPanel">
     <h2>Answering queries</h2>
     <label class="check"><input type="checkbox" id="aaOn" checked> Answer queries sent to my callsign automatically</label>
@@ -1784,102 +1893,6 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <div class="panel" id="wlPanel">
     <h2>Winlink</h2>
     <div id="wlCfg"></div>
-  </div>
-  <div class="panel" id="acPanel" >
-    <h2>Aircraft (ADS-B)</h2>
-    <p class="hint" style="margin-top:-4px">Shows aircraft from an ADS-B receiver on your network, such as dump1090, readsb or a FlightAware or FlightRadar24 feeder. This is a CommsUnit setting, not part of the Dire Wolf file, and it applies right away. The Aircraft box on the Map page shows or hides them; they keep being collected either way. To stop collecting, choose Off here.</p>
-    <div class="srcpick" role="radiogroup" aria-label="Where aircraft come from">
-      <label><input type="radio" name="acSrc" value="remote"> <b>I already have a receiver or feeder</b><span>Connect to it over the network.</span></label>
-      <label><input type="radio" name="acSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the decoder for you.</span></label>
-      <label><input type="radio" name="acSrc" value="off"> <b>Off</b></label>
-    </div>
-    <div id="acSdrBox" class="sdrbox" style="display:none" data-which="adsb"></div>
-    <div class="fields" id="acRemoteBox" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end">
-      <div class="field"><label class="l" for="acHost">Receiver address</label><input id="acHost" class="mono" placeholder="127.0.0.1"></div>
-      <div class="field"><label class="l" for="acPortSel">Port</label><select id="acPortSel"><option value="std">30003</option><option value="custom">Use a different port</option></select><input id="acPort" class="mono" type="number" min="1" max="65535" style="display:none;margin-top:6px" aria-label="Port number"></div>
-      <div class="field"><label class="l" for="acMode">Format</label><select id="acMode"><option value="sbs">Decoded positions (BaseStation, usually port 30003)</option><option value="raw">Raw messages (usually port 30002)</option></select></div>
-      <div class="field"><button class="btn" id="acSave">Connect</button></div>
-    </div>
-    <div class="state" id="acState" style="margin-top:8px"></div>
-    <h3 style="margin:16px 0 4px;font-size:14px">More aircraft sources</h3>
-    <p class="hint" style="margin:0 0 6px">Use these at the same time as the source above, for example a 978 MHz UAT receiver (dump978-fa or skyaware978) next to your 1090 MHz feeder. A plane heard by more than one source shows once. <b>Decoded aircraft list</b> is the aircraft.json file that dump1090-fa, dump978-fa, readsb and tar1090 publish, such as <span class="mono">http://192.168.1.20/skyaware978/data/aircraft.json</span>; CommsUnit reads it about once a second.</p>
-    <div id="acFeeds"></div>
-    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="acFeedAdd">Add a source</button><button class="btn primary save" id="acFeedSave">Save sources</button></div>
-    <h3 style="margin:16px 0 4px;font-size:14px">Tail numbers and owners</h3>
-    <p class="hint" style="margin:0 0 8px">US tail numbers are worked out from each aircraft's address. Owner and model come from the FAA's public aircraft registry, a free download of about 60 MB that refreshes monthly. Law enforcement aircraft flash red and blue, firefighting red and amber, and medical blue and white, going by the owner's name and the callsign.</p>
-    <div class="row" style="gap:10px"><button class="btn sm" id="acRegGet">Download FAA registry</button><span class="small muted" id="acRegState"></span></div>
-    <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
-    <label class="check" style="margin-top:12px"><input type="checkbox" id="acTypeLookup" checked> Look up each aircraft's type online (hexdb.io) so it's drawn with the right shape</label>
-    <p class="hint" style="margin:2px 0 0 26px">Each aircraft is looked up once and the answer is saved, so shapes work offline afterwards. Your feeder's own type codes (readsb or tar1090 aircraft lists) and the FAA registry are used first. <span id="acTypeCount"></span></p>
-    <h3 style="margin:16px 0 4px;font-size:14px">Emergency squawks</h3>
-    <p class="hint" style="margin:0 0 8px">Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700 (emergency), or broadcasting an ADS-B emergency, flash red on the map and raise a red banner at the top of CommsUnit with an alarm. Silence stops the sound for that aircraft; it keeps flashing until the code changes.</p>
-    <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
-      <label class="check"><input type="checkbox" id="emgSound" checked> Sound the alarm</label>
-      <label class="small" style="display:flex;align-items:center;gap:8px">Volume <input type="range" id="emgVol" min="0.05" max="1" step="0.05" value="0.6" style="width:140px"></label>
-      <label class="check"><input type="checkbox" id="emgSkip7600"> No sound for 7600 (radio failure)</label>
-      <button class="btn sm" id="emgTest">Test alarm</button>
-    </div>
-    <h3 style="margin:16px 0 4px;font-size:14px">Send aircraft to APRS</h3>
-    <p class="hint" style="margin:0 0 8px">Any aircraft can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the aircraft turns, climbs, descends or changes speed; parked aircraft slow down to every 30 minutes. At most 10 aircraft and ships are sent at once, and each counts toward the usual transmit limits.</p>
-    <label class="check"><input type="checkbox" id="acsAuto"> Automatically send law enforcement, firefighting, medical and Coast Guard aircraft</label>
-    <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
-      <div class="field"><label class="l" for="acsAutoVia">Send by</label><select id="acsAutoVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
-      <div class="field"><label class="l" for="acsAutoEvery">Update</label><select id="acsAutoEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
-      <div class="field"><label class="l" for="acsAutoPath">Path</label><input id="acsAutoPath" class="mono" value="WIDE2-1"></div>
-    </div>
-    <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="acsAutoSave">Save</button><span class="small muted" id="acsNow"></span></div>
-  </div>
-  <div class="panel" id="shPanel">
-    <h2>Ships (AIS)</h2>
-    <p class="hint" style="margin-top:-4px">Shows ships from AIS, the marine position system. The Ships box on the Map page shows or hides them; they keep being tracked either way. To stop, choose Off here.</p>
-    <div class="srcpick" role="radiogroup" aria-label="Where ships come from">
-      <label><input type="radio" name="shSrc" value="remote"> <b>I already have an AIS receiver</b><span>Connect to it over the network (NMEA, usually port 10110).</span></label>
-      <label><input type="radio" name="shSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the AIS-catcher decoder for you.</span></label>
-      <label><input type="radio" name="shSrc" value="off"> <b>Off</b></label>
-    </div>
-    <div id="shSdrBox" class="sdrbox" style="display:none" data-which="ais"></div>
-    <div class="fields" id="shRemoteBox" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end">
-      <div class="field"><label class="l" for="shHost">Receiver address</label><input id="shHost" class="mono" placeholder="127.0.0.1"></div>
-      <div class="field"><label class="l" for="shPort">Port</label><input id="shPort" class="mono" type="number" min="1" max="65535" placeholder="10110"></div>
-      <div class="field"><label class="l" for="shProto">Connection</label><select id="shProto"><option value="tcp">TCP (CommsUnit connects to the receiver)</option><option value="udp">UDP (the receiver sends to this computer)</option></select></div>
-      <div class="field"><button class="btn" id="shSave">Connect</button></div>
-    </div>
-    <div class="state" id="shState" style="margin-top:8px"></div>
-    <div id="shWebBox" style="margin-top:12px">
-      <label class="check"><input type="checkbox" id="shWebOn" checked> Get ship names from AIS-catcher's web view</label>
-      <span class="hint" style="display:block">Ships send their name only about every 6 minutes. AIS-catcher's web view lists every ship it already knows, so new ships are named right away. CommsUnit reads it when it connects and every 3 minutes.</span>
-      <div class="row" style="margin-top:6px;gap:8px;align-items:flex-end">
-        <div class="field" style="flex:1;min-width:240px;margin:0"><label class="l" for="shWeb">Web view address</label><input id="shWeb" class="mono" placeholder="http://127.0.0.1:8100"></div>
-        <button class="btn primary save" id="shWebSave" type="button">Save address</button>
-        <button class="btn sm ghost" id="shWebReset" type="button" title="Go back to the usual address">Use the default</button>
-      </div>
-      <div class="state" id="shWebState" style="margin-top:6px"></div>
-    </div>
-    <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), law, sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div>
-    <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The Name this ship button in a ship's window adds lines here for you.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shNamesSave" type="button">Save names</button></div>
-    <h3 style="margin:16px 0 4px;font-size:14px">Send ships to APRS</h3>
-    <p class="hint" style="margin:0 0 8px">Any ship can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the ship turns or changes speed; ships at anchor or tied up slow down to every 30 minutes. Ships count toward the same 10-at-once limit as aircraft.</p>
-    <label class="check"><input type="checkbox" id="shsAuto"> Automatically send:</label>
-    <div class="row" style="gap:16px;margin:6px 0 0 26px;flex-wrap:wrap">
-      <label class="check small"><input type="checkbox" id="shsShips" checked> Coast Guard, law enforcement and search-and-rescue vessels</label>
-      <label class="check small"><input type="checkbox" id="shsWsf"> Washington State Ferries</label>
-    </div>
-    <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
-      <div class="field"><label class="l" for="shsVia">Send by</label><select id="shsVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
-      <div class="field"><label class="l" for="shsEvery">Update</label><select id="shsEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
-      <div class="field"><label class="l" for="shsPath">Path</label><input id="shsPath" class="mono" value="WIDE2-1"></div>
-    </div>
-    <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="shsSave">Save</button></div>
-  </div>
-  <div class="panel" id="sdrPanel">
-    <h2>SDR receivers on this computer</h2>
-    <p class="hint" style="margin-top:-4px">RTL-SDR dongles (RTL-SDR Blog V3 and V4, NooElec, FlightAware Pro Stick), Airspy, HackRF and SDRplay. Each SDR listens to one band, so aircraft and ships need one each.</p>
-    <div id="sdrList"></div>
-    <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" id="sdrScan">Look again</button><span class="small muted" id="sdrNote"></span></div>
-    <div class="row" style="margin-top:10px;gap:8px;align-items:center"><button class="btn sm" id="sdrGetAll" title="Downloads Zadig, AIS-catcher (both versions) and dump1090 now, so SDR setup works later without the internet">Download SDR tools for offline use</button><span class="small muted" id="sdrAllNote"></span></div>
   </div>
   <div class="panel" id="addrPanel">
     <h2>Address search</h2>
@@ -2210,7 +2223,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gEnter" checked> It enters</label><label class="check"><input type="checkbox" id="gLeave" checked> It leaves</label>
             <label class="check"><input type="checkbox" id="gDwellOn"> It stays longer than</label><input id="gDwell" type="number" min="1" value="15" style="width:5em"> <span class="small">minutes</span></div></div>
         <div class="field" style="grid-column:1/-1"><span class="l">Alerts</span>
-          <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gSound" checked> On screen, with a sound</label><label class="check"><input type="checkbox" id="gLinked"> Tell linked stations (CommsUnit chat)</label></div>
+          <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gSound" checked> On screen, with a sound</label><button type="button" class="btn sm" id="gTest" title="Plays the three chimes: enters, leaves, stays too long">Test</button><label class="check"><input type="checkbox" id="gLinked"> Tell linked stations (CommsUnit chat)</label></div>
           <div class="row" style="gap:8px;margin-top:8px;align-items:center"><span class="small">APRS message to</span><input id="gAprs" maxlength="9" placeholder="call, optional" style="width:9em;text-transform:uppercase"></div></div>
       </div>
       <div class="state" id="geoState" style="margin-top:10px"></div>
@@ -4308,11 +4321,24 @@ async function loadAppSettings(){
   try { APPSET = await api('/api/settings'); } catch(e){ return; }
   $('#setClose').value = APPSET.keepRunning ? 'keep' : 'stop'; $('#setAuto').checked = APPSET.autoStart; $('#setRestart').checked = APPSET.autoRestart !== false; $('#setLogin').checked = APPSET.runAtLogin;
   UNITS = APPSET.units || 'mi'; $('#setUnits').value = UNITS;
+  CLOCK.fmt = APPSET.clock || '24'; $('#setClock').value = CLOCK.fmt; CLOCK.tick();
 }
 async function saveAppSetting(o){ try { APPSET = await api('/api/settings', o); toast('Saved'); } catch(e){ toast(e.message, true); } }
 $('#setClose').onchange = () => saveAppSetting({keepRunning: $('#setClose').value==='keep'});
 $('#setAuto').onchange = () => saveAppSetting({autoStart: $('#setAuto').checked});
 $('#setRestart').onchange = () => saveAppSetting({autoRestart: $('#setRestart').checked});
+$('#setClock').onchange = async () => { CLOCK.fmt = $('#setClock').value; CLOCK.tick(); await saveAppSetting({clock: CLOCK.fmt}); };
+// 3.48.0: a clock, local time, 24- or 12-hour (App behavior), at the top and on the map (useful in full screen)
+const CLOCK = {
+  fmt:'24',
+  text(d, secs){ if (this.fmt === 'off') return ''; return d.toLocaleTimeString([], {hour: this.fmt === '12' ? 'numeric' : '2-digit', minute:'2-digit', second: secs ? '2-digit' : undefined, hour12: this.fmt === '12'}); },
+  tick(){
+    const d = new Date(), t = this.text(d, true), c = $('#chipClock');
+    if (c) { c.textContent = t; c.hidden = !t; c.title = 'Local time · ' + d.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'}); }
+    const m = document.getElementById('mapClock'); if (m) { m.textContent = this.text(d, false); m.hidden = !t; }
+  }
+};
+setInterval(() => CLOCK.tick(), 1000); CLOCK.tick();
 $('#setDwLog').onclick = e => { e.preventDefault(); openDwLog(); };
 // 3.33.1: CommsUnit's own log, newest at the bottom
 const APPLOG = {
@@ -5498,27 +5524,27 @@ const CONN = {
       <div class="cc-acts"><button class="btn sm ghost" data-cedit="${c.id}">Change</button><button class="btn sm ghost" data-cdel="${c.id}">Remove</button>${c.iface !== 'tnc' && c.adevIn && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" type="button" data-ctone="${c.id}" title="A steady tone to set this radio's transmit level and check power, SWR and ALC">Transmit tone</button>` : ''}${c.iface !== 'tnc' && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" data-cmkaprs="${c.id}" title="Move APRS to this connection. The connection APRS is on now takes this one's place as a data connection.">Use for APRS</button>` : ''}${vk.map(k => this.vara[k] || c[k + 'Exe'] ? `<button class="btn sm ghost" data-cvara="${c.id}:${k}">Open VARA ${k.toUpperCase()}</button>` : '').join('')}${call}</div>${log}</div>`;
   },
   sdrCard(){
-    const a = typeof ADSB !== 'undefined' && ADSB.cfg && ADSB.cfg.on && ADSB.cfg.source === 'sdr', s = typeof SHIPS !== 'undefined' && SHIPS.cfg && SHIPS.cfg.source === 'sdr';
-    if (!a && !s) return '';
-    const fns = (a ? ['adsb'] : []).concat(s ? ['ais'] : []);
+    const a = typeof ADSB !== 'undefined' && ADSB.cfg && ADSB.cfg.on && ADSB.cfg.source === 'sdr', s = typeof SHIPS !== 'undefined' && SHIPS.cfg && SHIPS.cfg.source === 'sdr', ap = sdrRxOnly();
+    if (!a && !s && !ap) return '';
+    const fns = (ap ? ['aprs'] : []).concat(a ? ['adsb'] : []).concat(s ? ['ais'] : []);
     return `<div class="conn-card" data-conn="sdr" data-fn="${fns.join(' ')}"><div class="cc-top"><b>SDR receivers</b><div class="chips">${fns.map(f => `<span class="chip fn-${f}">${this.FN[f]}</span>`).join('')}<span class="chip lock">Receive only</span></div></div>
-      <div class="cc-sub">SDR on this computer${a ? ' · aircraft on 1090 MHz' : ''}${s ? ' · ships on 161.975 and 162.025 MHz' : ''}</div>
-      <div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="air:SDR receivers">Change</button></div></div>`;
+      <div class="cc-sub">SDR on this computer${ap ? ' · APRS on ' + esc(SDRUI.st.aprs.freq) + ' MHz' : ''}${a ? ' · aircraft on 1090 MHz' : ''}${s ? ' · ships on 161.975 and 162.025 MHz' : ''}</div>
+      <div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="radio:${ap && !a && !s ? 'APRS from an SDR' : 'SDR receivers'}">Change</button></div></div>`;
   },
   feedCards(){
     const out = [], card = (name, chip, sub, go, st) => `<div class="conn-card feed"><div class="cc-top"><b>${name}</b><div class="chips"><span class="chip">${chip}</span></div></div><div class="cc-sub">${sub}</div>${st ? `<div class="cc-st">${st}</div>` : ''}<div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="${go}">Change</button></div></div>`;
     const is = this.isCard(); if (is) out.push(is);
     const ac = typeof ADSB !== 'undefined' && ADSB.cfg;
-    if (ac && ((ac.on && ac.source !== 'sdr') || (ac.feeds || []).length)) { const n = (ac.on && ac.source !== 'sdr' ? 1 : 0) + (ac.feeds || []).length; out.push(card('Aircraft', 'ADS-B', (ac.on && ac.source !== 'sdr' ? 'From ' + esc(ac.host || 'the network') : '') + ((ac.feeds || []).length ? (ac.on && ac.source !== 'sdr' ? ' + ' : 'From ') + ac.feeds.length + ' feed' + (ac.feeds.length > 1 ? 's' : '') : '') + ' · ' + n + ' source' + (n > 1 ? 's' : ''), 'air:Aircraft (ADS-B)')); }
+    if (ac && ((ac.on && ac.source !== 'sdr') || (ac.feeds || []).length)) { const n = (ac.on && ac.source !== 'sdr' ? 1 : 0) + (ac.feeds || []).length; out.push(card('Aircraft', 'ADS-B', (ac.on && ac.source !== 'sdr' ? 'From ' + esc(ac.host || 'the network') : '') + ((ac.feeds || []).length ? (ac.on && ac.source !== 'sdr' ? ' + ' : 'From ') + ac.feeds.length + ' feed' + (ac.feeds.length > 1 ? 's' : '') : '') + ' · ' + n + ' source' + (n > 1 ? 's' : ''), 'radio:Aircraft (ADS-B)')); }
     const sh = typeof SHIPS !== 'undefined' && SHIPS.cfg;
-    if (sh && (sh.on || (sh.source && sh.source !== 'off')) && sh.source !== 'sdr') out.push(card('Ships', 'AIS', 'From ' + esc((sh.aisHost || 'the network') + (sh.aisPort ? ':' + sh.aisPort : '')), 'air:Ships (AIS)'));
+    if (sh && (sh.on || (sh.source && sh.source !== 'off')) && sh.source !== 'sdr') out.push(card('Ships', 'AIS', 'From ' + esc((sh.aisHost || 'the network') + (sh.aisPort ? ':' + sh.aisPort : '')), 'radio:Ships (AIS)'));
     if ($('#wxsOn') && $('#wxsOn').checked) out.push(card('Weather', 'Tempest', 'Your Tempest, read over your own network', 'page:weather'));
     return out.join('');
   },
   render(){
     if (!$('#connList')) return;
     const aprs = CFM.aprsOn(), lk = typeof LINK !== 'undefined' && (LINK.want || (LINK.d && (LINK.d.on || LINK.d.peers.length)));
-    const radios = (aprs ? this.aprsCard() : '') + this.list.map(c => this.card(c)).join('') + this.sdrCard(), feeds = this.feedCards();
+    const radios = (aprs && !sdrRxOnly() ? this.aprsCard() : '') + this.list.map(c => this.card(c)).join('') + this.sdrCard(), feeds = this.feedCards();
     $('#connIntro').hidden = !radios;
     $('#connNotice').hidden = !this.notice; $('#connNotice').innerHTML = this.notice ? esc(this.notice) + ' <button class="btn sm ghost" type="button" data-cnotice>OK</button>' : '';
     $('#connList').innerHTML = radios || '<p class="hint" style="margin:2px 0 0">No radio connections yet. Use Add a connection to set one up.</p>';
@@ -5654,7 +5680,7 @@ const CONN = {
       h += `<div class="small" style="margin:0 0 6px"><b>What is this connection for?</b> <span class="muted">(tick one; both only for a radio CommsUnit can tune)</span></div>
         <label class="check"><input type="checkbox" name="cwFn" value="winlink"${c.functions.includes('winlink') ? ' checked' : ''}> Winlink <span class="muted">: mail through gateways and peer-to-peer, by packet or VARA</span></label>
         <label class="check"><input type="checkbox" name="cwFn" value="packet"${c.functions.includes('packet') ? ' checked' : ''}> Packet <span class="muted">: the packet terminal, BBSes and nodes</span></label>
-        <p class="hint" style="margin-top:8px">APRS has its own card: ${esc(this.aprsName)}. Aircraft and ships (an SDR) are set up under Aircraft and ships.</p>`;
+        <p class="hint" style="margin-top:8px">APRS has its own card: ${esc(this.aprsName)}. Aircraft, ships and SDR receivers are set up here too, under Feeds and links.</p>`;
     } else if (step === 2) {
       const q = (w.rq || '').toLowerCase(), groups = [['ht', 'Handhelds'], ['mobile', 'Mobiles'], ['hf', 'HF and all-band'], ['base', 'VHF/UHF base'], ['other', 'Not listed']];
       const tag = p => [p.ifaces.some(i => IFX[i].iface === 'tnc' && !IFX[i].mobilinkd) ? 'built-in TNC' : '', p.ifaces.includes('usb') ? 'USB sound and CAT' : '', p.cat || p.tune ? 'CommsUnit can tune it' : ''].filter(Boolean).join(' · ');
@@ -6096,14 +6122,15 @@ $('#connPanel').addEventListener('change', e => {
 });
 $('#connAdd').onchange = async () => {
   const v = $('#connAdd').value; $('#connAdd').value = '';
-  if (v === 'sdr' || v === 'adsb') { CFM.show('air'); CFM.openSection(v === 'sdr' ? 'SDR receivers' : 'Aircraft (ADS-B)'); return; }
-  if (v === 'ais') { CFM.show('air'); CFM.openSection('Ships (AIS)'); return; }
+  if (v === 'sdr' || v === 'adsb') { CFM.show('radio'); CFM.openSection(v === 'sdr' ? 'SDR receivers' : 'Aircraft (ADS-B)'); return; }
+  if (v === 'aprssdr') { CFM.show('radio'); CFM.openSection('APRS from an SDR'); SDRUI.load(); return; }
+  if (v === 'ais') { CFM.show('radio'); CFM.openSection('Ships (AIS)'); return; }
   if (v === 'wx') { go('weather'); return; }
   if (v === 'data') { if (!devLoaded) await loadDevices(); CONN.open(null); return; }
   if (v === 'aprs') { CFM.opened.add('APRS'); CFM.roll(); if (!devLoaded) await loadDevices(); CONN.render(); CONN.openAprs(); return; }
   if (v === 'isrx') { await CONN.isAdd(false); return; }
   if (v === 'internet') { if (!hamCall(MY.call)) { toast('Sending to APRS-IS needs an amateur callsign. Set it in Configuration, Station.', true); return; } await CONN.isAdd(true); return; }
-  if (v === 'link') { LINK.want = true; $('#lkBlock').hidden = false; CONN.render(); $('#lkOn').scrollIntoView({block:'center', behavior:'smooth'}); if (!$('#lkOn').checked) { $('#lkOn').checked = true; toast('Give this station a name, then Save to turn linking on.'); } return; }
+  if (v === 'link') { LINK.want = true; CFM.show('link'); CONN.render(); $('#lkOn').scrollIntoView({block:'center', behavior:'smooth'}); if (!$('#lkOn').checked) { $('#lkOn').checked = true; toast('Give this station a name, then Save to turn linking on.'); } return; }
 };
 $('#connPanel').addEventListener('click', async e => {
   if (e.target.id === 'portSave') { try { const r = await api('/api/connections', {stdPorts:$('#stdPorts').value, privPortBase:$('#privBase').value.trim()}); CONN.ports = r.ports || {}; CONN.dw = r.dw || {}; toast('Ports saved.'); } catch(x){ toast(x.message, true); } CONN.render(); return; }
@@ -6340,7 +6367,7 @@ const NC = {
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('#ncBtn');
-  if (b) { const op = b.dataset.op; if (op === 'panel') { go('setup'); CFM.show('radio'); setTimeout(() => { const m = $('#lkMesh'); if (m) m.scrollIntoView({block:'center'}); }, 300); } else if (op === 'release') NC.act('release'); else NC.act(op); return; }
+  if (b) { const op = b.dataset.op; if (op === 'panel') { go('setup'); CFM.show('link'); setTimeout(() => { const m = $('#lkMesh'); if (m) m.scrollIntoView({block:'center'}); }, 300); } else if (op === 'release') NC.act('release'); else NC.act(op); return; }
   const t = e.target.closest('[data-ncop],[data-ncbk],[data-ncbkok],[data-ncsetcall]'); if (!t) return;
   if (t.dataset.ncop) NC.act(t.dataset.ncop);
   else if (t.hasAttribute('data-ncbkok')) { sessionStorage.setItem('dws.bkSeen', '1'); NC.show(NC.d); }
@@ -6387,7 +6414,7 @@ const HOSTCHIP = {
 };
 setInterval(async () => { if (!HOSTCHIP.d || !(HOSTCHIP.d.on || HOSTCHIP.d.linkOn)) return; try { HOSTCHIP.show(await api('/api/links')); } catch(e){} }, 30000);
 $('#soChip').addEventListener('click', async () => { if (LINK.d && LINK.d.signedOff) await LINK.rejoin(); else { LINK.d = LINK.d || HOSTCHIP.d; await LINK.signOff(); } try { HOSTCHIP.show(LINK.d); } catch(e){} });
-$('#hostChip').addEventListener('click', () => { go('setup'); try { CFM.show('radio', true); } catch(e){} setTimeout(() => { const h = [...document.querySelectorAll('#lkMesh h4')].find(x => /Services host/.test(x.textContent)); if (h) h.scrollIntoView({block:'center'}); }, 200); });
+$('#hostChip').addEventListener('click', () => { go('setup'); try { CFM.show('link', true); } catch(e){} setTimeout(() => { const h = [...document.querySelectorAll('#lkMesh h4')].find(x => /Services host/.test(x.textContent)); if (h) h.scrollIntoView({block:'center'}); }, 200); });
 const GW = {
   d:null,
   panel(d){
@@ -6488,7 +6515,7 @@ const LINK = {
   async load(){ try { this.d = await api('/api/links'); } catch(e){ return; } this.render(); },
   render(){
     const d = this.d; if (!d || !$('#lkList')) return;
-    $('#lkBlock').hidden = !(d.on || d.peers.length || this.want);
+    // 3.48.0: Other CommsUnits has its own page now, so its settings always show there
     if (typeof CONN !== 'undefined') CONN.render();
     if (document.activeElement && !document.activeElement.closest('#lkName,#lkPort')) { $('#lkOn').checked = d.on; $('#lkName').value = d.name || ''; $('#lkPort').value = d.port || ''; }
     let h = d.signedOff ? `<div class="note tip" style="margin:0 0 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span><b>You signed off</b> from the linked network at ${this.hm(d.signedOff)}. Your pairings are kept; this station works on its own until you rejoin.</span><button class="btn sm primary" type="button" id="lkRejoin">Rejoin</button></div>` : '';
@@ -6764,11 +6791,28 @@ const GEO = {
     MAP.map.on('click', onClick);
     this.pick = {end, undo:() => { pts.pop(); line.setLatLngs(pts); }};
   },
+  // 3.48.0: a soft chime of its own, so a geofence can't be mistaken for the aircraft emergency alarm. Two sine notes, each
+  // with its octave, fading like a bell: enters E5 then A5, leaves A5 then E5, stays too long A5 twice. Volume follows the
+  // emergency alarm's slider.
+  chime(kind){
+    const ctx = EMG.audio(); if (!ctx) return;
+    const notes = {enter:[659.25, 880], leave:[880, 659.25], stay:[880, 880]}[kind] || [880, 880];
+    const out = ctx.createGain(); out.gain.value = Math.max(0.02, Math.min(1, EMG.prefs().vol)) * 0.6; out.connect(ctx.destination);
+    notes.forEach((f, i) => {
+      const t = ctx.currentTime + 0.02 + i * 0.28;
+      [[f, 0.8, 1.1], [f * 2, 0.18, 0.6]].forEach(([fr, peak, len]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = fr;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.05);
+      });
+    });
+  },
+  testChimes(){ ['enter', 'leave', 'stay'].forEach((k, i) => setTimeout(() => this.chime(k), i * 1600)); },
   // an alert from the host
   alert(a){
     this.st.log = [a].concat(this.st.log || []).slice(0, 200);
     toast('Geofence: ' + a.text);
-    if (a.sound) try { EMG.burst(); } catch(e){}
+    if (a.sound) try { this.chime(a.what === 'entered' ? 'enter' : a.what === 'left' ? 'leave' : 'stay'); } catch(e){}
     const n = document.createElement('div'); n.className = 'note warn'; n.innerHTML = `<b>Geofence</b> ${esc(a.text)} <a href="#" data-geogo="${esc(a.lat)},${esc(a.lon)}">Show</a> <a href="#" data-geox>Dismiss</a>`;
     document.querySelector('.notestack').appendChild(n); setTimeout(() => n.remove(), 10 * 60000);
     if ($('#geoDlg').classList.contains('show') && !this.cur) this.list();
@@ -6796,12 +6840,15 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-geogo]'); if (g) { e.preventDefault(); const [la, lo] = g.dataset.geogo.split(',').map(Number); go('map'); setTimeout(() => MAP.map && MAP.map.setView([la, lo], Math.max(MAP.map.getZoom(), 14)), 100); }
   const x = e.target.closest('[data-geox]'); if (x) { e.preventDefault(); x.closest('.note').remove(); }
 });
+$('#gTest').onclick = () => GEO.testChimes();
 const CFM = {
   groups:[
     {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Go-kit','Windows service','Share the map','Updates']},
-    {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
+    // 3.48.0: Connections holds radios, feeds and links (APRS-IS, aircraft, ships, SDR receivers) and ports for other
+    // programs; Other CommsUnits has its own entry. The old Aircraft and ships entry is gone (its sections moved here).
+    {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','Aircraft (ADS-B)','Ships (AIS)','SDR receivers','APRS from an SDR','Ports for other programs','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
+    {id:'link', name:'Other CommsUnits', h:['Other CommsUnits']},
     {id:'aprs', name:'APRS', h:['Beacon','Answering queries','Tactical names','Digipeater','Internet gateway']},
-    {id:'air', name:'Aircraft and ships', h:['Aircraft (ADS-B)','Ships (AIS)','SDR receivers']},
     {id:'wl', name:'Winlink', h:['Winlink']},
     {id:'addr', name:'Address search', h:['Address search']}
   ],
@@ -6821,7 +6868,7 @@ const CFM = {
       p.addEventListener('change', e => { if (e.target.matches('input[type=checkbox]') && e.target.closest('label.check')) return; if (e.target.matches('input,select,textarea')) this.dirty.add(id); });
       p.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => this.dirty.delete(id), 50); });
     });
-    let last = 'station'; try { last = localStorage.getItem('dws.cfgGroup') || 'station'; } catch(e){}
+    let last = 'station'; try { last = localStorage.getItem('dws.cfgGroup') || 'station'; } catch(e){} if (last === 'air') last = 'radio';
     this.show(this.groups.some(g => g.id===last) ? last : 'station', true);
   },
   show(id, quiet){
@@ -6831,7 +6878,8 @@ const CFM = {
       open.forEach(pid => this.dirty.delete(pid));
     }
     this.cur = id; try { localStorage.setItem('dws.cfgGroup', id); } catch(e){}
-    if (id === 'radio') setTimeout(() => { CONN.load(); LINK.load(); }, 0);
+    if (id === 'air') id = 'radio';   // saved jumps from before 3.48.0
+    if (id === 'radio' || id === 'link') setTimeout(() => { CONN.load(); LINK.load(); if (id === 'radio') SDRUI.load(); }, 0);
     if (id === 'aprs') setTimeout(() => DG.load(), 0);
     $$('#cfForm .panel').forEach(p => { if (p.dataset.cfg) p.style.display = p.dataset.cfg === id ? '' : 'none'; });
     $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length) d.style.display = ps.some(p => p.dataset.cfg === id) ? '' : 'none'; });   // the "by hand" fold-out belongs to Radio
@@ -6844,13 +6892,13 @@ const CFM = {
   key(p){ const h = p.querySelector('h2'); return h ? (h.firstChild ? h.firstChild.textContent : h.textContent).trim() : ''; },
   dwAprs(){ return !$$('[name=tncType]').some(r => r.checked && r.value === 'kiss'); },
   tncChosen(){ return $$('[name=tncType]').some(r => r.checked); },
-  aprsOn(){ return this.opened.has('APRS') || this.aprsSet() || (typeof TNC !== 'undefined' && TNC.running); },
+  aprsOn(){ return sdrRxOnly() || this.opened.has('APRS') || this.aprsSet() || (typeof TNC !== 'undefined' && TNC.running); },
   aprsSet(){ const t = CF.text || ''; return !!(getDirective(t, 'ADEVICE') || getDirective(t, 'PTT') || /CAT PTT/.test(t)) || !this.dwAprs(); },
   ROLL(){
     const t = (typeof CF !== 'undefined' && CF.text) || '', act = k => !!getDirective(t, k);
     const dw = this.dwAprs(), aprs = this.aprsOn(), chosen = aprs && this.tncChosen();
     const adsbOn = typeof ADSB !== 'undefined' && ADSB.cfg && (ADSB.cfg.on || (ADSB.cfg.feeds || []).length), aisOn = typeof SHIPS !== 'undefined' && SHIPS.cfg && (SHIPS.cfg.on || (SHIPS.cfg.source && SHIPS.cfg.source !== 'off'));
-    const pb = parseKV(getDirective(t, 'PBEACON') || ''), ad = splitQuoted(getDirective(t, 'ADEVICE') || '');
+    const pb = parseKV(getDirective(t, 'PBEACON') || ''), ad = splitQuoted(getDirective(t, 'ADEVICE') || ''), rx = sdrRxOnly();
     return {
       'Station':{show:true, set:!!MY.call, sum:() => [MY.call, MY.lat != null ? (+MY.lat).toFixed(4) + ', ' + (+MY.lon).toFixed(4) : 'no position'].filter(Boolean).join(' · ')},
       'Client ports':{opt:true, set:act('AGWPORT') || act('KISSPORT'), sum:() => 'AGW ' + (getDirective(t, 'AGWPORT') || '8000') + ' · KISS ' + (getDirective(t, 'KISSPORT') || '8001'), add:'Client ports for other programs'},
@@ -6860,21 +6908,24 @@ const CFM = {
       'Share the map':{show:true, set:true, sum:() => { const h = (typeof SHARE !== 'undefined' && SHARE.st) || {}; return h.on ? 'Sharing on port ' + (h.port || 8750) + ((h.saver || {}).on ? ' · screen saver on' : '') + (h.roku ? ' · Roku ' + h.roku : '') : 'Off'; }},
       'Updates':{show:true, set:true, sum:() => { const u = (typeof UPD !== 'undefined' && UPD.st) || {}; return 'CommsUnit ' + (u.current || '') + (u.available ? ' · ' + u.available + ' ready to install' : ' · up to date') + (u.autoInstall ? ' · installs automatically' : ''); }},
       'Winlink':{show:true, set:true, sum:() => { const w = (typeof WLM !== 'undefined' && WLM.st) || {}; return w.remote ? 'Through Net Control' : [w.call || 'No account', w.hasPassword ? 'password saved' : 'no password', w.pat ? 'Pat ready' : 'no Pat'].join(' · '); }},
-      'Connections':{show:true, set:true, sum:() => { const el = document.getElementById('cfgSt_radio'), t = el ? el.textContent : ''; return t && !/^Nothing/.test(t) ? t : 'Your radios, internet and linked CommsUnits'; }},
+      'Connections':{show:true, set:true, sum:() => { const el = document.getElementById('cfgSt_radio'), t = el ? el.textContent : ''; return t && !/^Nothing/.test(t) ? t : 'Your radios, feeds and links'; }},
+      'Ports for other programs':{show:true, set:true, sum:() => 'KISS, AGW and the other ports programs on this computer can use'},
+      'Other CommsUnits':{show:true, set:true, sum:() => { const d = (typeof LINK !== 'undefined' && LINK.d) || {}; return d.on ? 'Linking on' + ((d.peers || []).length ? ' · ' + d.peers.length + ' station' + (d.peers.length > 1 ? 's' : '') : '') : 'Off: this station doesn\'t link with other CommsUnits'; }},
       'Internet (APRS-IS)':{opt:true, set:typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.tx, sum:() => ISTX.ready() ? 'Sending, logged in and verified' : 'Sending is on, not verified yet', add:'Internet (APRS-IS) sending'},
       'TNC':{show:aprs && !!this.byHand, set:chosen && this.aprsSet(), sum:() => dw ? 'Dire Wolf with a sound card' : 'KISS TNC on ' + ((KTNC.cfg && KTNC.cfg.com) || 'a COM port')},
       'Radio and interface':{show:chosen && dw && !!this.byHand, set:this.aprsSet(), sum:() => ($('#rsRadio') && $('#rsRadio').selectedOptions[0] ? $('#rsRadio').selectedOptions[0].textContent : 'Radio') + ($('#rsIface') && $('#rsIface').selectedOptions[0] ? ' · ' + $('#rsIface').selectedOptions[0].textContent : '')},
       'Sound card':{show:chosen && dw && !!this.byHand, set:!!ad.length, sum:() => ad.length ? ad.join(' / ') : ''},
       'Push to talk':{show:chosen && dw && !!this.byHand, set:act('PTT') || /CAT PTT/.test(t), sum:() => /CAT PTT/.test(t) ? 'CAT command' : getDirective(t, 'PTT') || ''},
       'USB sound adapters':{show:chosen && dw && !!this.byHand, set:true, noroll:true},
-      'Transmit level calibration':{show:chosen && dw && !!(this.byHand || this.calib), set:true, sum:() => 'A steady tone for setting deviation, with the TNC stopped'},
-      'Beacon':{opt:true, set:act('PBEACON') || act('TBEACON'), sum:() => act('TBEACON') ? 'From GPS, SmartBeaconing' : 'Every ' + (pb.every || 10) + ' min' + (pb.via ? ' via ' + pb.via : '') + (getBothBeacon(t) ? ' · radio and internet' : pb.sendto ? ' · internet only' : ' · by radio'), add:'Position beacon'},
+      'Transmit level calibration':{hideIf:rx, show:chosen && dw && !!(this.byHand || this.calib), set:true, sum:() => 'A steady tone for setting deviation, with the TNC stopped'},
+      'Beacon':{hideIf:rx, opt:true, set:act('PBEACON') || act('TBEACON'), sum:() => act('TBEACON') ? 'From GPS, SmartBeaconing' : 'Every ' + (pb.every || 10) + ' min' + (pb.via ? ' via ' + pb.via : '') + (getBothBeacon(t) ? ' · radio and internet' : pb.sendto ? ' · internet only' : ' · by radio'), add:'Position beacon'},
       'Answering queries':{show:true, set:true, sum:() => $('#aaOn') && $('#aaOn').checked ? 'Answers queries to your callsign' : 'Off'},
       'Tactical names':{opt:true, set:typeof TACT !== 'undefined' && !!(TACT.text || '').trim(), sum:() => (TACT.text || '').trim().split(/\r?\n/).length + ' names', add:'Tactical names'},
-      'Digipeater':{opt:true, set:typeof DG !== 'undefined' && DG.d && !!DG.d.digiMode, sum:() => (DG.d.digiMode === 'wide' ? 'Wide area' : 'Fill-in') + (DG.d.digiCount ? ' · ' + DG.d.digiCount + ' repeated' : ''), add:'Digipeater'},
+      'Digipeater':{hideIf:rx, opt:true, set:typeof DG !== 'undefined' && DG.d && !!DG.d.digiMode, sum:() => (DG.d.digiMode === 'wide' ? 'Wide area' : 'Fill-in') + (DG.d.digiCount ? ' · ' + DG.d.digiCount + ' repeated' : ''), add:'Digipeater'},
       'Internet gateway (IGate)':{opt:true, set:typeof DG !== 'undefined' && DG.d && DG.d.igOn, sum:() => 'Gating' + (DG.d.igUp ? ' · ' + DG.d.igUp + ' up' : '') + (DG.d.igTx ? ' · messages to radio on' : ''), add:'Internet gateway (IGate)'},
       'Aircraft (ADS-B)':{opt:true, set:!!adsbOn, sum:() => ADSB.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (ADSB.cfg.host || 'the network') + ((ADSB.cfg.feeds || []).length ? ' + ' + ADSB.cfg.feeds.length + ' more' : ''), add:'Aircraft (ADS-B)'},
       'Ships (AIS)':{opt:true, set:!!aisOn, sum:() => SHIPS.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From the network', add:'Ships (AIS)'},
+      'APRS from an SDR':{opt:true, set:rx, sum:() => { const a = SDRUI.st.aprs; return 'Receive only · SDR ' + (a.index + 1) + ' on ' + a.freq + ' MHz' + (a.running ? ' · listening' : ''); }, add:'APRS, receive only, from an SDR'},
       'SDR receivers on this computer':{opt:true, set:!!((ADSB.cfg && ADSB.cfg.source === 'sdr') || (SHIPS.cfg && SHIPS.cfg.source === 'sdr')), sum:() => 'Feeding ' + [ADSB.cfg && ADSB.cfg.source === 'sdr' ? 'aircraft' : '', SHIPS.cfg && SHIPS.cfg.source === 'sdr' ? 'ships' : ''].filter(Boolean).join(' and '), add:'SDR receivers on this computer'}
     };
   },
@@ -6929,9 +6980,10 @@ const CFM = {
     const st = {
       station:MY.call || 'No callsign set yet',
       wl:(typeof WLM !== 'undefined' && WLM.st) ? (WLM.st.remote ? 'Through Net Control' : [WLM.st.call || 'No account', WLM.st.hasPassword ? '' : 'no password', WLM.st.pat ? '' : 'no Pat'].filter(Boolean).join(' · ')) : '',
-      radio:[CFM.aprsOn() ? 'APRS' + (typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss' && KTNC.cfg.com ? ' (TNC on ' + KTNC.cfg.com + ')' : cat ? ' (PTT by CAT)' : ptt ? '' : ', not set up') : '', (typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.rxConn && !ISTX.st.tx) ? 'internet (receive only)' : '', (typeof CONN !== 'undefined' && CONN.list.length) ? CONN.list.length + ' data radio' + (CONN.list.length === 1 ? '' : 's') : '', (typeof ISTX !== 'undefined' && ISTX.ready()) ? 'internet' : '', (typeof LINK !== 'undefined' && LINK.d && LINK.d.peers.length) ? LINK.d.peers.length + ' CommsUnit link' + (LINK.d.peers.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') || 'Nothing set up yet',
+      radio:[sdrRxOnly() ? 'APRS from an SDR (receive only)' : CFM.aprsOn() ? 'APRS' + (typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss' && KTNC.cfg.com ? ' (TNC on ' + KTNC.cfg.com + ')' : cat ? ' (PTT by CAT)' : ptt ? '' : ', not set up') : '', (typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.rxConn && !ISTX.st.tx) ? 'internet (receive only)' : '', (typeof CONN !== 'undefined' && CONN.list.length) ? CONN.list.length + ' data radio' + (CONN.list.length === 1 ? '' : 's') : '', (typeof ISTX !== 'undefined' && ISTX.ready()) ? 'internet' : '', (typeof LINK !== 'undefined' && LINK.d && LINK.d.peers.length) ? LINK.d.peers.length + ' CommsUnit link' + (LINK.d.peers.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') || 'Nothing set up yet',
       aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', (typeof DG !== 'undefined' && DG.d && DG.d.digiMode) || has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', (typeof DG !== 'undefined' && DG.d && DG.d.igOn) || has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
       internet:'Sending to APRS-IS: ' + (typeof ISTX !== 'undefined' && ISTX.ready() ? 'on' : 'off') + ' · answers ' + ((typeof GRP !== 'undefined' && GRP.st.autoAnswer) ? 'on' : 'off'),
+      link:(() => { const d = (typeof LINK !== 'undefined' && LINK.d) || {}; return d.on ? 'Linking on' + ((d.peers || []).length ? ' · ' + d.peers.length + ' station' + (d.peers.length > 1 ? 's' : '') : '') : 'Off'; })(),
       air:(() => { try { const n = (ADSB.cfg && ADSB.cfg.on ? 1 : 0) + ((ADSB.cfg && ADSB.cfg.feeds) || []).length; return (n ? n + ' aircraft source' + (n===1?'':'s') : 'No aircraft') + ' · ' + (SHIPS.cfg && (SHIPS.cfg.on || (SHIPS.cfg.source && SHIPS.cfg.source !== 'off')) ? 'ships on' : 'ships off'); } catch(e){ return ''; } })()
     };
     this.groups.forEach(g => { const el = document.getElementById('cfgSt_'+g.id); if (el) el.textContent = st[g.id] || ''; });
@@ -9014,6 +9066,8 @@ const MAP = {
       const DrawC = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn'); b.type='button'; b.id='mapDrawBtn'; b.textContent='Draw'; b.title='Draw an area, line or route as an APRS object'; L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); DRAWTOOL.toggle(); }); return b; }});
       new DrawC({position:'topright'}).addTo(this.map);
       // A small full screen button under the zoom buttons: fills the screen with just the map.
+      const ClockC = L.Control.extend({onAdd(){ const c = L.DomUtil.create('div','mapclock'); c.id = 'mapClock'; c.setAttribute('aria-hidden','true'); return c; }});
+      new ClockC({position:'bottomleft'}).addTo(this.map); CLOCK.tick();
       const FullC = L.Control.extend({onAdd(){ const w = L.DomUtil.create('div','leaflet-bar mapfull-ctl'), a = L.DomUtil.create('a','',w); a.href='#'; a.setAttribute('role','button'); a.id='mapFullCtl'; a.title='Full screen map (Esc to exit)'; a.setAttribute('aria-label', a.title); a.innerHTML = FULL_ICON.on; L.DomEvent.on(a,'click',ev => { L.DomEvent.stop(ev); if (document.fullscreenElement) document.exitFullscreen(); else $('#mapBox').requestFullscreen().catch(() => toast('Full screen isn\'t available here.', true)); }); L.DomEvent.disableClickPropagation(w); return w; }});
       new FullC({position:'topleft'}).addTo(this.map);
       { const a = L.DomUtil.create('a', '', document.querySelector('.mapfull-ctl')); a.href = '#'; a.setAttribute('role', 'button'); a.id = 'mapWinCtl'; a.innerHTML = FULL_ICON.win; L.DomEvent.on(a, 'click', ev => { L.DomEvent.stop(ev); FULLWIN.set(!FULLWIN.on); }); FULLWIN.label(); }
@@ -9222,7 +9276,7 @@ const MAP = {
         + row('Destination', e.dest ? esc(e.dest) : '') + row('Length', e.len ? e.len+' m' : '') + row('Distance', dist) + row('Callsign', e.call ? esc(e.call) : '') + row('MMSI', esc(e.mmsi));
       const stx = ACS.get('S:'+e.mmsi);
       const rows2 = rows + row('To APRS', stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : '');
-      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), 'AIS type: ' + esc(shipTypeName(e)), c.role ? [{law:'Law enforcement',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
+      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), 'AIS type: ' + esc(shipTypeName(e)) + (c.role === 'cg' ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role ? [{law:'Law enforcement',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
         rows2, 'Updated '+fmtTime(e.last), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + (!e.name || e.own ? btn(`data-shname="${esc(e.mmsi)}"`, e.own ? 'Rename' : 'Name this ship') : '') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
     if (e.ac) {
@@ -10292,13 +10346,13 @@ function isWsf(e){
 }
 // Your own ship tags (by MMSI or name), from Configuration or the Highlight button.
 const SHTAGS = {map:new Map(), shared:new Map(), set(text){ this.map = new Map(); String(text||'').split('\n').forEach(l => { l = l.trim().replace(/[\s,]+private\s*$/i, ''); if (!l || l[0]==='#') return; const i = l.search(/[\s,][^\s,]*$/); if (i < 1) return;
-  const k = l.slice(0, i).trim().replace(/,$/,'').toUpperCase(), r = ({highlight:'hl',hi:'hl',hl:'hl',coastguard:'cg',uscg:'cg',coast:'cg',cg:'cg',police:'law',law:'law',sar:'sar',rescue:'sar',ferry:'wsf',wsf:'wsf'})[l.slice(i+1).trim().toLowerCase()]; if (r) this.map.set(k, r); }); },
+  const k = l.slice(0, i).trim().replace(/,$/,'').toUpperCase(), r = ({highlight:'hl',hi:'hl',hl:'hl',coastguard:'cg',uscg:'cg',coast:'cg',cg:'cg',cutter:'cg',icebreaker:'cgIce',tender:'cgBuoy',buoytender:'cgBuoy',police:'law',law:'law',sar:'sar',rescue:'sar',ferry:'wsf',wsf:'wsf'})[l.slice(i+1).trim().toLowerCase()]; if (r) this.map.set(k, r); }); },
   of(e){ const nm = e.name ? String(e.name).toUpperCase().trim() : ''; return this.map.get(String(e.mmsi||'')) || (nm ? this.map.get(nm) : null) || this.shared.get(String(e.mmsi||'')) || (nm ? this.shared.get(nm) : null) || null; } };
 function shipColor(e){
   const tag = SHTAGS.of(e);
   if (HL.has(e.key)) { const c = tag === 'hl' || !tag ? shipColorBase(e) : shipColor(Object.assign({}, e, {key:''})); return Object.assign({}, c, {role:'hl'}); }
   if (tag === 'hl') return Object.assign(shipColorBase(e), {role:'hl'});   // highlight keeps its normal color, rings go yellow
-  if (tag === 'cg') return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
+  if (tag === 'cg' || tag === 'cgIce' || tag === 'cgBuoy') return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
   if (tag === 'law') return {role:'law', fill:'#E5484D', stroke:'#10161B'};
   if (tag === 'sar') return {role:'sar', fill:'#F97316', stroke:'#10161B'};
   return shipColorBase(e);
@@ -10308,7 +10362,7 @@ function isHospShip(e){ return e.type === 58 || /^(USNS )?(MERCY|COMFORT)\b/.tes
 function shipColorBase(e){
   const t = e.type, n = (e.name||'').toUpperCase(), dark = '#10161B';
   if (isHospShip(e)) return {role:'med', fill:'#F2F4F6', stroke:dark};
-  if (/^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
+  if (isCg(e)) return {role:'cg', fill:'#F97316', stroke:'#FFFFFF'};
   if (t===55) return {role:'law', fill:'#E5484D', stroke:dark};
   if (t===51) return {role:'sar', fill:'#F97316', stroke:dark};
   if (t===58) return {role:'med', fill:'#3B82F6', stroke:dark};
@@ -10326,6 +10380,27 @@ const KT_FERRY = {'RICH PASSAGE 1':'ktRP','RICH PASSAGE I':'ktRP','RELIANCE':'kt
 const SHIP_ICONS = {"cargo":{"n":"Container / cargo","b":"<path d=\"M12 0.6C14.52 2.85 15.6 5.6 15.6 7.1V22.4Q15.6 23.4 14.6 23.4H9.4Q8.4 23.4 8.4 22.4V7.1C8.4 5.6 9.48 2.85 12 0.6z\" fill=\"#2F3B45\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"9.6\" y=\"6.6\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#C0392B\"/><rect x=\"11.25\" y=\"6.6\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#2E86C1\"/><rect x=\"12.899999999999999\" y=\"6.6\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#F0B03C\"/><rect x=\"9.6\" y=\"8.5\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#27AE60\"/><rect x=\"11.25\" y=\"8.5\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#8E44AD\"/><rect x=\"12.899999999999999\" y=\"8.5\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#E67E22\"/><rect x=\"9.6\" y=\"10.399999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#C0392B\"/><rect x=\"11.25\" y=\"10.399999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#2E86C1\"/><rect x=\"12.899999999999999\" y=\"10.399999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#F0B03C\"/><rect x=\"9.6\" y=\"12.299999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#27AE60\"/><rect x=\"11.25\" y=\"12.299999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#8E44AD\"/><rect x=\"12.899999999999999\" y=\"12.299999999999999\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#E67E22\"/><rect x=\"9.6\" y=\"14.2\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#C0392B\"/><rect x=\"11.25\" y=\"14.2\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#2E86C1\"/><rect x=\"12.899999999999999\" y=\"14.2\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#F0B03C\"/><rect x=\"9.6\" y=\"16.1\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#27AE60\"/><rect x=\"11.25\" y=\"16.1\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#8E44AD\"/><rect x=\"12.899999999999999\" y=\"16.1\" width=\"1.4\" height=\"1.6\" rx=\"0.15\" fill=\"#E67E22\"/><rect x=\"9\" y=\"18.6\" width=\"6\" height=\"3\" rx=\"0.5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"19.2\" width=\"4.8\" height=\"0.7\" rx=\"0.2\" fill=\"#22303A\"/>","fy":0.6,"ry":23.4,"hw":3.6,"sail":false},"tanker":{"n":"Tanker","b":"<path d=\"M12 0.6C14.52 2.85 15.6 5.6 15.6 7.1V22.4Q15.6 23.4 14.6 23.4H9.4Q8.4 23.4 8.4 22.4V7.1C8.4 5.6 9.48 2.85 12 0.6z\" fill=\"#7B2D26\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"9.4\" y=\"5.6\" width=\"5.2\" height=\"12.4\" rx=\"0.6\" fill=\"#5D6C77\"/><rect x=\"11.7\" y=\"6\" width=\"0.6\" height=\"11.6\" rx=\"0.2\" fill=\"#C9D5DC\"/><circle cx=\"12\" cy=\"11.6\" r=\"1.2\" fill=\"#C9D5DC\"/><rect x=\"9\" y=\"18.6\" width=\"6\" height=\"3\" rx=\"0.5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"19.2\" width=\"4.8\" height=\"0.7\" rx=\"0.2\" fill=\"#22303A\"/>","fy":0.6,"ry":23.4,"hw":3.6,"sail":false},"pass":{"n":"Passenger / cruise","b":"<path d=\"M12 .8C15 .8 16.2 4.6 16.2 7.6V21.4Q16.2 23.2 14.4 23.2H9.6Q7.8 23.2 7.8 21.4V7.6C7.8 4.6 9 .8 12 .8z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"4.2\" width=\"4\" height=\"2\" rx=\"0.5\" fill=\"#22303A\"/><rect x=\"10.4\" y=\"12\" width=\"3.2\" height=\"4.2\" rx=\"1\" fill=\"#3BA3D9\"/><rect x=\"8.3\" y=\"7.6\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"9.8\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"12.0\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"14.2\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"16.4\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"8.3\" y=\"18.6\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"7.6\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"9.8\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"12.0\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"14.2\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"16.4\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"15\" y=\"18.6\" width=\"0.7\" height=\"1.4\" rx=\"0.2\" fill=\"#F08A24\"/><rect x=\"11\" y=\"18.6\" width=\"2\" height=\"2.4\" rx=\"0.6\" fill=\"#C0392B\" stroke=\"#10161B\" stroke-width=\".35\"/>","fy":0.8,"ry":23.2,"hw":4.2,"sail":false},"tug":{"n":"Tug","b":"<path d=\"M12 4.2C15.6 4.2 16.6 7 16.6 10V17.4Q16.6 20 14 20H10Q7.4 20 7.4 17.4V10C7.4 7 8.4 4.2 12 4.2z\" fill=\"#B03A2E\" stroke=\"#10161B\" stroke-width=\"1.4\"/><rect x=\"9.6\" y=\"8.4\" width=\"4.8\" height=\"5\" rx=\"0.6\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.1\" y=\"8.9\" width=\"3.8\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><circle cx=\"12\" cy=\"15.8\" r=\"1\" fill=\"#22282C\"/>","fy":4.2,"ry":20,"hw":4.6,"sail":false},"fish":{"n":"Fishing","b":"<path d=\"M12 3.4C13.959999999999999 5.02 14.8 7.0 14.8 8.5V19.6Q14.8 20.6 13.8 20.6H10.2Q9.2 20.6 9.2 19.6V8.5C9.2 7.0 10.040000000000001 5.02 12 3.4z\" fill=\"#2E6DA4\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"6.6\" width=\"4\" height=\"4\" rx=\"0.5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"7.1\" width=\"3.2\" height=\"0.7\" rx=\"0.2\" fill=\"#22303A\"/><circle cx=\"12\" cy=\"16.6\" r=\"1.7\" fill=\"#F0B03C\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"13.4\" width=\"4.8\" height=\"0.4\" rx=\"0.3\" fill=\"#C9D5DC\"/>","fy":3.4,"ry":20.6,"hw":2.8,"sail":false},"sail":{"n":"Sailing","b":"<path d=\"M12 2.4C14 4.6 14.8 8 14.8 11.6V19.6Q14.8 21.6 12.8 21.6H11.2Q9.2 21.6 9.2 19.6V11.6C9.2 8 10 4.6 12 2.4z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M12 6Q15.6 11.4 12 18.6\" fill=\"#E4ECF0\" stroke=\"#8FA0AB\" stroke-width=\".4\"/><circle cx=\"12\" cy=\"8.4\" r=\".6\" fill=\"#22282C\"/><rect x=\"11.85\" y=\"8.4\" width=\"0.3\" height=\"9.6\" rx=\"0.1\" fill=\"#22282C\"/>","fy":2.4,"ry":21.6,"hw":2.8,"sail":true},"pleasure":{"n":"Pleasure craft","b":"<path d=\"M12 3.6C14.2 5.4 15 8.6 15 11.6V18.8Q15 20.6 13.2 20.6H10.8Q9 20.6 9 18.8V11.6C9 8.6 9.8 5.4 12 3.6z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M9.8 10.6Q12 9.2 14.2 10.6V11.6H9.8z\" fill=\"#3BA3D9\" opacity=\".8\"/><rect x=\"10\" y=\"13\" width=\"4\" height=\"4.2\" rx=\"0.6\" fill=\"#C9D5DC\"/><rect x=\"11\" y=\"20.4\" width=\"2\" height=\"1.2\" rx=\"0.3\" fill=\"#22282C\"/>","fy":3.6,"ry":20.6,"hw":3,"sail":false},"hsc":{"n":"High-speed craft","b":"<path d=\"M9.2 1.8C10.6 3 10.8 6 10.8 8V21.8H7.6V8C7.6 6 7.8 3 9.2 1.8z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M14.8 1.8C16.2 3 16.4 6 16.4 8V21.8H13.2V8C13.2 6 13.4 3 14.8 1.8z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"8.4\" y=\"7.4\" width=\"7.2\" height=\"11.4\" rx=\"1\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.2\" y=\"8\" width=\"5.6\" height=\"1.4\" rx=\"0.4\" fill=\"#22303A\"/><rect x=\"8.4\" y=\"15.2\" width=\"7.2\" height=\"1\" rx=\"0\" fill=\"#2E86C1\"/>","fy":1.8,"ry":21.8,"hw":4.4,"sail":false},"pilot":{"n":"Pilot","b":"<path d=\"M12 3.4C13.959999999999999 4.93 14.8 6.8 14.8 8.3V19.6Q14.8 20.6 13.8 20.6H10.2Q9.2 20.6 9.2 19.6V8.3C9.2 6.8 10.040000000000001 4.93 12 3.4z\" fill=\"#22282C\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"7.6\" width=\"4\" height=\"5\" rx=\"0.6\" fill=\"#F08A24\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"8.1\" width=\"3.2\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><rect x=\"9.4\" y=\"15\" width=\"5.2\" height=\"0.6\" rx=\"0.3\" fill=\"#F2F4F6\"/>","fy":3.4,"ry":20.6,"hw":2.8,"sail":false},"sar":{"n":"Search and rescue","b":"<path d=\"M12 3C14.03 4.62 14.9 6.6 14.9 8.1V20Q14.9 21 13.9 21H10.1Q9.1 21 9.1 20V8.1C9.1 6.6 9.97 4.62 12 3z\" fill=\"#F08A24\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M9.4 9.4h5.2v8.6H9.4z\" fill=\"#22282C\"/><rect x=\"10\" y=\"10\" width=\"4\" height=\"3\" rx=\"0.5\" fill=\"#F2F4F6\"/><rect x=\"10.4\" y=\"10.4\" width=\"3.2\" height=\"0.7\" rx=\"0.2\" fill=\"#22303A\"/>","fy":3,"ry":21,"hw":2.9,"sail":false},"law":{"n":"Law enforcement","b":"<path d=\"M12 3C14.03 4.62 14.9 6.6 14.9 8.1V20Q14.9 21 13.9 21H10.1Q9.1 21 9.1 20V8.1C9.1 6.6 9.97 4.62 12 3z\" fill=\"#1F3A5F\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"8.4\" width=\"4\" height=\"5.4\" rx=\"0.6\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"8.9\" width=\"3.2\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><rect x=\"10\" y=\"13.4\" width=\"2\" height=\"0.8\" rx=\"0.2\" fill=\"#E5484D\"/><rect x=\"12\" y=\"13.4\" width=\"2\" height=\"0.8\" rx=\"0.2\" fill=\"#3B82F6\"/>","fy":3,"ry":21,"hw":2.9,"sail":false},"cg":{"n":"Coast Guard cutter","b":"<path d=\"M12 1.2C14.24 3.18 15.2 5.6000000000000005 15.2 7.1000000000000005V21.8Q15.2 22.8 14.2 22.8H9.8Q8.8 22.8 8.8 21.8V7.1000000000000005C8.8 5.6000000000000005 9.76 3.18 12 1.2z\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M8.9 8.2L15.1 5.6V7.4L8.9 10z\" fill=\"#E5484D\"/><path d=\"M8.9 10.4L15.1 7.8V8.6L8.9 11.2z\" fill=\"#2E86C1\"/><rect x=\"10\" y=\"11.6\" width=\"4\" height=\"4.6\" rx=\"0.6\" fill=\"#E4ECF0\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"12.1\" width=\"3.2\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><circle cx=\"12\" cy=\"19.6\" r=\"1.8\" fill=\"none\" stroke=\"#F0B03C\" stroke-width=\".4\"/>","fy":1.2,"ry":22.8,"hw":3.2,"sail":false},"mil":{"n":"Military","b":"<path d=\"M12 0.8C14.24 3.5 15.2 6.8 15.2 8.3V22.2Q15.2 23.2 14.2 23.2H9.8Q8.8 23.2 8.8 22.2V8.3C8.8 6.8 9.76 3.5 12 0.8z\" fill=\"#7D8A94\" stroke=\"#10161B\" stroke-width=\"0.7\"/><circle cx=\"12\" cy=\"6.4\" r=\"1.1\" fill=\"#5D6C77\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"11.8\" y=\"3.8\" width=\"0.4\" height=\"2.4\" rx=\"0.3\" fill=\"#5D6C77\"/><rect x=\"10.2\" y=\"9.4\" width=\"3.6\" height=\"5.6\" rx=\"0.5\" fill=\"#9AA6AF\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"17.4\" width=\"4.8\" height=\"4.6\" rx=\"0.3\" fill=\"#6B7780\"/><path d=\"M11 19.7h2M12 18.7v2\" stroke=\"#C9D5DC\" stroke-width=\".35\"/>","fy":0.8,"ry":23.2,"hw":3.2,"sail":false},"dredge":{"n":"Dredger","b":"<path d=\"M12 2C14.379999999999999 3.35 15.4 5 15.4 6.5V21Q15.4 22 14.4 22H9.6Q8.6 22 8.6 21V6.5C8.6 5 9.620000000000001 3.35 12 2z\" fill=\"#B7950B\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"9.6\" y=\"13\" width=\"4.8\" height=\"5\" rx=\"0.5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><path d=\"M12 11L12 3.2\" stroke=\"#22282C\" stroke-width=\".9\"/><circle cx=\"12\" cy=\"11\" r=\"1.4\" fill=\"#22282C\"/><rect x=\"10.6\" y=\"2.2\" width=\"2.8\" height=\"1.4\" rx=\"0.3\" fill=\"#22282C\"/>","fy":2,"ry":22,"hw":3.4,"sail":false},"other":{"n":"Other / unknown","b":"<path d=\"M12 2C14.1 3.8 15 6 15 7.5V21Q15 22 14 22H10Q9 22 9 21V7.5C9 6 9.9 3.8 12 2z\" fill=\"#8FA0AB\" stroke=\"#10161B\" stroke-width=\"0.7\"/><rect x=\"10\" y=\"14\" width=\"4\" height=\"4\" rx=\"0.5\" fill=\"#E4ECF0\" stroke=\"#10161B\" stroke-width=\".35\"/>","fy":2,"ry":22,"hw":3,"sail":false},"wsfA":{"n":"Ferry","b":"<path d=\"M12 .8C14.9.8 16.6 3.6 16.6 6.8V17.2C16.6 20.4 14.9 23.2 12 23.2S7.4 20.4 7.4 17.2V6.8C7.4 3.6 9.1.8 12 .8z\" fill=\"#00843D\" stroke=\"#10161B\" stroke-width=\".7\"/><path d=\"M12 2.6C14.1 2.6 15.3 4.6 15.3 7V17C15.3 19.4 14.1 21.4 12 21.4S8.7 19.4 8.7 17V7C8.7 4.6 9.9 2.6 12 2.6z\" fill=\"#F2F4F6\"/><rect x=\"9.8\" y=\"4.6\" width=\"4.4\" height=\"1.6\" rx=\".5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.2\" y=\"5.05\" width=\"3.6\" height=\".6\" rx=\".2\" fill=\"#22303A\"/><rect x=\"9.8\" y=\"17.8\" width=\"4.4\" height=\"1.6\" rx=\".5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.2\" y=\"18.25\" width=\"3.6\" height=\".6\" rx=\".2\" fill=\"#22303A\"/><rect x=\"11\" y=\"10.5\" width=\"2\" height=\"3\" rx=\".9\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"11\" y=\"11.6\" width=\"2\" height=\".8\" fill=\"#00843D\"/><rect x=\"11.25\" y=\"10.6\" width=\"1.5\" height=\".7\" rx=\".35\" fill=\"#22282C\"/><rect x=\"9.4\" y=\"7.6\" width=\"5.2\" height=\".35\" fill=\"#C9D5DC\"/><rect x=\"9.4\" y=\"9.0\" width=\"5.2\" height=\".35\" fill=\"#C9D5DC\"/><rect x=\"9.4\" y=\"14.6\" width=\"5.2\" height=\".35\" fill=\"#C9D5DC\"/><rect x=\"9.4\" y=\"16.0\" width=\"5.2\" height=\".35\" fill=\"#C9D5DC\"/>","fy":0.8,"ry":23.2,"hw":4.6,"sail":false,"wsf":true},"wsfB":{"n":"Ferry","b":"<path d=\"M12 .8C14.9.8 16.6 3.6 16.6 6.8V17.2C16.6 20.4 14.9 23.2 12 23.2S7.4 20.4 7.4 17.2V6.8C7.4 3.6 9.1.8 12 .8z\" fill=\"#00843D\" stroke=\"#10161B\" stroke-width=\".7\"/><path d=\"M12 2.6C14.1 2.6 15.3 4.6 15.3 7V17C15.3 19.4 14.1 21.4 12 21.4S8.7 19.4 8.7 17V7C8.7 4.6 9.9 2.6 12 2.6z\" fill=\"#F2F4F6\"/><rect x=\"9.8\" y=\"4.6\" width=\"4.4\" height=\"1.6\" rx=\".5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.2\" y=\"5.05\" width=\"3.6\" height=\".6\" rx=\".2\" fill=\"#22303A\"/><rect x=\"9.8\" y=\"17.8\" width=\"4.4\" height=\"1.6\" rx=\".5\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.2\" y=\"18.25\" width=\"3.6\" height=\".6\" rx=\".2\" fill=\"#22303A\"/><rect x=\"9.6\" y=\"10.5\" width=\"2\" height=\"3\" rx=\".9\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"9.6\" y=\"11.6\" width=\"2\" height=\".8\" fill=\"#00843D\"/><rect x=\"9.85\" y=\"10.6\" width=\"1.5\" height=\".7\" rx=\".35\" fill=\"#22282C\"/><rect x=\"12.4\" y=\"10.5\" width=\"2\" height=\"3\" rx=\".9\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"12.4\" y=\"11.6\" width=\"2\" height=\".8\" fill=\"#00843D\"/><rect x=\"12.65\" y=\"10.6\" width=\"1.5\" height=\".7\" rx=\".35\" fill=\"#22282C\"/>","fy":0.8,"ry":23.2,"hw":4.6,"sail":false,"wsf":true}};
 // Hospital ship: white hull with red crosses and a green stripe (as Mercy and Comfort are painted), a flashing blue light under way.
 SHIP_ICONS.hosp = {n:'Hospital ship', b:'<path d="M12 0.8C14.4 3.2 15.4 5.9 15.4 7.4V22.2Q15.4 23.2 14.4 23.2H9.6Q8.6 23.2 8.6 22.2V7.4C8.6 5.9 9.6 3.2 12 0.8z" fill="#F2F4F6" stroke="#10161B" stroke-width="0.7"/><rect x="8.75" y="11.2" width="0.5" height="9.6" fill="#1E8449"/><rect x="14.75" y="11.2" width="0.5" height="9.6" fill="#1E8449"/><path d="M11.1 5.2h1.8v1.7h1.7v1.8h-1.7v1.7h-1.8V8.7H9.4V6.9h1.7z" fill="#D62828"/><rect x="9.8" y="12" width="4.4" height="4" rx="0.5" fill="#E4ECF0" stroke="#10161B" stroke-width=".35"/><rect x="10.2" y="12.4" width="3.6" height="0.7" rx="0.2" fill="#22303A"/><path d="M11.3 17.6h1.4v1.3H14v1.4h-1.3v1.3h-1.4v-1.3H10v-1.4h1.3z" fill="#D62828"/>', fy:0.8, ry:23.2, hw:3.4, sail:false, hosp:true};
+// Coast Guard ships by class (3.48.0), in their real colors: icebreakers red, buoy tenders black, cutters white (the 'cg' icon).
+SHIP_ICONS.cgIce = {n:'Coast Guard icebreaker', fy:1.2, ry:22.8, hw:3.2, sail:false, b:"<path d=\"M12 1.2C14.24 3.18 15.2 5.6 15.2 7.1V21.8Q15.2 22.8 14.2 22.8H9.8Q8.8 22.8 8.8 21.8V7.1C8.8 5.6 9.76 3.18 12 1.2z\" fill=\"#C8202A\" stroke=\"#10161B\" stroke-width=\"0.7\"/><path d=\"M8.9 8.2L15.1 5.6V7.4L8.9 10z\" fill=\"#F2F4F6\"/><path d=\"M8.9 10.4L15.1 7.8V8.6L8.9 11.2z\" fill=\"#2E86C1\"/><rect x=\"10\" y=\"11.6\" width=\"4\" height=\"4.6\" rx=\"0.6\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"12.1\" width=\"3.2\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><circle cx=\"12\" cy=\"19.6\" r=\"1.8\" fill=\"none\" stroke=\"#F2F4F6\" stroke-width=\".4\"/>"};
+SHIP_ICONS.cgBuoy = {n:'Coast Guard buoy tender', fy:1.2, ry:22.8, hw:3.2, sail:false, b:"<path d=\"M12 1.2C14.24 3.18 15.2 5.6 15.2 7.1V21.8Q15.2 22.8 14.2 22.8H9.8Q8.8 22.8 8.8 21.8V7.1C8.8 5.6 9.76 3.18 12 1.2z\" fill=\"#23282D\" stroke=\"#C9D5DC\" stroke-width=\"0.7\"/><path d=\"M8.9 8.2L15.1 5.6V7.4L8.9 10z\" fill=\"#E5484D\"/><path d=\"M8.9 10.4L15.1 7.8V8.6L8.9 11.2z\" fill=\"#2E86C1\"/><rect x=\"10\" y=\"11.4\" width=\"4\" height=\"3.8\" rx=\"0.6\" fill=\"#F2F4F6\" stroke=\"#10161B\" stroke-width=\".35\"/><rect x=\"10.4\" y=\"11.9\" width=\"3.2\" height=\"0.8\" rx=\"0.2\" fill=\"#22303A\"/><path d=\"M12 15.8V20.4L13.6 19.6\" fill=\"none\" stroke=\"#F0B03C\" stroke-width=\".6\" stroke-linecap=\"round\"/><circle cx=\"10.6\" cy=\"20.2\" r=\".9\" fill=\"#E5484D\" stroke=\"#10161B\" stroke-width=\".3\"/>"};
+// AIS has no Coast Guard type and doesn't say which kind of ship it is, so the known icebreakers and buoy tenders are
+// listed by MMSI and by name (the name without CG, CGC or USCGC). Any other Coast Guard ship is drawn as a cutter.
+// Ship tags can set it too: "NAME icebreaker", "NAME tender" or "NAME cutter".
+const CG_MMSI = {'369493500':'cgIce'};
+const CG_CLASS = {STORIS:'cgIce', HEALY:'cgIce', 'POLAR STAR':'cgIce', 'POLAR SEA':'cgIce', MACKINAW:'cgIce',
+  JUNIPER:'cgBuoy', WILLOW:'cgBuoy', KUKUI:'cgBuoy', ELM:'cgBuoy', WALNUT:'cgBuoy', SPAR:'cgBuoy', MAPLE:'cgBuoy', ASPEN:'cgBuoy', SYCAMORE:'cgBuoy', CYPRESS:'cgBuoy',
+  OAK:'cgBuoy', HICKORY:'cgBuoy', FIR:'cgBuoy', HOLLYHOCK:'cgBuoy', SEQUOIA:'cgBuoy', ALDER:'cgBuoy',
+  'IDA LEWIS':'cgBuoy', 'KATHERINE WALKER':'cgBuoy', 'ABBIE BURGESS':'cgBuoy', 'MARCUS HANNA':'cgBuoy', 'JAMES RANKIN':'cgBuoy', 'JOSHUA APPLEBY':'cgBuoy', 'FRANK DREW':'cgBuoy',
+  'ANTHONY PETIT':'cgBuoy', 'BARBARA MABRITY':'cgBuoy', 'WILLIAM TATE':'cgBuoy', 'HARRY CLAIBORNE':'cgBuoy', 'MARIA BRAY':'cgBuoy', 'HENRY BLAKE':'cgBuoy', 'GEORGE COBB':'cgBuoy'};
+const CG_KIND_NAMES = {cg:'Cutter', cgIce:'Icebreaker', cgBuoy:'Buoy tender'};
+function cgName(e){ return (e.name||'').toUpperCase().trim().replace(/\s+/g,' ').replace(/^((USCGC?|CGC?|COAST ?GUARD)\b[ .\/-]*)+/,'').trim(); }
+// "USCG...", "COAST GUARD...", "CG 87342", a listed MMSI, or "CG STORIS" / "CGC STORIS" on a military or law enforcement ship (or one whose type isn't known yet).
+function isCg(e){
+  const n = (e.name||'').toUpperCase().trim();
+  if (CG_MMSI[String(e.mmsi||'')] || /^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return true;
+  return /^CGC?\b[ .-]*[A-Z]/.test(n) && (e.type == null || e.type <= 0 || e.type === 35 || e.type === 55);
+}
+function cgKind(e, tag){ return tag === 'cgIce' || tag === 'cgBuoy' ? tag : CG_MMSI[String(e.mmsi||'')] || CG_CLASS[cgName(e)] || 'cg'; }
 // WSF classes with two stacks (Issaquah, Super, Olympic); the rest have one.
 Object.assign(SHIP_ICONS, KT_ICONS);
 const WSF_TWO = new Set(['ISSAQUAH','KITTITAS','KITSAP','CATHLAMET','CHELAN','SEALTH','KALEETAN','YAKIMA','TOKITAE','SAMISH','CHIMACUM','SUQUAMISH']);
@@ -10334,7 +10409,7 @@ function shipKind(e, role){
   const t = e.type, n = (e.name||'').toUpperCase();
   const kn = n.replace(/^((M\/?V)\b[ .\/-]*)+/,'').trim();
   if (KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn]) return KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn];
-  if (role === 'cg' || /^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return 'cg';
+  if (role === 'cg' || role === 'cgIce' || role === 'cgBuoy' || isCg(e)) return cgKind(e, role);
   if (role === 'law' || t === 55) return 'law';
   if (role === 'sar' || t === 51) return 'sar';
   if (role === 'med' || isHospShip(e)) return 'hosp';
@@ -10361,8 +10436,8 @@ function shipLights(e, still, v){
   if (e.type === 31 || e.type === 32) o += lt(12, fy+4.6, '#fff', .8) + lt(12, ry-2, '#FFD23A', .75);
   return `<g class="lt nv">${o}</g>`;
 }
-$('#shKey').innerHTML = [['wsfB','Washington State Ferries'],['cg','Coast Guard'],['law','Law enforcement'],['hosp','Hospital ship'],['sar','Search and rescue'],['mil','Military'],['pass','Passenger'],['cargo','Cargo'],['tanker','Tanker'],['fish','Fishing'],['tug','Tug or towing'],['sail','Sailing'],['pleasure','Pleasure craft'],['hsc','High speed'],['pilot','Pilot'],['dredge','Dredging'],['other','Other or unknown']]
-  .map(([k,n]) => `<span><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">${SHIP_ICONS[k].b}</svg>${n}</span>`).join('') + '<span>Ships turn to their heading; stopped ships keep the last one. Coast Guard and search and rescue hulls flash orange and white, law enforcement red and blue; hospital ships show a flashing blue light under way; ships you highlight get yellow rings.</span><span>With Running lights on: masthead, red and green sidelights and sternlight under way (WSF ferries: red and green on the leading bridge, white on the trailing one); white anchor lights at anchor or stopped; none when moored.</span>';
+$('#shKey').innerHTML = [['wsfB','Washington State Ferries'],['cg','Coast Guard cutter'],['cgIce','Coast Guard icebreaker'],['cgBuoy','Coast Guard buoy tender'],['law','Law enforcement'],['hosp','Hospital ship'],['sar','Search and rescue'],['mil','Military'],['pass','Passenger'],['cargo','Cargo'],['tanker','Tanker'],['fish','Fishing'],['tug','Tug or towing'],['sail','Sailing'],['pleasure','Pleasure craft'],['hsc','High speed'],['pilot','Pilot'],['dredge','Dredging'],['other','Other or unknown']]
+  .map(([k,n]) => `<span><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">${SHIP_ICONS[k].b}</svg>${n}</span>`).join('') + '<span>Ships turn to their heading; stopped ships keep the last one. Coast Guard ships show their real colors (icebreakers red, buoy tenders black, cutters white), search and rescue hulls flash orange and white, law enforcement red and blue; hospital ships show a flashing blue light under way; ships you highlight get yellow rings.</span><span>With Running lights on: masthead, red and green sidelights and sternlight under way (WSF ferries: red and green on the leading bridge, white on the trailing one); white anchor lights at anchor or stopped; none when moored.</span>';
 const SHIPS = {
   cfg:null,
   drop(key){ MAP.unmark(key); const l = MAP.lines[key]; if (l) { l.remove(); delete MAP.lines[key]; } delete MAP.ents[key]; if (MAP.follow===key) MAP.setFollow(key); },
@@ -10450,18 +10525,56 @@ $$('[name=shSrc]').forEach(r => r.onchange = async () => {
 });
 
 /* ---- SDR receivers: list, drivers, decoders */
+// 3.48.0: is this station's APRS receive only, from an SDR? (callable before SDRUI is set up)
+function sdrRxOnly(){ try { return SDRUI.rxOnly(); } catch(e){ return false; } }
 const SDRUI = {
   st:null,
-  async load(){ try { this.st = await api('/api/sdr'); } catch(e){ return; } this.renderList(); this.renderAll(); this.renderBox('adsb'); this.renderBox('ais'); },
+  async load(){ try { this.st = await api('/api/sdr'); } catch(e){ return; } this.renderList(); this.renderAll(); this.renderBox('adsb'); this.renderBox('ais'); this.renderAprs(); try { CFM.roll(); CFM.status(); CONN.render(); } catch(e){} },
+  rxOnly(){ return !!(this.st && this.st.aprs && this.st.aprs.on); },
+  // 3.48.0: APRS, receive only, from an RTL-SDR (rtl_fm into Dire Wolf)
+  renderAprs(){
+    const box = $('#apSdrBox'); if (!box || !this.st || !this.st.aprs) return;
+    if (box.contains(document.activeElement) && document.activeElement.matches('input,select')) return;   // don't redraw under the cursor
+    const a = this.st.aprs, tool = a.tool || 'missing', rtl = this.st.devices.filter(d => d.kind === 'rtlsdr');
+    const busy = i => [['adsb','aircraft'],['ais','ships']].filter(([w]) => this.st.running[w] && this.st.index[w] === i).map(x => x[1])[0];
+    const opts = rtl.map((d, i) => `<option value="${i}" ${i === a.index ? 'selected' : ''}>${esc(d.model)} ${i + 1}${d.serial ? ' (serial ' + esc(d.serial) + ')' : ''}${d.ok ? '' : ' (needs driver)'}${busy(i) ? ' (receiving ' + busy(i) + ')' : ''}</option>`).join('');
+    const toolLine = tool === 'ready' ? 'rtl_fm is installed.' : tool === 'missing' ? 'rtl_fm isn\'t downloaded yet.' : tool.startsWith('downloading') ? 'Downloading rtl_fm…' : 'Download failed: ' + esc(tool.replace(/^error: /, ''));
+    box.innerHTML = `
+      <label class="check" style="margin:4px 0 10px"><input type="checkbox" id="apsOn" ${a.on ? 'checked' : ''}> Receive APRS with an SDR (this station doesn't transmit by radio)</label>
+      <div class="fields" style="grid-template-columns:2fr 1fr 1fr 1fr;align-items:end">
+        <div class="field"><label class="l" for="apsDev">Which SDR</label><select id="apsDev">${opts || '<option value="0">No RTL-SDR found. Plug one in, then press Look again under SDR receivers.</option>'}</select></div>
+        <div class="field"><label class="l" for="apsFreq">Frequency (MHz)</label><input id="apsFreq" class="mono" value="${esc(a.freq)}" inputmode="decimal"></div>
+        <div class="field"><label class="l" for="apsGain">Gain (dB)</label><input id="apsGain" class="mono" value="${esc(a.gain)}" placeholder="Automatic"></div>
+        <div class="field"><label class="l" for="apsPpm">Correction (ppm)</label><input id="apsPpm" class="mono" value="${a.ppm || 0}" inputmode="numeric"></div>
+      </div>
+      <span class="hint">144.390 MHz in North America; 144.800 in Europe, Africa and Russia; 145.175 in Australia; 144.640 in China. Leave the gain empty for automatic.</span>
+      <div class="row" style="gap:8px;margin-top:10px;align-items:center"><button class="btn primary save" id="apsSave" type="button">Save</button>${tool === 'ready' ? '' : `<button class="btn" id="apsGet" type="button" ${tool.startsWith('downloading') ? 'disabled' : ''}>Download rtl_fm</button>`}<span class="small">${toolLine} ${a.on ? (a.running ? '<b style="color:var(--green)">Listening.</b>' : 'Start the TNC to listen.') : ''}</span></div>
+      <div class="small muted" style="margin-top:4px">rtl_fm comes from rtlsdrblog/rtl-sdr-blog on GitHub, which also runs the RTL-SDR Blog V4. RTL-SDRs only; the SDR needs the WinUSB driver (Install driver under SDR receivers). The TNC restarts to use a change.</div>
+      <details style="margin-top:8px"><summary class="small muted">rtl_fm output</summary><div class="sdrlog" style="display:block">${esc((this.st.tail.aprs || []).join('\n')) || 'Nothing yet.'}</div><div class="small muted mono" style="margin-top:4px">rtl_fm ${esc(a.args)}</div></details>`;
+    $('#apsSave').onclick = async () => {
+      const f = parseFloat($('#apsFreq').value), g = $('#apsGain').value.trim(), ppm = parseInt($('#apsPpm').value || '0', 10);
+      if (!(f >= 24 && f <= 1700)) { toast('Type the frequency in MHz, for example 144.390.', true); return; }
+      if (g && !(+g >= 0 && +g <= 60)) { toast('Gain is 0 to 60 dB, or empty for automatic.', true); return; }
+      if (isNaN(ppm) || Math.abs(ppm) >= 200) { toast('Correction is a whole number of ppm, usually between -100 and 100.', true); return; }
+      const on = $('#apsOn').checked, d = rtl[+$('#apsDev').value];
+      if (on && d && !d.ok) { toast('That SDR needs its driver first: Install driver under SDR receivers on this computer.', true); return; }
+      try {
+        await api('/api/sdr', {action:'setAprs', index:+$('#apsDev').value, freq:f.toFixed(3), gain:g, ppm, on});
+        toast(on ? 'Saved. The TNC now listens with the SDR (start or restart it to use the change).' : 'Saved. APRS from an SDR is off.');
+      } catch(e){ toast(e.message, true); }
+      this.load();
+    };
+    const g = $('#apsGet'); if (g) g.onclick = async () => { await api('/api/sdr', {action:'install', tool:'rtlfm'}); this.poll(); };
+  },
   renderAll(){
-    const a = this.st.all || {}, names = {zadig:'Zadig', ais:'AIS-catcher', 'ais-sdrplay':'AIS-catcher for SDRplay', adsb:'dump1090'}, ks = Object.keys(names);
+    const a = this.st.all || {}, names = {zadig:'Zadig', ais:'AIS-catcher', 'ais-sdrplay':'AIS-catcher for SDRplay', adsb:'dump1090', rtlfm:'rtl_fm'}, ks = Object.keys(names);
     const ready = ks.filter(k => a[k]==='ready'), busy = ks.filter(k => (a[k]||'').startsWith('downloading')), bad = ks.filter(k => (a[k]||'').startsWith('error'));
     const b = $('#sdrGetAll'), n = $('#sdrAllNote'); if (!b) return;
     b.disabled = busy.length > 0 || ready.length === ks.length;
     b.textContent = ready.length === ks.length ? 'SDR tools ready for offline use' : 'Download SDR tools for offline use';
     n.textContent = busy.length ? 'Downloading ' + busy.map(k => names[k]).join(', ') + '…'
       : bad.length ? 'Couldn\'t download ' + bad.map(k => names[k]).join(', ') + ': ' + a[bad[0]].replace(/^error: /,'') + '. Check the internet and try again.'
-      : ready.length === ks.length ? 'Zadig, AIS-catcher and dump1090 are on this computer. Driver installs and decoders work without the internet.'
+      : ready.length === ks.length ? 'Zadig, AIS-catcher, dump1090 and rtl_fm are on this computer. Driver installs and decoders work without the internet.'
       : ready.length ? 'Have ' + ready.map(k => names[k]).join(', ') + '. Download the rest before going offline.' : 'Get the driver tool and decoders now, while you have the internet.';
   },
   rtlIndex(d){ return this.st.devices.filter(x => x.kind===d.kind).indexOf(d); },
@@ -10524,7 +10637,7 @@ const SDRUI = {
     setTimeout(() => this.load(), 600);
   },
   async autoStart(w){ await this.load(); if (this.st && this.st.tools[w]==='ready' && !this.st.running[w] && this.st.devices.some(d => d.ok)) this.start(w); },
-  poll(){ clearTimeout(this.pt); this.pt = setTimeout(async () => { await this.load(); if (['adsb','ais','zadig'].some(t => (this.st.tools[t]||'').startsWith('downloading')) || Object.values(this.st.all||{}).some(t => (t||'').startsWith('downloading'))) this.poll(); }, 1200); }
+  poll(){ clearTimeout(this.pt); this.pt = setTimeout(async () => { await this.load(); if (['adsb','ais','zadig'].some(t => (this.st.tools[t]||'').startsWith('downloading')) || ((this.st.aprs || {}).tool || '').startsWith('downloading') || Object.values(this.st.all||{}).some(t => (t||'').startsWith('downloading'))) this.poll(); }, 1200); }
 };
 $('#sdrScan').onclick = () => SDRUI.load();
 $('#sdrGetAll').onclick = async () => { try { await api('/api/sdr', {action:'installAll'}); SDRUI.poll(); } catch(e){ toast(e.message, true); } };

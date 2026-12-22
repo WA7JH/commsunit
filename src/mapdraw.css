@@ -41,7 +41,7 @@
 .acico.sar > path{animation:sh-sar 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){.acico.sar > path{animation:none}}
 .acico.shico > path{animation:none}
-.acico.shico.cg > path:first-child,.acico.shico.sar > path:first-child{animation:ac-cg 1.2s ease-in-out infinite}
+.acico.shico.sar > path:first-child{animation:ac-cg 1.2s ease-in-out infinite}
 .acico.shico.law > path:first-child{animation:ac-law 1.2s ease-in-out infinite}
 .acico .hb{animation:sh-hb 1s steps(1,end) infinite}
 @media (prefers-reduced-motion: reduce){.acico.shico > path:first-child{animation:none}}
