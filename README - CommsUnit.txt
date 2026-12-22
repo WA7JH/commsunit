@@ -1016,6 +1016,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.51.1
+--------------------
+Drones:
+- Fixed: the ESP32-S3 receiver's file, remoteid-esp32s3.bin, in 3.51.0
+  was missing its program, so a board loaded with it doesn't work. Load the
+  one from this release over it. CommsUnit itself hasn't changed.
+
 What's new in 3.51.0
 --------------------
 Drones:

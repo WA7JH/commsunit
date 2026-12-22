@@ -72,11 +72,7 @@ jobs:
         run: |
           $tag = "v$env:VER"
           gh release view $tag 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) {
-            if ((gh release view $tag --json assets -q '.assets[].name') -contains 'remoteid-esp32s3.bin') { Write-Host "Release $tag already exists; nothing to publish." }
-            else { gh release upload $tag dist\remoteid-esp32s3.bin }   # the receiver's program was missing
-            exit $LASTEXITCODE
-          }
+          if ($LASTEXITCODE -eq 0) { Write-Host "Release $tag already exists; nothing to publish."; exit 0 }
           # The notes are the README's "What's new in <version>" section.
           $lines = Get-Content 'README - CommsUnit.txt'
           $start = [array]::IndexOf($lines, "What's new in $env:VER")
