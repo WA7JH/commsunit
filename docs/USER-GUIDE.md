@@ -51,7 +51,7 @@ A Go Mobile file has no installers in it, so **Go Mobile…** also offers to bui
 
 The Go-kit section rolls up like the others; click its title to open it.
 
-**Maps without internet:** the kit carries every part of the map that's been viewed, so view the area you'll need (zoomed in as far as you'll need it) before building the kit, or from the kit itself. OpenStreetMap doesn't allow downloading whole areas in advance, so CommsUnit doesn't.
+**Maps without internet:** the kit carries every part of the map that's been viewed, so view the area you'll need (zoomed in as far as you'll need it) before building the kit, or from the kit itself. OpenStreetMap doesn't allow downloading whole areas in advance, so CommsUnit doesn't. For a whole area in one go, use a [map pack](#map-packs-a-whole-area-without-internet); the kit takes a copy of it along (3.52). A pack over 4 GB needs a drive formatted as exFAT or NTFS.
 
 ## Night mode
 
@@ -678,7 +678,7 @@ The addresses come from **Configuration, Address search**:
 
 ### Geofences
 
-**Geofences** (on the map, under the full window button) alert you when something you watch enters a zone, leaves it, or stays in it longer than a set time. CommsUnit checks every 10 seconds, also with no window open and when it runs as a Windows service.
+**Geofences** (on the map, under the full window button) alert you when something you watch enters a zone, leaves it, or stays in it longer than a set time. CommsUnit checks aircraft, ships and drones every 2 seconds and stations and objects every 10, also with no window open and when it runs as a Windows service.
 
 1. Click **Geofences**, then **New geofence**, and give it a name.
 2. Choose the zone:
@@ -686,11 +686,21 @@ The addresses come from **Configuration, Address search**:
    - **An area I draw:** click **Draw it on the map**, click the corners, then **Finish** (**Undo** takes back a corner).
    - **A drawing on the map:** one of the areas or lines drawn on the map, yours or heard from another station. If it moves or changes, the zone follows it.
 3. Choose what to watch: **Stations**, **Objects**, **Aircraft**, **Ships** and **Drones**, and optionally **only these** calls or names (tactical names work too; `*` matches any characters, for example `MEDIC*`).
+   - **Aircraft and drones only below** so many feet (3.52) skips traffic passing high overhead. It's the altitude they send, not height above the ground, and one that sends none still counts.
 4. Choose when to alert: **It enters**, **It leaves**, **It stays longer than** so many minutes.
 5. Choose how: **On screen, with a sound**, **Tell linked stations** (as CommsUnit chat), and an **APRS message to** a call.
    - The sound is a soft two-note chime, not the aircraft emergency alarm (3.48): rising when something enters, falling when it leaves, and the same note twice when it stays too long. **Test** plays all three. Its volume follows the emergency alarm's volume slider.
 
-Zones show on the map as dashed amber outlines. What's already inside when you save doesn't alert; changes from then on do. Each alert pops up at the bottom right with **Show**, and the **Recent alerts** list keeps the last ones. Untick a geofence in the list to turn it off for now.
+Zones show on the map as dashed amber outlines. What's already inside when you save doesn't alert; changes from then on do.
+
+**What to expect (3.52)**
+
+- **First heard inside:** an aircraft, ship or drone that's already in the zone when CommsUnit first hears it alerts as "first heard inside", if the geofence alerts on entering. For the first minute after CommsUnit starts (6 minutes for ships), what it hears first is only noted.
+- **On the edge:** something has to be 50 meters outside, or 200 feet above the altitude limit, before it has left.
+- **Lost signals:** something that goes quiet hasn't left. An aircraft or drone heard again within 10 minutes is still on the same visit.
+- Alerts depend on reception, so don't rely on one as the only notice of an arrival.
+
+ Each alert pops up at the bottom right with **Show**, and the **Recent alerts** list keeps the last ones. Untick a geofence in the list to turn it off for now.
 
 ### History playback
 
@@ -740,12 +750,36 @@ The List window shows stations by callsign, aircraft by tail number, and ships b
 - **Tags:** tagged aircraft and ships (Coast Guard, law enforcement, firefighting, medical, search and rescue, ferry, highlighted) are listed first, with emergencies at the very top. Search finds tags too, for example "coast", "ferry" or "emergency".
 - **Moving it:** drag it by its title bar and resize it from the corner. It remembers where you left it and follows the map's filters.
 
+### Map packs: a whole area without internet
+
+*New in 3.52.* A map pack is one file with the map of a whole area, for example a county. With one loaded, the map works without internet even where you've never looked. The shared map, the screen saver and the Roku use it too.
+
+**Load one:** under **Configuration > Station > Map pack**, choose the file with **Browse** and press **Save**. The file stays where it is, so keep it on a drive that's always there. Choose when it's used:
+
+- **Without internet, for places with no saved map:** the usual map as always, and the pack where there would be a blank.
+- **Always, wherever the file has a map:** the same look everywhere, with or without internet.
+
+**Files it reads**
+
+- **.pmtiles** with Protomaps' vector map, which CommsUnit draws itself in OpenStreetMap's colors, sharp at every zoom. It marks hospitals, fire and police stations, ferry terminals and airports.
+- **.pmtiles** or **.mbtiles** made of pictures (PNG, JPEG or WebP). These get blurry closer in than the file goes, and WebP stops there and stays light on a dark Roku or shared map. .mbtiles needs Windows 10 or later. A vector map in an .mbtiles file isn't supported.
+
+**Make one for your area** (free, needs internet once):
+
+1. Download the **pmtiles** program for Windows from [its download page](https://github.com/protomaps/go-pmtiles/releases) and unzip it.
+2. On CommsUnit's Map page, zoom to the area you want.
+3. Under **Configuration > Station > Map pack**, open **Make one for the area on the Map page** and press **Copy**.
+4. In the folder with pmtiles.exe, right-click, choose **Open in Terminal**, paste, and press Enter.
+5. Choose the finished **my-area.pmtiles** in Map pack.
+
+The map data is from OpenStreetMap, prepared by [Protomaps](https://docs.protomaps.com/guide/getting-started). It doesn't update by itself: make a new one now and then.
+
 ### Map tiles are saved
 
 Map pieces you look at are saved and reused for at least 7 days, then checked with OpenStreetMap for changes.
 
 - **Offline,** saved pieces are shown however old they are.
-- **Areas you haven't viewed** aren't downloaded ahead of time, because OpenStreetMap doesn't allow that.
+- **Areas you haven't viewed** aren't downloaded ahead of time, because OpenStreetMap doesn't allow that. Use a [map pack](#map-packs-a-whole-area-without-internet) for those.
 - **Cleanup:** pieces not used for 90 days are deleted.
 
 ### Sharing the map with other screens
@@ -973,7 +1007,7 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 **Setting it up**, under **Configuration > Connections > Add a connection > Drones (Remote ID)**. Use either or both:
 
 - **Remote ID receiver on this computer:** an ESP32-S3 board with CommsUnit's receiver program on it. The program, `remoteid-esp32s3.bin`, comes with each [release](https://github.com/WA7JH/commsunit/releases/latest), and [these steps](https://github.com/WA7JH/commsunit/tree/main/firmware/remoteid-esp32s3) load it. Plug the board in by the port marked **USB**, then choose its COM port. It hears Bluetooth, and Wi-Fi on channel 6. An RTL-SDR can't receive Remote ID.
-- **Drone list on your network:** the full address of another receiver's list of drones, as JSON. CommsUnit reads it once a second.
+- **Drone list on your network:** with a Pi SkyHarbor Feeder that has drone tracking (2.4.1 or newer), press **Find Sky Harbor** (3.52). It looks at the address in the box and at the receivers CommsUnit already uses, and fills in the list's address; then press **Save**. For another receiver, type the full address of its list of drones, as JSON. CommsUnit reads it once a second.
 
 A drone heard by both shows once, at its newest position.
 
@@ -1122,6 +1156,12 @@ CommsUnit can run an SDR dongle itself for aircraft (1090 MHz) and ships (162 MH
 
 **SDR receivers on this computer** (Configuration > Connections) lists RTL-SDR, Airspy, HackRF and SDRplay devices, and whether their driver is ready.
 
+### Which SDR does what
+
+Each RTL-SDR is remembered by its serial number (3.52), so it keeps its job in any USB port. If it's unplugged, CommsUnit waits for that one and doesn't take another in its place.
+
+New dongles often all have the same serial, 00000001. CommsUnit then tells them apart by the order Windows lists them, so keep them in the same USB ports, or give each its own serial number: with `rtl_eeprom -s`, or on a Pi SkyHarbor Feeder's Radio setup page.
+
 ### Drivers
 
 - **RTL-SDR and HackRF** need the WinUSB driver. **Install driver** opens Zadig, the standard driver tool, and walks you through it. Zadig carries the driver inside it, so installing works without the internet.
@@ -1133,6 +1173,8 @@ The first time you start one, CommsUnit downloads its decoder from the official 
 
 - **dump1090** (gvanem/Dump1090) for aircraft.
 - **AIS-catcher** (jvde-github/AIS-catcher) for ships, including its SDRplay version.
+
+If a decoder stops, or its SDR is unplugged and plugged back in, CommsUnit starts it again by itself (3.52): after 5 seconds at first, then up to once a minute. **Stop decoder** stops it for good.
 
 Other programs on your network can use the data on this computer's ports: **30003/30002** for aircraft and **10110** for ships.
 
@@ -1384,6 +1426,7 @@ Everything is in `%LOCALAPPDATA%\CommsUnit`:
 | `settings.json` | CommsUnit's settings. |
 | `direwolf.log`, `studio.log` | Dire Wolf's output and CommsUnit's own log. |
 | `tiles\` | Saved map pieces. |
+| `mappack\` | In a go-kit: its copy of the map pack. |
 | `weather\` | Saved radar, warnings and lightning. |
 | `aprsis-cache.txt` | APRS-IS stations and objects, kept between sessions. |
 | `faa-registry.tsv` | The FAA aircraft registry, if downloaded. |

@@ -13,7 +13,7 @@ Formerly **Dire Wolf Studio**. Version 2.0.0 brought the new name.
 CommsUnit runs Dire Wolf for you and adds a full station console around it:
 
 - **Station and TNC:** start/stop, live packet monitor, audio level meter with automatic recording level, CAT/PTT, auto-restart after audio dropouts.
-- **Map:** APRS stations with the full aprs.fi symbol set, objects and items, tracks, follow, focus, clustering, dark map, pop-out and full screen, offline tile cache.
+- **Map:** APRS stations with the full aprs.fi symbol set, objects and items, tracks, follow, focus, clustering, dark map, pop-out and full screen, offline tile cache, and map packs for a whole area without internet.
 - **Objects:** create and beacon your own APRS objects over RF, APRS-IS or both.
 - **Messaging:** APRS messages with acknowledgements over RF or APRS-IS, and every APRS service (WLNK-1, SMS, WXBOT, ANSRVR and more) on one-tap buttons.
 - **Winlink:** a Winlink mailbox run through Pat, over the internet or by radio (packet, VARA FM, VARA HF, ARDOP) with a gateway list, automatic routing that tries the next way when one fails, CAT tuning (including the AnyTone AT-D578), sharing the APRS radio for Winlink (packet or VARA FM), named connections (sound card or hardware TNC), Winlink packet over KISS and Bluetooth TNCs, radio-only Hybrid delivery to Message Pickup Stations, peer-to-peer, and ICS forms sent by Winlink. With a Net Control, every linked station shares one mailbox: chips show who is reading and who owns the reply, so nobody answers twice, and EOC staff without a license send through Net Control for review.

@@ -1,7 +1,7 @@
-/* Remote ID receiver for the ESP32-S3, used by CommsUnit. GPL v3.
+/* Remote ID receiver for the ESP32-S3. GPL v3.
 
-   Listens for drones' Remote ID broadcasts and passes them, undecoded, to the computer over USB, where CommsUnit
-   decodes them (Drones, in src/Host.cs). It only listens: Wi-Fi has no mode set (no station, no access point), and Bluetooth scans
+   Listens for drones' Remote ID broadcasts and passes them, undecoded, to the Pi over USB. remoteid.py
+   does the decoding. It only listens: Wi-Fi has no mode set (no station, no access point), and Bluetooth scans
    passively, so it never asks a device for more.
 
    One line per broadcast:        RID1,<B|L|W>,<address>,<dBm>,<hex>

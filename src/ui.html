@@ -1538,6 +1538,22 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       </div>
     </div>
 
+    <div class="panel" id="packPanel">
+      <h2>Map pack</h2>
+      <p class="hint" style="margin:0 0 10px">A whole area's map in one file, so the map works without internet, including places you've never looked at. The shared map, the screen saver and the Roku use it too. The file stays where it is, so keep it on a drive that's always there.</p>
+      <div class="field"><label class="l" for="packPath">Map file (.pmtiles or .mbtiles)</label><div class="inline"><input id="packPath" class="mono" placeholder="D:\Maps\my-area.pmtiles" data-nosave><button class="btn sm" data-pick="open" data-filter="Map packs (*.pmtiles;*.mbtiles)|*.pmtiles;*.mbtiles" data-target="packPath" type="button">Browse</button></div><div class="state" id="packState" style="margin-top:6px" aria-live="polite"></div></div>
+      <fieldset style="border:0;padding:0;margin:10px 0 0"><legend class="l" style="margin-bottom:4px">When to use it</legend>
+        <label class="check"><input type="radio" name="packMode" value="" checked data-nosave> Without internet, for places with no saved map</label>
+        <label class="check"><input type="radio" name="packMode" value="always" data-nosave> Always, wherever the file has a map</label></fieldset>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary save" id="packSave" type="button">Save</button><button class="btn sm" id="packShow" type="button" hidden>Show its area on the map</button><button class="btn sm ghost" id="packRemove" type="button" hidden>Stop using it</button></div>
+      <details style="margin-top:12px" id="packHow"><summary class="small">Make one for the area on the Map page</summary>
+        <ol class="small" style="margin:8px 0 0;padding-left:20px;line-height:1.6"><li>Get the free <b>pmtiles</b> program for Windows from <a href="#" data-url="https://github.com/protomaps/go-pmtiles/releases">its download page</a> and unzip it.</li>
+        <li>On the Map page, zoom to the area you want, then come back here.</li>
+        <li>In the folder with pmtiles.exe, right-click, choose <b>Open in Terminal</b>, and paste this:<pre class="out" id="packCmd" style="margin:6px 0;white-space:pre-wrap;user-select:all"></pre><button class="btn sm" id="packCopy" type="button">Copy</button></li>
+        <li>Choose the finished file above. If the date isn't found, use a newer one from <a href="#" data-url="https://maps.protomaps.com/builds">the list of maps</a>.</li></ol>
+        <p class="hint" style="margin:6px 0 0">Map data is from OpenStreetMap, prepared by Protomaps. It's only downloaded when you run the command.</p></details>
+    </div>
+
     <div class="panel" id="connPanel">
       <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option><option value="aprssdr">APRS, receive only, from an SDR (no license needed)</option></optgroup><optgroup label="A feed or link over the network"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="drones">Drones (Remote ID)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option></optgroup></select></span></h2>
       <p class="muted small" id="connIntro" style="margin:-4px 0 10px">A connection is a radio, how it connects (a radio sound modem, a TNC, or direct to the radio) and what it's for: APRS, Winlink or Packet; ADS-B or AIS for an SDR. A radio CommsUnit can tune can share functions; any other radio has one.</p>
@@ -1669,7 +1685,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <p class="hint" style="margin:0 0 8px"><b>Remote ID isn't verified.</b> A false one is easy to send, some drones don't send one, and range is short. No drone on the map doesn't mean there's no drone.</p>
     <div class="fields" style="grid-template-columns:1fr 1fr">
       <div class="field"><label class="l" for="drCom">Remote ID receiver on this computer</label><select id="drCom"></select><span class="hint">An ESP32-S3 board with CommsUnit's receiver program on it; the user guide says how. An RTL-SDR can't receive Remote ID.</span><div class="state" id="drUsbState" style="margin-top:6px"></div></div>
-      <div class="field"><label class="l" for="drUrl">Drone list on your network</label><input id="drUrl" class="mono" placeholder="http://192.168.1.50/…"><span class="hint">The full address of another receiver's list of drones (JSON). Empty for none.</span><div class="state" id="drNetState" style="margin-top:6px"></div></div>
+      <div class="field"><label class="l" for="drUrl">Drone list on your network</label><input id="drUrl" class="mono" placeholder="http://192.168.1.50/…"><div class="row" style="gap:8px;margin-top:6px;align-items:center"><button class="btn sm" id="drFind" type="button">Find Sky Harbor</button><span class="small muted" id="drFindNote" aria-live="polite"></span></div><span class="hint">A Pi SkyHarbor Feeder with drone tracking, or another receiver's list of drones (its full address, JSON). Empty for none.</span><div class="state" id="drNetState" style="margin-top:6px"></div></div>
     </div>
     <div class="row" style="margin-top:8px;gap:8px"><button class="btn primary save" id="drSave" type="button">Save</button><button class="btn sm ghost" id="drPorts" type="button">Look for ports again</button></div>
     <p class="hint" style="margin:10px 0 0">The Drones box on the Map page shows or hides them. The shared map and the Roku show drones but never the pilot. Nothing about drones is sent to APRS or to linked stations, except a geofence alert you choose to share.</p>
@@ -2225,7 +2241,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
 
 <div class="overlay" id="geoDlg" role="dialog" aria-modal="true" aria-labelledby="geoTitle" style="z-index:30">
   <div class="wizard" style="width:min(620px,100%)">
-    <header><div><h1 id="geoTitle" style="font-size:19px">Geofences</h1><div class="small muted">Alerts when something you watch enters, leaves or stays in a zone. Checked every 10 seconds, also with no window open.</div></div><button class="btn ghost sm" id="geoClose" style="margin-left:auto">Close</button></header>
+    <header><div><h1 id="geoTitle" style="font-size:19px">Geofences</h1><div class="small muted">Alerts when something you watch enters, leaves or stays in a zone. Aircraft, ships and drones are checked every 2 seconds, stations and objects every 10, also with no window open.</div></div><button class="btn ghost sm" id="geoClose" style="margin-left:auto">Close</button></header>
     <div class="wbody" id="geoList"></div>
     <div class="wbody" id="geoEdit" hidden>
       <div class="fields">
@@ -2240,10 +2256,13 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <div id="gDraw" hidden style="margin-top:8px"><select id="gObj" style="width:100%"></select><span class="hint">Areas and lines drawn on the map, yours or heard. If the drawing moves or changes, the zone follows it.</span></div></div>
         <div class="field" style="grid-column:1/-1"><span class="l">Watch</span>
           <div class="row" style="gap:14px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="gkS" checked> Stations</label><label class="check"><input type="checkbox" id="gkO"> Objects</label><label class="check"><input type="checkbox" id="gkA"> Aircraft</label><label class="check"><input type="checkbox" id="gkV"> Ships</label><label class="check"><input type="checkbox" id="gkD"> Drones</label></div>
-          <input id="gWho" style="margin-top:8px;width:100%" placeholder="Only these (optional): calls, tactical names or ship and aircraft names, * for any characters"><span class="hint">For example KF7ABC-9, MEDIC*, N123AB. Leave empty to watch everything of the kinds ticked.</span></div>
+          <input id="gWho" style="margin-top:8px;width:100%" placeholder="Only these (optional): calls, tactical names or ship and aircraft names, * for any characters"><span class="hint">For example KF7ABC-9, MEDIC*, N123AB. Leave empty to watch everything of the kinds ticked.</span>
+          <div class="row" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><label class="check"><input type="checkbox" id="gLow"> Aircraft and drones only below</label><input id="gMaxAlt" type="number" min="100" max="60000" step="100" value="3000" aria-label="Altitude limit in feet" style="width:6.5em"> <span class="small">ft</span></div>
+          <span class="hint">Altitude as the aircraft sends it, not height above the ground. One that sends none still counts.</span></div>
         <div class="field" style="grid-column:1/-1"><span class="l">Alert when</span>
           <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gEnter" checked> It enters</label><label class="check"><input type="checkbox" id="gLeave" checked> It leaves</label>
-            <label class="check"><input type="checkbox" id="gDwellOn"> It stays longer than</label><input id="gDwell" type="number" min="1" value="15" style="width:5em"> <span class="small">minutes</span></div></div>
+            <label class="check"><input type="checkbox" id="gDwellOn"> It stays longer than</label><input id="gDwell" type="number" min="1" value="15" style="width:5em"> <span class="small">minutes</span></div>
+          <span class="hint">Enters also covers an aircraft, ship or drone that's already inside when it's first heard.</span></div>
         <div class="field" style="grid-column:1/-1"><span class="l">Alerts</span>
           <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gSound" checked> On screen, with a sound</label><button type="button" class="btn sm" id="gTest" title="Plays the three chimes: enters, leaves, stays too long">Test</button><label class="check"><input type="checkbox" id="gLinked"> Tell linked stations (CommsUnit chat)</label></div>
           <div class="row" style="gap:8px;margin-top:8px;align-items:center"><span class="small">APRS message to</span><input id="gAprs" maxlength="9" placeholder="call, optional" style="width:9em;text-transform:uppercase"></div></div>
@@ -2527,6 +2546,7 @@ function connectEvents(){
     if (ev.type === 'serviceRemoving'){ if (ev.error) WSVC.removing(ev.error); return; }
     if (ev.type === 'update'){ UPD.onEvent(ev); return; }
     if (ev.type === 'gokit'){ GOKIT.render(ev); return; }
+    if (ev.type === 'mappack'){ PACK.changed(); return; }
     if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
     if (ev.type === 'moved'){ UPD.moved(ev.url); return; }
     if (ev.type === 'addr'){ ADDRCFG.onEvent(ev); return; }
@@ -2589,6 +2609,7 @@ function connectEvents(){
     else if (ev.type === 'serviceRemoving'){ if (ev.error) WSVC.removing(ev.error); return; }
     else if (ev.type === 'update'){ UPD.onEvent(ev); return; }
     else if (ev.type === 'gokit'){ GOKIT.render(ev); return; }
+    else if (ev.type === 'mappack'){ PACK.changed(); return; }
     else if (ev.type === 'restarting'){ UPD.restarting(ev.why); return; }
     else if (ev.type === 'moved'){ UPD.moved(ev.url); return; }
     else if (ev.type === 'addr'){ ADDRCFG.onEvent(ev); return; }
@@ -2665,6 +2686,34 @@ const NIGHT = {
   }
 };
 /* ---- 3.44: the go-kit */
+// 3.52.0: a map pack, for a map without internet
+const PACK = {
+  st:null,
+  async load(){ try { this.st = await api('/api/mappack'); } catch(e){ return; } this.render(); },
+  async changed(){ await this.load(); if (typeof MAP !== 'undefined' && MAP.tiles) MAP.tiles.redraw(); },
+  render(){
+    const s = this.st, el = $('#packState'); if (!s || !el) return;
+    if (document.activeElement !== $('#packPath')) $('#packPath').value = s.path || '';
+    $$('[name=packMode]').forEach(r => r.checked = r.value === (s.mode || ''));
+    el.className = 'state' + (s.ok ? ' ok' : s.path ? ' bad' : '');
+    el.textContent = s.ok ? ['Ready', s.name, (s.mb || 0).toLocaleString() + ' MB', s.kind === 'vector' ? 'drawn by CommsUnit, sharp at every zoom' : 'pictures, zoom ' + s.minZoom + ' to ' + s.maxZoom, s.credit].filter(Boolean).join(' · ') : s.path ? s.error || 'Can\'t be read.' : '';
+    $('#packShow').hidden = !(s.ok && s.bounds); $('#packRemove').hidden = !s.path; this.command(); try { CFM.roll(); } catch(e){}
+  },
+  command(){
+    let b = null; try { b = MAP.map && MAP.map.getBounds(); } catch(e){}
+    const d = new Date(Date.now() - 2 * 864e5), day = d.toISOString().slice(0, 10).replace(/-/g, ''), f = n => Math.max(-180, Math.min(180, n)).toFixed(4);
+    const box = b ? [f(b.getWest()), f(b.getSouth()), f(b.getEast()), f(b.getNorth())].join(',') : MY.lat != null ? [f(+MY.lon - .6), f(+MY.lat - .4), f(+MY.lon + .6), f(+MY.lat + .4)].join(',') : '-123.4,47.2,-122.0,48.1';
+    $('#packCmd').textContent = '.\\pmtiles.exe extract https://build.protomaps.com/' + day + '.pmtiles my-area.pmtiles --bbox=' + box;
+  },
+  async save(path, mode){ try { this.st = await api('/api/mappack', {path, mode}); $('#packPath').blur(); this.render(); toast(path === '' ? 'The map pack isn\'t used any more. The file is still where it was.' : 'Saved.'); } catch(e){ const el = $('#packState'); el.className = 'state bad'; el.textContent = e.message; } }
+};
+document.addEventListener('click', async e => {
+  const id = e.target.id;
+  if (id === 'packSave') PACK.save($('#packPath').value.trim(), ($$('[name=packMode]').find(r => r.checked) || {}).value || '');
+  else if (id === 'packRemove') PACK.save('', '');
+  else if (id === 'packShow') { const b = PACK.st.bounds; go('map'); setTimeout(() => MAP.map && MAP.map.fitBounds([[b[1], b[0]], [b[3], b[2]]]), 150); }
+  else if (id === 'packCopy') { try { await navigator.clipboard.writeText($('#packCmd').textContent); toast('Copied.'); } catch(x){ toast('Select the text and copy it.', true); } }
+});
 const GOKIT = {
   st:null,
   async load(){ try { this.render(await api('/api/gokit')); } catch(e){} },
@@ -2698,7 +2747,7 @@ function go(page){
   $('#scroller').scrollTop = 0;
   try { localStorage.setItem('dws.page', page); } catch(e){}
   if (page==='setup' && typeof WLM !== 'undefined') WLM.settings();
-  if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); GOKIT.load(); }
+  if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); GOKIT.load(); PACK.load(); }
   if (page==='gpx') gxRefresh();
   if (page==='net') NET.load();
   if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);
@@ -6769,7 +6818,7 @@ const GEO = {
     $('#geoEdit').hidden = true; $('#geoList').hidden = false; $('#geoFootEdit').hidden = true; $('#geoFootList').hidden = false; $('#geoTitle').textContent = 'Geofences';
     const f = this.st.fences || [], kinds = x => [x.kinds.includes('s') && 'stations', x.kinds.includes('o') && 'objects', x.kinds.includes('a') && 'aircraft', x.kinds.includes('v') && 'ships', x.kinds.includes('d') && 'drones'].filter(Boolean).join(', ');
     const when = x => [x.onEnter && 'enters', x.onLeave && 'leaves', +x.dwell > 0 && 'stays ' + x.dwell + ' min'].filter(Boolean).join(', ');
-    $('#geoList').innerHTML = (f.length ? f.map(x => `<div class="geoitem"><label class="check" title="On or off"><input type="checkbox" data-geoon="${esc(x.id)}"${x.off ? '' : ' checked'}></label><div style="flex:1"><b>${esc(x.name)}</b><span class="small">${x.kind === 'circle' ? 'Circle, ' + (x.r / this.unit()).toFixed(2) + ' ' + (UNITS === 'km' ? 'km' : 'mi') : x.kind === 'poly' ? 'Drawn area' : 'Follows the drawing ' + esc(x.obj)} · watching ${esc(x.who ? x.who : kinds(x) || 'stations')} · alerts when it ${esc(when(x) || 'never')}</span></div><button class="btn sm ghost" data-geoshow="${esc(x.id)}">Show</button><button class="btn sm" data-geoedit="${esc(x.id)}">Edit</button></div>`).join('')
+    $('#geoList').innerHTML = (f.length ? f.map(x => `<div class="geoitem"><label class="check" title="On or off"><input type="checkbox" data-geoon="${esc(x.id)}"${x.off ? '' : ' checked'}></label><div style="flex:1"><b>${esc(x.name)}</b><span class="small">${x.kind === 'circle' ? 'Circle, ' + (x.r / this.unit()).toFixed(2) + ' ' + (UNITS === 'km' ? 'km' : 'mi') : x.kind === 'poly' ? 'Drawn area' : 'Follows the drawing ' + esc(x.obj)} · watching ${esc(x.who ? x.who : kinds(x) || 'stations')}${+x.maxAlt > 0 && /[ad]/.test(x.kinds) ? ' below ' + (+x.maxAlt).toLocaleString() + ' ft' : ''} · alerts when it ${esc(when(x) || 'never')}</span></div><button class="btn sm ghost" data-geoshow="${esc(x.id)}">Show</button><button class="btn sm" data-geoedit="${esc(x.id)}">Edit</button></div>`).join('')
       : '<p class="muted">No geofences yet. <b>New geofence</b> makes one: a circle, an area you draw, or one of the drawings on the map.</p>')
       + `<h3 style="margin:16px 0 4px;font-size:14px">Recent alerts</h3><div class="geolog">${(this.st.log || []).slice(0, 50).map(a => `<div><span class="muted">${new Date(a.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span> · ${esc(a.text)}</div>`).join('') || '<span class="muted">None.</span>'}</div>`;
   },
@@ -6782,6 +6831,7 @@ const GEO = {
     $('#gRU').textContent = UNITS === 'km' ? 'km' : 'mi'; $('#gR').value = c.r ? (c.r / this.unit()).toFixed(2) : (UNITS === 'km' ? '0.5' : '0.25');
     ['s', 'o', 'a', 'v', 'd'].forEach(k => $('#gk' + k.toUpperCase()).checked = (c.kinds || '').includes(k));
     $('#gWho').value = c.who || ''; $('#gEnter').checked = !!c.onEnter; $('#gLeave').checked = !!c.onLeave; $('#gDwellOn').checked = +c.dwell > 0; $('#gDwell').value = +c.dwell > 0 ? c.dwell : 15;
+    $('#gLow').checked = +c.maxAlt > 0; $('#gMaxAlt').value = +c.maxAlt > 0 ? c.maxAlt : 3000;
     $('#gSound').checked = c.sound !== false; $('#gLinked').checked = !!c.linked; $('#gAprs').value = c.aprs || '';
     const objs = Object.values(MAP.ents || {}).filter(e => e.obj && (e.area || e.ml)).map(e => e.label || e.obj).concat((MAP.objs || []).filter(o => o.sym === '\\l' || /\}[a-l][0-9?]/.test(o.comment || '')).map(o => o.name));
     $('#gObj').innerHTML = [...new Set(objs)].sort().map(n => `<option>${esc(n)}</option>`).join('') || '<option value="">No drawings on the map yet</option>';
@@ -6794,6 +6844,7 @@ const GEO = {
     const c = this.cur; c.name = $('#geoNameIn').value.trim(); c.kind = document.querySelector('input[name=gKind]:checked').value;
     c.r = Math.round(parseFloat($('#gR').value) * this.unit()); c.kinds = ['s', 'o', 'a', 'v', 'd'].filter(k => $('#gk' + k.toUpperCase()).checked).join('');
     c.who = $('#gWho').value.trim(); c.onEnter = $('#gEnter').checked; c.onLeave = $('#gLeave').checked; c.dwell = $('#gDwellOn').checked ? Math.max(1, parseInt($('#gDwell').value) || 15) : 0;
+    c.maxAlt = $('#gLow').checked ? Math.min(60000, Math.max(100, parseInt($('#gMaxAlt').value) || 3000)) : 0;
     c.sound = $('#gSound').checked; c.linked = $('#gLinked').checked; c.aprs = $('#gAprs').value.trim().toUpperCase(); c.obj = c.kind === 'drawing' ? $('#gObj').value : '';
     return c;
   },
@@ -6842,7 +6893,7 @@ const GEO = {
   alert(a){
     this.st.log = [a].concat(this.st.log || []).slice(0, 200);
     toast('Geofence: ' + a.text);
-    if (a.sound) try { this.chime(a.what === 'entered' ? 'enter' : a.what === 'left' ? 'leave' : 'stay'); } catch(e){}
+    if (a.sound) try { this.chime(a.what === 'entered' || a.what === 'first heard inside' ? 'enter' : a.what === 'left' ? 'leave' : 'stay'); } catch(e){}
     const n = document.createElement('div'); n.className = 'note warn'; n.innerHTML = `<b>Geofence</b> ${esc(a.text)} <a href="#" data-geogo="${esc(a.lat)},${esc(a.lon)}">Show</a> <a href="#" data-geox>Dismiss</a>`;
     document.querySelector('.notestack').appendChild(n); setTimeout(() => n.remove(), 10 * 60000);
     if ($('#geoDlg').classList.contains('show') && !this.cur) this.list();
@@ -6873,7 +6924,7 @@ document.addEventListener('click', e => {
 $('#gTest').onclick = () => GEO.testChimes();
 const CFM = {
   groups:[
-    {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Go-kit','Windows service','Share the map','Updates']},
+    {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Go-kit','Map pack','Windows service','Share the map','Updates']},
     // 3.48.0: Connections holds radios, feeds and links (APRS-IS, aircraft, ships, SDR receivers) and ports for other
     // programs; Other CommsUnits has its own entry. The old Aircraft and ships entry is gone (its sections moved here).
     {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','Aircraft (ADS-B)','Ships (AIS)','Drones (Remote ID)','SDR receivers','APRS from an SDR','Ports for other programs','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
@@ -6934,6 +6985,7 @@ const CFM = {
       'Client ports':{opt:true, set:act('AGWPORT') || act('KISSPORT'), sum:() => 'AGW ' + (getDirective(t, 'AGWPORT') || '8000') + ' · KISS ' + (getDirective(t, 'KISSPORT') || '8001'), add:'Client ports for other programs'},
       'Backup and restore':{show:true, set:true, sum:() => 'Download a backup, restore one, or open the daily copies'},
       'Go-kit':{show:true, set:true, sum:() => { const g = (typeof GOKIT !== 'undefined' && GOKIT.st) || {}; return g.dir ? 'Kit in ' + g.dir + ((g.items || []).length ? '' : ' · not built yet') : 'Not set up: choose where the kit goes'; }},
+      'Map pack':{show:true, set:true, sum:() => { const p = (typeof PACK !== 'undefined' && PACK.st) || {}; return p.ok ? (p.name || p.path.split(/[\\/]/).pop()) + ' · ' + (p.mode === 'always' ? 'always used' : 'used without internet') : p.path ? 'Can\'t be read: ' + (p.error || 'file not found') : 'None: the map works offline only where you\'ve looked before'; }},
       'Windows service':{show:true, set:true, sum:() => { const w = (typeof WSVC !== 'undefined' && WSVC.st) || {}; return !w.windows ? 'Available on Windows' : !w.installed ? 'Not installed' : (w.state === 'running' ? 'Running as a service' : 'Installed') + (w.unattended ? ' · unattended' : '') + (w.tray ? ' · tray icon' : ''); }},
       'Share the map':{show:true, set:true, sum:() => { const h = (typeof SHARE !== 'undefined' && SHARE.st) || {}; return h.on ? 'Sharing on port ' + (h.port || 8750) + ((h.saver || {}).on ? ' · screen saver on' : '') + (h.roku ? ' · Roku ' + h.roku : '') : 'Off'; }},
       'Updates':{show:true, set:true, sum:() => { const u = (typeof UPD !== 'undefined' && UPD.st) || {}; return 'CommsUnit ' + (u.current || '') + (u.available ? ' · ' + u.available + ' ready to install' : ' · up to date') + (u.autoInstall ? ' · installs automatically' : ''); }},
@@ -10459,6 +10511,17 @@ const DRONES = {
   saveMapPrefs(); MAP.redrawAll(); }));
 $('#drPorts').onclick = () => DRONES.ports(true);
 $('#drCom').addEventListener('focus', () => { if (!devLoaded) DRONES.ports(); });
+// 3.52.0: a Pi SkyHarbor Feeder has its drone list on port 8095; look at the address typed and the receivers already in use
+$('#drFind').onclick = async () => {
+  const n = $('#drFindNote'), b = $('#drFind'); b.disabled = true; n.textContent = 'Looking…';
+  try {
+    const r = await api('/api/drones', {action:'find', url:$('#drUrl').value.trim()});
+    if (!r.url) n.textContent = 'No Sky Harbor answered at ' + r.tried + '. Type the Pi\'s address in the box and try again.';
+    else if (!r.on) n.textContent = 'Found Sky Harbor at ' + r.host + ', but drone tracking isn\'t set up on it.';
+    else { $('#drUrl').value = r.url; CFM.dirty.add('dronePanel'); n.textContent = 'Found it at ' + r.host + '. Press Save to use it.' + (r.old ? ' Update that Sky Harbor to 2.4.1 or newer, so old positions don\'t look new.' : ''); }
+  } catch(e){ n.textContent = e.message; }
+  b.disabled = false;
+};
 $('#drSave').onclick = async () => { try { DRONES.status(await api('/api/drones', {com:$('#drCom').value, url:$('#drUrl').value.trim()})); DRONES.form(); toast('Saved.'); } catch(e){ toast(e.message, true); } };
 
 /* ---- ships (AIS) */
@@ -10678,7 +10741,7 @@ const SDRUI = {
     if (box.contains(document.activeElement) && document.activeElement.matches('input,select')) return;   // don't redraw under the cursor
     const a = this.st.aprs, tool = a.tool || 'missing', rtl = this.st.devices.filter(d => d.kind === 'rtlsdr');
     const busy = i => [['adsb','aircraft'],['ais','ships']].filter(([w]) => this.st.running[w] && this.st.index[w] === i).map(x => x[1])[0];
-    const opts = rtl.map((d, i) => `<option value="${i}" ${i === a.index ? 'selected' : ''}>${esc(d.model)} ${i + 1}${d.serial ? ' (serial ' + esc(d.serial) + ')' : ''}${d.ok ? '' : ' (needs driver)'}${busy(i) ? ' (receiving ' + busy(i) + ')' : ''}</option>`).join('');
+    const opts = (a.missing ? `<option value="-1" selected>Serial ${esc(a.missing)}: not plugged in</option>` : '') + rtl.map((d, i) => `<option value="${i}" ${!a.missing && i === a.index ? 'selected' : ''}>${esc(d.model)} ${i + 1}${d.serial ? ' (serial ' + esc(d.serial) + ')' : ''}${d.ok ? '' : ' (needs driver)'}${busy(i) ? ' (receiving ' + busy(i) + ')' : ''}</option>`).join('');
     const toolLine = tool === 'ready' ? 'rtl_fm is installed.' : tool === 'missing' ? 'rtl_fm isn\'t downloaded yet.' : tool.startsWith('downloading') ? 'Downloading rtl_fm…' : 'Download failed: ' + esc(tool.replace(/^error: /, ''));
     box.innerHTML = `
       <label class="check" style="margin:4px 0 10px"><input type="checkbox" id="apsOn" ${a.on ? 'checked' : ''}> Receive APRS with an SDR (this station doesn't transmit by radio)</label>
@@ -10700,7 +10763,7 @@ const SDRUI = {
       const on = $('#apsOn').checked, d = rtl[+$('#apsDev').value];
       if (on && d && !d.ok) { toast('That SDR needs its driver first: Install driver under SDR receivers on this computer.', true); return; }
       try {
-        await api('/api/sdr', {action:'setAprs', index:+$('#apsDev').value, freq:f.toFixed(3), gain:g, ppm, on});
+        await api('/api/sdr', {action:'setAprs', ...(+$('#apsDev').value >= 0 ? {index:+$('#apsDev').value} : {}), freq:f.toFixed(3), gain:g, ppm, on});
         toast(on ? 'Saved. The TNC now listens with the SDR (start or restart it to use the change).' : 'Saved. APRS from an SDR is off.');
       } catch(e){ toast(e.message, true); }
       this.load();
@@ -10724,7 +10787,7 @@ const SDRUI = {
     if (!devs.length) { $('#sdrList').innerHTML = '<div class="empty">No SDR receivers found. Plug one in and press Look again.</div>'; $('#sdrNote').textContent = ''; return; }
     $('#sdrList').innerHTML = devs.map((d, i) => `<div class="sdrdev"><span class="nm">${esc(d.model)}</span><span class="meta">${d.serial?'Serial '+esc(d.serial)+' · ':''}USB ${esc(d.vidpid)} · <span style="color:${d.ok?'var(--green)':'var(--amber)'}">${esc(d.note)}</span></span>${!d.ok && d.kind!=='sdrplay' ? `<button class="btn sm" data-fixdrv="${i}">Install driver</button>` : ''}${!d.ok && d.kind==='sdrplay' ? `<button class="btn sm" data-url="https://www.sdrplay.com/downloads/">Get SDRplay's driver</button>` : ''}</div>`).join('');
     const rtl = devs.filter(d => d.kind==='rtlsdr'), dup = rtl.length > 1 && new Set(rtl.map(d => d.serial)).size < rtl.length;
-    $('#sdrNote').textContent = dup ? 'Two or more RTL-SDRs share a serial number, so they\'re told apart by the order Windows lists them. Keep them in the same USB ports.' : '';
+    $('#sdrNote').textContent = dup ? 'Two or more RTL-SDRs share a serial number, so they\'re told apart by the order Windows lists them. Keep them in the same USB ports, or give each its own serial number (rtl_eeprom, or Sky Harbor\'s Radio setup page).' : rtl.length && rtl.every(d => d.serial) ? 'Each RTL-SDR is remembered by its serial number, so it can go in any USB port.' : '';
     $$('[data-fixdrv]').forEach(b => b.onclick = () => this.fixDriver(devs[+b.dataset.fixdrv]));
   },
   async fixDriver(d){
@@ -10744,17 +10807,17 @@ const SDRUI = {
   },
   renderBox(w){
     const box = w==='adsb' ? $('#acSdrBox') : $('#shSdrBox'); if (!box || !this.st) return;
-    const devs = this.st.devices, tool = this.st.tools[w], run = this.st.running[w], idx = this.st.index[w];
+    const devs = this.st.devices, tool = this.st.tools[w], run = this.st.running[w], idx = this.st.index[w], kd = (this.st.kinds || {})[w], miss = (this.st.missing || {})[w], retry = (this.st.retry || {})[w];
     const name = w==='adsb' ? 'dump1090' : 'AIS-catcher';
     const usable = devs.filter(d => w==='adsb' ? (d.kind==='rtlsdr' || d.kind==='sdrplay') : d.kind!=='hackrf' || true);
-    const opts = usable.map(d => { const k = this.rtlIndex(d); return `<option value="${d.kind}:${k}" ${k===idx?'selected':''}>${esc(d.model)} ${k+1}${d.serial?' (serial '+esc(d.serial)+')':''}${d.ok?'':' (needs driver)'}</option>`; }).join('');
+    const opts = (miss ? `<option value="" selected>Serial ${esc(miss)}: not plugged in</option>` : '') + usable.map(d => { const k = this.rtlIndex(d); return `<option value="${d.kind}:${k}" ${!miss && k===idx && (d.kind===kd || !devs.some(x => x.kind===kd))?'selected':''}>${esc(d.model)} ${k+1}${d.serial?' (serial '+esc(d.serial)+')':''}${d.ok?'':' (needs driver)'}</option>`; }).join('');
     const toolLine = tool==='ready' ? `${name} is installed.` : tool==='missing' ? `${name} isn't downloaded yet.` : tool.startsWith('downloading') ? 'Downloading '+esc(tool.replace(/^downloading ?/,'')||name)+'…' : 'Download failed: '+esc(tool.replace(/^error: /,''));
     box.innerHTML = `
       <div class="fields" style="grid-template-columns:2fr auto;align-items:end">
         <div class="field"><label class="l">Which SDR</label><select data-sdrdev="${w}">${opts || '<option value="">No SDR found. Plug one in, then press Look again below.</option>'}</select></div>
-        <div class="field">${tool==='ready' ? (run ? `<button class="btn" data-sdrstop="${w}">Stop decoder</button>` : `<button class="btn primary" data-sdrstart="${w}">Start decoder</button>`) : `<button class="btn primary" data-sdrget="${w}" ${tool.startsWith('downloading')?'disabled':''}>Download ${name}</button>`}</div>
+        <div class="field">${tool==='ready' ? (run || retry ? `<button class="btn" data-sdrstop="${w}">Stop decoder</button>` : `<button class="btn primary" data-sdrstart="${w}">Start decoder</button>`) : `<button class="btn primary" data-sdrget="${w}" ${tool.startsWith('downloading')?'disabled':''}>Download ${name}</button>`}</div>
       </div>
-      <div class="small" style="margin-top:6px">${toolLine} ${run ? '<b style="color:var(--green)">Running.</b> Other programs can use it on this computer\'s port '+(w==='adsb'?'30003 (and 30002 raw)':'10110')+'.' : tool==='ready' ? 'Not running.' : ''}</div>
+      <div class="small" style="margin-top:6px">${toolLine} ${run ? '<b style="color:var(--green)">Running.</b> Other programs can use it on this computer\'s port '+(w==='adsb'?'30003 (and 30002 raw)':'10110')+'.' : retry ? '<b style="color:var(--amber)">Not running: ' + esc(retry) + '.</b> Trying again by itself.' : tool==='ready' ? 'Not running.' : ''}</div>
       <div class="small muted" style="margin-top:4px">${w==='adsb' ? 'Downloaded from gvanem/Dump1090 on GitHub. Works with RTL-SDR and SDRplay.' : 'Downloaded from jvde-github/AIS-catcher on GitHub. Includes the RTL-SDR Blog V4 driver file.'} Needs an antenna for ${w==='adsb'?'1090 MHz':'162 MHz'}.</div>
       <details style="margin-top:8px"><summary class="small muted">Decoder options</summary>
         <div class="field" style="margin-top:6px"><input class="mono" data-sdrargs="${w}" value="${esc(this.st.args[w])}" placeholder="${esc(this.st.defaults[w])}"><span class="hint">Leave empty for the standard options shown. Changes apply the next time the decoder starts.</span></div>
@@ -10762,7 +10825,7 @@ const SDRUI = {
         <div class="sdrlog" data-sdrlogbox="${w}">${esc((this.st.tail[w]||[]).join('\n')) || 'Nothing yet.'}</div>
       </details>`;
     const sel = box.querySelector('[data-sdrdev]');
-    if (sel) sel.onchange = async () => { const [kind, k] = sel.value.split(':'); await api('/api/sdr', {action:'set', which:w, index:+k, kind}); if (this.st.running[w]) { await api('/api/sdr', {action:'start', which:w}); } this.load(); };
+    if (sel) sel.onchange = async () => { if (!sel.value) return; const [kind, k] = sel.value.split(':'); await api('/api/sdr', {action:'set', which:w, index:+k, kind}); if (this.st.running[w] || (this.st.retry || {})[w]) { try { await api('/api/sdr', {action:'start', which:w}); } catch(e){ toast(e.message, true); } } this.load(); };
     const g = box.querySelector('[data-sdrget]'); if (g) g.onclick = async () => { await api('/api/sdr', {action:'install', tool: w==='ais' && sel && sel.value.startsWith('sdrplay') ? 'ais-sdrplay' : w}); this.poll(); };
     const st = box.querySelector('[data-sdrstart]'); if (st) st.onclick = () => this.start(w);
     const sp = box.querySelector('[data-sdrstop]'); if (sp) sp.onclick = async () => { await api('/api/sdr', {action:'stop', which:w}); setTimeout(() => this.load(), 400); };
@@ -10771,7 +10834,7 @@ const SDRUI = {
   },
   async start(w){
     const sel = (w==='adsb' ? $('#acSdrBox') : $('#shSdrBox')).querySelector('[data-sdrdev]');
-    if (!sel || !sel.value) { toast('Plug in an SDR first.', true); return; }
+    if (!sel || !sel.value) { toast((this.st.missing || {})[w] ? 'Plug in the SDR with serial number ' + this.st.missing[w] + ', or choose another one.' : 'Plug in an SDR first.', true); return; }
     const [kind, k] = sel.value.split(':'), d = this.st.devices.filter(x => x.kind===kind)[+k];
     if (d && !d.ok) { toast('That SDR needs its driver first. Use Install driver under "SDR receivers on this computer".', true); return; }
     try { await api('/api/sdr', {action:'set', which:w, index:+k, kind}); await api('/api/sdr', {action:'start', which:w}); } catch(e){ toast(e.message, true); }

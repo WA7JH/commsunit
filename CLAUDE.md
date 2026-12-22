@@ -4,7 +4,7 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 
 ## Related repos
 
-- `WA7JH/pi-skyharbor-feeder` (public) owns the Raspberry Pi feeder and radio decoding. CommsUnit can read its aircraft (SBS, port 30003) and ship (NMEA, port 10110) feeds.
+- `WA7JH/pi-skyharbor-feeder` (public) owns the Raspberry Pi feeder and radio decoding. CommsUnit can read its aircraft (SBS, port 30003) and ship (NMEA, port 10110) feeds, and its drone list (`http://<Pi>:8095/map.json`, `drones`, Feeder 2.4.1 and newer). A change to those ports or fields needs a matching change here.
 - Other related repos may be named in the Claude Project's instructions. If one is private, don't name it or copy its code here without asking Jamie.
 
 ## Working across repos
@@ -21,7 +21,14 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 - The source is `src/ui.html`. `src/mapdraw.js` and `src/mapdraw.css` are generated: don't edit them by hand. After changing the drawing code, run `node tools/make_mapdraw.mjs` (needs `acorn` and `acorn-walk`).
 - Other projects copy top-level drawing functions and tables out of `src/ui.html` by name. If you rename, remove or split one, say so.
 
+## Drone receiver firmware is shared
+
+- `firmware/remoteid-esp32s3` is the same source in every project that uses it, comments included. Only its README is CommsUnit's own. Don't edit it here alone: a change goes to the others too.
+- `Drones` in `src/Host.cs` is CommsUnit's own decoder for what that firmware sends (`RID1` and `RIDHB` lines). The Feeder's `remoteid.py` decodes the same lines, so keep the two in step.
+
 ## Build and release
+
+- `tools/check_map_packs.py` tests map packs. The release build runs it on Windows before publishing.
 
 - `src/Host.cs` is the program; `src/ui.html` is its interface.
 - Build with `build.ps1` on Windows or `./build.sh` on Linux (needs `mono-devel`).

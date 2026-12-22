@@ -1016,6 +1016,35 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.52.0
+--------------------
+Map without internet:
+- Map packs: load a whole area's map from one file (.pmtiles or .mbtiles),
+  so the map works without internet even where you've never looked. The
+  shared map, the screen saver, the Roku and the Go-kit have it too. Under
+  Configuration, Station, Map pack, which also shows how to make one.
+
+Geofences:
+- An altitude limit for aircraft and drones, for example only below
+  3,000 ft.
+- An alert for an aircraft, ship or drone that's already inside a zone when
+  it's first heard, such as a helicopter that comes up from behind a hill.
+- Something moving along a zone's edge no longer alerts again and again: it
+  has to be 50 meters outside before it has left.
+- Aircraft, ships and drones are checked every 2 seconds instead of 10.
+
+SDR receivers:
+- Each RTL-SDR is remembered by its serial number, so aircraft, ships and
+  APRS keep their own SDR when you move them to other USB ports. If one is
+  unplugged, CommsUnit waits for it instead of using another. SDRs that
+  share a serial number still go by the order Windows lists them.
+- The aircraft or ship decoder starts again by itself if it stops, or when
+  its SDR is plugged back in.
+
+Drones:
+- Find Sky Harbor, under Drones, fills in the address of the drone list on
+  your Pi SkyHarbor Feeder.
+
 What's new in 3.51.1
 --------------------
 Drones:

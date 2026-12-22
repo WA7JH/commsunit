@@ -41,6 +41,10 @@ jobs:
         shell: pwsh
         run: ./build.ps1
 
+      # Map packs use parts of Windows (its SQLite and its drawing), so try both kinds on Windows before anything is published.
+      - name: Check map packs
+        run: python tools/check_map_packs.py build/CommsUnit.exe
+
       - name: Package
         shell: pwsh
         run: |

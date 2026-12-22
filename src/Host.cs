@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.51.1.0")]
+[assembly: AssemblyVersion("3.52.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.51.1.0")]
+[assembly: AssemblyFileVersion("3.52.0.0")]
 
 namespace CommsUnit
 {
@@ -68,6 +68,7 @@ namespace CommsUnit
             // 3.44: run from a go-kit (portable.txt next to the exe): settings, mail and maps live in the kit's data folder
             Portable = File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "portable.txt"));
             if (Portable) AppDataDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
+            if (args.Length == 6 && args[0] == "--check-map") return MapPack.Check(args);   // the release build tests map packs with this
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--data" && i + 1 < args.Length) AppDataDir = args[++i];   // the service: this user's folder
@@ -10536,6 +10537,8 @@ namespace CommsUnit
     static class Tiles
     {
         static string Dir { get { return Path.Combine(Program.AppDataDir, "tiles"); } }
+        static string FileOf(int z, long x, long y) { return Path.Combine(Dir, z.ToString(), x.ToString(), y + ".png"); }
+        public static bool Saved(int z, long x, long y) { return File.Exists(FileOf(z, x, y)); }
         static readonly System.Text.RegularExpressions.Regex Rx = new System.Text.RegularExpressions.Regex(@"^/tile/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
         static readonly TimeSpan MinAge = TimeSpan.FromDays(7);
         static int prunedOnce;
@@ -10573,7 +10576,11 @@ namespace CommsUnit
             if (x >= (1L << z) || y >= (1L << z)) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
             if (Interlocked.Exchange(ref prunedOnce, 1) == 0) ThreadPool.QueueUserWorkItem(_ => Prune());
 
-            string file = Path.Combine(Dir, z.ToString(), x.ToString(), y + ".png"), meta = file + ".meta";
+            // 3.52.0: a map pack, always or where there's nothing else to show
+            Func<bool> fromPack = () => { string type; var d = MapPack.Tile(z, x, y, out type); if (d == null) return false; HttpServer.Send(s, 200, type, d); return true; };
+            if (MapPack.Always && fromPack()) return;
+
+            string file = FileOf(z, x, y), meta = file + ".meta";
             byte[] cached = null; string etag = null, lastMod = null; DateTime fetched = DateTime.MinValue; TimeSpan maxAge = TimeSpan.Zero;
             try
             {
@@ -10592,7 +10599,7 @@ namespace CommsUnit
 
             TimeSpan keep = maxAge > MinAge ? maxAge : MinAge;
             if (cached != null && DateTime.UtcNow - fetched < keep && !fresh) { HttpServer.Send(s, 200, "image/png", cached); return; }
-            if (Net.OfflineMode) { if (cached != null) HttpServer.Send(s, 200, "image/png", cached); else HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("working offline")); return; }
+            if (Net.OfflineMode) { if (cached != null) HttpServer.Send(s, 200, "image/png", cached); else if (fromPack()) return; else HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("working offline")); return; }
             string osm = (string.IsNullOrEmpty(Settings.Get("tileBase")) ? "https://tile.openstreetmap.org/" : Settings.Get("tileBase")) + z + "/" + x + "/" + y + ".png";
             // No internet here: the services host fetches it (an hour's freshness is enough over the links).
             bool triedHost = false;
@@ -10608,6 +10615,7 @@ namespace CommsUnit
                 catch { return false; }
             };
             if (!Net.Online && Links.CanRelayNet) { if (cached != null && DateTime.UtcNow - fetched < TimeSpan.FromHours(1)) { HttpServer.Send(s, 200, "image/png", cached); return; } if (viaHost()) return; if (cached != null) { HttpServer.Send(s, 200, "image/png", cached); return; } }
+            if (!Net.Online && cached == null && fromPack()) return;
 
             try
             {
@@ -10649,6 +10657,7 @@ namespace CommsUnit
                 Net.Fail("tiles", ex.Message);
                 if (cached == null && viaHost()) return;
                 if (cached != null) { HttpServer.Send(s, 200, "image/png", cached); return; }   // offline: an old copy beats a blank square
+                if (fromPack()) return;
                 HttpServer.Send(s, 502, "text/plain", Encoding.ASCII.GetBytes("tile unavailable: " + ex.Message));
             }
         }
@@ -10681,6 +10690,577 @@ namespace CommsUnit
             }
             catch { }
         }
+    }
+
+    // ---------------------------------------------------------------- Map packs (3.52.0): a whole area's map in one file, for working without internet
+    // Two kinds of file:
+    //   .mbtiles  ready-made pictures (PNG, JPEG or WebP), read with Windows' own SQLite (winsqlite3.dll, Windows 10 and later);
+    //   .pmtiles  ready-made pictures, or a vector map with Protomaps' layers, which is drawn here in OpenStreetMap's colors.
+    // The file is read where it is, never changed. The main map, the shared map, the screen saver and the Roku all get their
+    // tiles through Tiles, so they all have it.
+    static class MapPack
+    {
+        public const string Folder = "mappack";   // in the data folder: where a go-kit carries its pack
+        static readonly object gate = new object(), drawGate = new object();
+        static Pack pack; static string err = "", triedPath = null; static DateTime triedAt;
+
+        public abstract class Pack : IDisposable
+        {
+            public int MinZ, MaxZ = 14; public string Kind = "", Name = "", Credit = ""; public double[] Bounds;   // west, south, east, north
+            public bool Vector { get { return Kind == "vector"; } }
+            public abstract byte[] Read(int z, long x, long y);   // null: not in the pack
+            public abstract void Dispose();
+        }
+
+        public static bool Always { get { return Settings.Get("mapPackMode") == "always" && FilePath != null; } }
+        // The file chosen, or in a go-kit the one in its data folder (the path chosen on the other PC doesn't exist here).
+        public static string FilePath
+        {
+            get
+            {
+                string p = Settings.Get("mapPack"); if (!string.IsNullOrEmpty(p) && (!Program.Portable || File.Exists(p))) return p;
+                if (Program.Portable) try { var d = Path.Combine(Program.AppDataDir, Folder); if (Directory.Exists(d)) return Directory.GetFiles(d).FirstOrDefault(IsPack); } catch { }
+                return null;
+            }
+        }
+        static bool IsPack(string f) { return f.EndsWith(".pmtiles", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".mbtiles", StringComparison.OrdinalIgnoreCase); }
+
+        public static Pack Open(string path)
+        {
+            if (!File.Exists(path)) throw new Exception("The map pack isn't there: " + path);
+            var head = new byte[16]; using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) f.Read(head, 0, 16);
+            string h = Encoding.ASCII.GetString(head);
+            if (h.StartsWith("PMTiles")) return new PmFile(path);
+            if (h.StartsWith("SQLite format 3")) return new MbFile(path);
+            throw new Exception("That isn't a map pack. CommsUnit reads .mbtiles and .pmtiles files.");
+        }
+        static Pack Current()
+        {
+            lock (gate)
+            {
+                string p = FilePath;
+                if (p == null) { Close(); err = ""; return null; }
+                if (pack != null && triedPath == p) return pack;
+                if (triedPath == p && (DateTime.UtcNow - triedAt).TotalSeconds < 30) return null;   // a USB drive that's out: look again now and then
+                Close(); triedPath = p; triedAt = DateTime.UtcNow;
+                try { pack = Open(p); err = ""; Log.Write("Map pack: " + p + " (" + pack.Kind + ", zoom " + pack.MinZ + " to " + pack.MaxZ + ")"); }
+                catch (Exception ex) { if (err != ex.Message) Log.Write("Map pack: " + ex.Message); err = ex.Message; }
+                return pack;
+            }
+        }
+        static void Close() { lock (cache) { cache.Clear(); order.Clear(); } if (pack != null) try { pack.Dispose(); } catch { } pack = null; triedPath = null; }
+
+        public static void Set(string path, string mode)
+        {
+            if (path != null)
+            {
+                path = path.Trim().Trim('"');
+                if (path != "") { if (!Path.IsPathRooted(path)) throw new Exception("Type the file's full path, like D:\\Maps\\kitsap.pmtiles."); using (Open(path)) { } }   // says what's wrong before anything is saved
+                lock (gate) { Close(); err = ""; Settings.Set("mapPack", path); }
+                Log.Write(path == "" ? "Map pack: removed" : "Map pack: " + path);
+            }
+            if (mode != null) Settings.Set("mapPackMode", mode == "always" ? "always" : "");
+            Events.Publish(new Dictionary<string, object> { { "type", "mappack" }, { "ts", Jobs.Now() } });
+        }
+        public static Dictionary<string, object> Status()
+        {
+            var p = Current(); var d = new Dictionary<string, object> { { "path", FilePath ?? "" }, { "mode", Settings.Get("mapPackMode") == "always" ? "always" : "" }, { "ok", p != null }, { "error", err } };
+            if (p != null)
+            {
+                d["kind"] = p.Kind; d["name"] = p.Name; d["credit"] = p.Credit; d["minZoom"] = p.MinZ; d["maxZoom"] = p.MaxZ; d["bounds"] = p.Bounds;
+                try { d["mb"] = Math.Round(new FileInfo(FilePath).Length / 1048576.0, 1); } catch { }
+            }
+            return d;
+        }
+
+        public static string TypeOf(byte[] b)
+        {
+            if (b != null && b.Length > 12)
+            {
+                if (b[0] == 0x89 && b[1] == 'P') return "image/png"; if (b[0] == 0xFF && b[1] == 0xD8) return "image/jpeg";
+                if (b[0] == 'R' && b[1] == 'I' && b[8] == 'W' && b[9] == 'E') return "image/webp";
+            }
+            return null;
+        }
+        // One map tile as a picture, or null when the pack doesn't have that place.
+        static readonly Dictionary<string, byte[]> cache = new Dictionary<string, byte[]>(); static readonly Queue<string> order = new Queue<string>();
+        public static byte[] Tile(int z, long x, long y, out string type)
+        {
+            type = "image/png";
+            try
+            {
+                var p = Current(); if (p == null) return null;
+                var b = TileOf(p, z, x, y); type = TypeOf(b) ?? type; return b;
+            }
+            catch (ObjectDisposedException) { return null; }   // changed while this was being drawn
+            catch (Exception ex)
+            {
+                Log.Write("Map pack: tile " + z + "/" + x + "/" + y + ": " + ex.Message);
+                if (ex is IOException) lock (gate) { Close(); triedPath = FilePath; triedAt = DateTime.UtcNow; err = ex.Message; }   // the drive went away
+                return null;
+            }
+        }
+        static byte[] TileOf(Pack p, int z, long x, long y)
+        {
+            if (p.Vector && z > 0 ? !Covers(p, z - 1, x >> 1, y >> 1) : !Covers(p, z, x, y)) return null;   // vector tiles are drawn four at a time
+            if (!p.Vector)
+            {
+                if (z < p.MinZ) return null;
+                if (z <= p.MaxZ) return p.Read(z, x, y);
+                // closer than the pack goes: enlarge part of its closest picture
+                int up = z - p.MaxZ; if (up > 5) return null; var src = p.Read(p.MaxZ, x >> up, y >> up); var t = TypeOf(src); if (t == null || t == "image/webp") return null;
+                using (var im = new System.Drawing.Bitmap(new MemoryStream(src))) using (var bmp = new System.Drawing.Bitmap(256, 256)) using (var g = System.Drawing.Graphics.FromImage(bmp))
+                {
+                    float w = im.Width / (float)(1 << up), h = im.Height / (float)(1 << up); long mask = (1L << up) - 1;
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    g.DrawImage(im, new System.Drawing.RectangleF(0, 0, 256, 256), new System.Drawing.RectangleF((x & mask) * w, (y & mask) * h, w, h), System.Drawing.GraphicsUnit.Pixel);
+                    return Png(bmp);
+                }
+            }
+            string key = z + "/" + x + "/" + y; byte[] got;
+            lock (cache) if (cache.TryGetValue(key, out got)) return got;
+            lock (drawGate)   // four tiles are drawn at once, so their three neighbors are usually ready by their turn
+            {
+                lock (cache) if (cache.TryGetValue(key, out got)) return got;
+                foreach (var kv in Draw(p, z, x, y)) lock (cache) { if (pack == p) { if (!cache.ContainsKey(kv.Key)) order.Enqueue(kv.Key); cache[kv.Key] = kv.Value; while (order.Count > 800) cache.Remove(order.Dequeue()); } if (kv.Key == key) got = kv.Value; }
+                return got;
+            }
+        }
+        static bool Covers(Pack p, int z, long x, long y)
+        {
+            if (p.Bounds == null) return true; double n = Math.Pow(2, z);
+            Func<double, double> lat = r => Math.Atan(Math.Sinh(Math.PI * (1 - 2 * r / n))) * 180 / Math.PI;
+            return x / n * 360 - 180 < p.Bounds[2] && (x + 1) / n * 360 - 180 > p.Bounds[0] && lat(y) > p.Bounds[1] && lat(y + 1) < p.Bounds[3];
+        }
+        static byte[] Png(System.Drawing.Bitmap b) { using (var ms = new MemoryStream()) { b.Save(ms, System.Drawing.Imaging.ImageFormat.Png); return ms.ToArray(); } }
+
+        // CommsUnit.exe --check-map <pack> <z> <x> <y> <picture to write>. Returns 0 when the tile came out.
+        public static int Check(string[] a)
+        {
+            try
+            {
+                using (var p = Open(a[1]))
+                {
+                    var b = TileOf(p, int.Parse(a[2]), long.Parse(a[3]), long.Parse(a[4])); if (b == null) { File.WriteAllText(a[5] + ".txt", "no such tile"); return 2; }
+                    File.WriteAllBytes(a[5], b); return 0;
+                }
+            }
+            catch (Exception ex) { File.WriteAllText(a[5] + ".txt", ex.ToString()); return 1; }
+        }
+
+        static byte[] Gunzip(byte[] b, int max)
+        {
+            using (var i = new System.IO.Compression.GZipStream(new MemoryStream(b), System.IO.Compression.CompressionMode.Decompress)) using (var o = new MemoryStream())
+            {
+                var buf = new byte[65536]; int n; while ((n = i.Read(buf, 0, buf.Length)) > 0) { o.Write(buf, 0, n); if (o.Length > max) throw new Exception("a piece of the map pack is too big"); }
+                return o.ToArray();
+            }
+        }
+        static bool Zipped(byte[] b) { return b != null && b.Length > 2 && b[0] == 0x1F && b[1] == 0x8B; }
+        static string Plain(string s) { s = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(s ?? "", "<[^>]*>", "")).Trim(); return s.Length > 200 ? s.Substring(0, 200) : s; }
+
+        // ---- PMTiles, version 3: a 127-byte header, a directory (with leaf directories), and the tiles
+        class PmFile : Pack
+        {
+            readonly FileStream f; readonly long rootAt, rootLen, leafAt, dataAt; readonly bool dirZip, tileZip;
+            class Entry { public ulong Id; public long Run, Len, At; }
+            Entry[] root; readonly Dictionary<long, Entry[]> leaves = new Dictionary<long, Entry[]>();
+            public PmFile(string path)
+            {
+                f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.RandomAccess);
+                try
+                {
+                    var h = Bytes(0, 127); if (h[7] != 3) throw new Exception("This PMTiles file is version " + h[7] + ". CommsUnit reads version 3.");
+                    rootAt = I64(h, 8); rootLen = I64(h, 16); leafAt = I64(h, 40); dataAt = I64(h, 56);
+                    if (dataAt + I64(h, 64) > f.Length) throw new Exception("This map pack isn't complete. The download or copy may have stopped early.");
+                    if (h[97] != 1 && h[97] != 2) throw new Exception("This PMTiles file's index is packed in a way CommsUnit can't read (only gzip).");
+                    if (h[98] > 2) throw new Exception("This PMTiles file's map is packed in a way CommsUnit can't read (only gzip).");
+                    dirZip = h[97] == 2; tileZip = h[98] == 2; MinZ = h[100]; MaxZ = h[101];
+                    if (h[99] < 1 || h[99] > 4) throw new Exception("This PMTiles file holds a kind of map CommsUnit can't show. It shows PNG, JPEG, WebP and vector maps.");
+                    Kind = h[99] == 1 ? "vector" : "pictures";
+                    Bounds = new[] { BitConverter.ToInt32(h, 102) / 1e7, BitConverter.ToInt32(h, 106) / 1e7, BitConverter.ToInt32(h, 110) / 1e7, BitConverter.ToInt32(h, 114) / 1e7 };
+                    if (!(Bounds[0] < Bounds[2] && Bounds[1] < Bounds[3])) Bounds = null;
+                    root = Dir(rootAt, rootLen);
+                    try
+                    {
+                        long ml = I64(h, 32); var m = ml > 0 && ml < 5000000 ? Bytes(I64(h, 24), (int)ml) : new byte[0]; if (Zipped(m)) m = Gunzip(m, 20000000);
+                        var d = m.Length > 0 ? Program.Json.DeserializeObject(Encoding.UTF8.GetString(m)) as Dictionary<string, object> : null;
+                        if (d != null)
+                        {
+                            object v; if (d.TryGetValue("name", out v)) Name = Plain(Convert.ToString(v)); if (d.TryGetValue("attribution", out v)) Credit = Plain(Convert.ToString(v));
+                            object ls; if (Vector && d.TryGetValue("vector_layers", out ls) && ls is System.Collections.IEnumerable)
+                            {
+                                var ids = ((System.Collections.IEnumerable)ls).OfType<Dictionary<string, object>>().Select(l => Convert.ToString(l.ContainsKey("id") ? l["id"] : "")).ToList();
+                                if (ids.Count > 0 && !ids.Contains("roads")) throw new NotSupportedException("This vector map doesn't use Protomaps' layers, so CommsUnit can't draw it. Make one from Protomaps' map (the user guide says how), or use one made of pictures.");
+                            }
+                        }
+                    }
+                    catch (NotSupportedException) { throw; }
+                    catch { }   // the map works without its description
+                }
+                catch { f.Dispose(); throw; }
+            }
+            static long I64(byte[] b, int o) { return BitConverter.ToInt64(b, o); }
+            byte[] Bytes(long at, int n)
+            {
+                var b = new byte[n]; int got = 0;
+                lock (f) { if (at < 0 || at + n > f.Length) throw new Exception("The map pack is cut off or damaged."); f.Seek(at, SeekOrigin.Begin); while (got < n) { int k = f.Read(b, got, n - got); if (k <= 0) throw new Exception("The map pack is cut off or damaged."); got += k; } }
+                return b;
+            }
+            Entry[] Dir(long at, long len)
+            {
+                if (len <= 0 || len > 20000000) throw new Exception("The map pack's index is damaged.");
+                var b = Bytes(at, (int)len); if (dirZip) b = Gunzip(b, 200000000); int p = 0;
+                Func<ulong> v = () => { ulong r = 0; int sh = 0; while (true) { if (p >= b.Length || sh > 63) throw new Exception("The map pack's index is damaged."); byte c = b[p++]; r |= (ulong)(c & 127) << sh; if (c < 128) return r; sh += 7; } };
+                ulong n = v(); if (n > (ulong)b.Length) throw new Exception("The map pack's index is damaged.");
+                var e = new Entry[n]; ulong id = 0;
+                for (int i = 0; i < e.Length; i++) { id += v(); e[i] = new Entry { Id = id }; }
+                foreach (var x in e) x.Run = (long)v();
+                foreach (var x in e) x.Len = (long)v();
+                for (int i = 0; i < e.Length; i++) { ulong o = v(); e[i].At = o == 0 && i > 0 ? e[i - 1].At + e[i - 1].Len : (long)o - 1; }
+                return e;
+            }
+            // A tile's number along the Hilbert curve, after all the tiles of the zooms before it.
+            static ulong Id(int z, long x, long y)
+            {
+                ulong acc = 0; for (int i = 0; i < z; i++) acc += 1UL << (2 * i);
+                ulong d = 0;
+                for (long s = (1L << z) / 2; s > 0; s /= 2)
+                {
+                    long rx = (x & s) > 0 ? 1 : 0, ry = (y & s) > 0 ? 1 : 0; d += (ulong)s * (ulong)s * (ulong)((3 * rx) ^ ry);
+                    if (ry == 0) { if (rx == 1) { x = s - 1 - (x & (s - 1)); y = s - 1 - (y & (s - 1)); } long t = x; x = y; y = t; }
+                }
+                return acc + d;
+            }
+            public override byte[] Read(int z, long x, long y)
+            {
+                ulong id = Id(z, x, y); var dir = root;
+                for (int depth = 0; depth < 4; depth++)
+                {
+                    int lo = 0, hi = dir.Length - 1, at = -1;
+                    while (lo <= hi) { int m = (lo + hi) / 2; if (dir[m].Id <= id) { at = m; lo = m + 1; } else hi = m - 1; }
+                    if (at < 0) return null; var e = dir[at];
+                    if (e.Run > 0)
+                    {
+                        if (id >= e.Id + (ulong)e.Run) return null; if (e.Len > 20000000) throw new Exception("The map pack is damaged.");
+                        var b = Bytes(dataAt + e.At, (int)e.Len); return tileZip || Zipped(b) ? Gunzip(b, 60000000) : b;
+                    }
+                    lock (leaves) { Entry[] l; if (!leaves.TryGetValue(e.At, out l)) { l = Dir(leafAt + e.At, e.Len); if (leaves.Count > 40) leaves.Clear(); leaves[e.At] = l; } dir = l; }
+                }
+                return null;
+            }
+            public override void Dispose() { f.Dispose(); }
+        }
+
+        // ---- MBTiles: an SQLite file of pictures
+        class MbFile : Pack
+        {
+            readonly object sq = new object(); IntPtr db, q;
+            [System.Runtime.InteropServices.DllImport("winsqlite3", EntryPoint = "sqlite3_open_v2", CallingConvention = System.Runtime.InteropServices.CallingConvention.StdCall)] static extern int WOpen(byte[] f, out IntPtr db, int flags, IntPtr vfs);
+            [System.Runtime.InteropServices.DllImport("winsqlite3", EntryPoint = "sqlite3_close_v2", CallingConvention = System.Runtime.InteropServices.CallingConvention.StdCall)] static extern int WClose(IntPtr db);
+            [System.Runtime.InteropServices.DllImport("winsqlite3", EntryPoint = "sqlite3_prepare_v2", CallingConvention = System.Runtime.InteropServices.CallingConvention.StdCall)] static extern int WPrepare(IntPtr db, byte[] sql, int n, out IntPtr st, IntPtr tail);
+            [System.Runtime.InteropServices.DllImport("winsqlite3", EntryPoint = "sqlite3_bind_int64", CallingConvention = System.Runtime.InteropServices.CallingConvention.StdCall)] static extern int WBind(IntPtr st, int i, long v);
+            [System.Runtime.InteropServices.DllImport("winsqlite3", EntryPoint = "sqlite3_step", CallingConvention = System.Runtime.InteropServices.CallingConvention.StdCall)] static extern int WStep(IntPtr st);
+            [System.Runtime.InteropServices.DllImport("winsqlite3", EntryPoint = "sqlite3_reset", CallingConvention = System.Runtime.InteropServices.CallingConvention.StdCall)] static extern int WReset(IntPtr st);
+            [System.Runtime.InteropServices.DllImport("winsqlite3", EntryPoint = "sqlite3_finalize", CallingConvention = System.Runtime.InteropServices.CallingConvention.StdCall)] static extern int WFinal(IntPtr st);
+            [System.Runtime.InteropServices.DllImport("winsqlite3", EntryPoint = "sqlite3_column_blob", CallingConvention = System.Runtime.InteropServices.CallingConvention.StdCall)] static extern IntPtr WBlob(IntPtr st, int c);
+            [System.Runtime.InteropServices.DllImport("winsqlite3", EntryPoint = "sqlite3_column_bytes", CallingConvention = System.Runtime.InteropServices.CallingConvention.StdCall)] static extern int WBytes(IntPtr st, int c);
+            public MbFile(string path)
+            {
+                try { if (WOpen(Z(path), out db, 1 | 0x8000, IntPtr.Zero) != 0) { Dispose(); throw new Exception("The map pack can't be opened. It may be damaged, or in use by another program."); } }   // read only
+                catch (DllNotFoundException) { throw new Exception("MBTiles map packs need Windows 10 or later. A .pmtiles file works on any Windows."); }
+                try
+                {
+                    var m = new Dictionary<string, string>(); foreach (var r in Rows("SELECT name, value FROM metadata", 2)) m[Encoding.UTF8.GetString(r[0]).ToLowerInvariant()] = Encoding.UTF8.GetString(r[1]);
+                    string fmt, v; m.TryGetValue("format", out fmt); fmt = (fmt ?? "").ToLowerInvariant();
+                    var first = Rows("SELECT tile_data FROM tiles LIMIT 1", 1).FirstOrDefault(); if (first == null) throw new Exception("The map pack has no map in it.");
+                    if (fmt == "pbf" || fmt == "mvt" || TypeOf(first[0]) == null) throw new Exception("This MBTiles file is a vector map. CommsUnit reads vector maps as .pmtiles, and MBTiles made of pictures (PNG, JPEG or WebP).");
+                    Kind = "pictures"; if (m.TryGetValue("name", out v)) Name = Plain(v); if (m.TryGetValue("attribution", out v)) Credit = Plain(v);
+                    int lo, hi; string a, b;
+                    if (m.TryGetValue("minzoom", out a) && m.TryGetValue("maxzoom", out b) && int.TryParse(a, out lo) && int.TryParse(b, out hi)) { MinZ = lo; MaxZ = hi; }
+                    else { var z = Rows("SELECT min(zoom_level), max(zoom_level) FROM tiles", 2)[0]; MinZ = int.Parse(Encoding.ASCII.GetString(z[0])); MaxZ = int.Parse(Encoding.ASCII.GetString(z[1])); }
+                    if (m.TryGetValue("bounds", out v))
+                    {
+                        var c = System.Globalization.CultureInfo.InvariantCulture; var p = v.Split(','); double d; if (p.Length == 4 && p.All(x => double.TryParse(x, System.Globalization.NumberStyles.Float, c, out d))) Bounds = p.Select(x => double.Parse(x, c)).ToArray();
+                        if (Bounds != null && !(Bounds[0] < Bounds[2] && Bounds[1] < Bounds[3])) Bounds = null;
+                    }
+                    if (WPrepare(db, Z("SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?"), -1, out q, IntPtr.Zero) != 0) throw new Exception("The map pack is damaged.");
+                }
+                catch { Dispose(); throw; }
+            }
+            static byte[] Z(string s) { return Encoding.UTF8.GetBytes(s + "\0"); }
+            static byte[] Col(IntPtr st, int i) { var p = WBlob(st, i); int n = WBytes(st, i); var b = new byte[p == IntPtr.Zero ? 0 : n]; if (b.Length > 0) System.Runtime.InteropServices.Marshal.Copy(p, b, 0, n); return b; }
+            List<byte[][]> Rows(string sql, int cols)
+            {
+                var r = new List<byte[][]>(); IntPtr st;
+                if (WPrepare(db, Z(sql), -1, out st, IntPtr.Zero) != 0) { if (sql.Contains("metadata")) return r; throw new Exception("That SQLite file isn't a map pack."); }
+                try { while (WStep(st) == 100 && r.Count < 1000) r.Add(Enumerable.Range(0, cols).Select(i => Col(st, i)).ToArray()); } finally { WFinal(st); }
+                return r;
+            }
+            public override byte[] Read(int z, long x, long y)
+            {
+                lock (sq)
+                {
+                    if (q == IntPtr.Zero) throw new ObjectDisposedException("map pack");
+                    try { WBind(q, 1, z); WBind(q, 2, x); WBind(q, 3, (1L << z) - 1 - y); return WStep(q) == 100 ? Col(q, 0) : null; }   // MBTiles counts rows from the south
+                    finally { WReset(q); }
+                }
+            }
+            public override void Dispose() { lock (sq) { if (q != IntPtr.Zero) WFinal(q); q = IntPtr.Zero; if (db != IntPtr.Zero) WClose(db); db = IntPtr.Zero; } }
+        }
+
+        // ---- vector tiles: layers of points, lines and areas, each with a few facts about it
+        class Feat { public int Type; public Dictionary<string, object> P; public List<System.Drawing.PointF[]> G; public string this[string k] { get { object v; return P.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; } } public string Kind { get { var k = this["kind"]; return k != "" ? k : this["pmap:kind"]; } } public string Detail { get { var k = this["kind_detail"]; return k != "" ? k : this["pmap:kind_detail"]; } } }
+        class Bits
+        {
+            readonly byte[] b; public int P; readonly int end; public int F, W;
+            public Bits(byte[] b, int at, int len) { this.b = b; P = at; end = at + len; if (len < 0 || end > b.Length) throw new Exception("damaged tile"); }
+            public bool More { get { return P < end; } }
+            public ulong V() { ulong r = 0; int sh = 0; while (true) { if (P >= end || sh > 63) throw new Exception("damaged tile"); byte c = b[P++]; r |= (ulong)(c & 127) << sh; if (c < 128) return r; sh += 7; } }
+            public bool Next() { if (P >= end) return false; ulong k = V(); F = (int)(k >> 3); W = (int)(k & 7); return true; }
+            public Bits Sub() { int n = checked((int)V()); var s = new Bits(b, P, n); P += n; if (P > end) throw new Exception("damaged tile"); return s; }
+            public string Str() { int n = checked((int)V()); if (n < 0 || P + n > end) throw new Exception("damaged tile"); var s = Encoding.UTF8.GetString(b, P, n); P += n; return s; }
+            public byte[] Raw(int n) { if (P + n > end) throw new Exception("damaged tile"); var r = new byte[n]; Buffer.BlockCopy(b, P, r, 0, n); P += n; return r; }
+            public void Skip() { if (W == 0) V(); else if (W == 1) P += 8; else if (W == 2) Sub(); else if (W == 5) P += 4; else throw new Exception("damaged tile"); }
+        }
+        static long Zig(ulong v) { return (long)(v >> 1) ^ -(long)(v & 1); }
+        // scale and shift: from the tile's own units to the picture's pixels
+        static Dictionary<string, List<Feat>> Decode(byte[] data, double size, double dx, double dy)
+        {
+            var layers = new Dictionary<string, List<Feat>>(); var top = new Bits(data, 0, data.Length);
+            while (top.Next())
+            {
+                if (top.F != 3 || top.W != 2) { top.Skip(); continue; }
+                var l = top.Sub(); string name = ""; double ext = 4096; var keys = new List<string>(); var vals = new List<object>(); var raw = new List<Bits>();
+                while (l.Next())
+                {
+                    if (l.F == 1 && l.W == 2) name = l.Str(); else if (l.F == 2 && l.W == 2) raw.Add(l.Sub()); else if (l.F == 3 && l.W == 2) keys.Add(l.Str()); else if (l.F == 5 && l.W == 0) ext = Math.Max(1, l.V());
+                    else if (l.F == 4 && l.W == 2)
+                    {
+                        var v = l.Sub(); object o = null;
+                        while (v.Next())
+                        {
+                            if (v.F == 1 && v.W == 2) o = v.Str(); else if (v.F == 2 && v.W == 5) o = (double)BitConverter.ToSingle(v.Raw(4), 0); else if (v.F == 3 && v.W == 1) o = BitConverter.ToDouble(v.Raw(8), 0);
+                            else if ((v.F == 4 || v.F == 5) && v.W == 0) o = (long)v.V(); else if (v.F == 6 && v.W == 0) o = Zig(v.V()); else if (v.F == 7 && v.W == 0) o = v.V() != 0; else v.Skip();
+                        }
+                        vals.Add(o);
+                    }
+                    else l.Skip();
+                }
+                List<Feat> fs; if (!layers.TryGetValue(name, out fs)) layers[name] = fs = new List<Feat>(); double k = size / ext;
+                foreach (var r in raw)
+                {
+                    var f = new Feat { P = new Dictionary<string, object>(), G = new List<System.Drawing.PointF[]>() };
+                    while (r.Next())
+                    {
+                        if (r.F == 3 && r.W == 0) f.Type = (int)r.V();
+                        else if (r.F == 2 && r.W == 2) { var t = r.Sub(); while (t.More) { int a = (int)t.V(); if (!t.More) break; int b = (int)t.V(); if (a >= 0 && a < keys.Count && b >= 0 && b < vals.Count) f.P[keys[a]] = vals[b]; } }
+                        else if (r.F == 4 && r.W == 2)
+                        {
+                            var g = r.Sub(); long x = 0, y = 0; List<System.Drawing.PointF> cur = null;
+                            while (g.More)
+                            {
+                                ulong c = g.V(); int cmd = (int)(c & 7); long n = (long)(c >> 3);
+                                if (cmd == 7) continue; if (cmd != 1 && cmd != 2) throw new Exception("damaged tile");
+                                for (long i = 0; i < n; i++)
+                                {
+                                    x += Zig(g.V()); y += Zig(g.V());
+                                    if (cmd == 1) { if (cur != null) f.G.Add(cur.ToArray()); cur = new List<System.Drawing.PointF>(); } if (cur == null) cur = new List<System.Drawing.PointF>();
+                                    var pt = new System.Drawing.PointF((float)(x * k - dx), (float)(y * k - dy)); if (cur.Count == 0 || cur[cur.Count - 1] != pt) cur.Add(pt);
+                                }
+                            }
+                            if (cur != null) f.G.Add(cur.ToArray());
+                        }
+                        else r.Skip();
+                    }
+                    if (f.G.Count > 0) fs.Add(f);
+                }
+            }
+            return layers;
+        }
+
+        // ---- the drawing, in the colors of OpenStreetMap's own map, so the dark map and night mode treat it the same
+        static System.Drawing.Color C(string hex) { return System.Drawing.ColorTranslator.FromHtml(hex); }
+        static string LandColor(string k)
+        {
+            switch (k)
+            {
+                case "forest": case "wood": return "#add19e"; case "park": case "village_green": case "recreation_ground": case "playground": case "dog_park": case "garden": return "#c8facc";
+                case "nature_reserve": case "national_park": case "protected_area": return "#d5ecc9"; case "golf_course": return "#def6c0"; case "grass": case "grassland": case "meadow": return "#cdebb0";
+                case "scrub": return "#c8d7ab"; case "farmland": case "farm": case "orchard": case "allotments": return "#eef0d5"; case "wetland": return "#cfe3d2"; case "cemetery": return "#aacbaf";
+                case "beach": case "sand": return "#fff1ba"; case "glacier": return "#ddecec"; case "bare_rock": case "barren": return "#eee5dc"; case "urban_area": case "residential": return "#e0dfdf";
+                case "commercial": case "retail": return "#f2dad9"; case "industrial": case "railway": return "#ebdbe8"; case "hospital": case "school": case "university": case "college": case "kindergarten": return "#ffffe5";
+                case "military": case "naval_base": case "airfield": return "#f3e3dd"; case "aerodrome": return "#e9e7e2"; case "runway": case "taxiway": case "apron": return "#bbbbcc"; case "pedestrian": case "pier": return "#dddde8"; case "stadium": case "pitch": case "zoo": return "#aae0cb"; case "parking": return "#eeeeee";
+            }
+            return null;
+        }
+        // 0 motorway, 1 trunk, 2 primary, 3 secondary, 4 tertiary, 5 street, 6 service, 7 path, 8 rail, 9 ferry, -1 not drawn
+        static int RoadClass(Feat f)
+        {
+            string k = f.Kind, d = f.Detail; if (d == "") d = f["highway"];
+            if (k == "rail" || d == "rail" || d == "light_rail" || d == "subway") return 8; if (k == "ferry" || f["route"] == "ferry") return 9; if (k == "aeroway" || k == "aerialway") return -1;
+            if (d.StartsWith("motorway")) return 0; if (d.StartsWith("trunk")) return 1; if (d.StartsWith("primary")) return 2; if (d.StartsWith("secondary")) return 3; if (d.StartsWith("tertiary")) return 4;
+            if (d == "service" || d == "track") return 6; if (k == "path" || k == "other" && d != "" && d != "residential" && d != "unclassified") return 7;
+            return k == "highway" ? 0 : k == "major_road" ? 2 : k == "medium_road" ? 4 : k == "minor_road" ? 5 : k == "other" ? 7 : -1;
+        }
+        static readonly string[] RoadFill = { "#e892a2", "#f9b29c", "#fcd6a4", "#f7fabf", "#ffffff", "#ffffff", "#ffffff", "#fa8072", "#8b8b8b", "#6f7fd6" }, RoadEdge = { "#dc2a67", "#c84e2f", "#a06b00", "#707d05", "#8f8f8f", "#bbbbbb", "#c8c8c8" };
+        static readonly int[] RoadFrom = { 5, 6, 8, 9, 10, 12, 14, 14, 9, 7 };
+        static float RoadWidth(int c, int z)
+        {
+            double[] at16 = { 16, 14, 13, 12, 11, 9, 5, 1.4, 2, 1.2 }; if (c >= 7) return (float)at16[c];
+            double w = at16[c] * Math.Pow(z >= 16 ? 1.55 : z >= 13 ? 1.42 : 1.2, z >= 13 ? z - 16 : -3 * Math.Log(1.42) / Math.Log(1.2) + (z - 13)); return (float)Math.Max(c < 5 ? 1.1 : .8, Math.Min(w, 60));
+        }
+        static System.Drawing.Font Face(float px, bool bold) { return new System.Drawing.Font(Program.IsWindows ? "Segoe UI" : "DejaVu Sans", px, bold ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Pixel); }
+
+        // Draws the tile asked for and its three neighbors as one 512-pixel picture, and cuts it up. Names stay inside it, so none is cut in half.
+        static Dictionary<string, byte[]> Draw(Pack p, int z, long x, long y)
+        {
+            int bz = Math.Max(z - 1, 0); long bx = z == 0 ? 0 : x >> 1, by = z == 0 ? 0 : y >> 1; int up = Math.Max(0, bz - p.MaxZ); var res = new Dictionary<string, byte[]>();
+            if (bz < p.MinZ) return res;
+            var raw = p.Read(bz - up, bx >> up, by >> up); if (raw == null) return res;
+            double size = 512.0 * (1 << up); long mask = (1L << up) - 1; var L = Decode(raw, size, (bx & mask) * 512.0, (by & mask) * 512.0);
+            using (var bmp = new System.Drawing.Bitmap(512, 512, System.Drawing.Imaging.PixelFormat.Format32bppArgb)) using (var g = System.Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                Func<string, List<Feat>> layer = n => { List<Feat> l; return L.TryGetValue(n, out l) ? l : new List<Feat>(); };
+                // Without a land layer the background is land; with one, whatever land doesn't cover is sea.
+                g.Clear(C(layer("earth").Any(f => f.Type == 3) ? "#aad3df" : "#f2efe9"));
+                Action<Feat, string> area = (f, col) =>
+                {
+                    if (f.Type != 3 || col == null) return;
+                    using (var path = new System.Drawing.Drawing2D.GraphicsPath(System.Drawing.Drawing2D.FillMode.Alternate)) using (var br = new System.Drawing.SolidBrush(C(col)))
+                    { bool any = false; foreach (var r in f.G) if (r.Length > 2 && Near(r, 0)) { path.AddPolygon(r); any = true; } if (any) g.FillPath(br, path); }
+                };
+                Action<Feat, string, float, float[]> line = (f, col, w, dash) =>
+                {
+                    using (var pen = new System.Drawing.Pen(C(col), w) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
+                    {
+                        if (dash != null) pen.DashPattern = dash; else pen.StartCap = pen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+                        foreach (var r in f.G) if (r.Length > 1 && Near(r, w)) g.DrawLines(pen, r);
+                    }
+                };
+                foreach (var f in layer("earth")) area(f, "#f2efe9");
+                foreach (var f in layer("landcover")) area(f, LandColor(f.Kind));
+                foreach (var f in layer("natural")) area(f, LandColor(f.Kind));
+                foreach (var f in layer("landuse")) area(f, LandColor(f.Kind));
+                foreach (var f in layer("water")) area(f, "#aad3df");
+                foreach (var f in layer("water").Concat(layer("physical_line"))) if (f.Type == 2) line(f, "#aad3df", f.Kind == "river" ? (z >= 13 ? 4f : 2f) : 1.2f, null);
+                if (z >= 14) foreach (var f in layer("buildings")) area(f, "#d9d0c9");
+                foreach (var f in layer("boundaries")) if (f.Type == 2) line(f, "#ac8bb5", z >= 10 ? 1.6f : 1.1f, new[] { 6f, 3f, 1.5f, 3f });
+                var roads = layer("roads").Concat(layer("transit")).Where(f => f.Type == 2).Select(f => new { f, c = RoadClass(f) }).Where(r => r.c >= 0 && z >= RoadFrom[r.c]).OrderByDescending(r => r.c).ToList();
+                foreach (var r in roads.Where(r => r.c <= 6 && z >= 11 && !Tunnel(r.f))) line(r.f, RoadEdge[r.c], RoadWidth(r.c, z) + (z >= 14 ? 2f : 1.2f), null);
+                foreach (var r in roads) line(r.f, r.c <= 6 && z < 11 && r.c >= 3 ? "#c9b98f" : RoadFill[r.c], RoadWidth(r.c, z), r.c == 7 ? new[] { 3f, 2f } : r.c == 8 ? new[] { 6f, 2f } : r.c == 9 ? new[] { 5f, 4f } : null);
+                Names(g, layer, roads.Where(r => r.c < 7).OrderBy(r => r.c).Select(r => r.f).ToList(), z);
+                if (z == 0) { using (var one = new System.Drawing.Bitmap(bmp, 256, 256)) res["0/0/0"] = Png(one); return res; }
+                for (int i = 0; i < 4; i++)
+                    using (var part = bmp.Clone(new System.Drawing.Rectangle(i % 2 * 256, i / 2 * 256, 256, 256), bmp.PixelFormat)) res[z + "/" + (bx * 2 + i % 2) + "/" + (by * 2 + i / 2)] = Png(part);
+            }
+            return res;
+        }
+        static bool Tunnel(Feat f) { return f["is_tunnel"] == "True" || f["pmap:level"] == "-1"; }
+        static bool Near(System.Drawing.PointF[] r, float pad)
+        {
+            float a = float.MaxValue, b = float.MinValue, c = float.MaxValue, d = float.MinValue; foreach (var p in r) { a = Math.Min(a, p.X); b = Math.Max(b, p.X); c = Math.Min(c, p.Y); d = Math.Max(d, p.Y); }
+            return b >= -pad && a <= 512 + pad && d >= -pad && c <= 512 + pad;
+        }
+        static string NameOf(Feat f) { var n = f["name"]; if (n == "" || n.Any(ch => ch > 0x24F)) { var en = f["name:en"]; if (en != "") n = en; } return n.Length > 60 ? "" : n; }
+        static double Num(Feat f, string k, double no) { double v; return double.TryParse(f[k], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : no; }
+
+        static void Names(System.Drawing.Graphics g, Func<string, List<Feat>> layer, List<Feat> roads, int z)
+        {
+            var taken = new List<System.Drawing.RectangleF>();
+            Func<System.Drawing.RectangleF, bool> free = r => r.Left >= 1 && r.Top >= 1 && r.Right <= 511 && r.Bottom <= 511 && !taken.Any(t => t.IntersectsWith(r));
+            Action<string, System.Drawing.Font, string, float, float, float> write = (s, font, col, cx, cy, turn) =>
+            {
+                using (var path = new System.Drawing.Drawing2D.GraphicsPath()) using (var halo = new System.Drawing.Pen(System.Drawing.Color.FromArgb(215, 255, 255, 255), 3f) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round }) using (var br = new System.Drawing.SolidBrush(C(col))) using (var fmt = new System.Drawing.StringFormat { Alignment = System.Drawing.StringAlignment.Center, LineAlignment = System.Drawing.StringAlignment.Center })
+                {
+                    path.AddString(s, font.FontFamily, (int)font.Style, font.Size, new System.Drawing.PointF(0, 0), fmt); var st = g.Save();
+                    g.TranslateTransform(cx, cy); g.RotateTransform(turn); g.DrawPath(halo, path); g.FillPath(br, path); g.Restore(st);
+                }
+            };
+            Func<Feat, string, float, bool, string, float, bool> at = (f, s, px, bold, col, below) =>
+            {
+                if (s == "" || f.G[0].Length == 0) return false; var pt = f.G[0][0]; if (pt.X < 0 || pt.Y < 0 || pt.X >= 512 || pt.Y >= 512) return false;
+                using (var font = Face(px, bold))
+                {
+                    var m = g.MeasureString(s, font); float w = m.Width + 4, h = m.Height; float cx = Math.Max(w / 2 + 2, Math.Min(510 - w / 2, pt.X)), cy = Math.Max(h / 2 + 2, Math.Min(510 - h / 2, pt.Y + below));
+                    var r = new System.Drawing.RectangleF(cx - w / 2, cy - h / 2, w, h); if (!free(r)) return false; taken.Add(r); write(s, font, col, cx, cy, 0); return true;
+                }
+            };
+            // places, the biggest first
+            foreach (var f in layer("places").Where(f => f.Type == 1).Select(f => new { f, r = Rank(f) }).Where(a => z >= From(a.f, a.r)).OrderByDescending(a => a.r).Select(a => a.f))
+            {
+                string k = f.Kind; double r = Rank(f); bool wide = k == "country" || k == "region" || k == "state";
+                at(f, NameOf(f), wide ? 13 : (float)Math.Min(20, 10 + r * .6 + Math.Max(0, z - 9) * .5), wide || r >= 9, wide ? "#8a6d91" : "#333333", 0);
+            }
+            foreach (var f in layer("water").Concat(layer("physical_point"))) if (f.Type == 1 && z >= Num(f, "min_zoom", Num(f, "pmap:min_zoom", 9))) at(f, NameOf(f), 12, false, f.Kind == "peak" ? "#8a5a33" : "#3f74a3", 0);
+            // hospitals, fire and police stations, ferries and airports: what an EOC looks for
+            if (z >= 13) foreach (var f in layer("pois"))
+            {
+                if (f.Type != 1) continue; string k = f.Kind == "" ? f["amenity"] : f.Kind; bool big = k == "hospital" || k == "aerodrome" || k == "ferry_terminal", svc = k == "fire_station" || k == "police"; if (!(big || svc && z >= 14)) continue;
+                var pt = f.G[0][0]; string col = k == "hospital" ? "#c5202a" : k == "fire_station" ? "#b3401f" : k == "police" ? "#2b4fa8" : "#6a5acd"; var dot = new System.Drawing.RectangleF(pt.X - 4, pt.Y - 4, 8, 8); if (!free(dot)) continue; taken.Add(dot);
+                using (var br = new System.Drawing.SolidBrush(C(col))) using (var pen = new System.Drawing.Pen(System.Drawing.Color.White, 1.5f)) { g.FillEllipse(br, dot); g.DrawEllipse(pen, dot); }
+                at(f, NameOf(f) != "" ? NameOf(f) : k == "hospital" ? "Hospital" : k == "fire_station" ? "Fire station" : k == "police" ? "Police" : "", 11, false, col, 13);
+            }
+            // road names along the road, where it runs straight enough; highway numbers in a small box
+            var done = new List<KeyValuePair<string, System.Drawing.PointF>>();
+            Func<string, System.Drawing.PointF, float, bool> again = (s, pt, d) => done.Any(o => o.Key == s && Math.Abs(o.Value.X - pt.X) + Math.Abs(o.Value.Y - pt.Y) < d);
+            foreach (var f in roads)
+            {
+                int c = RoadClass(f); string no = f["shield_text"]; if (no == "") no = f["ref"].Split(';')[0]; if (no == "") no = f["shield_text_1"];
+                if (c <= 3 && no != "" && no.Length <= 7 && z >= 9)
+                    foreach (var r in f.G)
+                    {
+                        var pt = r[r.Length / 2]; if (again("#" + no, pt, 260)) continue;
+                        using (var font = Face(10, true)) { var m = g.MeasureString(no, font); var box = new System.Drawing.RectangleF(pt.X - m.Width / 2 - 1, pt.Y - m.Height / 2, m.Width + 2, m.Height); if (!free(box)) continue; taken.Add(box); done.Add(new KeyValuePair<string, System.Drawing.PointF>("#" + no, pt));
+                            using (var br = new System.Drawing.SolidBrush(System.Drawing.Color.White)) using (var ink = new System.Drawing.SolidBrush(C("#3c4a53"))) using (var pen = new System.Drawing.Pen(C("#7d8a93"), 1)) using (var fmt = new System.Drawing.StringFormat { Alignment = System.Drawing.StringAlignment.Center, LineAlignment = System.Drawing.StringAlignment.Center }) { g.FillRectangle(br, box); g.DrawRectangle(pen, box.X, box.Y, box.Width, box.Height); g.DrawString(no, font, ink, box, fmt); } }
+                        break;
+                    }
+                string s = NameOf(f); if (s == "" || z < (c <= 2 ? 13 : c <= 4 ? 14 : 15)) continue;
+                using (var font = Face(c <= 4 ? 11 : 10.5f, false))
+                {
+                    var m = g.MeasureString(s, font);
+                    foreach (var r in f.G)
+                    {
+                        System.Drawing.PointF a, b; if (!Straight(r, m.Width + 6, out a, out b)) continue;
+                        var mid = new System.Drawing.PointF((a.X + b.X) / 2, (a.Y + b.Y) / 2); if (again(s, mid, 300)) continue;
+                        double t = Math.Atan2(b.Y - a.Y, b.X - a.X) * 180 / Math.PI; if (t > 90) t -= 180; if (t < -90) t += 180; double q = t * Math.PI / 180;
+                        float w = (float)(Math.Abs(Math.Cos(q)) * m.Width + Math.Abs(Math.Sin(q)) * m.Height), h = (float)(Math.Abs(Math.Sin(q)) * m.Width + Math.Abs(Math.Cos(q)) * m.Height);
+                        var box = new System.Drawing.RectangleF(mid.X - w / 2, mid.Y - h / 2, w, h); if (!free(box)) continue; taken.Add(box); done.Add(new KeyValuePair<string, System.Drawing.PointF>(s, mid));
+                        write(s, font, "#333333", mid.X, mid.Y, (float)t); break;
+                    }
+                }
+            }
+        }
+        // A stretch at least this long that never bends far from a straight line.
+        static bool Straight(System.Drawing.PointF[] r, float need, out System.Drawing.PointF a, out System.Drawing.PointF b)
+        {
+            a = b = System.Drawing.PointF.Empty; float best = 0;
+            for (int i = 0; i < r.Length - 1; i++)
+            {
+                if (r[i].X < 0 || r[i].Y < 0 || r[i].X > 512 || r[i].Y > 512) continue;
+                for (int j = i + 1; j < r.Length && j < i + 40; j++)
+                {
+                    float dx = r[j].X - r[i].X, dy = r[j].Y - r[i].Y, len = (float)Math.Sqrt(dx * dx + dy * dy); if (len < 1) continue; bool ok = true;
+                    for (int k = i + 1; k < j && ok; k++) ok = Math.Abs((r[k].X - r[i].X) * dy - (r[k].Y - r[i].Y) * dx) / len < 3.5f;
+                    if (!ok) break; if (len > best) { best = len; a = r[i]; b = r[j]; }
+                }
+                if (best >= need * 1.5f) break;
+            }
+            return best >= need;
+        }
+        static double Rank(Feat f)
+        {
+            string k = f.Kind; if (k == "country") return 20; if (k == "region" || k == "state") return 18;
+            double r = Num(f, "population_rank", Num(f, "pmap:population_rank", -1)); string d = f.Detail != "" ? f.Detail : f["place"];
+            double least = d == "city" ? 9 : d == "town" ? 7 : d == "village" ? 5 : d == "hamlet" ? 3 : k == "locality" || k == "city" ? 4 : 1; return Math.Max(r, least);
+        }
+        static double From(Feat f, double r)
+        {
+            string k = f.Kind; if (k == "country") return z0(f, 2); if (k == "region" || k == "state") return z0(f, 5); if (k == "neighbourhood" || k == "macrohood" || k == "suburb") return Math.Max(13, z0(f, 13));
+            return z0(f, r >= 11 ? 6 : r >= 9 ? 8 : r >= 7 ? 10 : r >= 5 ? 11 : 12);
+        }
+        static double z0(Feat f, double no) { return Num(f, "min_zoom", Num(f, "pmap:min_zoom", no)); }
     }
 
     // ---------------------------------------------------------------- Aircraft registry and roles
@@ -11625,22 +12205,112 @@ namespace CommsUnit
         }
 
         // ---- running the decoders
-        public static bool Running(string which) { lock (gate) { Process p; return procs.TryGetValue(which, out p) && !p.HasExited; } }
+        public static bool Running(string which) { lock (gate) { Process p; if (!procs.TryGetValue(which, out p)) return false; try { return !p.HasExited; } catch { return false; } } }   // not started yet: false
         public static string[] Tail(string which) { lock (gate) { Queue<string> q; return tails.TryGetValue(which, out q) ? q.ToArray() : new string[0]; } }
 
-        public static string DefaultArgs(string which, int index)
+        // ---- which SDR (3.52.0). An RTL-SDR with its own serial number is remembered by it, so it keeps its job whichever USB
+        // port it's in and whatever order Windows lists them. Without one of its own (none, or shared with another), it goes by
+        // its place in the list, as before. which: adsb, ais or aprs.
+        static List<Dictionary<string, object>> OfKind(string which) { string k = KindOf(which); return Devices().Where(d => (string)d["kind"] == k).ToList(); }
+        public static string KindOf(string which) { return which == "ais" && !string.IsNullOrEmpty(Settings.Get("aisSdrKind")) ? Settings.Get("aisSdrKind") : which == "adsb" && !string.IsNullOrEmpty(Settings.Get("adsbSdrKind")) ? Settings.Get("adsbSdrKind") : "rtlsdr"; }
+        static string OwnSerial(List<Dictionary<string, object>> devs, int i)
         {
-            return which == "adsb" ? "--device " + index + " --net" : "-d:" + index + " -S 10110 -N " + Ais.SdrWebPort + " -q";
+            if (i < 0 || i >= devs.Count || (string)devs[i]["kind"] != "rtlsdr") return "";
+            string sn = (string)devs[i]["serial"];
+            return System.Text.RegularExpressions.Regex.IsMatch(sn, @"^[A-Za-z0-9._-]+$") && devs.Count(d => ((string)d["serial"]).Equals(sn, StringComparison.OrdinalIgnoreCase)) == 1 ? sn : "";
+        }
+        public static void Choose(string which, int index)
+        {
+            Settings.Set(which + "SdrIndex", index.ToString());
+            Settings.Set(which + "SdrSerial", OwnSerial(OfKind(which), index));
+        }
+        public class Pick { public int Index; public string Serial = ""; public bool Missing; }   // Serial: set only when it tells the SDR apart
+        public static Pick Find(string which, bool learn = false)
+        {
+            int idx; if (!int.TryParse(Settings.Get(which + "SdrIndex"), out idx) || idx < 0) idx = 0;
+            var devs = OfKind(which); string sn = Settings.Get(which + "SdrSerial");
+            if (string.IsNullOrEmpty(sn))
+            {
+                sn = OwnSerial(devs, idx);
+                if (learn && sn != "") { Settings.Set(which + "SdrSerial", sn); Log.Write("SDR: " + which + " now goes by serial number " + sn); }   // chosen before 3.52.0
+                return new Pick { Index = idx, Serial = sn, Missing = false };
+            }
+            var at = Enumerable.Range(0, devs.Count).Where(i => ((string)devs[i]["serial"]).Equals(sn, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (at.Count == 0) return new Pick { Index = idx, Serial = sn, Missing = true };
+            if (at.Count > 1) return new Pick { Index = at.Contains(idx) ? idx : at[0] };
+            return new Pick { Index = at[0], Serial = (string)devs[at[0]]["serial"] };
+        }
+        static string Gone(Pick k) { return k.Serial != "" ? "the SDR with serial number " + k.Serial + " isn't plugged in" : "its SDR isn't plugged in"; }
+
+        public static string DefaultArgs(string which, Pick k)
+        {
+            // dump1090 is given the SDR's place in the list as it is now; AIS-catcher takes the serial number itself.
+            return which == "adsb" ? "--device " + k.Index + " --net" : (k.Serial != "" ? "-d " + k.Serial : "-d:" + k.Index) + " -S 10110 -N " + Ais.SdrWebPort + " -q";
+        }
+
+        // ---- keeping a decoder going (3.52.0): one that stops by itself, or whose SDR is unplugged, is started again,
+        // after 5 seconds at first and then less often, up to once a minute, until it's stopped here.
+        class Keep { public bool Want; public int Fails, Absent; public DateTime Started, Next = DateTime.MaxValue; public string Why = ""; }
+        static readonly Dictionary<string, Keep> keeps = new Dictionary<string, Keep> { { "adsb", new Keep() }, { "ais", new Keep() } };
+        static readonly int[] Waits = { 5, 15, 30, 60 };
+        static Timer keeper; static int keeping; static DateTime lookAt;
+        public static string Waiting(string which) { lock (gate) { var k = keeps[which]; return k.Want && k.Next != DateTime.MaxValue ? k.Why : ""; } }
+        static void Later(string which, string why)
+        {
+            bool tell; int wait;
+            lock (gate)
+            {
+                var k = keeps[which]; if (!k.Want) return;
+                if ((DateTime.UtcNow - k.Started).TotalMinutes >= 5) k.Fails = 0;   // it ran well before this
+                wait = Waits[Math.Min(k.Fails, Waits.Length - 1)]; k.Fails++; tell = k.Why != why || k.Fails <= 1;
+                k.Why = why; k.Next = DateTime.UtcNow.AddSeconds(wait); k.Started = DateTime.UtcNow;
+            }
+            if (tell) Log.Write("SDR: " + which + " decoder: " + why + "; trying again in " + wait + " seconds, then less often");
+            Changed();
+        }
+        static void Changed() { Events.Publish(new Dictionary<string, object> { { "type", "sdrChanged" }, { "ts", Jobs.Now() } }, true); }
+        static void KeepGoing()
+        {
+            if (Interlocked.Exchange(ref keeping, 1) == 1) return;
+            try
+            {
+                bool look = (DateTime.UtcNow - lookAt).TotalSeconds >= 30; if (look) lookAt = DateTime.UtcNow;
+                foreach (var w in new[] { "adsb", "ais" })
+                {
+                    bool due; lock (gate) { var k = keeps[w]; due = k.Want && DateTime.UtcNow >= k.Next; if (due) k.Next = DateTime.MaxValue; }
+                    if (due) { try { Launch(w); } catch (Exception ex) { Later(w, ex.Message); } continue; }
+                    // A decoder can hang on after its SDR is pulled out. Twice in a row, so one bad look doesn't count.
+                    if (!look || !Running(w)) continue;
+                    var pick = Find(w); bool gone = pick.Missing && pick.Serial != "", stop;
+                    lock (gate) { var k = keeps[w]; k.Absent = gone ? k.Absent + 1 : 0; stop = k.Want && k.Absent >= 2; if (stop) k.Absent = 0; }
+                    if (stop) { End(w); Later(w, Gone(pick)); }
+                }
+            }
+            catch (Exception ex) { Log.Write("SDR: " + ex.Message); }
+            finally { Interlocked.Exchange(ref keeping, 0); }
         }
 
         public static void Start(string which)
         {
-            Stop(which);
+            if (!keeps.ContainsKey(which ?? "")) throw new Exception("unknown decoder");
+            lock (gate) { keeps[which] = new Keep { Want = true, Started = DateTime.UtcNow }; if (keeper == null) keeper = new Timer(_ => KeepGoing(), null, 1000, 1000); }
+            try { Launch(which); }
+            catch (Exception ex) { if (ex is SdrGone) Later(which, ex.Message); else lock (gate) keeps[which].Want = false; throw; }
+        }
+        class SdrGone : Exception { public SdrGone(string m) : base(m) { } }
+        static void Launch(string which)
+        {
+            End(which);
             string tool = which == "ais" && Settings.Get("aisSdrKind") == "sdrplay" ? "ais-sdrplay" : which;
             string exe = ExePath(tool);
             if (exe == null) throw new Exception("The " + (which == "ais" ? "ship" : "aircraft") + " decoder isn't downloaded yet.");
-            int idx; int.TryParse(Settings.Get(which + "SdrIndex"), out idx);
-            string args = Settings.Get(which + "SdrArgs"); if (string.IsNullOrEmpty(args)) args = DefaultArgs(which, idx);
+            string args = Settings.Get(which + "SdrArgs");
+            if (string.IsNullOrEmpty(args))
+            {
+                var pick = Find(which, true);
+                if (pick.Missing) throw new SdrGone(Gone(pick));   // never the other SDR in its place
+                args = DefaultArgs(which, pick);
+            }
             var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(exe) };
             var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
             var q = new Queue<string>();
@@ -11650,14 +12320,24 @@ namespace CommsUnit
             {
                 int code = -1; try { code = p.ExitCode; } catch { }
                 Log.Write("SDR: " + which + " decoder stopped (exit code " + code + ")");
-                Events.Publish(new Dictionary<string, object> { { "type", "sdrChanged" }, { "ts", Jobs.Now() } }, true);
+                bool mine; lock (gate) { Process cur; mine = procs.TryGetValue(which, out cur) && cur == p; if (mine) procs.Remove(which); }
+                if (mine) Later(which, "it stopped by itself (exit code " + code + ")"); else Changed();   // not mine: it was stopped here
             };
-            p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
-            lock (gate) { procs[which] = p; tails[which] = q; }
+            lock (gate) { procs[which] = p; tails[which] = q; keeps[which].Started = DateTime.UtcNow; keeps[which].Why = ""; keeps[which].Absent = 0; }
+            try { p.Start(); } catch { lock (gate) procs.Remove(which); throw; }
+            p.BeginOutputReadLine(); p.BeginErrorReadLine();
+            if (!Wanted(which)) End(which);   // stopped while it was starting
             Log.Write("SDR: started " + which + " decoder: " + exe + " " + args);
             Events.Publish(new Dictionary<string, object> { { "type", "sdrChanged" }, { "ts", Jobs.Now() } }, true);
         }
+        static bool Wanted(string which) { lock (gate) return keeps[which].Want; }
         public static void Stop(string which)
+        {
+            if (!keeps.ContainsKey(which ?? "")) return;
+            lock (gate) keeps[which] = new Keep();
+            End(which); Changed();
+        }
+        static void End(string which)
         {
             Process p; lock (gate) { procs.TryGetValue(which, out p); procs.Remove(which); }
             if (p == null) return;
@@ -11686,21 +12366,28 @@ namespace CommsUnit
         static readonly object gate = new object();
         static Process rtl; static readonly Queue<string> tail = new Queue<string>();
         public static bool On { get { return Settings.Get("aprsSdr") == "on"; } }
-        public static int Index { get { int i; return int.TryParse(Settings.Get("aprsSdrIndex"), out i) && i >= 0 ? i : 0; } }
+        // rtl_fm reads a number as the SDR's place in the list first, so a serial such as 00000001 can't be given to it (3.52.0).
+        static string Device { get { var k = Sdr.Find("aprs", On); return k.Serial != "" && !SmallNumber(k.Serial) ? k.Serial : k.Missing ? "99" : k.Index.ToString(); } }
+        static bool SmallNumber(string s)
+        {
+            try { bool hex = s.StartsWith("0x", StringComparison.OrdinalIgnoreCase); long v = Convert.ToInt64(hex ? s.Substring(2) : s, hex ? 16 : s.StartsWith("0") ? 8 : 10); return v < 64; }
+            catch { return false; }   // not a number, as rtl_fm reads it
+        }
         public static string Freq { get { var f = Settings.Get("aprsSdrFreq"); double d; return f != null && double.TryParse(f, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d) && d >= 24 && d <= 1700 ? d.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) : "144.390"; } }
         public static string Gain { get { var g = (Settings.Get("aprsSdrGain") ?? "").Trim(); double d; return g.Length > 0 && double.TryParse(g, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d) && d >= 0 && d <= 60 ? g : ""; } }
         public static int Ppm { get { int p; return int.TryParse(Settings.Get("aprsSdrPpm"), out p) && p > -200 && p < 200 ? p : 0; } }
-        public static string RtlArgs() { return "-d " + Index + " -M fm -f " + Freq + "M -s 24000 -E dc" + (Gain.Length > 0 ? " -g " + Gain : "") + (Ppm != 0 ? " -p " + Ppm : "") + " -"; }
+        public static string RtlArgs() { return "-d " + Device + " -M fm -f " + Freq + "M -s 24000 -E dc" + (Gain.Length > 0 ? " -g " + Gain : "") + (Ppm != 0 ? " -p " + Ppm : "") + " -"; }
         public static string[] Tail() { lock (gate) return tail.ToArray(); }
         public static Dictionary<string, object> State()
         {
-            return new Dictionary<string, object> { { "on", On }, { "index", Index }, { "freq", Freq }, { "gain", Settings.Get("aprsSdrGain") ?? "" }, { "ppm", Ppm }, { "tool", Sdr.Status("rtlfm") }, { "running", Running }, { "args", RtlArgs() } };
+            var pick = Sdr.Find("aprs");
+            return new Dictionary<string, object> { { "on", On }, { "index", pick.Index }, { "missing", pick.Missing ? pick.Serial : "" }, { "freq", Freq }, { "gain", Settings.Get("aprsSdrGain") ?? "" }, { "ppm", Ppm }, { "tool", Sdr.Status("rtlfm") }, { "running", Running }, { "args", RtlArgs() } };
         }
         public static bool Running { get { lock (gate) return rtl != null && !rtl.HasExited; } }
         public static void Set(Dictionary<string, object> b)
         {
             Func<string, string> str = k => b.ContainsKey(k) && b[k] != null ? Convert.ToString(b[k], System.Globalization.CultureInfo.InvariantCulture) : null;
-            if (b.ContainsKey("index")) Settings.Set("aprsSdrIndex", str("index"));
+            int at; if (b.ContainsKey("index") && int.TryParse(str("index"), out at)) Sdr.Choose("aprs", at);
             if (b.ContainsKey("freq")) Settings.Set("aprsSdrFreq", str("freq"));
             if (b.ContainsKey("gain")) Settings.Set("aprsSdrGain", str("gain") ?? "");
             if (b.ContainsKey("ppm")) Settings.Set("aprsSdrPpm", str("ppm") ?? "0");
@@ -11709,14 +12396,16 @@ namespace CommsUnit
                 bool on = b["on"] is bool ? (bool)b["on"] : str("on") == "true";
                 if (on)
                 {
+                    var mine = Sdr.Find("aprs");
                     foreach (var w in new[] { "adsb", "ais" })
                     {
-                        int i; bool used = (w == "adsb" ? Settings.Get("adsbSource") : Settings.Get("aisSource")) == "sdr" && int.TryParse(Settings.Get(w + "SdrIndex"), out i) && i == Index;
+                        if ((w == "adsb" ? Settings.Get("adsbSource") : Settings.Get("aisSource")) != "sdr" || Sdr.KindOf(w) != "rtlsdr") continue;
+                        var theirs = Sdr.Find(w); bool used = !theirs.Missing && theirs.Index == mine.Index;
                         if (used) throw new Exception("That SDR is already receiving " + (w == "adsb" ? "aircraft" : "ships") + ". Each SDR does one band: pick another one, or plug in a second SDR.");
                     }
                 }
                 Settings.Set("aprsSdr", on ? "on" : "");
-                Log.Write("APRS from an SDR " + (on ? "on: SDR " + (Index + 1) + " on " + Freq + " MHz" : "off"));
+                Log.Write("APRS from an SDR " + (on ? "on: SDR " + (Sdr.Find("aprs").Index + 1) + " on " + Freq + " MHz" : "off"));
             }
         }
         // The run copy of direwolf.conf: audio from rtl_fm, nothing that transmits.
@@ -12964,7 +13653,7 @@ namespace CommsUnit
         public static Dictionary<string, object> Status()
         {
             var m = Load(); var items = new List<object>();
-            foreach (var k in new[] { "commsunit", "station", "direwolf", "pat", "varafm", "varahf", "cp210x", "otherdrivers", "release", "maps" })
+            foreach (var k in new[] { "commsunit", "station", "direwolf", "pat", "varafm", "varahf", "cp210x", "otherdrivers", "release", "maps", "mappack" })
             { object v; if (m.TryGetValue(k, out v)) { var d = v as Dictionary<string, object>; if (d != null) { d["key"] = k; items.Add(d); } } }
             string free = null;
             try { if (KitDir != null && Directory.Exists(KitDir)) { var di = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(KitDir))); free = (di.AvailableFreeSpace / 1048576) + " MB free on " + di.Name; } } catch { }
@@ -13088,6 +13777,21 @@ namespace CommsUnit
                 Item(m, "maps", "Map tiles", t + " tiles", t > 0 ? "ok" : "none", td, "Every part of the map viewed before the kit's station was copied (and everything viewed from the kit since) works without internet.");
             }
             catch { }
+            // 8. The map pack (3.52.0), into the kit's station
+            try
+            {
+                var from = MapPack.FilePath;
+                if (from == null) { m.Remove("mappack"); }
+                else
+                {
+                    step = "Map pack"; Pub(); string dir = Path.Combine(data, MapPack.Folder), to = Path.Combine(dir, Path.GetFileName(from)); var fi = new FileInfo(from);
+                    bool same = File.Exists(to) && (Path.GetFullPath(to) == Path.GetFullPath(from) || (new FileInfo(to).Length == fi.Length && File.GetLastWriteTimeUtc(to) == fi.LastWriteTimeUtc));
+                    if (!same) { Directory.CreateDirectory(dir); File.Copy(from, to + ".part", true); if (File.Exists(to)) File.Delete(to); File.Move(to + ".part", to); File.SetLastWriteTimeUtc(to, fi.LastWriteTimeUtc); }
+                    foreach (var old in Directory.GetFiles(dir)) if (!old.Equals(to, StringComparison.OrdinalIgnoreCase)) try { File.Delete(old); } catch { }
+                    Item(m, "mappack", "Map pack", (fi.Length / 1048576) + " MB", "ok", to, "The kit's CommsUnit finds it by itself.");
+                }
+            }
+            catch (Exception ex) { Item(m, "mappack", "Map pack", "", "failed", "", ex.Message + " (a file over 4 GB needs a drive formatted as exFAT or NTFS)"); }
             File.WriteAllText(Path.Combine(kit, "README.txt"), "CommsUnit go-kit, built " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + " by CommsUnit " + Updater.CurrentText + ".\r\n\r\n"
                 + "Run the station from here: CommsUnit\\CommsUnit.exe. It keeps its settings, mail and maps in CommsUnit\\data.\r\n"
                 + "Install on a PC: Updates\\CommsUnit-<version>.zip (unzip it into a Dire Wolf folder).\r\n"
@@ -13717,11 +14421,12 @@ namespace CommsUnit
         {
             var mt = System.Text.RegularExpressions.Regex.Match(path, @"^/tile/(\d+)/(\d+)/(\d+)\.png$");
             if (!mt.Success) { HttpServer.Send(s, 404, "text/plain", new byte[0]); return; }
-            byte[] png; lock (darkCache) darkCache.TryGetValue(path, out png);
+            byte[] png = null; if (!MapPack.Always) lock (darkCache) darkCache.TryGetValue(path, out png);
             if (png == null)
             {
                 var src = Tiles.Get(int.Parse(mt.Groups[1].Value), long.Parse(mt.Groups[2].Value), long.Parse(mt.Groups[3].Value));
                 if (src == null) { HttpServer.Send(s, 404, "text/plain", new byte[0]); return; }
+                if (MapPack.TypeOf(src) == "image/webp") { HttpServer.Send(s, 200, "image/webp", src); return; }   // Windows can't redraw WebP, so it stays light
                 using (var im = new System.Drawing.Bitmap(new MemoryStream(src)))
                 using (var bmp = new System.Drawing.Bitmap(im.Width, im.Height))
                 using (var g = System.Drawing.Graphics.FromImage(bmp))
@@ -13731,7 +14436,8 @@ namespace CommsUnit
                     g.DrawImage(im, new System.Drawing.Rectangle(0, 0, im.Width, im.Height), 0, 0, im.Width, im.Height, System.Drawing.GraphicsUnit.Pixel, ia);
                     using (var ms = new MemoryStream()) { bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png); png = ms.ToArray(); }
                 }
-                lock (darkCache) { if (!darkCache.ContainsKey(path)) { darkCache[path] = png; darkOrder.Enqueue(path); while (darkOrder.Count > 600) darkCache.Remove(darkOrder.Dequeue()); } }
+                // a piece from a map pack isn't kept: the real one takes its place when the internet is back
+                if (Tiles.Saved(int.Parse(mt.Groups[1].Value), long.Parse(mt.Groups[2].Value), long.Parse(mt.Groups[3].Value)) && !MapPack.Always) lock (darkCache) { if (!darkCache.ContainsKey(path)) { darkCache[path] = png; darkOrder.Enqueue(path); while (darkOrder.Count > 600) darkCache.Remove(darkOrder.Dequeue()); } }
             }
             HttpServer.Send(s, 200, "image/png", png, "Cache-Control: max-age=3600\r\n");
         }
@@ -13781,17 +14487,18 @@ namespace CommsUnit
 
         // ---- what's on the map: stations and objects heard (radio, internet, linked stations), your objects, aircraft, ships
         public static Dictionary<string, object> Items() { return Items(false); }
-        public static Dictionary<string, object> Items(bool fences)
+        // moving: only aircraft, drones and ships, which geofences look at more often than APRS
+        public static Dictionary<string, object> Items(bool fences, bool moving = false)
         {
             long now = Jobs.Now(), cut = now - (fences ? 30 : MaxAgeMin) * 60000L;   // geofences look at the last 30 minutes
             var byKey = new Dictionary<string, KeyValuePair<long, string>>();
-            foreach (var kv in IsCache.Snapshot().Concat(RfCache.Snapshot()))
+            if (!moving) foreach (var kv in IsCache.Snapshot().Concat(RfCache.Snapshot()))
             {
                 if (kv.Value.Key < cut) continue;
                 KeyValuePair<long, string> have;
                 if (!byKey.TryGetValue(kv.Key, out have) || have.Key < kv.Value.Key) byKey[kv.Key] = kv.Value;
             }
-            var rfKeys = new HashSet<string>(RfCache.Snapshot().Where(kv => kv.Value.Key >= cut).Select(kv => kv.Key));
+            var rfKeys = moving ? new HashSet<string>() : new HashSet<string>(RfCache.Snapshot().Where(kv => kv.Value.Key >= cut).Select(kv => kv.Key));
             var items = new List<Dictionary<string, object>>();
             var killed = new HashSet<string>();
             foreach (var kv in byKey)
@@ -13801,7 +14508,7 @@ namespace CommsUnit
                 var item = p.ToItem(kv.Key, kv.Value.Key); item["src"] = rfKeys.Contains(kv.Key) ? "rf" : "is"; items.Add(item);   // 3.40: screens can hide APRS-IS
                 WxCache.Attach(item, p, kv.Value.Key);   // 3.46.0: weather readings for the shared map
             }
-            foreach (var o in ObjectBeacons.List())
+            if (!moving) foreach (var o in ObjectBeacons.List())
             {
                 object v; if (o.TryGetValue("paused", out v) && Convert.ToString(v) == "1") continue;
                 string name = Convert.ToString(o.ContainsKey("name") ? o["name"] : ""), sym = Convert.ToString(o.ContainsKey("sym") ? o["sym"] : "/r");
@@ -14116,15 +14823,15 @@ namespace CommsUnit
     {
         static readonly object gate = new object();
         static Timer timer;
-        static readonly Dictionary<string, bool> inside = new Dictionary<string, bool>();
-        static readonly Dictionary<string, long> since = new Dictionary<string, long>();
-        static readonly HashSet<string> dwelled = new HashSet<string>();
+        // What's known about one thing and one zone: in or out, since when, whether "stays too long" was sent, and when it was last heard.
+        class Spot { public bool In, Told; public long Since, Seen; }
+        static readonly Dictionary<string, Spot> spots = new Dictionary<string, Spot>();
         static readonly List<Dictionary<string, object>> log = new List<Dictionary<string, object>>();
         static string LogPath { get { return Path.Combine(Program.AppDataDir, "geofence-log.json"); } }
         public static void Init()
         {
             try { if (File.Exists(LogPath)) { var l = Program.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(LogPath)); if (l != null) log.AddRange(l); } } catch { }
-            timer = new Timer(_ => { try { Check(); } catch (Exception ex) { Log.Write("Geofences: " + ex.Message); } }, null, 15000, 10000);
+            timer = new Timer(_ => { try { Check(); } catch (Exception ex) { Log.Write("Geofences: " + ex.Message); } }, null, 15000, 2000);
         }
         public static List<Dictionary<string, object>> List()
         {
@@ -14137,7 +14844,7 @@ namespace CommsUnit
         public static Dictionary<string, object> Status()
         {
             lock (gate) return new Dictionary<string, object> { { "fences", List() }, { "log", log.AsEnumerable().Reverse().Take(100).ToList() },
-                { "inside", inside.Where(x => x.Value).Select(x => x.Key).ToList() } };
+                { "inside", spots.Where(x => x.Value.In).Select(x => x.Key).ToList() } };
         }
         public static void Save(Dictionary<string, object> f)
         {
@@ -14145,7 +14852,7 @@ namespace CommsUnit
             if (S(f, "name").Trim() == "") throw new Exception("Give the geofence a name.");
             l.RemoveAll(x => S(x, "id") == id); l.Add(f);
             Settings.Set("geofences", Program.Json.Serialize(l));
-            lock (gate) foreach (var k in inside.Keys.Where(k => k.StartsWith(id + "|")).ToList()) { inside.Remove(k); since.Remove(k); dwelled.Remove(k); }   // start fresh: no alert for what's already inside
+            lock (gate) { foreach (var k in spots.Keys.Where(k => k.StartsWith(id + "|")).ToList()) spots.Remove(k); quietNew[id] = true; quietApart[id] = true; }   // start fresh: no alert for what's already inside
             Events.Publish(new Dictionary<string, object> { { "type", "geofences" } });
         }
         public static void Delete(string id)
@@ -14208,34 +14915,88 @@ namespace CommsUnit
             }
             return false;
         }
+        // 3.52.0. Aircraft, drones and ships are looked at every 2 seconds, stations and objects every 10.
+        const double OutM = 50, OutFt = 200;             // how far outside something has to be before it has left
+        const long Settle = 60000, SettleShips = 360000;  // after CommsUnit starts, what's heard first is only noted. A moored ship reports every 3 to 6 minutes.
+        const long Forget = 600000, ForgetAprs = 86400000; // gone quiet for longer than this, it starts over
+        static readonly Dictionary<string, bool> quietNew = new Dictionary<string, bool>(), quietApart = new Dictionary<string, bool>();   // just saved: the next look (at moving things, and at APRS) only notes what's there
+        static readonly Dictionary<string, List<double[]>> drawn = new Dictionary<string, List<double[]>>();   // outlines that follow a drawing on the map
+        static long started, slowAt, shipsQuietTo, shipsAt; static int checking;
         static void Check()
         {
-            var fences = List().Where(f => S(f, "off") != "True").ToList(); if (fences.Count == 0) return;
-            var items = ((System.Collections.IEnumerable)MapShare.Items(true)["items"]).Cast<Dictionary<string, object>>().ToList();
-            long now = Jobs.Now();
-            foreach (var f in fences)
+            if (Interlocked.Exchange(ref checking, 1) == 1) return;
+            try
             {
-                bool circle; double clat, clon, rM;
-                var poly = Outline(f, items, out circle, out clat, out clon, out rM);
-                if (!circle && (poly == null || poly.Count < 3)) continue;
-                string id = S(f, "id"); int dwellMin = (int)D(f, "dwell");
-                foreach (var it in items.Where(x => Watches(f, x)))
-                {
-                    double lat = D(it, "lat"), lon = D(it, "lon");
-                    bool isIn = circle ? Meters(lat, lon, clat, clon) <= rM : In(lat, lon, poly);
-                    string key = id + "|" + S(it, "id"); bool was; bool known;
-                    lock (gate) { known = inside.TryGetValue(key, out was); inside[key] = isIn; if (!known || was != isIn) since[key] = now; if (!isIn) dwelled.Remove(key); }
-                    if (!known) continue;   // first sight: no alert, just note where it is
-                    if (isIn && !was && B(f, "onEnter")) Alert(f, it, "entered");
-                    if (!isIn && was && B(f, "onLeave")) Alert(f, it, "left");
-                    if (isIn && dwellMin > 0)
-                    {
-                        long t0; bool fire = false;
-                        lock (gate) { if (since.TryGetValue(key, out t0) && now - t0 >= dwellMin * 60000L && !dwelled.Contains(key)) { dwelled.Add(key); fire = true; } }
-                        if (fire) Alert(f, it, "has been in for " + dwellMin + " min");
-                    }
-                }
+                long now = Jobs.Now(); if (started == 0) started = now;
+                lock (gate) foreach (var k in spots.Where(x => now - x.Value.Seen > (Moves(x.Key) ? Forget : ForgetAprs)).Select(x => x.Key).ToList()) spots.Remove(k);
+                var fences = List().Where(f => S(f, "off") != "True").ToList(); if (fences.Count == 0) return;
+                bool slow = now - slowAt >= 9500; if (slow) slowAt = now;
+                if (!slow && !fences.Any(f => S(f, "kinds").IndexOfAny(new[] { 'a', 'v', 'd' }) >= 0)) return;
+                var items = ((System.Collections.IEnumerable)MapShare.Items(true, !slow)["items"]).Cast<Dictionary<string, object>>().ToList();
+                // When the ship feed comes back after an outage, every ship at the dock is "new" again: note them without alerts.
+                if (items.Any(x => S(x, "k") == "v")) { if (now - shipsAt > Settle) shipsQuietTo = now + SettleShips; shipsAt = now; }
+                foreach (var f in fences) Look(f, items, slow, now);
             }
+            finally { Interlocked.Exchange(ref checking, 0); }
+        }
+        static bool Moves(string key) { int i = key.IndexOf('|') + 1; return string.CompareOrdinal(key, i, "ac:", 0, 3) == 0 || string.CompareOrdinal(key, i, "dr:", 0, 3) == 0 || string.CompareOrdinal(key, i, "ship:", 0, 5) == 0; }
+        static void Look(Dictionary<string, object> f, List<Dictionary<string, object>> items, bool slow, long now)
+        {
+            string id = S(f, "id"); bool circle; double clat, clon, rM; List<double[]> poly;
+            if (S(f, "kind") == "drawing" && !slow) { circle = false; clat = clon = rM = 0; drawn.TryGetValue(id, out poly); }
+            else { poly = Outline(f, items, out circle, out clat, out clon, out rM); if (S(f, "kind") == "drawing") drawn[id] = poly; }
+            if (!circle && (poly == null || poly.Count < 3)) return;
+            int dwellMin = (int)D(f, "dwell"); double limit = D(f, "maxAlt");
+            bool hush, hushAprs; lock (gate) { hush = quietNew.Remove(id); hushAprs = slow && quietApart.Remove(id); }
+            foreach (var it in items.Where(x => Watches(f, x)))
+            {
+                string kind = S(it, "k"), key = id + "|" + S(it, "id"); double lat = D(it, "lat"), lon = D(it, "lon");
+                bool moves = kind == "a" || kind == "d" || kind == "v", was; Spot sp;
+                lock (gate) { spots.TryGetValue(key, out sp); was = sp != null && sp.In; }
+                double off = circle ? Math.Max(0, Meters(lat, lon, clat, clon) - rM) : In(lat, lon, poly) ? 0 : EdgeMeters(lat, lon, poly);
+                bool isIn = off <= (was ? OutM : 0);
+                if (isIn && limit > 0 && (kind == "a" || kind == "d")) { double? alt = AltOf(it); if (alt != null && alt.Value > limit + (was ? OutFt : 0)) isIn = false; }   // no altitude heard: it counts as low
+                string say = null, stay = null;
+                lock (gate)
+                {
+                    if (sp == null)
+                    {
+                        spots[key] = sp = new Spot { In = isIn, Since = now };
+                        // A helicopter low behind a hill can already be in the zone when it's first heard.
+                        bool quiet = !moves || hush || now - started < (kind == "v" ? SettleShips : Settle) || (kind == "v" && now < shipsQuietTo);
+                        if (isIn && !quiet && B(f, "onEnter")) say = "first heard inside";
+                    }
+                    else if (sp.In != isIn)
+                    {
+                        sp.In = isIn; sp.Since = now; sp.Told = false;
+                        if (B(f, isIn ? "onEnter" : "onLeave") && !(moves ? hush : hushAprs)) say = isIn ? "entered" : "left";
+                    }
+                    sp.Seen = now;
+                    if (isIn && dwellMin > 0 && !sp.Told && now - sp.Since >= dwellMin * 60000L) { sp.Told = true; stay = "has been in for " + dwellMin + " min"; }
+                }
+                if (say != null) Alert(f, it, say);
+                if (stay != null) Alert(f, it, stay);
+            }
+        }
+        static double? AltOf(Dictionary<string, object> it)
+        {
+            object e, g, a; var ev = it.TryGetValue("e", out e) ? e as Dictionary<string, object> : null;
+            if (ev != null && ev.TryGetValue("gnd", out g) && g is bool && (bool)g) return 0;
+            if (!it.TryGetValue("alt", out a) || a == null) return null;
+            return Convert.ToDouble(a, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        // Meters to the nearest side of an area, on a flat map around the point (zones are small enough for that).
+        static double EdgeMeters(double lat, double lon, List<double[]> pts)
+        {
+            double kLat = 111320, kLon = 111320 * Math.Cos(lat * Math.PI / 180), best = double.MaxValue;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                var p = pts[i]; var q = pts[(i + 1) % pts.Count];
+                double px = (p[1] - lon) * kLon, py = (p[0] - lat) * kLat, vx = (q[1] - lon) * kLon - px, vy = (q[0] - lat) * kLat - py, len = vx * vx + vy * vy;
+                double t = len == 0 ? 0 : Math.Min(1, Math.Max(0, -(px * vx + py * vy) / len)), cx = px + t * vx, cy = py + t * vy;
+                best = Math.Min(best, Math.Sqrt(cx * cx + cy * cy));
+            }
+            return best;
         }
         static void Alert(Dictionary<string, object> f, Dictionary<string, object> it, string what)
         {
@@ -16185,6 +16946,35 @@ namespace CommsUnit
                 int wait = fails == 0 ? 1000 : Math.Min(2000 * fails, 15000);
                 for (int i = 0; i < wait / 100 && g == gen; i++) Thread.Sleep(100);
             }
+        }
+        // 3.52.0: looks for a Pi SkyHarbor Feeder's drone list at the address typed and at the receivers CommsUnit already uses.
+        public static Dictionary<string, object> FindList(string typed)
+        {
+            var hosts = new List<string>(); Action<string> add = h => { h = (h ?? "").Trim(); if (h != "" && !hosts.Contains(h, StringComparer.OrdinalIgnoreCase)) hosts.Add(h); };
+            typed = (typed ?? "").Trim(); if (typed != "") { Uri u; if (Uri.TryCreate(typed.Contains("://") ? typed : "http://" + typed, UriKind.Absolute, out u)) add(u.Host); }
+            if (Adsb.Source != "sdr" && Adsb.Source != "off") add(Settings.Get("adsbHost"));
+            foreach (var f in Adsb.Feeds.Snapshot(true).Cast<Dictionary<string, object>>()) { Uri u; add(Convert.ToString(f["host"])); if (Uri.TryCreate(Convert.ToString(f["url"]), UriKind.Absolute, out u)) add(u.Host); }
+            if (Ais.Source != "sdr" && Ais.Source != "off") add(Settings.Get("aisHost"));
+            hosts.RemoveAll(h => !Adsb.Feeds.IsLocal(h) && !typed.Contains(h));   // only this network, and what was typed
+            if (hosts.Count == 0) throw new Exception("Type the Pi's address in the box first, for example 192.168.1.50.");
+            var found = new Dictionary<string, object>[hosts.Count]; var th = new List<Thread>();
+            for (int i = 0; i < hosts.Count; i++)
+            {
+                int n = i; string url = "http://" + (hosts[n].Contains(":") && !hosts[n].StartsWith("[") ? "[" + hosts[n] + "]" : hosts[n]) + ":" + (Settings.Get("skyharborPort") ?? "8095") + "/map.json";
+                var t = new Thread(() =>
+                {
+                    try
+                    {
+                        var d = Program.Json.DeserializeObject(Fetch(url)) as Dictionary<string, object>; if (d == null || !d.ContainsKey("aircraft")) return;
+                        object on; bool has = d.TryGetValue("drones_on", out on) && on is bool && (bool)on;
+                        found[n] = new Dictionary<string, object> { { "url", url }, { "host", hosts[n] }, { "on", has }, { "old", !d.ContainsKey("ts") } };
+                    }
+                    catch { }
+                }) { IsBackground = true };
+                t.Start(); th.Add(t);
+            }
+            foreach (var t in th) t.Join(12000);
+            return found.Where(x => x != null).OrderByDescending(x => (bool)x["on"]).FirstOrDefault() ?? new Dictionary<string, object> { { "url", "" }, { "tried", string.Join(", ", hosts) } };
         }
         static string Fetch(string url)
         {
@@ -18154,6 +18944,7 @@ namespace CommsUnit
                             if (r.Method == "POST")
                             {
                                 var b = Body(r);
+                                if (Str(b, "action") == "find") { SendJson(s, Drones.FindList(Str(b, "url"))); return; }
                                 if (b.ContainsKey("testLines") && Devices.Fake) { foreach (var l in (Str(b, "testLines") ?? "").Split('\n')) Drones.Line(l.Trim()); }
                                 else Drones.Configure(Str(b, "com"), Str(b, "url"));
                             }
@@ -18175,19 +18966,22 @@ namespace CommsUnit
                                 {
                                     string w = Str(b, "which");
                                     if (w != "ais" && w != "adsb") throw new Exception("unknown decoder");
-                                    if (b.ContainsKey("index")) Settings.Set(w + "SdrIndex", Int(b, "index").ToString());
                                     if (b.ContainsKey("args")) Settings.Set(w + "SdrArgs", Str(b, "args") ?? "");
-                                    if (b.ContainsKey("kind") && w == "ais") Settings.Set("aisSdrKind", Str(b, "kind") ?? "");
+                                    if (b.ContainsKey("kind")) Settings.Set(w + "SdrKind", Str(b, "kind") ?? "");
+                                    if (b.ContainsKey("index")) Sdr.Choose(w, Int(b, "index"));
                                 }
                             }
-                            int ai, di; int.TryParse(Settings.Get("aisSdrIndex"), out ai); int.TryParse(Settings.Get("adsbSdrIndex"), out di);
+                            var ai = Sdr.Find("ais"); var di = Sdr.Find("adsb");
                             SendJson(s, new Dictionary<string, object> {
                                 { "devices", Sdr.Devices() },
                                 { "tools", new Dictionary<string, object> { { "ais", Sdr.Status(Settings.Get("aisSdrKind") == "sdrplay" ? "ais-sdrplay" : "ais") }, { "adsb", Sdr.Status("adsb") }, { "zadig", Sdr.Status("zadig") } } },
                                 { "all", new Dictionary<string, object> { { "zadig", Sdr.Status("zadig") }, { "ais", Sdr.Status("ais") }, { "ais-sdrplay", Sdr.Status("ais-sdrplay") }, { "adsb", Sdr.Status("adsb") }, { "rtlfm", Sdr.Status("rtlfm") } } },
                                 { "aprs", SdrAprs.State() },
                                 { "running", new Dictionary<string, object> { { "ais", Sdr.Running("ais") }, { "adsb", Sdr.Running("adsb") } } },
-                                { "index", new Dictionary<string, object> { { "ais", ai }, { "adsb", di } } },
+                                { "index", new Dictionary<string, object> { { "ais", ai.Missing ? -1 : ai.Index }, { "adsb", di.Missing ? -1 : di.Index } } },
+                                { "kinds", new Dictionary<string, object> { { "ais", Sdr.KindOf("ais") }, { "adsb", Sdr.KindOf("adsb") } } },
+                                { "missing", new Dictionary<string, object> { { "ais", ai.Missing ? ai.Serial : "" }, { "adsb", di.Missing ? di.Serial : "" } } },
+                                { "retry", new Dictionary<string, object> { { "ais", Sdr.Waiting("ais") }, { "adsb", Sdr.Waiting("adsb") } } },
                                 { "args", new Dictionary<string, object> { { "ais", Settings.Get("aisSdrArgs") ?? "" }, { "adsb", Settings.Get("adsbSdrArgs") ?? "" } } },
                                 { "defaults", new Dictionary<string, object> { { "ais", Sdr.DefaultArgs("ais", ai) }, { "adsb", Sdr.DefaultArgs("adsb", di) } } },
                                 { "tail", new Dictionary<string, object> { { "ais", Sdr.Tail("ais") }, { "adsb", Sdr.Tail("adsb") }, { "aprs", SdrAprs.Tail() } } } }); return;
@@ -18379,6 +19173,11 @@ namespace CommsUnit
                     case "/icon.png": ServeResource(s, "icon.png", "image/png"); return;
                     case "/api/events": Sse(r, s); return;
                     case "/api/info": SendJson(s, Info()); return;
+                    case "/api/mappack":
+                        {
+                            if (r.Method == "POST") { var b = Body(r); MapPack.Set(Str(b, "path"), Str(b, "mode")); }
+                            SendJson(s, MapPack.Status()); return;
+                        }
                     case "/api/gokit":
                         {
                             var b = r.Method == "POST" ? Body(r) : new Dictionary<string, object>(); string act = Str(b, "action") ?? "status";
