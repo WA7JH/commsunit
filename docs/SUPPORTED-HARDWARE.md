@@ -41,6 +41,12 @@ A radio CommsUnit can tune can be shared: one connection can carry Winlink and P
 | Yaesu SCU-17 | Any connection | RTS on its Standard COM port | Its sound card and Standard port |
 | Any sound card with a serial PTT cable, or VOX | Any connection | RTS or DTR, or the radio's VOX | Picked by hand |
 
+## Drone receiver
+
+| Receiver | Hears | Tested |
+| --- | --- | --- |
+| ESP32-S3 board with [CommsUnit's Remote ID program](../firmware/remoteid-esp32s3/README.md) | Drones' Remote ID over Wi-Fi (channel 6) and Bluetooth 4 and 5 | No |
+
 ## Notes
 
 - **AnyTone AT-D578 with a Digirig:** set **Speaker Mode** to **Mic Spk**, **Ana Sq Level** to **An SQ OFF** and **Hand Type** to **Uart-Det**, all under **Menu › Settings › Radio Set**. If there's no receive sound, check that **Mic Spk Set** is on channel A.

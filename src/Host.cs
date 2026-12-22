@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.50.0.0")]
+[assembly: AssemblyVersion("3.51.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.50.0.0")]
+[assembly: AssemblyFileVersion("3.51.0.0")]
 
 namespace CommsUnit
 {
@@ -239,6 +239,7 @@ namespace CommsUnit
             Adsb.AutoStart();
             AcRegistry.Init();
             Ais.AutoStart();
+            Drones.AutoStart();
             Sdr.AutoStart();
             try { File.WriteAllText(instFile, url); } catch { }
 
@@ -3864,7 +3865,7 @@ namespace CommsUnit
             {
                 if (Demo.Recording) Demo.Capture(ev);
                 // While replaying, live traffic stays off the screen so the recording isn't mixed with it.
-                object t; if (Demo.Playing && ev.TryGetValue("type", out t) && (t as string == "adsb" || t as string == "ais" || t as string == "aton" || t as string == "is")) return;
+                object t; if (Demo.Playing && ev.TryGetValue("type", out t) && (t as string == "adsb" || t as string == "ais" || t as string == "aton" || t as string == "is" || t as string == "drones")) return;
             }
             lock (gate)
             {
@@ -3977,7 +3978,7 @@ namespace CommsUnit
     {
         static readonly object gate = new object();
         static string Root { get { return Path.Combine(Program.AppDataDir, "recordings"); } }
-        static readonly HashSet<string> Traffic = new HashSet<string> { "adsb", "ais", "aton", "is", "line" };
+        static readonly HashSet<string> Traffic = new HashSet<string> { "adsb", "ais", "aton", "is", "line", "drones" };
         // ---- recording
         public static bool Recording; static StreamWriter rw; static DateTime recStart; static string recDir; static int recMinutes; static bool recRadar;
         static long recEvents; static Timer recTimer; static List<long> snaps = new List<long>();
@@ -4038,6 +4039,7 @@ namespace CommsUnit
             object t; if (!ev.TryGetValue("type", out t) || !Traffic.Contains(Convert.ToString(t))) return;
             if (Convert.ToString(t) == "line" && Convert.ToString(ev.ContainsKey("tool") ? ev["tool"] : "") != "direwolf") return;
             var copy = new Dictionary<string, object>(ev); copy.Remove("seq"); copy.Remove("job");
+            if (Convert.ToString(t) == "drones") copy["drones"] = ((System.Collections.IEnumerable)ev["drones"]).Cast<Dictionary<string, object>>().Select(d => { var c = new Dictionary<string, object>(d); c["pilot"] = null; return c; }).ToList();   // recordings don't keep where pilots were
             string line = "{\"t\":" + (long)(DateTime.UtcNow - recStart).TotalMilliseconds + ",\"e\":" + Program.Json.Serialize(copy) + "}";
             lock (gate) { if (!Recording) return; try { rw.WriteLine(line); recEvents++; } catch { } }
         }
@@ -4362,6 +4364,16 @@ namespace CommsUnit
                 Obj(evs, ms + 3000, "ENG41", Lerp(eng[0], eng[1], f), '/', 'f', Brg(eng[0], eng[1]), 28, "Responding");
                 Obj(evs, ms + 4000, "DOT-5", work, '\\', 'j', 0, 0, "Road work, emergency lights on");
             }
+            Caption(evs, 330000, 3, "Emergency vehicles", "A drone is up over the work zone. The dashed line leads to its pilot, as the drone broadcasts it (Remote ID).", "dr:SIMDRONE0001");
+            for (int ms = 240000; ms < 360000; ms += 1000)
+            {
+                double t = (ms - 240000) / 1000.0, a = t * 3.6 % 360, r = a * Math.PI / 180;
+                var dp = new[] { work[0] + 0.25 * Math.Cos(r) / 111.32, work[1] + 0.25 * Math.Sin(r) / (111.32 * cosl) };
+                Add(evs, ms + 700, new Dictionary<string, object> { { "type", "drones" }, { "gone", new object[0] }, { "drones", new List<object> { new Dictionary<string, object> { { "id", "SIMDRONE0001" }, { "idt", "serial" }, { "ua", "Helicopter or multirotor" },
+                    { "lat", Math.Round(dp[0], 6) }, { "lon", Math.Round(dp[1], 6) }, { "alt", 350 }, { "hgt", 200 }, { "hgtRef", "takeoff" }, { "spd", 30 }, { "trk", (int)(a + 90) % 360 }, { "vr", 0 }, { "status", "airborne" }, { "op", "" }, { "desc", "Simulated" }, { "rssi", null },
+                    { "from", new[] { "Simulation" } }, { "lost", false }, { "pilot", new Dictionary<string, object> { { "lat", Math.Round(work[0], 6) }, { "lon", Math.Round(work[1], 6) }, { "kind", "live" } } } } } } });
+            }
+            Add(evs, 360000, new Dictionary<string, object> { { "type", "drones" }, { "drones", new object[0] }, { "gone", new[] { "SIMDRONE0001" } } });
             foreach (var n in new[] { "KCSO-12", "MEDIC31", "ENG41", "DOT-5" }) Obj(evs, 359000, n, At(0, 0), '/', '>', 0, 0, "", true);
             // ---- scene 4: school bus (6-8 min)
             var bus = R(false, 2, 5, At(-4, -6), At(-3, -3)); var car = R(false, 3, 8, At(-14, -3), At(-8, -2)); var bike = R(false, 1, 3, At(-2, -3), At(-1, -5));
@@ -8387,6 +8399,7 @@ namespace CommsUnit
                     ThreadPool.QueueUserWorkItem(_ => Jobs.RestartTnc("reconnecting Dire Wolf's igate")); return "Restarting Dire Wolf to reconnect its igate";
                 case "adsb": Adsb.Reconnect(); return "Reconnecting to the aircraft source";
                 case "ais": Ais.Apply(); return "Reconnecting to the ship source";
+                case "drones": Drones.Restart(); return "Reconnecting to the drone sources";
                 case "tnc": if (Jobs.TncRunning) { ThreadPool.QueueUserWorkItem(_ => Jobs.RestartTnc("restarted from the Network page")); return "Restarting the TNC"; } Jobs.StartTnc(); return "Starting the TNC";
             }
             if (what.StartsWith("feed:")) { Adsb.Feeds.StartAll(); return "Reconnecting the aircraft lists"; }
@@ -8492,6 +8505,8 @@ namespace CommsUnit
                 object ago = f.ContainsKey("ago") ? f["ago"] : null; var last = ago == null ? DateTime.MinValue : DateTime.UtcNow.AddSeconds(-Convert.ToDouble(ago));
                 local.Add(L("feed:" + f["id"], "Aircraft" + (Convert.ToBoolean(f["uat"]) ? " (978)" : "") + ": " + (Convert.ToString(f["type"]) == "json" ? Convert.ToString(f["url"]) : Convert.ToString(f["host"]) + ":" + Convert.ToString(f["port"])), Convert.ToString(f["state"]), Convert.ToString(f["state"]) == "connected" ? "" : Convert.ToString(f["detail"]), last, 60, "feed:" + f["id"]));
             }
+            if (Drones.Com != "") local.Add(L("droneUsb", "Drones: receiver on " + Drones.Com, Drones.UsbState, Drones.UsbState == "connected" ? "" : Drones.UsbDetail, Drones.UsbLast, 60, "drones"));
+            if (Drones.Url != "") local.Add(L("droneNet", "Drones: " + Drones.Url, Drones.NetState, Drones.NetState == "connected" ? "" : Drones.NetDetail, Drones.NetLast, 60, "drones"));
             if (Ais.Source != "off") local.Add(L("ais", "Ships: " + (Ais.Source == "sdr" ? "SDR on this computer" : "AIS"), Ais.State, Ais.State == "connected" ? "" : Ais.Detail, Ais.LastData, 600, "ais"));
             return new Dictionary<string, object> { { "online", online }, { "offline", OfflineMode }, { "viaHost", Links.NetViaHost ? Links.NetRelayHost : "" }, { "igate", ig }, { "tnc", tnc }, { "since", Jobs.Epoch(since) }, { "services", rows }, { "local", local }, { "demo", Demo.Status() } };
         }
@@ -13804,6 +13819,7 @@ namespace CommsUnit
                     { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track }, { "e", a.Ev } });
                 if (!fences) MapIcons.AircraftLights(items[items.Count - 1], a.Ev);
             }
+            items.AddRange(Drones.Items(fences));
             foreach (var v in Ais.Snapshot())
             {
                 if (double.IsNaN(v.Lat) || (DateTime.UtcNow - v.Seen).TotalMinutes > 20) continue;
@@ -14224,14 +14240,14 @@ namespace CommsUnit
         static void Alert(Dictionary<string, object> f, Dictionary<string, object> it, string what)
         {
             string who = S(it, "name"), zone = S(f, "name");
-            string text = who + " " + what + " " + zone;
+            bool drone = S(it, "k") == "d"; string text = (drone ? "Drone " : "") + who + " " + what + " " + zone;
             var e = new Dictionary<string, object> { { "ts", Jobs.Now() }, { "fence", S(f, "id") }, { "zone", zone }, { "who", who }, { "what", what }, { "text", text }, { "lat", it["lat"] }, { "lon", it["lon"] }, { "item", S(it, "id") }, { "sound", B(f, "sound") } };
             lock (gate) { log.Add(e); if (log.Count > 500) log.RemoveRange(0, log.Count - 500); try { File.WriteAllText(LogPath, Program.Json.Serialize(log)); } catch { } }
             Log.Write("Geofence: " + text);
             Events.Publish(new Dictionary<string, object> { { "type", "geofence" }, { "alert", e } });
             if (B(f, "linked")) try { if (Links.Enabled) Links.SendChat("*", "Geofence: " + text); } catch (Exception ex) { Log.Write("Geofence: couldn't tell linked stations: " + ex.Message); }
             var to = S(f, "aprs").Trim().ToUpperInvariant();
-            if (to.Length > 0)
+            if (to.Length > 0 && !drone)   // nothing about a drone goes out by APRS
                 try { var me = Station.Call(); if (me != null) MsgHost.Outbox.Add(me, to, ("Geofence: " + text).Substring(0, Math.Min(67, ("Geofence: " + text).Length)), MsgHost.IsReady ? "is" : "rf"); }
                 catch (Exception ex) { Log.Write("Geofence: couldn't queue the APRS message: " + ex.Message); }
         }
@@ -15551,7 +15567,7 @@ namespace CommsUnit
                     for (int i = 0; i < Math.Max(wait - spent, 100) / 100 && Alive(g); i++) Thread.Sleep(100);
                 }
             }
-            static bool IsLocal(string host)
+            public static bool IsLocal(string host)
             {
                 IPAddress ip;
                 if (host == "localhost" || host.EndsWith(".local") || host.EndsWith(".lan") || !host.Contains(".")) return true;
@@ -15899,6 +15915,393 @@ namespace CommsUnit
             if (mode == "json") Json(File.ReadAllText(path), 1);
             else foreach (var l in File.ReadAllLines(path)) { if (mode == "raw") Raw(l); else Sbs(l); Thread.Sleep(5); }
             lock (gate) return planes.Values.Select(a => new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt }, { "spd", a.Speed }, { "trk", a.Track }, { "sq", a.Squawk }, { "em", a.Emerg }, { "cat", a.Cat }, { "kind", KindOf(a.Cat, a.Hex.Length == 6 ? AcRegistry.Find(a.Hex) : null, a.Call) } }).ToList();
+        }
+    }
+
+    // ---------------------------------------------------------------- Drones: the Remote ID that drones broadcast (ASTM F3411)
+    // Receive only. Two sources feed one list, so a drone heard by both shows once and its newest position wins:
+    //   - a Remote ID receiver board on a COM port, which passes on each broadcast as a line of text for us to decode
+    //   - a list of drones on your network, read once a second as JSON
+    // Nobody checks Remote ID: everything here is what the sender says about itself, so treat it all as untrusted text.
+    // Where the pilot is stays in this window: it isn't in the shared map, the Roku, history, recordings, links or APRS.
+    static class Drones
+    {
+        public class Drone
+        {
+            public string Id = "", IdKind = "", Type = "", Status = "", Operator = "", Note = "", HeightFrom = "", PilotKind = "";
+            public double Lat = double.NaN, Lon = double.NaN, PilotLat = double.NaN, PilotLon = double.NaN;
+            public double? Alt, Height, Speed, Track, Climb;   // feet, feet, knots, degrees, feet a minute
+            public int? Signal;
+            public DateTime PosTime = DateTime.MinValue, Seen = DateTime.MinValue;
+            public Dictionary<string, DateTime> Heard = new Dictionary<string, DateTime>();   // source -> when
+            public bool Lost, Dirty;
+        }
+        // One radio address and what it has said so far: over Bluetooth a drone sends its facts one message at a time.
+        class Sender { public DateTime First, Seen; public string[] Ids = new string[5]; public Drone Said = new Drone(); public string Key; }
+
+        const int LostSec = 15, GoneSec = 120, NoIdSec = 10, MaxDrones = 300, MaxSenders = 500;
+        const double Feet = 3.28084, Knots = 1.943844;
+        public const string Usb = "USB receiver", Net1 = "Network list";
+        static readonly string[] IdKinds = { "", "serial", "registration", "utm", "session" };
+        static readonly string[] Types = { "", "Airplane", "Helicopter or multirotor", "Gyroplane", "Hybrid lift (VTOL)", "Ornithopter", "Glider", "Kite", "Free balloon", "Captive balloon", "Airship", "Parachute", "Rocket", "Tethered", "Ground obstacle", "Other" };
+        static readonly string[] States = { "", "ground", "airborne", "emergency", "failure" };
+        static readonly string[] PilotKinds = { "takeoff", "live", "fixed" };
+
+        static readonly object gate = new object();
+        static readonly Dictionary<string, Drone> list = new Dictionary<string, Drone>();
+        static readonly Dictionary<string, Sender> senders = new Dictionary<string, Sender>();
+        static readonly List<string> dropped = new List<string>();
+        static Timer pub; static int gen;
+        public static string UsbState = "off", UsbDetail = "", NetState = "off", NetDetail = "";
+        public static DateTime UsbLast = DateTime.MinValue, NetLast = DateTime.MinValue;
+
+        public static string Com { get { return (Settings.Get("droneCom") ?? "").Trim(); } }
+        public static string Url { get { return (Settings.Get("droneUrl") ?? "").Trim(); } }
+        public static bool On { get { return Com != "" || Url != ""; } }
+
+        public static void AutoStart() { if (pub == null) pub = new Timer(_ => { try { Publish(); } catch (Exception ex) { Log.Write("Drones: " + ex.Message); } }, null, 1000, 1000); Restart(); }
+        public static void Configure(string com, string url)
+        {
+            url = (url ?? "").Trim(); com = (com ?? "").Trim();
+            if (url != "")
+            {
+                if (!url.Contains("://")) url = "http://" + url;
+                Uri u; if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "http" && u.Scheme != "https")) throw new Exception("The drone list address must start with http:// or https://.");
+            }
+            Settings.Set("droneCom", com); Settings.Set("droneUrl", url);
+            Restart();
+        }
+        public static void Restart()
+        {
+            int g; string com = Com, url = Url;
+            lock (gate) { g = ++gen; dropped.AddRange(list.Keys); list.Clear(); senders.Clear(); }
+            SetUsb(com == "" ? "off" : "connecting", com); SetNet(url == "" ? "off" : "connecting", url);
+            if (com != "") new Thread(() => UsbLoop(g, com)) { IsBackground = true, Name = "drones-usb" }.Start();
+            if (url != "") new Thread(() => NetLoop(g, url)) { IsBackground = true, Name = "drones-net" }.Start();
+        }
+        static void SetUsb(string st, string d) { bool ch = UsbState != st || UsbDetail != d; UsbState = st; UsbDetail = d; if (ch) Changed(); }
+        static void SetNet(string st, string d) { bool ch = NetState != st || NetDetail != d; NetState = st; NetDetail = d; if (ch) Changed(); }
+        static void Changed() { var s = Status(); s["type"] = "droneStatus"; s["ts"] = Jobs.Now(); Events.Publish(s, true); }
+        public static Dictionary<string, object> Status()
+        {
+            return new Dictionary<string, object> { { "on", On }, { "com", Com }, { "url", Url }, { "usbState", UsbState }, { "usbDetail", UsbDetail }, { "netState", NetState }, { "netDetail", NetDetail } };
+        }
+
+        // ---- the USB receiver. Text lines: "RID1,<W, B or L>,<address>,<signal in dBm>,<hex>" for each broadcast heard
+        // (W: a Wi-Fi frame; B and L: Bluetooth advertising data), and "RIDHB,..." every few seconds to say it's working.
+        static void UsbLoop(int g, string com)
+        {
+            string told = "";
+            while (g == gen)
+            {
+                try
+                {
+                    using (var port = new UsbPort(com))
+                    {
+                        DateTime good = DateTime.UtcNow; var line = new StringBuilder(); var buf = new byte[4096];
+                        while (g == gen)
+                        {
+                            int n = port.Read(buf);
+                            for (int i = 0; i < n; i++)
+                            {
+                                if (buf[i] != 10) { if (line.Length < 8192) line.Append((char)buf[i]); continue; }
+                                if (Line(line.ToString().Trim())) { good = UsbLast = DateTime.UtcNow; told = ""; SetUsb("connected", com); }
+                                line.Length = 0;
+                            }
+                            if ((DateTime.UtcNow - good).TotalSeconds > 20) SetUsb("error", com + " is open, but no Remote ID data comes from it. Is it the right port, and does the board have its Remote ID program?");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (g != gen) break;
+                    string msg = ex is UnauthorizedAccessException ? com + " is in use by another program" : com + ": " + ex.Message;
+                    if (msg != told) { Log.Write("Drones: " + msg); told = msg; }
+                    SetUsb("error", msg);
+                }
+                for (int i = 0; i < 50 && g == gen; i++) Thread.Sleep(100);
+            }
+        }
+        // DTR on and RTS off: on an ESP32's own USB port, RTS on with DTR off restarts the board.
+        class UsbPort : IDisposable
+        {
+            readonly System.IO.Ports.SerialPort sp; readonly TcpClient tc;
+            public UsbPort(string com)
+            {
+                if (Devices.Fake && com.StartsWith("tcp:")) { var hp = com.Substring(4).Split(':'); tc = new TcpClient(); tc.Connect(hp[0], int.Parse(hp[1])); tc.ReceiveTimeout = 500; return; }   // tests
+                sp = new System.IO.Ports.SerialPort(com, 115200) { DtrEnable = true, RtsEnable = false, ReadTimeout = 500, ReadBufferSize = 65536 };
+                try { sp.Open(); } catch { sp.Dispose(); throw; }
+            }
+            public int Read(byte[] b)
+            {
+                if (sp != null) { try { return sp.Read(b, 0, b.Length); } catch (TimeoutException) { return 0; } }
+                if (!tc.Client.Poll(500000, SelectMode.SelectRead)) return 0;
+                int n = tc.GetStream().Read(b, 0, b.Length); if (n == 0) throw new Exception("unplugged"); return n;
+            }
+            public void Dispose() { try { if (sp != null) sp.Dispose(); if (tc != null) tc.Close(); } catch { } }
+        }
+        public static bool Line(string s)
+        {
+            if (s.StartsWith("RIDHB,")) return true;
+            var f = s.Split(','); int dbm;
+            if (f.Length != 5 || f[0] != "RID1" || !int.TryParse(f[3], out dbm)) return false;
+            var b = Unhex(f[4]); if (b == null) return false;
+            string from = f[2].ToUpperInvariant();
+            var msg = f[1] == "W" ? FromWifi(b, ref from) : f[1] == "B" || f[1] == "L" ? FromBluetooth(b) : null;
+            return msg != null && Broadcast(from, msg, dbm, DateTime.UtcNow);
+        }
+        static byte[] Unhex(string h)
+        {
+            if (h.Length == 0 || h.Length % 2 != 0) return null;
+            var b = new byte[h.Length / 2];
+            for (int i = 0; i < b.Length; i++) if (!byte.TryParse(h.Substring(i * 2, 2), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out b[i])) return null;
+            return b;
+        }
+        static bool At(byte[] b, int i, params byte[] want) { if (i + want.Length > b.Length) return false; for (int k = 0; k < want.Length; k++) if (b[i + k] != want[k]) return false; return true; }
+        static byte[] Cut(byte[] b, int from, int to) { if (from >= to || to > b.Length) return null; var r = new byte[to - from]; Buffer.BlockCopy(b, from, r, 0, r.Length); return r; }
+
+        // Bluetooth: service data (0x16) for UUID FFFA, application 0x0D, a counter, then the message.
+        static byte[] FromBluetooth(byte[] ad)
+        {
+            for (int i = 0; i + 1 < ad.Length && ad[i] > 0; i += ad[i] + 1)
+                if (At(ad, i + 1, 0x16, 0xFA, 0xFF, 0x0D)) return Cut(ad, i + 6, Math.Min(ad.Length, i + 1 + ad[i]));
+            return null;
+        }
+        // Wi-Fi: a beacon with the ASTM vendor element (FA-0B-BC, type 0x0D), or a NAN service discovery frame.
+        static byte[] FromWifi(byte[] fr, ref string from)
+        {
+            if (fr.Length < 36) return null;
+            from = string.Join(":", fr.Skip(10).Take(6).Select(x => x.ToString("X2")));   // the frame's own sender address
+            if (fr[0] == 0x80)
+            {
+                for (int i = 36; i + 1 < fr.Length; i += 2 + fr[i + 1])
+                    if (fr[i] == 0xDD && At(fr, i + 2, 0xFA, 0x0B, 0xBC, 0x0D)) return Cut(fr, i + 7, Math.Min(fr.Length, i + 2 + fr[i + 1]));
+            }
+            else if (fr[0] == 0xD0 && At(fr, 24, 0x04, 0x09, 0x50, 0x6F, 0x9A, 0x13))
+            {
+                for (int i = 30; i + 3 <= fr.Length; i += 3 + BitConverter.ToUInt16(fr, i + 1))
+                {
+                    // Service descriptor (3): 6 bytes of service ID (org.opendroneid.remoteid), instance, requestor, control, info length, info
+                    if (fr[i] != 3 || !At(fr, i + 3, 0x88, 0x69, 0x19, 0x9D, 0x92, 0x09) || i + 13 > fr.Length || fr[i + 11] != 0x10) continue;
+                    return Cut(fr, i + 14, Math.Min(fr.Length, i + 13 + fr[i + 12]));
+                }
+            }
+            return null;
+        }
+
+        // ---- the messages: 25 bytes each, alone or up to nine in a pack
+        static bool Broadcast(string from, byte[] p, int dbm, DateTime now)
+        {
+            int count = 1, start = 0;
+            if (p.Length > 3 && p[0] >> 4 == 0xF) { if (p[1] != 25 || p[2] < 1 || p[2] > 9) return false; count = p[2]; start = 3; }
+            if (p.Length < start + 25 * count) return false;
+            lock (gate)
+            {
+                Sender s;
+                if (!senders.TryGetValue(from, out s))
+                {
+                    if (senders.Count >= MaxSenders) return false;   // a flood of made-up drones can't fill the memory
+                    senders[from] = s = new Sender { First = now };
+                }
+                bool any = false;
+                for (int i = 0; i < count; i++) any |= Message(s, p, start + 25 * i, now);
+                if (!any) return false;
+                s.Seen = s.Said.Seen = now; s.Said.Signal = dbm; s.Said.Heard[Usb] = now;
+                Name(from, s, now);
+                return true;
+            }
+        }
+        // A drone goes by its serial number if it sends one. Until any ID arrives it waits a little, then goes by its radio address.
+        static void Name(string from, Sender s, DateTime now)
+        {
+            int k = Array.FindIndex(s.Ids, x => !string.IsNullOrEmpty(x));
+            if (k < 0 && (now - s.First).TotalSeconds < NoIdSec) return;
+            s.Said.Id = k > 0 ? s.Ids[k] : "mac:" + from; s.Said.IdKind = k > 0 ? IdKinds[k] : "";
+            if (s.Key != null && s.Key != s.Said.Id && !senders.Values.Any(o => o != s && o.Key == s.Key)) Drop(s.Key);
+            s.Key = s.Said.Id; Merge(s.Said);
+        }
+        static bool Message(Sender s, byte[] b, int o, DateTime now)
+        {
+            var d = s.Said;
+            switch (b[o] >> 4)
+            {
+                case 0:   // who it is
+                    {
+                        int kind = b[o + 1] >> 4, type = b[o + 1] & 15; if (kind < 1 || kind > 4) return false;
+                        string id = kind <= 2 ? Text(b, o + 2, 20) : BitConverter.ToString(b, o + 2, 20).Replace("-", "");
+                        if (kind > 2) while (id.EndsWith("00")) id = id.Substring(0, id.Length - 2);
+                        id = CleanId(id); if (id == "") return false;
+                        s.Ids[kind] = id; if (type > 0) d.Type = Types[type]; return true;
+                    }
+                case 1:   // where it is
+                    {
+                        int fl = b[o + 1], st = fl >> 4; double la = BitConverter.ToInt32(b, o + 5) / 1e7, lo = BitConverter.ToInt32(b, o + 9) / 1e7;
+                        d.Status = st < States.Length ? States[st] : "";
+                        if (!Real(la, lo)) return true;
+                        d.Lat = la; d.Lon = lo; d.PosTime = now;
+                        int dir = b[o + 2] + ((fl & 2) != 0 ? 180 : 0); d.Track = dir <= 360 ? (double?)(dir % 360) : null;
+                        bool fast = (fl & 1) != 0; d.Speed = fast && b[o + 3] == 255 ? (double?)null : (fast ? 63.75 + b[o + 3] * 0.75 : b[o + 3] * 0.25) * Knots;
+                        int v = (sbyte)b[o + 4]; d.Climb = v == 126 ? (double?)null : v * 0.5 * Feet * 60;
+                        d.Alt = Altitude(b, o + 15); d.Height = Altitude(b, o + 17); d.HeightFrom = (fl & 4) != 0 ? "ground" : "takeoff";
+                        return true;
+                    }
+                case 3: d.Note = Text(b, o + 2, 23); return true;       // a few words from the operator
+                case 4:   // where the pilot is, or where it took off
+                    {
+                        double la = BitConverter.ToInt32(b, o + 2) / 1e7, lo = BitConverter.ToInt32(b, o + 6) / 1e7; int k = b[o + 1] & 3;
+                        if (!Real(la, lo) || k > 2) return false;
+                        d.PilotLat = la; d.PilotLon = lo; d.PilotKind = PilotKinds[k]; return true;
+                    }
+                case 5: d.Operator = Text(b, o + 2, 20); return true;
+                default: return false;   // 2 is a signature, which isn't checked
+            }
+        }
+        static bool Real(double la, double lo) { return !double.IsNaN(la) && !double.IsNaN(lo) && Math.Abs(la) <= 90 && Math.Abs(lo) <= 180 && (la != 0 || lo != 0); }
+        static double? Altitude(byte[] b, int o) { int v = BitConverter.ToUInt16(b, o); return v == 0 ? (double?)null : (v * 0.5 - 1000) * Feet; }
+        static string Text(byte[] b, int o, int n) { var sb = new StringBuilder(); for (int i = o; i < o + n && b[i] != 0; i++) if (b[i] >= 32 && b[i] < 127) sb.Append((char)b[i]); return sb.ToString().Trim(); }
+        static string Clean(string s, int max) { s = new string((s ?? "").Where(c => c >= 32 && c != 127).ToArray()).Trim(); return s.Length > max ? s.Substring(0, max) : s; }
+        static string CleanId(string s) { s = new string((s ?? "").Where(c => c < 127 && (char.IsLetterOrDigit(c) || "-_.:/".IndexOf(c) >= 0)).ToArray()); return s.Length > 48 ? s.Substring(0, 48) : s; }
+
+        // ---- a list on the network: {"ts":<ms>, "drones":[{"id","idt","ua","lat","lon","alt","hgt","hgtRef","spd","trk","vr","status","pilot":{"lat","lon","kind"},"op","desc","ts"}]}
+        // Altitudes in feet, speed in knots, climb in feet a minute.
+        static void NetLoop(int g, string url)
+        {
+            int fails = 0;
+            while (g == gen)
+            {
+                try
+                {
+                    int n = ReadList(Fetch(url)); if (g != gen) break;
+                    fails = 0; NetLast = DateTime.UtcNow; SetNet("connected", n + " drone" + (n == 1 ? "" : "s") + " on it");
+                }
+                catch (Exception ex)
+                {
+                    if (g != gen) break;
+                    var we = ex as WebException; var hr = we != null ? we.Response as HttpWebResponse : null;
+                    string msg = hr != null ? "it answered " + (int)hr.StatusCode + " " + hr.StatusDescription + " (check the address)" : we != null && we.Status == WebExceptionStatus.Timeout ? "no answer" : ex is ArgumentException ? "that address isn't a drone list" : ex.Message;
+                    if (fails++ % 60 == 0) Log.Write("Drones: " + url + ": " + msg);
+                    SetNet("error", msg);
+                }
+                int wait = fails == 0 ? 1000 : Math.Min(2000 * fails, 15000);
+                for (int i = 0; i < wait / 100 && g == gen; i++) Thread.Sleep(100);
+            }
+        }
+        static string Fetch(string url)
+        {
+            var q = (HttpWebRequest)WebRequest.Create(url);
+            q.Timeout = 5000; q.ReadWriteTimeout = 5000; q.UserAgent = "CommsUnit"; q.Accept = "application/json"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            if (Adsb.Feeds.IsLocal(q.RequestUri.Host)) q.Proxy = null;
+            using (var r = (HttpWebResponse)q.GetResponse()) using (var rd = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
+            {
+                var sb = new StringBuilder(); var c = new char[32768]; int n;
+                while ((n = rd.Read(c, 0, c.Length)) > 0) { sb.Append(c, 0, n); if (sb.Length > 16000000) throw new Exception("the list is too long"); }
+                return sb.ToString();
+            }
+        }
+        static double? Num(Dictionary<string, object> d, string k)
+        {
+            object v; double x; if (d == null || !d.TryGetValue(k, out v) || v == null || v is bool) return null;
+            return double.TryParse(Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out x) && !double.IsNaN(x) && Math.Abs(x) < 1e15 ? (double?)x : null;
+        }
+        static string Str(Dictionary<string, object> d, string k, int max) { object v; return d.TryGetValue(k, out v) && v is string ? Clean((string)v, max) : ""; }
+        public static int ReadList(string json)
+        {
+            var root = Program.Json.DeserializeObject(json) as Dictionary<string, object>; object o;
+            if (root == null || !root.TryGetValue("drones", out o) || !(o is System.Collections.IEnumerable) || o is string) throw new ArgumentException("no drones in it");
+            double? sent = Num(root, "ts"); var now = DateTime.UtcNow; int n = 0;
+            foreach (var x in ((System.Collections.IEnumerable)o).Cast<object>().OfType<Dictionary<string, object>>())
+            {
+                double? la = Num(x, "lat"), lo = Num(x, "lon"), at = Num(x, "ts"); string id = CleanId(Str(x, "id", 80));
+                if (id == "" || la == null || lo == null || !Real(la.Value, lo.Value)) continue;
+                double age = sent != null && at != null ? Math.Max(0, (sent.Value - at.Value) / 1000) : 0;   // by the sender's own clock, so the two clocks needn't agree
+                if (age > GoneSec) continue;
+                string kind = Str(x, "idt", 20), st = Str(x, "status", 20);
+                var d = new Drone { Id = id, IdKind = IdKinds.Contains(kind) ? kind : "", Type = Str(x, "ua", 40), Lat = la.Value, Lon = lo.Value, Alt = Num(x, "alt"), Height = Num(x, "hgt"), HeightFrom = Str(x, "hgtRef", 10) == "ground" ? "ground" : "takeoff",
+                    Speed = Num(x, "spd"), Track = Num(x, "trk"), Climb = Num(x, "vr"), Status = st.EndsWith("failure") ? "failure" : States.Contains(st) ? st : "", Operator = Str(x, "op", 40), Note = Str(x, "desc", 40), PosTime = now.AddSeconds(-age), Seen = now.AddSeconds(-age) };
+                object po; var p = x.TryGetValue("pilot", out po) ? po as Dictionary<string, object> : null;
+                double? pa = Num(p, "lat"), pn = Num(p, "lon");
+                if (pa != null && pn != null && Real(pa.Value, pn.Value)) { string pk = Str(p, "kind", 10); d.PilotLat = pa.Value; d.PilotLon = pn.Value; d.PilotKind = PilotKinds.Contains(pk) ? pk : "takeoff"; }
+                if (age < LostSec) d.Heard[Net1] = d.Seen;
+                lock (gate) Merge(d);
+                n++;
+            }
+            return n;
+        }
+
+        // ---- the one list
+        static void Merge(Drone n)
+        {
+            Drone d;
+            if (!list.TryGetValue(n.Id, out d))
+            {
+                if (n.PosTime == DateTime.MinValue || list.Count >= MaxDrones) return;
+                list[n.Id] = d = new Drone { Id = n.Id }; dropped.Remove(n.Id);
+            }
+            if (n.IdKind != "") d.IdKind = n.IdKind; if (n.Type != "") d.Type = n.Type; if (n.Operator != "") d.Operator = n.Operator; if (n.Note != "") d.Note = n.Note;
+            if (n.PilotKind != "") { d.PilotLat = n.PilotLat; d.PilotLon = n.PilotLon; d.PilotKind = n.PilotKind; }
+            foreach (var h in n.Heard) d.Heard[h.Key] = h.Value;
+            if (n.Seen > d.Seen) d.Seen = n.Seen;
+            if (n.Signal != null) d.Signal = n.Signal;
+            if (n.PosTime > d.PosTime)   // these belong together, so they all come from the newest position
+            {
+                d.PosTime = n.PosTime; d.Lat = n.Lat; d.Lon = n.Lon; d.Alt = n.Alt; d.Height = n.Height; d.HeightFrom = n.HeightFrom;
+                d.Speed = n.Speed; d.Track = n.Track; d.Climb = n.Climb; d.Status = n.Status;
+            }
+            d.Dirty = true;
+        }
+        static void Drop(string id) { if (list.Remove(id)) dropped.Add(id); }
+        static double? R(double? v, int n) { return v == null ? null : (double?)Math.Round(v.Value, n); }
+        static Dictionary<string, object> Ev(Drone d)
+        {
+            var now = DateTime.UtcNow;
+            return new Dictionary<string, object> { { "id", d.Id }, { "idt", d.IdKind }, { "ua", d.Type }, { "lat", Math.Round(d.Lat, 6) }, { "lon", Math.Round(d.Lon, 6) }, { "alt", R(d.Alt, 0) }, { "hgt", R(d.Height, 0) }, { "hgtRef", d.HeightFrom },
+                { "spd", R(d.Speed, 1) }, { "trk", R(d.Track, 0) }, { "vr", R(d.Climb, 0) }, { "status", d.Status }, { "op", d.Operator }, { "desc", d.Note }, { "rssi", d.Heard.ContainsKey(Usb) && (now - d.Heard[Usb]).TotalSeconds < LostSec ? (object)d.Signal : null },
+                { "from", d.Heard.Where(h => (now - h.Value).TotalSeconds < LostSec).Select(h => h.Key).OrderBy(x => x).ToList() }, { "lost", d.Lost }, { "last", Jobs.Epoch(d.PosTime) },
+                { "pilot", d.PilotKind == "" ? null : new Dictionary<string, object> { { "lat", Math.Round(d.PilotLat, 6) }, { "lon", Math.Round(d.PilotLon, 6) }, { "kind", d.PilotKind } } } };
+        }
+        public static List<object> Snapshot() { lock (gate) return list.Values.Select(d => (object)Ev(d)).ToList(); }
+        // For geofences, the shared map and the Roku: position only, never the pilot.
+        public static List<Dictionary<string, object>> Items(bool fences)
+        {
+            var r = new List<Dictionary<string, object>>(); long now = Jobs.Now();
+            lock (gate)
+                foreach (var d in list.Values)
+                {
+                    if (d.Lost) continue;
+                    int trk = d.Track == null ? -1 : (int)Math.Round(d.Track.Value); string name = d.Id.Replace("mac:", "");
+                    var it = new Dictionary<string, object> { { "id", (fences ? "dr:" : "ac:dr-") + d.Id }, { "k", fences ? "d" : "a" }, { "name", fences ? name : Label(d.Id) }, { "lat", Math.Round(d.Lat, 6) }, { "lon", Math.Round(d.Lon, 6) },
+                        { "crs", trk }, { "spd", d.Speed == null ? -1 : (int)Math.Round(d.Speed.Value * 1.852) }, { "alt", R(d.Alt, 0) }, { "st", "/" }, { "sc", "^" }, { "emerg", false }, { "ts", now } };
+                    if (!fences)
+                    {
+                        it["icon"] = "ac-drone-amber"; it["rot"] = Math.Max(0, trk);
+                        it["e"] = new Dictionary<string, object> { { "hex", "dr-" + d.Id }, { "call", Label(d.Id) }, { "lat", it["lat"] }, { "lon", it["lon"] }, { "alt", R(d.Alt, 0) }, { "spd", R(d.Speed, 0) }, { "trk", trk < 0 ? (object)null : trk }, { "role", "" }, { "fam", "drone" }, { "kind", "drone" } };
+                    }
+                    r.Add(it);
+                }
+            return r;
+        }
+        public static string Label(string id) { id = id.Replace("mac:", ""); return "Drone " + (id.Length > 6 ? id.Substring(id.Length - 6) : id); }
+
+        static void Publish()
+        {
+            var ch = new List<object>(); List<string> gone; var now = DateTime.UtcNow;
+            lock (gate)
+            {
+                foreach (var s in senders.ToList())
+                    if ((now - s.Value.Seen).TotalSeconds > 60) senders.Remove(s.Key);
+                    else if (s.Value.Key == null) Name(s.Key, s.Value, now);   // it has waited long enough for an ID
+                foreach (var d in list.Values.ToList())
+                {
+                    double age = (now - d.PosTime).TotalSeconds;
+                    if (age > GoneSec) { Drop(d.Id); continue; }
+                    if (age > LostSec != d.Lost) { d.Lost = !d.Lost; d.Dirty = true; }
+                    if (!d.Dirty) continue;
+                    d.Dirty = false; ch.Add(Ev(d));
+                    if (!d.Lost) History.Sample("dr:" + d.Id, Jobs.Now(), 5000, new Dictionary<string, object> { { "lat", Math.Round(d.Lat, 6) }, { "lon", Math.Round(d.Lon, 6) }, { "alt", R(d.Alt, 0) }, { "sog", R(d.Speed, 1) }, { "trk", R(d.Track, 0) } });
+                }
+                gone = dropped.Distinct().ToList(); dropped.Clear();
+            }
+            if (ch.Count > 0 || gone.Count > 0) Events.Publish(new Dictionary<string, object> { { "type", "drones" }, { "drones", ch }, { "gone", gone }, { "ts", Jobs.Now() } }, true);
         }
     }
 
@@ -17745,6 +18148,16 @@ namespace CommsUnit
                                 Ais.Apply();
                             }
                             SendJson(s, new Dictionary<string, object> { { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "on", (Ais.Source ?? "off") != "off" }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" } }); return;
+                        }
+                    case "/api/drones":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r);
+                                if (b.ContainsKey("testLines") && Devices.Fake) { foreach (var l in (Str(b, "testLines") ?? "").Split('\n')) Drones.Line(l.Trim()); }
+                                else Drones.Configure(Str(b, "com"), Str(b, "url"));
+                            }
+                            var ds = Drones.Status(); ds["drones"] = Drones.Snapshot(); SendJson(s, ds); return;
                         }
                     case "/api/sdr":
                         {

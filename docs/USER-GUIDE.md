@@ -602,7 +602,7 @@ The controls above the map come in five panels. The **Hide controls** button at 
 
 **Windows animation effects.** When Settings > Accessibility > Visual effects > Animation effects is off in Windows, lights and flashing symbols stand still, and a note at the top of the map's controls says so. **Animate anyway** turns the motion back on in CommsUnit only.
 
-**Aircraft:** Aircraft, Aircraft lights, Light brightness, Navigation lights, Contrails. See [Aircraft](#8-aircraft).
+**Aircraft:** Aircraft, Aircraft lights, Light brightness, Navigation lights, Contrails, Drones, Drone pilots. See [Aircraft](#8-aircraft) and [Drones](#drones-remote-id).
 
 **Marine:** Ships, Running lights, Buoys and lights, Light flashing, Light brightness. See [Ships](#9-ships-ferries-buoys-and-lights).
 
@@ -685,7 +685,7 @@ The addresses come from **Configuration, Address search**:
    - **A circle:** click **Pick the center on the map**, click the map, and set the radius.
    - **An area I draw:** click **Draw it on the map**, click the corners, then **Finish** (**Undo** takes back a corner).
    - **A drawing on the map:** one of the areas or lines drawn on the map, yours or heard from another station. If it moves or changes, the zone follows it.
-3. Choose what to watch: **Stations**, **Objects**, **Aircraft** and **Ships**, and optionally **only these** calls or names (tactical names work too; `*` matches any characters, for example `MEDIC*`).
+3. Choose what to watch: **Stations**, **Objects**, **Aircraft**, **Ships** and **Drones**, and optionally **only these** calls or names (tactical names work too; `*` matches any characters, for example `MEDIC*`).
 4. Choose when to alert: **It enters**, **It leaves**, **It stays longer than** so many minutes.
 5. Choose how: **On screen, with a sound**, **Tell linked stations** (as CommsUnit chat), and an **APRS message to** a call.
    - The sound is a soft two-note chime, not the aircraft emergency alarm (3.48): rising when something enters, falling when it leaves, and the same note twice when it stays too long. **Test** plays all three. Its volume follows the emergency alarm's volume slider.
@@ -959,6 +959,37 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 - **Stopping:** **Stop sending to APRS** removes it from other stations' maps. It's also removed automatically when the aircraft has had no position for 3 minutes.
 - **Automatic sending:** optionally, under **Configuration > Connections > Aircraft (ADS-B)**, for every law enforcement, firefighting, medical and Coast Guard aircraft.
 - **Limits:** at most 10 aircraft at once.
+
+### Drones (Remote ID)
+
+*New in 3.51.* Most drones that must be registered with the FAA broadcast Remote ID: who they are, where they are, how high and fast, and where the pilot is or the drone took off. CommsUnit shows them on the map. It only receives.
+
+**What it can't tell you**
+
+- **It isn't verified.** Remote ID has no proof of who sent it, and a false one is easy to send.
+- **No drone on the map doesn't mean there's no drone.** Some don't have to send Remote ID, some don't comply, and range is short. It depends heavily on the antenna, its height and a clear view.
+- **The takeoff point isn't always the pilot.** Some drones send the pilot's live position; others send only where they took off. The label says which.
+
+**Setting it up**, under **Configuration > Connections > Add a connection > Drones (Remote ID)**. Use either or both:
+
+- **Remote ID receiver on this computer:** an ESP32-S3 board with CommsUnit's receiver program on it. The program, `remoteid-esp32s3.bin`, comes with each [release](https://github.com/WA7JH/commsunit/releases/latest), and [these steps](https://github.com/WA7JH/commsunit/tree/main/firmware/remoteid-esp32s3) load it. Plug the board in by the port marked **USB**, then choose its COM port. It hears Bluetooth, and Wi-Fi on channel 6. An RTL-SDR can't receive Remote ID.
+- **Drone list on your network:** the full address of another receiver's list of drones, as JSON. CommsUnit reads it once a second.
+
+A drone heard by both shows once, at its newest position.
+
+**On the map**
+
+- Each drone is a purple four-rotor symbol, labeled with the end of its ID. A dashed line leads to its pilot or takeoff point.
+- Its window shows status, height, GPS altitude, speed, the pilot's position, its full ID and what heard it.
+- After 15 seconds of silence it fades and says **Signal lost**. After 2 minutes it's removed.
+- **Drones** and **Drone pilots**, in the Aircraft panel above the map, show or hide them.
+- Drones are in the List window, tracks, history playback and geofences.
+
+**Privacy**
+
+- The pilot's position shows only in CommsUnit's own window. It isn't on the shared map, the screen saver or the Roku, and it isn't saved in history or recordings. Live drones are hidden in presentation mode.
+- The shared map and the Roku do show the drones themselves, along with aircraft.
+- Nothing about drones is sent to APRS, even when a geofence has an APRS message set. Linked stations hear of one only if a geofence has **Tell linked stations** on.
 
 ---
 

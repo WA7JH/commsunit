@@ -1016,6 +1016,23 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.51.0
+--------------------
+Drones:
+- Drones on the map, from the Remote ID they broadcast: ID, position,
+  height, speed, and a dashed line to the pilot or the takeoff point.
+  Receive only. Set it up under Connections, Add a connection, Drones.
+- Two sources, together or alone: a USB Remote ID receiver on this
+  computer, and a list of drones from another receiver on your network. A
+  drone heard by both shows once.
+- Drones are in the List, tracks, history and geofences, and on the shared
+  map and the Roku. The pilot's position stays in CommsUnit's own window.
+- The USB receiver is an ESP32-S3 board. Its program,
+  remoteid-esp32s3.bin, is with this release on GitHub, and the user guide
+  links to the steps to load it.
+- Remote ID isn't verified, and not every drone sends it: no drone on the
+  map doesn't mean there's no drone.
+
 What's new in 3.50.0
 --------------------
 Roku:

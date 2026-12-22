@@ -383,6 +383,11 @@ function acContrail(e){
   return `<g class="ctr"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y0}" x2="0" y2="${y0+L}"><stop offset="0" stop-color="#fff" stop-opacity="${.85*k}"/><stop offset=".5" stop-color="#fff" stop-opacity="${.4*k}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>${xs.map(rib).join('')}</g>`;
 }
 const AC_WINGLT = {large:9.5, narrow:9.3, wide:8.6, quad:8.8, rj:10.2, bizjet:11, tprop:8.75, c130:8.8, twin:9.6, small:8.75, smalllo:9.6, pc12:9.9, fighter:9.6};
+const DRONE_COL = '#B07CF7';
+function droneSvg(z, e){
+  const c = e.status === 'emergency' ? '#FF2D2D' : DRONE_COL, sh = AC_SHAPES.drone;
+  return `<svg class="acico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;overflow:visible">${sh.rotors.map(r => `<circle cx="${r[0]}" cy="${r[1]}" r="${r[2]}" fill="${c}" fill-opacity=".35" stroke="${c}" stroke-width="1.2"/>`).join('')}<path d="${sh.d}" fill="${c}" stroke="#10161B" stroke-width="1"/></svg>`;
+}
 const WSF = ['CATHLAMET','CHELAN','CHETZEMOKA','CHIMACUM','ISSAQUAH','KALEETAN','KENNEWICK','KITSAP','KITTITAS','PUYALLUP','SALISH','SAMISH','SEALTH','SPOKANE','SUQUAMISH','TACOMA','TILLIKUM','TOKITAE','WALLA WALLA','WENATCHEE','YAKIMA'];
 const WSF_MMSI = new Set(['366709770','366772750','367649320','366710820','367480010','368027230','367608860','366772780','366709780','366772760','366749710','366772990','367712660','366772960','366773070','366773040','367463060','366772980','366759130','366773090','367479990']);
 function isKt(e){ const kn = (e.name||'').toUpperCase().trim().replace(/^((M\/?V)\b[ .\/-]*)+/,'').trim(); return !!(KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn]); }
@@ -485,6 +490,10 @@ icon(e){
       const r = this.atonIcon(e, this.sz());
       const ic = L.divIcon({className:'aprs aton'+(this.follow===e.key?' followed':''), html:r.html, iconSize:[r.z,r.z], iconAnchor:[r.z/2,r.z/2], popupAnchor:[0,-r.z/2+2]});
       ic._lamp = r.ch; return ic;
+    }
+    if (e.drone) {
+      const z = this.sz(), em = e.status === 'emergency';
+      return L.divIcon({className:'aprs drone' + (e.lost ? ' lost' : '') + (em ? ' emg keeplab' : '') + (this.follow === e.key ? ' followed' : ''), html:droneSvg(z, e) + this.lab('<span class="nm">' + esc(e.label) + (em ? ' · emergency' : e.lost ? ' · signal lost' : '') + '</span>', z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
     if (e.ship) {
       const c = shipColor(e), special = !!c.role, z = special ? Math.round(this.sz() * 1.5) : this.sz(), still = !(e.sog > 0.5);

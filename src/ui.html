@@ -404,6 +404,9 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .aprs.mine .lab{background:#62C6D3;color:#10202a}
 .aprs.obj .lab{font-style:italic}
 .aprs.dead{opacity:.35}
+.aprs.drone .lab{background:rgba(20,30,38,.8);color:#E3C8FF;font-weight:600}
+.aprs.drone.lost{opacity:.5}
+.aprs.drone.emg .lab{background:#B91C1C;color:#fff}
 .aprs.ac .lab{background:rgba(20,30,38,.75);color:#F5D48A;font-weight:500}
 .aprs .lab .band{display:inline-block;margin-left:5px;padding:0 4px;border-radius:3px;background:#62C6D3;color:#0E1B22;font:700 .78em/1.35 var(--display);letter-spacing:.02em;vertical-align:1px}
 .aprs .lab .band.rb{background:#B9C3C9}
@@ -1125,6 +1128,8 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <label class="small" title="How bright and large the strobes and red beacon are">Light brightness <input type="range" id="mapAcLightBr" min="15" max="100" step="5" value="70" aria-label="Aircraft light brightness"></label>
       <label class="check small" title="Steady red and green navigation lights on airplanes and helicopters"><input type="checkbox" id="mapAcNav" checked> Navigation lights</label>
       <label class="check small" title="Contrails behind jets at 26,000 ft and up"><input type="checkbox" id="mapContrails" checked> Contrails</label>
+      <label class="check small" title="Show or hide drones heard by Remote ID. They keep being tracked while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapDrones" checked> Drones</label>
+      <label class="check small" title="Where each drone says its pilot is, or where it took off, with a dashed line to the drone. Only shown in this window: never on the shared map, the Roku or linked stations."><input type="checkbox" id="mapPilots" checked> Drone pilots</label>
     </div>
     <div class="mapview mapsec small" role="group" aria-labelledby="msSea">
       <h4 id="msSea">Marine</h4>
@@ -1534,7 +1539,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
 
     <div class="panel" id="connPanel">
-      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option><option value="aprssdr">APRS, receive only, from an SDR (no license needed)</option></optgroup><optgroup label="A feed or link over the network"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option></optgroup></select></span></h2>
+      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option><option value="aprssdr">APRS, receive only, from an SDR (no license needed)</option></optgroup><optgroup label="A feed or link over the network"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="drones">Drones (Remote ID)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option></optgroup></select></span></h2>
       <p class="muted small" id="connIntro" style="margin:-4px 0 10px">A connection is a radio, how it connects (a radio sound modem, a TNC, or direct to the radio) and what it's for: APRS, Winlink or Packet; ADS-B or AIS for an SDR. A radio CommsUnit can tune can share functions; any other radio has one.</p>
       <div id="connNotice" class="note" hidden style="margin-bottom:10px"></div>
       <h3 class="conn-h">Radios</h3>
@@ -1657,6 +1662,17 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <div class="field"><label class="l" for="shsPath">Path</label><input id="shsPath" class="mono" value="WIDE2-1"></div>
     </div>
     <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="shsSave">Save</button></div>
+  </div>
+  <div class="panel" id="dronePanel">
+    <h2>Drones (Remote ID)</h2>
+    <p class="hint" style="margin-top:-4px">Shows drones from the Remote ID they broadcast: who they are, where they are, and where the pilot is or the drone took off. Receive only. Use a receiver on this computer, a list on your network, or both; a drone heard by both shows once.</p>
+    <p class="hint" style="margin:0 0 8px"><b>Remote ID isn't verified.</b> A false one is easy to send, some drones don't send one, and range is short. No drone on the map doesn't mean there's no drone.</p>
+    <div class="fields" style="grid-template-columns:1fr 1fr">
+      <div class="field"><label class="l" for="drCom">Remote ID receiver on this computer</label><select id="drCom"></select><span class="hint">An ESP32-S3 board with CommsUnit's receiver program on it; the user guide says how. An RTL-SDR can't receive Remote ID.</span><div class="state" id="drUsbState" style="margin-top:6px"></div></div>
+      <div class="field"><label class="l" for="drUrl">Drone list on your network</label><input id="drUrl" class="mono" placeholder="http://192.168.1.50/…"><span class="hint">The full address of another receiver's list of drones (JSON). Empty for none.</span><div class="state" id="drNetState" style="margin-top:6px"></div></div>
+    </div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn primary save" id="drSave" type="button">Save</button><button class="btn sm ghost" id="drPorts" type="button">Look for ports again</button></div>
+    <p class="hint" style="margin:10px 0 0">The Drones box on the Map page shows or hides them. The shared map and the Roku show drones but never the pilot. Nothing about drones is sent to APRS or to linked stations, except a geofence alert you choose to share.</p>
   </div>
   <div class="panel" id="sdrPanel">
     <h2>SDR receivers on this computer</h2>
@@ -2223,7 +2239,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
           <div id="gPoly" hidden class="row" style="gap:10px;margin-top:8px"><button class="btn sm" type="button" id="gPickP">Draw it on the map</button><span class="small muted" id="gPWhere"></span></div>
           <div id="gDraw" hidden style="margin-top:8px"><select id="gObj" style="width:100%"></select><span class="hint">Areas and lines drawn on the map, yours or heard. If the drawing moves or changes, the zone follows it.</span></div></div>
         <div class="field" style="grid-column:1/-1"><span class="l">Watch</span>
-          <div class="row" style="gap:14px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="gkS" checked> Stations</label><label class="check"><input type="checkbox" id="gkO"> Objects</label><label class="check"><input type="checkbox" id="gkA"> Aircraft</label><label class="check"><input type="checkbox" id="gkV"> Ships</label></div>
+          <div class="row" style="gap:14px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="gkS" checked> Stations</label><label class="check"><input type="checkbox" id="gkO"> Objects</label><label class="check"><input type="checkbox" id="gkA"> Aircraft</label><label class="check"><input type="checkbox" id="gkV"> Ships</label><label class="check"><input type="checkbox" id="gkD"> Drones</label></div>
           <input id="gWho" style="margin-top:8px;width:100%" placeholder="Only these (optional): calls, tactical names or ship and aircraft names, * for any characters"><span class="hint">For example KF7ABC-9, MEDIC*, N123AB. Leave empty to watch everything of the kinds ticked.</span></div>
         <div class="field" style="grid-column:1/-1"><span class="l">Alert when</span>
           <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" id="gEnter" checked> It enters</label><label class="check"><input type="checkbox" id="gLeave" checked> It leaves</label>
@@ -2539,6 +2555,8 @@ function connectEvents(){
     if (ev.type === 'rline'){ if (DEMO.playing) try { tncLine(stripAnsi(ev.text), ev.s, ev.ts); } catch(e){} return; }
     if (ev.type === 'autoAnswer'){ toast('Answered '+({'?APRSP':'a position request','?APRST':'a path query','?APRS?':'a query list request','?VER':'a version query'}[ev.q]||ev.q)+' from '+ev.from+' ('+(ev.via==='rf'?'radio':'internet')+').'); return; }
     if (ev.type === 'adsbFeeds'){ if (ADSB.cfg) ADSB.cfg.feeds = ev.feeds; ADSB.feedStatus(ev.feeds); return; }
+    if (ev.type === 'drones'){ DRONES.onEvent(ev); return; }
+    if (ev.type === 'droneStatus'){ DRONES.status(ev); return; }
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
     if (ev.type === 'aton'){ ATON.onEvent(ev); return; }
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
@@ -3465,6 +3483,7 @@ async function loadDevices(){
   $('#comList').innerHTML = DEV.ports.map(p => `<option value="${esc(p.port)}">${esc(p.desc)}</option>`).join('');
   renderDevSelects();
   rsRender();
+  DRONES.fill($('#drCom').value || (DRONES.cfg && DRONES.cfg.com) || '');
   try { refreshGps(); } catch(e){}
 }
 $('#devRefresh').onclick = async () => { await loadDevices(); toast('Found '+DEV.inputs.length+' recording, '+DEV.outputs.length+' playback devices and '+DEV.ports.length+' COM ports'); };
@@ -5231,6 +5250,7 @@ const DEMO = {
     if (!this.sim && this.capEl) this.capEl.hidden = true;
     if (this.sim) { this.simView(); setTimeout(() => this.sim && this.simView(), 3000); }
     if (was && !this.playing) { toast('Presentation mode ended. Reloading to clear the replayed traffic.'); setTimeout(() => location.reload(), 900); return; }
+    if (!was && this.playing) DRONES.clear();   // a real drone and its pilot don't belong in a presentation
     if (wasRadar !== this.radar) try { if (WX.live) { MAP.map.removeLayer(WX.live); WX.live = null; } WX.apply(); } catch(e){}
     this.render();
   },
@@ -5260,7 +5280,7 @@ const DEMO = {
     if (me) { me.classList.remove('simfocus'); void me.offsetWidth; me.classList.add('simfocus'); setTimeout(() => me.classList.remove('simfocus'), 5000); }
   },
   simView(){
-    ['#mapAc','#mapShips','#mapAton','#mapAtonFlash','#mapLights','#mapAcNav','#mapContrails','#mapNightLights'].forEach(id => { const el = $(id); if (el) el.checked = true; });
+    ['#mapAc','#mapDrones','#mapPilots','#mapShips','#mapAton','#mapAtonFlash','#mapLights','#mapAcNav','#mapContrails','#mapNightLights'].forEach(id => { const el = $(id); if (el) el.checked = true; });
     if (this.tod === 'night') $('#mapNavLights').checked = true;
     try { MAP.applyView(); MAP.redrawAll(); if (!this.zoomed && MAP.map && MY.lat != null) { MAP.map.setView([MY.lat, MY.lon], 11); this.zoomed = true; } } catch(e){}
   },
@@ -5546,6 +5566,7 @@ const CONN = {
     if (ac && ((ac.on && ac.source !== 'sdr') || (ac.feeds || []).length)) { const n = (ac.on && ac.source !== 'sdr' ? 1 : 0) + (ac.feeds || []).length; out.push(card('Aircraft', 'ADS-B', (ac.on && ac.source !== 'sdr' ? 'From ' + esc(ac.host || 'the network') : '') + ((ac.feeds || []).length ? (ac.on && ac.source !== 'sdr' ? ' + ' : 'From ') + ac.feeds.length + ' feed' + (ac.feeds.length > 1 ? 's' : '') : '') + ' · ' + n + ' source' + (n > 1 ? 's' : ''), 'radio:Aircraft (ADS-B)')); }
     const sh = typeof SHIPS !== 'undefined' && SHIPS.cfg;
     if (sh && (sh.on || (sh.source && sh.source !== 'off')) && sh.source !== 'sdr') out.push(card('Ships', 'AIS', 'From ' + esc((sh.aisHost || 'the network') + (sh.aisPort ? ':' + sh.aisPort : '')), 'radio:Ships (AIS)'));
+    if (typeof DRONES !== 'undefined' && DRONES.cfg && DRONES.cfg.on) out.push(card('Drones', 'Remote ID', esc(DRONES.sources()), 'radio:Drones (Remote ID)', DRONES.trouble()));
     if ($('#wxsOn') && $('#wxsOn').checked) out.push(card('Weather', 'Tempest', 'Your Tempest, read over your own network', 'page:weather'));
     return out.join('');
   },
@@ -6133,6 +6154,7 @@ $('#connAdd').onchange = async () => {
   if (v === 'sdr' || v === 'adsb') { CFM.show('radio'); CFM.openSection(v === 'sdr' ? 'SDR receivers' : 'Aircraft (ADS-B)'); return; }
   if (v === 'aprssdr') { CFM.show('radio'); CFM.openSection('APRS from an SDR'); SDRUI.load(); return; }
   if (v === 'ais') { CFM.show('radio'); CFM.openSection('Ships (AIS)'); return; }
+  if (v === 'drones') { CFM.show('radio'); CFM.openSection('Drones (Remote ID)'); DRONES.ports(); return; }
   if (v === 'wx') { go('weather'); return; }
   if (v === 'data') { if (!devLoaded) await loadDevices(); CONN.open(null); return; }
   if (v === 'aprs') { CFM.opened.add('APRS'); CFM.roll(); if (!devLoaded) await loadDevices(); CONN.render(); CONN.openAprs(); return; }
@@ -6745,7 +6767,7 @@ const GEO = {
   close(){ $('#geoDlg').classList.remove('show'); this.cur = null; },
   list(){
     $('#geoEdit').hidden = true; $('#geoList').hidden = false; $('#geoFootEdit').hidden = true; $('#geoFootList').hidden = false; $('#geoTitle').textContent = 'Geofences';
-    const f = this.st.fences || [], kinds = x => [x.kinds.includes('s') && 'stations', x.kinds.includes('o') && 'objects', x.kinds.includes('a') && 'aircraft', x.kinds.includes('v') && 'ships'].filter(Boolean).join(', ');
+    const f = this.st.fences || [], kinds = x => [x.kinds.includes('s') && 'stations', x.kinds.includes('o') && 'objects', x.kinds.includes('a') && 'aircraft', x.kinds.includes('v') && 'ships', x.kinds.includes('d') && 'drones'].filter(Boolean).join(', ');
     const when = x => [x.onEnter && 'enters', x.onLeave && 'leaves', +x.dwell > 0 && 'stays ' + x.dwell + ' min'].filter(Boolean).join(', ');
     $('#geoList').innerHTML = (f.length ? f.map(x => `<div class="geoitem"><label class="check" title="On or off"><input type="checkbox" data-geoon="${esc(x.id)}"${x.off ? '' : ' checked'}></label><div style="flex:1"><b>${esc(x.name)}</b><span class="small">${x.kind === 'circle' ? 'Circle, ' + (x.r / this.unit()).toFixed(2) + ' ' + (UNITS === 'km' ? 'km' : 'mi') : x.kind === 'poly' ? 'Drawn area' : 'Follows the drawing ' + esc(x.obj)} · watching ${esc(x.who ? x.who : kinds(x) || 'stations')} · alerts when it ${esc(when(x) || 'never')}</span></div><button class="btn sm ghost" data-geoshow="${esc(x.id)}">Show</button><button class="btn sm" data-geoedit="${esc(x.id)}">Edit</button></div>`).join('')
       : '<p class="muted">No geofences yet. <b>New geofence</b> makes one: a circle, an area you draw, or one of the drawings on the map.</p>')
@@ -6758,7 +6780,7 @@ const GEO = {
     $('#geoList').hidden = true; $('#geoEdit').hidden = false; $('#geoFootList').hidden = true; $('#geoFootEdit').hidden = false; $('#geoDel').hidden = !f;
     $('#geoNameIn').value = c.name || ''; document.querySelector(`input[name=gKind][value=${c.kind}]`).checked = true;
     $('#gRU').textContent = UNITS === 'km' ? 'km' : 'mi'; $('#gR').value = c.r ? (c.r / this.unit()).toFixed(2) : (UNITS === 'km' ? '0.5' : '0.25');
-    ['s', 'o', 'a', 'v'].forEach(k => $('#gk' + k.toUpperCase()).checked = (c.kinds || '').includes(k));
+    ['s', 'o', 'a', 'v', 'd'].forEach(k => $('#gk' + k.toUpperCase()).checked = (c.kinds || '').includes(k));
     $('#gWho').value = c.who || ''; $('#gEnter').checked = !!c.onEnter; $('#gLeave').checked = !!c.onLeave; $('#gDwellOn').checked = +c.dwell > 0; $('#gDwell').value = +c.dwell > 0 ? c.dwell : 15;
     $('#gSound').checked = c.sound !== false; $('#gLinked').checked = !!c.linked; $('#gAprs').value = c.aprs || '';
     const objs = Object.values(MAP.ents || {}).filter(e => e.obj && (e.area || e.ml)).map(e => e.label || e.obj).concat((MAP.objs || []).filter(o => o.sym === '\\l' || /\}[a-l][0-9?]/.test(o.comment || '')).map(o => o.name));
@@ -6770,7 +6792,7 @@ const GEO = {
   where(){ const c = this.cur; $('#gCWhere').textContent = c.lat != null ? 'Center ' + (+c.lat).toFixed(5) + ', ' + (+c.lon).toFixed(5) : 'No center yet'; $('#gPWhere').textContent = (c.pts || []).length > 2 ? c.pts.length + ' points' : 'Not drawn yet'; },
   read(){
     const c = this.cur; c.name = $('#geoNameIn').value.trim(); c.kind = document.querySelector('input[name=gKind]:checked').value;
-    c.r = Math.round(parseFloat($('#gR').value) * this.unit()); c.kinds = ['s', 'o', 'a', 'v'].filter(k => $('#gk' + k.toUpperCase()).checked).join('');
+    c.r = Math.round(parseFloat($('#gR').value) * this.unit()); c.kinds = ['s', 'o', 'a', 'v', 'd'].filter(k => $('#gk' + k.toUpperCase()).checked).join('');
     c.who = $('#gWho').value.trim(); c.onEnter = $('#gEnter').checked; c.onLeave = $('#gLeave').checked; c.dwell = $('#gDwellOn').checked ? Math.max(1, parseInt($('#gDwell').value) || 15) : 0;
     c.sound = $('#gSound').checked; c.linked = $('#gLinked').checked; c.aprs = $('#gAprs').value.trim().toUpperCase(); c.obj = c.kind === 'drawing' ? $('#gObj').value : '';
     return c;
@@ -6854,13 +6876,13 @@ const CFM = {
     {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Go-kit','Windows service','Share the map','Updates']},
     // 3.48.0: Connections holds radios, feeds and links (APRS-IS, aircraft, ships, SDR receivers) and ports for other
     // programs; Other CommsUnits has its own entry. The old Aircraft and ships entry is gone (its sections moved here).
-    {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','Aircraft (ADS-B)','Ships (AIS)','SDR receivers','APRS from an SDR','Ports for other programs','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
+    {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','Aircraft (ADS-B)','Ships (AIS)','Drones (Remote ID)','SDR receivers','APRS from an SDR','Ports for other programs','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
     {id:'link', name:'Other CommsUnits', h:['Other CommsUnits']},
     {id:'aprs', name:'APRS', h:['Beacon','Answering queries','Tactical names','Digipeater','Internet gateway']},
     {id:'wl', name:'Winlink', h:['Winlink']},
     {id:'addr', name:'Address search', h:['Address search']}
   ],
-  cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel','wlPanel'],
+  cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel','dronePanel','wlPanel'],
   init(){
     if (this.ready) return; this.ready = true;
     $$('#cfForm .panel').forEach(p => { const h = p.querySelector('h2'); if (!h) return; const t = h.textContent.trim();
@@ -6933,6 +6955,7 @@ const CFM = {
       'Internet gateway (IGate)':{opt:true, set:typeof DG !== 'undefined' && DG.d && DG.d.igOn, sum:() => 'Gating' + (DG.d.igUp ? ' · ' + DG.d.igUp + ' up' : '') + (DG.d.igTx ? ' · messages to radio on' : ''), add:'Internet gateway (IGate)'},
       'Aircraft (ADS-B)':{opt:true, set:!!adsbOn, sum:() => ADSB.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (ADSB.cfg.host || 'the network') + ((ADSB.cfg.feeds || []).length ? ' + ' + ADSB.cfg.feeds.length + ' more' : ''), add:'Aircraft (ADS-B)'},
       'Ships (AIS)':{opt:true, set:!!aisOn, sum:() => SHIPS.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From the network', add:'Ships (AIS)'},
+      'Drones (Remote ID)':{opt:true, set:typeof DRONES !== 'undefined' && !!(DRONES.cfg && DRONES.cfg.on), sum:() => DRONES.sources(), add:'Drones (Remote ID)'},
       'APRS from an SDR':{opt:true, set:rx, sum:() => { const a = SDRUI.st.aprs; return 'Receive only · SDR ' + (a.index + 1) + ' on ' + a.freq + ' MHz' + (a.running ? ' · listening' : ''); }, add:'APRS, receive only, from an SDR'},
       'SDR receivers on this computer':{opt:true, set:!!((ADSB.cfg && ADSB.cfg.source === 'sdr') || (SHIPS.cfg && SHIPS.cfg.source === 'sdr')), sum:() => 'Feeding ' + [ADSB.cfg && ADSB.cfg.source === 'sdr' ? 'aircraft' : '', SHIPS.cfg && SHIPS.cfg.source === 'sdr' ? 'ships' : ''].filter(Boolean).join(' and '), add:'SDR receivers on this computer'}
     };
@@ -7226,11 +7249,13 @@ const OVL = {
   },
   icon(e){
     if (e.ac) return '<span class="ovl-i">✈</span>';
+    if (e.drone) return `<span class="ovl-i">${droneSvg(16, e)}</span>`;
     if (e.ship) return '<span class="ovl-i">⛴</span>';
     try { return '<span class="ovl-i">' + symHtml(e.symT || '/', e.symC || '/', 16) + '</span>'; } catch(x){ return '<span class="ovl-i">•</span>'; }
   },
   kind(e){
     if (e.ac) return 'Aircraft' + (e.alt != null ? ', ' + fmtAlt(e.alt) : '');
+    if (e.drone) return 'Drone' + (e.hgt != null ? ', ' + fmtAlt(e.hgt) + ' up' : '');
     if (e.ship) return 'Ship';
     if (e.aton) return 'Aid to navigation';
     if (e.wx) return 'Weather station';
@@ -7259,7 +7284,7 @@ const OVL = {
 /* ================================================ MAP LIST WINDOW */
 // A movable, resizable window listing what's on the map: stations by callsign, aircraft by tail number, ships by name or MMSI.
 const MLIST = {
-  el:null, sig:'', prefs:{show:false, open:{st:true, ob:true, ac:true, sh:true}},
+  el:null, sig:'', prefs:{show:false, open:{st:true, ob:true, ac:true, dr:true, sh:true}},
   load(){ try { Object.assign(this.prefs, JSON.parse(localStorage.getItem('dws.mapList') || '{}')); } catch(e){} },
   save(){ try { const el = this.el; if (el) Object.assign(this.prefs, {x:el.offsetLeft, y:el.offsetTop, w:el.offsetWidth, h:el.offsetHeight}); localStorage.setItem('dws.mapList', JSON.stringify(this.prefs)); } catch(e){} },
   init(){
@@ -7304,6 +7329,7 @@ const MLIST = {
   },
   findOf(e){
     if (e.ac) return [e.n, e.label, e.call, e.hex].join(' ');
+    if (e.drone) return ['drone', e.id, e.label, e.op, e.note, e.type].join(' ');
     if (e.ship) return [e.name, e.mmsi, e.call, e.label].join(' ');
     return [e.label, e.key, e.by, e.comment, typeof TACT !== 'undefined' ? TACT.label(e) : ''].join(' ');
   },
@@ -7317,13 +7343,16 @@ const MLIST = {
   },
   ago(t){ const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'now' : s < 3600 ? Math.round(s/60) + ' min' : s < 86400 ? Math.round(s/3600) + ' h' : Math.round(s/86400) + ' d'; },
   rows(){
-    const st = [], ac = [], sh = [], ob = [];
+    const st = [], ac = [], sh = [], ob = [], dr = [];
     Object.values(MAP.ents).forEach(e => {
       if (e.lat == null || e.dead || e.aton || !MAP.visible(e)) return;
       if (e.ac) {
         const name = e.n || e.label || e.call || e.hex, other = [e.label, e.call, e.hex].find(x => x && x !== name) || '';
         const c = acColor(e), em = acEmerg(e), t = this.acTag(c, em);
         ac.push({k:e.key, name, find:[e.n, e.label, e.call, e.hex, t && t.text].join(' '), meta:(e.alt != null && e.alt !== '' ? Number(e.alt).toLocaleString() + ' ft' : '') , sub:other, sw:c, tag:t, rank:t ? t.rank : 9});
+      } else if (e.drone) {
+        const em = e.status === 'emergency';
+        dr.push({k:e.key, name:e.label, find:this.findOf(e), meta:e.lost ? 'signal lost' : e.hgt != null ? fmtAlt(e.hgt) + ' up' : '', sub:e.id.replace(/^mac:/, ''), ico:droneSvg(18, e), tag:em ? {cls:'emg', text:'Emergency', title:'The drone says it has an emergency'} : null, rank:em ? 0 : 9});
       } else if (e.ship) {
         const name = e.name || String(e.mmsi || e.label);
         const c = shipColor(e), t = this.shTag(c, isWsf(e), isKt(e));
@@ -7340,7 +7369,7 @@ const MLIST = {
     // Tagged aircraft and ships first (emergencies at the very top), then by name.
     const by = (a, b) => (a.rank ?? 9) - (b.rank ?? 9) || a.name.localeCompare(b.name, undefined, {numeric:true});
     (MAP.objs || []).forEach(o => { if (!ob.some(x => x.name === o.name)) { const h = HL.has('obj:' + o.name) ? {cls:'hl', text:'Highlighted', rank:0.5} : null; ob.push({k:'mine:' + o.name, name:o.name, tag:h, rank:h ? 0.5 : 9, find:o.name + ' ' + (o.comment || ''), meta:'yours', sub:o.comment || ''}); } });
-    return {st:st.sort(by), ob:ob.sort(by), ac:ac.sort(by), sh:sh.sort(by)};
+    return {st:st.sort(by), ob:ob.sort(by), ac:ac.sort(by), dr:dr.sort(by), sh:sh.sort(by)};
   },
   // The same tags and colors the map uses.
   acTag(c, em){
@@ -7367,7 +7396,7 @@ const MLIST = {
     if (!this.el || this.el.hidden) return;
     const q = this.el.querySelector('.mlq').value.trim().toUpperCase(), r = this.rows();
     const f = l => q ? l.filter(x => String(x.find).toUpperCase().includes(q)) : l;
-    const groups = [['st', 'Stations', f(r.st), 'No stations'], ['ob', 'Objects', f(r.ob), 'No objects'], ['ac', 'Aircraft', f(r.ac), $('#mapAc').checked ? 'No aircraft' : 'Aircraft are turned off'], ['sh', 'Ships', f(r.sh), $('#mapShips').checked ? 'No ships' : 'Ships are turned off']];
+    const groups = [['st', 'Stations', f(r.st), 'No stations'], ['ob', 'Objects', f(r.ob), 'No objects'], ['ac', 'Aircraft', f(r.ac), $('#mapAc').checked ? 'No aircraft' : 'Aircraft are turned off']].concat(r.dr.length || (DRONES.cfg && DRONES.cfg.on) ? [['dr', 'Drones', f(r.dr), $('#mapDrones').checked ? 'No drones' : 'Drones are turned off']] : []).concat([['sh', 'Ships', f(r.sh), $('#mapShips').checked ? 'No ships' : 'Ships are turned off']]);
     const html = groups.map(([g, t, l, none]) => `<details data-g="${g}"${this.prefs.open[g] !== false ? ' open' : ''}><summary>${t}<span class="n">(${l.length})</span></summary>`
       + (l.length ? l.map(x => `<button type="button" class="mlr${x.sw ? ' sw' : ''}" data-k="${esc(x.k)}" title="${esc(x.tag && x.tag.title ? x.tag.title + ': show on the map' : 'Show on the map')}">${this.swatch(x)}<span class="c">${esc(x.name)}${x.tag ? ` <span class="mltag ${x.tag.cls}">${esc(x.tag.text)}</span>` : ''}${x.sub ? ` <span class="m">${esc(x.sub)}</span>` : ''}</span><span class="m">${esc(x.meta)}</span></button>`).join('') : `<div class="mle">${q ? 'No matches' : none}</div>`)
       + '</details>').join('');
@@ -7387,7 +7416,7 @@ const MLIST = {
 // History playback: where stations, objects, aircraft and ships went, and how their symbol and comment changed.
 const PLAY = {
   keys:new Set(), data:{}, t:0, t0:0, t1:0, playing:false, speed:10, timer:null, layer:null, marks:{}, lines:{}, el:null, range:24,
-  name(k){ return k.startsWith('ac:') ? 'Aircraft ' + k.slice(3).toUpperCase() : k.startsWith('sh:') ? 'Ship ' + k.slice(3) : k.startsWith('obj:') ? k.slice(4) : k; },
+  name(k){ return k.startsWith('ac:') ? 'Aircraft ' + k.slice(3).toUpperCase() : k.startsWith('sh:') ? 'Ship ' + k.slice(3) : k.startsWith('dr:') ? droneLabel(k.slice(3)) : k.startsWith('obj:') ? k.slice(4) : k; },
   async add(k){
     if (!MAP.map) return;
     if (k.startsWith('mine:')) k = 'obj:' + k.slice(5);
@@ -7464,9 +7493,10 @@ const PLAY = {
       let pic;
       try { pic = k.startsWith('ac:') ? `<svg viewBox="0 0 24 24" width="${z}" height="${z}" style="transform:rotate(${p.course || 0}deg)"><path d="M12 2l2 8 7 4v2l-7-2-1 5 3 2v1l-4-1-4 1v-1l3-2-1-5-7 2v-2l7-4z" fill="#fff" stroke="#000" stroke-width=".8"/></svg>`
         : k.startsWith('sh:') ? `<svg viewBox="0 0 24 24" width="${z}" height="${z}" style="transform:rotate(${p.course || 0}deg)"><path d="M12 2l5 10-1 10H8L7 12z" fill="#7cc4ff" stroke="#000" stroke-width=".8"/></svg>`
+        : k.startsWith('dr:') ? droneSvg(z, {})
         : MAP.symPic(ent, z); } catch(e){ pic = '<span>●</span>'; }
       const ago = Math.round((this.t - p.ms) / 60000);
-      const html = `<div class="playmk${p.kill ? ' dead' : ''}">${pic}<span class="pl">${esc(this.name(k))}${p.kill ? ' (removed)' : ''}<i>${esc(p.comment || '')}</i><i>${ago <= 0 ? 'reported now' : ago + ' min since its last report'}${p.by && !k.startsWith('ac:') && !k.startsWith('sh:') ? ' · from ' + esc(p.by) : ''}</i></span></div>`;
+      const html = `<div class="playmk${p.kill ? ' dead' : ''}">${pic}<span class="pl">${esc(this.name(k))}${p.kill ? ' (removed)' : ''}<i>${esc(p.comment || '')}</i><i>${ago <= 0 ? 'reported now' : ago + ' min since its last report'}${p.by && !/^(ac|sh|dr):/.test(k) ? ' · from ' + esc(p.by) : ''}</i></span></div>`;
       const icon = L.divIcon({className:'aprs play', html, iconSize:[z, z], iconAnchor:[z/2, z/2]});
       if (!this.marks[k]) this.marks[k] = L.marker([p.lat, p.lon], {icon, interactive:false, zIndexOffset:900}).addTo(this.layer);
       else { this.marks[k].setLatLng([p.lat, p.lon]); if (this.marks[k]._h !== html) this.marks[k].setIcon(icon); }
@@ -7676,7 +7706,7 @@ const HL = {
   get(k){ const x = this.map[this.norm(k)]; return x && x.on ? x : null; },
   has(k){ return !!this.get(k); },
   norm(k){ return String(k || '').replace(/^mine:/, 'obj:'); },
-  labelOf(k){ const e = MAP.ents[k]; if (e) return e.ac ? (e.n || e.label || e.hex) : e.ship ? (e.name || String(e.mmsi)) : e.label; return k.replace(/^(obj|mine):/, ''); },
+  labelOf(k){ const e = MAP.ents[k]; if (e) return e.drone ? e.label : e.ac ? (e.n || e.label || e.hex) : e.ship ? (e.name || String(e.mmsi)) : e.label; return k.replace(/^(obj|mine):/, ''); },
   async set(k, on){
     k = this.norm(k); let note = '';
     if (on) { note = prompt('Highlight ' + this.labelOf(k) + ' on every linked map.\n\nNote for the other stations (optional):', ''); if (note === null) return; }
@@ -9035,9 +9065,9 @@ const MAP = {
     const old = this.cluster;
     this.cluster = on ? L.markerClusterGroup({showCoverageOnHover:false, maxClusterRadius:45, disableClusteringAtZoom:13, spiderfyOnMaxZoom:true}) : L.layerGroup();
     this.cluster.addTo(this.map);
-    if (old) { Object.entries(this.marks).forEach(([k, m]) => { if (!k.startsWith('ac:') && !k.startsWith('sh:')) { old.removeLayer(m); this.cluster.addLayer(m); } }); this.map.removeLayer(old); }
+    if (old) { Object.entries(this.marks).forEach(([k, m]) => { if (!/^(ac|sh|dr):/.test(k)) { old.removeLayer(m); this.cluster.addLayer(m); } }); this.map.removeLayer(old); }
   },
-  layerFor(key){ return key.startsWith('ac:') || key.startsWith('sh:') || !this.cluster ? this.map : this.cluster; },
+  layerFor(key){ return /^(ac|sh|dr):/.test(key) || !this.cluster ? this.map : this.cluster; },
   // Repeater towers closer than about one symbol on screen are drawn as one tower, until you zoom in.
   towerGroups(){
     if (!this.map) return;
@@ -9167,6 +9197,7 @@ const MAP = {
     if (this.onlyQ && this.focusKey !== e.key && !MLIST.matches(e, this.onlyQ)) return false;   // Show only matches
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
+    if (e.drone) return $('#mapDrones').checked;
     if (!e.ac && !e.ship && !e.aton && this.focusKey !== e.key && !$('#mapAprs').checked) return false;   // all of APRS turned off on the map
     if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
     if (e.obj && this.focusKey !== e.key && typeof ACS !== 'undefined' && ACS.list.some(x => x.name === e.label)) return false; /* your own aircraft or ship copy, while CommsUnit sends it */ if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
@@ -9175,6 +9206,10 @@ const MAP = {
       const r = ATON.icon(e, this.sz());
       const ic = L.divIcon({className:'aprs aton'+(this.follow===e.key?' followed':''), html:r.html, iconSize:[r.z,r.z], iconAnchor:[r.z/2,r.z/2], popupAnchor:[0,-r.z/2+2]});
       ic._lamp = r.ch; return ic;
+    }
+    if (e.drone) {
+      const z = this.sz(), em = e.status === 'emergency';
+      return L.divIcon({className:'aprs drone' + (e.lost ? ' lost' : '') + (em ? ' emg keeplab' : '') + (this.follow === e.key ? ' followed' : ''), html:droneSvg(z, e) + this.lab('<span class="nm">' + esc(e.label) + (em ? ' · emergency' : e.lost ? ' · signal lost' : '') + '</span>', z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
     }
     if (e.ship) {
       const c = shipColor(e), special = !!c.role, z = special ? Math.round(this.sz() * 1.5) : this.sz(), still = !(e.sog > 0.5);
@@ -9241,6 +9276,7 @@ const MAP = {
   },
   draw(e){
     if (!this.map) return;
+    if (e.drone) DRONES.pilot(e);
     if (TRINGS.on[e.key] != null) TRINGS.update(e);
     let m = this.marks[e.key];
     if (!this.visible(e) || e.lat==null) { if (m) this.unmark(e.key); this.drawTrack(e); return; }
@@ -9254,7 +9290,7 @@ const MAP = {
     }
     if (e.aton && ic._lamp) { const el = m.getElement(); if (el) LAMPS.add(el.querySelector('.lamp'), ic._lamp, e.key); }
     const top = (e.ac && AC_SPECIAL.includes(acColor(e).role)) || (e.ship && !!shipColor(e).role);
-    m.setZIndexOffset(e.ac ? (acEmerg(e) ? 9000 : top ? 8000 : 7000) : top ? 2000 : 0);   // aircraft above ships and stations
+    m.setZIndexOffset(e.drone ? 8500 : e.ac ? (acEmerg(e) ? 9000 : top ? 8000 : 7000) : top ? 2000 : 0);   // aircraft above ships and stations
     this.drawTrack(e);
     if (this.follow === e.key && $('#mapCenter').checked) this.map.panTo([e.lat,e.lon]);
   },
@@ -9284,12 +9320,13 @@ const MAP = {
     const common = btn(`data-follow="${esc(e.key)}"`, this.follow===e.key?'Stop following':'Follow') + btn(`data-focus="${esc(e.key)}"`, this.focusKey===e.key?'Show all':'Focus')
       + btn(`data-track="${esc(e.key)}" role="button" aria-pressed="${this.tracked.has(e.key)}"`, this.tracked.has(e.key)?'Hide track':'Show track')
       + btn(`data-hist="${esc(e.key)}" title="Play back where it went and what changed"`, PLAY.keys.has(e.key) ? 'In playback' : 'History')
-      + (e.ac || e.ship ? '' : btn(`data-hlk="${esc(e.key)}" title="Yellow rings on this map and every linked map"`, HL.has(e.key) ? 'Remove highlight' : 'Highlight'));
+      + (e.ac || e.ship || e.drone ? '' : btn(`data-hlk="${esc(e.key)}" title="Yellow rings on this map and every linked map"`, HL.has(e.key) ? 'Remove highlight' : 'Highlight'));
     const card = (icon, title, sub, badge, rows, muted, actions) =>
       `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
       + HL.banner(e.key)
       + (rows ? `<dl class="pp-g">${rows}</dl>` : '') + (muted ? `<div class="pp-m">${muted}</div>` : '') + `<div class="pp-a">${actions}</div></div>`;
     if (e.aton) return ATON.popup(e, row, card, common, dist);
+    if (e.drone) return DRONES.popup(e, row, card, common, dist);
     if (e.ship) {
       const c = shipColor(e);
       const icon = `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${(SHIP_ICONS[shipKind(e, SHTAGS.of(e) || c.role)] || SHIP_ICONS.other).b}</svg>`;
@@ -9356,7 +9393,7 @@ const MAP = {
   trackInfo(){
     const e = this.ents[this.follow]; if (!e) return;
     $('#mapTrackCall').textContent = e.label;
-    $('#mapTrackInfo').textContent = '(' + e.track.length + (e.track.length===1?' position':' positions') + ', last ' + fmtTime(e.last) + (e.speed ? ', ' + (e.ac ? (UNITS==='km' ? Math.round(e.speed*1.852)+' km/h' : Math.round(e.speed*1.151)+' mph') : UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + (e.ac && e.alt!=null ? ', '+fmtAlt(e.alt) : '') + ')';
+    $('#mapTrackInfo').textContent = '(' + e.track.length + (e.track.length===1?' position':' positions') + ', last ' + fmtTime(e.last) + (e.speed ? ', ' + (e.ac || e.drone ? (UNITS==='km' ? Math.round(e.speed*1.852)+' km/h' : Math.round(e.speed*1.151)+' mph') : UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + ((e.ac || e.drone) && e.alt!=null ? ', '+fmtAlt(e.alt) : '') + ')';
   },
   // Your own station: a dot that follows the Size and Zoom scaling sliders; its label can be hidden.
   mine(){
@@ -9397,7 +9434,7 @@ const MAP = {
   },
   fit(){
     if (!this.map) return;
-    const pts = Object.entries(this.marks).filter(([k]) => !k.startsWith('ac:') && !k.startsWith('sh:')).map(([,m]) => m.getLatLng()).concat(Object.values(this.objMarks).map(m => m.getLatLng())); if (this.me) pts.push(this.me.getLatLng());
+    const pts = Object.entries(this.marks).filter(([k]) => !/^(ac|sh|dr):/.test(k)).map(([,m]) => m.getLatLng()).concat(Object.values(this.objMarks).map(m => m.getLatLng())); if (this.me) pts.push(this.me.getLatLng());
     if (pts.length) this.map.fitBounds(L.latLngBounds(pts).pad(0.15), {maxZoom:12});
   },
   // An object we stopped sending (kill sent): remove it from our own map too.
@@ -9470,7 +9507,7 @@ $('#mapAddObj').onclick = () => {
   $('#mapBox').classList.toggle('placing', MAP.placing);
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
-function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, aprs:$('#mapAprs').checked, acv:$('#mapAc').checked, shv:$('#mapShips').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value, acbr:+$('#mapAcLightBr').value, apbr:+$('#mapApLightBr').value})); } catch(e){} }
+function saveMapPrefs(){ try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, aprs:$('#mapAprs').checked, acv:$('#mapAc').checked, drv:$('#mapDrones').checked, drp:$('#mapPilots').checked, shv:$('#mapShips').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value, acbr:+$('#mapAcLightBr').value, apbr:+$('#mapApLightBr').value})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -9491,6 +9528,7 @@ function loadMapPrefs(){
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
   if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me; if (p.aprs != null && $('#mapAprs').checked !== !!p.aprs) { $('#mapAprs').checked = !!p.aprs; if (MAP.map) setTimeout(() => { MAP.redrawAll(); MAP.towerGroups(); }, 0); }   // objects drawn before the saved choice loaded
   if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.ltg != null) $('#mapLtg').checked = !!p.ltg; if (p.ltgop != null) $('#mapLtgOp').value = p.ltgop; if (p.ltgnear != null) $('#mapLtgNear').checked = !!p.ltgnear; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
+  if (p.drv != null) $('#mapDrones').checked = !!p.drv; if (p.drp != null) $('#mapPilots').checked = !!p.drp;
   if (p.acv != null) $('#mapAc').checked = !!p.acv; if (p.shv != null) $('#mapShips').checked = !!p.shv; if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.lbr != null) $('#mapLightBr').value = p.lbr; if (p.acbr != null) $('#mapAcLightBr').value = p.acbr; if (p.apbr != null) $('#mapApLightBr').value = p.apbr;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
   if (p.navlights != null) $('#mapNavLights').checked = !!p.navlights;
@@ -9527,7 +9565,7 @@ async function mapIt(key){
   go('map'); await MAP.show();
   const hh = TNC.heard[key];
   if (!MAP.ents[key] && hh && hh.lat!=null) MAP.upd(key, {label:key, lat:hh.lat, lon:hh.lon, comment:hh.comment, kind:hh.kind, ts:hh.last}, 'rf');
-  { const x = MAP.ents[key]; const off = (!$('#mapAprs').checked && !(x && (x.ac || x.ship || x.aton))) ; if (off && MAP.focusKey !== key) MAP.setFocus(key); }   // turned off on the map: focus shows just this one
+  { const x = MAP.ents[key]; const off = (!$('#mapAprs').checked && !(x && (x.ac || x.ship || x.aton || x.drone))) ; if (off && MAP.focusKey !== key) MAP.setFocus(key); }   // turned off on the map: focus shows just this one
   const e = MAP.ents[key], own = key.startsWith('obj:') && MAP.objMarks[key.slice(4)];
   if (e && !MAP.visible(e)) { $('#mapSrc').value = 'both'; saveMapPrefs(); $('#mapIsKm').style.display=''; ISF.apply(); MAP.redrawAll(); }
   const m = own || MAP.marks[key];
@@ -9874,7 +9912,7 @@ const TACT = {
       if (c && n && !/^(call|callsign)$/i.test(c)) this.map[c] = {name:n, sym:sy.length === 2 ? sy : ''}; });
   },
   shared:{},
-  of(e){ if (!e || e.ac || e.ship || e.aton) return null; const k = String(e.label||'').toUpperCase(); return this.map[k] || this.shared[k] || null; },
+  of(e){ if (!e || e.ac || e.ship || e.aton || e.drone) return null; const k = String(e.label||'').toUpperCase(); return this.map[k] || this.shared[k] || null; },
   label(e){ const t = this.of(e); return t ? t.name : e.label; },
   async load(){ try { const r = await api('/api/tactical'); this.parse(r.list); if ($('#tactList') && document.activeElement !== $('#tactList')) $('#tactList').value = this.text; MAP.redrawAll && MAP.redrawAll(); } catch(e){} },
   async save(text){ const r = await api('/api/tactical', {list:text}); this.parse(r.list); if ($('#tactList')) $('#tactList').value = this.text; MAP.redrawAll && MAP.redrawAll(); },
@@ -10343,6 +10381,86 @@ $('#mapHideCtl').onclick = () => setCtlHidden(true);
 $('#mapListBtn').onclick = () => { MLIST.init(); MLIST.show(MLIST.el.hidden); };
 $('#mapWxBtn').onclick = () => { WXLIST.init(); if (WXLIST.el) WXLIST.show(WXLIST.el.hidden); };
 
+/* ---- drones (Remote ID). Everything about one is the sender's own word, so all of it is escaped. */
+const DRONE_COL = '#B07CF7';
+function droneLabel(id){ id = String(id).replace(/^mac:/, ''); return 'Drone ' + id.slice(-6); }
+// The four-rotor shape aircraft use for drones, in its own color; it isn't turned, since a drone can fly any way it faces.
+function droneSvg(z, e){
+  const c = e.status === 'emergency' ? '#FF2D2D' : DRONE_COL, sh = AC_SHAPES.drone;
+  return `<svg class="acico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;overflow:visible">${sh.rotors.map(r => `<circle cx="${r[0]}" cy="${r[1]}" r="${r[2]}" fill="${c}" fill-opacity=".35" stroke="${c}" stroke-width="1.2"/>`).join('')}<path d="${sh.d}" fill="${c}" stroke="#10161B" stroke-width="1"/></svg>`;
+}
+const DRONES = {
+  cfg:null, pilots:{},
+  IDS:{serial:'Serial number', registration:'Registration', utm:'Flight ID (UTM)', session:'Session ID'},
+  STATUS:{ground:'On the ground', airborne:'Flying', emergency:'Emergency', failure:'Remote ID failure'},
+  PILOT:{live:'Pilot', takeoff:'Takeoff point', fixed:'Pilot (fixed position)'},
+  sources(){ const c = this.cfg || {}; return [c.com ? 'Receiver on ' + c.com : '', c.url ? 'List from ' + c.url.replace(/^https?:\/\//, '').split('/')[0] : ''].filter(Boolean).join(' + '); },
+  trouble(){ const c = this.cfg || {}; return [c.usbState === 'error' ? c.usbDetail : '', c.netState === 'error' ? 'List: ' + c.netDetail : ''].filter(Boolean).map(esc).join('<br>'); },
+  drop(key){ this.unpilot(key); MAP.unmark(key); const l = MAP.lines[key]; if (l) { l.remove(); delete MAP.lines[key]; } delete MAP.ents[key]; if (MAP.follow === key) MAP.setFollow(key); },
+  clear(){ Object.values(MAP.ents).filter(e => e.drone).forEach(e => this.drop(e.key)); },
+  onEvent(ev){
+    if (typeof DEMO !== 'undefined' && DEMO.playing && !ev.replay) return;   // presentation mode: no live drones
+    (ev.gone || []).forEach(id => this.drop('dr:' + id));
+    (ev.drones || []).forEach(d => {
+      const key = 'dr:' + d.id; let e = MAP.ents[key];
+      if (!e) e = MAP.ents[key] = {key, drone:true, id:d.id, track:[]};
+      Object.assign(e, {label:droneLabel(d.id), idt:d.idt, type:d.ua, lat:d.lat, lon:d.lon, alt:d.alt, hgt:d.hgt, hgtRef:d.hgtRef, speed:d.spd, course:d.trk, vr:d.vr, status:d.status, op:d.op, note:d.desc, rssi:d.rssi, from:d.from || [], lost:!!d.lost, pilot:d.pilot, last:d.last || ev.ts || Date.now()});
+      const t = e.track, p = t[t.length-1];
+      if (!p || distKm(p[0], p[1], d.lat, d.lon) > 0.005) { t.push([d.lat, d.lon, e.last]); if (t.length > 500) t.shift(); }
+      MAP.draw(e);
+      if (MAP.follow === key) MAP.trackInfo();
+      const m = MAP.marks[key]; if (m && m.isPopupOpen()) m.setPopupContent(MAP.popup(e));
+    });
+  },
+  unpilot(key){ const x = this.pilots[key]; if (x) { x.m.remove(); x.l.remove(); delete this.pilots[key]; } },
+  // The pilot or takeoff point, with a dashed line to the drone.
+  pilot(e){
+    const p = e.pilot; if (!p || !$('#mapPilots').checked || !MAP.visible(e)) { this.unpilot(e.key); return; }
+    const z = Math.round(MAP.sz() * .85), at = [p.lat, p.lon], name = this.PILOT[p.kind] || this.PILOT.takeoff;
+    const pic = p.kind === 'takeoff' ? `<circle cx="12" cy="12" r="8.5" fill="#fff" stroke="${DRONE_COL}" stroke-width="2.5"/><path d="M8.7 7.5v9M15.3 7.5v9M8.7 12h6.6" stroke="#10161B" stroke-width="2" fill="none"/>`
+      : `<circle cx="12" cy="6.8" r="4" fill="${DRONE_COL}" stroke="#fff" stroke-width="1.4"/><path d="M4.5 21.5c0-5.4 3-8.8 7.5-8.8s7.5 3.4 7.5 8.8z" fill="${DRONE_COL}" stroke="#fff" stroke-width="1.4"/>`;
+    const ic = L.divIcon({className:'aprs drone' + (e.lost ? ' lost' : ''), html:`<svg viewBox="0 0 24 24" style="width:${z}px;height:${z}px">${pic}</svg>` + MAP.lab('<span class="nm">' + name + ', ' + esc(e.label) + '</span>', z), iconSize:[z,z], iconAnchor:[z/2,z/2]});
+    let x = this.pilots[e.key]; const sig = name + z + e.lost;
+    if (!x) { x = this.pilots[e.key] = {m:L.marker(at, {icon:ic}).addTo(MAP.map), l:L.polyline([at, [e.lat, e.lon]], {color:DRONE_COL, weight:2, dashArray:'5 6', interactive:false}).addTo(MAP.map)};
+      const k = e.key; x.m.on('click', () => { const m = MAP.marks[k]; if (m) m.openPopup(); }); }
+    else { x.m.setLatLng(at); x.l.setLatLngs([at, [e.lat, e.lon]]); if (x.sig !== sig) x.m.setIcon(ic); }
+    x.sig = sig; x.l.setStyle({opacity:e.lost ? .4 : .9});
+  },
+  popup(e, row, card, common, dist){
+    const u = t => ` <span class="pp-u">${t}</span>`, p = e.pilot, len = km => km < 1 ? (UNITS === 'km' ? Math.round(km*1000) + ' m' : Math.round(km*3280.84).toLocaleString() + ' ft') : fmtDist(km);
+    const rows = row('Status', e.lost ? '<b>Signal lost</b>' + u('last position shown') : this.STATUS[e.status] || '')
+      + row('Height', e.hgt != null ? fmtAlt(e.hgt) + u(e.hgtRef === 'ground' ? 'above the ground' : 'above takeoff') : '')
+      + row('Altitude', e.alt != null ? fmtAlt(e.alt) + u('GPS') + (e.vr != null && Math.abs(e.vr) >= 100 ? u((e.vr > 0 ? '· climbing ' : '· descending ') + Math.abs(e.vr).toLocaleString() + ' ft/min') : '') : '')
+      + row('Speed', e.speed != null ? (UNITS === 'km' ? Math.round(e.speed*1.852) + ' km/h' : Math.round(e.speed*1.151) + ' mph') : '') + row('Heading', e.course != null && e.speed > 1 ? e.course + '° ' + compass(e.course) : '') + row('Distance', dist)
+      + (p ? row(this.PILOT[p.kind] || this.PILOT.takeoff, `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` + u(len(distKm(e.lat, e.lon, p.lat, p.lon)) + ' ' + compass(bearing(e.lat, e.lon, p.lat, p.lon)) + ' of the drone') + (p.kind === 'takeoff' ? u('the pilot may be elsewhere') : '')) : '')
+      + row(this.IDS[e.idt] || 'Radio address', esc(e.id.replace(/^mac:/, ''))) + row('Operator ID', e.op ? esc(e.op) : '') + row('Says', e.note ? esc(e.note) : '')
+      + row('Heard by', e.from.length ? esc(e.from.join(' and ')) + (e.rssi != null ? u(e.rssi + ' dBm') : '') : '');
+    return card(droneSvg(28, e), esc(e.label), esc(e.type || 'Drone'), e.status === 'emergency' ? ['Emergency', 'emg'] : null, rows, 'Sent by the drone, not verified. Position from ' + fmtTime(e.last), common);
+  },
+  async load(){ try { const r = await api('/api/drones'); this.status(r); this.form(); this.onEvent({drones:r.drones}); } catch(e){} },
+  form(){ if (document.activeElement !== $('#drUrl')) $('#drUrl').value = this.cfg.url || ''; this.fill(this.cfg.com || ''); },
+  fill(cur){
+    const sel = $('#drCom'), P = (typeof DEV !== 'undefined' && DEV.ports) || [];
+    sel.innerHTML = '<option value="">None</option>' + P.map(p => `<option value="${esc(p.port)}">${esc(p.port + (p.desc && p.desc !== p.port ? ': ' + p.desc.replace(/\s*\((COM\d+)\)\s*$/, '') : ''))}</option>`).join('') + (cur && !P.some(p => p.port === cur) ? `<option value="${esc(cur)}">${esc(cur)}</option>` : '');
+    sel.value = cur;
+  },
+  async ports(again){ if (again || !devLoaded) await loadDevices(); this.fill($('#drCom').value || (this.cfg && this.cfg.com) || ''); },
+  status(ev){
+    this.cfg = Object.assign(this.cfg || {}, {on:ev.on, com:ev.com, url:ev.url, usbState:ev.usbState, usbDetail:ev.usbDetail, netState:ev.netState, netDetail:ev.netDetail});
+    const put = (id, st, ok, bad) => { const el = $(id); el.className = 'state' + (st === 'connected' ? ' ok' : st === 'error' ? ' bad' : ''); el.textContent = st === 'connected' ? ok : st === 'error' ? bad + ' Trying again.' : st === 'connecting' ? 'Connecting…' : ''; };
+    const dot = t => /[.?]$/.test(t || '') ? t : (t || '') + '.';
+    put('#drUsbState', ev.usbState, 'Listening on ' + ev.com + '.', dot(ev.usbDetail)); put('#drNetState', ev.netState, 'Reading the list: ' + ev.netDetail + '.', 'Can\'t read the list: ' + dot(ev.netDetail));
+    if (!CFM.dirty.has('dronePanel')) this.form();   // keep up with changes made in another window, but not over what's being typed
+    try { CFM.roll(); CONN.render(); } catch(e){}
+  }
+};
+['#mapDrones','#mapPilots'].forEach(id => $(id).addEventListener('change', () => {
+  if (id === '#mapDrones' && $(id).checked && DRONES.cfg && !DRONES.cfg.on) toast('Drones aren\'t set up yet. Choose where they come from on the Configuration page.');
+  saveMapPrefs(); MAP.redrawAll(); }));
+$('#drPorts').onclick = () => DRONES.ports(true);
+$('#drCom').addEventListener('focus', () => { if (!devLoaded) DRONES.ports(); });
+$('#drSave').onclick = async () => { try { DRONES.status(await api('/api/drones', {com:$('#drCom').value, url:$('#drUrl').value.trim()})); DRONES.form(); toast('Saved.'); } catch(e){ toast(e.message, true); } };
+
 /* ---- ships (AIS) */
 const WSF = ['CATHLAMET','CHELAN','CHETZEMOKA','CHIMACUM','ISSAQUAH','KALEETAN','KENNEWICK','KITSAP','KITTITAS','PUYALLUP','SALISH','SAMISH','SEALTH','SPOKANE','SUQUAMISH','TACOMA','TILLIKUM','TOKITAE','WALLA WALLA','WENATCHEE','YAKIMA'];
 const NAVSTAT = {0:'under way', 1:'at anchor', 2:'not under command', 3:'restricted in movement', 4:'constrained by draught', 5:'moored', 6:'aground', 7:'fishing', 8:'under way, sailing', 14:'emergency beacon (AIS-SART)'};
@@ -10693,7 +10811,7 @@ function staleSweep(){
   const mins = +$('#mapStale').value; if (!mins) { Object.values(MAP.ents).forEach(e => { if (e.stale) { e.stale = false; MAP.draw(e); } }); return; }
   const now = Date.now(), gone = now - mins*60000, fade = now - mins*30000;
   Object.values(MAP.ents).forEach(e => {
-    if (e.ac || e.ship || e.aton) return;
+    if (e.ac || e.ship || e.aton || e.drone) return;
     if (e.last < gone) { MAP.unmark(e.key); const l = MAP.lines[e.key]; if (l) { l.remove(); delete MAP.lines[e.key]; } delete MAP.ents[e.key]; if (MAP.follow===e.key) MAP.setFollow(e.key); return; }
     const st = e.last < fade; if (st !== !!e.stale) { e.stale = st; MAP.draw(e); }
   });
@@ -11905,7 +12023,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){} setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); DRONES.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){} setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   try { NIGHT.init(); } catch(e){}
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');

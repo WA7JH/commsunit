@@ -11,7 +11,25 @@ permissions:
   contents: write
 
 jobs:
+  # The Remote ID receiver's program for the ESP32-S3, published with each release.
+  firmware:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.4.1
+    defaults:
+      run:
+        shell: bash
+        working-directory: firmware/remoteid-esp32s3
+    steps:
+      - uses: actions/checkout@v4
+      - run: . $IDF_PATH/export.sh && idf.py build
+      - run: . $IDF_PATH/export.sh && cd build && esptool.py --chip esp32s3 merge_bin -o remoteid-esp32s3.bin @flash_args
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remoteid-esp32s3
+          path: firmware/remoteid-esp32s3/build/remoteid-esp32s3.bin
+
   build:
+    needs: firmware
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +55,11 @@ jobs:
           name: CommsUnit
           path: ${{ env.ZIP }}
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: remoteid-esp32s3
+          path: dist
+
       # Each new version number on main becomes a release (tag v<version>) automatically.
       - name: Publish release
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -55,4 +78,4 @@ jobs:
           $head = "Unzip into your Dire Wolf folder (next to direwolf.exe) and run CommsUnit.exe. New to CommsUnit? Start with the [quick start guide](https://github.com/$env:GITHUB_REPOSITORY/blob/main/docs/QUICK-START.md)."
           $body = if ($what.Count) { "$head`n`n## What's new in $env:VER`n`n" + (($what -join "`n").Trim()) } else { "$head`n`nSee the README for what changed." }
           Set-Content -Path notes.md -Value $body -Encoding utf8
-          gh release create $tag "$env:ZIP" --target "$env:GITHUB_SHA" --title "CommsUnit $env:VER" --notes-file notes.md
+          gh release create $tag "$env:ZIP" dist\remoteid-esp32s3.bin --target "$env:GITHUB_SHA" --title "CommsUnit $env:VER" --notes-file notes.md

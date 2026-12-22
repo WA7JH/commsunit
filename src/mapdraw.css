@@ -12,6 +12,9 @@
 .aprs.mine .lab{background:#62C6D3;color:#10202a}
 .aprs.obj .lab{font-style:italic}
 .aprs.dead{opacity:.35}
+.aprs.drone .lab{background:rgba(20,30,38,.8);color:#E3C8FF;font-weight:600}
+.aprs.drone.lost{opacity:.5}
+.aprs.drone.emg .lab{background:#B91C1C;color:#fff}
 .aprs.ac .lab{background:rgba(20,30,38,.75);color:#F5D48A;font-weight:500}
 .aprs .lab .band{display:inline-block;margin-left:5px;padding:0 4px;border-radius:3px;background:#62C6D3;color:#0E1B22;font:700 .78em/1.35 var(--display);letter-spacing:.02em;vertical-align:1px}
 .aprs .lab .band.rb{background:#B9C3C9}
