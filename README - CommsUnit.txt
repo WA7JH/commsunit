@@ -1042,6 +1042,10 @@ APRS from an SDR:
   that can transmit (no license needed). Add a connection > APRS, receive
   only, from an SDR. CommsUnit downloads rtl_fm and feeds it to Dire Wolf;
   nothing transmits.
+Roku weather:
+- Your Tempest's readings on the Roku, in a line above the bottom bar:
+  temperature, humidity, wind, rain today, pressure and trend, and nearby
+  lightning. Weather on the Roku's menu turns it off.
 Burn-in:
 - Roku: Burn-in protection on its menu, on at first. The map drifts
   slowly, the bars fade a minute after the last button, the picture dims

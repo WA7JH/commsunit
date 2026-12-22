@@ -23,6 +23,10 @@
       <Label id="title" translation="[32,12]" width="820" height="40" color="0xFFFFFFFF" text="CommsUnit map" />
       <Label id="counts" translation="[1100,14]" width="790" height="40" horizAlign="right" color="0xC8D3DAFF" text="" />
     </Rectangle>
+    <!-- 3.48.0: the Tempest's readings, just above the bottom bar (Weather on the menu); fades with the bars -->
+    <Rectangle id="wxbar" visible="false" translation="[0,984]" width="1920" height="48" color="0x141B21B4">
+      <Label id="wxtext" translation="[32,8]" width="1856" height="32" color="0xFFFFFFFF" text="" />
+    </Rectangle>
     <Rectangle id="bottombar" translation="[0,1032]" width="1920" height="48" color="0x141B21C8">
       <Label id="help" translation="[32,8]" width="1300" height="32" color="0xC8D3DAFF" text="Arrows: move     Fast forward: zoom in     Rewind: zoom out     OK: home     Play/Pause or *: what to show" />
       <Label id="status" translation="[1300,8]" width="590" height="32" horizAlign="right" color="0xC8D3DAFF" text="" />
@@ -45,6 +49,7 @@
     <Animation id="barsOut" duration="1.5" repeat="false" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="topbar.opacity" />
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="bottombar.opacity" />
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="wxbar.opacity" />
     </Animation>
     <Timer id="lampTick" repeat="true" duration="0.05" />
     <Timer id="sndTick" repeat="true" duration="20" />

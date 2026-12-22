@@ -2127,6 +2127,35 @@ namespace CommsUnit
             double h = Num("wxElevFt", 0) * 0.3048; if (h <= 0 || double.IsNaN(stationMb)) return stationMb;
             return stationMb * Math.Pow(1 - 0.0065 * h / (tempC + 0.0065 * h + 273.15), -5.257);
         }
+        // 3.48.0: the latest readings as one line for the Roku (and a short one for when its bars fade), in the units set
+        // under App behavior (miles: °F, mph, inches, inHg; kilometers: °C, km/h, mm, hPa). Null when the Tempest is off.
+        public static Dictionary<string, object> Summary()
+        {
+            if (!On) return null;
+            bool us = (Settings.Get("units") ?? "mi") != "km";
+            lock (gate)
+            {
+                long now = Jobs.Now();
+                if (obs == null) return new Dictionary<string, object> { { "text", "Weather: waiting for the Tempest" }, { "short", "" } };
+                double ageMin = (now - obsAt) / 60000.0;
+                Func<double, string> t = c => double.IsNaN(c) ? "?" : (us ? Math.Round(c * 9 / 5 + 32) : Math.Round(c)) + (us ? "°F" : "°C");
+                Func<double, string> w = ms => double.IsNaN(ms) ? "?" : (us ? Math.Round(ms * 2.23694) : Math.Round(ms * 3.6)).ToString();
+                string[] pts = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+                string dir = double.IsNaN(obs[4]) || obs[2] < 0.3 ? "" : pts[(int)Math.Round(((obs[4] % 360) + 360) % 360 / 45.0) % 8] + " ";
+                string wind = obs[2] < 0.3 ? "Calm" : "Wind " + dir + w(obs[2]) + (us ? " mph" : " km/h") + (obs[3] - obs[2] >= 2 ? ", gusts " + w(obs[3]) : "");
+                double slp = SeaLevel(obs[6], obs[7]); var old = hist.LastOrDefault(x => now - x[0] >= 3 * 3600000.0);
+                string trend = old == null ? "" : (slp - SeaLevel(old[6], old[1]) >= 1 ? ", rising" : slp - SeaLevel(old[6], old[1]) <= -1 ? ", falling" : ", steady");
+                string pres = double.IsNaN(slp) ? "" : (us ? (slp * 0.0295300).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " inHg" : Math.Round(slp).ToString() + " hPa") + trend;
+                double rain = RainSinceLocked(Jobs.Epoch(DateTime.Today.ToUniversalTime()));
+                string rainTxt = rain <= 0 ? "" : "Rain today " + (us ? (rain / 25.4).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " in" : rain.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " mm");
+                var near = strikes.Where(x => now - x[0] < 30 * 60000.0).OrderBy(x => x[1]).FirstOrDefault();
+                string ltg = near == null ? "" : "Lightning " + (us ? Math.Round(near[1] * 0.621371) + " mi" : Math.Round(near[1]) + " km") + " away";
+                var parts = new List<string> { t(obs[7]), double.IsNaN(obs[8]) ? "" : Math.Round(obs[8]) + "% humidity", wind, rainTxt, pres, ltg }.Where(x => x.Length > 0).ToList();
+                string stale = ageMin >= 10 ? " (no reading for " + Math.Round(ageMin) + " min)" : "";
+                return new Dictionary<string, object> { { "text", "Weather: " + string.Join(" · ", parts) + stale }, { "short", stale.Length > 0 ? "" : t(obs[7]) + " · " + (obs[2] < 0.3 ? "Calm" : dir + w(obs[2]) + (us ? " mph" : " km/h")) } };
+            }
+        }
+        static double RainSinceLocked(long t0) { return hist.Where(x => x[0] >= t0).Sum(x => x[7]); }
         public static Dictionary<string, object> Now()
         {
             var r = new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port } };
@@ -13755,7 +13784,7 @@ namespace CommsUnit
                 }
             var me = Station.Pos();
             return new Dictionary<string, object> { { "ts", now }, { "name", Links.MyName ?? "" }, { "call", Station.Call() ?? "" },
-                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() }, { "clock", HttpServer.Clock } };
+                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() }, { "clock", HttpServer.Clock }, { "wx", Tempest.Summary() } };
         }
 
         // ---- the Roku channel: the channel's files with this station's address and PIN, as the zip Roku installs

@@ -11,7 +11,7 @@ sub init()
     m.center = [m.home[0], m.home[1]]
     m.z = 11
     ' what to show: CommsUnit's defaults, then the choices made on this TV (kept in the Roku's registry)
-    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true, sound: false, burn: true }
+    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true, sound: false, burn: true, wx: true }
     if m.cfg.defaults <> invalid then
         for each k in m.opts
             if m.cfg.defaults[k] <> invalid then m.opts[k] = m.cfg.defaults[k]
@@ -26,7 +26,7 @@ sub init()
             end for
         end if
     end if
-    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"], ["burn", "Burn-in protection"], ["sound", "Ambient sound"]]
+    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"], ["burn", "Burn-in protection"], ["wx", "Weather"], ["sound", "Ambient sound"]]
     m.menuAt = 0
     m.items = []
     m.gotHome = false
@@ -77,6 +77,7 @@ sub init()
     m.burnTimer.control = "start"
     ' 3.48.0: the clock, local time, 24-hour, 12-hour or off (App behavior in CommsUnit; each update from CommsUnit carries it)
     m.clockFmt = "24"
+    m.wxShort = ""
     if m.cfg.clock <> invalid then m.clockFmt = m.cfg.clock
     m.clockLbl = m.top.findNode("clock")
     m.clockTimer = m.top.findNode("clockTick")
@@ -245,6 +246,8 @@ sub loaded(ev as object)
         m.clockFmt = d.clock
         clockTick()
     end if
+    m.wx = d.wx
+    showWx()
     m.items = d.items
     if d.name <> invalid and d.name <> "" then m.top.findNode("title").text = d.name + "  ·  CommsUnit map (view-only)"
     if not m.gotHome and d.home <> invalid then
@@ -527,10 +530,25 @@ sub applyAnim()
     end for
 end sub
 
+' ---- weather (3.48.0): the Tempest's readings from CommsUnit, when it has one and Weather is on
+sub showWx()
+    bar = m.top.findNode("wxbar")
+    m.wxShort = ""
+    if m.wx = invalid or m.opts.wx <> true then
+        bar.visible = false
+    else
+        m.top.findNode("wxtext").text = m.wx.text
+        if m.wx.short <> invalid then m.wxShort = m.wx.short
+        bar.visible = true
+    end if
+    clockTick()
+end sub
+
 ' ---- clock (3.48.0)
 sub clockTick()
     if m.clockFmt = "off" then
         m.clockLbl.text = ""
+        if m.barsHidden and m.wxShort <> invalid then m.clockLbl.text = m.wxShort
         return
     end if
     dt = CreateObject("roDateTime")
@@ -542,10 +560,12 @@ sub clockTick()
         if h >= 12 then ap = "PM"
         h12 = h mod 12
         if h12 = 0 then h12 = 12
-        m.clockLbl.text = h12.ToStr() + ":" + mm + " " + ap
+        t = h12.ToStr() + ":" + mm + " " + ap
     else
-        m.clockLbl.text = Right("0" + h.ToStr(), 2) + ":" + mm
+        t = Right("0" + h.ToStr(), 2) + ":" + mm
     end if
+    if m.barsHidden and m.wxShort <> invalid and m.wxShort <> "" then t = t + "  ·  " + m.wxShort
+    m.clockLbl.text = t
 end sub
 
 ' ---- burn-in protection (3.48.0)
@@ -587,6 +607,7 @@ sub hideBars()
     m.barsHidden = true
     m.barsOut.control = "start"
     moveClock()
+    clockTick()
 end sub
 
 ' with the bars gone, the clock is small, dim, and somewhere new every minute
@@ -601,6 +622,8 @@ sub showBars()
     m.barsOut.control = "stop"
     m.clockLbl.translation = [860, 12]
     m.clockLbl.opacity = 1
+    m.top.findNode("wxbar").opacity = 1
+    clockTick()
     m.top.findNode("topbar").opacity = 1
     m.top.findNode("bottombar").opacity = 1
 end sub
@@ -633,15 +656,15 @@ sub drawMenu()
     for i = 0 to m.menuItems.Count() - 1
         item = m.menuItems[i]
         r = CreateObject("roSGNode", "Rectangle")
-        r.translation = [16, i * 52]
-        r.width = 468 : r.height = 48
+        r.translation = [16, i * 48]
+        r.width = 468 : r.height = 44
         if i = m.menuAt then r.color = "0xF0B03CFF" else r.color = "0x00000000"
         l = CreateObject("roSGNode", "Label")
-        l.translation = [20, 8] : l.width = 300 : l.height = 32
+        l.translation = [20, 6] : l.width = 300 : l.height = 32
         l.font = "font:SmallSystemFont"
         l.text = item[1]
         v = CreateObject("roSGNode", "Label")
-        v.translation = [330, 8] : v.width = 120 : v.height = 32 : v.horizAlign = "right"
+        v.translation = [330, 6] : v.width = 120 : v.height = 32 : v.horizAlign = "right"
         v.font = "font:SmallBoldSystemFont"
         if m.opts[item[0]] = true then v.text = "On" else v.text = "Off"
         if i = m.menuAt then
@@ -669,6 +692,7 @@ function menuKey(key as string) as boolean
         m.reg.Flush()
         if k = "awake" then applyAwake()
         if k = "burn" then applyBurn()
+        if k = "wx" then showWx()
         if k = "anim" then applyAnim()
         if k = "sound" then applySound()
         if k = "dark" then
