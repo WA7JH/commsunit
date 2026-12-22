@@ -11,7 +11,7 @@ sub init()
     m.center = [m.home[0], m.home[1]]
     m.z = 11
     ' what to show: CommsUnit's defaults, then the choices made on this TV (kept in the Roku's registry)
-    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true, sound: false, burn: true, wx: true }
+    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true, sound: false, burn: true, wx: true, dim: 0 }
     if m.cfg.defaults <> invalid then
         for each k in m.opts
             if m.cfg.defaults[k] <> invalid then m.opts[k] = m.cfg.defaults[k]
@@ -26,7 +26,7 @@ sub init()
             end for
         end if
     end if
-    m.menuItems = [["dark", "Dark map"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"], ["burn", "Burn-in protection"], ["wx", "Weather"], ["sound", "Ambient sound"]]
+    m.menuItems = [["dark", "Dark map"], ["dim", "Dim"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"], ["burn", "Burn-in protection"], ["wx", "Weather"], ["sound", "Ambient sound"]]
     m.menuAt = 0
     m.items = []
     m.gotHome = false
@@ -71,6 +71,7 @@ sub init()
     m.zoomed = false
     m.barsHidden = false
     m.emerg = false
+    applyDim()
     m.idle = CreateObject("roTimespan")
     m.burnTimer = m.top.findNode("burnTick")
     m.burnTimer.observeField("fire", "burnTick")
@@ -587,7 +588,7 @@ sub burnTick()
     idle = m.idle.TotalSeconds()
     moveClock()
     if idle >= 60 and m.fails = 0 and not m.top.findNode("menu").visible then hideBars()
-    if idle >= 600 and not m.emerg then m.dim.opacity = 0.3 else m.dim.opacity = 0
+    if idle >= 600 and not m.emerg and dimLevel() = 0 then m.dim.opacity = 0.3 else m.dim.opacity = 0
     cyc = m.burnMin mod 15
     if idle >= 60 and cyc = 0 and not m.zoomed and m.z < 18 then
         m.zoomed = true : m.z = m.z + 1
@@ -640,6 +641,32 @@ sub showBars()
     m.top.findNode("bottombar").opacity = 1
 end sub
 
+' 3.50.0: Dim, off or 50, 70, 85 or 95%, for a dark room. It stays until it's changed: a key or an aircraft emergency
+' doesn't brighten it. The menu and messages stay a little brighter than the picture so they can be read.
+function dimLevel() as integer
+    n = m.opts.dim
+    if n = 50 or n = 70 or n = 85 or n = 95 then return n
+    return 0
+end function
+
+sub applyDim()
+    n = dimLevel()
+    m.top.findNode("night").opacity = n / 100
+    if n > 70 then n = 70
+    m.top.findNode("menu").opacity = 1 - n / 100
+    m.top.findNode("msgbox").opacity = 1 - n / 100
+    if n > 0 then m.dim.opacity = 0
+end sub
+
+function dimNext() as integer
+    n = dimLevel()
+    if n = 0 then return 50
+    if n = 50 then return 70
+    if n = 70 then return 85
+    if n = 85 then return 95
+    return 0
+end function
+
 sub applyBurn()
     if m.opts.burn = true then return
     m.world.translation = [0, 0]
@@ -678,12 +705,19 @@ sub drawMenu()
         v = CreateObject("roSGNode", "Label")
         v.translation = [330, 6] : v.width = 120 : v.height = 32 : v.horizAlign = "right"
         v.font = "font:SmallBoldSystemFont"
-        if m.opts[item[0]] = true then v.text = "On" else v.text = "Off"
+        isOn = false
+        if item[0] = "dim" then
+            isOn = dimLevel() > 0
+            if isOn then v.text = dimLevel().ToStr() + "%" else v.text = "Off"
+        else
+            isOn = (m.opts[item[0]] = true)
+            if isOn then v.text = "On" else v.text = "Off"
+        end if
         if i = m.menuAt then
             l.color = "0x111111FF" : v.color = "0x111111FF"
         else
             l.color = "0xFFFFFFFF"
-            if m.opts[item[0]] = true then v.color = "0x7EE08AFF" else v.color = "0x9FB0BAFF"
+            if isOn then v.color = "0x7EE08AFF" else v.color = "0x9FB0BAFF"
         end if
         r.appendChild(l) : r.appendChild(v)
         rows.appendChild(r)
@@ -699,7 +733,12 @@ function menuKey(key as string) as boolean
         drawMenu()
     else if key = "OK" then
         k = m.menuItems[m.menuAt][0]
-        m.opts[k] = not m.opts[k]
+        if k = "dim" then
+            m.opts.dim = dimNext()
+            applyDim()
+        else
+            m.opts[k] = not m.opts[k]
+        end if
         m.reg.Write("opts", FormatJson(m.opts))
         m.reg.Flush()
         if k = "awake" then applyAwake()

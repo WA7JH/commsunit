@@ -1016,6 +1016,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.50.0
+--------------------
+Roku:
+- Dim, on the Roku's menu, for a dark room: off, 50, 70, 85 or 95%, right
+  away and over the whole picture. Buttons and aircraft emergencies don't
+  brighten it. If the screen still glows, turn down the TV's own backlight.
+  Install on Roku again to get it.
+
 What's new in 3.49.0
 --------------------
 Clock:
