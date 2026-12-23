@@ -16,6 +16,6 @@ Turns an ESP32-S3 board into a USB receiver for the Remote ID that drones broadc
    ```
 
    If it can't connect, hold **BOOT**, press and release **RESET**, let go of **BOOT**, and try again.
-4. Press **RESET**. In CommsUnit, choose the board's COM port under **Configuration > Connections > Drones (Remote ID)**. The number can change after loading.
+4. Press **RESET**. In CommsUnit, open **Configuration > Connections > Drones (Remote ID)**, choose **Use a receiver plugged into this computer**, then the board's COM port. The number can change after loading.
 
 **Build it yourself** with ESP-IDF 5.4.1: `idf.py build` in this folder.

@@ -602,7 +602,9 @@ The controls above the map come in five panels. The **Hide controls** button at 
 
 **Windows animation effects.** When Settings > Accessibility > Visual effects > Animation effects is off in Windows, lights and flashing symbols stand still, and a note at the top of the map's controls says so. **Animate anyway** turns the motion back on in CommsUnit only.
 
-**Aircraft:** Aircraft, Aircraft lights, Light brightness, Navigation lights, Contrails, Drones, Drone pilots. See [Aircraft](#8-aircraft) and [Drones](#drones-remote-id).
+**Aircraft:** Aircraft, Aircraft lights, Light brightness, Navigation lights, Contrails. See [Aircraft](#8-aircraft).
+
+**Drones:** Drones, Drone pilots. See [Drones](#drones-remote-id).
 
 **Marine:** Ships, Running lights, Buoys and lights, Light flashing, Light brightness. See [Ships](#9-ships-ferries-buoys-and-lights).
 
@@ -980,7 +982,8 @@ If Windows is set to reduce animations, lights show steadily instead of flashing
 
 Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emergency), or broadcasting an ADS-B emergency, are shown like this:
 
-- **On the map:** they flash red above everything else, with the code next to their name. They show even with **Aircraft** unticked or while **Show only matches** is on (3.53), and on the shared map too. **Focus** still hides everything else.
+- **On the map:** they flash red above everything else, with the code next to their name. They show even while **Show only matches** is on. **Focus** still hides everything else.
+- **With Aircraft unticked (3.54):** no aircraft show, not even one in an emergency, and there's no banner and no alarm. CommsUnit gives no warning of an aircraft emergency until you tick **Aircraft** again; one that's still going on then shows at once. The shared map has its own Aircraft switch, and turning that off hides them there too.
 - **At the top of CommsUnit:** a red banner lists them with distance and bearing. Click a name to go to it.
 - **Alarm:** a two-tone alarm repeats. **Silence alarm** stops it for those aircraft, and a new emergency sounds again.
 - **Settings,** under **Configuration > Connections > Aircraft (ADS-B) > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.
@@ -1005,19 +1008,22 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 - **No drone on the map doesn't mean there's no drone.** Some don't have to send Remote ID, some don't comply, and range is short. It depends heavily on the antenna, its height and a clear view.
 - **The takeoff point isn't always the pilot.** Some drones send the pilot's live position; others send only where they took off. The label says which.
 
-**Setting it up**, under **Configuration > Connections > Add a connection > Drones (Remote ID)**. Use either or both:
+**Setting it up**, under **Configuration > Connections > Add a connection**: choose **Drone receiver (Remote ID, ESP32-S3)** or **Drones feed (Remote ID)**. Either opens the **Drones (Remote ID)** section, where you choose where drones come from (3.54):
 
-- **Remote ID receiver on this computer:** an ESP32-S3 board with CommsUnit's receiver program on it. The program, `remoteid-esp32s3.bin`, comes with each [release](https://github.com/WA7JH/commsunit/releases/latest), and [these steps](https://github.com/WA7JH/commsunit/tree/main/firmware/remoteid-esp32s3) load it. Plug the board in by the port marked **USB**, then choose its COM port. It hears Bluetooth, and Wi-Fi on channel 6. An RTL-SDR can't receive Remote ID.
-- **Drone list on your network:** with a Pi SkyHarbor Feeder that has drone tracking (2.4.1 or newer), press **Find Sky Harbor** (3.52). It looks at the address in the box and at the receivers CommsUnit already uses, and fills in the list's address; then press **Save**. For another receiver, type the full address of its list of drones, as JSON. CommsUnit reads it once a second.
+- **Use a receiver plugged into this computer:** an ESP32-S3 board with CommsUnit's receiver program on it. The program, `remoteid-esp32s3.bin`, comes with each [release](https://github.com/WA7JH/commsunit/releases/latest), and [these steps](https://github.com/WA7JH/commsunit/tree/main/firmware/remoteid-esp32s3) load it. Plug the board in by the port marked **USB**, then choose its COM port. It hears Bluetooth, and Wi-Fi on channel 6. An RTL-SDR can't receive Remote ID.
+- **I already have a receiver on my network:** with a Pi SkyHarbor Feeder that has drone tracking (2.4.1 or newer), press **Find Sky Harbor** (3.52). It looks at the address in the box and at the receivers CommsUnit already uses, and fills in the list's address; then press **Save**. For another receiver, type the full address of its list of drones, as JSON. CommsUnit reads it once a second.
 
-A drone heard by both shows once, at its newest position.
+- **Both:** a drone heard by both shows once, at its newest position.
+- **Off:** stops listening. The port and address you filled in are kept for next time.
+
+Each one has its own card under **Connections**, with its state and how many drones it hears now.
 
 **On the map**
 
 - Each drone is a purple four-rotor symbol, labeled with the end of its ID. A dashed line leads to its pilot or takeoff point.
 - Its window shows status, height, GPS altitude, speed, the pilot's position, its full ID and what heard it.
 - After 15 seconds of silence it fades and says **Signal lost**. After 2 minutes it's removed.
-- **Drones** and **Drone pilots**, in the Aircraft panel above the map, show or hide them.
+- **Drones** and **Drone pilots**, in the **Drones** box above the map (3.54), show or hide them. They're still tracked while hidden.
 - Drones are in the List window, tracks, history playback and geofences.
 
 **Privacy**

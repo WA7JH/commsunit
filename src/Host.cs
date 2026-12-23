@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.53.0.0")]
+[assembly: AssemblyVersion("3.54.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.53.0.0")]
+[assembly: AssemblyFileVersion("3.54.0.0")]
 
 namespace CommsUnit
 {
@@ -14575,7 +14575,7 @@ namespace CommsUnit
                 if (double.IsNaN(a.Lat) || (DateTime.UtcNow - a.PosTime).TotalSeconds > 90) continue;
                 items.Add(new Dictionary<string, object> { { "id", "ac:" + a.Hex }, { "k", "a" }, { "name", string.IsNullOrEmpty(a.Call) ? a.Hex.ToUpperInvariant() : a.Call.Trim() },
                     { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "crs", a.Track }, { "spd", a.Speed < 0 ? -1 : (int)Math.Round(a.Speed * 1.852) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt },
-                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", (!string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none") || a.Squawk == "7500" || a.Squawk == "7600" || a.Squawk == "7700" }, { "ts", now }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track }, { "e", a.Ev } });
+                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track }, { "e", a.Ev } });
                 if (!fences) MapIcons.AircraftLights(items[items.Count - 1], a.Ev);
             }
             items.AddRange(Drones.Items(fences));
@@ -16792,36 +16792,48 @@ namespace CommsUnit
         public static string UsbState = "off", UsbDetail = "", NetState = "off", NetDetail = "";
         public static DateTime UsbLast = DateTime.MinValue, NetLast = DateTime.MinValue;
 
-        public static string Com { get { return (Settings.Get("droneCom") ?? "").Trim(); } }
-        public static string Url { get { return (Settings.Get("droneUrl") ?? "").Trim(); } }
+        // Where drones come from (3.54.0): list, usb, both or off. Not saved before 3.54.0: then it's whatever was filled in.
+        static string SavedCom { get { return (Settings.Get("droneCom") ?? "").Trim(); } }
+        static string SavedUrl { get { return (Settings.Get("droneUrl") ?? "").Trim(); } }
+        static string From(string com, string url) { return com != "" && url != "" ? "both" : com != "" ? "usb" : url != "" ? "list" : "off"; }
+        public static string Source { get { string s = Settings.Get("droneSource"); return s == "list" || s == "usb" || s == "both" || s == "off" ? s : From(SavedCom, SavedUrl); } }
+        // What's in use now; Off or the other choice keeps what was filled in, for next time.
+        public static string Com { get { string s = Source; return s == "usb" || s == "both" ? SavedCom : ""; } }
+        public static string Url { get { string s = Source; return s == "list" || s == "both" ? SavedUrl : ""; } }
         public static bool On { get { return Com != "" || Url != ""; } }
 
         public static void AutoStart() { if (pub == null) pub = new Timer(_ => { try { Publish(); } catch (Exception ex) { Log.Write("Drones: " + ex.Message); } }, null, 1000, 1000); Restart(); }
-        public static void Configure(string com, string url)
+        public static void Configure(string com, string url, string source)
         {
             url = (url ?? "").Trim(); com = (com ?? "").Trim();
+            if (source != "list" && source != "usb" && source != "both" && source != "off") source = From(com, url);
+            if ((source == "usb" || source == "both") && com == "") throw new Exception("Choose the port your Remote ID receiver is on.");
+            if ((source == "list" || source == "both") && url == "") throw new Exception("Type the drone list's address, or press Find Sky Harbor.");
             if (url != "")
             {
                 if (!url.Contains("://")) url = "http://" + url;
                 Uri u; if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "http" && u.Scheme != "https")) throw new Exception("The drone list address must start with http:// or https://.");
             }
-            Settings.Set("droneCom", com); Settings.Set("droneUrl", url);
+            Settings.Set("droneCom", com); Settings.Set("droneUrl", url); Settings.Set("droneSource", source);
             Restart();
         }
         public static void Restart()
         {
             int g; string com = Com, url = Url;
             lock (gate) { g = ++gen; dropped.AddRange(list.Keys); list.Clear(); senders.Clear(); }
+            Stamp();
             SetUsb(com == "" ? "off" : "connecting", com); SetNet(url == "" ? "off" : "connecting", url);
             if (com != "") new Thread(() => UsbLoop(g, com)) { IsBackground = true, Name = "drones-usb" }.Start();
             if (url != "") new Thread(() => NetLoop(g, url)) { IsBackground = true, Name = "drones-net" }.Start();
         }
-        static void SetUsb(string st, string d) { bool ch = UsbState != st || UsbDetail != d; UsbState = st; UsbDetail = d; if (ch) Changed(); }
-        static void SetNet(string st, string d) { bool ch = NetState != st || NetDetail != d; NetState = st; NetDetail = d; if (ch) Changed(); }
+        static long at;   // when the status last changed, so a page can tell an old answer from a newer one
+        static void Stamp() { at = Math.Max(at + 1, Jobs.Now()); }
+        static void SetUsb(string st, string d) { bool ch = UsbState != st || UsbDetail != d; if (ch) Stamp(); UsbState = st; UsbDetail = d; if (ch) Changed(); }
+        static void SetNet(string st, string d) { bool ch = NetState != st || NetDetail != d; if (ch) Stamp(); NetState = st; NetDetail = d; if (ch) Changed(); }
         static void Changed() { var s = Status(); s["type"] = "droneStatus"; s["ts"] = Jobs.Now(); Events.Publish(s, true); }
         public static Dictionary<string, object> Status()
         {
-            return new Dictionary<string, object> { { "on", On }, { "com", Com }, { "url", Url }, { "usbState", UsbState }, { "usbDetail", UsbDetail }, { "netState", NetState }, { "netDetail", NetDetail } };
+            return new Dictionary<string, object> { { "at", at }, { "on", On }, { "source", Source }, { "com", Com }, { "url", Url }, { "savedCom", SavedCom }, { "savedUrl", SavedUrl }, { "usbState", UsbState }, { "usbDetail", UsbDetail }, { "netState", NetState }, { "netDetail", NetDetail } };
         }
 
         // ---- the USB receiver. Text lines: "RID1,<W, B or L>,<address>,<signal in dBm>,<hex>" for each broadcast heard
@@ -19040,7 +19052,7 @@ namespace CommsUnit
                                 var b = Body(r);
                                 if (Str(b, "action") == "find") { SendJson(s, Drones.FindList(Str(b, "url"))); return; }
                                 if (b.ContainsKey("testLines") && Devices.Fake) { foreach (var l in (Str(b, "testLines") ?? "").Split('\n')) Drones.Line(l.Trim()); }
-                                else Drones.Configure(Str(b, "com"), Str(b, "url"));
+                                else Drones.Configure(Str(b, "com"), Str(b, "url"), Str(b, "source"));
                             }
                             var ds = Drones.Status(); ds["drones"] = Drones.Snapshot(); SendJson(s, ds); return;
                         }

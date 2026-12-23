@@ -171,7 +171,7 @@ async function load(){
     const seen = new Set();
     shapes.clearLayers();
     d.items.forEach(it => {
-      if ((!opts[it.k] && !(it.k === 'a' && it.emerg)) || (it.src === 'is' && opts.inet === false)) return;
+      if (!opts[it.k] || (it.src === 'is' && opts.inet === false)) return;
       seen.add(it.id);
       draw(it);
       if (opts.shapes) (it.shapes || []).forEach(s => { const st = {color:s.color, weight:3, opacity:.95, fill:s.closed && s.fill, fillColor:s.color, fillOpacity:.25, interactive:false}; (s.closed ? L.polygon(s.pts, st) : L.polyline(s.pts, st)).addTo(shapes); });

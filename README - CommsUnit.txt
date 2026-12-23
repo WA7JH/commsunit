@@ -1016,6 +1016,25 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.54.0
+--------------------
+Aircraft:
+- With Aircraft unticked, no aircraft show, not even one in an emergency,
+  and there's no red banner or alarm. Ticking Aircraft brings them back at
+  once. The shared map works the same way with its own Aircraft switch. This
+  undoes a change made in 3.53.0.
+- The shared map and the Roku judge an aircraft emergency as they did before
+  3.53.0.
+
+Drones:
+- Drones have their own box above the map, between Aircraft and Marine.
+- Choose where drones come from as you do for aircraft and ships: a receiver
+  on your network, one plugged into this computer, both, or Off. Off keeps
+  your settings for next time. What you have set up now carries over.
+- A receiver plugged into this computer has its own card with your radios
+  under Connections, and is in the Add a connection list. Each card says how
+  many drones are heard now.
+
 What's new in 3.53.0
 --------------------
 Aircraft:
