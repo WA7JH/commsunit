@@ -1016,6 +1016,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.55.0
+--------------------
+Drones:
+- Set up an ESP32-S3 drone receiver with one button. Plug the board in by its
+  USB port, then press "Load the program onto a board" under Configuration >
+  Connections > Drones (Remote ID). CommsUnit loads the receiver program,
+  checks it and starts listening. It needs no Python and no internet.
+- It replaces whatever is on the board, so it asks first. It refuses other
+  chips and locked boards without changing them.
+
 What's new in 3.54.0
 --------------------
 Aircraft:

@@ -4,7 +4,9 @@ Turns an ESP32-S3 board into a USB receiver for the Remote ID that drones broadc
 
 **You need** a board with the ESP32-S3's own USB port, usually marked **USB** (not UART or COM).
 
-**Load it**
+**Load it** from CommsUnit 3.55.0 or newer: plug the board in, then press **Load the program onto a board** under **Configuration > Connections > Drones (Remote ID)**.
+
+**Or load it by hand**
 
 1. Download `remoteid-esp32s3.bin` from the [latest CommsUnit release](https://github.com/WA7JH/commsunit/releases/latest).
 2. Plug the board in by its **USB** port and find its COM port in Device Manager.

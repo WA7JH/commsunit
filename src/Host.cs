@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.54.0.0")]
+[assembly: AssemblyVersion("3.55.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.54.0.0")]
+[assembly: AssemblyFileVersion("3.55.0.0")]
 
 namespace CommsUnit
 {
@@ -1638,6 +1638,7 @@ namespace CommsUnit
                     if (pn == "COM3") { p["usb"] = "10C4:EA60"; p["chip"] = "CP210x (Digirig, many radio cables)"; p["unit"] = @"USB\VID_1A40&PID_0101\5&DIGIRIG"; }
                     if (pn == "COM4" || pn == "COM5") { p["usb"] = "10C4:EA70"; p["unit"] = @"USB\VID_08BB&PID_2901\FT991"; }
                 }
+                if (File.Exists("/tmp/fake_esp")) { var ep = File.ReadAllText("/tmp/fake_esp").Trim(); var e = Port(ep, "USB Serial Device (" + ep + ")"); e["usb"] = "303A:1001"; e["present"] = true; ports.Add(e); }
                 if (!File.Exists("/tmp/fake_no_d75"))
                 {
                     var d75 = Describe("COM10", "Standard Serial over Bluetooth link (COM10)", @"BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}_LOCALMFG&0002\8&1A2B&0&001A2B3C4D5E_C00000000", true); d75["btName"] = "TH-D75"; d75["desc"] = "TH-D75 (Bluetooth) (COM10)"; ports.Add(d75);
@@ -16755,6 +16756,211 @@ namespace CommsUnit
         }
     }
 
+    // Loads the Remote ID receiver's program onto an ESP32-S3 board (3.55.0). It talks to the loader built into the chip
+    // itself, so it works on a new board and needs neither Python nor the internet. The program is in CommsUnit.exe
+    // (the release build adds it). Protocol: Espressif's "Serial Protocol" for the ESP32-S3.
+    static class DroneBoard
+    {
+        const string BoardUsb = "303A:1001";   // Espressif's own USB port. No other port is touched: these signals could key a radio.
+        const int Block = 1024;
+        static readonly object gate = new object();
+        static bool busy; static string state = "idle", text = "", port = ""; static int pct;
+
+        static byte[] image;
+        static byte[] Image { get { return image ?? (image = HttpServer.Resource("remoteid-esp32s3.bin")); } }
+        static bool Good(byte[] b) { return b != null && b.Length > 100000 && b.Length < 0x400000 && b[0] == 0xE9 && b[12] == 9; }   // an ESP32-S3 program
+
+        static List<Dictionary<string, object>> Boards()
+        {
+            return ((List<object>)Devices.Get()["ports"]).Cast<Dictionary<string, object>>()
+                .Where(p => p.ContainsKey("usb") && Convert.ToString(p["usb"]) == BoardUsb && !(p.ContainsKey("present") && !(bool)p["present"])).ToList();
+        }
+        public static Dictionary<string, object> List()
+        {
+            return new Dictionary<string, object> { { "boards", Boards().Select(p => (object)Convert.ToString(p["port"])).ToList() }, { "have", Good(Image) } };
+        }
+        public static Dictionary<string, object> Status()
+        {
+            lock (gate) return new Dictionary<string, object> { { "state", state }, { "text", text }, { "port", port }, { "pct", pct } };
+        }
+        static void Say(string st, string t, int p)
+        {
+            lock (gate) { if (state == st && text == t && pct == p) return; state = st; text = t; pct = p; }
+            var s = Status(); s["type"] = "droneLoad"; s["ts"] = Jobs.Now(); Events.Publish(s, false);
+        }
+
+        public static void Load(string com)
+        {
+            com = (com ?? "").Trim();
+            if (!Good(Image)) throw new Exception("This copy of CommsUnit doesn't have the receiver's program in it. Use one from the GitHub releases page.");
+            if (!Boards().Any(p => Convert.ToString(p["port"]) == com)) throw new Exception("There's no ESP32-S3 board on " + com + " now. Plug it in by the port marked USB.");
+            lock (gate) { if (busy) throw new Exception("A board is already being loaded."); busy = true; port = com; }
+            Say("busy", "Connecting to the board…", 0);
+            new Thread(() => { try { Run(com); } finally { lock (gate) busy = false; } }) { IsBackground = true, Name = "drone-board" }.Start();
+        }
+        static void Run(string com)
+        {
+            try
+            {
+                Drones.Hold(true); Thread.Sleep(1500);   // time for the receiver's own connection to close
+                try { using (var l = new Link(com)) Write(l, Image); }
+                catch { Drones.Hold(false); throw; }
+                Log.Write("Drones: receiver program loaded on " + com);
+                Say("busy", "Loaded and checked. Starting the board…", 100);
+                Thread.Sleep(1500);
+                var was = DateTime.UtcNow; string src = Drones.Source;
+                Drones.Hold(false); Drones.Configure(com, Drones.SavedUrl, src == "list" || src == "both" ? "both" : "usb");
+                for (int i = 0; i < 100 && !(Drones.UsbState == "connected" && Drones.UsbLast > was); i++) Thread.Sleep(200);
+                if (Drones.UsbState == "connected" && Drones.UsbLast > was) Say("done", "The receiver works and is listening on " + com + ".", 100);
+                else Say("done", "The program is loaded and checked. Now press RESET on the board, or unplug it and plug it back in. If its COM port changes, choose the new one here.", 100);
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Drones: loading the receiver on " + com + " failed: " + ex.Message);
+                Say("error", ex is UnauthorizedAccessException ? com + " is in use by another program. Close it and try again." : ex is Told ? ex.Message
+                    : "The connection to the board was lost (" + ex.Message.TrimEnd('.') + "). Plug it in again and try once more. A board that's only partly loaded can always be loaded again.", 0);
+            }
+        }
+
+        class Told : Exception { public Told(string m) : base(m) { } }
+
+        static void Write(Link l, byte[] img)
+        {
+            l.Connect();
+            byte[] d; l.Command(0x14, new byte[0], 0, 3000, out d);   // GET_SECURITY_INFO: flags, encryption count, 7 key uses, chip, version
+            if (d.Length < 20 || U32(d, 12) != 9) throw new Told("That board isn't an ESP32-S3, so the receiver's program won't run on it. Nothing on it was changed.");
+            bool crypt = false; for (int b = d[4]; b != 0; b >>= 1) if ((b & 1) != 0) crypt = !crypt;
+            if ((U32(d, 0) & 1) != 0 || crypt) throw new Told("That board is locked by its maker and only runs their programs. Nothing on it was changed.");
+            l.QuietWatchdogs();
+            l.Do("reach the board's memory", 0x0D, Pack(0, 0), 0, 3000);                                                    // SPI_ATTACH
+            l.Do("reach the board's memory", 0x0B, Pack(0, 0x400000, 0x10000, 0x1000, 0x100, 0xFFFF), 0, 3000);             // SPI_SET_PARAMS
+
+            int blocks = (img.Length + Block - 1) / Block;
+            Say("busy", "Clearing the board…", 2);
+            l.Do("clear the board", 0x02, Pack((uint)img.Length, (uint)blocks, Block, 0, 0), 0, 90000);                     // FLASH_BEGIN
+            for (int i = 0; i < blocks; i++)
+            {
+                var part = new byte[16 + Block]; Pack(Block, (uint)i, 0, 0).CopyTo(part, 0);
+                uint sum = 0xEF;
+                for (int k = 0; k < Block; k++) { int at = i * Block + k; byte v = at < img.Length ? img[at] : (byte)0xFF; part[16 + k] = v; sum ^= v; }
+                l.Do("write to the board", 0x03, part, sum, 10000);                                                         // FLASH_DATA
+                int p = 5 + 90 * (i + 1) / blocks; if (p % 2 == 1 || i == blocks - 1) Say("busy", "Loading the program…", p);
+            }
+            Say("busy", "Checking it…", 97);
+            var r = l.Do("check the board", 0x13, Pack(0, (uint)img.Length, 0, 0), 0, 30000);                               // SPI_FLASH_MD5
+            string want; using (var md5 = System.Security.Cryptography.MD5.Create()) want = string.Concat(md5.ComputeHash(img).Select(x => x.ToString("x2")));
+            if (r.Length < 32 || Encoding.ASCII.GetString(r, 0, 32).ToLowerInvariant() != want) throw new Told("What's on the board doesn't match the program. Try again; if it happens twice, try another USB cable or port.");
+            l.Start();
+        }
+        static uint U32(byte[] b, int i) { return BitConverter.ToUInt32(b, i); }
+        static byte[] Pack(params uint[] v) { return v.SelectMany(BitConverter.GetBytes).ToArray(); }
+
+        // One request at a time, each answered. Packets are framed as in SLIP: C0 at each end, DB DC for C0, DB DD for DB.
+        class Link : IDisposable
+        {
+            readonly string com; System.IO.Ports.SerialPort sp; TcpClient tc;
+            readonly byte[] buf = new byte[4096]; int have, next;
+            public Link(string com) { this.com = com; Open(); }
+            void Open()
+            {
+                have = next = 0;
+                if (Devices.Fake && com.StartsWith("tcp:")) { var hp = com.Substring(4).Split(':'); tc = new TcpClient { NoDelay = true }; tc.Connect(hp[0], int.Parse(hp[1])); return; }   // tests
+                sp = new System.IO.Ports.SerialPort(com, 115200) { DtrEnable = false, RtsEnable = false, ReadTimeout = 50, WriteTimeout = 5000, ReadBufferSize = 65536 };
+                try { sp.Open(); } catch { sp.Dispose(); sp = null; throw; }
+            }
+            public void Dispose() { try { if (sp != null) sp.Dispose(); } catch { } try { if (tc != null) tc.Close(); } catch { } sp = null; tc = null; }
+
+            void Lines(bool dtr, bool rts, int ms) { sp.DtrEnable = dtr; sp.RtsEnable = rts; Thread.Sleep(ms); }   // Windows passes DTR on when RTS is set, so RTS is always set last
+            // Restart into the loader: on this USB port, DTR stands for the BOOT button and RTS for RESET.
+            void ToLoader()
+            {
+                if (sp == null) return;
+                Lines(false, false, 100); Lines(true, false, 100); Lines(true, true, 0); Lines(false, true, 100); Lines(false, false, 100);
+                sp.DiscardInBuffer(); have = next = 0;
+            }
+            public void Connect()
+            {
+                var hello = new byte[36]; hello[0] = 7; hello[1] = 7; hello[2] = 0x12; hello[3] = 0x20; for (int i = 4; i < 36; i++) hello[i] = 0x55;
+                for (int tryN = 0; tryN < 6; tryN++)
+                {
+                    try
+                    {
+                        if (sp == null && tc == null) Open();
+                        // Every other time without the restart, for a board already put in its loader by hand.
+                        if (tryN % 2 == 0) ToLoader();
+                        for (int i = 0; i < 5; i++) { byte[] d; if (Ask(0x08, hello, 0, 150, out d) != null) { Thread.Sleep(50); while (Packet(DateTime.UtcNow.AddMilliseconds(50)) != null) { } return; } }
+                    }
+                    catch (UnauthorizedAccessException) { if (tryN == 0) throw; Dispose(); Thread.Sleep(700); }
+                    catch (Exception) { if (tryN == 5) throw; Dispose(); Thread.Sleep(700); }   // the port can go away for a moment when the board restarts
+                }
+                throw new Told("The board doesn't answer. Hold its BOOT button, press and release RESET, let go of BOOT, then press Load again.");
+            }
+            // The chip's own watchdogs aren't reset by a USB restart and could stop the loading halfway.
+            public void QuietWatchdogs()
+            {
+                Set(0x600080B0, 0x50D83AA1); Set(0x60008098, 0); Set(0x600080B0, 0);
+                Set(0x600080B8, 0x8F1D312A); Set(0x600080B4, Get(0x600080B4) | 0x80000000); Set(0x600080B8, 0);
+            }
+            public void Start()
+            {
+                try { Do("start the board", 0x09, Pack(0x6000812C, 0, 1, 0), 0, 1000); } catch (Told) { }   // don't go back to the loader
+                if (sp != null) { Lines(false, true, 200); Lines(false, false, 200); }
+            }
+            void Set(uint reg, uint v) { Do("prepare the board", 0x09, Pack(reg, v, 0xFFFFFFFF, 0), 0, 1000); }
+            uint Get(uint reg) { byte[] d; return Command(0x0A, Pack(reg), 0, 1000, out d); }
+
+            public byte[] Do(string what, byte op, byte[] data, uint sum, int ms)
+            {
+                byte[] d; var v = Ask(op, data, sum, ms, out d);
+                if (v == null) throw new Told("Couldn't " + what + ": it stopped answering. Plug it in again and try once more.");
+                int st = d.Length >= 34 ? 32 : 0;   // the check's answer comes before its result
+                if (d.Length > st && d[st] != 0) throw new Told("Couldn't " + what + " (error " + (d.Length > st + 1 ? d[st + 1] : 0) + "). Plug it in again and try once more.");
+                return d;
+            }
+            public uint Command(byte op, byte[] data, uint sum, int ms, out byte[] d)
+            {
+                var v = Ask(op, data, sum, ms, out d); if (v == null) throw new Told("The board stopped answering. Plug it in again and try once more."); return v.Value;
+            }
+            uint? Ask(byte op, byte[] data, uint sum, int ms, out byte[] d)
+            {
+                var o = new List<byte>(data.Length + 64) { 0xC0 };
+                var head = new byte[] { 0, op, (byte)data.Length, (byte)(data.Length >> 8) };
+                foreach (var x in head.Concat(BitConverter.GetBytes(sum)).Concat(data)) { if (x == 0xC0) { o.Add(0xDB); o.Add(0xDC); } else if (x == 0xDB) { o.Add(0xDB); o.Add(0xDD); } else o.Add(x); }
+                o.Add(0xC0); var raw = o.ToArray();
+                if (sp != null) sp.Write(raw, 0, raw.Length); else tc.GetStream().Write(raw, 0, raw.Length);
+                var end = DateTime.UtcNow.AddMilliseconds(ms);
+                for (; ; )
+                {
+                    var p = Packet(end); d = new byte[0]; if (p == null) return null;
+                    if (p.Length < 8 || p[0] != 1 || p[1] != op) continue;   // the start-up text, or a late answer to something else
+                    d = p.Skip(8).ToArray(); return U32(p, 4);
+                }
+            }
+            byte[] Packet(DateTime end)
+            {
+                List<byte> p = null; bool esc = false;
+                for (; ; )
+                {
+                    int c = Byte(end); if (c < 0) return null;
+                    if (c == 0xC0) { if (p != null && p.Count > 0) return p.ToArray(); p = new List<byte>(); esc = false; continue; }
+                    if (p == null) continue;
+                    if (esc) { p.Add(c == 0xDC ? (byte)0xC0 : c == 0xDD ? (byte)0xDB : (byte)c); esc = false; } else if (c == 0xDB) esc = true; else p.Add((byte)c);
+                }
+            }
+            int Byte(DateTime end)
+            {
+                while (next >= have)
+                {
+                    next = have = 0;
+                    if (sp != null) { try { have = sp.Read(buf, 0, buf.Length); } catch (TimeoutException) { } }
+                    else if (tc.Client.Poll(20000, SelectMode.SelectRead)) { have = tc.GetStream().Read(buf, 0, buf.Length); if (have == 0) throw new Exception("unplugged"); }
+                    if (have == 0 && DateTime.UtcNow > end) return -1;
+                }
+                return buf[next++];
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- Drones: the Remote ID that drones broadcast (ASTM F3411)
     // Receive only. Two sources feed one list, so a drone heard by both shows once and its newest position wins:
     //   - a Remote ID receiver board on a COM port, which passes on each broadcast as a line of text for us to decode
@@ -16794,7 +17000,7 @@ namespace CommsUnit
 
         // Where drones come from (3.54.0): list, usb, both or off. Not saved before 3.54.0: then it's whatever was filled in.
         static string SavedCom { get { return (Settings.Get("droneCom") ?? "").Trim(); } }
-        static string SavedUrl { get { return (Settings.Get("droneUrl") ?? "").Trim(); } }
+        public static string SavedUrl { get { return (Settings.Get("droneUrl") ?? "").Trim(); } }
         static string From(string com, string url) { return com != "" && url != "" ? "both" : com != "" ? "usb" : url != "" ? "list" : "off"; }
         public static string Source { get { string s = Settings.Get("droneSource"); return s == "list" || s == "usb" || s == "both" || s == "off" ? s : From(SavedCom, SavedUrl); } }
         // What's in use now; Off or the other choice keeps what was filled in, for next time.
@@ -16817,9 +17023,12 @@ namespace CommsUnit
             Settings.Set("droneCom", com); Settings.Set("droneUrl", url); Settings.Set("droneSource", source);
             Restart();
         }
+        static volatile bool held;
+        // Let go of the receiver's port while DroneBoard loads its program, and take it back afterwards.
+        public static void Hold(bool on) { held = on; Restart(); }
         public static void Restart()
         {
-            int g; string com = Com, url = Url;
+            int g; string com = held ? "" : Com, url = Url;
             lock (gate) { g = ++gen; dropped.AddRange(list.Keys); list.Clear(); senders.Clear(); }
             Stamp();
             SetUsb(com == "" ? "off" : "connecting", com); SetNet(url == "" ? "off" : "connecting", url);
@@ -19051,10 +19260,12 @@ namespace CommsUnit
                             {
                                 var b = Body(r);
                                 if (Str(b, "action") == "find") { SendJson(s, Drones.FindList(Str(b, "url"))); return; }
+                                if (Str(b, "action") == "boards") { SendJson(s, DroneBoard.List()); return; }
+                                if (Str(b, "action") == "load") { DroneBoard.Load(Str(b, "port")); SendJson(s, DroneBoard.Status()); return; }
                                 if (b.ContainsKey("testLines") && Devices.Fake) { foreach (var l in (Str(b, "testLines") ?? "").Split('\n')) Drones.Line(l.Trim()); }
                                 else Drones.Configure(Str(b, "com"), Str(b, "url"), Str(b, "source"));
                             }
-                            var ds = Drones.Status(); ds["drones"] = Drones.Snapshot(); SendJson(s, ds); return;
+                            var ds = Drones.Status(); ds["drones"] = Drones.Snapshot(); ds["load"] = DroneBoard.Status(); SendJson(s, ds); return;
                         }
                     case "/api/sdr":
                         {

@@ -26,6 +26,7 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 ## Drone receiver firmware is shared
 
 - `firmware/remoteid-esp32s3` is the same source in every project that uses it, comments included. Only its README is CommsUnit's own. Don't edit it here alone: a change goes to the others too.
+- The release build puts the built program in `CommsUnit.exe`, and `DroneBoard` in `src/Host.cs` loads it onto a board. To have it in a local build, put `remoteid-esp32s3.bin` in `build/firmware` first.
 - `Drones` in `src/Host.cs` is CommsUnit's own decoder for what that firmware sends (`RID1` and `RIDHB` lines). The Feeder's `remoteid.py` decodes the same lines, so keep the two in step.
 
 ## Build and release

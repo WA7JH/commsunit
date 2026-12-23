@@ -1010,13 +1010,25 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 
 **Setting it up**, under **Configuration > Connections > Add a connection**: choose **Drone receiver (Remote ID, ESP32-S3)** or **Drones feed (Remote ID)**. Either opens the **Drones (Remote ID)** section, where you choose where drones come from (3.54):
 
-- **Use a receiver plugged into this computer:** an ESP32-S3 board with CommsUnit's receiver program on it. The program, `remoteid-esp32s3.bin`, comes with each [release](https://github.com/WA7JH/commsunit/releases/latest), and [these steps](https://github.com/WA7JH/commsunit/tree/main/firmware/remoteid-esp32s3) load it. Plug the board in by the port marked **USB**, then choose its COM port. It hears Bluetooth, and Wi-Fi on channel 6. An RTL-SDR can't receive Remote ID.
+- **Use a receiver plugged into this computer:** an ESP32-S3 board with CommsUnit's receiver program on it. To set one up, see **Loading a board** below. It hears Bluetooth, and Wi-Fi on channel 6. An RTL-SDR can't receive Remote ID.
 - **I already have a receiver on my network:** with a Pi SkyHarbor Feeder that has drone tracking (2.4.1 or newer), press **Find Sky Harbor** (3.52). It looks at the address in the box and at the receivers CommsUnit already uses, and fills in the list's address; then press **Save**. For another receiver, type the full address of its list of drones, as JSON. CommsUnit reads it once a second.
 
 - **Both:** a drone heard by both shows once, at its newest position.
 - **Off:** stops listening. The port and address you filled in are kept for next time.
 
 Each one has its own card under **Connections**, with its state and how many drones it hears now.
+
+**Loading a board (3.55).** CommsUnit can put the receiver program on a new ESP32-S3 board. It needs no other software and no internet.
+
+1. Plug the board in by the port marked **USB**, not UART or COM.
+2. Press **Load the program onto a board**, check the COM port it names, and say yes. **It replaces whatever is on that board.** A Meshtastic radio or an APRS tracker can look the same to CommsUnit, so make sure it's the right one.
+3. Keep it plugged in until the bar finishes. CommsUnit checks what it wrote, starts the board and begins listening.
+
+- **No board found, or it doesn't answer:** hold **BOOT**, press and release **RESET**, let go of **BOOT**, and press the button again.
+- **It was unplugged partway, or it stopped with an error:** load it again. A partly loaded board can always be loaded again.
+- **It asks you to press RESET:** do that, or unplug the board and plug it back in. If its COM port changed, choose the new one.
+- CommsUnit only offers boards that use Espressif's own USB port, so it never sends anything to a radio's port. It refuses other chips and locked boards without changing them.
+- To load one without CommsUnit, follow [these steps](https://github.com/WA7JH/commsunit/tree/main/firmware/remoteid-esp32s3).
 
 **On the map**
 

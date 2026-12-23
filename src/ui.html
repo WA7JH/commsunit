@@ -465,6 +465,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .mapctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:10px;margin-bottom:10px}
 .mapctl .mapsec{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;gap:8px 14px;align-content:flex-start}
 #dronePanel [hidden]{display:none}
+.drbar{height:8px;border-radius:4px;background:var(--well);border:1px solid var(--line);overflow:hidden;margin-bottom:6px}.drbar i{display:block;height:100%;width:0;background:var(--go,#6CC72B);transition:width .3s}
 .mapstack{display:flex;flex-direction:column;gap:10px;min-width:0}
 .mapstack .mapsec:first-child{flex:1}
 .mapsec h4{flex:0 0 100%;margin:0;font:600 12.5px/1.2 var(--body);color:var(--muted)}
@@ -1698,7 +1699,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
       <label><input type="radio" name="drSrc" value="off"> <b>Off</b></label>
     </div>
     <div id="drBox"><div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
-      <div class="field" id="drUsbBox"><label class="l" for="drCom">Remote ID receiver on this computer</label><select id="drCom"></select><span class="hint">An ESP32-S3 board with CommsUnit's receiver program on it; the user guide says how. An RTL-SDR can't receive Remote ID.</span><div class="state" id="drUsbState" style="margin-top:6px"></div></div>
+      <div class="field" id="drUsbBox"><label class="l" for="drCom">Remote ID receiver on this computer</label><select id="drCom"></select><span class="hint">An ESP32-S3 board with CommsUnit's receiver program on it. An RTL-SDR can't receive Remote ID.</span><div class="row" style="gap:8px;margin-top:6px"><button class="btn sm" id="drLoad" type="button" title="Puts the receiver program on an ESP32-S3 board and starts using it. Works without internet.">Load the program onto a board</button></div><div id="drLoadBox" hidden style="margin-top:6px"><div class="drbar" id="drLoadBar" role="progressbar" aria-label="Loading the board" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="state" id="drLoadText" role="status"></div></div><div class="state" id="drUsbState" style="margin-top:6px"></div></div>
       <div class="field" id="drListBox"><label class="l" for="drUrl">Drone list on your network</label><input id="drUrl" class="mono" placeholder="http://192.168.1.50/…"><div class="row" style="gap:8px;margin-top:6px;align-items:center"><button class="btn sm" id="drFind" type="button">Find Sky Harbor</button><span class="small muted" id="drFindNote" aria-live="polite"></span></div><span class="hint">A Pi SkyHarbor Feeder with drone tracking, or another receiver's list of drones (its full address, JSON).</span><div class="state" id="drNetState" style="margin-top:6px"></div></div>
     </div>
     <div class="row" style="margin-top:8px;gap:8px"><button class="btn primary save" id="drSave" type="button">Save</button><button class="btn sm ghost" id="drPorts" type="button">Look for ports again</button></div></div>
@@ -2591,6 +2592,7 @@ function connectEvents(){
     if (ev.type === 'adsbFeeds'){ if (ADSB.cfg) ADSB.cfg.feeds = ev.feeds; ADSB.feedStatus(ev.feeds); return; }
     if (ev.type === 'drones'){ DRONES.onEvent(ev); return; }
     if (ev.type === 'droneStatus'){ DRONES.status(ev); return; }
+    if (ev.type === 'droneLoad'){ DRONES.loading(ev); return; }
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
     if (ev.type === 'aton'){ ATON.onEvent(ev); return; }
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
@@ -10467,7 +10469,7 @@ function droneSvg(z, e){
   return `<svg class="acico" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;overflow:visible">${sh.rotors.map(r => `<circle cx="${r[0]}" cy="${r[1]}" r="${r[2]}" fill="${c}" fill-opacity=".35" stroke="${c}" stroke-width="1.2"/>`).join('')}<path d="${sh.d}" fill="${c}" stroke="#10161B" stroke-width="1"/></svg>`;
 }
 const DRONES = {
-  cfg:null, pilots:{},
+  cfg:null, pilots:{}, loadBusy:false,
   IDS:{serial:'Serial number', registration:'Registration', utm:'Flight ID (UTM)', session:'Session ID'},
   STATUS:{ground:'On the ground', airborne:'Flying', emergency:'Emergency', failure:'Remote ID failure'},
   PILOT:{live:'Pilot', takeoff:'Takeoff point', fixed:'Pilot (fixed position)'},
@@ -10481,6 +10483,32 @@ const DRONES = {
   vis(){ const v = this.src(); $('#drBox').hidden = v === 'off'; $('#drUsbBox').hidden = $('#drPorts').hidden = v === 'list'; $('#drListBox').hidden = v === 'usb'; },
   // from Add a connection: the new kind, next to the one already in use
   add(kind){ const now = (this.cfg && this.cfg.source) || 'off'; if (kind === 'usb') this.ports(); if (now === kind || now === 'both') return; this.pick(now === 'off' ? kind : 'both'); CFM.dirty.add('dronePanel'); },
+  // 3.55.0: put the receiver's program on an ESP32-S3 board
+  loading(s){
+    const busy = this.loadBusy = s.state === 'busy', t = $('#drLoadText');
+    $('#drLoadBox').hidden = false; $('#drLoad').disabled = busy;
+    const bar = $('#drLoadBar'); bar.hidden = !busy; bar.setAttribute('aria-valuenow', s.pct); bar.firstElementChild.style.width = s.pct + '%';
+    t.className = 'state' + (s.state === 'done' ? ' ok' : s.state === 'error' ? ' bad' : ''); t.textContent = s.text + (busy ? ' Keep the board plugged in.' : '');
+    ['#drSave', '#drPorts', '#drCom'].forEach(id => $(id).disabled = busy); $$('[name=drSrc]').forEach(r => r.disabled = busy);
+    if (s.state === 'done') { CFM.dirty.delete('dronePanel'); this.form(); this.ports(true); $('#mapDrones').checked = true; saveMapPrefs(); }
+  },
+  async loadBoard(){
+    const say = m => this.loading({state:'error', text:m, pct:0});
+    $('#drLoad').disabled = true;
+    try {
+      const r = await api('/api/drones', {action:'boards'});
+      if (!r.have) { say("This copy of CommsUnit doesn't have the receiver's program in it. Use one from the GitHub releases page."); return; }
+      if (!r.boards.length) { say('No ESP32-S3 board found. Plug one in by the port marked USB, not UART or COM. If it still isn\'t found, hold its BOOT button, press and release RESET, let go of BOOT, and try again.'); return; }
+      let port = r.boards[0];
+      if (r.boards.length > 1) {
+        await this.ports(true); port = $('#drCom').value;
+        if (!r.boards.includes(port)) { say('Boards found on ' + r.boards.join(' and ') + '. Choose one in the list above, or unplug the other, then press Load again.'); return; }
+      }
+      if (!confirm('Load the drone receiver program onto the board on ' + port + '?\n\nIt replaces whatever is on that board. A Meshtastic radio or an APRS tracker can look the same to CommsUnit, so make sure it\'s the right one.')) return;
+      this.loading(await api('/api/drones', {action:'load', port}));
+    } catch(e){ say(e.message); }
+    finally { $('#drLoad').disabled = this.loadBusy; }
+  },
   async save(){
     this.status(await api('/api/drones', {source:this.src(), com:$('#drCom').value, url:$('#drUrl').value.trim()})); CFM.dirty.delete('dronePanel'); this.form();
     if (this.cfg.on) { $('#mapDrones').checked = true; saveMapPrefs(); } MAP.redrawAll();
@@ -10527,7 +10555,7 @@ const DRONES = {
       + row('Heard by', e.from.length ? esc(e.from.join(' and ')) + (e.rssi != null ? u(e.rssi + ' dBm') : '') : '');
     return card(droneSvg(28, e), esc(e.label), esc(e.type || 'Drone'), e.status === 'emergency' ? ['Emergency', 'emg'] : null, rows, 'Sent by the drone, not verified. Position from ' + fmtTime(e.last), common);
   },
-  async load(){ try { const r = await api('/api/drones'); this.status(r); this.form(); this.onEvent({drones:r.drones}); } catch(e){} },
+  async load(){ try { const r = await api('/api/drones'); this.status(r); this.form(); if (r.load && r.load.state === 'busy') this.loading(r.load); this.onEvent({drones:r.drones}); } catch(e){} },
   form(){ if (document.activeElement !== $('#drUrl')) $('#drUrl').value = this.cfg.savedUrl || ''; this.fill(this.cfg.savedCom || ''); this.pick(this.cfg.source || 'off'); },
   fill(cur){
     const sel = $('#drCom'), P = (typeof DEV !== 'undefined' && DEV.ports) || [];
@@ -10567,6 +10595,7 @@ $$('[name=drSrc]').forEach(r => r.onchange = async () => {
   if (DRONES.src() !== v || (v !== 'off' && v !== 'usb' && !$('#drUrl').value.trim()) || (v !== 'off' && v !== 'list' && !$('#drCom').value)) return;
   try { await DRONES.save(); } catch(e){ toast(e.message, true); }
 });
+$('#drLoad').onclick = () => DRONES.loadBoard();
 $('#drSave').onclick = async () => { try { await DRONES.save(); toast('Saved.'); } catch(e){ toast(e.message, true); } };
 
 /* ---- ships (AIS) */
