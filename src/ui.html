@@ -5541,9 +5541,12 @@ const radioName = id => { const p = PROFILE(id); if (p) return p.name; const r =
 function tileRetry(layer){ layer.on('tileerror', e => { const t = e.tile, n = +(t.dataset.retry || 0); if (n >= 2) return; t.dataset.retry = n + 1; setTimeout(() => { t.src = t.src.replace(/[&?]r=\d+$/, '') + (t.src.includes('?') ? '&' : '?') + 'r=' + (n + 1); }, 2000 * (n + 1)); }); return layer; }
 const CONN = {
   list:[], status:{}, vara:{}, wiz:null, t:null, logs:{},
+  // 3.56.0: VARA FM's FM System
+  FMHINT:'NARROW for a mic jack or a 1200 cable. WIDE only with a 9600 data port. A change applies the next time CommsUnit opens VARA FM.',
+  fmOpts(v, now){ return `<option value=""${v ? '' : ' selected'}>As set in VARA${!v && now ? ' (' + now.toUpperCase() + ')' : ''}</option><option value="narrow"${v === 'narrow' ? ' selected' : ''}>NARROW</option><option value="wide"${v === 'wide' ? ' selected' : ''}>WIDE</option>`; },
   MODES:{packet:'Packet', varafm:'VARA FM', varahf:'VARA HF'},
   aprsName:'APRS radio',
-  async load(){ try { const r = await api('/api/connections'); this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.aprsIfc = r.aprsIfc || ''; this.notice = r.notice || ''; this.dw = r.dw || {}; this.ports = r.ports || {}; } catch(e){ return; } this.render(); try { await WLM.status(); this.render(); } catch(e){} },
+  async load(){ try { const r = await api('/api/connections'); this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; this.fmNow = r.varaFmNow || {}; this.fmBase = r.varaFmBase || ''; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.aprsIfc = r.aprsIfc || ''; this.notice = r.notice || ''; this.dw = r.dw || {}; this.ports = r.ports || {}; } catch(e){ return; } this.render(); try { await WLM.status(); this.render(); } catch(e){} },
   async share(o){ try { await api('/api/winlink', Object.assign({action:'settings'}, o)); await WLM.status(); this.render(); } catch(e){ toast(e.message, true); this.render(); } },
   async refresh(){ if ($('#connPanel') && $('#connPanel').offsetParent) await this.load(); },
   FN:{aprs:'APRS', winlink:'Winlink', packet:'Packet', adsb:'ADS-B', ais:'AIS', rid:'Remote ID'},
@@ -5574,7 +5577,9 @@ const CONN = {
         <label class="check"><input type="checkbox" data-share="aprsShare"${sh.on ? ' checked' : ''}> Winlink packet borrows it</label>
         ${kiss ? '' : `<label class="check"><input type="checkbox" data-share="aprsVara"${sh.vara ? ' checked' : ''}> Winlink VARA FM borrows it (hands over the sound card)</label>`}
         ${sh.vara ? `<div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0">${sh.varaReady ? '✓ VARA FM is set up. CommsUnit opens it for each session and closes it after.' : 'VARA FM isn\'t installed on this computer, or CommsUnit can\'t find it.'} <button class="btn sm" type="button" data-sharevara>${sh.varaReady ? 'Open its settings' : 'Check again'}</button>
-          <label class="small" style="display:inline-flex;gap:6px;align-items:center">TCP port <input data-shareport value="${esc(String(sh.varaPort || ''))}" title="CommsUnit's own port for this copy. Leave it alone unless another program uses it." style="width:80px"></label></div>` : ''}
+          <label class="small" style="display:inline-flex;gap:6px;align-items:center">TCP port <input data-shareport value="${esc(String(sh.varaPort || ''))}" title="CommsUnit's own port for this copy. Leave it alone unless another program uses it." style="width:80px"></label>
+          <label class="small" style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap">FM System <select data-sharefm>${this.fmOpts(sh.varaFm, sh.varaFmNow)}</select></label></div>
+          <div class="hint" style="margin-bottom:6px">FM System: ${this.FMHINT}</div>` : ''}
         ${shared ? `<label class="small" style="display:inline-flex;gap:6px;align-items:center">Home frequency, APRS (MHz) <input data-sharefreq value="${esc(Number(sh.freq || 144.39).toFixed(3))}" style="width:100px"></label>` : ''}
         <div class="hint">${shared ? `APRS is the home function. For each Winlink session CommsUnit pauses APRS transmitting, tunes this radio to the gateway over CAT, then puts it back on the home frequency and turns APRS on again.${sh.vara ? ' For VARA FM, Dire Wolf stops so VARA can have the sound card, and APRS receive is paused too.' : ''} If the radio can't be put back, APRS stays off until it is.` : 'For a station with one radio: let Winlink sessions borrow this radio.'}${sh.tnc && !sh.can ? ' <b>Needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578).</b>' : ''}</div></div>`;
     else share = `<div class="cc-share hint" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">One function. To share this radio with Winlink, set up CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) so CommsUnit can tune it.</div>`;
@@ -5813,7 +5818,7 @@ const CONN = {
   // 3.46.2: Save lights up for a new connection, and for one where anything changed at any step
   wizChanged(){
     const w = this.wiz; if (!w.editing) return true; if (!w.start) return false;
-    const pick = c => JSON.stringify([c.iface === 'tnc' ? '' : (c.wlModes || []).slice().sort().join()].concat(['name', 'radio', 'ifc', 'iface', 'functions', 'tncCom', 'tncBaud', 'ptt', 'pttPort', 'catProto', 'catBaud', 'civ', 'adevIn', 'adevOut', 'baud', 'homeFn', 'homeFreq', 'txDelay', 'txTail', 'fmPort', 'hfPort', 'fmExe', 'hfExe', 'varaKeep'].map(k => c[k] == null ? '' : Array.isArray(c[k]) ? c[k].slice().sort() : String(c[k]))));
+    const pick = c => JSON.stringify([c.iface === 'tnc' ? '' : (c.wlModes || []).slice().sort().join()].concat(['name', 'radio', 'ifc', 'iface', 'functions', 'tncCom', 'tncBaud', 'ptt', 'pttPort', 'catProto', 'catBaud', 'civ', 'adevIn', 'adevOut', 'baud', 'homeFn', 'homeFreq', 'txDelay', 'txTail', 'fmPort', 'hfPort', 'fmExe', 'hfExe', 'fmSystem', 'varaKeep'].map(k => c[k] == null ? '' : Array.isArray(c[k]) ? c[k].slice().sort() : String(c[k]))));
     return pick(w.c) !== pick(w.start);
   },
   // ---- step 4: find the devices in Windows
@@ -6024,6 +6029,7 @@ const CONN = {
       h += `<div class="conn-vara"><b>${nm}</b> ${this.vara[k] ? `<span class="small muted">installed at ${esc(this.vara[k])}</span>` : `<span class="small" style="color:var(--red)">isn't installed on this computer yet. Install it from EA5HVK's site, then press Check again.</span>`}
         ${own ? `<p class="small" style="margin:6px 0 0">Uses the copy you made yourself, on TCP port <b class="mono">${esc(c[k + 'Port'] || '8300')}</b>. Set its port, callsign and sound card in its own window, and leave its PTT off.</p>`
               : `<p class="small" style="margin:6px 0 0">CommsUnit makes this connection its own copy of ${nm}, from the one you installed, with its own ports and this radio's sound card (<b>${esc(c.adevIn || 'not chosen')}</b>). Your registration and callsign carry over. VARA's own push to talk is off: CommsUnit keys the radio.</p>`}
+        ${k === 'fm' && !own ? `<div class="field" style="margin-top:6px;max-width:420px"><label class="l" for="cwFm">FM System</label><select id="cwFm">${this.fmOpts(c.fmSystem, (this.fmNow || {})[c.id] || this.fmBase)}</select><span class="hint">${this.FMHINT}</span></div>` : ''}
         <details style="margin-top:6px"><summary class="small">Use a copy of ${nm} I made myself</summary><div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><input id="cwExe_${k}" class="mono" value="${esc(c[k + 'Exe'] || '')}" placeholder="Path to the copy's ${k === 'hf' ? 'VARA.exe' : 'VARAFM.exe'} (empty: CommsUnit makes one)" style="min-width:320px"><input id="cwPort_${k}" class="mono" value="${esc(c[k + 'Port'] || '')}" style="width:90px" placeholder="8300" title="Its TCP command port"></div></details>
         <div class="row" style="margin-top:6px;gap:6px">${st.exe ? `<button class="btn sm" type="button" data-cwopen="${k}">Open this connection's ${nm}</button>` : this.vara[k] ? '' : `<button class="btn sm" type="button" data-cwcheck>Check again</button>`}</div></div>`;
     }
@@ -6060,6 +6066,7 @@ const CONN = {
     if (w.step === 6) {
       if ($('#cwName')) c.name = v('#cwName') || '';
       if ($$('[data-cmode]').length) c.wlModes = $$('[data-cmode]').filter(x => x.checked).map(x => x.dataset.cmode);
+      if ($('#cwFm')) { if ($('#cwFm').value) c.fmSystem = $('#cwFm').value; else delete c.fmSystem; }
       if ($('#cwKeep')) { if ($('#cwKeep').checked) c.varaKeep = true; else delete c.varaKeep; }
       if ($('#cwBaud')) c.baud = v('#cwBaud');
       if ($('#cwTxd')) { c.txDelay = v('#cwTxd'); c.txTail = v('#cwTxt'); }
@@ -8771,6 +8778,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.matches('[data-share]')) CONN.share({[t.dataset.share]: t.checked ? '1' : '0'});
   else if (t.matches('[data-sharefreq]')) CONN.share({aprsFreq: t.value});
+  else if (t.matches('[data-sharefm]')) CONN.share({aprsVaraFm: t.value});
   else if (t.matches('[data-shareport]')) CONN.share({aprsVaraPort: t.value});
 });
 document.addEventListener('click', async e => {

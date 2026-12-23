@@ -1016,6 +1016,17 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.56.0
+--------------------
+VARA FM:
+- Choose FM System, NARROW or WIDE, in CommsUnit instead of in VARA's own
+  window. For the APRS radio it's on its card under Configuration >
+  Connections. For other radios, press Change on the connection and go to
+  Name and save. Use NARROW for a mic jack or a 1200 cable, and WIDE only
+  with a 9600 data port.
+- Until you choose, nothing changes: each radio's VARA FM stays as it is. The
+  VARA FM you installed yourself is never changed.
+
 What's new in 3.55.0
 --------------------
 Drones:

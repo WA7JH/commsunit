@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.55.0.0")]
+[assembly: AssemblyVersion("3.56.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.55.0.0")]
+[assembly: AssemblyFileVersion("3.56.0.0")]
 
 namespace CommsUnit
 {
@@ -2849,7 +2849,8 @@ namespace CommsUnit
             if (S("sendAs") != null) Settings.Set("wlSendAs", S("sendAs").Trim().ToUpperInvariant());
             if (S("auto") != null) { int m; if (int.TryParse(S("auto"), out m) && m >= 0 && m <= 240 && m != AutoMin) { Settings.Set("wlAuto", m.ToString()); waitFrom = Jobs.Now(); } }
             if (S("aprsVara") != null) Settings.Set("wlAprsVara", S("aprsVara") == "True" || S("aprsVara") == "true" || S("aprsVara") == "1" ? "1" : null);
-            if (S("aprsVara") != null && RadioShare.VaraOn) ThreadPool.QueueUserWorkItem(_ => { try { RadioShare.Prepare(); } catch (Exception ex) { Log.Write("VARA FM for the APRS radio: " + ex.Message); } });   // ticking the box is the setup
+            if (S("aprsVaraFm") != null) { var fm = VaraCopy.NormFm(S("aprsVaraFm")); Settings.Set("wlAprsVaraFm", fm == "" ? null : fm); }
+            if ((S("aprsVara") != null || S("aprsVaraFm") != null) && RadioShare.VaraOn && !RadioShare.InSession) ThreadPool.QueueUserWorkItem(_ => { try { RadioShare.Prepare(); } catch (Exception ex) { Log.Write("VARA FM for the APRS radio: " + ex.Message); } });   // ticking the box is the setup
             if (S("aprsVaraPort") != null) { int vp; if (S("aprsVaraPort").Trim().Length == 0) Settings.Set("wlAprsVaraPort", null); else if (int.TryParse(S("aprsVaraPort"), out vp) && vp > 1024 && vp < 65000) Settings.Set("wlAprsVaraPort", vp.ToString()); else throw new Exception("VARA's TCP port is a number like 8300."); }
             if (S("aprsShare") != null && KissTnc.Enabled && !RadioShare.CanTune && (S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1")) throw new Exception("CommsUnit can't tune a radio on a KISS TNC, so it can't share it with Winlink. A TNC connection carries one function.");
             if (S("aprsShare") != null) Settings.Set("wlAprsShare", S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1" ? "1" : null);
@@ -4655,7 +4656,7 @@ namespace CommsUnit
             var st = new Dictionary<string, object>();
             foreach (var l in DataLinks.All()) st[l.Key] = l.Status();
             return new Dictionary<string, object> { { "list", List() }, { "status", st }, { "aprsName", AprsName }, { "aprsRadio", Settings.Get("aprsRadio") ?? "" }, { "aprsIfc", Settings.Get("aprsIfc") ?? "" },
-                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "fake", Devices.Fake }, { "notice", Notice },
+                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "varaFmNow", List().Where(c => S(c, "id").Length > 0).GroupBy(c => S(c, "id")).ToDictionary(g => g.Key, g => (object)VaraCopy.FmNow(VaraCopy.Dir(g.Key, "fm"))) }, { "varaFmBase", FindVara("fm") == null ? "" : VaraCopy.GetFm(Path.GetDirectoryName(FindVara("fm"))) }, { "fake", Devices.Fake }, { "notice", Notice },
                 { "dw", DataLinks.Copies().Select(d => Tuple.Create(d.ConnId, d.Status())).Concat(DataLinks.Tncs().Select(t => Tuple.Create(t.ConnId, t.Status()))).ToDictionary(x => x.Item1, x => (object)x.Item2) }, { "ports", new Dictionary<string, object> { { "base", Ports.Base }, { "vara", Ports.VaraBase }, { "std", Ports.Std }, { "aprsAgw", Agw.Port } } } };
         }
     }
@@ -4664,7 +4665,7 @@ namespace CommsUnit
     // radio keyed by CommsUnit when VARA asks (PTT ON / PTT OFF).
     class VaraLink
     {
-        public string ConnId, Kind, Name, Exe, Call; public int Port;
+        public string ConnId, Kind, Name, Exe, Call, FmSystem = ""; public int Port;
         public string State = "stopped", Detail = "", Peer = "", Bitrate = "", LastError = "";
         public double Snr = double.NaN; public bool Busy, Listening, Connected, Keyed; public long Since, BytesOut, BytesIn, BufferLeft;
         public DataLinks.PttOwner Ptt;
@@ -4725,6 +4726,7 @@ namespace CommsUnit
                 {
                     if (string.IsNullOrEmpty(Exe) || !File.Exists(Exe)) { Set("error", "VARA " + Kind.ToUpper() + " isn't installed (or CommsUnit can't find it)"); return; }
                     bool running = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Exe)).Any(p => { try { return string.Equals(p.MainModule.FileName, Exe, StringComparison.OrdinalIgnoreCase); } catch { return false; } });
+                    if (!running && FmSystem != "") try { VaraCopy.SetFm(Path.GetDirectoryName(Exe), FmSystem); } catch (Exception ex) { Log.Write("VARA FM " + Key + ": couldn't set FM System: " + ex.Message); }
                     if (!running) { proc = Process.Start(new ProcessStartInfo(Exe) { WorkingDirectory = Path.GetDirectoryName(Exe), WindowStyle = ProcessWindowStyle.Minimized, UseShellExecute = true }); Set("starting", "Starting VARA " + Kind.ToUpper()); }
                 }
                 int iniPort = 0;
@@ -5130,6 +5132,31 @@ namespace CommsUnit
             catch { }
             return -1;
         }
+        // 3.56.0: VARA FM's FM System, "FM Mode" in its settings file: 1 is NARROW, 2 is WIDE (checked against VARA FM's own window).
+        public static string NormFm(string v) { v = (v ?? "").Trim().ToLowerInvariant(); return v == "narrow" || v == "wide" ? v : ""; }
+        public static void SetFm(string dir, string v)
+        {
+            v = NormFm(v); if (v == "") return;   // not chosen here: it stays as set in VARA's own window
+            var ini = Path.Combine(dir, "VARAFM.ini"); var lines = File.Exists(ini) ? File.ReadAllLines(ini).ToList() : new List<string>();
+            Set(lines, "Setup", "FM Mode", v == "wide" ? "2" : "1"); File.WriteAllLines(ini, lines);
+        }
+        // What a VARA FM is set to: narrow, wide, or "" when there's no telling.
+        public static string GetFm(string dir)
+        {
+            try
+            {
+                var ini = Path.Combine(dir ?? "", "VARAFM.ini"); if (string.IsNullOrEmpty(dir) || !File.Exists(ini)) return "";
+                foreach (var l in File.ReadAllLines(ini)) { var m = System.Text.RegularExpressions.Regex.Match(l, @"^\s*FM Mode\s*=\s*(\d+)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase); if (m.Success) return m.Groups[1].Value == "1" ? "narrow" : m.Groups[1].Value == "2" ? "wide" : ""; }
+            }
+            catch { }
+            return "";
+        }
+        // The copy's own, or the installed VARA FM's while there's no copy yet.
+        public static string FmNow(string copyDir)
+        {
+            if (File.Exists(Path.Combine(copyDir, "VARAFM.ini"))) return GetFm(copyDir);
+            var src = Connections.FindVara("fm"); return string.IsNullOrEmpty(src) ? "" : GetFm(Path.GetDirectoryName(src));
+        }
         // Sets key=value in [section], adding the section or the key if missing. Every other line is kept as it was.
         static void Set(List<string> L, string section, string key, string value)
         {
@@ -5530,7 +5557,7 @@ namespace CommsUnit
         static string FullSig(Dictionary<string, object> c, string call)
         {
             var m = Connections.Has(c, "packet") ? "p" : ""; foreach (var k in new[] { "varafm", "varahf" }) if (Connections.Has(c, k)) m += k;
-            return m + "|" + DwCopy.Signature(c, call) + "|" + string.Join("|", new[] { "fmExe", "hfExe", "fmPort", "hfPort", "iface", "tncCom", "tncBaud" }.Select(k => Connections.S(c, k))) + "|" + KeepVara(c);
+            return m + "|" + DwCopy.Signature(c, call) + "|" + string.Join("|", new[] { "fmExe", "hfExe", "fmPort", "hfPort", "fmSystem", "iface", "tncCom", "tncBaud" }.Select(k => Connections.S(c, k))) + "|" + KeepVara(c);
         }
         // "Keep VARA running so other stations can call me" (off unless it's ticked)
         static bool KeepVara(Dictionary<string, object> c) { var v = Connections.S(c, "varaKeep"); return v == "True" || v == "true" || v == "1"; }
@@ -5597,14 +5624,14 @@ namespace CommsUnit
             foreach (var kind in new[] { "fm", "hf" })
             {
                 if (!Connections.Has(c, kind == "fm" ? "varafm" : "varahf")) continue;
-                string exe = Connections.S(c, kind + "Exe"); int port;
+                string exe = Connections.S(c, kind + "Exe"), fm = kind == "fm" && exe.Length == 0 ? VaraCopy.NormFm(Connections.S(c, "fmSystem")) : ""; int port;
                 if (exe.Length > 0) { if (!int.TryParse(Connections.S(c, kind + "Port"), out port) || port <= 0) port = 8300; }   // a copy you made yourself, as before 3.33
                 else
                 {
                     port = Ports.VaraBase + 10 * k + (kind == "hf" ? 5 : 0);
-                    try { exe = VaraCopy.Make(id, kind, port, Connections.S(c, "adevIn"), Connections.S(c, "adevOut")) ?? ""; } catch (Exception ex) { Log.Write("VARA " + kind.ToUpperInvariant() + " for " + nm + ": couldn't make its copy: " + ex.Message); exe = ""; }
+                    try { exe = VaraCopy.Make(id, kind, port, Connections.S(c, "adevIn"), Connections.S(c, "adevOut")) ?? ""; if (exe.Length > 0) VaraCopy.SetFm(Path.GetDirectoryName(exe), fm); } catch (Exception ex) { Log.Write("VARA " + kind.ToUpperInvariant() + " for " + nm + ": couldn't make its copy: " + ex.Message); exe = ""; }
                 }
-                var v = new VaraLink { ConnId = id, Kind = kind, Name = nm, Exe = exe, Port = port, Call = call, Ptt = ptt, OnDemand = !KeepVara(c) };
+                var v = new VaraLink { ConnId = id, Kind = kind, Name = nm, Exe = exe, Port = port, Call = call, Ptt = ptt, FmSystem = fm, OnDemand = !KeepVara(c) };
                 if (v.OnDemand) v.ListenWanted = false;
                 lock (links) links[v.Key] = v;
                 if (v.OnDemand) { if (v.CanOpen) v.Idle(); else { v.State = "error"; v.LastError = "VARA " + kind.ToUpperInvariant() + " isn't installed (or CommsUnit can't find it)"; } }
@@ -7724,6 +7751,7 @@ namespace CommsUnit
         public static int Channel { get { var c = Jobs.AprsCat; return c != null ? c.Channel : 0; } }
         public static int VaraPort { get { int p; return int.TryParse(Settings.Get("wlAprsVaraPort"), out p) && p > 1024 && p < 65000 ? p : Ports.VaraBase; } }   // 3.47.1: CommsUnit's own range, out of the way of the VARA you installed
         public static string VaraDir { get { return Path.Combine(Program.AppDataDir, "vara-aprs"); } }
+        public static string VaraFm { get { return VaraCopy.NormFm(Settings.Get("wlAprsVaraFm")); } }
         public static string VaraExe { get { return Path.Combine(VaraDir, "VARAFM.exe"); } }
         public static bool VaraReady { get { return Devices.Fake || File.Exists(VaraExe) || Connections.FindVara("fm") != null; } }
         public static string Mode;   // "packet" or "vara" while a session runs
@@ -7747,6 +7775,7 @@ namespace CommsUnit
                     catch (Exception ex) { Log.Write("VARA FM for the APRS radio: couldn't refresh its copy: " + ex.Message); }
                     if (exe != null && !string.Equals(exe, VaraExe, StringComparison.OrdinalIgnoreCase)) File.Copy(exe, VaraExe, true);
                     if (exe == null && File.Exists(VaraExe)) VaraCopy.Setup(VaraDir, "fm", VaraPort, adIn, adOut);
+                    if (File.Exists(VaraExe)) VaraCopy.SetFm(VaraDir, VaraFm);
                 }
                 if (!File.Exists(VaraExe)) throw new Exception("VARA FM isn't installed (or CommsUnit can't find it). Install it from rosmodem.wordpress.com, then try again.");
                 return VaraExe;
@@ -7765,7 +7794,7 @@ namespace CommsUnit
             Prepare();
             if (!open) return "VARA FM for the APRS radio is ready.";
             if (!Devices.Fake) Process.Start(new ProcessStartInfo(VaraExe) { WorkingDirectory = VaraDir, UseShellExecute = true });
-            return "Opened the APRS radio's VARA FM. CommsUnit has set its ports and sound card and turned its push to talk off. Under Settings, VARA Setup, use NARROW for a mic jack or 1200 cable. Close it when you're done.";
+            return "Opened the APRS radio's VARA FM. CommsUnit has set its ports and sound card and turned its push to talk off. Close it when you're done.";
         }
 
         public static VaraLink Begin(double mhz, bool vara)
@@ -7880,7 +7909,7 @@ namespace CommsUnit
 
         public static Dictionary<string, object> Status()
         {
-            return new Dictionary<string, object> { { "name", Connections.AprsName }, { "manual", Manual }, { "on", On }, { "vara", VaraOn }, { "varaReady", VaraReady }, { "varaPort", VaraPort }, { "can", CanTune }, { "tnc", Jobs.TncRunning }, { "freq", Back }, { "quiet", Quiet }, { "held", InSession ? null : Held }, { "mode", InSession ? Mode : null } };
+            return new Dictionary<string, object> { { "name", Connections.AprsName }, { "manual", Manual }, { "on", On }, { "vara", VaraOn }, { "varaReady", VaraReady }, { "varaPort", VaraPort }, { "varaFm", VaraFm }, { "varaFmNow", VaraCopy.FmNow(VaraDir) }, { "can", CanTune }, { "tnc", Jobs.TncRunning }, { "freq", Back }, { "quiet", Quiet }, { "held", InSession ? null : Held }, { "mode", InSession ? Mode : null } };
         }
     }
 
