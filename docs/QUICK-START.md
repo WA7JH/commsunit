@@ -37,13 +37,14 @@ From download to your first packets on the map in about 15 minutes.
 
 The setup guide opens by itself the first time:
 
-1. **Your callsign**, with an SSID if you like (`WA7JH-10`).
-2. **How your radio connects:** USB cable to the radio, sound card interface, or hardware TNC. Pick your radio or TNC from the list; CommsUnit fills in the sound card and push to talk.
-3. **Your location:** an address, a grid square or coordinates.
-4. **Receive test:** listen on 144.390 MHz (North America). Packets should appear within a few minutes.
-5. **Transmit test:** CommsUnit keys the radio briefly. Check it transmits and unkeys.
+1. **What the station is for:** APRS, Winlink, a map display, an emergency net, or a mix. The steps after this are only the ones you need.
+2. **Your callsign**, with an SSID if you like (`WA7JH-10`).
+3. **How your radio connects:** USB cable to the radio, sound card interface, or hardware TNC. Pick your radio or TNC from the list; CommsUnit fills in the sound card and push to talk.
+4. **Your location:** an address, a grid square or coordinates.
+5. **Receive test:** listen on 144.390 MHz (North America). Packets should appear within a few minutes.
+6. **Transmit test:** CommsUnit keys the radio briefly. Check it transmits and unkeys.
 
-![The first-time setup guide, step 1: your callsign](images/setup-wizard.jpg)
+![The first-time setup guide, step 1: what the station is for](images/setup-wizard.jpg)
 
 Run it again any time from **Configuration > Run first-time setup**.
 

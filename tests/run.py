@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Runs CommsUnit with stand-in aircraft, ships and weather, opens it in Chrome, and checks what matters most.
+The release build runs this on Windows before anything is published.
+
+Usage:  python tests/run.py build/CommsUnit.exe        (on Linux it's started with mono)
+Needs:  pip install playwright numpy pillow, and Google Chrome
+"""
+import io, json, os, re, shutil, socket, subprocess, sys, tempfile, time, traceback, urllib.error, urllib.request
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fakes import Fakes, SHIP
+
+EXE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'build/CommsUnit.exe')
+ONLY = sys.argv[2] if len(sys.argv) > 2 else ''
+work = tempfile.mkdtemp(prefix='commsunit-test-')
+fakes = Fakes()
+TOKEN = 'testtoken'
+
+
+def free():
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+
+
+class Copy:
+    """One running CommsUnit with its own data folder."""
+    def __init__(self, name, call, extra=None):
+        self.name, self.port, self.dir = name, free(), os.path.join(work, name)
+        tools = os.path.join(self.dir, 'tools'); os.makedirs(tools)
+        with open(os.path.join(tools, 'direwolf.conf'), 'w') as f: f.write(f'MYCALL {call}\n')
+        for f in ('direwolf', 'direwolf.exe'): open(os.path.join(tools, f), 'w').close()     # never started: autoStart is off
+        with open(os.path.join(self.dir, 'settings.json'), 'w') as f: json.dump({**fakes.settings(), 'autoStart': 'false', **(extra or {})}, f)
+        self.log = open(os.path.join(self.dir, 'out.txt'), 'wb')
+        cmd = ([] if os.name == 'nt' else ['mono']) + [EXE, '--no-browser', '--port', str(self.port), '--token', TOKEN, '--fake-devices', '--service', '--tools', tools, '--data', self.dir]
+        self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=self.log)
+        for _ in range(120):
+            if self.proc.poll() is not None: raise SystemExit(f'{name} stopped with {self.proc.returncode}:\n' + self.tail())
+            try: self.api('/api/ping'); return
+            except OSError: time.sleep(.5)
+        raise SystemExit(f'{name} never answered:\n' + self.tail())
+
+    def tail(self):
+        out = ''
+        for f in ('out.txt', 'studio.log'):
+            try: out += open(os.path.join(self.dir, f), encoding='utf-8', errors='replace').read()[-3000:]
+            except OSError: pass
+        return out
+
+    def raw(self, path):
+        return urllib.request.urlopen(f'http://127.0.0.1:{self.port}{path}{"&" if "?" in path else "?"}t={TOKEN}', timeout=30).read()
+
+    def api(self, path, body=None):
+        q = urllib.request.Request(f'http://127.0.0.1:{self.port}{path}', json.dumps(body).encode() if body is not None else None, {'X-Token': TOKEN, 'Content-Type': 'application/json'})
+        return json.load(urllib.request.urlopen(q, timeout=30))
+
+    def page(self, browser, width=1366, height=768):
+        c = browser.new_context(viewport={'width': width, 'height': height}); p = c.new_page(); p.set_default_timeout(15000)
+        p.on('pageerror', lambda e: page_errors.append(f'{self.name}: {e.stack or e}')); p.asked = []
+        p.on('request', lambda r: p.asked.append(r.url.split('?')[0].split(str(self.port))[-1]))
+        p.goto(f'http://127.0.0.1:{self.port}/?t={TOKEN}'); p.wait_for_function("()=>typeof go==='function'&&!!document.querySelector('section[data-page].on')"); p.wait_for_timeout(2500)
+        return p
+
+
+page_errors, results = [], []
+
+
+def check(name):
+    def deco(f):
+        if ONLY and ONLY not in name: return f
+        t = time.time()
+        try: f(); results.append((name, None)); print(f'  ok    {name}  ({time.time() - t:.1f} s)', flush=True)
+        except Exception as e:
+            results.append((name, str(e) or type(e).__name__)); print(f'  FAIL  {name}: {e or type(e).__name__}', flush=True); traceback.print_exc(limit=-1) if not isinstance(e, AssertionError) else None
+        return f
+    return deco
+
+
+def wait(f, what, secs=20):
+    end = time.time() + secs; last = None
+    while time.time() < end:
+        last = f()
+        if last: return last
+        time.sleep(.3)
+    raise AssertionError(f'{what} (last: {last!r})')
+
+
+SECRETS = {'isPass': '24681', 'sharePin': '773311', 'oaToken': 'tok-aaaa-bbbb', 'isAlsoPass': '13579'}
+
+
+def main(browser, a, b):
+    pa = a.page(browser)
+    ev = lambda s, arg=None, p=None: (p or pa).evaluate(s, arg)
+
+    @check('the window opens with few requests')
+    def _():
+        n = [r for r in pa.asked if r.startswith('/api/')]; assert len(n) <= 25, f'{len(n)} requests: {sorted(n)}'
+
+    @check('every page opens')
+    def _():
+        for k in ev("()=>$$('.nav[data-go]').map(n=>n.dataset.go)"):
+            ev('k=>go(k)', k); pa.wait_for_timeout(150); assert ev("()=>$('section[data-page].on').dataset.page") == k, k
+        assert not page_errors, page_errors
+
+    @check('every field and button has a name')
+    def _():
+        bad = ev("""()=>[...document.querySelectorAll('input:not([type=hidden]),select,textarea')].filter(e=>!e.labels?.length&&!e.getAttribute('aria-label')&&!e.title&&!e.getAttribute('aria-labelledby')).map(e=>e.id||e.outerHTML.slice(0,80))""")
+        assert not bad, bad
+
+    @check('side menu: your pages, More, and stars')
+    def _():
+        ev("()=>go('station')"); assert pa.is_visible('[data-go=map]') and not pa.is_visible('[data-go=tt]')
+        pa.click('#navMoreBtn'); assert pa.is_visible('[data-go=tt]')
+        pa.click('#navEdit'); pa.click('[data-navpin=tt]'); pa.click('#navEdit'); pa.click('#navMoreBtn'); assert pa.is_visible('[data-go=tt]') and not pa.is_visible('[data-go=cmd]')
+        ev("()=>go('cmd')"); assert pa.is_visible('[data-go=cmd]'), "the page you're on isn't in the menu"
+        ev("()=>go('station')"); assert not pa.is_visible('[data-go=cmd]')
+
+    a.api('/api/ais', {'aisSource': 'remote', 'aisShow': 'true', 'aisHost': '127.0.0.1', 'aisPort': fakes.ais, 'aisProto': 'tcp'})
+
+    @check('the map gets the window, and Layers opens over it')
+    def _():
+        ev("()=>go('map')"); wait(lambda: ev('()=>!!MAP.map'), 'no map'); pa.wait_for_timeout(800)
+        h = ev("()=>[$('#mapBox').getBoundingClientRect().height,innerHeight]"); assert h[0] / h[1] > .78, h
+        assert not pa.is_visible('#layers'); pa.click('#mapCtlToggle'); assert pa.is_visible('#layers')
+        r = ev("()=>{const p=$('#layers').getBoundingClientRect(),b=$('#mapBox').getBoundingClientRect();return p.top>=b.top&&p.bottom<=b.bottom&&p.right<=b.right}"); assert r, 'the panel sticks out of the map'
+        for t in ('Aircraft', 'Marine', 'Weather', 'Map', 'APRS'):
+            pa.click(f'[data-lytab={t}]'); pa.wait_for_timeout(60)
+            assert ev("()=>{const b=$('#layers').getBoundingClientRect(),m=$('#mapBox').getBoundingClientRect();return b.bottom<=m.bottom+1}"), t
+        pa.click('[data-lytab=Weather]'); pa.click('[data-star=mapSnow]'); assert pa.is_visible('[data-fav=mapSnow]')
+        pa.click('#lyClose'); assert not pa.is_visible('#layers')
+        was = ev("()=>$('#mapShips').checked"); pa.click('[data-fav=mapShips]'); assert ev("()=>$('#mapShips').checked") != was; pa.click('[data-fav=mapShips]')
+
+    @check('the map works from the keyboard')
+    def _():
+        pa.focus('#mapBox'); pa.keyboard.press('l'); assert pa.is_visible('#layers'); pa.keyboard.press('Escape'); assert not pa.is_visible('#layers')
+        pa.focus('#mapBox'); pa.keyboard.press('o'); pa.keyboard.press('Enter'); assert pa.is_visible('#objDlg'), 'Enter did not place an object'; ev('()=>OBJ.close()')
+
+    @check('ships and buoys show, with when they were heard')
+    def _():
+        wait(lambda: ev(f"()=>!!MAP.ents['sh:{SHIP}']"), 'no ship'); wait(lambda: ev("()=>!!MAP.ents['at:993692000']||Object.keys(MAP.ents).some(k=>/993692000/.test(k))"), 'no buoy')
+        assert 'Last heard' in ev(f"()=>LH.html(MAP.ents['sh:{SHIP}'])")
+
+    ship = lambda p: ev(f"()=>{{const e=MAP.ents['sh:{SHIP}'];return e&&[e.label,shipTypeName(e),shipKind(e)]}}", p=p)
+
+    @check('a ship: AIS first, or always yours')
+    def _():
+        mine = lambda **k: a.api('/api/ais', dict(mineMmsi=SHIP, name='PACIFIC HERON', kind='tug', **k))
+        mine(); wait(lambda: ship(pa) == ['PACIFIC HERON', 'Tug', 'tug'], 'your name and type'); fakes.static = ('REAL NAME', 70)
+        wait(lambda: ship(pa) == ['REAL NAME', 'Cargo', 'cargo'], 'AIS did not take over', 30)
+        mine(nameAlways=True, kindAlways=True); wait(lambda: ship(pa) == ['PACIFIC HERON', 'Tug', 'tug'], 'yours did not win')
+        a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': ''}); wait(lambda: ship(pa) == ['REAL NAME', 'Cargo', 'cargo'], 'back to AIS')
+
+    px = lambda d: Image.open(io.BytesIO(d)).convert('RGBA').getpixel((128, 128))
+
+    @check('radar: rain keeps its colors, snow gets its own')
+    def _():
+        west, east = '/8/39/89.png', '/8/42/89.png'     # rain at the coast, snow inland
+        assert px(a.raw('/wx/nexrad-n0q-900913' + east))[:3] == (0x0B, 0x84, 0x0E)
+        assert px(a.raw('/wxs/nexrad-n0q-900913' + west))[:3] == (0x0B, 0x84, 0x0E), 'rain was recolored'
+        r, g, bl, al = px(a.raw('/wxs/nexrad-n0q-900913' + east)); assert bl > 200 and bl > g, f'snow is {r, g, bl}'
+        assert px(a.raw('/wxg/8/42/89.png'))[:3] == (99, 169, 205), 'snow depth'
+        n = Image.open(io.BytesIO(a.raw('/names/8/42/89.png?dark=1'))).convert('RGBA'); assert n.getpixel((120, 101))[3] > 200 and n.getpixel((20, 20))[3] == 0, 'names on top'
+
+    @check('questions use our own window')
+    def _():
+        ev("()=>{window.__a=null;ASK.yes('Delete this test? It is only a test.').then(v=>__a=v)}"); assert pa.inner_text('#askYes') == 'Delete'; pa.keyboard.press('Escape'); wait(lambda: ev('()=>__a===false'), 'Escape is not No')
+        ev("()=>{window.__a=null;ASK.text('Name for it','x').then(v=>__a=v)}"); pa.fill('#askIn', 'NET'); pa.keyboard.press('Enter'); wait(lambda: ev("()=>__a==='NET'"), 'text')
+        src = a.raw('/').decode('utf-8'); assert not re.search(r"(?<![\w.])(?:confirm|prompt)\(", src), 'a plain browser box is back'
+
+    @check('a deleted conversation can be put back')
+    def _():
+        ev("()=>{go('messages');MSG.convs['W1TST']={call:'W1TST',items:[{text:'hi',dir:'in',ts:1}],unread:0};MSG.cur='W1TST';MSG.render();$('#thrDelete').onclick()}"); assert not ev("()=>MSG.convs['W1TST']"); pa.click('#toast button'); assert ev("()=>!!MSG.convs['W1TST']")
+
+    @check('the problem report has no secrets')
+    def _():
+        t = a.api('/api/report')['text']; assert 'End of the log' in t and 'CommsUnit ' in t
+        for k, v in SECRETS.items(): assert v not in t, k
+        assert TOKEN not in t, 'the window key'
+        ev("()=>go('station')"); ev('()=>REPORT.open()'); wait(lambda: 'Noticed in this window' in ev("()=>$('#repText').value"), 'report window'); ev("()=>$('#repDlg').close()")
+
+    @check('setup asks only what is needed')
+    def _():
+        ev('()=>WIZ.open()'); wait(lambda: pa.is_visible('#wPurpose'), 'no first question'); pa.check('#wPurpose [value=map]'); assert ev('()=>WIZ.order.join()') == '5,2,6'
+        pa.check('#wPurpose [value=aprs]'); assert ev('()=>WIZ.order.join()') == '5,0,1,2,3,6'; pa.uncheck('#wPurpose [value=aprs]')
+        pa.click('#wNext'); wait(lambda: pa.is_visible('#wLat'), 'location'); ev('()=>WIZ.close()')
+        ev("()=>go('setup')"); wait(lambda: ev("()=>!!$('#cfgPurpose')"), 'no purpose line'); pa.wait_for_timeout(300)
+        vis = lambda: ev("()=>$$('#cfgNav .cfgitem').filter(b=>!b.hidden).map(b=>b.dataset.cfg)")
+        assert 'wl' not in vis() and 'radio' in vis(), vis(); pa.check('#cfgAll'); assert 'wl' in vis(), vis(); pa.uncheck('#cfgAll')
+        a.api('/api/settings', {'purpose': ''})
+
+    @check('choices are kept after a reload')
+    def _():
+        ev("()=>go('map')"); ev("()=>{for(const i of ['#mapSnow','#mapDark'])if(!$(i).checked)$(i).click()}"); pa.wait_for_timeout(300); pa.reload(); pa.wait_for_timeout(3500)
+        assert ev("()=>[$('#mapSnow').checked,$('#mapDark').checked,LAYERS.fav.includes('mapSnow'),NAVM.now().includes('tt'),$('section[data-page].on').dataset.page]") == [True, True, True, True, 'map']
+
+    @check('the shared map: PIN, items and weather')
+    def _():
+        sh = a.api('/api/share', {'action': 'set', 'on': True, 'port': free()}); base = f"http://127.0.0.1:{sh['port']}"
+        try: urllib.request.urlopen(base + '/items.json'); raise AssertionError('let in without the PIN')
+        except urllib.error.HTTPError as e: assert e.code == 403
+        for w, h in ((1200, 800), (390, 780)):
+            s = browser.new_context(viewport={'width': w, 'height': h}).new_page(); s.on('pageerror', lambda e: page_errors.append(f'shared map: {e}')); s.goto(f"{base}/?pin={sh['pin']}"); s.wait_for_timeout(3000)
+            s.click('#showBtn'); s.check('[data-opt=wxRadar]'); s.check('[data-opt=wxFlake]'); s.click('#showBtn'); s.wait_for_timeout(500); assert s.evaluate("()=>!!WXMAP.l.radar&&!document.getElementById('wxKey').hidden")
+            assert s.evaluate(f"()=>!!ents['ship:{SHIP}']"), 'no ship on the shared map'; s.context.close()
+        d = urllib.request.urlopen(f"{base}/wxr/1/14/2690/5720.png?pin={sh['pin']}").read(); assert px(d)[2] > 200, 'the Roku picture'
+
+    @check('two linked copies: share a ship name, and move an object')
+    def _():
+        pb = b.page(browser); la, lb = free(), free()
+        ev("()=>{const f=LINK.showCode.bind(LINK);LINK.showCode=e=>{window.__code=e.code;f(e)}}")
+        a.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Field 1', 'port': la}); b.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Base', 'port': lb}); time.sleep(1.5)
+        tok = b.api('/api/links', {'action': 'pair', 'addr': '127.0.0.1', 'port': la})['token']; code = wait(lambda: ev('()=>window.__code'), 'no pairing code'); b.api('/api/links', {'action': 'code', 'token': tok, 'code': code})
+        wait(lambda: b.api('/api/links').get('linkedCount') == 1, 'not linked')
+        b.api('/api/ais', {'aisSource': 'remote', 'aisShow': 'true', 'aisHost': '127.0.0.1', 'aisPort': fakes.ais, 'aisProto': 'tcp'}); a.api('/api/ais', {'mineMmsi': SHIP, 'name': 'SHARED NAME', 'nameAlways': True})
+        ev("()=>go('map')", p=pb); wait(lambda: (ship(pb) or [''])[0] == 'SHARED NAME', 'the name did not cross', 40)
+        a.api('/api/objects', {'name': 'SHELTER 1', 'oldName': '', 'lat': 47.6, 'lon': -122.6, 'sym': '/h', 'comment': 'Open', 'every': 10, 'path': 'WIDE2-1', 'via': 'rf', 'from': 'W7TST-1'})
+        wait(lambda: any(x['call'] == 'W7TST-1' for x in b.api('/api/objects?linked=1')['linked']), 'the call did not cross')
+        ev("async()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());await LNKOBJ.load();MAP.map.setView([47.6,-122.6],11);MESH.onLine('W7TST-1>APDW18:;SHELTER 1*232126z4736.00N/12236.00WhOpen',Date.now(),'','rf','')}", p=pb); pb.wait_for_timeout(800)
+        assert ev("()=>LNKOBJ.can(MAP.ents['obj:SHELTER 1'])", p=pb), "can't be dragged"
+        q = ev("()=>{const r=MAP.marks['obj:SHELTER 1'].getElement().getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}", p=pb)
+        pb.mouse.move(*q); pb.mouse.down(); pb.mouse.move(q[0] + 40, q[1] + 30, steps=5); pb.mouse.move(q[0] + 90, q[1] + 60, steps=5); pb.mouse.up()
+        pb.wait_for_selector('.leaflet-popup [data-y]'); assert 'Move SHELTER 1 for Field 1?' in pb.inner_text('.leaflet-popup-content'); pb.click('.leaflet-popup [data-y]')
+        wait(lambda: abs(a.api('/api/objects')['objects'][0]['lat'] - 47.6) > .001, 'the owner did not move it')
+
+    @check('no errors in any window')
+    def _(): assert not page_errors, page_errors
+
+
+copies = []
+try:
+    print('CommsUnit checks:', EXE, flush=True)
+    copies = [Copy('a', 'W7TST-1', SECRETS), Copy('b', 'W7TST-2')]
+    with sync_playwright() as p:
+        br = p.chromium.launch(channel='chrome', args=['--no-sandbox']); main(br, *copies); br.close()
+finally:
+    for c in copies:
+        c.proc.kill(); c.proc.wait(); c.log.close()
+bad = [r for r in results if r[1]]
+if bad:
+    for c in copies: print(f'---- {c.name}\n{c.tail()}')
+shutil.rmtree(work, ignore_errors=True)
+print(f'{len(results) - len(bad)} of {len(results)} checks passed')
+sys.exit(1 if bad or not results else 0)

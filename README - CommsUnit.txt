@@ -1016,6 +1016,36 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.60.0
+---------------------
+The map comes first:
+- The map fills the window. Its controls moved into Layers, a panel that opens
+  over the map, with tabs for APRS, Aircraft, Marine, Weather and Map.
+- Favorites along the top of the map turn a layer on or off with one click.
+  Click a star in Layers to choose yours.
+- The color key can be folded away.
+
+Easier to find your way:
+- The side menu shows your everyday pages, and the rest are under More. Choose
+  your own with Choose your pages.
+- First-time setup asks what the station is for, and then only what that needs.
+  Configuration can show only the sections you use: Show only what I use, under
+  its menu. Until you choose, everything shows as before.
+- Questions appear in CommsUnit's own window. Deleting a conversation or a
+  geofence can be undone.
+
+When something goes wrong:
+- Copy a problem report, on problem cards and under App behavior: versions,
+  connections, what went wrong and the end of the log, without passwords or keys.
+- CommsUnit tells you if it can't save a setting, a form or a test tone's stop.
+
+Also:
+- The window opens with far fewer requests, which helps slow computers.
+- Every field has a name for screen readers, and the map works from the keyboard.
+- Night mode's small text is easier to read.
+- Every release is now tested on Windows, with pretend aircraft, ships, weather
+  and two linked stations, before it's published.
+
 What's new in 3.59.1
 ---------------------
 - Browse: the file window opens on top. It could open hidden under CommsUnit.

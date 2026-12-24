@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.59.1.0")]
+[assembly: AssemblyVersion("3.60.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.59.1.0")]
+[assembly: AssemblyFileVersion("3.60.0.0")]
 
 namespace CommsUnit
 {
@@ -76,14 +76,14 @@ namespace CommsUnit
             }
             // Formerly Dire Wolf Studio: copy its settings, maps, objects and backups over the first time (the old folder is left as it was).
             string oldDir = Path.Combine(local, "DireWolfStudio"); bool migrated = false;
-            try { if (!Directory.Exists(AppDataDir) && Directory.Exists(oldDir)) { CopyDir(oldDir, AppDataDir); migrated = true; } } catch { }
-            try { Directory.CreateDirectory(AppDataDir); } catch { }
+            try { if (!Directory.Exists(AppDataDir) && Directory.Exists(oldDir)) { CopyDir(oldDir, AppDataDir); migrated = true; } } catch (Exception qx) { Noticed.Note(qx); }
+            try { Directory.CreateDirectory(AppDataDir); } catch (Exception qx) { Noticed.Note(qx); }
             Log.Start(Path.Combine(AppDataDir, "studio.log"));
             if (migrated) Log.Write("Copied settings from the Dire Wolf Studio folder (" + oldDir + ")");
             if (IsWindows && Saver.IsSaverStart(args)) { try { return Saver.Run(args); } catch (Exception ex) { Log.Write("Screen saver: " + ex.Message); return 1; } }
 
             Jobs.DwLogPath = Path.Combine(AppDataDir, "direwolf.log");   // everything Dire Wolf prints, for troubleshooting
-            try { if (File.Exists(Jobs.DwLogPath) && new FileInfo(Jobs.DwLogPath).Length > 2 * 1024 * 1024) { File.Copy(Jobs.DwLogPath, Jobs.DwLogPath + ".old", true); File.Delete(Jobs.DwLogPath); } } catch { }
+            try { if (File.Exists(Jobs.DwLogPath) && new FileInfo(Jobs.DwLogPath).Length > 2 * 1024 * 1024) { File.Copy(Jobs.DwLogPath, Jobs.DwLogPath + ".old", true); File.Delete(Jobs.DwLogPath); } } catch (Exception qx) { Noticed.Note(qx); }
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Fatal(e.ExceptionObject as Exception);
             if (ServiceMode && IsWindows && !Environment.UserInteractive) { Log.Write("Starting as a Windows service"); System.ServiceProcess.ServiceBase.Run(new CuService(args)); return 0; }
             try { return Run(args); }
@@ -93,7 +93,7 @@ namespace CommsUnit
         static void CopyDir(string from, string to)
         {
             Directory.CreateDirectory(to);
-            foreach (var f in Directory.GetFiles(from)) { var n = Path.GetFileName(f); if (n == "instance.txt") continue; try { File.Copy(f, Path.Combine(to, n), false); } catch { } }
+            foreach (var f in Directory.GetFiles(from)) { var n = Path.GetFileName(f); if (n == "instance.txt") continue; try { File.Copy(f, Path.Combine(to, n), false); } catch (Exception qx) { Noticed.Note(qx); } }
             foreach (var d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)));
         }
 
@@ -110,7 +110,7 @@ namespace CommsUnit
                         "\n\nDetails are in " + Log.FilePath, "CommsUnit",
                         System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
                 }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
             }
             Environment.Exit(1);
         }
@@ -138,8 +138,8 @@ namespace CommsUnit
 
             if (IsWindows)
             {
-                try { SetProcessDPIAware(); } catch { }
-                try { System.Windows.Forms.Application.EnableVisualStyles(); } catch { }
+                try { SetProcessDPIAware(); } catch (Exception qx) { Noticed.Note(qx); }
+                try { System.Windows.Forms.Application.EnableVisualStyles(); } catch (Exception qx) { Noticed.Note(qx); }
             }
 
             // Just restarted (an update, or Restart the service): the same address and token as before.
@@ -150,14 +150,14 @@ namespace CommsUnit
             // shortcut never starts a second station. It waits for the service to answer, then shows its tray icon or window.
             if (!restarted && !ServiceMode && IsWindows && (openBrowser || TrayOnly || Background))
             {
-                string svcState = "none"; try { svcState = Convert.ToString(WinService.Status()["state"]); } catch { }
-                if (svcState != "none" && Background) try { if (Startup.Enabled) { Startup.Enabled = false; Log.Write("The CommsUnit service is installed: turned off the old \"start at sign-in\" (the service starts the station; the tray icon shows at sign-in)"); } } catch { }
+                string svcState = "none"; try { svcState = Convert.ToString(WinService.Status()["state"]); } catch (Exception qx) { Noticed.Note(qx); }
+                if (svcState != "none" && Background) try { if (Startup.Enabled) { Startup.Enabled = false; Log.Write("The CommsUnit service is installed: turned off the old \"start at sign-in\" (the service starts the station; the tray icon shows at sign-in)"); } } catch (Exception qx) { Noticed.Note(qx); }
                 if (svcState == "running" || svcState == "starting")
                 {
                     string instPath = Path.Combine(AppDataDir, "instance.txt"); bool up = false;
                     for (int i = 0; i < 120 && !up; i++)
                     {
-                        string cur = ""; try { cur = File.ReadAllText(instPath).Trim(); } catch { }
+                        string cur = ""; try { cur = File.ReadAllText(instPath).Trim(); } catch (Exception qx) { Noticed.Note(qx); }
                         up = cur.Length > 0 && SelfTest(cur);
                         if (!up) { if (i == 0) Log.Write("Waiting for the CommsUnit service to answer"); Thread.Sleep(1000); }
                     }
@@ -181,11 +181,11 @@ namespace CommsUnit
             if (!restarted && (openBrowser || TrayOnly || Background) && !ServiceMode && File.Exists(instFile))
             {
                 string old = "";
-                try { old = File.ReadAllText(instFile).Trim(); } catch { }
+                try { old = File.ReadAllText(instFile).Trim(); } catch (Exception qx) { Noticed.Note(qx); }
                 if (old.Length > 0 && SelfTest(old))
                 {
                     bool svc = false;
-                    try { var u = new Uri(old); using (var wc = new WebClient()) svc = wc.DownloadString("http://127.0.0.1:" + u.Port + "/api/service" + u.Query).Contains("\"thisIsService\":true"); } catch { }
+                    try { var u = new Uri(old); using (var wc = new WebClient()) svc = wc.DownloadString("http://127.0.0.1:" + u.Port + "/api/service" + u.Query).Contains("\"thisIsService\":true"); } catch (Exception qx) { Noticed.Note(qx); }
                     if (svc && IsWindows && Settings.Get("svcTray") != "false") { Log.Write("The Windows service is running; showing its tray icon" + (TrayOnly || Background ? "" : " and opening its window")); ServiceTray.Run(!(TrayOnly || Background)); return 0; }
                     if (Background || TrayOnly) { Log.Write("Already running; background start skipped."); return 0; }
                     Log.Write("Another copy is running at " + old + "; opening its window.");
@@ -197,7 +197,7 @@ namespace CommsUnit
 
             if (ServiceMode && !restarted && File.Exists(instFile))
             {
-                string old = ""; try { old = File.ReadAllText(instFile).Trim(); } catch { }
+                string old = ""; try { old = File.ReadAllText(instFile).Trim(); } catch (Exception qx) { Noticed.Note(qx); }
                 if (old.Length > 0 && SelfTest(old))
                 {
                     Log.Write("Service: a copy started by hand is running; asking it to hand over");
@@ -214,7 +214,7 @@ namespace CommsUnit
                     if (HasTool(d, "direwolf")) { ToolDir = d; break; }
             }
             ToolDir = ToolDir.TrimEnd('\\', '/');
-            try { foreach (var cf in Directory.GetFiles(ToolDir, "*.conf")) ConfMeta.Migrate(cf); } catch { }
+            try { foreach (var cf in Directory.GetFiles(ToolDir, "*.conf")) ConfMeta.Migrate(cf); } catch (Exception qx) { Noticed.Note(qx); }
             Log.Write("Dire Wolf folder: " + ToolDir + (HasTool(ToolDir, "direwolf") ? "" : " (direwolf not found here)"));
 
             if (Token == null)
@@ -242,7 +242,7 @@ namespace CommsUnit
             Ais.AutoStart();
             Drones.AutoStart();
             Sdr.AutoStart();
-            try { File.WriteAllText(instFile, url); } catch { }
+            try { File.WriteAllText(instFile, url); } catch (Exception qx) { Noticed.Note(qx); }
 
             if (!SelfTest(url))
             {
@@ -287,7 +287,7 @@ namespace CommsUnit
 
             Log.Write("Exiting");
             Jobs.KillAll();
-            try { File.Delete(instFile); } catch { }
+            try { File.Delete(instFile); } catch (Exception qx) { Noticed.Note(qx); }
             return 0;
         }
 
@@ -330,8 +330,8 @@ namespace CommsUnit
         static IEnumerable<string> SafeDirs(string root)
         {
             var list = new List<string>();
-            try { list.AddRange(Directory.GetDirectories(root)); } catch { }
-            try { var p = Directory.GetParent(root.TrimEnd('\\', '/')); if (p != null) list.Add(p.FullName); } catch { }
+            try { list.AddRange(Directory.GetDirectories(root)); } catch (Exception qx) { Noticed.Note(qx); }
+            try { var p = Directory.GetParent(root.TrimEnd('\\', '/')); if (p != null) list.Add(p.FullName); } catch (Exception qx) { Noticed.Note(qx); }
             return list;
         }
 
@@ -370,6 +370,69 @@ namespace CommsUnit
         }
     }
 
+    // 3.60.0: problems CommsUnit works around by itself. Each is counted with where it happened and the last message, for the
+    // problem report; nothing is shown for them, and the log isn't filled with them.
+    static class Noticed
+    {
+        class Seen { public long N; public string Last; public DateTime At; }
+        static readonly Dictionary<string, Seen> all = new Dictionary<string, Seen>();
+        public static void Note(Exception ex, [System.Runtime.CompilerServices.CallerMemberName] string who = "", [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+        {
+            try
+            {
+                string k = who + " (" + line + ")";
+                lock (all) { Seen v; if (!all.TryGetValue(k, out v)) all[k] = v = new Seen(); v.N++; v.At = DateTime.Now; v.Last = ex.GetType().Name + ": " + ex.Message; }
+            }
+            catch { }
+        }
+        public static List<string> Lines()
+        {
+            lock (all) return all.OrderByDescending(x => x.Value.At).Take(80).Select(x => x.Value.N + " x  " + x.Value.At.ToString("HH:mm:ss") + "  " + x.Key + "  " + (x.Value.Last.Length > 200 ? x.Value.Last.Substring(0, 200) : x.Value.Last).Replace("\r", " ").Replace("\n", " ")).ToList();
+        }
+    }
+
+    // 3.60.0: the problem report: versions, what's connected, what went wrong, and the end of the log, as plain text to paste to
+    // whoever is helping. Secrets are taken out twice: only settings known to be harmless are listed, and every saved
+    // password, key and PIN is searched for in the whole text and blanked.
+    static class ProblemReport
+    {
+        static readonly System.Text.RegularExpressions.Regex Secret = new System.Text.RegularExpressions.Regex("pass|pin|token|secret|licen|^wlMps$|key", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly string[] Plain = { "acTypeLookup", "adsb", "adsbMode", "adsbSource", "aisProto", "aisShow", "aisSource", "aisWebOn", "autoAnswer", "autoRestart", "autoStart", "clock", "clockUtc", "digiMode", "droneSource", "historyDays", "igOn", "igTx",
+            "isRxConn", "isTx", "keepRunning", "kissBaud", "linkOn", "mapPackMode", "offlineMode", "purpose", "shareOn", "sharePort", "stdPorts", "svcTray", "tncType", "unattended", "units", "updAuto", "wlAprsShare", "wlArdop", "wlAuto", "wlVia", "wxOn" };
+        static string Scrub(string t)
+        {
+            foreach (var kv in Settings.All())
+            {
+                if (!Secret.IsMatch(kv.Key) || kv.Value == null) continue; string v = kv.Value.ToString().Trim();
+                if (v.Length >= 4 && v != "true" && v != "false") t = t.Replace(v, "[hidden]");
+            }
+            if (Program.Token != null && Program.Token.Length >= 8) t = t.Replace(Program.Token, "[hidden]");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"([?&](?:t|pin|token|key|pass\w*)=)[^&\s""']+", "$1[hidden]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"\b(pass(?:word|code)?|pin|passphrase|registration(?: key| code)?|IGLOGIN\s+\S+)(\s*[:=]\s*|\s+(?=[A-Z0-9-]*\d))\S+", "$1$2[hidden]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<![\d.:])(-?\d{1,3}\.\d)\d{2,}(?=[^\d.]|$)", "$1");   // positions to about 6 miles
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"\b\d{4}\.\d{2}[NS](.)\d{5}\.\d{2}[EW]", "[position]");
+            try { var h = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); if (!string.IsNullOrEmpty(h) && h.Length > 4) t = t.Replace(h, "[your folder]"); } catch (Exception qx) { Noticed.Note(qx); }
+            return t;
+        }
+        public static string Text()
+        {
+            var b = new StringBuilder(); Action<string> line = x => b.Append(x).Append('\n');
+            Action<string, Action> part = (name, f) => { line(""); line("== " + name); try { f(); } catch (Exception ex) { line("(couldn't read this: " + ex.Message + ")"); } };
+            line("CommsUnit " + Updater.CurrentText + " problem report, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + " (" + DateTime.UtcNow.ToString("HH:mm") + " UTC)");
+            line(Environment.OSVersion + (Environment.Is64BitProcess ? ", 64-bit" : ", 32-bit") + (Program.ServiceMode ? ", running as a Windows service" : "") + ", up " + Math.Round((DateTime.Now - Process.GetCurrentProcess().StartTime).TotalHours, 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + " h, " + Process.GetCurrentProcess().WorkingSet64 / 1048576 + " MB");
+            part("Radio", () => line("TNC " + (Jobs.TncRunning ? "running" : "stopped") + ", kind " + (Settings.Get("tncType") ?? "Dire Wolf")));
+            part("Connections", () => { foreach (var g in new[] { "services", "local" }) { var st = Net.Status(); if (st.ContainsKey(g)) foreach (var o in (System.Collections.IEnumerable)st[g]) { var d = o as Dictionary<string, object>; if (d == null) continue; Func<string, string> v = k => d.ContainsKey(k) && d[k] != null ? d[k].ToString() : ""; if (v("state") != "unused") line(v("label") + ": " + v("state") + (v("detail").Length > 0 ? " (" + v("detail") + ")" : "") + (v("err").Length > 0 ? " " + v("err") : "")); } } });
+            part("Settings", () => { var all = Settings.All(); foreach (var k in Plain) if (all.ContainsKey(k) && all[k] != null && all[k].ToString().Length > 0) line(k + " = " + all[k]); });
+            part("Worked around by itself", () => { var l = Noticed.Lines(); if (l.Count == 0) line("Nothing"); foreach (var x in l) line(x); });
+            part("End of the log", () =>
+            {
+                string txt; using (var fs = new FileStream(Log.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { fs.Seek(-Math.Min(fs.Length, 30000), SeekOrigin.End); using (var sr = new StreamReader(fs, Encoding.UTF8)) txt = sr.ReadToEnd(); }
+                var ls = txt.Replace("\r", "").Split('\n'); foreach (var x in ls.Skip(Math.Max(1, ls.Length - 200))) line(x);
+            });
+            return Scrub(b.ToString());
+        }
+    }
+
     static class Serial
     {
         // Opens a port with DTR and RTS on, as USB radios and TNCs expect. A port that can't set them is opened without.
@@ -380,7 +443,7 @@ namespace CommsUnit
                 var sp = new System.IO.Ports.SerialPort(port, baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
                 { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 500, WriteTimeout = writeMs, DtrEnable = lines, RtsEnable = lines };
                 try { sp.Open(); return sp; }
-                catch (Exception ex) { try { sp.Dispose(); } catch { } if (!lines || ex is UnauthorizedAccessException) throw; }
+                catch (Exception ex) { try { sp.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } if (!lines || ex is UnauthorizedAccessException) throw; }
             }
         }
         // No answer in time. Windows reports a sleeping Bluetooth link or a stalled write as an IOException, not a timeout.
@@ -450,7 +513,7 @@ namespace CommsUnit
                         sp = new System.IO.Ports.SerialPort(Port, Baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
                         { Handshake = System.IO.Ports.Handshake.None, WriteTimeout = 500 };
                         sp.Open();
-                        try { sp.RtsEnable = false; sp.DtrEnable = false; } catch { }   // don't key anything by accident
+                        try { sp.RtsEnable = false; sp.DtrEnable = false; } catch (Exception qx) { Noticed.Note(qx); }   // don't key anything by accident
                     }
                 }
                 if (Protocol == "anytone")   // the radio expects the mic's heartbeat about once a second, while transmitting too (3.47.1: it used to stop then)
@@ -537,7 +600,7 @@ namespace CommsUnit
             lock (gate)
             {
                 if (sp == null || !sp.IsOpen) return null;
-                try { sp.DiscardInBuffer(); } catch { }
+                try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
                 Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0 }.Concat(cmd).Concat(new byte[] { 0xFD }).ToArray());
                 var buf = new List<byte>(); var until = Stopwatch.StartNew();
                 while (until.ElapsedMilliseconds < ms)
@@ -614,19 +677,19 @@ namespace CommsUnit
             if (sp == null) return -1;
             try
             {
-                try { sp.DiscardInBuffer(); } catch { }
+                try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
                 Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x0F, 0xFD });
                 var buf = new List<byte>(); var until = DateTime.UtcNow.AddMilliseconds(600);
                 while (DateTime.UtcNow < until)
                 {
-                    int n = 0; try { n = sp.BytesToRead; } catch { }
+                    int n = 0; try { n = sp.BytesToRead; } catch (Exception qx) { Noticed.Note(qx); }
                     if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); for (int i = 0; i < got; i++) buf.Add(tmp[i]); }
                     for (int i = 0; i + 6 < buf.Count + 1 && i + 6 <= buf.Count; i++)
                         if (buf[i] == 0xFE && buf[i + 1] == 0xFE && buf[i + 2] == 0xE0 && buf[i + 3] == Civ && buf[i + 4] == 0x0F && i + 6 < buf.Count && buf[i + 6] == 0xFD) return buf[i + 5];
                     Thread.Sleep(30);
                 }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             return -1;
         }
 
@@ -644,7 +707,7 @@ namespace CommsUnit
                     sp.ReadTimeout = 2000; sp.NewLine = "\r";
                     // 3.33.1: over Bluetooth the D75 misses the first command after a quiet spell (Windows brings the
                     // link up on the first bytes), so wake it with ID first and try each command up to three times.
-                    Func<string, string> ask1 = cmd => { try { sp.DiscardInBuffer(); } catch { } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
+                    Func<string, string> ask1 = cmd => { try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
                     try { ask1("ID"); } catch (Exception ex) { if (!Serial.Slow(ex)) throw; Thread.Sleep(300); }
                     Func<string, string> ask = cmd => { for (int t = 1; ; t++) { try { return ask1(cmd); } catch (Exception ex) { if (t >= 3 || !Serial.Slow(ex)) throw; Log.Write("CAT: TH-D74/D75 didn't answer " + cmd.Split(' ')[0] + ", trying again"); Thread.Sleep(400); } } };
                     var cur = ask("FO 0");
@@ -679,7 +742,7 @@ namespace CommsUnit
                 tuning = true;
                 try
                 {
-                    rx.Clear(); try { sp.DiscardInBuffer(); } catch { }
+                    rx.Clear(); try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
                     for (int i = 0; i < 3; i++) { Adata(0x61); Thread.Sleep(500); }
                     var hello = new byte[] { 0x01 }.Concat(Encoding.ASCII.GetBytes("D578UV COM MODE")).ToArray();
                     bool up = false; for (int i = 0; i < 3 && !up; i++) { Adata(hello); up = AdataReply(1000, 0x03, 0x01) != null; }
@@ -763,7 +826,7 @@ namespace CommsUnit
                     lock (gate)
                     {
                         sp.ReadTimeout = 2000; sp.NewLine = "\r";
-                        Func<string, string> ask1 = cmd => { try { sp.DiscardInBuffer(); } catch { } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
+                        Func<string, string> ask1 = cmd => { try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); } sp.Write(cmd + "\r"); return sp.ReadLine().Trim(); };
                         try { ask1("ID"); } catch (Exception ex) { if (!Serial.Slow(ex)) throw; Thread.Sleep(300); }
                         string cur = null; for (int t = 1; t <= 3 && cur == null; t++) { try { cur = ask1("FO 0"); } catch (Exception ex) { if (!Serial.Slow(ex) || (t >= 3 && !(ex is TimeoutException))) throw; Thread.Sleep(400); } }
                         if (cur == null) { TuneError = "the radio didn't answer."; return 0; }
@@ -778,7 +841,7 @@ namespace CommsUnit
                         tuning = true;
                         try
                         {
-                            rx.Clear(); try { sp.DiscardInBuffer(); } catch { }
+                            rx.Clear(); try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
                             for (int i = 0; i < 3; i++) { Adata(0x61); Thread.Sleep(500); }
                             var hello = new byte[] { 0x01 }.Concat(Encoding.ASCII.GetBytes("D578UV COM MODE")).ToArray();
                             bool up = false; for (int i = 0; i < 3 && !up; i++) { Adata(hello); up = AdataReply(1000, 0x03, 0x01) != null; }
@@ -791,7 +854,7 @@ namespace CommsUnit
                 }
                 lock (gate)
                 {
-                    try { sp.DiscardInBuffer(); } catch { }
+                    try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
                     if (Protocol == "icom")
                     {
                         Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x03, 0xFD });
@@ -837,13 +900,13 @@ namespace CommsUnit
 
         public void Close()
         {
-            try { if (keepAlive != null) keepAlive.Dispose(); } catch { }
+            try { if (keepAlive != null) keepAlive.Dispose(); } catch (Exception qx) { Noticed.Note(qx); }
             keepAlive = null;
             lock (gate)
             {
                 if (sp != null || fakeOut != null) { Key(false); Thread.Sleep(50); }   // always leave the radio unkeyed
-                try { if (sp != null) sp.Close(); } catch { }
-                try { if (fakeOut != null) fakeOut.Close(); } catch { }
+                try { if (sp != null) sp.Close(); } catch (Exception qx) { Noticed.Note(qx); }
+                try { if (fakeOut != null) fakeOut.Close(); } catch (Exception qx) { Noticed.Note(qx); }
                 sp = null; fakeOut = null;
             }
         }
@@ -1017,7 +1080,7 @@ namespace CommsUnit
                         for (int n; (n = fs.Read(buf, 0, buf.Length)) > 0; )
                             vt.Feed(new string(chars, 0, dec.GetChars(buf, 0, n, chars, 0)));
                 }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
                 vt.Flush(false);
             }) { IsBackground = true, Name = "pty reader" };
             t.reader.Start();
@@ -1030,7 +1093,7 @@ namespace CommsUnit
                 Thread.Sleep(200);                 // let the last output arrive
                 ClosePseudoConsole(t.hPC);         // ends the output pipe, so the reader finishes
                 t.reader.Join(3000);
-                try { t.input.Dispose(); } catch { }
+                try { t.input.Dispose(); } catch (Exception qx) { Noticed.Note(qx); }
                 CloseHandle(t.hProcess);
                 onExit(t.ExitCode);
             }) { IsBackground = true, Name = "pty wait" }.Start();
@@ -1040,7 +1103,7 @@ namespace CommsUnit
         public bool HasExited { get { return exited; } }
         public bool WaitForExit(int ms) { var end = DateTime.Now.AddMilliseconds(ms); while (!exited && DateTime.Now < end) Thread.Sleep(50); return exited; }
         public void Write(string text) { lock (inGate) { var b = Encoding.UTF8.GetBytes(text); input.Write(b, 0, b.Length); input.Flush(); } }
-        public void CtrlC() { try { Write("\x03"); } catch { } }
+        public void CtrlC() { try { Write("\x03"); } catch (Exception qx) { Noticed.Note(qx); } }
         public void Kill() { if (!exited) TerminateProcess(hProcess, 1); }
     }
 
@@ -1101,7 +1164,7 @@ namespace CommsUnit
                 throw new Exception("Windows didn't report a position within 20 seconds. If this computer has no GPS, Windows uses nearby Wi-Fi networks, which needs Wi-Fi turned on.");
             }
             catch (TargetInvocationException ex) { throw new Exception("Windows location failed: " + (ex.InnerException ?? ex).Message); }
-            finally { try { wType.GetMethod("Stop").Invoke(watcher, null); ((IDisposable)watcher).Dispose(); } catch { } }
+            finally { try { wType.GetMethod("Stop").Invoke(watcher, null); ((IDisposable)watcher).Dispose(); } catch (Exception qx) { Noticed.Note(qx); } }
         }
 
         // A GPS that sends NMEA sentences on a serial or USB COM port. Tries the common speeds when baud is 0.
@@ -1118,7 +1181,7 @@ namespace CommsUnit
                     try { sp.Open(); }
                     catch (UnauthorizedAccessException) { throw new Exception(port + " is in use by another program. If the TNC is reading this GPS, stop the TNC first, or close other GPS software."); }
                     catch (IOException ex) { throw new Exception("Couldn't open " + port + ": " + ex.Message); }
-                    try { sp.DtrEnable = true; } catch { }
+                    try { sp.DtrEnable = true; } catch (Exception qx) { Noticed.Note(qx); }
                     var deadline = DateTime.UtcNow.AddSeconds(b == bauds[0] && bauds.Length > 1 ? 3 : (bauds.Length > 1 ? 2.5 : 8));
                     while (DateTime.UtcNow < deadline)
                     {
@@ -1133,7 +1196,7 @@ namespace CommsUnit
                 }
                 catch (Exception ex) when (ex.Message.Contains(port)) { throw; }
                 catch (Exception ex) { lastErr = ex.Message; }
-                finally { if (sp != null) { try { sp.Close(); } catch { } } }
+                finally { if (sp != null) { try { sp.Close(); } catch (Exception qx) { Noticed.Note(qx); } } }
             }
             if (sawNmea) throw new Exception("The GPS on " + port + " is talking but doesn't have a position fix yet" + (sats >= 0 ? " (" + sats + " satellites)" : "") + ". Give it a clear view of the sky and try again in a minute.");
             throw new Exception("No GPS data on " + port + (baud > 0 ? " at " + baud + " baud" : " at 4800, 9600, 38400 or 115200 baud") + ". Check that this is the GPS's port." + (lastErr != null ? " (" + lastErr + ")" : ""));
@@ -1231,7 +1294,7 @@ namespace CommsUnit
         public static void Migrate()
         {
             if (!Program.IsWindows) return;
-            try { bool old; using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) old = k != null && k.GetValue("DireWolfStudio") != null; if (old) Enabled = true; } catch { }
+            try { bool old; using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) old = k != null && k.GetValue("DireWolfStudio") != null; if (old) Enabled = true; } catch (Exception qx) { Noticed.Note(qx); }
         }
     }
 
@@ -1239,7 +1302,7 @@ namespace CommsUnit
     static class Tray
     {
         static System.Windows.Forms.NotifyIcon current;
-        public static void Hide() { var i = current; if (i != null) try { i.Visible = false; } catch { } }
+        public static void Hide() { var i = current; if (i != null) try { i.Visible = false; } catch (Exception qx) { Noticed.Note(qx); } }
         public static void Run(string url)
         {
             TaskbarId.Start();
@@ -1249,9 +1312,9 @@ namespace CommsUnit
             icon.Text = "CommsUnit";
             var menu = new System.Windows.Forms.ContextMenuStrip();
             menu.Items.Add("Open CommsUnit", null, (s, e) => Ui.Launch(url));
-            menu.Items.Add("Open in my web browser", null, (s, e) => { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { } });
-            menu.Items.Add("Show log file", null, (s, e) => { try { Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true }); } catch { } });
-            menu.Items.Add("Show Dire Wolf's log", null, (s, e) => { try { if (Jobs.DwLogPath != null && File.Exists(Jobs.DwLogPath)) Process.Start(new ProcessStartInfo(Jobs.DwLogPath) { UseShellExecute = true }); } catch { } });
+            menu.Items.Add("Open in my web browser", null, (s, e) => { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception qx) { Noticed.Note(qx); } });
+            menu.Items.Add("Show log file", null, (s, e) => { try { Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true }); } catch (Exception qx) { Noticed.Note(qx); } });
+            menu.Items.Add("Show Dire Wolf's log", null, (s, e) => { try { if (Jobs.DwLogPath != null && File.Exists(Jobs.DwLogPath)) Process.Start(new ProcessStartInfo(Jobs.DwLogPath) { UseShellExecute = true }); } catch (Exception qx) { Noticed.Note(qx); } });
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             menu.Items.Add("Start or stop the TNC", null, (s, e) => { try { if (Jobs.TncRunning) Jobs.StopTnc(); else Jobs.StartTnc(); } catch (Exception ex) { Log.Write("Tray TNC toggle: " + ex.Message); } });
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
@@ -1268,7 +1331,7 @@ namespace CommsUnit
                 if (Program.WindowClosed && !told)
                 {
                     told = true;
-                    try { icon.ShowBalloonTip(6000, "CommsUnit is still running", Jobs.TncRunning ? "The TNC keeps running. Right-click this icon to open the window or quit." : "Right-click this icon to open the window or quit.", System.Windows.Forms.ToolTipIcon.Info); } catch { }
+                    try { icon.ShowBalloonTip(6000, "CommsUnit is still running", Jobs.TncRunning ? "The TNC keeps running. Right-click this icon to open the window or quit." : "Right-click this icon to open the window or quit.", System.Windows.Forms.ToolTipIcon.Info); } catch (Exception qx) { Noticed.Note(qx); }
                 }
                 if (!Program.WindowClosed) told = false;
             };
@@ -1341,7 +1404,7 @@ namespace CommsUnit
                         using (var p = Process.Start(psi))
                         {
                             var outTask = p.StandardOutput.ReadToEndAsync();
-                            if (!p.WaitForExit(10000)) { try { p.Kill(); } catch { } }
+                            if (!p.WaitForExit(10000)) { try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } }
                             lines.AddRange(outTask.Result.Replace("\r", "").Split(new[] { '\n' }));
                         }
                     }
@@ -1828,7 +1891,7 @@ namespace CommsUnit
                     }
                 }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             lock (units) units[id] = res;
             return res;
         }
@@ -1889,7 +1952,7 @@ namespace CommsUnit
         {
             var result = new List<object>();
             var names = new List<string>();
-            try { names.AddRange(System.IO.Ports.SerialPort.GetPortNames()); } catch { }
+            try { names.AddRange(System.IO.Ports.SerialPort.GetPortNames()); } catch (Exception qx) { Noticed.Note(qx); }
             var desc = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); var present = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             // Friendly names (e.g. "...: Standard COM Port (COM5)") come from WMI; give it a few seconds at most.
@@ -1906,7 +1969,7 @@ namespace CommsUnit
                             int b = nm.IndexOf(')', a);
                             if (b < 0) continue;
                             string port = nm.Substring(a + 1, b - a - 1);
-                            lock (desc) { desc[port] = nm; ids[port] = Convert.ToString(mo["DeviceID"]); try { var pr = mo["Present"]; if (pr != null) present[port] = Convert.ToBoolean(pr); } catch { } }
+                            lock (desc) { desc[port] = nm; ids[port] = Convert.ToString(mo["DeviceID"]); try { var pr = mo["Present"]; if (pr != null) present[port] = Convert.ToBoolean(pr); } catch (Exception qx) { Noticed.Note(qx); } }
                         }
                 }
                 catch (Exception ex) { Log.Write("COM port names failed: " + ex.Message); }
@@ -1915,7 +1978,7 @@ namespace CommsUnit
             t.Join(4000);
             lock (desc) foreach (var k in desc.Keys) if (!names.Contains(k)) names.Add(k);
             names = names.Distinct().OrderBy(x => { int v; return int.TryParse(x.Replace("COM", ""), out v) ? v : 999; }).ToList();
-            var live = new HashSet<string>(StringComparer.OrdinalIgnoreCase); try { foreach (var n in System.IO.Ports.SerialPort.GetPortNames()) live.Add(n); } catch { }
+            var live = new HashSet<string>(StringComparer.OrdinalIgnoreCase); try { foreach (var n in System.IO.Ports.SerialPort.GetPortNames()) live.Add(n); } catch (Exception qx) { Noticed.Note(qx); }
             foreach (var p in names)
             {
                 string d, id; bool pr; lock (desc) { desc.TryGetValue(p, out d); ids.TryGetValue(p, out id); if (!present.TryGetValue(p, out pr)) pr = live.Contains(p); }
@@ -1942,7 +2005,7 @@ namespace CommsUnit
         static List<Dictionary<string, object>> Heard0()
         {
             if (heard != null) return heard;
-            try { heard = File.Exists(HeardPath) ? Program.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(HeardPath)) : null; } catch { }
+            try { heard = File.Exists(HeardPath) ? Program.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(HeardPath)) : null; } catch (Exception qx) { Noticed.Note(qx); }
             return heard = heard ?? new List<Dictionary<string, object>>();
         }
         public static void Heard(string src, string to, string text, string via)
@@ -1958,7 +2021,7 @@ namespace CommsUnit
                 if (x0 == null) { x0 = new Dictionary<string, object> { { "from", src }, { "to", to }, { "first", now } }; l.Add(x0); }
                 if (S(x0, "text") != text) x0["first"] = now;
                 x0["text"] = text; x0["last"] = now; x0["via"] = S(x0, "via") == "" || S(x0, "via") == via ? via : "both";
-                try { File.WriteAllText(HeardPath, Program.Json.Serialize(l)); } catch { }
+                try { File.WriteAllText(HeardPath, Program.Json.Serialize(l)); } catch (Exception qx) { Noticed.Note(qx); }
                 if (isNew) Events.Publish(new Dictionary<string, object> { { "type", "bulletin" }, { "from", src }, { "to", to }, { "text", text }, { "via", via }, { "ts", now } });
             }
         }
@@ -2057,14 +2120,14 @@ namespace CommsUnit
 
         public static void Init()
         {
-            try { if (File.Exists(HistPath)) foreach (System.Collections.ArrayList a in Program.Json.Deserialize<System.Collections.ArrayList>(File.ReadAllText(HistPath))) hist.Add(a.Cast<object>().Select(x => Convert.ToDouble(x)).ToArray()); } catch { }
+            try { if (File.Exists(HistPath)) foreach (System.Collections.ArrayList a in Program.Json.Deserialize<System.Collections.ArrayList>(File.ReadAllText(HistPath))) hist.Add(a.Cast<object>().Select(x => Convert.ToDouble(x)).ToArray()); } catch (Exception qx) { Noticed.Note(qx); }
             timer = new Timer(_ => Tick(), null, 30000, 30000);
             Apply();
         }
         public static void Apply()
         {
             int g = ++gen;
-            try { if (udp != null) udp.Close(); } catch { } udp = null;
+            try { if (udp != null) udp.Close(); } catch (Exception qx) { Noticed.Note(qx); } udp = null;
             if (!On) { Set("off", ""); return; }
             th = new Thread(() => Listen(g)) { IsBackground = true, Name = "tempest" }; th.Start();
         }
@@ -2107,7 +2170,7 @@ namespace CommsUnit
                     obs = o; obsAt = now; battery = o[16];
                     hist.Add(new[] { (double)now, o[7], o[8], o[2], o[3], o[4], o[6], double.IsNaN(o[12]) ? 0 : o[12], o[9], o[10], o[11], o[15] });
                     while (hist.Count > 0 && now - hist[0][0] > 48 * 3600000.0) hist.RemoveAt(0);
-                    if (hist.Count % 10 == 0) try { File.WriteAllText(HistPath, Program.Json.Serialize(hist)); } catch { }
+                    if (hist.Count % 10 == 0) try { File.WriteAllText(HistPath, Program.Json.Serialize(hist)); } catch (Exception qx) { Noticed.Note(qx); }
                     if (State != "receiving") Set("receiving", "Receiving from Tempest " + serial + " (" + from + ")");
                     Events.Publish(new Dictionary<string, object> { { "type", "wx" }, { "ts", now } });
                 }
@@ -2195,7 +2258,7 @@ namespace CommsUnit
                 r["hist"] = h5;
             }
             r["lastSent"] = lastSent; r["lastPacket"] = LastPacket;
-            try { var pk = Packet(); if (pk != null) r["preview"] = (WxCall().Length > 0 ? WxCall() : "N0CALL") + ">APDW18:" + pk; } catch { }
+            try { var pk = Packet(); if (pk != null) r["preview"] = (WxCall().Length > 0 ? WxCall() : "N0CALL") + ">APDW18:" + pk; } catch (Exception qx) { Noticed.Note(qx); }
             return r;
         }
 
@@ -2308,7 +2371,7 @@ namespace CommsUnit
             {
                 string key = Math.Round(lat, 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + Math.Round(lon, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 Dictionary<string, object> cache = null;
-                try { cache = Program.Json.DeserializeObject(File.ReadAllText(FilePath)) as Dictionary<string, object>; } catch { }
+                try { cache = Program.Json.DeserializeObject(File.ReadAllText(FilePath)) as Dictionary<string, object>; } catch (Exception qx) { Noticed.Note(qx); }
                 if (cache != null && Convert.ToString(cache.ContainsKey("key") ? cache["key"] : "") == key && cache.ContainsKey("list"))
                     return ((object[])cache["list"]).Cast<Dictionary<string, object>>().ToList();
                 var list = new List<Dictionary<string, object>>();
@@ -2323,7 +2386,7 @@ namespace CommsUnit
                         .Select(x => { double la = Convert.ToDouble(x["lat"]), lo = Convert.ToDouble(x["lon"]); return new Dictionary<string, object> { { "id", Convert.ToString(x["icaoId"]) }, { "name", Convert.ToString(x.ContainsKey("site") ? x["site"] : "") }, { "km", Math.Round(Airports.Km(lat, lon, la, lo), 1) } }; })
                         .OrderBy(x => (double)x["km"]).Take(12).ToList();
                 }
-                try { File.WriteAllText(FilePath, Program.Json.Serialize(new Dictionary<string, object> { { "key", key }, { "list", list } })); } catch { }
+                try { File.WriteAllText(FilePath, Program.Json.Serialize(new Dictionary<string, object> { { "key", key }, { "list", list } })); } catch (Exception qx) { Noticed.Note(qx); }
                 return list;
             }
         }
@@ -2380,7 +2443,7 @@ namespace CommsUnit
         static Timer timer;
         public static void Init()
         {
-            try { foreach (var b in Boxes) if (Call.Length > 0) Directory.CreateDirectory(BoxDir(b)); } catch { }
+            try { foreach (var b in Boxes) if (Call.Length > 0) Directory.CreateDirectory(BoxDir(b)); } catch (Exception qx) { Noticed.Note(qx); }
             timer = new Timer(_ => { Auto(); ListenTick(); }, null, 90000, 60000);
         }
 
@@ -2393,7 +2456,7 @@ namespace CommsUnit
         static Dictionary<string, object> Meta()
         {
             if (meta != null) return meta;
-            try { meta = Program.Json.DeserializeObject(File.ReadAllText(MetaPath)) as Dictionary<string, object>; } catch { }
+            try { meta = Program.Json.DeserializeObject(File.ReadAllText(MetaPath)) as Dictionary<string, object>; } catch (Exception qx) { Noticed.Note(qx); }
             return meta = meta ?? new Dictionary<string, object>();
         }
         static void SaveMeta() { try { Directory.CreateDirectory(Dir); File.WriteAllText(MetaPath, Program.Json.Serialize(meta)); } catch (Exception ex) { Log.Write("Winlink: couldn't save the mailbox notes: " + ex.Message); } }
@@ -2448,7 +2511,7 @@ namespace CommsUnit
         static string BodyText(Msg m)
         {
             var ct = m.Get("Content-Type"); var cs = System.Text.RegularExpressions.Regex.Match(ct, @"charset=""?([\w-]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            Encoding enc = Latin1; if (cs.Success) try { enc = Encoding.GetEncoding(cs.Groups[1].Value); } catch { }
+            Encoding enc = Latin1; if (cs.Success) try { enc = Encoding.GetEncoding(cs.Groups[1].Value); } catch (Exception qx) { Noticed.Note(qx); }
             return enc.GetString(m.Body).Replace("\r\n", "\n");
         }
         static string Addr(string a) { a = (a ?? "").Trim(); if (a.StartsWith("SMTP:", StringComparison.OrdinalIgnoreCase)) return a.Substring(5); return a; }
@@ -2561,7 +2624,7 @@ namespace CommsUnit
                             var dir = BoxDir(box);
                             if (Directory.Exists(dir))
                                 foreach (var f in Directory.GetFiles(dir, "*.b2f"))
-                                    try { var m = Parse(File.ReadAllBytes(f), false); m.Box = box; m.Mid = Path.GetFileNameWithoutExtension(f); m.Mtime = File.GetLastWriteTimeUtc(f); list.Add(WithFiled(Summary(m))); } catch { }
+                                    try { var m = Parse(File.ReadAllBytes(f), false); m.Box = box; m.Mid = Path.GetFileNameWithoutExtension(f); m.Mtime = File.GetLastWriteTimeUtc(f); list.Add(WithFiled(Summary(m))); } catch (Exception qx) { Noticed.Note(qx); }
                         }
                         var counts = Boxes.Concat(Sub("folders").Keys).ToDictionary(b => b, b => (object)Count(b));
                         counts["unread"] = UnreadCount();
@@ -2575,7 +2638,7 @@ namespace CommsUnit
                         // the replies to it, in order
                         var rep = new List<object>();
                         var ids = (s["replies"] as System.Collections.IEnumerable)?.Cast<object>().Select(x => Convert.ToString(x)).ToList() ?? new List<string>();
-                        foreach (var id in ids) foreach (var b in new[] { "sent", "out", "review", "archive" }) { try { if (File.Exists(FileOf(b, id))) { var r = Load(b, id, true); var rs = Summary(r); rs["body"] = BodyText(r); rep.Add(rs); break; } } catch { } }
+                        foreach (var id in ids) foreach (var b in new[] { "sent", "out", "review", "archive" }) { try { if (File.Exists(FileOf(b, id))) { var r = Load(b, id, true); var rs = Summary(r); rs["body"] = BodyText(r); rep.Add(rs); break; } } catch (Exception qx) { Noticed.Note(qx); } }
                         s["thread"] = rep;
                         return s;
                     }
@@ -2707,7 +2770,7 @@ namespace CommsUnit
                         {
                             if (!fs.ContainsKey(id)) throw new Exception("No such folder.");
                             if (Count(id) > 0) throw new Exception("Move the messages out of the folder first.");
-                            fs.Remove(id); try { Directory.Delete(BoxDir(id)); } catch { } SaveMeta();
+                            fs.Remove(id); try { Directory.Delete(BoxDir(id)); } catch (Exception qx) { Noticed.Note(qx); } SaveMeta();
                         }
                         Changed("folders"); return FolderList();
                     }
@@ -2811,7 +2874,7 @@ namespace CommsUnit
                 if (!fs.ContainsKey(fid)) fs[fid] = new Dictionary<string, object> { { "name", Str(d, "fname") }, { "share", share }, { "owner", originName }, { "from", originName }, { "ts", Jobs.Now() } };
                 Directory.CreateDirectory(BoxDir(fid));
                 var path = FileOf(fid, mid);
-                if (removed) { var rec = Sub("filed").ContainsKey(mid) ? Sub("filed")[mid] as Dictionary<string, object> : null; if (rec == null || Str(rec, "by") == Str(d, "by")) { try { File.Delete(path); } catch { } Sub("filed").Remove(mid); } }
+                if (removed) { var rec = Sub("filed").ContainsKey(mid) ? Sub("filed")[mid] as Dictionary<string, object> : null; if (rec == null || Str(rec, "by") == Str(d, "by")) { try { File.Delete(path); } catch (Exception qx) { Noticed.Note(qx); } Sub("filed").Remove(mid); } }
                 else if (!File.Exists(path) && !string.IsNullOrEmpty(Str(d, "b64"))) { File.WriteAllBytes(path, Convert.FromBase64String(Str(d, "b64"))); Sub("filed")[mid] = new Dictionary<string, object> { { "f", fid }, { "by", Str(d, "by") }, { "at", d.ContainsKey("at") ? d["at"] : Jobs.Now() } }; }
                 SaveMeta();
             }
@@ -2874,7 +2937,7 @@ namespace CommsUnit
             if (S("fixedPath") != null) Settings.Set("wlFixed", Program.Json.Serialize(new Dictionary<string, object> { { "path", S("fixedPath") }, { "gw", (S("fixedGw") ?? "").Trim().ToUpperInvariant() }, { "dial", (S("fixedDial") ?? "").Trim() } }));
             if (S("ardop") != null) { var ad = S("ardop").Trim(); if (ad.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(ad, @"^[A-Za-z0-9.\-]+:\d{2,5}$")) throw new Exception("The ARDOP modem address is host:port, like 127.0.0.1:8515."); Settings.Set("wlArdop", ad.Length > 0 ? ad : null); }
             if (S("patPath") != null) { var p = S("patPath").Trim(); if (p.Length > 0 && !File.Exists(p)) throw new Exception("There's no file at " + p + "."); Settings.Set("wlPatPath", p.Length > 0 ? p : null); }
-            try { foreach (var x in Boxes) Directory.CreateDirectory(BoxDir(x)); } catch { }
+            try { foreach (var x in Boxes) Directory.CreateDirectory(BoxDir(x)); } catch (Exception qx) { Noticed.Note(qx); }
             Changed("settings");
             return Status();
         }
@@ -2905,7 +2968,7 @@ namespace CommsUnit
             using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
                 foreach (var e in z.Entries)
                     if (e.Name.Equals("pat.exe", StringComparison.OrdinalIgnoreCase)) { using (var src = e.Open()) using (var dst = File.Create(Path.Combine(PatDir, "pat.exe"))) src.CopyTo(dst); found = true; break; }
-            try { File.Delete(zip); } catch { }
+            try { File.Delete(zip); } catch (Exception qx) { Noticed.Note(qx); }
             if (!found) throw new Exception("Pat's download didn't contain pat.exe.");
             Settings.Set("wlPatVer", Str(rel, "tag_name") ?? "");
             Log.Write("Winlink: installed Pat " + Str(rel, "tag_name") + " (" + Str(pick, "name") + ")");
@@ -2981,7 +3044,7 @@ namespace CommsUnit
             using (var p = Process.Start(psi))
             {
                 var t = p.StandardError.ReadToEndAsync(); var o = p.StandardOutput.ReadToEnd();
-                if (!p.WaitForExit(ms)) { try { p.Kill(); } catch { } throw new Exception("Pat took too long."); }
+                if (!p.WaitForExit(ms)) { try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("Pat took too long."); }
                 var e = t.Result ?? "";
                 if (p.ExitCode != 0 || o.StartsWith("ERROR")) throw new Exception(((o.StartsWith("ERROR") ? o : e).Trim().Split('\n').LastOrDefault() ?? "Pat failed.").Replace("ERROR: ", ""));
                 return o;
@@ -3014,7 +3077,7 @@ namespace CommsUnit
                         .Where(w => w.Length >= 1 && System.Text.RegularExpressions.Regex.IsMatch(w[0], @"^[A-Z0-9]{3,7}$")).Select(w => (object)new Dictionary<string, object> { { "call", w[0] }, { "fwd", w.Length > 1 ? w[1] : "" } }).ToList();
                     if (hl.Count > 0) { hybrid = hl; File.WriteAllText(Path.Combine(Dir, "hybrid.json"), Program.Json.Serialize(hl)); }
                 }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
             }
             if (mine == null) try { mine = ((object[])Program.Json.DeserializeObject(Settings.Get("wlMps") ?? "[]")).ToList(); } catch { mine = new List<object>(); }
             if (hybrid == null) hybrid = HybridList().Cast<object>().ToList();
@@ -3049,7 +3112,7 @@ namespace CommsUnit
         }
         public static void StopListener()
         {
-            lock (lstGate) { if (listener == null) return; try { if (!listener.HasExited) { listener.Kill(); listener.WaitForExit(3000); } } catch { } listener = null; }
+            lock (lstGate) { if (listener == null) return; try { if (!listener.HasExited) { listener.Kill(); listener.WaitForExit(3000); } } catch (Exception qx) { Noticed.Note(qx); } listener = null; }
         }
         static int inSeen = -1;
         static void OnListenLine(string l)
@@ -3065,7 +3128,7 @@ namespace CommsUnit
                 if (P2PPath.Length > 0 && !busy) StartListener(); else if (P2PPath.Length == 0) StopListener();
                 int n = Count("in"); if (inSeen >= 0 && n > inSeen && !busy) { Log.Write("Winlink: " + (n - inSeen) + " new message(s) by peer-to-peer"); Changed("session"); } inSeen = n;
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
 
         // ---- the gateway list (RMS gateways from Winlink, through Pat), kept for working offline
@@ -3076,7 +3139,7 @@ namespace CommsUnit
             lock (gwGate)
             {
                 Dictionary<string, object> cache = null;
-                try { cache = Program.Json.DeserializeObject(File.ReadAllText(GwPath)) as Dictionary<string, object>; } catch { }
+                try { cache = Program.Json.DeserializeObject(File.ReadAllText(GwPath)) as Dictionary<string, object>; } catch (Exception qx) { Noticed.Note(qx); }
                 long ts = cache != null && cache.ContainsKey("ts") ? Convert.ToInt64(cache["ts"]) : 0;
                 string err = null;
                 if ((refresh || cache == null || Jobs.Now() - ts > 24 * 3600000L) && File.Exists(PatExe) && NetUp)
@@ -3101,7 +3164,7 @@ namespace CommsUnit
             using (var p = Process.Start(psi))
             {
                 var t = p.StandardError.ReadToEndAsync(); outp = p.StandardOutput.ReadToEnd();
-                if (!p.WaitForExit(90000)) { try { p.Kill(); } catch { } throw new Exception("Pat took too long to get the gateway list."); }
+                if (!p.WaitForExit(90000)) { try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("Pat took too long to get the gateway list."); }
                 errp = t.Result;
                 if (p.ExitCode != 0) throw new Exception((errp ?? "").Trim().Split('\n').LastOrDefault() ?? "Pat couldn't get the gateway list.");
             }
@@ -3154,7 +3217,7 @@ namespace CommsUnit
                 var c = t == DateTime.MinValue ? null : Program.Json.DeserializeObject(File.ReadAllText(GwPath)) as Dictionary<string, object>;
                 cached = c != null && c["list"] is System.Collections.IEnumerable ? ((System.Collections.IEnumerable)c["list"]).OfType<Dictionary<string, object>>().ToList() : new List<Dictionary<string, object>>(); cachedAt = t;
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             return cached;
         }
         static void History(string gw, bool ok, string how)
@@ -3285,7 +3348,7 @@ namespace CommsUnit
             if (Route == "ask" && !Program.Unattended) return "How mail goes out is set to ask before any radio session.";
             object o; LastGws(paths).TryGetValue(id, out o); var g = o as Dictionary<string, object>;
             if (g == null || string.IsNullOrEmpty(Str(g, "url"))) return "no gateway has worked on this radio yet. Connect to one first.";
-            url = Str(g, "url"); gw = Str(g, "gw"); double f = 0; try { if (g.ContainsKey("mhz")) f = Convert.ToDouble(g["mhz"], System.Globalization.CultureInfo.InvariantCulture); } catch { }
+            url = Str(g, "url"); gw = Str(g, "gw"); double f = 0; try { if (g.ContainsKey("mhz")) f = Convert.ToDouble(g["mhz"], System.Globalization.CultureInfo.InvariantCulture); } catch (Exception qx) { Noticed.Note(qx); }
             var m = System.Text.RegularExpressions.Regex.Match(url, @"[?&]freq=([0-9.]+)"); double khz;   // what the session will really tune to
             if (m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out khz)) f = khz / 1000.0;
             if (f <= 0) return "CommsUnit doesn't know " + gw + "'s frequency. Pick a gateway from the list.";
@@ -3363,8 +3426,8 @@ namespace CommsUnit
         public static bool StopSession()
         {
             lock (sessGate) { if (!busy) return false; stopAsked = true; }
-            Log.Write("Winlink: session stopped by the operator"); try { WlSession.Add("me", "Stopping…"); } catch { }
-            lock (patGate) { try { if (patNow != null && !patNow.HasExited) patNow.Kill(); } catch { } }
+            Log.Write("Winlink: session stopped by the operator"); try { WlSession.Add("me", "Stopping…"); } catch (Exception qx) { Noticed.Note(qx); }
+            lock (patGate) { try { if (patNow != null && !patNow.HasExited) patNow.Kill(); } catch (Exception qx) { Noticed.Note(qx); } }
             Changed("session"); return true;
         }
         // After a stop: give the radio a moment to send its sign-off before it's tuned away.
@@ -3475,7 +3538,7 @@ namespace CommsUnit
                 }
                 StopListener();   // a peer-to-peer listener shares the mailbox and the radio: paused for the session
                 CheckStop();
-                if (kind != "telnet" && kind != "po") try { WlSession.ChannelCheck(gw, 4, () => stopAsked); } catch { }
+                if (kind != "telnet" && kind != "po") try { WlSession.ChannelCheck(gw, 4, () => stopAsked); } catch (Exception qx) { Noticed.Note(qx); }
                 CheckStop();
                 Log.Write("Winlink: connecting to " + gw + " by " + Str(path, "name") + (url.Contains("radio_only=true") ? " (radio-only)" : "") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : ""));
                 Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true }, { "via", Str(path, "name") }, { "gw", gw } } } });
@@ -3487,17 +3550,17 @@ namespace CommsUnit
                     Action<string> pat = d => { var x = System.Text.RegularExpressions.Regex.Replace(d, @"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d ", "").Trim(); if (x.Length > 0) WlSession.Add("pat", x); };
                     p.OutputDataReceived += (s, e) => { if (e.Data != null) { lock (ol) sb.AppendLine(e.Data); pat(e.Data); } };
                     p.ErrorDataReceived += (s, e) => { if (e.Data != null) { lock (ol) sb.AppendLine(e.Data); pat(e.Data); } };
-                    p.BeginOutputReadLine(); p.BeginErrorReadLine(); try { p.StandardInput.Close(); } catch { }
+                    p.BeginOutputReadLine(); p.BeginErrorReadLine(); try { p.StandardInput.Close(); } catch (Exception qx) { Noticed.Note(qx); }
                     int limit = kind == "telnet" || kind == "po" ? 240000 : 1200000;   // radio sessions are slow: up to 20 minutes
                     // 3.46.3: a packet call that connected and then heard nothing from the gateway for two minutes is over:
                     // end it, instead of holding the radio (and APRS) for up to 20 minutes.
                     long until = Jobs.Now() + limit, linkUp = 0; int quietMs = Devices.Fake && Settings.Get("wlQuietMs") != null ? int.Parse(Settings.Get("wlQuietMs")) : 120000;
                     while (!p.WaitForExit(1000))
                     {
-                        if (Jobs.Now() > until) { cut = true; try { p.Kill(); } catch { } throw new Exception("The Winlink session took more than " + limit / 60000 + " minutes and was stopped."); }
+                        if (Jobs.Now() > until) { cut = true; try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("The Winlink session took more than " + limit / 60000 + " minutes and was stopped."); }
                         if (kind != "packet") continue;
                         if (linkUp == 0) { lock (ol) if (sb.ToString().IndexOf("Connected to", StringComparison.OrdinalIgnoreCase) >= 0) linkUp = Jobs.Now(); continue; }
-                        if (Jobs.Now() - Math.Max(linkUp, WlSession.GwHeard) > quietMs) { cut = true; try { p.Kill(); } catch { } throw new Exception("Connected to " + gw + ", but nothing was heard from it for " + (quietMs >= 60000 ? quietMs / 60000 + " minutes" : quietMs / 1000 + " seconds") + ", so the call was ended. Anything not sent is still in the Outbox."); }
+                        if (Jobs.Now() - Math.Max(linkUp, WlSession.GwHeard) > quietMs) { cut = true; try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("Connected to " + gw + ", but nothing was heard from it for " + (quietMs >= 60000 ? quietMs / 60000 + " minutes" : quietMs / 1000 + " seconds") + ", so the call was ended. Anything not sent is still in the Outbox."); }
                     }
                     p.WaitForExit(); lock (ol) output = sb.ToString(); lock (patGate) patNow = null;
                     if (p.ExitCode != 0) CheckStop();
@@ -3511,26 +3574,26 @@ namespace CommsUnit
                     lastOk = Jobs.Now();
                     lastResult = (sent > 0 ? sent + " sent" : "nothing to send") + ", " + (got > 0 ? got + " received" : "no new mail") + (kind == "telnet" ? "" : ", via " + gw);
                     lastPath = kind == "telnet" ? "Internet" : Str(path, "name") + (kind == "po" ? "" : ", " + gw);
-                    try { WlSession.Add("ok", lastResult + "."); } catch { }
+                    try { WlSession.Add("ok", lastResult + "."); } catch (Exception qx) { Noticed.Note(qx); }
                     Log.Write("Winlink: session " + (kind == "telnet" ? "over the internet" : "with " + gw + " by " + Str(path, "name")) + " (" + why + "): " + lastResult);
                     if (kind != "telnet" && kind != "po") { History(gw, true, kind); if (tuneMhz > 0) LastGood(pathId, gw, dialUrl, tuneMhz); }
                     return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
                 }
             }
-            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch { } lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po" && !(ex is StoppedException)) History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch (Exception qx) { Noticed.Note(qx); } lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po" && !(ex is StoppedException)) History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
             finally
             {
                 lock (patGate) patNow = null;
-                if (vara != null) try { WlSession.VaraSummary(); } catch { }
+                if (vara != null) try { WlSession.VaraSummary(); } catch (Exception qx) { Noticed.Note(qx); }
                 if (stopAsked || cut) SignOff(kind, path, vara);
-                try { WriteConfig(null); } catch { }   // the password stays in CommsUnit's encrypted store, not in Pat's file
-                if (vara != null) try { vara.EndProxy(); if (!shared) vara.Release(); } catch { }
+                try { WriteConfig(null); } catch (Exception qx) { Noticed.Note(qx); }   // the password stays in CommsUnit's encrypted store, not in Pat's file
+                if (vara != null) try { vara.EndProxy(); if (!shared) vara.Release(); } catch (Exception qx) { Noticed.Note(qx); }
                 if (shared) try { RadioShare.End(); } catch (Exception ex) { Log.Write("Winlink on the APRS radio: " + ex.Message); }
                 // 3.32: a shared radio goes back to its home frequency after Winlink borrowed it
-                try { WlSession.Stop(); } catch { }
-                if (wasMode != null) try { var e = tunedOwn.Cat.Restore(wasMode); if (e != null) { Log.Write("Winlink: " + e); WlSession.Add("err", "After the session " + e); } } catch { }
-                if (tunedOwn != null && homeMhz > 0) try { if (!tunedOwn.Tune(homeMhz)) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch { }
-                ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2000); try { StartListener(); } catch { } });
+                try { WlSession.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
+                if (wasMode != null) try { var e = tunedOwn.Cat.Restore(wasMode); if (e != null) { Log.Write("Winlink: " + e); WlSession.Add("err", "After the session " + e); } } catch (Exception qx) { Noticed.Note(qx); }
+                if (tunedOwn != null && homeMhz > 0) try { if (!tunedOwn.Tune(homeMhz)) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch (Exception qx) { Noticed.Note(qx); }
+                ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2000); try { StartListener(); } catch (Exception qx) { Noticed.Note(qx); } });
                 busy = false; stopAsked = false; Changed("session");
             }
         }
@@ -3582,10 +3645,10 @@ namespace CommsUnit
         public static Dictionary<string, object> Collect(string kind, Dictionary<string, object> ui)
         {
             var d = Backup.Make(); d["kind"] = kind; d["computer"] = Environment.MachineName;
-            try { ((Dictionary<string, object>)d["settings"]).Remove(PassKey); } catch { }
+            try { ((Dictionary<string, object>)d["settings"]).Remove(PassKey); } catch (Exception qx) { Noticed.Note(qx); }
             if (ui != null) d["ui"] = ui;
             var sec = new Dictionary<string, object>();
-            try { var wl = Winlink.StoredPassword(); if (!string.IsNullOrEmpty(wl)) sec["winlinkPassword"] = wl; } catch { }
+            try { var wl = Winlink.StoredPassword(); if (!string.IsNullOrEmpty(wl)) sec["winlinkPassword"] = wl; } catch (Exception qx) { Noticed.Note(qx); }
             var vara = new Dictionary<string, object>();
             foreach (var k in new[] { "fm", "hf" })
             {
@@ -3597,7 +3660,7 @@ namespace CommsUnit
                     foreach (var line in File.ReadAllLines(ini)) { int eq = line.IndexOf('='); if (eq <= 0) continue; var key = line.Substring(0, eq).Trim(); if (VaraKeys.Contains(key, StringComparer.OrdinalIgnoreCase)) got[key] = line.Substring(eq + 1); }
                     if (got.Count > 0) vara[k] = got;
                 }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
             }
             if (vara.Count > 0) sec["vara"] = vara;
             d["secrets"] = sec;
@@ -3609,10 +3672,10 @@ namespace CommsUnit
                 {
                     var rel = f.Substring(root.Length).TrimStart('\\', '/');
                     if (Skipped(rel)) continue;
-                    try { var fi = new FileInfo(f); if (fi.Length > MaxFile) continue; files[rel.Replace('\\', '/')] = Convert.ToBase64String(File.ReadAllBytes(f)); } catch { }
+                    try { var fi = new FileInfo(f); if (fi.Length > MaxFile) continue; files[rel.Replace('\\', '/')] = Convert.ToBase64String(File.ReadAllBytes(f)); } catch (Exception qx) { Noticed.Note(qx); }
                 }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             d["files"] = files;
             return d;
         }
@@ -3692,7 +3755,7 @@ namespace CommsUnit
                         var exe = Connections.FindVara(k);
                         if (exe == null) { notes.Add(label + " registration not applied: " + label + " isn't installed here. Install it, then import this file again."); continue; }
                         var inis = new List<string> { Path.Combine(Path.GetDirectoryName(exe), k == "hf" ? "VARA.ini" : "VARAFM.ini") };
-                        try { var vd = Path.Combine(Program.AppDataDir, "vara"); if (Directory.Exists(vd)) foreach (var dir in Directory.GetDirectories(vd, "*-" + k)) inis.Add(Path.Combine(dir, k == "hf" ? "VARA.ini" : "VARAFM.ini")); } catch { }
+                        try { var vd = Path.Combine(Program.AppDataDir, "vara"); if (Directory.Exists(vd)) foreach (var dir in Directory.GetDirectories(vd, "*-" + k)) inis.Add(Path.Combine(dir, k == "hf" ? "VARA.ini" : "VARAFM.ini")); } catch (Exception qx) { Noticed.Note(qx); }
                         if (k == "fm") inis.Add(Path.Combine(Program.AppDataDir, "vara-aprs", "VARAFM.ini"));
                         bool ok = false;
                         foreach (var ini in inis)
@@ -3744,8 +3807,8 @@ namespace CommsUnit
         {
             var d = new Dictionary<string, object> { { "kind", "CommsUnit backup" }, { "version", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "made", DateTime.Now.ToString("yyyy-MM-dd HH:mm") } };
             try { d["settings"] = Program.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(Settings.FilePath)); } catch { d["settings"] = new Dictionary<string, object>(); }
-            try { ((Dictionary<string, object>)d["settings"]).Remove(Winlink.Key); } catch { }   // the Winlink password stays on this computer
-            try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) { d["direwolfConf"] = ConfMeta.Inject(cp, File.ReadAllText(cp)); /* with CommsUnit's lines, so older versions can restore it too */ d["confName"] = Path.GetFileName(cp); } } catch { }
+            try { ((Dictionary<string, object>)d["settings"]).Remove(Winlink.Key); } catch (Exception qx) { Noticed.Note(qx); }   // the Winlink password stays on this computer
+            try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) { d["direwolfConf"] = ConfMeta.Inject(cp, File.ReadAllText(cp)); /* with CommsUnit's lines, so older versions can restore it too */ d["confName"] = Path.GetFileName(cp); } } catch (Exception qx) { Noticed.Note(qx); }
             return d;
         }
         static void Save(string name, Dictionary<string, object> d)
@@ -3753,7 +3816,7 @@ namespace CommsUnit
             Directory.CreateDirectory(Dir);
             File.WriteAllText(Path.Combine(Dir, name), Program.Json.Serialize(d));
             var old = Directory.GetFiles(Dir, "auto-*.json").OrderByDescending(f => f).Skip(14).ToList();
-            foreach (var f in old) try { File.Delete(f); } catch { }
+            foreach (var f in old) try { File.Delete(f); } catch (Exception qx) { Noticed.Note(qx); }
         }
         static void Daily()
         {
@@ -3766,7 +3829,7 @@ namespace CommsUnit
                 if (!File.Exists(Path.Combine(Dir, sn)))
                 {
                     Directory.CreateDirectory(Dir); File.WriteAllBytes(Path.Combine(Dir, sn), SecurePack.Seal(SecurePack.Collect("CommsUnit backup (full)", null), pw));
-                    foreach (var f in Directory.GetFiles(Dir, "auto-*.cubackup").OrderByDescending(f => f).Skip(14).ToList()) try { File.Delete(f); } catch { }
+                    foreach (var f in Directory.GetFiles(Dir, "auto-*.cubackup").OrderByDescending(f => f).Skip(14).ToList()) try { File.Delete(f); } catch (Exception qx) { Noticed.Note(qx); }
                 }
                 return;
             }
@@ -3777,9 +3840,9 @@ namespace CommsUnit
         public static List<object> List()
         {
             var r = new List<object>();
-            try { Directory.CreateDirectory(Dir); } catch { }
+            try { Directory.CreateDirectory(Dir); } catch (Exception qx) { Noticed.Note(qx); }
             try { if (Directory.Exists(Dir)) foreach (var f in Directory.GetFiles(Dir, "*.*").Where(x => x.EndsWith(".json") || x.EndsWith(".cubackup")).OrderByDescending(x => File.GetLastWriteTime(x)))
-                r.Add(new Dictionary<string, object> { { "name", Path.GetFileName(f) }, { "when", File.GetLastWriteTime(f).ToString("yyyy-MM-dd HH:mm") }, { "full", f.EndsWith(".cubackup") }, { "kind", Path.GetFileName(f).StartsWith("before-restore") ? "Before a restore" : f.EndsWith(".cubackup") ? "Daily, full (password)" : "Daily, settings only" } }); } catch { }
+                r.Add(new Dictionary<string, object> { { "name", Path.GetFileName(f) }, { "when", File.GetLastWriteTime(f).ToString("yyyy-MM-dd HH:mm") }, { "full", f.EndsWith(".cubackup") }, { "kind", Path.GetFileName(f).StartsWith("before-restore") ? "Before a restore" : f.EndsWith(".cubackup") ? "Daily, full (password)" : "Daily, settings only" } }); } catch (Exception qx) { Noticed.Note(qx); }
             return r;
         }
         public static Dictionary<string, object> Read(string name)
@@ -3825,7 +3888,7 @@ namespace CommsUnit
             if (d == null && File.Exists(FilePath) && new FileInfo(FilePath).Length > 0)
             {
                 d = Read(FilePath + ".bak");
-                try { File.Copy(FilePath, FilePath + ".damaged", true); } catch { }
+                try { File.Copy(FilePath, FilePath + ".damaged", true); } catch (Exception qx) { Noticed.Note(qx); }
                 Log.Write(d != null ? "Settings: settings.json couldn't be read; using the backup copy (the damaged file is kept as settings.json.damaged)" : "Settings: settings.json couldn't be read, and there's no usable backup");
             }
             cache = d ?? new Dictionary<string, object>();
@@ -3834,9 +3897,10 @@ namespace CommsUnit
         static void Write()
         {
             var tmp = FilePath + ".tmp"; File.WriteAllText(tmp, Program.Json.Serialize(cache));
-            if (File.Exists(FilePath)) { try { File.Replace(tmp, FilePath, FilePath + ".bak"); return; } catch { try { File.Copy(FilePath, FilePath + ".bak", true); } catch { } File.Delete(FilePath); } }
+            if (File.Exists(FilePath)) { try { File.Replace(tmp, FilePath, FilePath + ".bak"); return; } catch { try { File.Copy(FilePath, FilePath + ".bak", true); } catch (Exception qx) { Noticed.Note(qx); } File.Delete(FilePath); } }
             File.Move(tmp, FilePath);
         }
+        public static Dictionary<string, object> All() { lock (gate) return new Dictionary<string, object>(Load()); }
         public static void ReplaceAll(Dictionary<string, object> d) { lock (gate) { cache = new Dictionary<string, object>(d); try { Write(); } catch (Exception ex) { Log.Write("Settings: couldn't save: " + ex.Message); } } }
         public static string Get(string key)
         {
@@ -3848,9 +3912,15 @@ namespace CommsUnit
             {
                 var d = Load(); object old; if (d.TryGetValue(key, out old) && (old == null ? value == null : old.ToString() == value)) return;   // unchanged: no write
                 d[key] = value;
-                try { Write(); } catch (Exception ex) { Log.Write("Settings: couldn't save: " + ex.Message); }
+                try { Write(); told = false; }
+                catch (Exception ex)
+                {
+                    Log.Write("Settings: couldn't save: " + ex.Message);
+                    if (!told) { told = true; ThreadPool.QueueUserWorkItem(_ => Events.Publish(new Dictionary<string, object> { { "type", "toast" }, { "text", "CommsUnit couldn't save that change to disk (" + ex.Message + "). It will be lost when CommsUnit closes." } })); }
+                }
             }
         }
+        static bool told;
     }
 
     // ---------------------------------------------------------------- events (SSE fan-out with replay buffer)
@@ -3918,7 +3988,7 @@ namespace CommsUnit
         static bool dirty; static Timer saver; public static int Lookups;
         public static void Init()
         {
-            try { if (File.Exists(FilePath)) foreach (var l in File.ReadAllLines(FilePath)) { var f = l.Split('\t'); if (f.Length >= 4) known[f[0]] = new[] { f[1], f[2], f[3], f.Length > 4 ? f[4] : "" }; } } catch { }
+            try { if (File.Exists(FilePath)) foreach (var l in File.ReadAllLines(FilePath)) { var f = l.Split('\t'); if (f.Length >= 4) known[f[0]] = new[] { f[1], f[2], f[3], f.Length > 4 ? f[4] : "" }; } } catch (Exception qx) { Noticed.Note(qx); }
             saver = new Timer(_ => Save(), null, 60000, 60000);
             new Thread(Worker) { IsBackground = true, Name = "actypes" }.Start();
             new Thread(PiLoop) { IsBackground = true, Name = "actypes-pi" }.Start();
@@ -3998,7 +4068,7 @@ namespace CommsUnit
                     foreach (var h in hosts.OrderBy(x => x == PiHost ? 0 : 1))
                     {
                         DateTime at; if (next.TryGetValue(h, out at) && at > now) continue;
-                        Dictionary<string, string[]> got = null; try { got = ReadPi(Drones.PiMap(h)); } catch { }
+                        Dictionary<string, string[]> got = null; try { got = ReadPi(Drones.PiMap(h)); } catch (Exception qx) { Noticed.Note(qx); }
                         if (got == null) { next[h] = now.AddMinutes(PiHost == h ? 1 : 10); if (PiHost == h) PiHost = ""; continue; }   // no Sky Harbor there, or an older one
                         if (PiHost != h) { PiHost = h; Log.Write("Aircraft types: also from Sky Harbor at " + h); }
                         var fresh = new List<string>();
@@ -4029,7 +4099,7 @@ namespace CommsUnit
         public static void Save()
         {
             List<string> lines; lock (gate) { if (!dirty) return; dirty = false; lines = known.Select(k => k.Key + "\t" + string.Join("\t", k.Value)).ToList(); }
-            try { File.WriteAllLines(FilePath + ".tmp", lines); if (File.Exists(FilePath)) File.Delete(FilePath); File.Move(FilePath + ".tmp", FilePath); } catch { }
+            try { File.WriteAllLines(FilePath + ".tmp", lines); if (File.Exists(FilePath)) File.Delete(FilePath); File.Move(FilePath + ".tmp", FilePath); } catch (Exception qx) { Noticed.Note(qx); }
         }
     }
 
@@ -4067,7 +4137,7 @@ namespace CommsUnit
             if (!Recording) return;
             var el = DateTime.UtcNow - recStart;
             if (el.TotalMinutes >= recMinutes) { StopRecording(); return; }
-            lock (gate) try { rw.Flush(); } catch { }
+            lock (gate) try { rw.Flush(); } catch (Exception qx) { Noticed.Note(qx); }
             int m5 = (int)(el.TotalMinutes / 5);
             if (recRadar && m5 != lastSnapMin) { lastSnapMin = m5; long off = (long)el.TotalMilliseconds; ThreadPool.QueueUserWorkItem(_ => Snap(off)); }
             Changed();
@@ -4090,7 +4160,7 @@ namespace CommsUnit
                         var f = Path.Combine(recDir, "radar", idx.ToString(), z.ToString(), x.ToString(), y + ".png");
                         Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, data); got++;
                     }
-                    catch { }
+                    catch (Exception qx) { Noticed.Note(qx); }
             }
             if (got == 0) Log.Write("Presentation mode: couldn't get the weather radar for this snapshot");
         }
@@ -4103,15 +4173,15 @@ namespace CommsUnit
             var copy = new Dictionary<string, object>(ev); copy.Remove("seq"); copy.Remove("job");
             if (Convert.ToString(t) == "drones") copy["drones"] = ((System.Collections.IEnumerable)ev["drones"]).Cast<Dictionary<string, object>>().Select(d => { var c = new Dictionary<string, object>(d); c["pilot"] = null; return c; }).ToList();   // recordings don't keep where pilots were
             string line = "{\"t\":" + (long)(DateTime.UtcNow - recStart).TotalMilliseconds + ",\"e\":" + Program.Json.Serialize(copy) + "}";
-            lock (gate) { if (!Recording) return; try { rw.WriteLine(line); recEvents++; } catch { } }
+            lock (gate) { if (!Recording) return; try { rw.WriteLine(line); recEvents++; } catch (Exception qx) { Noticed.Note(qx); } }
         }
         public static void StopRecording()
         {
             lock (gate)
             {
                 if (!Recording) return;
-                Recording = false; try { recTimer.Dispose(); } catch { }
-                try { rw.Close(); } catch { }
+                Recording = false; try { recTimer.Dispose(); } catch (Exception qx) { Noticed.Note(qx); }
+                try { rw.Close(); } catch (Exception qx) { Noticed.Note(qx); }
                 var meta = new Dictionary<string, object> { { "created", DateTime.Now.ToString("o") }, { "ms", (long)(DateTime.UtcNow - recStart).TotalMilliseconds }, { "events", recEvents }, { "radar", recRadar && snaps.Count > 0 }, { "snaps", snaps } };
                 File.WriteAllText(Path.Combine(recDir, "meta.json"), Program.Json.Serialize(meta));
             }
@@ -4136,7 +4206,7 @@ namespace CommsUnit
             long len = Convert.ToInt64(meta["ms"]); if (len < 1000) throw new Exception("That recording is too short to play.");
             var evs = new List<KeyValuePair<long, Dictionary<string, object>>>();
             foreach (var l in File.ReadLines(Path.Combine(dir, "events.jsonl")))
-                try { var d = Program.Json.Deserialize<Dictionary<string, object>>(l); evs.Add(new KeyValuePair<long, Dictionary<string, object>>(Convert.ToInt64(d["t"]), (Dictionary<string, object>)d["e"])); } catch { }
+                try { var d = Program.Json.Deserialize<Dictionary<string, object>>(l); evs.Add(new KeyValuePair<long, Dictionary<string, object>>(Convert.ToInt64(d["t"]), (Dictionary<string, object>)d["e"])); } catch (Exception qx) { Noticed.Note(qx); }
             if (Recording) throw new Exception("Stop recording first.");
             Start(name, dir, len, Convert.ToBoolean(meta["radar"]) ? ((System.Collections.IEnumerable)meta["snaps"]).Cast<object>().Select(Convert.ToInt64).ToList() : new List<long>(), evs, spd, false, "real");
         }
@@ -4218,7 +4288,7 @@ namespace CommsUnit
             foreach (var d in new DirectoryInfo(Root).GetDirectories().OrderByDescending(x => x.Name))
             {
                 var m = Meta(d.FullName); if (m == null) continue;
-                long bytes = 0; try { bytes = d.GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); } catch { }
+                long bytes = 0; try { bytes = d.GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); } catch (Exception qx) { Noticed.Note(qx); }
                 r.Add(new Dictionary<string, object> { { "name", d.Name }, { "created", m["created"] }, { "ms", m["ms"] }, { "events", m["events"] }, { "radar", m["radar"] }, { "bytes", bytes } });
             }
             return r;
@@ -4235,7 +4305,7 @@ namespace CommsUnit
             lock (gate)
             {
                 var d = new Dictionary<string, object> { { "recording", Recording }, { "playing", Playing } };
-                if (Recording) { d["elapsed"] = (long)(DateTime.UtcNow - recStart).TotalMilliseconds; d["minutes"] = recMinutes; d["events"] = recEvents; d["radar"] = recRadar; d["snaps"] = snaps.Count; try { d["bytes"] = new DirectoryInfo(recDir).GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); } catch { } }
+                if (Recording) { d["elapsed"] = (long)(DateTime.UtcNow - recStart).TotalMilliseconds; d["minutes"] = recMinutes; d["events"] = recEvents; d["radar"] = recRadar; d["snaps"] = snaps.Count; try { d["bytes"] = new DirectoryInfo(recDir).GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); } catch (Exception qx) { Noticed.Note(qx); } }
                 if (Playing) { d["sim"] = simOn; d["tod"] = simTod; d["simNote"] = simOn ? Sim.Note : ""; d["name"] = playName; d["speed"] = speed; d["offset"] = (long)Offset(); d["length"] = playLen; d["radar"] = playSnaps.Count > 0; }
                 return d;
             }
@@ -4553,7 +4623,7 @@ namespace CommsUnit
                     var m = System.Text.RegularExpressions.Regex.Match(l, @"^\s*ADEVICE0?\s+(""[^""]*""|\S+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                     if (m.Success) return m.Groups[1].Value.Trim('"');
                 }
-            } catch { }
+            } catch (Exception qx) { Noticed.Note(qx); }
             return null;
         }
         // The APRS radio's sound cards by their full Windows names (direwolf.conf may hold only a part of one). Empty when
@@ -4655,7 +4725,7 @@ namespace CommsUnit
             var dirs = new List<string> { kind == "hf" ? @"C:\VARA" : @"C:\VARA FM" };
             foreach (var pf in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) })
                 if (!string.IsNullOrEmpty(pf)) dirs.Add(Path.Combine(pf, kind == "hf" ? "VARA" : "VARA FM"));
-            foreach (var d in dirs) { try { var f = Path.Combine(d, exe); if (File.Exists(f)) return f; } catch { } }
+            foreach (var d in dirs) { try { var f = Path.Combine(d, exe); if (File.Exists(f)) return f; } catch (Exception qx) { Noticed.Note(qx); } }
             return null;
         }
         public static Dictionary<string, object> Get()
@@ -4702,7 +4772,7 @@ namespace CommsUnit
                 {
                     bool was = Connected; if (was) { Send("DISCONNECT"); for (int i = 0; i < 20 && Connected; i++) Thread.Sleep(250); }
                     gen++; StopLinks(); Connected = false; Busy = false; Listening = false; Peer = "";
-                    if (p != null) try { if (!p.HasExited) { p.CloseMainWindow(); if (!p.WaitForExit(5000)) p.Kill(); } } catch { }
+                    if (p != null) try { if (!p.HasExited) { p.CloseMainWindow(); if (!p.WaitForExit(5000)) p.Kill(); } } catch (Exception qx) { Noticed.Note(qx); }
                     Idle();
                 }
                 finally { closing = 0; }
@@ -4712,7 +4782,7 @@ namespace CommsUnit
         void StopLinks()
         {
             stop = true;
-            try { if (cmd != null) cmd.Close(); } catch { } try { if (data != null) data.Close(); } catch { }
+            try { if (cmd != null) cmd.Close(); } catch (Exception qx) { Noticed.Note(qx); } try { if (data != null) data.Close(); } catch (Exception qx) { Noticed.Note(qx); }
             cmd = data = null;
             if (Keyed && Ptt != null) Ptt.Key(this, false); Keyed = false;
         }
@@ -4748,7 +4818,7 @@ namespace CommsUnit
                     iniPort = VaraCopy.PortIn(Exe, Kind);
                     Set("error", "VARA " + Kind.ToUpper() + " didn't answer on port " + Port + ". " + (iniPort == 0 ? "VARA's own settings show port 0: in VARA, open Settings > " + (Kind == "hf" ? "VARA Setup" : "VaraFM Setup") + " and set TCP Ports, Command to " + Port + "." : "Check that VARA is open and its command port is " + Port + " (Settings in VARA).")); return;
                 }
-                if (off()) { try { cmd.Close(); } catch { } return; }
+                if (off()) { try { cmd.Close(); } catch (Exception qx) { Noticed.Note(qx); } return; }
                 try { data = new TcpClient(); data.Connect("127.0.0.1", Port + 1); dreader = new Thread(ReadData) { IsBackground = true }; dreader.Start(); } catch { data = null; }
                 Send("MYCALL " + Call); Send("LISTEN " + (ListenWanted ? "ON" : "OFF")); Listening = ListenWanted;
                 Set("ready", "Listening");
@@ -4765,13 +4835,13 @@ namespace CommsUnit
         void Lost(string why)
         {
             bool use = InUse; Connected = false; Listening = false;
-            try { if (cmd != null) cmd.Close(); } catch { } cmd = null;
+            try { if (cmd != null) cmd.Close(); } catch (Exception qx) { Noticed.Note(qx); } cmd = null;
             if (OnDemand && !use) Idle(); else Set("error", why);
         }
         void ReadData()
         {
             var buf = new byte[4096];
-            try { var st = data.GetStream(); int n; while (!stop && (n = st.Read(buf, 0, buf.Length)) > 0) { BytesIn += n; if (ProxyData(buf, n)) continue; Events.Publish(new Dictionary<string, object> { { "type", "varaData" }, { "key", Key }, { "text", Encoding.UTF8.GetString(buf, 0, n) } }); } } catch { }
+            try { var st = data.GetStream(); int n; while (!stop && (n = st.Read(buf, 0, buf.Length)) > 0) { BytesIn += n; if (ProxyData(buf, n)) continue; Events.Publish(new Dictionary<string, object> { { "type", "varaData" }, { "key", Key }, { "text", Encoding.UTF8.GetString(buf, 0, n) } }); } } catch (Exception qx) { Noticed.Note(qx); }
         }
         public void Send(string c)
         {
@@ -4791,7 +4861,7 @@ namespace CommsUnit
                 case "PTT":
                     bool on = w.Length > 1 && w[1].ToUpperInvariant() == "ON";
                     Keyed = on && (Ptt == null || Ptt.Key(this, true)); if (!on && Ptt != null) Ptt.Key(this, false);
-                    if (proxying) try { WlSession.VaraPtt(on, !on || Keyed); } catch { }
+                    if (proxying) try { WlSession.VaraPtt(on, !on || Keyed); } catch (Exception qx) { Noticed.Note(qx); }
                     break;
                 case "CONNECTED": Connected = true; LastUse = Jobs.Now(); Peer = w.Length > 1 ? w[1] : ""; Since = Jobs.Now(); BytesIn = BytesOut = 0; if (w.Length > 3) Peer = w[1] == Call ? w[2] : w[1];
                     DataLinks.SessionStarted(this); Set("session", "In a VARA " + Kind.ToUpper() + " session with " + Peer); break;
@@ -4821,7 +4891,7 @@ namespace CommsUnit
             for (; p < Port + 160; p += 2)
             {
                 try { pxCmdL = new TcpListener(IPAddress.Loopback, p); pxCmdL.Start(); pxDataL = new TcpListener(IPAddress.Loopback, p + 1); pxDataL.Start(); break; }
-                catch { try { pxCmdL.Stop(); } catch { } try { if (pxDataL != null) pxDataL.Stop(); } catch { } pxCmdL = pxDataL = null; }
+                catch { try { pxCmdL.Stop(); } catch (Exception qx) { Noticed.Note(qx); } try { if (pxDataL != null) pxDataL.Stop(); } catch (Exception qx) { Noticed.Note(qx); } pxCmdL = pxDataL = null; }
             }
             if (pxCmdL == null) throw new Exception("No free port for Pat to reach VARA through.");
             proxying = true; var cl = pxCmdL; var dl = pxDataL;
@@ -4833,7 +4903,7 @@ namespace CommsUnit
                     while (proxying && (n = st.Read(buf, 0, buf.Length)) > 0)
                         for (int i = 0; i < n; i++) { char ch = (char)buf[i]; if (ch == '\r' || ch == '\n') { if (sb.Length > 0) { Send(sb.ToString().Trim()); sb.Length = 0; } } else sb.Append(ch); }
                 }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
             }) { IsBackground = true, Name = "vara-px-cmd" }.Start();
             new Thread(() =>
             {
@@ -4842,7 +4912,7 @@ namespace CommsUnit
                     pxData = dl.AcceptTcpClient(); var st = pxData.GetStream(); var buf = new byte[4096]; int n;
                     while (proxying && (n = st.Read(buf, 0, buf.Length)) > 0) { if (data != null) { data.GetStream().Write(buf, 0, n); BytesOut += n; } }
                 }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
             }) { IsBackground = true, Name = "vara-px-data" }.Start();
             Log.Write("VARA " + Key + ": passing port " + p + " through for a Winlink session");
             return p;
@@ -4851,8 +4921,8 @@ namespace CommsUnit
         {
             if (!proxying && pxCmdL == null) return;
             proxying = false; LastUse = Jobs.Now();
-            try { if (pxCmd != null) pxCmd.Close(); } catch { } try { if (pxData != null) pxData.Close(); } catch { }
-            try { if (pxCmdL != null) pxCmdL.Stop(); } catch { } try { if (pxDataL != null) pxDataL.Stop(); } catch { }
+            try { if (pxCmd != null) pxCmd.Close(); } catch (Exception qx) { Noticed.Note(qx); } try { if (pxData != null) pxData.Close(); } catch (Exception qx) { Noticed.Note(qx); }
+            try { if (pxCmdL != null) pxCmdL.Stop(); } catch (Exception qx) { Noticed.Note(qx); } try { if (pxDataL != null) pxDataL.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
             pxCmd = pxData = null; pxCmdL = pxDataL = null;
             if (Connected) Send("DISCONNECT");
             Send("MYCALL " + Call); Send("LISTEN " + (ListenWanted ? "ON" : "OFF")); Listening = ListenWanted; Changed();   // back to CommsUnit's own setup
@@ -4860,12 +4930,12 @@ namespace CommsUnit
         void ToProxy(string line)
         {
             var c = pxCmd; if (!proxying || c == null) return;
-            try { var b = Encoding.ASCII.GetBytes(line + "\r"); c.GetStream().Write(b, 0, b.Length); } catch { }
+            try { var b = Encoding.ASCII.GetBytes(line + "\r"); c.GetStream().Write(b, 0, b.Length); } catch (Exception qx) { Noticed.Note(qx); }
         }
         bool ProxyData(byte[] buf, int n)
         {
             var c = pxData; if (!proxying || c == null) return false;
-            try { c.GetStream().Write(buf, 0, n); } catch { }
+            try { c.GetStream().Write(buf, 0, n); } catch (Exception qx) { Noticed.Note(qx); }
             return true;
         }
         public void Connect(string to) { if (string.IsNullOrEmpty(to)) return; Send("CONNECT " + Call + " " + to.Trim().ToUpperInvariant()); Set("calling", "Calling " + to.Trim().ToUpperInvariant()); }
@@ -4873,9 +4943,9 @@ namespace CommsUnit
         public void Hangup() { Send(Connected ? "DISCONNECT" : "ABORT"); }   // 3.46.2: a call still going out is dropped at once
         public void Stop()
         {
-            stop = true; try { if (Connected) Send("DISCONNECT"); } catch { }
-            try { if (cmd != null) cmd.Close(); } catch { } try { if (data != null) data.Close(); } catch { }
-            try { if (proc != null && !proc.HasExited) proc.CloseMainWindow(); } catch { }
+            stop = true; try { if (Connected) Send("DISCONNECT"); } catch (Exception qx) { Noticed.Note(qx); }
+            try { if (cmd != null) cmd.Close(); } catch (Exception qx) { Noticed.Note(qx); } try { if (data != null) data.Close(); } catch (Exception qx) { Noticed.Note(qx); }
+            try { if (proc != null && !proc.HasExited) proc.CloseMainWindow(); } catch (Exception qx) { Noticed.Note(qx); }
             if (Keyed && Ptt != null) Ptt.Key(this, false); Keyed = false; State = "stopped"; Changed();
         }
         void Set(string st, string d) { State = st; if (st != "error") LastError = ""; else LastError = d; Detail = st == "error" ? "" : d; Changed(); if (st == "error") Log.Write("VARA " + Key + ": " + d); }
@@ -4967,7 +5037,7 @@ namespace CommsUnit
                     fails++; State = "error"; Detail = ex.Message.TrimEnd('.'); Pub();
                     Log.Write("TNC connection " + Name + ": " + Detail + "; trying again");
                 }
-                finally { Ready = false; try { Server.Stop(); } catch { } Close(); }
+                finally { Ready = false; try { Server.Stop(); } catch (Exception qx) { Noticed.Note(qx); } Close(); }
                 for (int i = 0; i < Math.Min(60, 5 * fails) * 10 && !stop; i++) Thread.Sleep(100);
             }
             State = "stopped"; Pub();
@@ -4984,15 +5054,15 @@ namespace CommsUnit
                 for (int i = 0; i < n; i++)
                 {
                     byte b = buf[i];
-                    if (b == 0xC0) { if (inFrame && frame.Length > 1) { var f = frame.ToArray(); if ((f[0] & 0x0F) == 0) { var ax = new byte[f.Length - 1]; Array.Copy(f, 1, ax, 0, ax.Length); try { Server.Heard(ax); } catch { } } } frame.SetLength(0); inFrame = true; esc = false; continue; }
+                    if (b == 0xC0) { if (inFrame && frame.Length > 1) { var f = frame.ToArray(); if ((f[0] & 0x0F) == 0) { var ax = new byte[f.Length - 1]; Array.Copy(f, 1, ax, 0, ax.Length); try { Server.Heard(ax); } catch (Exception qx) { Noticed.Note(qx); } } } frame.SetLength(0); inFrame = true; esc = false; continue; }
                     if (!inFrame) continue;
                     if (esc) { frame.WriteByte(b == 0xDC ? (byte)0xC0 : b == 0xDD ? (byte)0xDB : b); esc = false; }
                     else if (b == 0xDB) esc = true; else frame.WriteByte(b);
                 }
             }
         }
-        void Close() { try { if (sp != null) sp.Close(); } catch { } sp = null; try { if (io != null) io.Close(); } catch { } io = null; }
-        public void Stop() { stop = true; Close(); try { Server.Stop(); } catch { } if (th != null) th.Join(3000); }
+        void Close() { try { if (sp != null) sp.Close(); } catch (Exception qx) { Noticed.Note(qx); } sp = null; try { if (io != null) io.Close(); } catch (Exception qx) { Noticed.Note(qx); } io = null; }
+        public void Stop() { stop = true; Close(); try { Server.Stop(); } catch (Exception qx) { Noticed.Note(qx); } if (th != null) th.Join(3000); }
         public Dictionary<string, object> Status() { return new Dictionary<string, object> { { "state", State }, { "detail", Detail }, { "agw", AgwPort }, { "ready", Ready }, { "index", Index }, { "tnc", true } }; }
     }
 
@@ -5029,8 +5099,8 @@ namespace CommsUnit
         void OnOut(string text)
         {
             if (text == null) return;
-            try { foreach (var ln in text.Split('\n')) WlSession.OnDw(ln, ConnId); } catch { }
-            if (!Ready && text.IndexOf("Ready to accept AGW client", StringComparison.Ordinal) >= 0) { Ready = true; State = "ready"; Detail = "Dire Wolf ready on port " + AgwPort; Pub(); var cid = ConnId; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.CopyReady(cid); } catch { } }); }
+            try { foreach (var ln in text.Split('\n')) WlSession.OnDw(ln, ConnId); } catch (Exception qx) { Noticed.Note(qx); }
+            if (!Ready && text.IndexOf("Ready to accept AGW client", StringComparison.Ordinal) >= 0) { Ready = true; State = "ready"; Detail = "Dire Wolf ready on port " + AgwPort; Pub(); var cid = ConnId; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.CopyReady(cid); } catch (Exception qx) { Noticed.Note(qx); } }); }
             var m = PttLine.Match(text);
             if (m.Success && Ptt != null)
             {
@@ -5069,7 +5139,7 @@ namespace CommsUnit
                 }
                 catch (Exception ex) { State = "error"; Detail = "Dire Wolf didn't start: " + ex.Message; Pub(); done.Set(); }
                 done.WaitOne();
-                Ready = false; if (Ptt != null) try { Ptt.Key("dw", false); } catch { }
+                Ready = false; if (Ptt != null) try { Ptt.Key("dw", false); } catch (Exception qx) { Noticed.Note(qx); }
                 if (stop) break;
                 fails = Jobs.Now() - started < 30000 ? fails + 1 : 0;
                 State = "error"; if (Detail.Length == 0 || Detail.StartsWith("Dire Wolf ready")) Detail = "Dire Wolf stopped"; Pub();
@@ -5081,10 +5151,10 @@ namespace CommsUnit
         public void Stop()
         {
             stop = true;
-            try { if (pty != null) pty.Kill(); } catch { }
-            try { if (proc != null && !proc.HasExited) proc.Kill(); } catch { }
+            try { if (pty != null) pty.Kill(); } catch (Exception qx) { Noticed.Note(qx); }
+            try { if (proc != null && !proc.HasExited) proc.Kill(); } catch (Exception qx) { Noticed.Note(qx); }
             if (th != null) th.Join(3000);
-            if (Ptt != null) try { Ptt.Key("dw", false); } catch { }
+            if (Ptt != null) try { Ptt.Key("dw", false); } catch (Exception qx) { Noticed.Note(qx); }
         }
         public Dictionary<string, object> Status() { return new Dictionary<string, object> { { "state", State }, { "detail", Detail }, { "agw", AgwPort }, { "kiss", KissPort }, { "ready", Ready }, { "index", Index } }; }
     }
@@ -5136,7 +5206,7 @@ namespace CommsUnit
                 var ini = Path.Combine(Path.GetDirectoryName(exe), kind == "hf" ? "VARA.ini" : "VARAFM.ini"); if (!File.Exists(ini)) return -1;
                 foreach (var l in File.ReadAllLines(ini)) { var m = System.Text.RegularExpressions.Regex.Match(l, @"^\s*TCP Command Port\s*=\s*(-?\d+)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase); if (m.Success) { int p = int.Parse(m.Groups[1].Value); return p > 0 && p < 65535 ? p : 0; } }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             return -1;
         }
         // 3.56.0: VARA FM's FM System, "FM Mode" in its settings file: 1 is NARROW, 2 is WIDE (checked against VARA FM's own window).
@@ -5155,7 +5225,7 @@ namespace CommsUnit
                 var ini = Path.Combine(dir ?? "", "VARAFM.ini"); if (string.IsNullOrEmpty(dir) || !File.Exists(ini)) return "";
                 foreach (var l in File.ReadAllLines(ini)) { var m = System.Text.RegularExpressions.Regex.Match(l, @"^\s*FM Mode\s*=\s*(\d+)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase); if (m.Success) return m.Groups[1].Value == "1" ? "narrow" : m.Groups[1].Value == "2" ? "wide" : ""; }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             return "";
         }
         // The copy's own, or the installed VARA FM's while there's no copy yet.
@@ -5368,12 +5438,12 @@ namespace CommsUnit
                 catch (Exception ex) { end = ex.Message; }
                 finally
                 {
-                    if (o != null) { try { o.Key("tone", false); } catch { } Thread.Sleep(150); if (was != null) { var e = o.Cat.Restore(was); if (e != null) { end = (end == null ? "" : end + " ") + "After the test " + e; ok = false; } } try { o.Close(); } catch { } }
+                    if (o != null) { try { o.Key("tone", false); } catch (Exception qx) { Noticed.Note(qx); } Thread.Sleep(150); if (was != null) { var e = o.Cat.Restore(was); if (e != null) { end = (end == null ? "" : end + " ") + "After the test " + e; ok = false; } } try { o.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
                     lock (tone) { tone["on"] = false; tone["ok"] = ok; tone["detail"] = end ?? (toneStop ? "Stopped." : "Done: ten seconds."); }
                     Log.Write("Transmit test tone on " + dev + ": " + (end ?? (toneStop ? "stopped" : "ran ten seconds")));
                     toneBusy = 0;
-                    if (paused) try { DataLinks.Reload(); } catch { }
-                    if (aprs) try { AprsResume(); } catch { }
+                    if (paused) try { DataLinks.Reload(); } catch (Exception qx) { Noticed.Note(qx); }
+                    if (aprs) try { AprsResume(); } catch (Exception qx) { Noticed.Note(qx); }
                 }
             }) { IsBackground = true, Name = "tonetest" }.Start();
         }
@@ -5402,8 +5472,8 @@ namespace CommsUnit
             catch (Exception ex) { r["ok"] = false; r["detail"] = ex is UnauthorizedAccessException ? (port + " is in use by another program.") : ex.Message; }
             finally
             {
-                if (paused) ThreadPool.QueueUserWorkItem(_ => { try { DataLinks.Reload(); } catch { } });
-                if (aprsPaused) ThreadPool.QueueUserWorkItem(_ => { try { AprsResume(); } catch { } });
+                if (paused) ThreadPool.QueueUserWorkItem(_ => { try { DataLinks.Reload(); } catch (Exception qx) { Noticed.Note(qx); } });
+                if (aprsPaused) ThreadPool.QueueUserWorkItem(_ => { try { AprsResume(); } catch (Exception qx) { Noticed.Note(qx); } });
             }
             Log.Write("Connection test (" + test + (id.Length > 0 ? ", " + id : "") + "): " + (Convert.ToBoolean(r.ContainsKey("ok") ? r["ok"] : false) ? "passed" : "didn't pass") + ". " + S(r, "detail"));
             return r;
@@ -5517,13 +5587,13 @@ namespace CommsUnit
                     if (Method == "rts" || Method == "dtr")
                     {
                         if (Devices.Fake) return null;
-                        sp = new System.IO.Ports.SerialPort(Port); sp.Open(); try { sp.RtsEnable = false; sp.DtrEnable = false; } catch { }
+                        sp = new System.IO.Ports.SerialPort(Port); sp.Open(); try { sp.RtsEnable = false; sp.DtrEnable = false; } catch (Exception qx) { Noticed.Note(qx); }
                     }
                     return null;
                 }
                 catch (Exception ex) { return ex.Message; }
             }
-            public void Close() { try { if (sp != null) { sp.RtsEnable = sp.DtrEnable = false; sp.Close(); } } catch { } try { if (cat != null) cat.Close(); } catch { } }
+            public void Close() { try { if (sp != null) { sp.RtsEnable = sp.DtrEnable = false; sp.Close(); } } catch (Exception qx) { Noticed.Note(qx); } try { if (cat != null) cat.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
             public bool CanTune { get { return cat != null && cat.CanTune; } }
             public bool Tune(double mhz) { return cat != null && cat.Tune(mhz); }
             public string TuneError { get { return cat == null ? null : cat.TuneError; } }
@@ -5592,10 +5662,10 @@ namespace CommsUnit
                 o = owners.FirstOrDefault(x => x.ConnId == id); if (o != null) owners.Remove(o);
                 sigs.Remove(id);
             }
-            foreach (var v in ls) try { v.Stop(); } catch { }
-            if (d != null) try { d.Stop(); } catch { }
-            if (tn != null) try { tn.Stop(); } catch { }
-            if (o != null) try { o.Close(); } catch { }
+            foreach (var v in ls) try { v.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
+            if (d != null) try { d.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
+            if (tn != null) try { tn.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
+            if (o != null) try { o.Close(); } catch (Exception qx) { Noticed.Note(qx); }
         }
         static void StartConn(Dictionary<string, object> c, string call, string sig)
         {
@@ -5651,8 +5721,8 @@ namespace CommsUnit
             List<string> ids; lock (links) ids = sigs.Keys.ToList();
             foreach (var id in ids) StopConn(id);
             List<VaraLink> ls; List<PttOwner> os; lock (links) { ls = links.Values.ToList(); os = owners.ToList(); links.Clear(); owners.Clear(); byChannel.Clear(); }
-            foreach (var l in ls) try { l.Stop(); } catch { }
-            foreach (var o in os) try { o.Close(); } catch { }
+            foreach (var l in ls) try { l.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
+            foreach (var o in os) try { o.Close(); } catch (Exception qx) { Noticed.Note(qx); }
         }
         // Dire Wolf (run with -do) prints "PTT n = 1/0" for every channel; data channels are keyed here.
         public static void OnDwLine(string text)
@@ -5676,7 +5746,7 @@ namespace CommsUnit
             foreach (var o in All().Where(x => x.ConnId == v.ConnId && x.ListenWanted && !x.Listening)) o.Listen(true);
         }
         static Timer tick;
-        public static void Init() { tick = new Timer(_ => { try { Tick(); } catch { } }, null, 5000, 5000); try { Reload(); } catch (Exception ex) { Log.Write("Connections: " + ex.Message); } }
+        public static void Init() { tick = new Timer(_ => { try { Tick(); } catch (Exception qx) { Noticed.Note(qx); } }, null, 5000, 5000); try { Reload(); } catch (Exception ex) { Log.Write("Connections: " + ex.Message); } }
         static void Tick()
         {
             long now = Jobs.Now(); List<PttOwner> os; lock (links) os = owners.ToList();
@@ -5778,7 +5848,7 @@ namespace CommsUnit
             }
             else
             {
-                try { if (listener != null) listener.Stop(); } catch { } try { if (disc != null) disc.Close(); } catch { }
+                try { if (listener != null) listener.Stop(); } catch (Exception qx) { Noticed.Note(qx); } try { if (disc != null) disc.Close(); } catch (Exception qx) { Noticed.Note(qx); }
                 List<Peer> ps; lock (gate) ps = peers.Values.ToList(); foreach (var p in ps) if (p.Sess != null) p.Sess.Close("links turned off");
             }
             Changed();
@@ -5788,7 +5858,7 @@ namespace CommsUnit
             if (!on) return;
             Announce();
             try { PublishMyTags(); } catch (Exception ex) { Log.Write("Shared tags: " + ex.Message); }
-            try { AskFiles(); } catch { }
+            try { AskFiles(); } catch (Exception qx) { Noticed.Note(qx); }
             List<Peer> ps; lock (gate) ps = peers.Values.ToList();
             foreach (var p in ps)
             {
@@ -5799,7 +5869,7 @@ namespace CommsUnit
             // your Tempest, as an APRS weather report, once a minute; latency to the internet, once a minute
             if (++ticks % 4 == 0)
             {
-                try { var pk = Tempest.On ? Tempest.Packet() : null; if (pk != null && Tempest.WxCall().Length > 0) Originate("wx", "wx", Tempest.WxCall() + ">APDW18,TCPIP*:" + pk, null, "w:" + MyId); } catch { }
+                try { var pk = Tempest.On ? Tempest.Packet() : null; if (pk != null && Tempest.WxCall().Length > 0) Originate("wx", "wx", Tempest.WxCall() + ">APDW18,TCPIP*:" + pk, null, "w:" + MyId); } catch (Exception qx) { Noticed.Note(qx); }
                 ThreadPool.QueueUserWorkItem(_ => MeasureLatency());
             }
             if (Jobs.Now() - lastStatus > 28000) SendStatus();
@@ -5837,7 +5907,7 @@ namespace CommsUnit
                 disc.Send(b, b.Length, new IPEndPoint(IPAddress.Broadcast, DiscPort));
                 if (Devices.Fake) disc.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, DiscPort));
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
         static void Discover()
         {
@@ -5868,7 +5938,7 @@ namespace CommsUnit
             while (on)
             {
                 TcpClient c; try { c = l.AcceptTcpClient(); } catch { return; }
-                ThreadPool.QueueUserWorkItem(_ => { try { Incoming(c); } catch (Exception ex) { Log.Write("Links: " + ex.Message); try { c.Close(); } catch { } } });
+                ThreadPool.QueueUserWorkItem(_ => { try { Incoming(c); } catch (Exception ex) { Log.Write("Links: " + ex.Message); try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } } });
             }
         }
 
@@ -5894,7 +5964,7 @@ namespace CommsUnit
         public static string Pair(string addr, int port, string network)
         {
             var c = new TcpClient(); var ar = c.BeginConnect(addr, port, null, null);
-            if (!ar.AsyncWaitHandle.WaitOne(5000) || !c.Connected) { try { c.Close(); } catch { } throw new Exception("No CommsUnit answered at " + addr + ":" + port + ". Check the address, and that links are turned on there."); }
+            if (!ar.AsyncWaitHandle.WaitOne(5000) || !c.Connected) { try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("No CommsUnit answered at " + addr + ":" + port + ". Check the address, and that links are turned on there."); }
             c.EndConnect(ar);
             var st = c.GetStream(); c.ReceiveTimeout = 30000;
             WriteJson(st, new Dictionary<string, object> { { "op", "pair" }, { "id", MyId }, { "call", Station.Call() ?? "" }, { "name", MyName }, { "port", MyPort } });
@@ -5921,7 +5991,7 @@ namespace CommsUnit
                 lock (gate) peers[p.Id] = p; SavePeers(); Changed();
                 return new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "fingerprint", Fingerprint(p.Key) } };
             }
-            finally { try { pd.C.Close(); } catch { } }
+            finally { try { pd.C.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
         }
         static void Incoming(TcpClient c)
         {
@@ -5947,7 +6017,7 @@ namespace CommsUnit
                 var pr = ReadJson(st);
                 Events.Publish(new Dictionary<string, object> { { "type", "linkPairDone" } });
                 if (pr == null || J(pr, "op") != "pairProof" || J(pr, "m") != Convert.ToBase64String(Hmac(U(code), sec, U("ask"))))
-                { try { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "The code didn't match." } }); } catch { } c.Close(); Log.Write("Links: pairing from " + who + " failed (wrong code)"); return; }
+                { try { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "The code didn't match." } }); } catch (Exception qx) { Noticed.Note(qx); } c.Close(); Log.Write("Links: pairing from " + who + " failed (wrong code)"); return; }
                 var ep = c.Client.RemoteEndPoint as IPEndPoint; int port; int.TryParse(J(h, "port"), out port);
                 var p = new Peer { Id = J(h, "id"), Call = J(h, "call") ?? "", Name = J(h, "name") ?? "", Addr = ep != null ? ep.Address.ToString() : "", Port = port > 0 ? port : 7373, Network = "lan" };
                 Found f; lock (gate) if (!found.TryGetValue(p.Id, out f)) f = null;
@@ -5964,7 +6034,7 @@ namespace CommsUnit
             try
             {
                 var c = new TcpClient(); var ar = c.BeginConnect(p.Addr, p.Port, null, null);
-                if (!ar.AsyncWaitHandle.WaitOne(5000) || !c.Connected) { try { c.Close(); } catch { } p.State = "offline"; p.Error = "no answer at " + p.Addr + ":" + p.Port; Changed(); return; }
+                if (!ar.AsyncWaitHandle.WaitOne(5000) || !c.Connected) { try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } p.State = "offline"; p.Error = "no answer at " + p.Addr + ":" + p.Port; Changed(); return; }
                 c.EndConnect(ar); new Session(p, c, true, null).Run();
             }
             catch (Exception ex) { p.State = "offline"; p.Error = ex.Message; Changed(); }
@@ -5994,7 +6064,7 @@ namespace CommsUnit
                     else
                     {
                         nA = Convert.FromBase64String(J(hello, "n")); nB = nMine;
-                        int hv; int.TryParse(J(hello, "v"), out hv); if (hv < Proto) { try { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "this station runs CommsUnit 3.0 or newer; update to link with it" } }); } catch { } throw new Exception("that station runs an older CommsUnit; both need 3.0 or newer to link"); }
+                        int hv; int.TryParse(J(hello, "v"), out hv); if (hv < Proto) { try { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "this station runs CommsUnit 3.0 or newer; update to link with it" } }); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("that station runs an older CommsUnit; both need 3.0 or newer to link"); }
                         WriteJson(st, new Dictionary<string, object> { { "op", "hello2" }, { "v", Proto }, { "n", Convert.ToBase64String(nB) }, { "m", Convert.ToBase64String(Hmac(key, nA, nB, U("B"))) } });
                         var r = ReadJson(st); if (r == null || J(r, "m") != Convert.ToBase64String(Hmac(key, nA, nB, U("A")))) throw new Exception("the other station couldn't prove it holds the link key (pair again)");
                     }
@@ -6011,7 +6081,7 @@ namespace CommsUnit
             public void Close(string why)
             {
                 if (closed) return; closed = true;
-                try { c.Close(); } catch { }
+                try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); }
                 // also when the link never came up (refused, wrong key, older CommsUnit), so the reason shows
                 bool was; lock (p) { was = p.Sess == this; if (was || p.Sess == null) { p.Sess = null; p.State = "offline"; p.Error = why ?? ""; } }
                 if (was) Log.Write("Link to " + p.Name + " closed: " + (why ?? "no reason given"));
@@ -6171,7 +6241,7 @@ namespace CommsUnit
         // ---- station status
         static void SendStatus()
         {
-            try { AprsIs.RefreshLinkFilter(); } catch { }
+            try { AprsIs.RefreshLinkFilter(); } catch (Exception qx) { Noticed.Note(qx); }
             if (!on) return; lastStatus = Jobs.Now();
             var pos = Station.Pos(); List<string> links; lock (gate) links = peers.Values.Where(x => x.Sess != null).Select(x => x.Id).ToList();
             var kt = KissTnc.Current;
@@ -6608,11 +6678,11 @@ namespace CommsUnit
             lock (objGate)
             {
                 if (objReqs != null) return objReqs; objReqs = new List<Dictionary<string, object>>();
-                try { if (File.Exists(ObjReqPath)) { var arr = Program.Json.DeserializeObject(File.ReadAllText(ObjReqPath)) as System.Collections.IEnumerable; if (arr != null) foreach (var x in arr) { var d = x as Dictionary<string, object>; if (d != null) objReqs.Add(d); } } } catch { }
+                try { if (File.Exists(ObjReqPath)) { var arr = Program.Json.DeserializeObject(File.ReadAllText(ObjReqPath)) as System.Collections.IEnumerable; if (arr != null) foreach (var x in arr) { var d = x as Dictionary<string, object>; if (d != null) objReqs.Add(d); } } } catch (Exception qx) { Noticed.Note(qx); }
                 return objReqs;
             }
         }
-        static void SaveReqs() { lock (objGate) { try { var now = Jobs.Now(); objReqs.RemoveAll(x => now - L(x, "ts") > 7 * 86400000L); File.WriteAllText(ObjReqPath, Program.Json.Serialize(objReqs)); } catch { } } }
+        static void SaveReqs() { lock (objGate) { try { var now = Jobs.Now(); objReqs.RemoveAll(x => now - L(x, "ts") > 7 * 86400000L); File.WriteAllText(ObjReqPath, Program.Json.Serialize(objReqs)); } catch (Exception qx) { Noticed.Note(qx); } } }
         static void ReqEvent() { Events.Publish(new Dictionary<string, object> { { "type", "objReq" } }); }
         public static bool CanRelayIs { get { if (!on || IsGateway) return false; string gw = GatewayId; return !string.IsNullOrEmpty(gw) && gw != MyId && Hops().ContainsKey(gw); } }
         public static bool ObjectsGoToNc { get { return on && NcId != null && NcId != MyId && !IsNc; } }
@@ -6906,7 +6976,7 @@ namespace CommsUnit
         static Dictionary<string, Dictionary<string, object>> Tags()
         {
             if (tags != null) return tags; tags = new Dictionary<string, Dictionary<string, object>>();
-            try { if (File.Exists(TagsPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(TagsPath)) as object[]; if (a != null) foreach (var x in a.OfType<Dictionary<string, object>>()) tags[J(x, "kind") + ":" + J(x, "key")] = x; } } catch { }
+            try { if (File.Exists(TagsPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(TagsPath)) as object[]; if (a != null) foreach (var x in a.OfType<Dictionary<string, object>>()) tags[J(x, "kind") + ":" + J(x, "key")] = x; } } catch (Exception qx) { Noticed.Note(qx); }
             return tags;
         }
         static void SaveTags() { lock (tagGate) { try { File.WriteAllText(TagsPath, Program.Json.Serialize(Tags().Values.ToList())); } catch (Exception ex) { Log.Write("Shared tags: couldn't save: " + ex.Message); } } }
@@ -6952,7 +7022,7 @@ namespace CommsUnit
             Originate("tag", "chat", null, new Dictionary<string, object> { { "entry", e } }, "tg:" + kind + ":" + key);
             TagsChanged();
         }
-        static void TagsChanged() { try { Adsb.Reclassify(); Ais.Renamed(); } catch { } Events.Publish(new Dictionary<string, object> { { "type", "tags" } }); }
+        static void TagsChanged() { try { Adsb.Reclassify(); Ais.Renamed(); } catch (Exception qx) { Noticed.Note(qx); } Events.Publish(new Dictionary<string, object> { { "type", "tags" } }); }
         static void OnTag(Dictionary<string, object> msg, string origin)
         {
             var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var e = d != null && d.ContainsKey("entry") ? d["entry"] as Dictionary<string, object> : null;
@@ -6986,7 +7056,7 @@ namespace CommsUnit
             if (owner == MyId) ApplyToMine(kind, key, val, remove);
         }
         public static string SharedBy(string kind, string key) { lock (tagGate) { Dictionary<string, object> e; return Tags().TryGetValue(kind + ":" + key, out e) && J(e, "removed") != "True" ? J(e, "byName") : null; } }
-        public static void TagsSoon() { ThreadPool.QueueUserWorkItem(_ => { try { PublishMyTags(); } catch { } }); }
+        public static void TagsSoon() { ThreadPool.QueueUserWorkItem(_ => { try { PublishMyTags(); } catch (Exception qx) { Noticed.Note(qx); } }); }
         // What a shared entry says for a key (null when none, or removed). Used where this station has no tag of its own.
         public static string SharedTag(string kind, string key)
         {
@@ -7092,7 +7162,7 @@ namespace CommsUnit
         {
             var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
             string k = J(d, "name") + ":" + L(d, "ts") + ":" + L(d, "i"); ManualResetEventSlim w; lock (chunkWait) chunkWait.TryGetValue(k, out w); if (w == null) return;
-            byte[] b = null; if (J(d, "gone") != "True") try { b = Convert.FromBase64String(J(d, "b") ?? ""); } catch { }
+            byte[] b = null; if (J(d, "gone") != "True") try { b = Convert.FromBase64String(J(d, "b") ?? ""); } catch (Exception qx) { Noticed.Note(qx); }
             lock (chunkWait) chunkGot[k] = b; w.Set();
         }
         static void OnFileInfo(Dictionary<string, object> msg, string origin)
@@ -7112,7 +7182,7 @@ namespace CommsUnit
             {
                 Directory.CreateDirectory(PartDir);
                 // resume: the same file (by date and checksum) already partly copied
-                try { if (File.Exists(meta)) { var m = Program.Json.DeserializeObject(File.ReadAllText(meta)) as Dictionary<string, object>; if (m != null && L(m, "ts") == x.Ts && J(m, "sha") == x.Sha && File.Exists(part)) x.Next = (int)Math.Min(L(m, "next"), new FileInfo(part).Length / ChunkSize); } } catch { }
+                try { if (File.Exists(meta)) { var m = Program.Json.DeserializeObject(File.ReadAllText(meta)) as Dictionary<string, object>; if (m != null && L(m, "ts") == x.Ts && J(m, "sha") == x.Sha && File.Exists(part)) x.Next = (int)Math.Min(L(m, "next"), new FileInfo(part).Length / ChunkSize); } } catch (Exception qx) { Noticed.Note(qx); }
                 if (x.Next == 0 && File.Exists(part)) File.Delete(part);
                 using (var fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write))
                 {
@@ -7318,7 +7388,7 @@ namespace CommsUnit
         {
             if (forms != null) return forms;
             forms = new List<Dictionary<string, object>>();
-            try { if (File.Exists(FormsPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(FormsPath)) as object[]; if (a != null) forms = a.OfType<Dictionary<string, object>>().ToList(); } } catch { }
+            try { if (File.Exists(FormsPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(FormsPath)) as object[]; if (a != null) forms = a.OfType<Dictionary<string, object>>().ToList(); } } catch (Exception qx) { Noticed.Note(qx); }
             return forms;
         }
         static void SaveForms() { lock (formGate) { try { while (forms.Count > 2000) forms.RemoveAt(0); var tmp = FormsPath + ".tmp"; File.WriteAllText(tmp, Program.Json.Serialize(forms)); if (File.Exists(FormsPath)) File.Replace(tmp, FormsPath, null); else File.Move(tmp, FormsPath); } catch (Exception ex) { Log.Write("Forms: couldn't save: " + ex.Message); } } }
@@ -7669,7 +7739,7 @@ namespace CommsUnit
                 if (f.Count == 0) return;
                 var cur = Get(path); foreach (var kv in f) cur[kv.Key] = kv.Value;   // the file's lines win: they're from an older version or a restored backup
                 Settings.Set(Key(path), Program.Json.Serialize(cur));
-                try { File.Copy(path, path + ".before-3.11", true); } catch { }
+                try { File.Copy(path, path + ".before-3.11", true); } catch (Exception qx) { Noticed.Note(qx); }
                 if (Program.IsWindows) clean = clean.Replace("\n", "\r\n");
                 File.WriteAllText(path, clean, new UTF8Encoding(false));
                 Log.Write("Moved CommsUnit's own lines (" + string.Join(", ", f.Keys) + ") out of " + Path.GetFileName(path) + " into CommsUnit's settings; the old file is " + Path.GetFileName(path) + ".before-3.11");
@@ -7695,7 +7765,7 @@ namespace CommsUnit
             var lines = File.ReadAllLines(path).ToList();
             if (!lines.Any(l => l.StartsWith(DataBegin))) return null;
             var names = new List<string>();
-            try { var d = Devices.Get(); foreach (var key in new[] { "inputs", "outputs" }) { object v; if (d.TryGetValue(key, out v)) foreach (var x in (System.Collections.IEnumerable)v) { var dd = x as Dictionary<string, object>; if (dd != null) foreach (var k in new[] { "name", "full" }) { object nm; if (dd.TryGetValue(k, out nm) && nm != null) names.Add(nm.ToString()); } } } } catch { }
+            try { var d = Devices.Get(); foreach (var key in new[] { "inputs", "outputs" }) { object v; if (d.TryGetValue(key, out v)) foreach (var x in (System.Collections.IEnumerable)v) { var dd = x as Dictionary<string, object>; if (dd != null) foreach (var k in new[] { "name", "full" }) { object nm; if (dd.TryGetValue(k, out nm) && nm != null) names.Add(nm.ToString()); } } } } catch (Exception qx) { Noticed.Note(qx); }
             bool any = false; bool skipping = false; string label = "";
             for (int i = 0; i < lines.Count; i++)
             {
@@ -7865,7 +7935,7 @@ namespace CommsUnit
                 {
                     if (Mode == "vara" && InSession)
                     {
-                        if (vlink != null) { try { vlink.Stop(); } catch { } vlink = null; KillCopy(); }
+                        if (vlink != null) { try { vlink.Stop(); } catch (Exception qx) { Noticed.Note(qx); } vlink = null; KillCopy(); }
                         if (owner != null) { if (!owner.Tune(Back)) err = owner.TuneError ?? "the radio didn't answer."; owner.Close(); owner = null; }
                         Thread.Sleep(800);
                         if (err == null) { Held = null; Quiet = false; }
@@ -7897,7 +7967,7 @@ namespace CommsUnit
         static void KillCopy()
         {
             if (Devices.Fake) return;
-            try { foreach (var p in Process.GetProcessesByName("VARAFM")) { try { if (string.Equals(p.MainModule.FileName, VaraExe, StringComparison.OrdinalIgnoreCase)) { p.CloseMainWindow(); if (!p.WaitForExit(5000)) { p.Kill(); p.WaitForExit(2000); } } } catch { } } } catch { }
+            try { foreach (var p in Process.GetProcessesByName("VARAFM")) { try { if (string.Equals(p.MainModule.FileName, VaraExe, StringComparison.OrdinalIgnoreCase)) { p.CloseMainWindow(); if (!p.WaitForExit(5000)) { p.Kill(); p.WaitForExit(2000); } } } catch (Exception qx) { Noticed.Note(qx); } } } catch (Exception qx) { Noticed.Note(qx); }
         }
 
         // "Try again", and by itself whenever Dire Wolf starts while APRS is held (after a failed return or a crash)
@@ -7921,7 +7991,7 @@ namespace CommsUnit
         {
             if (!Quiet || InSession || Held == null || autoTries >= 3) return;
             autoTries++;
-            ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(4000); try { if (Retry() == null) { autoTries = 0; Log.Write("Winlink on the APRS radio: put the radio back by itself after a restart"); } } catch { } });
+            ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(4000); try { if (Retry() == null) { autoTries = 0; Log.Write("Winlink on the APRS radio: put the radio back by itself after a restart"); } } catch (Exception qx) { Noticed.Note(qx); } });
         }
 
         public static Dictionary<string, object> Status()
@@ -8006,7 +8076,7 @@ namespace CommsUnit
                 if (Demo.Playing) return;
                 bool kiss = KissTnc.Current != null;
                 if (!kiss && !Jobs.TncRunning) { lock (next) next.Clear(); return; }
-                string text = ""; try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) text = File.ReadAllText(cp); } catch { }
+                string text = ""; try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) text = File.ReadAllText(cp); } catch (Exception qx) { Noticed.Note(qx); }
                 var lines = text.Replace("\r\n", "\n").Split('\n'); bool tracker;
                 var list = Taken(lines, out tracker); current = list;
                 // a Dire Wolf started before 3.29 (or from a config CommsUnit couldn't make a copy of) still sends its own
@@ -8107,7 +8177,7 @@ namespace CommsUnit
                     }
                     using (var sp = new System.IO.Ports.SerialPort(port, baud) { ReadTimeout = 2000, NewLine = "\n" })
                     {
-                        sp.Open(); try { sp.DtrEnable = true; } catch { } Error = null;
+                        sp.Open(); try { sp.DtrEnable = true; } catch (Exception qx) { Noticed.Note(qx); } Error = null;
                         while (!stop)
                         {
                             string l; try { l = sp.ReadLine().Trim(); } catch (TimeoutException) { continue; }
@@ -8328,14 +8398,14 @@ namespace CommsUnit
             Stop();
             try { lst = new TcpListener(IPAddress.Loopback, wanted); lst.Start(); Port = wanted; }
             catch (Exception ex) { Log.Write("AGWPE for " + Desc() + " couldn't use port " + wanted + ": " + ex.Message); lst = null; return; }
-            if (IsMain) { Agw.Port = Port; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.Reset(); if (Agw.Accept) Agw.SetAccept(true); } catch { } }); }
+            if (IsMain) { Agw.Port = Port; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.Reset(); if (Agw.Accept) Agw.SetAccept(true); } catch (Exception qx) { Noticed.Note(qx); } }); }
             new Thread(Accept) { IsBackground = true, Name = "agw-kiss" }.Start();
-            tick = new Timer(_ => { Ax25Link[] ls; lock (links) ls = links.ToArray(); foreach (var l in ls) try { l.Tick(); } catch { } }, null, 200, 200);
+            tick = new Timer(_ => { Ax25Link[] ls; lock (links) ls = links.ToArray(); foreach (var l in ls) try { l.Tick(); } catch (Exception qx) { Noticed.Note(qx); } }, null, 200, 200);
             Log.Write("Packet over " + Desc() + ": AGWPE on port " + Port + " (Winlink and the packet terminal use it)");
         }
         public void Stop()
         {
-            try { if (lst != null) lst.Stop(); } catch { } lst = null;
+            try { if (lst != null) lst.Stop(); } catch (Exception qx) { Noticed.Note(qx); } lst = null;
             if (tick != null) { tick.Dispose(); tick = null; }
             lock (links) links.Clear();
         }
@@ -8382,7 +8452,7 @@ namespace CommsUnit
             Action<int, char, string, string, byte[]> send = (port, kind, from, to, data) =>
             {
                 data = data ?? new byte[0]; var h = Hdr(port, kind, from, to, data.Length);
-                lock (wgate) { try { st.Write(h, 0, 36); if (data.Length > 0) st.Write(data, 0, data.Length); } catch { } }
+                lock (wgate) { try { st.Write(h, 0, 36); if (data.Length > 0) st.Write(data, 0, data.Length); } catch (Exception qx) { Noticed.Note(qx); } }
             };
             try
             {
@@ -8437,13 +8507,13 @@ namespace CommsUnit
                     }
                 }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             finally
             {
                 Ax25Link[] mineLinks; lock (links) mineLinks = links.Where(x => x.Owner == c).ToArray();
-                foreach (var l in mineLinks) try { l.Up = (k, d) => { }; l.Disconnect(); if (l.State == "off") lock (links) links.Remove(l); else l.Owner = Orphan; } catch { }
+                foreach (var l in mineLinks) try { l.Up = (k, d) => { }; l.Disconnect(); if (l.State == "off") lock (links) links.Remove(l); else l.Owner = Orphan; } catch (Exception qx) { Noticed.Note(qx); }
                 ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(30000); lock (links) foreach (var l in mineLinks) links.Remove(l); });
-                lock (calls) calls.Remove(c); try { c.Close(); } catch { }
+                lock (calls) calls.Remove(c); try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); }
             }
         }
         static bool ReadFull(Stream s, byte[] b, int n) { int got = 0; while (got < n) { int r = s.Read(b, got, n - got); if (r <= 0) return false; got += r; } return true; }
@@ -8461,7 +8531,7 @@ namespace CommsUnit
                 var v = new byte[12]; BitConverter.GetBytes(1u).CopyTo(v, 0); BitConverter.GetBytes(30000u).CopyTo(v, 4); BitConverter.GetBytes(5000u).CopyTo(v, 8);
                 if (Program.IsWindows) so.IOControl(IOControlCode.KeepAliveValues, v, null);   // first probe after 30 s idle, then every 5 s
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
 
         static readonly object gate = new object();
@@ -8663,12 +8733,12 @@ namespace CommsUnit
         static byte[] RadarGet(string layer, int z, int x, int y)
         {
             string file = Path.Combine(Dir, "radar", layer, z.ToString(), x.ToString(), y + ".png");
-            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) return File.ReadAllBytes(file); } catch { }
+            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) return File.ReadAllBytes(file); } catch (Exception qx) { Noticed.Note(qx); }
             try
             {
                 var data = Http(Base + layer + "/" + z + "/" + x + "/" + y + ".png", null);
                 Net.Ok("radar");
-                try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch { }
+                try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch (Exception qx) { Noticed.Note(qx); }
                 return data;
             }
             catch (Exception ex) { Net.Fail("radar", ex.Message); if (File.Exists(file)) return File.ReadAllBytes(file); throw; }
@@ -8822,14 +8892,14 @@ namespace CommsUnit
         static byte[] SnowGet(int z, int x, int y)
         {
             string file = Path.Combine(Dir, "snow", z.ToString(), x.ToString(), y + ".png");
-            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 60 && DateTime.UtcNow > forceUntil) return File.ReadAllBytes(file); } catch { }
+            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 60 && DateTime.UtcNow > forceUntil) return File.ReadAllBytes(file); } catch (Exception qx) { Noticed.Note(qx); }
             try
             {
                 double n = Math.Pow(2, z), w = 40075016.68557849 / n, o = 20037508.342789244, minx = -o + x * w, maxy = o - y * w;
                 var data = Http(SnowBase + "?bbox=" + string.Join(",", new[] { minx, maxy - w, minx + w, maxy }.Select(v => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))) + "&bboxSR=3857&imageSR=3857&size=256,256&layers=show:3&format=png32&transparent=true&f=image", "image/png");
                 if (data.Length < 8 || data[0] != 0x89 || data[1] != 0x50) throw new Exception("NOAA's snow map answered with something else");
                 Net.Ok("snow");
-                try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch { }
+                try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch (Exception qx) { Noticed.Note(qx); }
                 return data;
             }
             catch (Exception ex) { Net.Fail("snow", ex.Message); return File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalHours < 48 ? File.ReadAllBytes(file) : EmptyPng; }
@@ -8914,7 +8984,7 @@ namespace CommsUnit
                         using (var o = new MemoryStream()) { bm.Save(o, System.Drawing.Imaging.ImageFormat.Png); png = o.ToArray(); }
                     }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             HttpServer.Send(s, 200, "image/png", png, "Cache-Control: max-age=3600\r\n");
         }
         public static bool TypeUsed { get { return (DateTime.UtcNow - PrecipType.Asked).TotalMinutes < 30; } }
@@ -8939,7 +9009,7 @@ namespace CommsUnit
                     ?? names.FirstOrDefault(n => n.IndexOf("lightning", StringComparison.OrdinalIgnoreCase) >= 0 && n.Contains("_"));
                 if (pick != null) { ltgLayer = pick; ltgLayerAt = DateTime.UtcNow; return pick; }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             return ltgLayer ?? "ldn_lightning_strike_density";
         }
         public static DateTime LtgAt;
@@ -8951,7 +9021,7 @@ namespace CommsUnit
             LtgAt = DateTime.UtcNow;
             int x = int.Parse(m.Groups[2].Value), y = int.Parse(m.Groups[3].Value);
             string file = Path.Combine(Dir, "lightning", z.ToString(), x.ToString(), y + ".png");
-            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; } } catch { }
+            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; } } catch (Exception qx) { Noticed.Note(qx); }
             try
             {
                 // the tile's corners in Web Mercator metres
@@ -8963,7 +9033,7 @@ namespace CommsUnit
                 var data = Http(url, "image/png");
                 if (data.Length < 8 || data[0] != 0x89 || data[1] != 0x50) { ltgLayerAt = DateTime.MinValue; throw new Exception("NOAA lightning service answered: " + Encoding.UTF8.GetString(data, 0, Math.Min(200, data.Length))); }
                 Net.Ok("lightning");
-                try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch { }
+                try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch (Exception qx) { Noticed.Note(qx); }
                 HttpServer.Send(s, 200, "image/png", data);
             }
             catch (Exception ex)
@@ -9076,7 +9146,7 @@ namespace CommsUnit
         }
         // The Refresh button: fetch radar and warnings again now instead of waiting.
         static DateTime forceUntil = DateTime.MinValue;
-        public static void ForceRefresh() { radarValidAt = DateTime.MinValue; forceUntil = DateTime.UtcNow.AddSeconds(90); lock (ag) alertsFetched = DateTime.MinValue; ThreadPool.QueueUserWorkItem(_ => { try { RadarInfo(); Refresh(); } catch { } }); }
+        public static void ForceRefresh() { radarValidAt = DateTime.MinValue; forceUntil = DateTime.UtcNow.AddSeconds(90); lock (ag) alertsFetched = DateTime.MinValue; ThreadPool.QueueUserWorkItem(_ => { try { RadarInfo(); Refresh(); } catch (Exception qx) { Noticed.Note(qx); } }); }
         // When the current radar picture was made (from IEM's metadata), saved for offline.
         static DateTime radarValidAt; static string radarValid;
         public static Dictionary<string, object> RadarInfo()
@@ -9089,9 +9159,9 @@ namespace CommsUnit
                 {
                     var j = Encoding.UTF8.GetString(Http(Settings.Get("wxRadarMeta") ?? "https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json", "application/json"));
                     var d = Program.Json.DeserializeObject(j) as Dictionary<string, object>; var meta = d != null && d.ContainsKey("meta") ? d["meta"] as Dictionary<string, object> : null;
-                    if (meta != null && meta.ContainsKey("valid")) { radarValid = Convert.ToString(meta["valid"]); radarValidAt = DateTime.UtcNow; Net.Ok("radar"); try { Directory.CreateDirectory(Dir); File.WriteAllText(Path.Combine(Dir, "radar-valid.txt"), radarValid); } catch { } }
+                    if (meta != null && meta.ContainsKey("valid")) { radarValid = Convert.ToString(meta["valid"]); radarValidAt = DateTime.UtcNow; Net.Ok("radar"); try { Directory.CreateDirectory(Dir); File.WriteAllText(Path.Combine(Dir, "radar-valid.txt"), radarValid); } catch (Exception qx) { Noticed.Note(qx); } }
                 }
-                catch (Exception ex) { Net.Fail("radar", ex.Message); radarValidAt = DateTime.UtcNow.AddMinutes(-1); try { if (radarValid == null && File.Exists(Path.Combine(Dir, "radar-valid.txt"))) radarValid = File.ReadAllText(Path.Combine(Dir, "radar-valid.txt")).Trim(); } catch { } }
+                catch (Exception ex) { Net.Fail("radar", ex.Message); radarValidAt = DateTime.UtcNow.AddMinutes(-1); try { if (radarValid == null && File.Exists(Path.Combine(Dir, "radar-valid.txt"))) radarValid = File.ReadAllText(Path.Combine(Dir, "radar-valid.txt")).Trim(); } catch (Exception qx) { Noticed.Note(qx); } }
             }
             return new Dictionary<string, object> { { "valid", radarValid }, { "online", Net.Online }, { "types", TypeValid() } };
         }
@@ -9117,14 +9187,14 @@ namespace CommsUnit
             lock (ag)
             {
                 if (alerts != null && (DateTime.UtcNow - alertsFetched).TotalMinutes < 5) return;
-                if (alerts == null) try { if (File.Exists(AlertFile)) { alerts = Parse(File.ReadAllText(AlertFile)); alertsFetched = File.GetLastWriteTimeUtc(AlertFile); if ((DateTime.UtcNow - alertsFetched).TotalMinutes < 5) return; } } catch { }
+                if (alerts == null) try { if (File.Exists(AlertFile)) { alerts = Parse(File.ReadAllText(AlertFile)); alertsFetched = File.GetLastWriteTimeUtc(AlertFile); if ((DateTime.UtcNow - alertsFetched).TotalMinutes < 5) return; } } catch (Exception qx) { Noticed.Note(qx); }
             }
             try
             {
                 var text = Encoding.UTF8.GetString(Http(NwsBase + "/alerts/active?status=actual", "application/geo+json"));
                 var list = Parse(text); Net.Ok("alerts");
                 lock (ag) { alerts = list; alertsFetched = DateTime.UtcNow; }
-                try { Directory.CreateDirectory(Dir); File.WriteAllText(AlertFile, text); } catch { }
+                try { Directory.CreateDirectory(Dir); File.WriteAllText(AlertFile, text); } catch (Exception qx) { Noticed.Note(qx); }
             }
             catch (Exception ex) { Net.Fail("alerts", ex.Message); lock (ag) { alertsFetched = DateTime.UtcNow.AddMinutes(-4); if (alerts == null) alerts = new List<Dictionary<string, object>>(); } }
         }
@@ -9195,7 +9265,7 @@ namespace CommsUnit
                 using (var p = Process.Start(psi))
                 {
                     var outTask = p.StandardOutput.ReadToEndAsync(); var errTask = p.StandardError.ReadToEndAsync();
-                    if (!p.WaitForExit(4000)) { try { p.Kill(); } catch { } }
+                    if (!p.WaitForExit(4000)) { try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } }
                     string text = (outTask.Wait(1000) ? outTask.Result : "") + (errTask.Wait(500) ? errTask.Result : "");
                     var m = System.Text.RegularExpressions.Regex.Match(text, @"Dire Wolf (?:DEVELOPMENT )?version (\d+\.\d+(?:\.\d+)?[A-Za-z]?)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                     cached = m.Success ? m.Groups[1].Value : null; cachedFor = key;
@@ -9554,7 +9624,7 @@ namespace CommsUnit
         static Dictionary<string, List<Dictionary<string, object>>> Log2()
         {
             if (log != null) return log;
-            try { log = File.Exists(LogPath) ? Program.Json.Deserialize<Dictionary<string, List<Dictionary<string, object>>>>(File.ReadAllText(LogPath)) : null; } catch { }
+            try { log = File.Exists(LogPath) ? Program.Json.Deserialize<Dictionary<string, List<Dictionary<string, object>>>>(File.ReadAllText(LogPath)) : null; } catch (Exception qx) { Noticed.Note(qx); }
             return log ?? (log = new Dictionary<string, List<Dictionary<string, object>>>());
         }
         static void AddLog(string grp, string from, string text, string kind)
@@ -9563,7 +9633,7 @@ namespace CommsUnit
             if (!l.TryGetValue(grp, out list)) l[grp] = list = new List<Dictionary<string, object>>();
             list.Add(new Dictionary<string, object> { { "ts", Jobs.Now() }, { "from", from }, { "text", text }, { "kind", kind } });
             if (list.Count > 300) list.RemoveRange(0, list.Count - 300);
-            try { File.WriteAllText(LogPath, Program.Json.Serialize(l)); } catch { }
+            try { File.WriteAllText(LogPath, Program.Json.Serialize(l)); } catch (Exception qx) { Noticed.Note(qx); }
         }
 
         static readonly Dictionary<string, Tuple<string, DateTime>> lastRelay = new Dictionary<string, Tuple<string, DateTime>>();
@@ -9757,7 +9827,7 @@ namespace CommsUnit
                     { "autoAnswer", MsgHost.AutoAnswer }, { "me", Station.Call() }, { "outbox", MsgHost.Outbox.Count } };
             }
         }
-        static void Changed() { ThreadPool.QueueUserWorkItem(_ => { try { Events.Publish(new Dictionary<string, object> { { "type", "groups" }, { "state", State() }, { "ts", Jobs.Now() } }); } catch { } }); }
+        static void Changed() { ThreadPool.QueueUserWorkItem(_ => { try { Events.Publish(new Dictionary<string, object> { { "type", "groups" }, { "state", State() }, { "ts", Jobs.Now() } }); } catch (Exception qx) { Noticed.Note(qx); } }); }
     }
 
     // ---------------------------------------------------------------- Aircraft sent to APRS as objects
@@ -10112,7 +10182,7 @@ namespace CommsUnit
             string cm = stamp + oc.Trim(); int room = (tail.Length > 0 ? 200 : 43) - head.Length - tail.Length; if (cm.Length > room) cm = cm.Substring(0, Math.Max(0, room));
             c["comment"] = head + cm + tail;
             c.Remove("paused");
-            try { Save(c); } catch { }
+            try { Save(c); } catch (Exception qx) { Noticed.Note(qx); }
             new Thread(() => { Thread.Sleep(4000); Delete(name); }) { IsBackground = true }.Start();
         }
         // Another station (not linked) sent one of this station's objects under its own call, or killed it: it took the
@@ -10297,7 +10367,7 @@ namespace CommsUnit
         {
             List<string> names; lock (gate) names = List().Select(x => S(x, "name")).ToList();
             if (names.Count == 0) return "There are no objects to send.";
-            new Thread(() => { foreach (var n in names) { try { Log.Write("Send all now: " + SendNow(n)); } catch { } Thread.Sleep(3000); } }) { IsBackground = true, Name = "objects-sendall" }.Start();
+            new Thread(() => { foreach (var n in names) { try { Log.Write("Send all now: " + SendNow(n)); } catch (Exception qx) { Noticed.Note(qx); } Thread.Sleep(3000); } }) { IsBackground = true, Name = "objects-sendall" }.Start();
             return "Sending " + names.Count + " object" + (names.Count == 1 ? "" : "s") + ", 3 seconds apart.";
         }
 
@@ -10446,7 +10516,7 @@ namespace CommsUnit
         // The last answer for each callsign: ok, what it said, and when it was checked.
         static Dictionary<string, object> Cache()
         {
-            try { var d = Program.Json.DeserializeObject(Settings.Get("licCache") ?? "{}") as Dictionary<string, object>; if (d != null) return d; } catch { }
+            try { var d = Program.Json.DeserializeObject(Settings.Get("licCache") ?? "{}") as Dictionary<string, object>; if (d != null) return d; } catch (Exception qx) { Noticed.Note(qx); }
             return new Dictionary<string, object>();
         }
         public static Dictionary<string, object> Last(string call)
@@ -10528,7 +10598,7 @@ namespace CommsUnit
         public string Pass { get { return pass; } }
         public void SetPass(string p) { lock (gate) { if (p != pass) { pass = p ?? ""; CloseLocked(); } } }
         public void Close() { lock (gate) CloseLocked(); }
-        void CloseLocked() { try { if (client != null) client.Close(); } catch { } client = null; stream = null; verified = false; }
+        void CloseLocked() { try { if (client != null) client.Close(); } catch (Exception qx) { Noticed.Note(qx); } client = null; stream = null; verified = false; }
         public void Recheck() { lock (gate) { lastLic = DateTime.MinValue; lastTry = DateTime.MinValue; CloseLocked(); Ensure(); } }
         string Ensure()
         {
@@ -10553,7 +10623,7 @@ namespace CommsUnit
                 if (!string.IsNullOrEmpty(ov) && ov.Contains(":")) { host = ov.Substring(0, ov.LastIndexOf(':')); int.TryParse(ov.Substring(ov.LastIndexOf(':') + 1), out port); }
                 State = "connecting"; Detail = host;
                 var c = new TcpClient(); var ar = c.BeginConnect(host, port, null, null);
-                if (!ar.AsyncWaitHandle.WaitOne(10000)) { try { c.Close(); } catch { } throw new Exception("no APRS-IS server answered"); }
+                if (!ar.AsyncWaitHandle.WaitOne(10000)) { try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("no APRS-IS server answered"); }
                 c.EndConnect(ar); c.ReceiveTimeout = 10000;
                 var st = c.GetStream(); var rd = new StreamReader(st, Encoding.ASCII);
                 var login = Encoding.ASCII.GetBytes("user " + Call + " pass " + pass + " vers CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + "\r\n");
@@ -10564,7 +10634,7 @@ namespace CommsUnit
                 if (!ok) { c.Close(); State = "error"; Detail = "APRS-IS didn't accept the passcode for " + Call; return Detail; }
                 client = c; stream = st; verified = true; State = "connected"; Detail = "Logged in to APRS-IS as " + Call;
                 Log.Write("APRS-IS: logged in as " + Call + " (verified), to send objects under that call");
-                new Thread(() => { try { c.ReceiveTimeout = 0; while (rd.ReadLine() != null) { } } catch { } lock (gate) { if (client == c) { client = null; stream = null; verified = false; State = "idle"; Detail = "Disconnected; reconnects for the next object"; } } }) { IsBackground = true, Name = "aprsis-extra" }.Start();
+                new Thread(() => { try { c.ReceiveTimeout = 0; while (rd.ReadLine() != null) { } } catch (Exception qx) { Noticed.Note(qx); } lock (gate) { if (client == c) { client = null; stream = null; verified = false; State = "idle"; Detail = "Disconnected; reconnects for the next object"; } } }) { IsBackground = true, Name = "aprsis-extra" }.Start();
                 return null;
             }
             catch (Exception ex) { State = "error"; Detail = ex.Message; return "APRS-IS as " + Call + ": " + ex.Message; }
@@ -10687,7 +10757,7 @@ namespace CommsUnit
         {
             if (!Verified && State != "connected") return;
             string f = baseFilter + LinkPart(); if (f == curFilter || baseFilter.Length == 0) return;
-            try { lock (sendGate) { if (stream == null) return; var b = Encoding.ASCII.GetBytes("#filter " + f + "\r\n"); stream.Write(b, 0, b.Length); } curFilter = f; Log.Write("APRS-IS: filter now " + f); } catch { }
+            try { lock (sendGate) { if (stream == null) return; var b = Encoding.ASCII.GetBytes("#filter " + f + "\r\n"); stream.Write(b, 0, b.Length); } curFilter = f; Log.Write("APRS-IS: filter now " + f); } catch (Exception qx) { Noticed.Note(qx); }
         }
         public static string Send(string src, string info, string what)
         {
@@ -10787,14 +10857,14 @@ namespace CommsUnit
 
         static void Stop()
         {
-            lock (gate) { want = false; gen++; try { if (client != null) client.Close(); } catch { } }
+            lock (gate) { want = false; gen++; try { if (client != null) client.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
             SetState("off", "");
         }
 
         static void Restart()
         {
             int g;
-            lock (gate) { want = true; g = ++gen; try { if (client != null) client.Close(); } catch { } }
+            lock (gate) { want = true; g = ++gen; try { if (client != null) client.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
             thread = new Thread(() => Loop(g)) { IsBackground = true, Name = "aprs-is" };
             thread.Start();
         }
@@ -10881,7 +10951,7 @@ namespace CommsUnit
                 {
                     if (want && g == gen) { Log.Write("APRS-IS: " + ex.Message); SetState("error", ex.Message); Net.Fail("aprsis", ex.Message); }
                 }
-                finally { lock (gate) { try { if (client != null) client.Close(); } catch { } client = null; } lock (sendGate) stream = null; Verified = false; }
+                finally { lock (gate) { try { if (client != null) client.Close(); } catch (Exception qx) { Noticed.Note(qx); } client = null; } lock (sendGate) stream = null; Verified = false; }
                 if (!want || g != gen) break;
                 for (int i = 0; i < wait * 10 && want && g == gen; i++) Thread.Sleep(100);
                 wait = Math.Min(wait * 2, 120);
@@ -10970,7 +11040,7 @@ namespace CommsUnit
                 try
                 {
                     var d = Links.NetGet(osm, "image/png");
-                    try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file + ".tmp", d); if (File.Exists(file)) File.Delete(file); File.Move(file + ".tmp", file); WriteMeta(meta, null, null, 3600); } catch { }
+                    try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file + ".tmp", d); if (File.Exists(file)) File.Delete(file); File.Move(file + ".tmp", file); WriteMeta(meta, null, null, 3600); } catch (Exception qx) { Noticed.Note(qx); }
                     HttpServer.Send(s, 200, "image/png", d); return true;
                 }
                 catch { return false; }
@@ -11009,7 +11079,7 @@ namespace CommsUnit
                         File.Move(file + ".tmp", file);
                         WriteMeta(meta, resp.Headers["ETag"], resp.Headers["Last-Modified"], ma);
                     }
-                    catch { }
+                    catch (Exception qx) { Noticed.Note(qx); }
                     HttpServer.Send(s, 200, "image/png", data);
                 }
             }
@@ -11034,7 +11104,7 @@ namespace CommsUnit
                 if (maxAge > 0) sb.Append("maxage=").Append(maxAge).Append('\n');
                 File.WriteAllText(meta, sb.ToString());
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
 
         // Tiles nobody has looked at for 90 days are removed.
@@ -11046,10 +11116,10 @@ namespace CommsUnit
                 int n = 0;
                 foreach (var f in Directory.GetFiles(Dir, "*.png", SearchOption.AllDirectories))
                     if (DateTime.UtcNow - File.GetLastAccessTimeUtc(f) > TimeSpan.FromDays(90) && DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(90))
-                    { try { File.Delete(f); File.Delete(f + ".meta"); n++; } catch { } }
+                    { try { File.Delete(f); File.Delete(f + ".meta"); n++; } catch (Exception qx) { Noticed.Note(qx); } }
                 if (n > 0) Log.Write("Map cache: removed " + n + " tiles not used in 90 days");
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
     }
 
@@ -11080,7 +11150,7 @@ namespace CommsUnit
             get
             {
                 string p = Settings.Get("mapPack"); if (!string.IsNullOrEmpty(p) && (!Program.Portable || File.Exists(p))) return p;
-                if (Program.Portable) try { var d = Path.Combine(Program.AppDataDir, Folder); if (Directory.Exists(d)) return Directory.GetFiles(d).FirstOrDefault(IsPack); } catch { }
+                if (Program.Portable) try { var d = Path.Combine(Program.AppDataDir, Folder); if (Directory.Exists(d)) return Directory.GetFiles(d).FirstOrDefault(IsPack); } catch (Exception qx) { Noticed.Note(qx); }
                 return null;
             }
         }
@@ -11109,7 +11179,7 @@ namespace CommsUnit
                 return pack;
             }
         }
-        static void Close() { lock (cache) { cache.Clear(); order.Clear(); } if (pack != null) try { pack.Dispose(); } catch { } pack = null; triedPath = null; }
+        static void Close() { lock (cache) { cache.Clear(); order.Clear(); } if (pack != null) try { pack.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } pack = null; triedPath = null; }
 
         public static void Set(string path, string mode)
         {
@@ -11129,7 +11199,7 @@ namespace CommsUnit
             if (p != null)
             {
                 d["kind"] = p.Kind; d["name"] = p.Name; d["credit"] = p.Credit; d["minZoom"] = p.MinZ; d["maxZoom"] = p.MaxZ; d["bounds"] = p.Bounds;
-                try { d["mb"] = Math.Round(new FileInfo(FilePath).Length / 1048576.0, 1); } catch { }
+                try { d["mb"] = Math.Round(new FileInfo(FilePath).Length / 1048576.0, 1); } catch (Exception qx) { Noticed.Note(qx); }
             }
             return d;
         }
@@ -11257,7 +11327,7 @@ namespace CommsUnit
                         }
                     }
                     catch (NotSupportedException) { throw; }
-                    catch { }   // the map works without its description
+                    catch (Exception qx) { Noticed.Note(qx); }   // the map works without its description
                 }
                 catch { f.Dispose(); throw; }
             }
@@ -11744,7 +11814,7 @@ namespace CommsUnit
                         using (var rs = resp.GetResponseStream())
                         using (var fs = File.Create(zip))
                         {
-                            try { var lm = resp.Headers[HttpResponseHeader.LastModified]; if (!string.IsNullOrEmpty(lm)) Settings.Set("faaRegistryModified", lm); } catch { }
+                            try { var lm = resp.Headers[HttpResponseHeader.LastModified]; if (!string.IsNullOrEmpty(lm)) Settings.Set("faaRegistryModified", lm); } catch (Exception qx) { Noticed.Note(qx); }
                             var buf = new byte[65536]; long total = 0, len = resp.ContentLength; int n; DateTime last = DateTime.MinValue;
                             while ((n = rs.Read(buf, 0, buf.Length)) > 0)
                             {
@@ -11756,7 +11826,7 @@ namespace CommsUnit
                     lock (gate) Detail = "reading";
                     Net.Ok("faa");
                     BuildTsv(zip);
-                    try { File.Delete(zip); } catch { }
+                    try { File.Delete(zip); } catch (Exception qx) { Noticed.Note(qx); }
                     Load();
                 }
                 catch (Exception ex)
@@ -11928,7 +11998,7 @@ namespace CommsUnit
         // Start or stop the connection to match the settings. For the SDR source the decoder serves TCP 10110 here.
         public static void Apply()
         {
-            lock (gate) { want = false; gen++; try { if (sock != null) sock.Dispose(); } catch { } sock = null; }
+            lock (gate) { want = false; gen++; try { if (sock != null) sock.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } sock = null; }
             if (Source == "off" || !Show) { SetState("off", ""); return; }
             int g; lock (gate) { want = true; g = gen; }
             string host = Source == "sdr" ? "127.0.0.1" : Host; int port = Source == "sdr" ? 10110 : Port; string proto = Source == "sdr" ? "tcp" : Proto;
@@ -12076,7 +12146,7 @@ namespace CommsUnit
                         SetState("error", msg);
                     }
                 }
-                finally { lock (gate) { try { if (sock != null) sock.Dispose(); } catch { } sock = null; } }
+                finally { lock (gate) { try { if (sock != null) sock.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } sock = null; } }
                 if (!want || g != gen) break;
                 for (int i = 0; i < wait * 10 && want && g == gen; i++) Thread.Sleep(100);
                 wait = Math.Min(wait * 2, 30);
@@ -12589,7 +12659,7 @@ namespace CommsUnit
                     else File.WriteAllBytes(Path.Combine(d, tool == "zadig" ? "zadig.exe" : name), data);
                     File.WriteAllText(Path.Combine(d, "SOURCE.txt"), "Downloaded from https://github.com/" + t[0] + " (" + name + ", " + Convert.ToString(json["tag_name"]) + ") on " + DateTime.Now.ToString("yyyy-MM-dd") + ".\r\n");
                     if (ExePath(tool) == null) throw new Exception(t[2] + " wasn't in " + name);
-                    if (!Program.IsWindows) try { Process.Start("chmod", "-R +x \"" + d + "\"").WaitForExit(); } catch { }   // test machine only
+                    if (!Program.IsWindows) try { Process.Start("chmod", "-R +x \"" + d + "\"").WaitForExit(); } catch (Exception qx) { Noticed.Note(qx); }   // test machine only
                     lock (gate) ToolState.Remove(tool);
                     Log.Write("SDR: installed " + tool + " from " + t[0] + " " + Convert.ToString(json["tag_name"])); Net.Ok("github");
                 }
@@ -12728,7 +12798,7 @@ namespace CommsUnit
             p.OutputDataReceived += h; p.ErrorDataReceived += h;
             p.Exited += (s, e) =>
             {
-                int code = -1; try { code = p.ExitCode; } catch { }
+                int code = -1; try { code = p.ExitCode; } catch (Exception qx) { Noticed.Note(qx); }
                 Log.Write("SDR: " + which + " decoder stopped (exit code " + code + ")");
                 bool mine; lock (gate) { Process cur; mine = procs.TryGetValue(which, out cur) && cur == p; if (mine) procs.Remove(which); }
                 if (mine) Later(which, "it stopped by itself (exit code " + code + ")"); else Changed();   // not mine: it was stopped here
@@ -12751,7 +12821,7 @@ namespace CommsUnit
         {
             Process p; lock (gate) { procs.TryGetValue(which, out p); procs.Remove(which); }
             if (p == null) return;
-            try { if (!p.HasExited) { p.Kill(); p.WaitForExit(3000); } } catch { }
+            try { if (!p.HasExited) { p.Kill(); p.WaitForExit(3000); } } catch (Exception qx) { Noticed.Note(qx); }
         }
         public static void StopAll() { Stop("ais"); Stop("adsb"); }
 
@@ -12857,8 +12927,8 @@ namespace CommsUnit
                     while ((n = from.Read(buf, 0, buf.Length)) > 0) { to.Write(buf, 0, n); to.Flush(); }
                 }
                 catch (Exception ex) { if (!dw.HasExited) Log.Write("APRS from an SDR: audio stopped: " + ex.Message); }
-                try { if (!dw.HasExited) Log.Write("APRS from an SDR: rtl_fm stopped" + (p.HasExited ? " (exit code " + p.ExitCode + "): " + string.Join(" | ", Tail().Skip(Math.Max(0, Tail().Length - 3))) : "")); } catch { }
-                try { dw.StandardInput.Close(); } catch { }   // Dire Wolf then stops too, and is restarted like after a sound card dropout
+                try { if (!dw.HasExited) Log.Write("APRS from an SDR: rtl_fm stopped" + (p.HasExited ? " (exit code " + p.ExitCode + "): " + string.Join(" | ", Tail().Skip(Math.Max(0, Tail().Length - 3))) : "")); } catch (Exception qx) { Noticed.Note(qx); }
+                try { dw.StandardInput.Close(); } catch (Exception qx) { Noticed.Note(qx); }   // Dire Wolf then stops too, and is restarted like after a sound card dropout
             }) { IsBackground = true, Name = "sdr-aprs" };
             th.Start();
             dw.Exited += (s, e) => Stop();
@@ -12867,7 +12937,7 @@ namespace CommsUnit
         {
             Process p; lock (gate) { p = rtl; rtl = null; }
             if (p == null) return;
-            try { if (!p.HasExited) { p.Kill(); p.WaitForExit(3000); } } catch { }
+            try { if (!p.HasExited) { p.Kill(); p.WaitForExit(3000); } } catch (Exception qx) { Noticed.Note(qx); }
         }
     }
 
@@ -12956,7 +13026,7 @@ namespace CommsUnit
                         catch (Exception e) { cli = null; ns = null; lastError = "Couldn't reach Dire Wolf's AGW port: " + e.Message; }
                 }
             }
-            if (fresh) { try { Write(0, 'G', 0, "", "", null); } catch { } Register(); }
+            if (fresh) { try { Write(0, 'G', 0, "", "", null); } catch (Exception qx) { Noticed.Note(qx); } Register(); }
             bool backs = EnsureBacks();   // 3.33: the connections' own Dire Wolfs, outside the main lock
             if (!main && backs) lastError = "";
             return main || backs;
@@ -12965,9 +13035,9 @@ namespace CommsUnit
         static void Register()
         {
             string me = Station.Call(); if (string.IsNullOrEmpty(me) || registered == me) return;
-            try { if (ns != null) { if (registered.Length > 0) Write(0, 'x', 0, registered, "", null); Write(0, 'X', 0, me, "", null); registered = me; } } catch { }
+            try { if (ns != null) { if (registered.Length > 0) Write(0, 'x', 0, registered, "", null); Write(0, 'X', 0, me, "", null); registered = me; } } catch (Exception qx) { Noticed.Note(qx); }
         }
-        public static void Reset() { lock (gate) { try { if (cli != null) cli.Close(); } catch { } cli = null; ns = null; registered = ""; } lock (sessions) foreach (var s in sessions.Values) if (s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed"); } Push(null); }
+        public static void Reset() { lock (gate) { try { if (cli != null) cli.Close(); } catch (Exception qx) { Noticed.Note(qx); } cli = null; ns = null; registered = ""; } lock (sessions) foreach (var s in sessions.Values) if (s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed"); } Push(null); }
         static string Key(int port, string remote, string local) { return port + ":" + remote + ":" + local; }
         // 3.33: each connection with packet has its own Dire Wolf. The terminal reaches copy k as ports 10k to 10k+9.
         class Back { public int Base, Port; public string ConnId, Err = "", Reg = ""; public TcpClient cli; public NetworkStream ns; }
@@ -12988,10 +13058,10 @@ namespace CommsUnit
             foreach (var b in drop) CloseBack(b, "*** That connection's Dire Wolf stopped");
             lock (radioPorts) radioPorts.RemoveAll(r => { int n = Convert.ToInt32(r["n"]); return n >= 10 && !Backs().Any(b => b.Base == n / 10 * 10); });
         }
-        public static void CopyReady(string connId) { var b = Backs().FirstOrDefault(x => x.ConnId == connId); if (b == null) return; CloseBack(b, null); EnsureBack(b); if (Accept) try { SetAccept(true); } catch { } }
+        public static void CopyReady(string connId) { var b = Backs().FirstOrDefault(x => x.ConnId == connId); if (b == null) return; CloseBack(b, null); EnsureBack(b); if (Accept) try { SetAccept(true); } catch (Exception qx) { Noticed.Note(qx); } }
         static void CloseBack(Back b, string why)
         {
-            lock (b) { try { if (b.cli != null) b.cli.Close(); } catch { } b.cli = null; b.ns = null; b.Reg = ""; }
+            lock (b) { try { if (b.cli != null) b.cli.Close(); } catch (Exception qx) { Noticed.Note(qx); } b.cli = null; b.ns = null; b.Reg = ""; }
             if (why != null) lock (sessions) foreach (var s in sessions.Values.ToList()) if (s.RadioPort / 10 * 10 == b.Base && s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", why); }
         }
         static bool EnsureBack(Back b)
@@ -13010,9 +13080,9 @@ namespace CommsUnit
                 }
                 catch (Exception e) { b.cli = null; b.ns = null; b.Err = "Couldn't reach Dire Wolf's AGW port: " + e.Message; return false; }
             }
-            try { Write(b.Base, 'G', 0, "", "", null); } catch { }
+            try { Write(b.Base, 'G', 0, "", "", null); } catch (Exception qx) { Noticed.Note(qx); }
             string me = Station.Call();
-            if (!string.IsNullOrEmpty(me)) try { Write(b.Base, 'X', 0, me, "", null); b.Reg = me; } catch { }
+            if (!string.IsNullOrEmpty(me)) try { Write(b.Base, 'X', 0, me, "", null); b.Reg = me; } catch (Exception qx) { Noticed.Note(qx); }
             return true;
         }
         static void BackReader(Back b)
@@ -13029,7 +13099,7 @@ namespace CommsUnit
                     try { OnFrame(b.Base + (int)h[0] % 10, (char)h[4], Cs(h, 8), Cs(h, 18), data); } catch (Exception e) { Log.Write("Packet terminal: " + e.Message); }
                 }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             CloseBack(b, "*** Link to that connection's Dire Wolf closed");
             Push(null);
         }
@@ -13054,8 +13124,8 @@ namespace CommsUnit
                     try { OnFrame((int)h[0], (char)h[4], Cs(h, 8), Cs(h, 18), data); } catch (Exception e) { Log.Write("Packet terminal: " + e.Message); }
                 }
             }
-            catch { }
-            lock (gate) { try { if (cli != null) cli.Close(); } catch { } cli = null; ns = null; registered = ""; }
+            catch (Exception qx) { Noticed.Note(qx); }
+            lock (gate) { try { if (cli != null) cli.Close(); } catch (Exception qx) { Noticed.Note(qx); } cli = null; ns = null; registered = ""; }
             lock (sessions) foreach (var s in sessions.Values.ToList()) if (s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed (the TNC stopped?)"); }
             Push(null);
         }
@@ -13076,7 +13146,7 @@ namespace CommsUnit
                         // Dire Wolf sends 'C' both for our own connects (from = remote) and incoming ones (from = remote, to = us)
                         string remote = from, local = to; Sess s;
                         bool known; lock (sessions) known = sessions.ContainsKey(Key(port, remote, local));
-                        if (!known && !Accept) { try { Write(port, 'd', 0, local, remote, null); } catch { } Log.Write("Packet terminal: turned away " + remote + " (incoming connections are off)"); return; }
+                        if (!known && !Accept) { try { Write(port, 'd', 0, local, remote, null); } catch (Exception qx) { Noticed.Note(qx); } Log.Write("Packet terminal: turned away " + remote + " (incoming connections are off)"); return; }
                         lock (sessions)
                         {
                             sessions.TryGetValue(Key(port, remote, local), out s);
@@ -13186,7 +13256,7 @@ namespace CommsUnit
         static List<Dictionary<string, object>> Index()
         {
             if (idx != null) return idx; idx = new List<Dictionary<string, object>>();
-            try { if (File.Exists(IndexPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(IndexPath)) as object[]; if (a != null) idx = a.OfType<Dictionary<string, object>>().ToList(); } } catch { }
+            try { if (File.Exists(IndexPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(IndexPath)) as object[]; if (a != null) idx = a.OfType<Dictionary<string, object>>().ToList(); } } catch (Exception qx) { Noticed.Note(qx); }
             return idx;
         }
         static void Save() { try { Directory.CreateDirectory(Dir); File.WriteAllText(IndexPath, Program.Json.Serialize(idx)); } catch (Exception e) { Log.Write("Reference: couldn't save the list: " + e.Message); } }
@@ -13256,7 +13326,7 @@ namespace CommsUnit
         public static void Delete(string id)
         {
             lock (gate) { Index().RemoveAll(x => S(x, "id") == id); Save(); }
-            try { if (File.Exists(FileOf(id))) File.Delete(FileOf(id)); } catch { }
+            try { if (File.Exists(FileOf(id))) File.Delete(FileOf(id)); } catch (Exception qx) { Noticed.Note(qx); }
             Events.Publish(new Dictionary<string, object> { { "type", "ref" } });
         }
         public static void Serve(string path, Stream s)
@@ -13286,7 +13356,7 @@ namespace CommsUnit
         static List<Dictionary<string, object>> Index()
         {
             if (idx != null) return idx; idx = new List<Dictionary<string, object>>();
-            try { if (File.Exists(IndexPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(IndexPath)) as object[]; if (a != null) idx = a.OfType<Dictionary<string, object>>().ToList(); } } catch { }
+            try { if (File.Exists(IndexPath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(IndexPath)) as object[]; if (a != null) idx = a.OfType<Dictionary<string, object>>().ToList(); } } catch (Exception qx) { Noticed.Note(qx); }
             return idx;
         }
         static void SaveIndex() { try { Directory.CreateDirectory(Dir); File.WriteAllText(IndexPath, Program.Json.Serialize(idx)); } catch (Exception e) { Log.Write("Addresses: couldn't save the list: " + e.Message); } }
@@ -13329,8 +13399,8 @@ namespace CommsUnit
             lock (gate) recs = all;
             return all;
         }
-        static void Reload() { lock (gate) recs = null; ThreadPool.QueueUserWorkItem(_ => { try { Recs(); } catch { } }); Events.Publish(new Dictionary<string, object> { { "type", "addr" } }); }
-        public static void Init() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(8000); try { Recs(); } catch { } }); new Timer(_ => { try { AutoUpdate(); } catch { } }, null, 120000, 6 * 3600000); }
+        static void Reload() { lock (gate) recs = null; ThreadPool.QueueUserWorkItem(_ => { try { Recs(); } catch (Exception qx) { Noticed.Note(qx); } }); Events.Publish(new Dictionary<string, object> { { "type", "addr" } }); }
+        public static void Init() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(8000); try { Recs(); } catch (Exception qx) { Noticed.Note(qx); } }); new Timer(_ => { try { AutoUpdate(); } catch (Exception qx) { Noticed.Note(qx); } }, null, 120000, 6 * 3600000); }
 
         // Every word typed has to start a word of the address (a house number has to match exactly), except directions
         // (N, NE...), which match when they're there and are ignored when the file doesn't have them.
@@ -13382,7 +13452,7 @@ namespace CommsUnit
         public static void Remove(string id)
         {
             lock (gate) { Index().RemoveAll(x => S(x, "id") == id); SaveIndex(); }
-            try { if (File.Exists(FileOf(id))) File.Delete(FileOf(id)); } catch { }
+            try { if (File.Exists(FileOf(id))) File.Delete(FileOf(id)); } catch (Exception qx) { Noticed.Note(qx); }
             var ig = (Settings.Get("addrIgnore") ?? "").Split(',').Where(x => x.Length > 0).ToList(); if (!ig.Contains(id)) { ig.Add(id); Settings.Set("addrIgnore", string.Join(",", ig)); }   // not copied back from the host
             Reload();
         }
@@ -13413,7 +13483,7 @@ namespace CommsUnit
             if (string.IsNullOrEmpty(map)) return null;
             lock (bboxes) { double[] b; if (bboxes.TryGetValue(map, out b)) return b; }
             var cache = Path.Combine(Dir, "coverage.json"); Dictionary<string, object> c = null;
-            try { if (File.Exists(cache)) c = Program.Json.DeserializeObject(File.ReadAllText(cache)) as Dictionary<string, object>; } catch { }
+            try { if (File.Exists(cache)) c = Program.Json.DeserializeObject(File.ReadAllText(cache)) as Dictionary<string, object>; } catch (Exception qx) { Noticed.Note(qx); }
             c = c ?? new Dictionary<string, object>();
             double[] r = null;
             if (c.ContainsKey(map)) r = (c[map] as object[] ?? new object[0]).Select(Convert.ToDouble).ToArray();
@@ -13424,8 +13494,8 @@ namespace CommsUnit
                     var m = Program.Json.DeserializeObject(Encoding.UTF8.GetString(Get(OaBase + "/api/map/" + map, false, 20000))) as Dictionary<string, object>;
                     var bb = m != null && m.ContainsKey("bbox") ? m["bbox"] as object[] : null; if (bb != null && bb.Length == 4) r = bb.Select(Convert.ToDouble).ToArray();
                 }
-                catch { }
-                if (r != null) { c[map] = r; try { Directory.CreateDirectory(Dir); File.WriteAllText(cache, Program.Json.Serialize(c)); } catch { } }
+                catch (Exception qx) { Noticed.Note(qx); }
+                if (r != null) { c[map] = r; try { Directory.CreateDirectory(Dir); File.WriteAllText(cache, Program.Json.Serialize(c)); } catch (Exception qx) { Noticed.Note(qx); } }
             }
             if (r != null) lock (bboxes) bboxes[map] = r;
             return r;
@@ -13503,7 +13573,7 @@ namespace CommsUnit
                 var li = al != null && al.ContainsKey("license") ? al["license"] : null;
                 if (li is string) lic = (string)li; else if (li is Dictionary<string, object>) { var ld = (Dictionary<string, object>)li; lic = string.Join(" · ", new[] { S(ld, "text"), S(ld, "attribution"), S(ld, "url") }.Where(v => !string.IsNullOrEmpty(v))); }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             Record(new Dictionary<string, object> { { "id", id }, { "name", label }, { "kind", "oa" }, { "source", source }, { "job", L(x, "job") }, { "count", n }, { "updated", Jobs.Now() }, { "oaUpdated", S(x, "updated") ?? "" }, { "added", Jobs.Now() },
                 { "license", lic.Length > 0 ? lic : "See the source on github.com/openaddresses/openaddresses" }, { "bbox", Bbox(sb.ToString().Split('\n')) } });
             Log.Write("Addresses: saved " + label + " from OpenAddresses (" + n + " addresses, " + (gz.Length / 1048576.0).ToString("0.0") + " MB)");
@@ -13578,7 +13648,7 @@ namespace CommsUnit
         public static CuService Current;
         public CuService(string[] a) { Current = this; args = a; ServiceName = WinService.Name; CanStop = true; CanShutdown = true; AutoLog = false; }
         protected override void OnStart(string[] a) { main = new Thread(() => { try { Program.RunPublic(args); } catch (Exception ex) { Log.Write("Service: " + ex); } }) { IsBackground = true, Name = "service" }; main.Start(); }
-        protected override void OnStop() { Log.Write("Service stopping"); try { Jobs.KillAll(); } catch { } try { File.Delete(Path.Combine(Program.AppDataDir, "instance.txt")); } catch { } }
+        protected override void OnStop() { Log.Write("Service stopping"); try { Jobs.KillAll(); } catch (Exception qx) { Noticed.Note(qx); } try { File.Delete(Path.Combine(Program.AppDataDir, "instance.txt")); } catch (Exception qx) { Noticed.Note(qx); } }
         protected override void OnShutdown() { OnStop(); }
     }
     // Opening the window minimized (at sign-in): Edge doesn't always honor the minimized start, so CommsUnit minimizes
@@ -13657,7 +13727,7 @@ namespace CommsUnit
         // CommsUnit's windows: the ones running on CommsUnit's own browser profile. Others titled with CommsUnit are let go.
         static List<IntPtr> Windows()
         {
-            var r = Titled(); foreach (var h in r.Where(x => !OwnWin.IsOurs(x)).ToList()) { r.Remove(h); try { Untag(h); } catch { } }
+            var r = Titled(); foreach (var h in r.Where(x => !OwnWin.IsOurs(x)).ToList()) { r.Remove(h); try { Untag(h); } catch (Exception qx) { Noticed.Note(qx); } }
             return r;
         }
         static List<IntPtr> Titled()
@@ -13827,7 +13897,7 @@ namespace CommsUnit
             if (MapShare.On)
             {
                 string u = "http://127.0.0.1:" + MapShare.Port + "/";
-                try { var rq = (HttpWebRequest)WebRequest.Create(u + "items.json?pin=" + MapShare.Pin); rq.Timeout = 3000; rq.Proxy = null; using (var rs = (HttpWebResponse)rq.GetResponse()) if ((int)rs.StatusCode == 200) url = u + "?pin=" + MapShare.Pin + "&saver=1"; } catch { }
+                try { var rq = (HttpWebRequest)WebRequest.Create(u + "items.json?pin=" + MapShare.Pin); rq.Timeout = 3000; rq.Proxy = null; using (var rs = (HttpWebResponse)rq.GetResponse()) if ((int)rs.StatusCode == 200) url = u + "?pin=" + MapShare.Pin + "&saver=1"; } catch (Exception qx) { Noticed.Note(qx); }
             }
             Process browser = null; var before = MinWin.Windows();
             if (url != null)
@@ -13842,7 +13912,7 @@ namespace CommsUnit
                         browser = Process.Start(new ProcessStartInfo(exe, kiosk + " --user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check --hide-crash-restore-bubble --disable-features=Translate,msEdgeSidebarV2 --disable-sync") { UseShellExecute = true });
                         break;
                     }
-                    catch { }
+                    catch (Exception qx) { Noticed.Note(qx); }
                 }
             }
             // Over every screen, a window that catches input: almost clear over the map, black on other screens (or on
@@ -13864,7 +13934,7 @@ namespace CommsUnit
             var start = System.Windows.Forms.Cursor.Position; var li = new LastInput { cb = 8 }; GetLastInputInfo(ref li); uint last = li.t;
             var began = DateTime.UtcNow; var rnd = new Random();
             var timer = new System.Windows.Forms.Timer { Interval = 150 };
-            Action end = () => { timer.Stop(); foreach (var f in forms) try { f.Close(); } catch { } System.Windows.Forms.Application.ExitThread(); };
+            Action end = () => { timer.Stop(); foreach (var f in forms) try { f.Close(); } catch (Exception qx) { Noticed.Note(qx); } System.Windows.Forms.Application.ExitThread(); };
             int tick = 0;
             timer.Tick += (s, e) =>
             {
@@ -13882,8 +13952,8 @@ namespace CommsUnit
             timer.Start();
             System.Windows.Forms.Application.Run();
             // close the kiosk window politely, then make sure
-            try { foreach (var h in MinWin.Windows().Except(before)) PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero); } catch { }   // WM_CLOSE
-            try { if (browser != null && !browser.HasExited && !browser.WaitForExit(2000)) browser.Kill(); } catch { }
+            try { foreach (var h in MinWin.Windows().Except(before)) PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero); } catch (Exception qx) { Noticed.Note(qx); }   // WM_CLOSE
+            try { if (browser != null && !browser.HasExited && !browser.WaitForExit(2000)) browser.Kill(); } catch (Exception qx) { Noticed.Note(qx); }
         }
 
         // ---- the setting (in the person's own Windows settings, so not from the service)
@@ -13911,7 +13981,7 @@ namespace CommsUnit
                 }
                 using (var p = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Policies\Microsoft\Windows\Control Panel\Desktop")) d["policy"] = p != null && p.GetValue("SCRNSAVE.EXE") != null;
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             return d;
         }
         // What the service wants; the tray icon applies it in the signed-in person's own Windows settings.
@@ -13964,7 +14034,7 @@ namespace CommsUnit
                 else
                 {
                     if (!IsOurs(cur)) return;
-                    Dictionary<string, object> prev = null; try { prev = Program.Json.DeserializeObject(Settings.Get("saverPrev") ?? "") as Dictionary<string, object>; } catch { }
+                    Dictionary<string, object> prev = null; try { prev = Program.Json.DeserializeObject(Settings.Get("saverPrev") ?? "") as Dictionary<string, object>; } catch (Exception qx) { Noticed.Note(qx); }
                     Func<string, string> pv = n => prev != null && prev.ContainsKey(n) ? Convert.ToString(prev[n]) : "";
                     if (pv("scr").Length > 0) k.SetValue("SCRNSAVE.EXE", pv("scr")); else k.DeleteValue("SCRNSAVE.EXE", false);
                     string act = pv("scr").Length > 0 ? (pv("active").Length > 0 ? pv("active") : "1") : "0";
@@ -14007,7 +14077,7 @@ namespace CommsUnit
         {
             uint pid; GetWindowThreadProcessId(h, out pid); if (pid == 0) return false;
             DateTime began = DateTime.MinValue; string exe = "";
-            try { using (var p = Process.GetProcessById((int)pid)) { exe = p.ProcessName.ToLowerInvariant(); try { began = p.StartTime; } catch { } } } catch { return false; }
+            try { using (var p = Process.GetProcessById((int)pid)) { exe = p.ProcessName.ToLowerInvariant(); try { began = p.StartTime; } catch (Exception qx) { Noticed.Note(qx); } } } catch { return false; }
             if (exe != "msedge" && exe != "chrome" && exe != "brave") return false;
             lock (known) { KeyValuePair<DateTime, bool> k; if (known.TryGetValue(pid, out k) && k.Key == began) return k.Value; }
             string cmd = null;
@@ -14016,7 +14086,7 @@ namespace CommsUnit
                 using (var q = new System.Management.ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE ProcessId=" + pid))
                 using (var rs = q.Get()) foreach (System.Management.ManagementObject o in rs) using (o) cmd = Convert.ToString(o["CommandLine"]);
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             if (string.IsNullOrEmpty(cmd)) return false;   // can't tell this time: ask again next time
             bool ours = cmd.IndexOf(Path.Combine(Program.AppDataDir, "WebView"), StringComparison.OrdinalIgnoreCase) >= 0;
             lock (known) { if (known.Count > 200) known.Clear(); known[pid] = new KeyValuePair<DateTime, bool>(began, ours); }
@@ -14052,7 +14122,7 @@ namespace CommsUnit
         {
             var r = new HashSet<IntPtr>();
             if (!Program.IsWindows) return r;
-            try { EnumWindows((h, l) => { if (IsWindowVisible(h)) { var sb = new StringBuilder(64); GetClassName(h, sb, 64); if (sb.ToString() == "Chrome_WidgetWin_1") r.Add(h); } return true; }, IntPtr.Zero); } catch { }
+            try { EnumWindows((h, l) => { if (IsWindowVisible(h)) { var sb = new StringBuilder(64); GetClassName(h, sb, 64); if (sb.ToString() == "Chrome_WidgetWin_1") r.Add(h); } return true; }, IntPtr.Zero); } catch (Exception qx) { Noticed.Note(qx); }
             return r;
         }
         public static void MinimizeNew(HashSet<IntPtr> before, int ms)
@@ -14084,23 +14154,23 @@ namespace CommsUnit
         static string Manifest { get { return Path.Combine(KitDir, "kit.json"); } }
         static Dictionary<string, object> Load()
         {
-            try { if (KitDir != null && File.Exists(Manifest)) return Program.Json.DeserializeObject(File.ReadAllText(Manifest)) as Dictionary<string, object> ?? new Dictionary<string, object>(); } catch { }
+            try { if (KitDir != null && File.Exists(Manifest)) return Program.Json.DeserializeObject(File.ReadAllText(Manifest)) as Dictionary<string, object> ?? new Dictionary<string, object>(); } catch (Exception qx) { Noticed.Note(qx); }
             return new Dictionary<string, object>();
         }
-        static void Save(Dictionary<string, object> m) { try { File.WriteAllText(Manifest, Program.Json.Serialize(m)); } catch { } }
+        static void Save(Dictionary<string, object> m) { try { File.WriteAllText(Manifest, Program.Json.Serialize(m)); } catch (Exception qx) { Noticed.Note(qx); } }
         static void Item(Dictionary<string, object> m, string key, string name, string ver, string state, string path, string note)
         {
             m[key] = new Dictionary<string, object> { { "name", name }, { "ver", ver ?? "" }, { "state", state }, { "path", path ?? "" }, { "note", note ?? "" }, { "at", Jobs.Now() } };
             Save(m); Pub();
         }
-        static void Pub() { try { var st = Status(); st["type"] = "gokit"; Events.Publish(st); } catch { } }
+        static void Pub() { try { var st = Status(); st["type"] = "gokit"; Events.Publish(st); } catch (Exception qx) { Noticed.Note(qx); } }
         public static Dictionary<string, object> Status()
         {
             var m = Load(); var items = new List<object>();
             foreach (var k in new[] { "commsunit", "station", "direwolf", "pat", "varafm", "varahf", "cp210x", "otherdrivers", "release", "maps", "mappack" })
             { object v; if (m.TryGetValue(k, out v)) { var d = v as Dictionary<string, object>; if (d != null) { d["key"] = k; items.Add(d); } } }
             string free = null;
-            try { if (KitDir != null && Directory.Exists(KitDir)) { var di = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(KitDir))); free = (di.AvailableFreeSpace / 1048576) + " MB free on " + di.Name; } } catch { }
+            try { if (KitDir != null && Directory.Exists(KitDir)) { var di = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(KitDir))); free = (di.AvailableFreeSpace / 1048576) + " MB free on " + di.Name; } } catch (Exception qx) { Noticed.Note(qx); }
             return new Dictionary<string, object> { { "dir", KitDir ?? "" }, { "busy", busy }, { "step", step }, { "error", lastErr }, { "items", items },
                 { "portable", Program.Portable }, { "free", free ?? "" }, { "exists", KitDir != null && Directory.Exists(KitDir) } };
         }
@@ -14125,7 +14195,7 @@ namespace CommsUnit
             {
                 var rel = f.Substring(from.TrimEnd('\\', '/').Length).TrimStart('\\', '/');
                 if (skip != null && skip(rel)) continue;
-                try { Copy(f, Path.Combine(to, rel)); n++; } catch { }   // a file in use (a log) is left out
+                try { Copy(f, Path.Combine(to, rel)); n++; } catch (Exception qx) { Noticed.Note(qx); }   // a file in use (a log) is left out
             }
             return n;
         }
@@ -14180,7 +14250,7 @@ namespace CommsUnit
                     string href = System.Net.WebUtility.HtmlDecode(mm.Groups[1].Value), ver = mm.Groups[2].Value;
                     string url = href.StartsWith("http") ? href : new Uri(new Uri("https://downloads.winlink.org/VARA%20Products/"), href).ToString();
                     string to = Path.Combine(kit, "Installers", kv[1] + " v" + ver + " setup.zip");
-                    if (!File.Exists(to)) { step = "Downloading " + kv[1] + " " + ver; Pub(); Download(url, to); foreach (var old in Directory.GetFiles(Path.Combine(kit, "Installers"), kv[1] + " v*setup.zip")) if (old != to) try { File.Delete(old); } catch { } }
+                    if (!File.Exists(to)) { step = "Downloading " + kv[1] + " " + ver; Pub(); Download(url, to); foreach (var old in Directory.GetFiles(Path.Combine(kit, "Installers"), kv[1] + " v*setup.zip")) if (old != to) try { File.Delete(old); } catch (Exception qx) { Noticed.Note(qx); } }
                     Item(m, kv[0], kv[1] + " installer", ver, "ok", to, "Run it on each PC. Then import your Go Mobile file there to add your registration, or enter it by hand.");
                 }
             }
@@ -14210,7 +14280,7 @@ namespace CommsUnit
                 var asset = ((System.Collections.IEnumerable)rel["assets"]).OfType<Dictionary<string, object>>().FirstOrDefault(a => Convert.ToString(a["name"]).EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
                 if (asset == null) throw new Exception("the release has no zip");
                 string to = Path.Combine(kit, "Updates", "CommsUnit-" + tag + ".zip");
-                if (!File.Exists(to)) { Download(Convert.ToString(asset["browser_download_url"]), to); foreach (var old in Directory.GetFiles(Path.Combine(kit, "Updates"), "CommsUnit-*.zip")) if (old != to) try { File.Delete(old); } catch { } }
+                if (!File.Exists(to)) { Download(Convert.ToString(asset["browser_download_url"]), to); foreach (var old in Directory.GetFiles(Path.Combine(kit, "Updates"), "CommsUnit-*.zip")) if (old != to) try { File.Delete(old); } catch (Exception qx) { Noticed.Note(qx); } }
                 Item(m, "release", "CommsUnit release " + tag, tag, "ok", to, "Unzip it into a Dire Wolf folder to install CommsUnit on a PC. A CommsUnit without internet updates from it.");
             }
             catch (Exception ex) { Item(m, "release", "CommsUnit release", "", "failed", "", ex.Message); }
@@ -14220,7 +14290,7 @@ namespace CommsUnit
                 string td = Path.Combine(data, "tiles"); int t = Directory.Exists(td) ? Directory.GetFiles(td, "*.png", SearchOption.AllDirectories).Length : 0;
                 Item(m, "maps", "Map tiles", t + " tiles", t > 0 ? "ok" : "none", td, "Every part of the map viewed before the kit's station was copied (and everything viewed from the kit since) works without internet.");
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             // 8. The map pack (3.52.0), into the kit's station
             try
             {
@@ -14231,7 +14301,7 @@ namespace CommsUnit
                     step = "Map pack"; Pub(); string dir = Path.Combine(data, MapPack.Folder), to = Path.Combine(dir, Path.GetFileName(from)); var fi = new FileInfo(from);
                     bool same = File.Exists(to) && (Path.GetFullPath(to) == Path.GetFullPath(from) || (new FileInfo(to).Length == fi.Length && File.GetLastWriteTimeUtc(to) == fi.LastWriteTimeUtc));
                     if (!same) { Directory.CreateDirectory(dir); File.Copy(from, to + ".part", true); if (File.Exists(to)) File.Delete(to); File.Move(to + ".part", to); File.SetLastWriteTimeUtc(to, fi.LastWriteTimeUtc); }
-                    foreach (var old in Directory.GetFiles(dir)) if (!old.Equals(to, StringComparison.OrdinalIgnoreCase)) try { File.Delete(old); } catch { }
+                    foreach (var old in Directory.GetFiles(dir)) if (!old.Equals(to, StringComparison.OrdinalIgnoreCase)) try { File.Delete(old); } catch (Exception qx) { Noticed.Note(qx); }
                     Item(m, "mappack", "Map pack", (fi.Length / 1048576) + " MB", "ok", to, "The kit's CommsUnit finds it by itself.");
                 }
             }
@@ -14299,7 +14369,7 @@ namespace CommsUnit
 
         public static void Init()
         {
-            try { var exe = Assembly.GetExecutingAssembly().Location; if (File.Exists(exe + ".bad")) Clear(exe + ".bad"); } catch { }
+            try { var exe = Assembly.GetExecutingAssembly().Location; if (File.Exists(exe + ".bad")) Clear(exe + ".bad"); } catch (Exception qx) { Noticed.Note(qx); }
             CleanUp();
             timer = new Timer(_ => Tick(), null, 120000, 3600000);
         }
@@ -14406,7 +14476,7 @@ namespace CommsUnit
         {
             var i = Info(); long last; long.TryParse(Settings.Get("updLast") ?? "0", out last);
             string exe = Assembly.GetExecutingAssembly().Location; string prev = null;
-            try { if (File.Exists(exe + ".old")) { var an = AssemblyName.GetAssemblyName(exe + ".old"); prev = new Version(an.Version.Major, an.Version.Minor, Math.Max(0, an.Version.Build)).ToString(3); } } catch { }
+            try { if (File.Exists(exe + ".old")) { var an = AssemblyName.GetAssemblyName(exe + ".old"); prev = new Version(an.Version.Major, an.Version.Minor, Math.Max(0, an.Version.Build)).ToString(3); } } catch (Exception qx) { Noticed.Note(qx); }
             var x = Links.XferOf("update");
             return new Dictionary<string, object> {
                 { "current", CurrentText }, { "available", Available }, { "notes", Available != null && i != null ? i["notes"] : "" }, { "from", Available != null && i != null ? i["from"] : "" },
@@ -14425,8 +14495,8 @@ namespace CommsUnit
         }
         static void CleanUp()
         {
-            try { foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "CommsUnit.exe.*.del")) try { File.Delete(f); } catch { } } catch { }
-            try { foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "CommsUnit.exe.old-*.del")) try { File.Delete(f); } catch { } } catch { }
+            try { foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "CommsUnit.exe.*.del")) try { File.Delete(f); } catch (Exception qx) { Noticed.Note(qx); } } catch (Exception qx) { Noticed.Note(qx); }
+            try { foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "CommsUnit.exe.old-*.del")) try { File.Delete(f); } catch (Exception qx) { Noticed.Note(qx); } } catch (Exception qx) { Noticed.Note(qx); }
         }
         static int installing;   // 3.23.1: a second Install (two clicks, two windows) must not run: it would swap the new exe into .old and restart twice
         public static void Install()
@@ -14460,12 +14530,12 @@ namespace CommsUnit
                     foreach (var f in Directory.GetFiles(Staged))
                     {
                         string name = Path.GetFileName(f), dest = Path.Combine(dir, name);
-                        if (name == "CommsUnit.exe") File.Copy(f, exe, true); else try { File.Copy(f, dest, true); } catch { }
+                        if (name == "CommsUnit.exe") File.Copy(f, exe, true); else try { File.Copy(f, dest, true); } catch (Exception qx) { Noticed.Note(qx); }
                     }
                 }
                 catch (Exception ex)
                 {
-                    try { if (File.Exists(exe)) File.Delete(exe); File.Move(exe + ".old", exe); } catch { }
+                    try { if (File.Exists(exe)) File.Delete(exe); File.Move(exe + ".old", exe); } catch (Exception qx) { Noticed.Note(qx); }
                     throw new Exception("Couldn't put the new version in " + dir + ": " + ex.Message);
                 }
                 Log.Write("Updates: installed CommsUnit " + avail + " (the previous version is kept as " + Path.GetFileName(exe) + ".old); restarting");
@@ -14501,8 +14571,8 @@ namespace CommsUnit
             string exe = Assembly.GetExecutingAssembly().Location, dir = Path.GetDirectoryName(exe), log = Log.FilePath;
             int pid = Process.GetCurrentProcess().Id;
             bool canWrite = false;
-            try { var t = Path.Combine(dir, "commsunit-write-test.tmp"); File.WriteAllText(t, "x"); File.Delete(t); canWrite = true; } catch { }
-            try { File.WriteAllText(RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() + 60000 } })); } catch { }
+            try { var t = Path.Combine(dir, "commsunit-write-test.tmp"); File.WriteAllText(t, "x"); File.Delete(t); canWrite = true; } catch (Exception qx) { Noticed.Note(qx); }
+            try { File.WriteAllText(RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() + 60000 } })); } catch (Exception qx) { Noticed.Note(qx); }
             string start = Program.ServiceMode ? "sc.exe start " + WinService.Name : "explorer.exe \"" + exe + "\"";   // explorer: started as the signed-in person, not as administrator
             var sb = new StringBuilder();
             sb.Append("@echo off\r\nset n=0\r\n:wait\r\ntasklist /FI \"PID eq " + pid + "\" 2>nul | find \" " + pid + " \" >nul\r\nif errorlevel 1 goto copy\r\nset /a n+=1\r\nif %n% GEQ 90 goto copy\r\nping -n 2 127.0.0.1 >nul\r\ngoto wait\r\n");
@@ -14524,10 +14594,10 @@ namespace CommsUnit
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Thread.Sleep(1200);
-                try { Jobs.KillAll(); } catch { }
-                try { Tray.Hide(); } catch { }
+                try { Jobs.KillAll(); } catch (Exception qx) { Noticed.Note(qx); }
+                try { Tray.Hide(); } catch (Exception qx) { Noticed.Note(qx); }
                 Log.Write("Closing so the update can finish: " + why);
-                if (Program.ServiceMode && CuService.Current != null) { try { CuService.Current.Stop(); } catch { } Thread.Sleep(3000); }   // a clean stop: Windows doesn't restart the old version
+                if (Program.ServiceMode && CuService.Current != null) { try { CuService.Current.Stop(); } catch (Exception qx) { Noticed.Note(qx); } Thread.Sleep(3000); }   // a clean stop: Windows doesn't restart the old version
                 Environment.Exit(0);
             });
         }
@@ -14537,12 +14607,12 @@ namespace CommsUnit
         public static void Restart(string why)
         {
             if (Interlocked.CompareExchange(ref restarting, 1, 0) != 0) { Log.Write("Restart already under way; ignored: " + why); return; }
-            try { File.WriteAllText(RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() } })); } catch { }
+            try { File.WriteAllText(RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() } })); } catch (Exception qx) { Noticed.Note(qx); }
             Events.Publish(new Dictionary<string, object> { { "type", "restarting" }, { "why", why }, { "ts", Jobs.Now() } });
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Thread.Sleep(1200);
-                try { Jobs.KillAll(); } catch { }
+                try { Jobs.KillAll(); } catch (Exception qx) { Noticed.Note(qx); }
                 string exe = Assembly.GetExecutingAssembly().Location;
                 try
                 {
@@ -14559,7 +14629,7 @@ namespace CommsUnit
                     }
                 }
                 catch (Exception ex) { Log.Write("Restart: " + ex.Message); }
-                try { Tray.Hide(); } catch { }
+                try { Tray.Hide(); } catch (Exception qx) { Noticed.Note(qx); }
                 Log.Write("Restarting: " + why);
                 Environment.Exit(Program.ServiceMode ? 1 : 0);   // a service ending this way is restarted by Windows
             });
@@ -14597,7 +14667,7 @@ namespace CommsUnit
             icon.Text = "CommsUnit (Windows service)";
             var menu = new System.Windows.Forms.ContextMenuStrip();
             menu.Items.Add("Open CommsUnit", null, (s, e) => { var u = Url(); if (u != null) Ui.Launch(u); });
-            menu.Items.Add("Show log file", null, (s, e) => { try { Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true }); } catch { } });
+            menu.Items.Add("Show log file", null, (s, e) => { try { Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true }); } catch (Exception qx) { Noticed.Note(qx); } });
             var upd = new System.Windows.Forms.ToolStripMenuItem("Install the update") { Visible = false };
             upd.Click += (s, e) => { if (System.Windows.Forms.MessageBox.Show("Install " + upd.Tag + " now? CommsUnit restarts, which takes about 15 seconds. The TNC stops while it does.", "CommsUnit", System.Windows.Forms.MessageBoxButtons.OKCancel) == System.Windows.Forms.DialogResult.OK) Post("/api/update", "{\"action\":\"install\"}"); };
             menu.Items.Add(upd);
@@ -14615,12 +14685,12 @@ namespace CommsUnit
                 // The service removed itself: start CommsUnit as an ordinary program (it has its own tray icon), and go.
                 if (File.Exists(WinService.RemovedFlag))
                 {
-                    bool answers = false; try { answers = GetJson("/api/ping") != null; } catch { }
+                    bool answers = false; try { answers = GetJson("/api/ping") != null; } catch (Exception qx) { Noticed.Note(qx); }
                     if (!answers && ++gone >= 1)
                     {
-                        try { File.Delete(WinService.RemovedFlag); } catch { }
+                        try { File.Delete(WinService.RemovedFlag); } catch (Exception qx) { Noticed.Note(qx); }
                         Log.Write("The service was removed; starting CommsUnit as a program");
-                        try { File.Delete(Path.Combine(Program.AppDataDir, "instance.txt")); } catch { }
+                        try { File.Delete(Path.Combine(Program.AppDataDir, "instance.txt")); } catch (Exception qx) { Noticed.Note(qx); }
                         try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "") { UseShellExecute = true }); } catch (Exception ex) { Log.Write("Couldn't start CommsUnit: " + ex.Message); }
                         ctx.ExitThread(); return;
                     }
@@ -14635,7 +14705,7 @@ namespace CommsUnit
                         if (tj.ContainsKey("saver")) Saver.Apply(tj["saver"] as Dictionary<string, object>);
                     }
                 }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
                 try
                 {
                     var st = GetJson("/api/service"); var up = GetJson("/api/update");
@@ -14646,9 +14716,9 @@ namespace CommsUnit
                     string tip = "CommsUnit service: " + state + (av != null ? ". Update " + av + " ready" : "");
                     icon.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
                     upd.Visible = av != null; upd.Text = av != null ? "Install CommsUnit " + av : ""; upd.Tag = "CommsUnit " + av;
-                    if (av != null && told != av) { told = av; try { icon.ShowBalloonTip(8000, "CommsUnit " + av + " is available", "Right-click this icon, or open CommsUnit, to install it.", System.Windows.Forms.ToolTipIcon.Info); } catch { } }
+                    if (av != null && told != av) { told = av; try { icon.ShowBalloonTip(8000, "CommsUnit " + av + " is available", "Right-click this icon, or open CommsUnit, to install it.", System.Windows.Forms.ToolTipIcon.Info); } catch (Exception qx) { Noticed.Note(qx); } }
                 }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
             };
             timer.Tick += (s, e) => refresh();
             timer.Start(); refresh();
@@ -14658,13 +14728,13 @@ namespace CommsUnit
             {
                 if (Interlocked.Exchange(ref polling, 1) == 1) return;
                 try { var tj = GetJson("/api/trayjobs"); if (tj != null) foreach (var j in ((tj.ContainsKey("jobs") ? tj["jobs"] as object[] : null) ?? new object[0]).OfType<Dictionary<string, object>>()) TrayJobs.Run(j); }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
                 finally { Interlocked.Exchange(ref polling, 0); }
             }, null, 1000, 1000);
-            Log.Write("Tray icon for the service is showing"); ThreadPool.QueueUserWorkItem(_ => { try { Saver.Refresh(); } catch { } });
+            Log.Write("Tray icon for the service is showing"); ThreadPool.QueueUserWorkItem(_ => { try { Saver.Refresh(); } catch (Exception qx) { Noticed.Note(qx); } });
             System.Windows.Forms.Application.Run(ctx);
             quick.Dispose(); timer.Stop(); icon.Visible = false; icon.Dispose(); mx.ReleaseMutex();
-            if (relaunch) { Log.Write("Tray icon: the service was updated; starting the icon again from the new version"); try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--tray") { UseShellExecute = true }); } catch { } }
+            if (relaunch) { Log.Write("Tray icon: the service was updated; starting the icon again from the new version"); try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--tray") { UseShellExecute = true }); } catch (Exception qx) { Noticed.Note(qx); } }
         }
         static string Url() { try { var u = File.ReadAllText(Path.Combine(Program.AppDataDir, "instance.txt")).Trim(); return u.Length > 0 ? u : null; } catch { return null; } }
         static Dictionary<string, object> GetJson(string path)
@@ -14731,7 +14801,7 @@ namespace CommsUnit
             }
         }
         static int retries;
-        public static void Stop() { lock (gate) { if (listener != null) { try { listener.Stop(); } catch { } listener = null; } State = "off"; } }
+        public static void Stop() { lock (gate) { if (listener != null) { try { listener.Stop(); } catch (Exception qx) { Noticed.Note(qx); } listener = null; } State = "off"; } }
         // This computer's IPv4 addresses, best first for a local viewer: a real network adapter with a gateway (Ethernet,
         // Wi-Fi) on a private range; VPN and tunnel adapters and AMPRNet (44.x) addresses last.
         public static List<string> Addresses() { return Nics().Select(x => x.Key).ToList(); }
@@ -14743,7 +14813,7 @@ namespace CommsUnit
                 foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
                 {
                     if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-                    var props = ni.GetIPProperties(); bool gw = false; try { gw = props.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)); } catch { }
+                    var props = ni.GetIPProperties(); bool gw = false; try { gw = props.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)); } catch (Exception qx) { Noticed.Note(qx); }
                     string nm = (ni.Name + " " + ni.Description);
                     bool tunnel = ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Tunnel || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ppp
                         || System.Text.RegularExpressions.Regex.IsMatch(nm, @"VPN|Tailscale|ZeroTier|WireGuard|TAP-|OpenVPN|Hyper-V|vEthernet|VirtualBox|VMware|WSL|Loopback", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -14758,7 +14828,7 @@ namespace CommsUnit
                     }
                 }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             return r.OrderByDescending(x => x.Item1).GroupBy(x => x.Item2).Select(g => new KeyValuePair<string, string>(g.Key, g.First().Item3)).ToList();
         }
         public static Dictionary<string, object> Status()
@@ -14782,7 +14852,7 @@ namespace CommsUnit
             if (!Program.IsWindows) throw new Exception("Only on Windows.");
             string args = "advfirewall firewall add rule name=\"CommsUnit map sharing\" dir=in action=allow protocol=TCP localport=" + Port + " profile=private,domain";
             var psi = new ProcessStartInfo("netsh.exe", "advfirewall firewall delete rule name=\"CommsUnit map sharing\"") { CreateNoWindow = true, UseShellExecute = false };
-            try { if (Program.ServiceMode) Process.Start(psi).WaitForExit(10000); } catch { }
+            try { if (Program.ServiceMode) Process.Start(psi).WaitForExit(10000); } catch (Exception qx) { Noticed.Note(qx); }
             psi = new ProcessStartInfo("netsh.exe", args) { CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
             if (Program.ServiceMode) psi.UseShellExecute = false; else { psi.UseShellExecute = true; psi.Verb = "runas"; }
             var p = Process.Start(psi); p.WaitForExit(30000);
@@ -14796,7 +14866,7 @@ namespace CommsUnit
             {
                 TcpClient c;
                 try { c = l.AcceptTcpClient(); } catch { if (listener != l) return; Thread.Sleep(200); continue; }
-                ThreadPool.QueueUserWorkItem(_ => { try { using (c) Handle(c); } catch { } });
+                ThreadPool.QueueUserWorkItem(_ => { try { using (c) Handle(c); } catch (Exception qx) { Noticed.Note(qx); } });
             }
         }
         static void Handle(TcpClient c)
@@ -14905,7 +14975,7 @@ namespace CommsUnit
         public static Dictionary<string, object> Defaults()
         {
             Dictionary<string, object> d = null;
-            try { d = Program.Json.DeserializeObject(Settings.Get("shareDefaults") ?? "") as Dictionary<string, object>; } catch { }
+            try { d = Program.Json.DeserializeObject(Settings.Get("shareDefaults") ?? "") as Dictionary<string, object>; } catch (Exception qx) { Noticed.Note(qx); }
             var r = new Dictionary<string, object> { { "dark", true }, { "labels", true }, { "s", true }, { "o", true }, { "a", true }, { "v", true }, { "n", true }, { "shapes", true }, { "anim", true }, { "inet", true } };
             if (d != null) foreach (var k in r.Keys.ToList()) { object v; if (d.TryGetValue(k, out v) && v is bool) r[k] = v; }
             return r;
@@ -15292,7 +15362,7 @@ namespace CommsUnit
         static string LogPath { get { return Path.Combine(Program.AppDataDir, "geofence-log.json"); } }
         public static void Init()
         {
-            try { if (File.Exists(LogPath)) { var l = Program.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(LogPath)); if (l != null) log.AddRange(l); } } catch { }
+            try { if (File.Exists(LogPath)) { var l = Program.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(LogPath)); if (l != null) log.AddRange(l); } } catch (Exception qx) { Noticed.Note(qx); }
             timer = new Timer(_ => { try { Check(); } catch (Exception ex) { Log.Write("Geofences: " + ex.Message); } }, null, 15000, 2000);
         }
         public static List<Dictionary<string, object>> List()
@@ -15322,7 +15392,7 @@ namespace CommsUnit
             var l = List(); l.RemoveAll(x => S(x, "id") == id); Settings.Set("geofences", Program.Json.Serialize(l));
             Events.Publish(new Dictionary<string, object> { { "type", "geofences" } });
         }
-        public static void ClearLog() { lock (gate) log.Clear(); try { File.Delete(LogPath); } catch { } Events.Publish(new Dictionary<string, object> { { "type", "geofences" } }); }
+        public static void ClearLog() { lock (gate) log.Clear(); try { File.Delete(LogPath); } catch (Exception qx) { Noticed.Note(qx); } Events.Publish(new Dictionary<string, object> { { "type", "geofences" } }); }
 
         // The zone's outline: a circle (center and radius), its own points, or a drawing on the map by its object's name.
         static List<double[]> Outline(Dictionary<string, object> f, List<Dictionary<string, object>> items, out bool circle, out double clat, out double clon, out double rM)
@@ -15476,7 +15546,7 @@ namespace CommsUnit
             string who = S(it, "name"), zone = S(f, "name");
             bool drone = S(it, "k") == "d"; string text = (drone ? "Drone " : "") + who + " " + what + " " + zone;
             var e = new Dictionary<string, object> { { "ts", Jobs.Now() }, { "fence", S(f, "id") }, { "zone", zone }, { "who", who }, { "what", what }, { "text", text }, { "lat", it["lat"] }, { "lon", it["lon"] }, { "item", S(it, "id") }, { "sound", B(f, "sound") } };
-            lock (gate) { log.Add(e); if (log.Count > 500) log.RemoveRange(0, log.Count - 500); try { File.WriteAllText(LogPath, Program.Json.Serialize(log)); } catch { } }
+            lock (gate) { log.Add(e); if (log.Count > 500) log.RemoveRange(0, log.Count - 500); try { File.WriteAllText(LogPath, Program.Json.Serialize(log)); } catch (Exception qx) { Noticed.Note(qx); } }
             Log.Write("Geofence: " + text);
             Events.Publish(new Dictionary<string, object> { { "type", "geofence" }, { "alert", e } });
             if (B(f, "linked")) try { if (Links.Enabled) Links.SendChat("*", "Geofence: " + text); } catch (Exception ex) { Log.Write("Geofence: couldn't tell linked stations: " + ex.Message); }
@@ -15705,7 +15775,7 @@ namespace CommsUnit
                 roots.Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory));
                 roots.Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu));
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             int fixedN = 0, seen = 0;
             Type t = null; object sh = null;
             foreach (var root in roots.Where(r => !string.IsNullOrEmpty(r)).Distinct(StringComparer.OrdinalIgnoreCase))
@@ -15732,7 +15802,7 @@ namespace CommsUnit
                             st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { dir });
                             st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { exe + ",0" });
                             st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
-                            try { TaskbarId.TagLink(link); } catch { }
+                            try { TaskbarId.TagLink(link); } catch (Exception qx) { Noticed.Note(qx); }
                             fixedN++; seen++; Log.Write("Shortcuts: " + link + " opened the browser; now it opens CommsUnit.exe");
                             continue;
                         }
@@ -15748,7 +15818,7 @@ namespace CommsUnit
                         try { TaskbarId.TagLink(link); } catch (Exception ex) { Log.Write("Taskbar: couldn't tag " + link + ": " + ex.Message); }
                         if (wrong) { fixedN++; Log.Write("Shortcuts: " + link + " pointed at " + tname + "; now it opens CommsUnit.exe"); }
                     }
-                    catch { }
+                    catch (Exception qx) { Noticed.Note(qx); }
                 }
             }
             Settings.Set("linksFixedFor", ver);
@@ -15758,8 +15828,8 @@ namespace CommsUnit
         static List<string> LinksIn(string folder, int depth, List<string> found)
         {
             if (depth > 6 || found.Count > 3000) return found;
-            try { found.AddRange(Directory.GetFiles(folder, "*.lnk")); } catch { }
-            try { foreach (var d in Directory.GetDirectories(folder)) LinksIn(d, depth + 1, found); } catch { }
+            try { found.AddRange(Directory.GetFiles(folder, "*.lnk")); } catch (Exception qx) { Noticed.Note(qx); }
+            try { foreach (var d in Directory.GetDirectories(folder)) LinksIn(d, depth + 1, found); } catch (Exception qx) { Noticed.Note(qx); }
             return found;
         }
         static string StartupLink(string file)
@@ -15806,7 +15876,7 @@ namespace CommsUnit
                 if (p != null) p.WaitForExit(60000);
             }
             catch (System.ComponentModel.Win32Exception) { throw new Exception("Windows didn't allow it (the administrator prompt was declined). Nothing was changed."); }
-            finally { try { File.Delete(cmd); } catch { } }
+            finally { try { File.Delete(cmd); } catch (Exception qx) { Noticed.Note(qx); } }
             Log.Write("Service: " + what);
         }
         public static void Install()
@@ -15820,12 +15890,12 @@ namespace CommsUnit
                 "sc.exe start " + Name }, "installed and started");
             if (!(bool)Status()["installed"]) throw new Exception("The service wasn't created. The log has details.");
             if (Settings.Get("svcTray") != "false") try { SetTray(true); } catch (Exception ex) { Log.Write("Service: tray icon at sign-in: " + ex.Message); }
-            try { if (Startup.Enabled) { Startup.Enabled = false; Log.Write("Service: turned off the old \"start at sign-in\"; the service starts CommsUnit now"); } } catch { }
+            try { if (Startup.Enabled) { Startup.Enabled = false; Log.Write("Service: turned off the old \"start at sign-in\"; the service starts CommsUnit now"); } } catch (Exception qx) { Noticed.Note(qx); }
         }
         public static void Uninstall()
         {
             Elevated(new[] { "sc.exe stop " + Name, "ping -n 4 127.0.0.1 >nul", "sc.exe delete " + Name }, "stopped and removed");
-            try { SetTray(false); SetSignIn(false); } catch { }
+            try { SetTray(false); SetSignIn(false); } catch (Exception qx) { Noticed.Note(qx); }
         }
         // The service removing itself (Stop running as a service, from a window connected to it). It answers the window
         // first; the tray icon then starts CommsUnit again as an ordinary program, as the signed-in person.
@@ -15833,14 +15903,14 @@ namespace CommsUnit
         public static void RemoveSelf()
         {
             Log.Write("Service: removing itself, as asked from the window");
-            try { File.WriteAllText(RemovedFlag, Jobs.Now().ToString()); } catch { }
-            try { File.WriteAllText(Updater.RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() + 30000 } })); } catch { }
-            try { SetSignIn(false); } catch { }
+            try { File.WriteAllText(RemovedFlag, Jobs.Now().ToString()); } catch (Exception qx) { Noticed.Note(qx); }
+            try { File.WriteAllText(Updater.RestartFile, Program.Json.Serialize(new Dictionary<string, object> { { "port", Program.Port }, { "token", Program.Token }, { "ts", Jobs.Now() + 30000 } })); } catch (Exception qx) { Noticed.Note(qx); }
+            try { SetSignIn(false); } catch (Exception qx) { Noticed.Note(qx); }
             Events.Publish(new Dictionary<string, object> { { "type", "serviceRemoving" }, { "ts", Jobs.Now() } });
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Thread.Sleep(2000);
-                try { Jobs.KillAll(); } catch { }
+                try { Jobs.KillAll(); } catch (Exception qx) { Noticed.Note(qx); }
                 try
                 {
                     // delete first (Windows removes it once it stops), then stop: stopping ends this process
@@ -15849,7 +15919,7 @@ namespace CommsUnit
                     Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + cmd + "\"") { UseShellExecute = false, CreateNoWindow = true });
                     Log.Write("Service: removed; stopping now");
                 }
-                catch (Exception ex) { Log.Write("Service: couldn't remove itself: " + ex.Message); try { File.Delete(RemovedFlag); } catch { } Events.Publish(new Dictionary<string, object> { { "type", "serviceRemoving" }, { "error", ex.Message } }); }
+                catch (Exception ex) { Log.Write("Service: couldn't remove itself: " + ex.Message); try { File.Delete(RemovedFlag); } catch (Exception qx) { Noticed.Note(qx); } Events.Publish(new Dictionary<string, object> { { "type", "serviceRemoving" }, { "error", ex.Message } }); }
             });
         }
         // A copy started by hand hands the station over to the service: it stops the TNC and links, then opens a
@@ -15857,7 +15927,7 @@ namespace CommsUnit
         public static void HandOver()
         {
             Log.Write("Handing the station over to the Windows service");
-            try { Jobs.KillAll(); } catch { }
+            try { Jobs.KillAll(); } catch (Exception qx) { Noticed.Note(qx); }
             Links.Suspend();
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -15865,7 +15935,7 @@ namespace CommsUnit
                 for (int i = 0; i < 120; i++)
                 {
                     Thread.Sleep(1000);
-                    string now = ""; try { now = File.ReadAllText(inst).Trim(); } catch { }
+                    string now = ""; try { now = File.ReadAllText(inst).Trim(); } catch (Exception qx) { Noticed.Note(qx); }
                     if (now.Length > 0 && now != mine && Program.SelfTestPublic(now))
                     {
                         // Open windows move over to the service by themselves; open one only if none was open.
@@ -15875,7 +15945,7 @@ namespace CommsUnit
                         if (!Program.ServiceMode && Program.IsWindows)
                         {
                             // this copy's tray icon goes; the service's tray icon takes its place
-                            try { Tray.Hide(); } catch { }
+                            try { Tray.Hide(); } catch (Exception qx) { Noticed.Note(qx); }
                             try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, windows ? "--tray" : "") { UseShellExecute = true }); } catch (Exception ex) { Log.Write("Service: tray icon: " + ex.Message); if (!windows) Ui.Launch(now); }
                         }
                         else if (!Program.ServiceMode && !windows) Ui.Launch(now);
@@ -15909,7 +15979,7 @@ namespace CommsUnit
         {
             if (map != null) return map;
             map = new Dictionary<string, Dictionary<string, object>>();
-            try { if (File.Exists(FilePath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(FilePath)) as object[]; if (a != null) foreach (var x in a.OfType<Dictionary<string, object>>()) if (S(x, "key") != null) map[S(x, "key")] = x; } } catch { }
+            try { if (File.Exists(FilePath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(FilePath)) as object[]; if (a != null) foreach (var x in a.OfType<Dictionary<string, object>>()) if (S(x, "key") != null) map[S(x, "key")] = x; } } catch (Exception qx) { Noticed.Note(qx); }
             return map;
         }
         static void Save() { try { var tmp = FilePath + ".tmp"; File.WriteAllText(tmp, Program.Json.Serialize(M().Values.ToList())); if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath); } catch (Exception e) { Log.Write("Couldn't save highlights: " + e.Message); } }
@@ -15947,7 +16017,7 @@ namespace CommsUnit
         {
             if (list != null) return list;
             list = new List<Dictionary<string, object>>();
-            try { if (File.Exists(FilePath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(FilePath)) as object[]; if (a != null) list = a.OfType<Dictionary<string, object>>().ToList(); } } catch { }
+            try { if (File.Exists(FilePath)) { var a = Program.Json.DeserializeObject(File.ReadAllText(FilePath)) as object[]; if (a != null) list = a.OfType<Dictionary<string, object>>().ToList(); } } catch (Exception qx) { Noticed.Note(qx); }
             return list;
         }
         static void Save() { try { var tmp = FilePath + ".tmp"; File.WriteAllText(tmp, Program.Json.Serialize(list)); if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath); } catch (Exception ex) { Log.Write("Object log: " + ex.Message); } }
@@ -16009,7 +16079,7 @@ namespace CommsUnit
         static Timer timer; static DateTime pruned = DateTime.MinValue;
         public static string Dir { get { return Path.Combine(Program.AppDataDir, "history"); } }
         public static int Days { get { int d; return int.TryParse(Settings.Get("historyDays"), out d) && d >= 1 && d <= 90 ? d : 7; } }
-        public static void Init() { try { Directory.CreateDirectory(Dir); } catch { } timer = new Timer(_ => Flush(), null, 5000, 5000); }
+        public static void Init() { try { Directory.CreateDirectory(Dir); } catch (Exception qx) { Noticed.Note(qx); } timer = new Timer(_ => Flush(), null, 5000, 5000); }
         static void Put(long ms, string key, string data)
         {
             if (Demo.Playing || string.IsNullOrEmpty(key)) return;
@@ -16045,7 +16115,7 @@ namespace CommsUnit
         {
             if ((DateTime.UtcNow - pruned).TotalHours < 6) return; pruned = DateTime.UtcNow;
             try { var cut = DateTime.UtcNow.Date.AddDays(-Days); foreach (var f in Directory.GetFiles(Dir, "*.tsv")) { DateTime d; if (DateTime.TryParseExact(Path.GetFileNameWithoutExtension(f), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) && d < cut) File.Delete(f); } }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
         // Entries for the given keys between from and to (ms), oldest first, at most max.
         public static Dictionary<string, object> Query(HashSet<string> keys, long from, long to, int max)
@@ -16097,7 +16167,7 @@ namespace CommsUnit
                 if (info[0] != '_') return;
                 lock (gate) { last[line.Substring(0, gt).TrimEnd('*')] = new KeyValuePair<long, string>(ts, info.Substring(9)); if (last.Count > 5000) last.Remove(last.OrderBy(x => x.Value.Key).First().Key); }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
         public static void Attach(Dictionary<string, object> item, Aprs p, long ts)
         {
@@ -16169,7 +16239,7 @@ namespace CommsUnit
 
         public static void Add(string line, long ts)
         {
-            History.Aprs(line, ts); try { ObjectBeacons.CheckHeard(line); } catch { }
+            History.Aprs(line, ts); try { ObjectBeacons.CheckHeard(line); } catch (Exception qx) { Noticed.Note(qx); }
             WxCache.Add(line, ts);
             string k = Key(line); if (k == null) return;
             lock (gate)
@@ -16196,7 +16266,7 @@ namespace CommsUnit
                 if (File.Exists(FilePath)) File.Delete(FilePath);
                 File.Move(FilePath + ".tmp", FilePath);
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
     }
 
@@ -16243,7 +16313,7 @@ namespace CommsUnit
 
         public static void Add(string line, long ts)
         {
-            History.Aprs(line, ts); try { ObjectBeacons.CheckHeard(line); } catch { }
+            History.Aprs(line, ts); try { ObjectBeacons.CheckHeard(line); } catch (Exception qx) { Noticed.Note(qx); }
             WxCache.Add(line, ts);
             string k = Key(line); if (k == null) return;
             lock (gate)
@@ -16270,7 +16340,7 @@ namespace CommsUnit
                 if (File.Exists(FilePath)) File.Delete(FilePath);
                 File.Move(FilePath + ".tmp", FilePath);
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
     }
 
@@ -16361,7 +16431,7 @@ namespace CommsUnit
 
         static void Stop()
         {
-            lock (gate) { want = false; gen++; try { if (client != null) client.Close(); } catch { } planes.Clear(); }
+            lock (gate) { want = false; gen++; try { if (client != null) client.Close(); } catch (Exception qx) { Noticed.Note(qx); } planes.Clear(); }
             SetState("off", "");
             Feeds.StopAll();
         }
@@ -16369,7 +16439,7 @@ namespace CommsUnit
         public static void Reconnect() { Restart(); }
         static void Restart()
         {
-            int g; lock (gate) { want = Source != "off"; g = ++gen; try { if (client != null) client.Close(); } catch { } planes.Clear(); }
+            int g; lock (gate) { want = Source != "off"; g = ++gen; try { if (client != null) client.Close(); } catch (Exception qx) { Noticed.Note(qx); } planes.Clear(); }
             if (Source != "off") new Thread(() => Loop(g)) { IsBackground = true, Name = "adsb" }.Start(); else SetState("off", "");
             Feeds.StartAll();
         }
@@ -16402,7 +16472,7 @@ namespace CommsUnit
                     while (want && g == gen && (line = rd.ReadLine()) != null)
                     {
                         Messages++; LastData = DateTime.UtcNow;
-                        try { if (mode == "raw") Raw(line); else Sbs(line); } catch { }
+                        try { if (mode == "raw") Raw(line); else Sbs(line); } catch (Exception qx) { Noticed.Note(qx); }
                     }
                     if (want && g == gen) throw new Exception("the feeder closed the connection");
                 }
@@ -16414,7 +16484,7 @@ namespace CommsUnit
                         SetState("error", msg); Log.Write("ADS-B: " + msg);
                     }
                 }
-                finally { lock (gate) { try { if (client != null) client.Close(); } catch { } client = null; } }
+                finally { lock (gate) { try { if (client != null) client.Close(); } catch (Exception qx) { Noticed.Note(qx); } client = null; } }
                 if (!want || g != gen) break;
                 for (int i = 0; i < wait * 10 && want && g == gen; i++) Thread.Sleep(100);
                 wait = Math.Min(wait * 2, 60);
@@ -16618,7 +16688,7 @@ namespace CommsUnit
             object lo; var list = root.TryGetValue("aircraft", out lo) ? lo as object[] : null;
             if (list == null) throw new Exception("no aircraft list in the reply");
             var now = DateTime.UtcNow; int count = 0;
-            Func<Dictionary<string, object>, string, double> num = (d, k) => { object v; if (d.TryGetValue(k, out v) && v != null && !(v is string)) { try { return Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); } catch { } } return double.NaN; };
+            Func<Dictionary<string, object>, string, double> num = (d, k) => { object v; if (d.TryGetValue(k, out v) && v != null && !(v is string)) { try { return Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); } catch (Exception qx) { Noticed.Note(qx); } } return double.NaN; };
             lock (gate)
             {
                 foreach (var o in list)
@@ -16711,7 +16781,7 @@ namespace CommsUnit
                     var arr = Program.Json.DeserializeObject(Settings.Get("adsbFeeds") ?? "[]") as object[];
                     if (arr != null) foreach (var o in arr) { var f = Parse(o as Dictionary<string, object>); if (f != null) list.Add(f); }
                 }
-                catch { }
+                catch (Exception qx) { Noticed.Note(qx); }
                 return list;
             }
             static Feed Parse(Dictionary<string, object> d)
@@ -16853,7 +16923,7 @@ namespace CommsUnit
                             if (ar.AsyncWaitHandle.WaitOne(2500)) { c.EndConnect(ar); res["found"] = new Dictionary<string, object> { { "type", "uat978" }, { "host", h }, { "port", 30979 }, { "uat", true } }; res["tried"] = tried; return res; }
                         }
                     }
-                    catch { }
+                    catch (Exception qx) { Noticed.Note(qx); }
                     tried.Add(h + ":30979: nothing listening");
                 }
                 res["found"] = other != null && !sameAsMain ? new Dictionary<string, object> { { "type", "json" }, { "url", other }, { "uat", false } } : null;
@@ -16915,7 +16985,7 @@ namespace CommsUnit
                         // Once a second, whatever arrived is added to the map (also when nothing did, so old aircraft age out).
                         using (var flush = new Timer(_ => {
                             string text; lock (batch) { text = Uat978ToJson(batch, keep, DateTime.UtcNow); batch.Clear(); }
-                            try { if (Alive(g)) f.Count = Adsb.Json(text, 1, "uat978:" + f.Id); } catch { }
+                            try { if (Alive(g)) f.Count = Adsb.Json(text, 1, "uat978:" + f.Id); } catch (Exception qx) { Noticed.Note(qx); }
                         }, null, 1000, 1000))
                         {
                             string line;
@@ -16933,7 +17003,7 @@ namespace CommsUnit
                     {
                         if (Alive(g)) { string msg = ex is SocketException ? "nothing is listening on " + f.Host + ":" + f.Port : ex.Message; St(f, "error", msg); Log.Write("ADS-B: " + msg); }
                     }
-                    finally { try { if (c != null) c.Close(); } catch { } }
+                    finally { try { if (c != null) c.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
                     for (int i = 0; i < wait * 10 && Alive(g); i++) Thread.Sleep(100);
                     wait = Math.Min(wait * 2, 60);
                 }
@@ -16957,7 +17027,7 @@ namespace CommsUnit
                         while (Alive(g) && (line = rd.ReadLine()) != null)
                         {
                             Messages++;
-                            try { if (f.Type == "raw") Raw(line, band); else Sbs(line, band); } catch { }
+                            try { if (f.Type == "raw") Raw(line, band); else Sbs(line, band); } catch (Exception qx) { Noticed.Note(qx); }
                             f.LastOk = DateTime.UtcNow;
                             if (f.Type == "sbs") { var p = line.Split(','); if (p.Length > 4) seen.Add(p[4]); }
                             if ((DateTime.UtcNow - tick).TotalSeconds >= 5) { f.Count = seen.Count; seen.Clear(); tick = DateTime.UtcNow; }
@@ -16968,7 +17038,7 @@ namespace CommsUnit
                     {
                         if (Alive(g)) { string msg = ex is SocketException ? "nothing is listening on " + f.Host + ":" + f.Port : ex.Message; St(f, "error", msg); Log.Write("ADS-B: " + msg); }
                     }
-                    finally { try { if (c != null) c.Close(); } catch { } }
+                    finally { try { if (c != null) c.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
                     for (int i = 0; i < wait * 10 && Alive(g); i++) Thread.Sleep(100);
                     wait = Math.Min(wait * 2, 60);
                 }
@@ -17278,7 +17348,7 @@ namespace CommsUnit
                 sp = new System.IO.Ports.SerialPort(com, 115200) { DtrEnable = false, RtsEnable = false, ReadTimeout = 50, WriteTimeout = 5000, ReadBufferSize = 65536 };
                 try { sp.Open(); } catch { sp.Dispose(); sp = null; throw; }
             }
-            public void Dispose() { try { if (sp != null) sp.Dispose(); } catch { } try { if (tc != null) tc.Close(); } catch { } sp = null; tc = null; }
+            public void Dispose() { try { if (sp != null) sp.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } try { if (tc != null) tc.Close(); } catch (Exception qx) { Noticed.Note(qx); } sp = null; tc = null; }
 
             void Lines(bool dtr, bool rts, int ms) { sp.DtrEnable = dtr; sp.RtsEnable = rts; Thread.Sleep(ms); }   // Windows passes DTR on when RTS is set, so RTS is always set last
             // Restart into the loader: on this USB port, DTR stands for the BOOT button and RTS for RESET.
@@ -17506,7 +17576,7 @@ namespace CommsUnit
                 if (!tc.Client.Poll(500000, SelectMode.SelectRead)) return 0;
                 int n = tc.GetStream().Read(b, 0, b.Length); if (n == 0) throw new Exception("unplugged"); return n;
             }
-            public void Dispose() { try { if (sp != null) sp.Dispose(); if (tc != null) tc.Close(); } catch { } }
+            public void Dispose() { try { if (sp != null) sp.Dispose(); if (tc != null) tc.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
         }
         public static bool Line(string s)
         {
@@ -17684,7 +17754,7 @@ namespace CommsUnit
                         object on; bool has = d.TryGetValue("drones_on", out on) && on is bool && (bool)on;
                         found[n] = new Dictionary<string, object> { { "url", url }, { "host", hosts[n] }, { "on", has }, { "old", !d.ContainsKey("ts") } };
                     }
-                    catch { }
+                    catch (Exception qx) { Noticed.Note(qx); }
                 }) { IsBackground = true };
                 t.Start(); th.Add(t);
             }
@@ -17958,7 +18028,7 @@ namespace CommsUnit
                         foreach (bool lines in new[] { true, false })
                         {
                             var p = new System.IO.Ports.SerialPort(com, baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One) { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 300, WriteTimeout = 2000, DtrEnable = lines, RtsEnable = lines };
-                            try { p.Open(); sp = p; break; } catch (Exception ex) { err = ex.Message; try { p.Dispose(); } catch { } }
+                            try { p.Open(); sp = p; break; } catch (Exception ex) { err = ex.Message; try { p.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } }
                         }
                         if (sp == null) { if (resumeTnc) { resumeTnc = false; ThreadPool.QueueUserWorkItem(_ => Jobs.StartTnc()); } return KissTest.PortProblem(com, err); }
                     }
@@ -17998,12 +18068,12 @@ namespace CommsUnit
             Add("\r\n[Sending Esc for 10 seconds: power-cycle the TinyTrak4 now]\r\n");
             new Thread(() => { try { var t0 = DateTime.UtcNow; while ((DateTime.UtcNow - t0).TotalSeconds < 10 && Open) { try { Write(new byte[] { 27 }); } catch { break; } Thread.Sleep(300); } } finally { escRun = false; } }) { IsBackground = true }.Start();
         }
-        static void Resume() { if (resumeTnc) { resumeTnc = false; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Jobs.StartTnc(); Log.Write("Serial terminal: started the KISS TNC again"); } catch { } }); } }
+        static void Resume() { if (resumeTnc) { resumeTnc = false; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Jobs.StartTnc(); Log.Write("Serial terminal: started the KISS TNC again"); } catch (Exception qx) { Noticed.Note(qx); } }); } }
         public static void Disconnect()
         {
             lock (gate)
             {
-                try { if (sp != null) sp.Close(); } catch { } try { if (fakeIo != null) fakeIo.Close(); } catch { }
+                try { if (sp != null) sp.Close(); } catch (Exception qx) { Noticed.Note(qx); } try { if (fakeIo != null) fakeIo.Close(); } catch (Exception qx) { Noticed.Note(qx); }
                 bool was = Open; sp = null; fakeIo = null;
                 if (was) { Add("\r\n[Disconnected]\r\n"); Log.Write("Serial terminal: closed " + com); }
                 Resume();
@@ -18042,7 +18112,7 @@ namespace CommsUnit
             {
                 var sp = new System.IO.Ports.SerialPort(com, baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
                 { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 300, WriteTimeout = 2000, DtrEnable = lines, RtsEnable = lines };
-                try { sp.Open(); return sp; } catch (Exception ex) { err = ex.Message; try { sp.Dispose(); } catch { } }
+                try { sp.Open(); return sp; } catch (Exception ex) { err = ex.Message; try { sp.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } }
             }
             return null;
         }
@@ -18095,7 +18165,7 @@ namespace CommsUnit
                     Set("port", "ok"); Set("portDetail", com + " opened at " + baud + " baud.");
                     Set("step", "mode");
                     string text = sp == null ? (com == "fakecmd" ? "\r\ncmd:" : "") : null;
-                    if (sp != null) { try { sp.DiscardInBuffer(); sp.Write("\r"); } catch { } text = ReadText(sp, 1500); }
+                    if (sp != null) { try { sp.DiscardInBuffer(); sp.Write("\r"); } catch (Exception qx) { Noticed.Note(qx); } text = ReadText(sp, 1500); }
                     if (LooksLikeText(text))
                     {
                         banner = text; string clean = System.Text.RegularExpressions.Regex.Replace(text, @"[^\x20-\x7E\r\n]", "").Trim();
@@ -18130,7 +18200,7 @@ namespace CommsUnit
                 Set("phase", "done");
             }
             catch (Exception ex) { listening = false; Set("error", ex.Message); Set("phase", "done"); }
-            finally { try { if (sp != null) sp.Close(); } catch { } }
+            finally { try { if (sp != null) sp.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
         }
         // Which commands switch this TNC to KISS, from what it printed.
         static string Kind(string text)
@@ -18149,7 +18219,7 @@ namespace CommsUnit
             string err; var sp = Open(com, baud, out err); if (sp == null) return PortProblem(com, err);
             try { foreach (var cmd in FixCommands(kind)) { sp.Write(cmd + "\r"); Thread.Sleep(600); } Thread.Sleep(1500); }
             catch (Exception ex) { return ex.Message; }
-            finally { try { sp.Close(); } catch { } }
+            finally { try { sp.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
             Set("mode", "switched"); Set("modeDetail", "Sent " + string.Join(", then ", FixCommands(kind)) + ". Test again to check it's in KISS mode now.");
             return null;
         }
@@ -18163,7 +18233,7 @@ namespace CommsUnit
             else
             {
                 string err; var sp = Open(com, baud, out err); if (sp == null) return PortProblem(com, err);
-                try { sp.Write(frame, 0, frame.Length); Thread.Sleep(300); } finally { try { sp.Close(); } catch { } }
+                try { sp.Write(frame, 0, frame.Length); Thread.Sleep(300); } finally { try { sp.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
             }
             Set("tx", "sent"); Set("txDetail", "Sent \"" + call + ">APDW18:>CommsUnit KISS TNC test\" to the TNC. Your radio should have keyed for about a second. If it didn't, check the TNC's PTT wiring and its transmit settings.");
             return null;
@@ -18201,7 +18271,7 @@ namespace CommsUnit
                     {
                         sp = new System.IO.Ports.SerialPort(Com, Baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One)
                         { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 500, WriteTimeout = 2000, DtrEnable = lines, RtsEnable = lines };
-                        try { sp.Open(); openErr = null; break; } catch (Exception ex) { openErr = ex; try { sp.Dispose(); } catch { } }
+                        try { sp.Open(); openErr = null; break; } catch (Exception ex) { openErr = ex; try { sp.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } }
                     }
                     if (openErr != null) { say("KISS TNC: couldn't open " + Com + ": " + openErr.Message.TrimEnd('.') + ". Check the COM port in Configuration > TNC, and that no other program has it open."); code = 1; return; }
                     say("CommsUnit KISS TNC on " + Com + " at " + Baud + " baud.");
@@ -18216,7 +18286,7 @@ namespace CommsUnit
                     var init = Settings.Get("kissInit") ?? "";
                     foreach (var l in init.Replace("\r\n", "\n").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0))
                     { say("KISS TNC: sending \"" + l + "\""); WriteSerial(Encoding.ASCII.GetBytes(l + "\r")); Thread.Sleep(500); }
-                    if (init.Trim().Length > 0) { Thread.Sleep(1000); try { if (sp != null && io == null) sp.DiscardInBuffer(); } catch { } }
+                    if (init.Trim().Length > 0) { Thread.Sleep(1000); try { if (sp != null && io == null) sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); } }
                     // KISS timing: TX delay and slot time in 10 ms steps, persistence 0-255. TNCs that set these themselves ignore them.
                     if (Settings.Get("kissParams") != "false")
                     {
@@ -18238,9 +18308,9 @@ namespace CommsUnit
                 finally
                 {
                     if (Current == this) Current = null;
-                    try { if (lst != null) lst.Stop(); } catch { }
-                    lock (clients) { foreach (var c in clients) try { c.Close(); } catch { } clients.Clear(); }
-                    try { if (sp != null && sp.IsOpen) sp.Close(); } catch { } try { if (io != null) io.Close(); } catch { }
+                    try { if (lst != null) lst.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
+                    lock (clients) { foreach (var c in clients) try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } clients.Clear(); }
+                    try { if (sp != null && sp.IsOpen) sp.Close(); } catch (Exception qx) { Noticed.Note(qx); } try { if (io != null) io.Close(); } catch (Exception qx) { Noticed.Note(qx); }
                     done.Set();
                     finish(stopping ? 0 : code);
                 }
@@ -18248,7 +18318,7 @@ namespace CommsUnit
         }
         static CatPtt tuneCat;
         public static string TunePort { get { return (Settings.Get("kissCatPort") ?? "").Trim(); } }
-        public void Stop() { AgwKiss.Stop(); if (tuneCat != null) { try { tuneCat.Close(); } catch { } if (Jobs.AprsCat == tuneCat) Jobs.AprsCat = null; tuneCat = null; } stopping = true; try { if (sp != null) sp.Close(); } catch { } try { if (io != null) io.Close(); } catch { } try { if (lst != null) lst.Stop(); } catch { } done.WaitOne(3000); }
+        public void Stop() { AgwKiss.Stop(); if (tuneCat != null) { try { tuneCat.Close(); } catch (Exception qx) { Noticed.Note(qx); } if (Jobs.AprsCat == tuneCat) Jobs.AprsCat = null; tuneCat = null; } stopping = true; try { if (sp != null) sp.Close(); } catch (Exception qx) { Noticed.Note(qx); } try { if (io != null) io.Close(); } catch (Exception qx) { Noticed.Note(qx); } try { if (lst != null) lst.Stop(); } catch (Exception qx) { Noticed.Note(qx); } done.WaitOne(3000); }
 
         public void SendRaw(byte[] kissFrame) { WriteSerial(kissFrame); }
         void WriteSerial(byte[] b) { lock (wgate) { if (io != null) io.Write(b, 0, b.Length); else sp.Write(b, 0, b.Length); } }
@@ -18285,7 +18355,7 @@ namespace CommsUnit
             var wire = ObjectBeacons.Kiss(data);
             lock (clients)
                 foreach (var c in clients.ToList())
-                    try { c.GetStream().Write(wire, 0, wire.Length); } catch { clients.Remove(c); try { c.Close(); } catch { } }
+                    try { c.GetStream().Write(wire, 0, wire.Length); } catch { clients.Remove(c); try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
         }
         void AcceptLoop()
         {
@@ -18321,8 +18391,8 @@ namespace CommsUnit
                     }
                 }
             }
-            catch { }
-            finally { lock (clients) clients.Remove(c); try { c.Close(); } catch { } }
+            catch (Exception qx) { Noticed.Note(qx); }
+            finally { lock (clients) clients.Remove(c); try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
         }
         void ToTnc(byte[] k)
         {
@@ -18355,7 +18425,7 @@ namespace CommsUnit
             var info = new StringBuilder();
             for (int i = p + 2; i < f.Length; i++) { byte b = f[i]; if (b == 0x0D && i == f.Length - 1) break; if (b < 0x20 || b == 0x7F) info.Append("<0x" + b.ToString("x2") + ">"); else info.Append((char)b); }
             string s = info.ToString();
-            try { var u = Encoding.UTF8.GetString(f, p + 2, f.Length - p - 2).TrimEnd('\r'); if (!u.Contains('\uFFFD') && !u.Any(ch => ch < 0x20)) s = u; } catch { }
+            try { var u = Encoding.UTF8.GetString(f, p + 2, f.Length - p - 2).TrimEnd('\r'); if (!u.Contains('\uFFFD') && !u.Any(ch => ch < 0x20)) s = u; } catch (Exception qx) { Noticed.Note(qx); }
             return head + ":" + s;
         }
 
@@ -18367,7 +18437,7 @@ namespace CommsUnit
             try
             {
                 if (Current == null || Demo.Playing) { nextBeacon = DateTime.MinValue; return; }
-                string conf = ""; try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) conf = File.ReadAllText(cp); } catch { }
+                string conf = ""; try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) conf = File.ReadAllText(cp); } catch (Exception qx) { Noticed.Note(qx); }
                 var m = System.Text.RegularExpressions.Regex.Match(conf, @"^\s*PBEACON\s+(.+)$", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 if (!m.Success) return;
                 var kv = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -18438,7 +18508,7 @@ namespace CommsUnit
         static void DwLog(string text)
         {
             if (DwLogPath == null) return;
-            try { lock (dwGate) File.AppendAllText(DwLogPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "  " + text + Environment.NewLine); } catch { }
+            try { lock (dwGate) File.AppendAllText(DwLogPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "  " + text + Environment.NewLine); } catch (Exception qx) { Noticed.Note(qx); }
         }
 
         public static Job Start(string tool, List<string> args, string stdin, bool keepStdin, string cwd)
@@ -18566,7 +18636,7 @@ namespace CommsUnit
             Action<string> onOut = text =>
             {
                 if (cat != null) cat.OnLine(text);      // key or unkey first, then report
-                if (tool == "direwolf") { DataLinks.OnDwLine(text); try { foreach (var ln in (text ?? "").Split('\n')) WlSession.OnDw(ln, "aprs"); } catch { } }
+                if (tool == "direwolf") { DataLinks.OnDwLine(text); try { foreach (var ln in (text ?? "").Split('\n')) WlSession.OnDw(ln, "aprs"); } catch (Exception qx) { Noticed.Note(qx); } }
                 Line(job, "out", text);
             };
             int finished = 0;
@@ -18599,7 +18669,7 @@ namespace CommsUnit
                     job.Pty = Pty.Start(exe, psi.Arguments, psi.WorkingDirectory, onOut, code => { if (cat != null) { cat.Close(); if (AprsCat == cat) AprsCat = null; } finish(code); });
                     Log.Write("Started " + tool + " (job " + job.Id + ", pid " + job.Pid + ", pseudo console): " + psi.Arguments + (auto ? " [automatic restart]" : ""));
                     DwLog("--- Started direwolf " + psi.Arguments + (auto ? " (automatic restart)" : ""));
-                    if (!string.IsNullOrEmpty(stdin)) { try { job.Pty.Write(stdin.Replace("\r\n", "\n").Replace("\n", "\r")); } catch { } }
+                    if (!string.IsNullOrEmpty(stdin)) { try { job.Pty.Write(stdin.Replace("\r\n", "\n").Replace("\n", "\r")); } catch (Exception qx) { Noticed.Note(qx); } }
                     return job;
                 }
                 catch (Exception ex) { Log.Write("Pseudo console unavailable (" + ex.Message + "), using pipes"); job.Pty = null; }
@@ -18615,24 +18685,24 @@ namespace CommsUnit
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
                     // Give the output a moment to drain, but never wait on it indefinitely.
-                    try { p.WaitForExit(3000); } catch { }
+                    try { p.WaitForExit(3000); } catch (Exception qx) { Noticed.Note(qx); }
                     Thread.Sleep(300);
-                    int code = -1; try { code = p.ExitCode; } catch { }
+                    int code = -1; try { code = p.ExitCode; } catch (Exception qx) { Noticed.Note(qx); }
                     finish(code);
                 });
             };
             p.Start();
             Log.Write("Started " + tool + " (job " + job.Id + ", pid " + p.Id + "): " + psi.Arguments + (auto ? " [automatic restart]" : ""));
-            if (sdrAprs) { try { SdrAprs.Feed(p, job.Id); } catch { try { p.Kill(); } catch { } throw; } }
+            if (sdrAprs) { try { SdrAprs.Feed(p, job.Id); } catch { try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw; } }
             if (tool == "direwolf") DwLog("--- Started direwolf " + psi.Arguments + (auto ? " (automatic restart)" : ""));
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
 
             if (!string.IsNullOrEmpty(stdin))
             {
-                try { p.StandardInput.Write(stdin.Replace("\r\n", "\n").Replace("\n", Program.IsWindows ? "\r\n" : "\n")); p.StandardInput.Flush(); } catch { }
+                try { p.StandardInput.Write(stdin.Replace("\r\n", "\n").Replace("\n", Program.IsWindows ? "\r\n" : "\n")); p.StandardInput.Flush(); } catch (Exception qx) { Noticed.Note(qx); }
             }
-            if (!keepStdin) { try { p.StandardInput.Close(); } catch { } }
+            if (!keepStdin) { try { p.StandardInput.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
             return job;
         }
 
@@ -18736,11 +18806,11 @@ namespace CommsUnit
                 if (j.Kiss != null) { j.Kiss.Stop(); return; }
                 if (j.Pty != null) { j.Pty.CtrlC(); if (j.WaitForExit(4000)) return; }
                 else if (Program.IsWindows && Console2.SendCtrlC(j.Pid) && j.WaitForExit(4000)) return;
-                else if (!Program.IsWindows) { try { Process.Start("kill", "-INT " + j.Pid); if (j.WaitForExit(4000)) return; } catch { } }
+                else if (!Program.IsWindows) { try { Process.Start("kill", "-INT " + j.Pid); if (j.WaitForExit(4000)) return; } catch (Exception qx) { Noticed.Note(qx); } }
                 Log.Write("Stopping " + j.Tool + " the hard way");
                 j.Kill();
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
         }
 
         public static bool TncRunning { get { lock (jobs) return jobs.Values.Any(x => x.Tool == "direwolf" && !x.IsCalibration); } }
@@ -18754,7 +18824,7 @@ namespace CommsUnit
         public static string TncConfPath()
         {
             var args = new List<string>();
-            try { var saved = Settings.Get("lastStart"); if (saved != null) foreach (var o in Program.Json.Deserialize<List<object>>(saved)) args.Add(Convert.ToString(o)); } catch { }
+            try { var saved = Settings.Get("lastStart"); if (saved != null) foreach (var o in Program.Json.Deserialize<List<object>>(saved)) args.Add(Convert.ToString(o)); } catch (Exception qx) { Noticed.Note(qx); }
             return ConfPath(args, null);
         }
         // Stop the TNC and start it again the same way (to switch its igate on or off, or reconnect it).
@@ -18779,7 +18849,7 @@ namespace CommsUnit
             if (TncRunning || Demo.Playing) return;
             var args = new List<string>();
             string saved = Settings.Get("lastStart");
-            try { if (saved != null) foreach (var o in Program.Json.Deserialize<List<object>>(saved)) args.Add(Convert.ToString(o)); } catch { }
+            try { if (saved != null) foreach (var o in Program.Json.Deserialize<List<object>>(saved)) args.Add(Convert.ToString(o)); } catch (Exception qx) { Noticed.Note(qx); }
             if (args.Count == 0) args.AddRange(new[] { "-t", "0", "-c", "direwolf.conf", "-a", "30" });
             Start("direwolf", args, null, false, null);
         }
@@ -18800,16 +18870,16 @@ namespace CommsUnit
         public static void KillAll()
         {
             ShuttingDown = true;
-            try { Demo.StopRecording(); } catch { }   // a recording in progress is saved, not lost
-            try { Sdr.StopAll(); } catch { }
-            try { SdrAprs.Stop(); } catch { }
-            try { DataLinks.StopAll(); } catch { }   // 3.33: the connections' own Dire Wolfs and VARAs
-            try { IsCache.Save(); } catch { }
-            try { RfCache.Save(); } catch { }
-            try { AcTypes.Save(); } catch { }
+            try { Demo.StopRecording(); } catch (Exception qx) { Noticed.Note(qx); }   // a recording in progress is saved, not lost
+            try { Sdr.StopAll(); } catch (Exception qx) { Noticed.Note(qx); }
+            try { SdrAprs.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
+            try { DataLinks.StopAll(); } catch (Exception qx) { Noticed.Note(qx); }   // 3.33: the connections' own Dire Wolfs and VARAs
+            try { IsCache.Save(); } catch (Exception qx) { Noticed.Note(qx); }
+            try { RfCache.Save(); } catch (Exception qx) { Noticed.Note(qx); }
+            try { AcTypes.Save(); } catch (Exception qx) { Noticed.Note(qx); }
             List<Job> all; lock (jobs) all = jobs.Values.ToList();
             foreach (var j in all.Where(x => x.Tool == "direwolf")) StopProcess(j);   // release PTT first
-            foreach (var j in all) { j.StopRequested = true; try { if (!j.HasExited) j.Kill(); } catch { } }
+            foreach (var j in all) { j.StopRequested = true; try { if (!j.HasExited) j.Kill(); } catch (Exception qx) { Noticed.Note(qx); } }
         }
 
         // Quote arguments using the rules the Microsoft C runtime uses to split a command line.
@@ -18842,7 +18912,7 @@ namespace CommsUnit
         static bool IsLocked(string f) { try { using (File.Open(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) return false; } catch { return true; } }
         public static int PageLoads;   // pages served since this copy started
         public static void Launch(string url) { Launch(url, null); }
-        public static void Remember(string url) { try { var d = Path.Combine(Program.AppDataDir, "WebView"); if (Program.IsWindows && Directory.Exists(d)) File.WriteAllText(Path.Combine(d, "commsunit-window.txt"), url); } catch { } }
+        public static void Remember(string url) { try { var d = Path.Combine(Program.AppDataDir, "WebView"); if (Program.IsWindows && Directory.Exists(d)) File.WriteAllText(Path.Combine(d, "commsunit-window.txt"), url); } catch (Exception qx) { Noticed.Note(qx); } }
         public static void Launch(string url, string kind)
         {
             if (!Program.IsWindows) { Log.Write("Would open window: " + url); return; }
@@ -18855,7 +18925,7 @@ namespace CommsUnit
                 var open = OwnWin.Find(kind == "map");
                 if (open != IntPtr.Zero)
                 {
-                    string was = null; try { was = File.ReadAllText(urlFile).Trim(); } catch { }
+                    string was = null; try { was = File.ReadAllText(urlFile).Trim(); } catch (Exception qx) { Noticed.Note(qx); }
                     if (was == url) { OwnWin.Front(open); Log.Write("Brought the open " + (kind == "map" ? "map " : "") + "window forward"); return; }
                     OwnWin.Close(open); Log.Write("Closed a window left over from an earlier start");
                 }
@@ -18866,7 +18936,7 @@ namespace CommsUnit
             // 3.42 logo it kept showing the old one, so forget the stored icons once per version (before the browser starts).
             if (Settings.Get("iconReset") != Updater.CurrentText && !BrowserRunning(profile))
             {
-                foreach (var f in new[] { "Favicons", "Favicons-journal" }) try { var fp = Path.Combine(profile, "Default", f); if (File.Exists(fp)) File.Delete(fp); } catch { }
+                foreach (var f in new[] { "Favicons", "Favicons-journal" }) try { var fp = Path.Combine(profile, "Default", f); if (File.Exists(fp)) File.Delete(fp); } catch (Exception qx) { Noticed.Note(qx); }
                 Settings.Set("iconReset", Updater.CurrentText);
             }
             string common = "--app=\"" + url + "\" --user-data-dir=\"" + profile + "\" --no-first-run --no-default-browser-check " +
@@ -18923,7 +18993,7 @@ namespace CommsUnit
         public static string Pick(string kind, string filter, string initial, string title)
         {
             if (!Program.IsWindows) return null;
-            if (Volatile.Read(ref pickThread) != 0) { try { RaisePick(); } catch { } return null; }
+            if (Volatile.Read(ref pickThread) != 0) { try { RaisePick(); } catch (Exception qx) { Noticed.Note(qx); } return null; }
             string result = null, failed = null;
             var t = new Thread(() =>
             {
@@ -18931,13 +19001,13 @@ namespace CommsUnit
                 try
                 {
                     Volatile.Write(ref pickThread, (int)GetCurrentThreadId());
-                    int n = 0; up = new System.Threading.Timer(_ => { if (Interlocked.Increment(ref n) <= 6) try { RaisePick(); } catch { } }, null, 250, 250);   // the first second and a half, as it appears
+                    int n = 0; up = new System.Threading.Timer(_ => { if (Interlocked.Increment(ref n) <= 6) try { RaisePick(); } catch (Exception qx) { Noticed.Note(qx); } }, null, 250, 250);   // the first second and a half, as it appears
                     var owner = new System.Windows.Forms.Form { TopMost = true, ShowInTaskbar = false, Width = 0, Height = 0, StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen };
                     owner.Show(); owner.Activate();
                     if (kind == "folder")
                     {
                         bool done = false;
-                        try { result = FolderPicker.Show(owner.Handle, initial, title ?? "Choose a folder"); done = true; } catch { }
+                        try { result = FolderPicker.Show(owner.Handle, initial, title ?? "Choose a folder"); done = true; } catch (Exception qx) { Noticed.Note(qx); }
                         if (!done)
                         using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = title ?? "Choose a folder", ShowNewFolderButton = true })
                         {
@@ -18958,7 +19028,7 @@ namespace CommsUnit
                             {
                                 string full = Program.ResolvePath(initial);
                                 if (Directory.Exists(full)) d.InitialDirectory = full;
-                                else { try { d.InitialDirectory = Path.GetDirectoryName(full); d.FileName = Path.GetFileName(full); } catch { } }
+                                else { try { d.InitialDirectory = Path.GetDirectoryName(full); d.FileName = Path.GetFileName(full); } catch (Exception qx) { Noticed.Note(qx); } }
                             }
                             else d.InitialDirectory = Program.ToolDir;
                             if (d.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK) result = d.FileName;
@@ -19029,7 +19099,7 @@ namespace CommsUnit
                     string full = Program.ResolvePath(initial);
                     if (Directory.Exists(full))
                     {
-                        try { IShellItem f; SHCreateItemFromParsingName(full, IntPtr.Zero, new Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), out f); dlg.SetFolder(f); } catch { }
+                        try { IShellItem f; SHCreateItemFromParsingName(full, IntPtr.Zero, new Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), out f); dlg.SetFolder(f); } catch (Exception qx) { Noticed.Note(qx); }
                     }
                 }
                 int hr = dlg.Show(owner);
@@ -19097,6 +19167,18 @@ namespace CommsUnit
             return sb.ToString();
         }
 
+        static void Args(Request req)
+        {
+            foreach (var kv in req.Query.Split(new[] { '&' }))
+            {
+                if (kv.Length == 0) continue;
+                int e = kv.IndexOf('=');
+                string k = Uri.UnescapeDataString(e >= 0 ? kv.Substring(0, e) : kv);
+                string v = e >= 0 ? Uri.UnescapeDataString(kv.Substring(e + 1).Replace('+', ' ')) : "";
+                req.Q[k] = v;
+            }
+        }
+
         void Handle(TcpClient client)
         {
             using (client)
@@ -19114,14 +19196,7 @@ namespace CommsUnit
                     int qi = target.IndexOf('?');
                     req.Path = qi >= 0 ? target.Substring(0, qi) : target;
                     req.Query = qi >= 0 ? target.Substring(qi + 1) : "";
-                    foreach (var kv in req.Query.Split(new[] { '&' }))
-                    {
-                        if (kv.Length == 0) continue;
-                        int e = kv.IndexOf('=');
-                        string k = Uri.UnescapeDataString(e >= 0 ? kv.Substring(0, e) : kv);
-                        string v = e >= 0 ? Uri.UnescapeDataString(kv.Substring(e + 1).Replace('+', ' ')) : "";
-                        req.Q[k] = v;
-                    }
+                    Args(req);
                     string line;
                     while (!string.IsNullOrEmpty(line = ReadLine(stream)))
                     {
@@ -19227,6 +19302,35 @@ namespace CommsUnit
                             string nm; int i; int.TryParse(r.Q.ContainsKey("i") ? r.Q["i"] : "", out i);
                             var data = WlMail.File_(r.Q.ContainsKey("box") ? r.Q["box"] : "", r.Q.ContainsKey("mid") ? r.Q["mid"] : "", i, out nm);
                             HttpServer.Send(s, 200, "application/octet-stream", data, "Content-Disposition: attachment; filename=\"" + nm.Replace("\"", "") + "\"\r\n"); return;
+                        }
+                    case "/api/report": SendJson(s, new Dictionary<string, object> { { "text", ProblemReport.Text() } }); return;
+                    case "/api/batch":   // 3.60.0: many reads in one request, for when the window opens
+                        {
+                            var list = (Body(r)["get"] as System.Collections.IEnumerable ?? new object[0]).Cast<object>().Select(x => Convert.ToString(x)).Where(x => x.StartsWith("/api/") && !x.StartsWith("/api/batch") && !x.StartsWith("/api/events")).Take(80).ToList();
+                            var outp = new string[list.Count]; int left = list.Count; var done = new ManualResetEvent(left == 0);
+                            for (int bi = 0; bi < list.Count; bi++)
+                            {
+                                int at = bi;
+                                var th = new Thread(() =>
+                                {
+                                    try
+                                    {
+                                        var q = new Request { Method = "GET" }; int qi = list[at].IndexOf('?'); q.Path = qi >= 0 ? list[at].Substring(0, qi) : list[at]; q.Query = qi >= 0 ? list[at].Substring(qi + 1) : ""; Args(q); q.Headers["X-Token"] = Program.Token;
+                                        using (var ms = new MemoryStream())
+                                        {
+                                            Route(q, ms); var all = ms.ToArray(); int e = 0; while (e + 3 < all.Length && !(all[e] == 13 && all[e + 1] == 10 && all[e + 2] == 13 && all[e + 3] == 10)) e++;
+                                            string head = Encoding.ASCII.GetString(all, 0, e), body = Encoding.UTF8.GetString(all, e + 4, all.Length - e - 4);
+                                            if (head.Contains("application/json")) lock (outp) outp[at] = "{\"code\":" + head.Substring(9, 3) + ",\"body\":" + body + "}";
+                                        }
+                                    }
+                                    catch (Exception qx) { Noticed.Note(qx); }
+                                    if (Interlocked.Decrement(ref left) == 0) done.Set();
+                                });
+                                th.IsBackground = true; th.Start();   // not the thread pool: it adds threads too slowly for forty reads at once
+                            }
+                            done.WaitOne(900);   // a slow one isn't waited for: the page asks for it by itself
+                            string[] got; lock (outp) got = (string[])outp.Clone();
+                            Send(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"answers\":[" + string.Join(",", got.Select(x => x ?? "null")) + "]}")); return;
                         }
                     case "/api/applog":   // 3.33.1: the end of CommsUnit's own log, for the log viewer
                         {
@@ -19686,7 +19790,7 @@ namespace CommsUnit
                                 {
                                     Ais.SetMine(Str(b, "mineMmsi"), new Ais.Mine { Name = Str(b, "name") ?? "", NameAlways = Bool(b, "nameAlways"), Kind = Str(b, "kind") ?? "", KindAlways = Bool(b, "kindAlways"), Private = Bool(b, "private") });
                                     // "Use what the ship sends", for a name or type a linked station shared: removed there too
-                                    if (Ais.OwnMine(Str(b, "mineMmsi")) == null && Links.On && Links.SharedBy("shi", Str(b, "mineMmsi")) != null) try { Links.EditShared("shi", Str(b, "mineMmsi"), "", true); } catch { }
+                                    if (Ais.OwnMine(Str(b, "mineMmsi")) == null && Links.On && Links.SharedBy("shi", Str(b, "mineMmsi")) != null) try { Links.EditShared("shi", Str(b, "mineMmsi"), "", true); } catch (Exception qx) { Noticed.Note(qx); }
                                     Ais.Renamed(); Links.TagsSoon(); var mi = Ais.MineInfo(Str(b, "mineMmsi")); mi["names"] = Settings.Get("shNames") ?? ""; mi["info"] = Settings.Get("shInfo") ?? ""; SendJson(s, mi); return;
                                 }
                                 if (b.ContainsKey("nameMmsi")) { Ais.SetUserName(Str(b, "nameMmsi"), Str(b, "name")); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
@@ -19896,7 +20000,7 @@ namespace CommsUnit
                                     if (b.ContainsKey("privPortBase")) { int pb; if (!int.TryParse(Str(b, "privPortBase"), out pb) || pb < 1025 || pb > 64000) throw new Exception("Pick a starting port from 1025 to 64000."); Settings.Set("privPortBase", pb.ToString()); }
                                     if (b.ContainsKey("stdPorts")) Settings.Set("stdPorts", Str(b, "stdPorts") ?? "none");
                                     DataLinks.Reload();
-                                    if ((was == "aprs") != (Ports.Std == "aprs") || wasBase != Ports.Base) if (Jobs.TncRunning && !KissTnc.Enabled) ThreadPool.QueueUserWorkItem(_ => { try { Jobs.RestartTnc("ports changed"); } catch { } });
+                                    if ((was == "aprs") != (Ports.Std == "aprs") || wasBase != Ports.Base) if (Jobs.TncRunning && !KissTnc.Enabled) ThreadPool.QueueUserWorkItem(_ => { try { Jobs.RestartTnc("ports changed"); } catch (Exception qx) { Noticed.Note(qx); } });
                                     SendJson(s, Connections.Get()); return;
                                 }
                                 if (b.ContainsKey("aprsName")) Connections.SetAprsName(Str(b, "aprsName"));
@@ -20030,7 +20134,7 @@ namespace CommsUnit
                     s.Flush();
                 }
             }
-            catch { }
+            catch (Exception qx) { Noticed.Note(qx); }
             finally { Program.ClientDisconnected(); }
         }
 
@@ -20040,8 +20144,8 @@ namespace CommsUnit
             foreach (var t in Program.Tools) tools[t] = Program.HasTool(Program.ToolDir, t);
             var confs = new List<string>();
             var docs = new List<string>();
-            try { confs = Directory.GetFiles(Program.ToolDir, "*.conf").Select(Path.GetFileName).OrderBy(x => x).ToList(); } catch { }
-            try { docs = Directory.GetFiles(Path.Combine(Program.ToolDir, "doc")).Select(Path.GetFileName).OrderBy(x => x).ToList(); } catch { }
+            try { confs = Directory.GetFiles(Program.ToolDir, "*.conf").Select(Path.GetFileName).OrderBy(x => x).ToList(); } catch (Exception qx) { Noticed.Note(qx); }
+            try { docs = Directory.GetFiles(Path.Combine(Program.ToolDir, "doc")).Select(Path.GetFileName).OrderBy(x => x).ToList(); } catch (Exception qx) { Noticed.Note(qx); }
             return new Dictionary<string, object> {
                 { "toolDir", Program.ToolDir }, { "tools", tools }, { "confs", confs }, { "docs", docs },
                 { "studioVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "direwolfVersion", DwVersion.Get() }, { "online", Net.Online },
@@ -20080,7 +20184,7 @@ namespace CommsUnit
             if (ConfMeta.IsConf(p)) text = ConfMeta.FromPage(p, text);   // CommsUnit's own lines go to its settings, not Dire Wolf's file
             if (Bool(b, "backup") && File.Exists(p))
             {
-                try { File.Copy(p, p + ".bak", true); } catch { }
+                try { File.Copy(p, p + ".bak", true); } catch (Exception qx) { Noticed.Note(qx); }
             }
             try
             {
@@ -20094,7 +20198,7 @@ namespace CommsUnit
                 throw new Exception("Windows would not let me save " + p + ". If Dire Wolf is under Program Files, move the folder somewhere like Documents.");
             }
             var res = new Dictionary<string, object> { { "ok", true }, { "path", p } };
-            try { if (string.Equals(Path.GetFullPath(p), Path.GetFullPath(Jobs.TncConfPath()), StringComparison.OrdinalIgnoreCase)) res["tncRestart"] = Jobs.NeedsRestartFor(File.ReadAllText(p)); } catch { }
+            try { if (string.Equals(Path.GetFullPath(p), Path.GetFullPath(Jobs.TncConfPath()), StringComparison.OrdinalIgnoreCase)) res["tncRestart"] = Jobs.NeedsRestartFor(File.ReadAllText(p)); } catch (Exception qx) { Noticed.Note(qx); }
             SendJson(s, res);
         }
 
@@ -20135,7 +20239,7 @@ namespace CommsUnit
                     {
                         Log.Write("Couldn't open " + target + " with the default browser: " + ex.Message);
                         bool done = false;
-                        foreach (var exe in Ui.Browsers()) { if (!File.Exists(exe)) continue; try { Process.Start(new ProcessStartInfo(exe, "\"" + target + "\"") { UseShellExecute = false }); Log.Write("Opened " + target + " in " + Path.GetFileName(exe)); done = true; break; } catch { } }
+                        foreach (var exe in Ui.Browsers()) { if (!File.Exists(exe)) continue; try { Process.Start(new ProcessStartInfo(exe, "\"" + target + "\"") { UseShellExecute = false }); Log.Write("Opened " + target + " in " + Path.GetFileName(exe)); done = true; break; } catch (Exception qx) { Noticed.Note(qx); } }
                         if (!done) { SendJson(s, new Dictionary<string, object> { { "inPage", true } }); return; }
                     }
                 }
@@ -20172,7 +20276,7 @@ namespace CommsUnit
                     bool on = kv.Value is bool && (bool)kv.Value;
                     if (kv.Key == "runAtLogin") Startup.Enabled = on;
                     else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart" || kv.Key == "clockUtc") Settings.Set(kv.Key, on ? "true" : "false");
-                    else if (kv.Key == "units" || kv.Key == "msgState") Settings.Set(kv.Key, Convert.ToString(kv.Value));
+                    else if (kv.Key == "units" || kv.Key == "msgState" || kv.Key == "purpose") Settings.Set(kv.Key, Convert.ToString(kv.Value));
                     else if (kv.Key == "clock") { var c = Convert.ToString(kv.Value); Settings.Set("clock", c == "12" || c == "off" ? c : "24"); }
                 }
             }
@@ -20180,7 +20284,7 @@ namespace CommsUnit
                 { "keepRunning", Settings.Get("keepRunning") == "true" }, { "autoStart", Settings.Get("autoStart") == "true" },
                 { "autoRestart", Jobs.AutoRestart }, { "dwLog", Jobs.DwLogPath ?? "" },
                 { "runAtLogin", Startup.Enabled }, { "background", Program.Background }, { "units", Settings.Get("units") ?? "mi" },
-                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }, { "clockUtc", ClockUtc }
+                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }, { "clockUtc", ClockUtc }, { "purpose", Settings.Get("purpose") ?? "" }
             });
         }
 

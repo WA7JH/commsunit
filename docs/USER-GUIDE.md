@@ -55,7 +55,7 @@ The Go-kit section rolls up like the others; click its title to open it.
 
 ## Night mode
 
-For operating in the dark (a darkened EOC, a vehicle, a field station at night), **night mode** turns the whole window dim red on black (3.43): text, buttons, the map, its icons and pictures. Dim red light barely disturbs eyes that have adjusted to the dark, the way ship bridges and astronomers use it. Click the **☾** button at the top of the window, or press **Ctrl+Shift+N**, to switch it on or off. Under **Station › App behavior**, **Night mode at sunset** turns it on at sunset and off at sunrise, at the station's position; switching it by hand turns that off. The choice is remembered on this computer. The shared map and the Roku stay in their normal colors.
+For operating in the dark (a darkened EOC, a vehicle, a field station at night), **night mode** turns the whole window dim red on black (3.43): text, buttons, the map, its icons and pictures. Small text is brighter on a blacker background since 3.60, so it's easier to read. Dim red light barely disturbs eyes that have adjusted to the dark, the way ship bridges and astronomers use it. Click the **☾** button at the top of the window, or press **Ctrl+Shift+N**, to switch it on or off. Under **Station › App behavior**, **Night mode at sunset** turns it on at sunset and off at sunrise, at the station's position; switching it by hand turns that off. The choice is remembered on this computer. The shared map and the Roku stay in their normal colors.
 
 ## Saving changes
 
@@ -78,14 +78,15 @@ Every **Save** button works the same way (3.42). It stays muted until you change
 
 ### First-time setup
 
-If your configuration still has the placeholder callsign `N0CALL`, a short setup guide opens. It walks you through:
+If your configuration still has the placeholder callsign `N0CALL`, a short setup guide opens. It starts by asking **what the station is for** (3.60): **APRS by radio, Winlink email, Map display, Emergency net**, or any mix of them. Then it asks only what those need. A map display, for example, needs no radio and no callsign. The steps are:
 
 - your callsign,
 - how your radio connects: a USB cable straight to the radio (an IC-7300, IC-705, FT-991A and similar, which have their own sound card), a sound card interface (Digirig, SignaLink, AIOC), or a hardware TNC (TinyTrak4, Mobilinkd, a Kenwood's built-in TNC). Then only the matching radios, or the TNC's COM port and baud rate, are asked for,
 - your location,
-- a receive test and a transmit test.
+- a receive test and a transmit test,
+- a list of what's left for the things you picked, with a button for each.
 
-You can run it again any time from **Configuration**.
+You can run it again any time from **Configuration**. Your choice also decides which sections Configuration shows; see [Configuration](#3-configuration).
 
 ### Updating
 
@@ -104,7 +105,7 @@ By hand, or for versions before 3.14: download the new zip and unzip it over the
 
 ## 2. A quick tour of the window
 
-The left side bar has every page:
+The left side bar has your pages at the top and the rest under **More** (3.60). To choose yours, open **More**, press **Choose your pages** and click the stars. A page you open from More stays in view while you're on it, and a dot on More means something is waiting on a page inside it.
 
 | Page | What it's for |
 |---|---|
@@ -134,6 +135,8 @@ Across the top of the window:
 
 Clicking a callsign almost anywhere opens it on the map.
 
+**Small deletions can be undone (3.60).** Deleting a conversation or a geofence happens at once, with an **Undo** button for 8 seconds. Bigger ones still ask first.
+
 ---
 
 ## 3. Configuration
@@ -145,6 +148,7 @@ Clicking a callsign almost anywhere opens it on the map.
 - **Internet (APRS-IS)** is a connection: receive only or send and receive, added under Connections, with its own card there. See [APRS-IS](#12-aprs-is-internet). **Answering queries** is under APRS.
 - **A new station starts empty:** with nothing set up, Connections shows only **Add a connection**. The APRS radio sections (TNC, radio, sound card, push to talk) appear once you add an APRS radio.
 - **Where settings are kept (3.11):** radio settings are saved to Dire Wolf's `direwolf.conf`; everything else is CommsUnit's own. Each section says which, under its title. The **Dire Wolf's file (direwolf.conf)** tab shows Dire Wolf's file itself, with CommsUnit's few label lines. See [Where CommsUnit keeps its files](#18-where-studio-keeps-its-files).
+- **Only the sections for your kind of station (3.60):** under the menu, **Show only what I use** asks what the station is for and puts the other sections away. Nothing in them changes or stops. **Show everything** brings them back, and **Find a setting** still finds them. Until you choose, everything shows.
 - **Find a setting:** type a word such as "PTT" or "passcode" to jump straight to it.
 - The page reopens on the group you used last. If you leave a group with unsaved changes, CommsUnit asks first.
 
@@ -199,6 +203,7 @@ The packet terminal's **Connection** list shows each radio by its connection nam
 - **A gateway that goes quiet** (3.46.3): if a packet gateway answers and then nothing is heard from it for 2 minutes, CommsUnit ends the call, puts the radio back and turns APRS on again. Unsent mail stays in the Outbox.
 - **Repeater shift check** (3.34): on Icom radios, CommsUnit reads the shift after tuning for Winlink. If DUP+ or DUP- is on, it stops before transmitting, because the radio would transmit off the gateway's frequency. Other radios don't report it: keep the VFO on simplex.
 - **Port lists** (3.34) show Bluetooth ports by the radio's name, and leave out incoming Bluetooth ports and ports from old pairings or unplugged adapters.
+- **Problem report (3.60):** **Copy a problem report**, in the same place and on every problem card, puts together versions, what's connected, what went wrong (including small things CommsUnit worked around by itself) and the end of the log. Look it over, then copy or save it. Passwords, passcodes, keys and PINs are left out, and positions are rounded.
 - **CommsUnit's log** (3.33.1): **Station › Show CommsUnit's log** shows the end of CommsUnit's own log, newest at the bottom, with a box to show only lines with a word (for example COM8, Winlink or CAT), and buttons to copy it or open the file.
 - **Windows Security and Pat:** Windows Security sometimes quarantines pat.exe, a false positive. CommsUnit then says so plainly. Open **Windows Security › Virus & threat protection › Protection history**, find pat.exe and choose **Allow on device**. If it happens again, add an exclusion for the folder %LOCALAPPDATA%\CommsUnit\winlink\pat.
 - **TNC connections for Winlink or Packet** (3.37): a KISS TNC (Mobilinkd, a TH-D75 or UV-PRO in KISS mode, a TNC-Pi…) can be its own connection, without APRS. **Add a connection › Winlink or Packet**, pick the radio, then its built-in TNC or the Mobilinkd as the interface: pick its COM port (for Bluetooth, the radio's or TNC's outgoing Bluetooth port) and serial speed. CommsUnit does the connected packet itself and offers it to Winlink and the packet terminal on a private port; several TNCs can run at once. A TNC connection carries one function, Winlink or Packet, by packet only (no VARA), except a TH-D74/D75 with a **tuning port** (3.39): the radio's other link, Bluetooth or USB, which CommsUnit uses to tune it, so it can share it between Winlink and Packet. The card shows whether the TNC is connected; if it's unplugged, CommsUnit keeps trying.
@@ -578,12 +583,17 @@ The map shows everything CommsUnit hears, on OpenStreetMap.
 - **Full screen** (the small button under the zoom buttons): fills the screen with just the map. Press it again, or Esc, to exit.
 - **Full window** (the button under full screen): fills the CommsUnit window with the map, leaving the rest of the screen and the taskbar alone. All the map's controls stay. Press it again, or Esc, to go back. CommsUnit remembers it, so the map opens full window next time.
 - **List:** opens the [List window](#the-list-window).
+- **Favorites (3.60)** (along the top): one click turns a layer on or off. They start as APRS, Aircraft, Ships, Radar and Dark; choose your own with the stars in Layers.
+- **Layers** (top right): everything about what the map shows. See [Layers](#layers).
+- **Keyboard (3.60):** with the map selected, the arrows move it, **+** and **−** zoom, **L** opens Layers, **O** adds an object (then **Enter** puts it at the center), and **Tab** goes from symbol to symbol.
 - **Add object** (top right): place a new APRS object. See [Your own objects](#your-own-objects).
 - **Weather alert** (top center): appears when a warning, watch or advisory covers your station.
 
-### Map controls
+### Layers
 
-The controls above the map come in five panels. The **Hide controls** button at the top right of the map gives it more room; the same button, now **Show controls**, brings them back. Every choice is remembered.
+The map fills the window (3.60). **Layers**, at its top right, opens a panel over it with five tabs: **APRS, Aircraft, Marine, Weather** and **Map**. The **star** beside a switch keeps that switch on the map's top bar. **Close**, Esc or **L** puts the panel away. Every choice is remembered.
+
+The color key at the lower right folds away with **Hide**.
 
 **APRS**
 
@@ -600,7 +610,7 @@ The controls above the map come in five panels. The **Hide controls** button at 
 
 **The show/hide switches only change what's on the map.** Hidden APRS stations, aircraft and ships keep being collected, so turning a switch back on shows everything at once, and the List and alerts still see them. To stop collecting aircraft or ships, choose **Off** for them in Configuration.
 
-**Windows animation effects.** When Settings > Accessibility > Visual effects > Animation effects is off in Windows, lights and flashing symbols stand still, and a note at the top of the map's controls says so. **Animate anyway** turns the motion back on in CommsUnit only.
+**Windows animation effects.** When Settings > Accessibility > Visual effects > Animation effects is off in Windows, lights and flashing symbols stand still, and a note above the map says so. **Animate anyway** turns the motion back on in CommsUnit only.
 
 **Aircraft:** Aircraft, Aircraft lights, Light brightness, Navigation lights, Contrails. See [Aircraft](#8-aircraft).
 
@@ -1043,7 +1053,7 @@ Each one has its own card under **Connections**, with its state and how many dro
 - Each drone is a purple four-rotor symbol, labeled with the end of its ID. A dashed line leads to its pilot or takeoff point.
 - Its window shows status, height, GPS altitude, speed, the pilot's position, its full ID and what heard it.
 - After 15 seconds of silence it fades and says **Signal lost**. After 2 minutes it's removed.
-- **Drones** and **Drone pilots**, in the **Drones** box above the map (3.54), show or hide them. They're still tracked while hidden.
+- **Drones** and **Drone pilots**, in **Layers**, on the Aircraft tab, show or hide them. They're still tracked while hidden.
 - Drones are in the List window, tracks, history playback and geofences.
 
 **Privacy**
@@ -1131,7 +1141,7 @@ Aids to navigation sent by AIS appear with US buoy colors and shapes.
 
 ## 10. Weather and lightning
 
-All weather controls are in the map's **Weather** panel.
+All weather controls are on the **Weather** tab of the map's **Layers** panel.
 
 ### Radar
 
@@ -1154,7 +1164,7 @@ It's an estimate from measurements and a model, so a single road or yard can dif
 - **Warnings:** active National Weather Service warnings, outlined on the map. Click one for details.
 - **The alert at your station:** a warning, watch or advisory that covers your station also shows at the top center of the map.
   - It shows the most serious first (warning, then watch, then advisory) and how many more there are.
-  - It's there even with the controls hidden, in full screen and in the pop-out map.
+  - It's there in full screen and in the pop-out map.
   - A station's window opens on top of it.
 
 ### Lightning
@@ -1283,7 +1293,7 @@ Once it's verified:
 
 ## 13. The Network page and working offline
 
-**Tools > Network** shows each internet service, its status, when it last worked and what's saved. The services are APRS-IS, Dire Wolf's IGate, map tiles, radar, rain or snow type, snow on the ground, warnings, lightning, the FAA registry, aircraft types, the Light List and GitHub (for SDR tools).
+**Network**, under More in the side bar, shows each internet service, its status, when it last worked and what's saved. The services are APRS-IS, Dire Wolf's IGate, map tiles, radar, rain or snow type, snow on the ground, warnings, lightning, the FAA registry, aircraft types, the Light List and GitHub (for SDR tools).
 
 - **Buttons:** **Reconnect**, **Refresh** or **Check now**, as fits each service.
 - **Local sources:** your radio, aircraft feeds, 978 lists and ships are listed separately, with when data last arrived and a Reconnect button.
@@ -1302,7 +1312,7 @@ CommsUnit remembers the setting after a restart.
 
 ## 14. Presentation mode
 
-**Tools > Presentation** has two ways to show CommsUnit off without transmitting anything.
+**Presentation**, under More in the side bar, has two ways to show CommsUnit off without transmitting anything.
 
 ### Record and replay
 
