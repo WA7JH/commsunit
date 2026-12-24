@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.57.0.0")]
+[assembly: AssemblyVersion("3.58.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.57.0.0")]
+[assembly: AssemblyFileVersion("3.58.0.0")]
 
 namespace CommsUnit
 {
@@ -2150,12 +2150,19 @@ namespace CommsUnit
                 string trend = old == null ? "" : (slp - SeaLevel(old[6], old[1]) >= 1 ? ", rising" : slp - SeaLevel(old[6], old[1]) <= -1 ? ", falling" : ", steady");
                 string pres = double.IsNaN(slp) ? "" : (us ? (slp * 0.0295300).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " inHg" : Math.Round(slp).ToString() + " hPa") + trend;
                 double rain = RainSinceLocked(Jobs.Epoch(DateTime.Today.ToUniversalTime()));
-                string rainTxt = rain <= 0 ? "" : "Rain today " + (us ? (rain / 25.4).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " in" : rain.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " mm");
+                // 3.58.0: always there, so a dry day can be told from missing readings; the rate only while it's raining
+                Func<double, string> amt = mm => us ? (mm / 25.4).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " in" : mm.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " mm";
+                double rate = double.IsNaN(obs[12]) ? 0 : obs[12] * 60;
+                string rainTxt = "Rain today " + amt(rain) + (rate <= 0 ? "" : ", now " + (amt(rate).StartsWith("0.0") && rate < (us ? 0.127 : 0.05) ? (us ? "under 0.01 in" : "under 0.1 mm") : amt(rate)) + "/hr");
                 var near = strikes.Where(x => now - x[0] < 30 * 60000.0).OrderBy(x => x[1]).FirstOrDefault();
                 string ltg = near == null ? "" : "Lightning " + (us ? Math.Round(near[1] * 0.621371) + " mi" : Math.Round(near[1]) + " km") + " away";
-                var parts = new List<string> { t(obs[7]), double.IsNaN(obs[8]) ? "" : Math.Round(obs[8]) + "% humidity", wind, rainTxt, pres, ltg }.Where(x => x.Length > 0).ToList();
+                var parts = new List<string> { t(obs[7]), double.IsNaN(obs[8]) ? "" : Math.Round(obs[8]) + "% humidity", wind, rainTxt, ltg, pres }.Where(x => x.Length > 0).ToList();
                 string stale = ageMin >= 10 ? " (no reading for " + Math.Round(ageMin) + " min)" : "";
-                return new Dictionary<string, object> { { "text", "Weather: " + string.Join(" · ", parts) + stale }, { "short", stale.Length > 0 ? "" : t(obs[7]) + " · " + (obs[2] < 0.3 ? "Calm" : dir + w(obs[2]) + (us ? " mph" : " km/h")) } };
+                string text = "Weather: " + string.Join(" · ", parts) + stale;
+                // The TV's line holds about 95 characters: shorten the words, a step at a time, before anything is cut off.
+                foreach (var cut in new[] { new[] { "Weather: ", "" }, new[] { "% humidity", "% RH" }, new[] { "Wind ", "" }, new[] { "Rain today ", "Rain " }, new[] { " away", "" }, new[] { " inHg,", "" }, new[] { " hPa,", "" } })
+                    if (text.Length > 95) text = text.Replace(cut[0], cut[1]);
+                return new Dictionary<string, object> { { "text", text }, { "rain", stale.Length > 0 ? "" : "Rain " + amt(rain) }, { "short", stale.Length > 0 ? "" : t(obs[7]) + " · " + (obs[2] < 0.3 ? "Calm" : dir + w(obs[2]) + (us ? " mph" : " km/h")) } };
             }
         }
         static double RainSinceLocked(long t0) { return hist.Where(x => x[0] >= t0).Sum(x => x[7]); }
@@ -9905,6 +9912,7 @@ namespace CommsUnit
                 var l = List();
                 if (l.Any(x => S(x, "name") == name && name != old)) throw new Exception("There's already an object named " + name + ".");
                 int i = l.FindIndex(x => S(x, "name") == (old.Length > 0 ? old : name));
+                rec["sentAt"] = i >= 0 && S(l[i], "name") == name ? SentAt(l[i]) : 0L;   // a new name hasn't been sent yet
                 if (i >= 0) { if (S(l[i], "name") != name) killed = l[i]; l[i] = rec; } else l.Add(rec);
                 SaveList(l);
             }
@@ -10027,6 +10035,11 @@ namespace CommsUnit
             return "Sending " + names.Count + " object" + (names.Count == 1 ? "" : "s") + ", 3 seconds apart.";
         }
 
+        // 3.58.0: when an object last went out ("sentAt"), kept apart from "last", which the timer sets to 0 to try again.
+        // 0: it hasn't been sent. Objects saved by older versions have only "last", which counts once a send has gone through.
+        public static long SentAt(Dictionary<string, object> x) { return x.ContainsKey("sentAt") ? (long)D(x, "sentAt") : D(x, "step") >= 1 ? (long)D(x, "last") : 0; }
+        static void KeepSent(Dictionary<string, object> x, bool sentNow) { x["sentAt"] = sentNow ? Jobs.Now() : SentAt(x); }
+
         static bool Send(Dictionary<string, object> o, bool kill)
         {
             if (Demo.Playing) return false;   // presentation mode: nothing is transmitted
@@ -10042,8 +10055,8 @@ namespace CommsUnit
             }
             if (!toRf)
             {
-                if (isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); x["step"] = D(x, "step") + 1; SaveList(l); } }
-                else if (!isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = 0L; SaveList(l); } }
+                if (isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = x["sentAt"] = Jobs.Now(); x["step"] = D(x, "step") + 1; SaveList(l); } }
+                else if (!isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { KeepSent(x, false); x["last"] = 0L; SaveList(l); } }
                 if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", isOk }, { "kill", kill }, { "ts", Jobs.Now() } });
                 return isOk;
             }
@@ -10052,7 +10065,7 @@ namespace CommsUnit
             {
                 Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", false }, { "kill", kill }, { "ts", Jobs.Now() } });
                 if (kill) Log.Write("Object " + S(o, "name") + " removed while the TNC is stopped; the kill will be sent when it starts");
-                else lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = 0L; SaveList(l); } }   // send when the TNC starts
+                else lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { KeepSent(x, isOk); x["last"] = 0L; SaveList(l); } }   // send when the TNC starts
                 return false;
             }
             try
@@ -10065,12 +10078,12 @@ namespace CommsUnit
                     st.Write(frame, 0, frame.Length); st.Flush();
                     Thread.Sleep(300);
                 }
-                if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = Jobs.Now(); x["step"] = D(x, "step") + 1; SaveList(l); } }
+                if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = x["sentAt"] = Jobs.Now(); x["step"] = D(x, "step") + 1; SaveList(l); } }
                 Log.Write("Sent object " + text);
                 if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", true }, { "kill", kill }, { "ts", Jobs.Now() } });
                 return true;
             }
-            catch (Exception ex) { Log.Write("Couldn't send object " + S(o, "name") + ": " + ex.Message); return false; }
+            catch (Exception ex) { Log.Write("Couldn't send object " + S(o, "name") + ": " + ex.Message); if (isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { KeepSent(x, true); SaveList(l); } } return false; }
         }
 
         public static byte[] Addr(string call, bool last, bool cmd)
@@ -14598,7 +14611,7 @@ namespace CommsUnit
                 string key = "obj:" + name.Trim(); items.RemoveAll(x => (string)x["id"] == key);
                 var line = "ME>APDW18:;" + name.PadRight(9).Substring(0, 9) + "*000000z" + ObjectBeacons.Position(o) + Convert.ToString(o.ContainsKey("comment") ? o["comment"] : "");
                 var p = Aprs.Parse(line);
-                if (p != null && p.Lat != null) { var it = p.ToItem(key, now); it["own"] = true; items.Add(it); }
+                if (p != null && p.Lat != null) { var it = p.ToItem(key, now); it["own"] = true; it["sent"] = ObjectBeacons.SentAt(o); items.Add(it); }
             }
             foreach (var a in Adsb.Snapshot())
             {

@@ -130,13 +130,13 @@ function iconFor(it, e){
 let SKEW = 0;   // CommsUnit's clock minus this screen's, so "ago" is right on a screen whose clock is off
 function ago(ts){ const s = Math.max(0, Math.floor((Date.now() + SKEW - ts) / 1000)), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return (d ? d + ' d ' : '') + (s >= 3600 ? h + ' h ' : '') + (s >= 60 ? m + ' min ' : '') + s % 60 + ' s ago'; }
 function heardAt(ts){ const d = new Date(ts); return d.toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}) + ', ' + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'}); }
-// 3.57.0: how long ago, counting while the window is open, then the date and time. Not for this station's own objects: they aren't heard.
+// 3.57.0: how long ago, counting while the window is open, then the date and time. This station's own objects say when they were last sent (3.58.0).
 function lastHeard(it){
-  if (it.own) return '';
+  if (it.own) return it.sent ? `<b class="lh" data-w="sent" data-ts="${it.sent}">Last sent ${ago(it.sent)}</b><br>${heardAt(it.sent)}<br>` : '<b>Not sent yet</b><br>';
   const ts = it.last || it.ts, old = it.wx && Date.now() + SKEW - (it.wxts || it.ts) > 2 * 3600e3;
   return `<b class="lh" data-ts="${ts}"${old ? ' style="color:#D9363E"' : ''}>Last heard ${ago(ts)}</b><br>${heardAt(ts)}<br>`;
 }
-setInterval(() => document.querySelectorAll('.lh').forEach(el => { el.textContent = 'Last heard ' + ago(+el.dataset.ts); }), 1000);
+setInterval(() => document.querySelectorAll('.lh').forEach(el => { el.textContent = 'Last ' + (el.dataset.w || 'heard') + ' ' + ago(+el.dataset.ts); }), 1000);
 // A weather station's readings in the pop-up (US units, as the station sends them; the PC map can switch to metric).
 function wxLines(w, ts, late){
   const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'], cmp = d => dirs[Math.round(d / 22.5) % 16];

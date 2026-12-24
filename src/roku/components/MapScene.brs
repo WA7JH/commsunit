@@ -546,6 +546,7 @@ sub showWx()
     else
         m.top.findNode("wxtext").text = m.wx.text
         if m.wx.short <> invalid then m.wxShort = m.wx.short
+        if m.wxShort <> "" and m.wx.rain <> invalid and m.wx.rain <> "" then m.wxShort = m.wxShort + " · " + m.wx.rain   ' 3.58.0
         bar.visible = true
     end if
     clockTick()
@@ -624,8 +625,8 @@ end sub
 ' with the bars gone, the clock is small, dim, and somewhere new every minute
 sub moveClock()
     if not m.barsHidden then return
-    m.clockLbl.width = 700   ' room for the weather
-    m.clockLbl.translation = [80 + Rnd(1060), 60 + Rnd(900)]
+    m.clockLbl.width = 1080   ' room for the weather
+    m.clockLbl.translation = [60 + Rnd(720), 60 + Rnd(900)]
     m.clockLbl.opacity = 0.45
 end sub
 

@@ -1016,6 +1016,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.58.0
+--------------------
+Weather (Tempest):
+- The weather button on the map shows rain since midnight, and how hard it's
+  raining while it is.
+- Roku: the weather line always shows rain today, also on a dry day, with the
+  rate while it's raining. The wording gets shorter when the line is full.
+- Roku: rain is on the small moving line too. For that one, press Install on
+  Roku again.
+
+Your own objects:
+- The object's editor, My objects and the shared map say when each object was
+  last sent: how long ago, counting, then the date and time.
+- An object that can't go out now keeps the time it was really sent and says
+  "Waiting to send". It used to say "not sent yet".
+
 What's new in 3.57.0
 --------------------
 Map:
