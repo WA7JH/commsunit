@@ -89,6 +89,21 @@ def wait(f, what, secs=20):
 SECRETS = {'isPass': '24681', 'sharePin': '773311', 'oaToken': 'tok-aaaa-bbbb', 'isAlsoPass': '13579'}
 
 
+def wheel_check(p, m):
+    """One notch is one level, however far the mouse says it scrolled or however many pieces it comes in."""
+    z = lambda: p.evaluate(f'()=>{m}.getZoom()')
+    p.evaluate(f'()=>{m}.setView([47.6,-122.6],10,{{animate:false}})'); p.wait_for_timeout(500)
+    q = p.evaluate("()=>{const r=document.querySelector('#mapBox').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}"); p.mouse.move(*q)
+    def notch(px, n, want, what):
+        p.evaluate("([x,y,px,n])=>new Promise(ok=>{let i=0;const t=()=>{document.querySelector('#mapBox').dispatchEvent(new WheelEvent('wheel',{deltaY:px,clientX:x,clientY:y,bubbles:true,cancelable:true}));++i<n?setTimeout(t,15):ok()};t()})", [*q, px, n])
+        p.wait_for_timeout(700); assert z() == want, f'{what}: zoom {z()}, not {want}'
+    p.mouse.wheel(0, -100); p.wait_for_timeout(700); assert z() == 11, f'a real notch: zoom {z()}, not 11'
+    notch(-1000, 1, 12, 'a big notch'); notch(-60, 10, 13, 'a notch in pieces'); notch(-4, 1, 14, 'a tiny notch')
+    notch(1000, 1, 13, 'a big notch out'); notch(60, 10, 12, 'a notch out in pieces')
+    p.evaluate("([x,y])=>new Promise(ok=>{let i=0;const t=()=>{document.querySelector('#mapBox').dispatchEvent(new WheelEvent('wheel',{deltaY:100,clientX:x,clientY:y,bubbles:true,cancelable:true}));++i<10?setTimeout(t,100):ok()};t()})", q)
+    p.wait_for_timeout(700); assert 8 <= z() <= 10, f'a wheel that keeps turning: zoom {z()}, not 8 to 10'
+
+
 def main(browser, a, b):
     pa = a.page(browser)
     ev = lambda s, arg=None, p=None: (p or pa).evaluate(s, arg)
@@ -165,6 +180,10 @@ def main(browser, a, b):
     def _():
         pa.focus('#mapBox'); pa.keyboard.press('l'); assert pa.is_visible('#layers'); pa.keyboard.press('Escape'); assert not pa.is_visible('#layers')
         pa.focus('#mapBox'); pa.keyboard.press('o'); pa.keyboard.press('Enter'); assert pa.is_visible('#objDlg'), 'Enter did not place an object'; ev('()=>OBJ.close()')
+
+    @check('the mouse wheel zooms one level at a time')
+    def _():
+        wheel_check(pa, 'MAP.map')
 
     @check('ships and buoys show, with when they were heard')
     def _():
@@ -251,7 +270,7 @@ def main(browser, a, b):
             s.click('#showBtn'); s.check('[data-opt=wxRadar]'); s.check('[data-opt=wxFlake]'); s.click('#showBtn'); s.wait_for_timeout(500); assert s.evaluate("()=>!!WXMAP.l.radar&&!!WXMAP.l.names&&!document.getElementById('wxKey').hidden")
             s.click('#showBtn'); s.uncheck('[data-opt=wxNames]'); assert s.evaluate('()=>!WXMAP.l.names&&!!WXMAP.l.radar'), 'town names stayed on'
             s.reload(); s.wait_for_timeout(2500); assert s.evaluate('()=>!WXMAP.l.names&&!!WXMAP.l.radar'), 'town names came back after a reload'
-            assert s.evaluate(f"()=>!!ents['ship:{SHIP}']"), 'no ship on the shared map'; s.context.close()
+            assert s.evaluate(f"()=>!!ents['ship:{SHIP}']"), 'no ship on the shared map'; wheel_check(s, 'map'); s.context.close()
         d = urllib.request.urlopen(f"{base}/wxr/1/14/2690/5720.png?pin={sh['pin']}").read(); assert px(d)[2] > 200, 'the Roku picture'
 
     @check('two linked copies: share a ship name, and move an object')

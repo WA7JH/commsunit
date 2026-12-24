@@ -1016,6 +1016,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.62.1
+--------------------
+- The mouse wheel zooms the map one level at a time. One notch could jump three
+  levels or more, depending on the mouse and its Windows settings. Keep turning
+  and it keeps zooming, a level at a time. The same on the shared map and on the
+  map that picks your position.
+
 What's new in 3.62.0
 ---------------------
 Clock, at the top of every page:

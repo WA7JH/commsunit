@@ -14,6 +14,21 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open], .overlay.show, .overlay[style*="flex"]')) return;   // Esc closes the dialog first
   FULLWIN.set(false);
 });
+// 3.62.1: the wheel zooms one level at a time. Leaflet goes by how far the wheel says it scrolled, so one notch could jump three levels or more.
+// The first movement zooms at once; the rest of that notch is ignored, and a wheel that keeps turning gets a level about every quarter second.
+// The same function is in src/share.html: change them together.
+function oneLevelWheel(){
+  L.Map.ScrollWheelZoom.include({_onWheelScroll(e){
+    L.DomEvent.stop(e);
+    const d = L.DomEvent.getWheelDelta(e), now = Date.now(), m = this._map; if(!d) return;
+    const dir = d > 0 ? 1 : -1, fresh = now - (this._last || 0) > 200 || dir !== this._dir; this._last = now;
+    if(now - (this._step || 0) < 260 || m._animatingZoom) return;
+    this._sum = fresh ? 0 : (this._sum || 0) + Math.abs(d);
+    this._dir = dir; if(!fresh && this._sum < 50) return;
+    this._sum = 0; this._step = now;
+    const z = m._limitZoom(m.getZoom() + dir); if(z !== m.getZoom()) m.setZoomAround(m.mouseEventToContainerPoint(e), z);
+  }});
+}
 const MAP = {
   map:null, ents:{}, marks:{}, lines:{}, me:null, loading:null, follow:null, placing:false, objs:[],
   src(){ return $('#mapSrc').value; },
@@ -70,7 +85,7 @@ const MAP = {
   load(){
     if (window.L) return Promise.resolve();
     const add = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src+'?t='+TOKEN; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-    return this.loading || (this.loading = add('/leaflet.js').then(() => add('/mc.js').catch(() => {})));
+    return this.loading || (this.loading = add('/leaflet.js').then(oneLevelWheel).then(() => add('/mc.js').catch(() => {})));
   },
   async show(){
     try { await this.load(); } catch(e){ $('#mapNote').textContent = 'The map component didn\'t load.'; return; }

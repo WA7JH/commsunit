@@ -580,7 +580,7 @@ The map shows everything CommsUnit hears, on OpenStreetMap.
 
 ### On the map itself
 
-- **+ / −:** zoom.
+- **+ / −:** zoom. The mouse wheel does too, one level at a time.
 - **Full screen** (the small button under the zoom buttons): fills the screen with just the map. Press it again, or Esc, to exit.
 - **Full window** (the button under full screen): fills the CommsUnit window with the map, leaving the rest of the screen and the taskbar alone. All the map's controls stay. Press it again, or Esc, to go back. CommsUnit remembers it, so the map opens full window next time.
 - **List:** opens the [List window](#the-list-window).
