@@ -1,0 +1,38 @@
+name: Report a problem
+description: Something in CommsUnit doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public: anyone can read it.** Don't put in passwords, passcodes, keys, or anyone's private information.
+        The easiest way here is **Feedback** in CommsUnit, which fills in most of this for you.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, and what CommsUnit did. The exact words of any message help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen here?
+      description: The steps, if you know them, or "it only happened once".
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: CommsUnit's version is under its logo.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Problem report
+      description: CommsUnit put this on your clipboard. Click in the box and press Ctrl+V. Look it over before you submit.
+      render: text

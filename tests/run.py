@@ -3,7 +3,7 @@
 The release build runs this on Windows before anything is published.
 
 Usage:  python tests/run.py build/CommsUnit.exe        (on Linux it's started with mono)
-Needs:  pip install playwright numpy pillow, and Google Chrome
+Needs:  pip install playwright numpy pillow pyyaml, and Google Chrome
 """
 import io, json, os, re, shutil, socket, subprocess, sys, tempfile, time, traceback, urllib.error, urllib.request
 
@@ -178,6 +178,23 @@ def main(browser, a, b):
         for k, v in SECRETS.items(): assert v not in t, k
         assert TOKEN not in t, 'the window key'
         ev("()=>go('station')"); ev('()=>REPORT.open()'); wait(lambda: 'Noticed in this window' in ev("()=>$('#repText').value"), 'report window'); ev("()=>$('#repDlg').close()")
+
+    @check('feedback opens the right GitHub form, with nothing private')
+    def _():
+        import yaml
+        from urllib.parse import parse_qs, urlparse
+        ev("()=>{window.__u=[];window.__c='';window.__o=openThing;openThing=u=>__u.push(u);ISSUE.copy=async()=>{__c=ISSUE.clip;return true}}")
+        forms = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.github', 'ISSUE_TEMPLATE')
+        ids = lambda f: {x.get('id') for x in yaml.safe_load(open(os.path.join(forms, f), encoding='utf-8'))['body']}
+        m = ev("()=>ISSUE.mask('at 192.168.1.20:8095 and 127.0.0.1, fe80::1c2:33ff, 00:1a:2b:3c:4d:5e, me@example.com, mypi.local, 06:12:33, Windows 10.0.26100.0, 3.61.0')")
+        assert m == 'at [address]:8095 and 127.0.0.1, [address], [address], [email], [computer], 06:12:33, Windows 10.0.26100.0, 3.61.0', m
+        pa.click('#fbBtn'); wait(lambda: 'End of the log' in ev("()=>$('#issRepText').value"), 'no report'); pa.fill('#issTitle', 'Map & radar: 50% blank?'); pa.fill('#issWhat', 'It went blank.\nTwice.'); pa.fill('#issMore', 'A map'); pa.click('#issForm button[type=submit]')
+        u = wait(lambda: ev('()=>__u[0]'), 'nothing opened'); q = parse_qs(urlparse(u).query); assert u.startswith('https://github.com/WA7JH/commsunit/issues/new?') and q['title'] == ['Map & radar: 50% blank?'] and q['what'] == ['It went blank.\nTwice.'] and q['expected'] == ['A map'], q
+        assert set(q) - {'template', 'title'} <= ids(q['template'][0]) and 'report' in ids(q['template'][0]), 'the form has other fields'
+        c = ev('()=>__c'); assert 'End of the log' in c and not any(v in c for v in SECRETS.values()) and pa.is_visible('#issDone'), 'the copied report'; pa.click('#issOk')
+        ev("()=>ISSUE.open('idea')"); pa.fill('#issTitle', 'Idea'); pa.fill('#issWhat', 'ü' * 3000); assert not pa.is_visible('#issRepBox'); pa.click('#issForm button[type=submit]')
+        u = wait(lambda: ev('()=>__u[1]'), 'nothing opened'); q = parse_qs(urlparse(u).query); assert len(u) <= 1900 and q['template'] == ['idea.yml'] and 'ü' * 3000 in ev('()=>__c'), 'a long one is not on the clipboard'
+        assert set(q) - {'template', 'title'} <= ids('idea.yml'); pa.click('#issOk'); ev('()=>{openThing=__o}')
 
     @check('setup asks only what is needed')
     def _():

@@ -930,6 +930,8 @@ section[data-page="map"].on{margin:-10px -12px 0}
 
   </div>
   <div class="foot">
+    <button class="btn sm" id="fbBtn" type="button" data-issue="problem" title="Report a problem or suggest a feature">Feedback</button>
+    <div style="height:10px"></div>
     <div>Dire Wolf folder</div>
     <div id="toolDirLabel" class="mono" style="color:var(--muted)"></div>
     <button class="btn sm ghost" id="changeDir">Change folder</button>
@@ -1035,7 +1037,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
         <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
         <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select><label class="check small" style="margin-top:6px"><input type="checkbox" id="setUtc" checked> Show UTC next to the local time</label></div>
         <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>
-        <p class="hint" style="margin-top:4px"><a href="#" data-report>Copy a problem report</a> · <a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
+        <p class="hint" style="margin-top:4px"><a href="#" data-issue="problem">Report a problem</a> · <a href="#" data-issue="idea">Suggest a feature</a> · <a href="#" data-report>Copy a problem report</a> · <a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
         <p class="hint" style="margin-top:8px">Automatic starts use the options you last started the TNC with. Right-click the tray icon to open the window, start or stop the TNC, or quit.</p>
       </div>
 
@@ -2225,6 +2227,24 @@ section[data-page="map"].on{margin:-10px -12px 0}
   <p class="muted small" id="offDlgP2" style="margin:0"></p>
   <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn" id="offDlgNo" type="button">Cancel</button><button class="btn primary" id="offDlgYes" type="button">Go offline</button></div>
 </dialog>
+<dialog id="issDlg" class="offdlg" aria-labelledby="issT" style="max-width:min(640px,94vw);width:94vw">
+  <form id="issForm">
+    <h2 id="issT" style="margin:0 0 10px">Feedback</h2>
+    <div class="row" role="radiogroup" aria-label="What kind of feedback" style="gap:16px;margin-bottom:12px"><label class="check"><input type="radio" name="issK" value="problem" data-nosave> Report a problem</label> <label class="check"><input type="radio" name="issK" value="idea" data-nosave> Suggest a feature</label></div>
+    <label class="l" for="issTitle">In a few words</label><input id="issTitle" type="text" maxlength="100" autocomplete="off" data-nosave required style="width:100%;margin:4px 0 12px">
+    <label class="l" for="issWhat" id="issWhatL"></label><textarea id="issWhat" rows="4" data-nosave required style="width:100%;margin:4px 0 12px"></textarea>
+    <label class="l" for="issMore" id="issMoreL"></label><textarea id="issMore" rows="2" data-nosave style="width:100%;margin:4px 0 12px"></textarea>
+    <div id="issRepBox"><label class="check"><input type="checkbox" id="issRep" checked data-nosave> Include the problem report</label>
+      <details class="small" style="margin:6px 0 12px"><summary>See what's in it</summary><textarea id="issRepText" class="mono" rows="9" spellcheck="false" data-nosave aria-label="The problem report" style="width:100%;font-size:11.5px;margin-top:6px"></textarea></details></div>
+    <p class="note tip small" style="margin:0 0 12px"><b>GitHub is public.</b> Anyone can read what you send, with your GitHub name on it. Callsigns and station names in the report are visible; passwords, keys, PINs, network addresses and your exact position are left out. A free GitHub account is needed. Without one, save it as a file and email it to whoever looks after your CommsUnits.</p>
+    <div class="row" style="justify-content:flex-end;gap:10px"><button class="btn" id="issSave" type="button" style="margin-right:auto">Save as a file</button><button class="btn" id="issNo" type="button">Cancel</button><button class="btn primary" type="submit">Continue on GitHub</button></div>
+  </form>
+  <div id="issDone" hidden>
+    <h2 style="margin:0 0 10px">Finish it on GitHub</h2>
+    <p id="issDoneP" style="margin:0 0 16px"></p>
+    <div class="row" style="justify-content:flex-end;gap:10px"><button class="btn" id="issAgain" type="button">Copy it again</button><button class="btn primary" id="issOk" type="button">Done</button></div>
+  </div>
+</dialog>
 <dialog id="repDlg" class="offdlg" aria-labelledby="repT" style="max-width:min(900px,94vw);width:94vw">
   <h2 id="repT" style="margin:0 0 6px">Problem report</h2>
   <p class="muted" style="margin:0 0 10px">Look it over, then copy it into a message to whoever is helping you. Passwords, passcodes, keys, PINs and your exact position are left out. Callsigns, station names and network addresses are in it.</p>
@@ -2276,6 +2296,11 @@ section[data-page="map"].on{margin:-10px -12px 0}
       <button class="btn ghost" data-url="https://github.com/wb2osz/aprsspec/raw/main/Understanding-APRS-Packets.pdf">Understanding APRS packets</button>
       <button class="btn ghost" data-url="https://groups.io/g/direwolf">Dire Wolf user group</button>
     </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>Feedback</h2>
+    <p class="hint" style="margin:0 0 10px">Reports and ideas go to CommsUnit's page on GitHub, where everyone can read them.</p>
+    <div class="row"><button class="btn" type="button" data-issue="problem">Report a problem</button><button class="btn" type="button" data-issue="idea">Suggest a feature</button><button class="btn ghost" data-url="https://github.com/WA7JH/commsunit/issues">See what's been reported</button></div>
   </div>
   <div class="panel" style="margin-top:16px">
     <h2>About CommsUnit</h2>
@@ -4409,7 +4434,7 @@ const ERR = {
   add(id, title, body, raw, btn, action){
     if (this.seen[id]) return; this.seen[id] = 1;
     const d = document.createElement('div'); d.className = 'errcard';
-    d.innerHTML = `<span class="ic">!</span><div style="flex:1"><b>${esc(title)}</b><p class="eb">${body}</p>${raw?`<div class="raw">Dire Wolf said: ${esc(raw)}</div>`:''}<div class="row">${btn?`<button class="btn sm primary">${esc(btn)}</button>`:''}<button class="btn sm" type="button" data-report>Copy a problem report</button><button class="btn sm ghost" data-x>Dismiss</button></div></div>`;
+    d.innerHTML = `<span class="ic">!</span><div style="flex:1"><b>${esc(title)}</b><p class="eb">${body}</p>${raw?`<div class="raw">Dire Wolf said: ${esc(raw)}</div>`:''}<div class="row">${btn?`<button class="btn sm primary">${esc(btn)}</button>`:''}<button class="btn sm" type="button" data-report>Copy a problem report</button><button class="btn sm" type="button" data-issue="problem">Report it</button><button class="btn sm ghost" data-x>Dismiss</button></div></div>`;
     if (btn) d.querySelector('.btn.primary').onclick = action;
     d.querySelector('[data-x]').onclick = () => d.remove();
     $('#errCards').appendChild(d);
@@ -4587,12 +4612,58 @@ const APPLOG = {
 };
 // 3.60.0: everything useful for finding a problem, as text to look over, copy or save. Passwords and keys are left out by CommsUnit.
 const REPORT = {
-  async open(){
-    $('#repDlg').showModal(); const t = $('#repText'); t.value = 'Putting it together…';
+  async open(){ $('#repDlg').showModal(); await this.fill($('#repText')); },
+  async fill(t){
+    t.value = 'Putting it together…';
     try { const r = await api('/api/report'), q = QUIET.list(); t.value = r.text + '\n== Noticed in this window (' + navigator.userAgent.replace(/^.*?(Edg|Chrome|Firefox)\/(\d+).*$/, '$1 $2') + ', page ' + (($('section[data-page].on') || {dataset:{}}).dataset.page || '?') + ', ' + innerWidth + ' x ' + innerHeight + ')\n' + (q.length ? q.slice(0, 60).map(x => x.n + ' x  ' + new Date(x.t).toLocaleTimeString() + '  line ' + x.at + '  ' + x.m).join('\n') : 'Nothing') + '\n'; t.scrollTop = 0; }
     catch(e){ t.value = 'Couldn\'t make the report: ' + e.message; }
   }
 };
+// 3.61.0: Feedback opens CommsUnit's public GitHub page with the form filled in; the person sends it from there with their own
+// account, so CommsUnit holds no GitHub key. Windows can't open a very long address, so the report goes by the clipboard.
+const ISSUE = {
+  HOME:'https://github.com/WA7JH/commsunit/issues/new', MAX:1900, clip:'',
+  kind(){ return $('#issDlg [name=issK]:checked').value; },
+  // For everyone's eyes: network addresses, email addresses and names of computers go too.
+  mask(t){
+    return String(t).replace(/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g, (m, a, b, c, d) => [a, b, c, d].some(x => +x > 255) || a === '127' || m === '0.0.0.0' ? m : '[address]')
+      .replace(/\b(?:[0-9a-f]{1,4}:){4,}:?[0-9a-f]{0,4}\b/gi, '[address]').replace(/\bfe80::[0-9a-f:%]+/gi, '[address]')
+      .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]').replace(/\b[\w-]+\.(?:local|lan|home|internal|localdomain)\b/gi, '[computer]');
+  },
+  async open(kind){
+    if ($('#repDlg').open) $('#repDlg').close();
+    $$('#issDlg [name=issK]').forEach(x => x.checked = x.value === kind); ['#issTitle', '#issWhat', '#issMore'].forEach(i => $(i).value = ''); $('#issRep').checked = true;
+    $('#issForm').hidden = false; $('#issDone').hidden = true; this.words(); $('#issDlg').showModal(); $('#issTitle').focus();
+    const t = $('#issRepText'); await REPORT.fill(t); t.value = this.mask(t.value);
+  },
+  words(){ const p = this.kind() === 'problem'; $('#issWhatL').textContent = p ? 'What happened? The exact words of any message help.' : 'What would you like CommsUnit to do?'; $('#issMoreL').textContent = p ? 'What did you expect instead?' : 'When would you use it?'; $('#issRepBox').hidden = !p; },
+  text(){
+    const p = this.kind() === 'problem', rep = p && $('#issRep').checked ? '\n\n' + $('#issRepText').value : '';
+    return $('#issTitle').value.trim() + '\n\n' + $('#issWhatL').textContent + '\n' + $('#issWhat').value.trim() + '\n\n' + $('#issMoreL').textContent + '\n' + $('#issMore').value.trim() + '\n\nCommsUnit ' + (INFO.studioVersion || '') + rep;
+  },
+  // The form's address, with what's typed cut to what fits. cut says something didn't.
+  url(){
+    const p = this.kind() === 'problem', f = {template:p ? 'problem.yml' : 'idea.yml', title:$('#issTitle').value.trim(), version:String(INFO.studioVersion || '')}, what = $('#issWhat').value.trim(), more = $('#issMore').value.trim(), key = p ? 'expected' : 'why';
+    const make = (w, m) => this.HOME + '?' + Object.entries({...f, what:w, [key]:m}).filter(x => x[1]).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    let w = [...what], m = [...more]; while (make(w.join(''), m.join('')).length > this.MAX && (w.length || m.length)) { const x = m.length > w.length ? m : w; x.length = Math.max(0, x.length - 20); }
+    return {url:make(w.join(''), m.join('')), cut:w.join('') !== what || m.join('') !== more};
+  },
+  async copy(){ try { await navigator.clipboard.writeText(this.clip); return true; } catch(e){ const t = document.createElement('textarea'); t.value = this.clip; $('#issDlg').appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; } },
+  async send(){
+    const u = this.url(), p = this.kind() === 'problem', rep = p && $('#issRep').checked;
+    this.clip = u.cut ? this.text() : rep ? $('#issRepText').value : ''; const ok = !this.clip || await this.copy();
+    $('#issDoneP').textContent = 'GitHub is opening in your browser; sign in if it asks. ' + (!this.clip ? '' : !ok ? 'The rest couldn\'t be copied: press Copy it again, then ' : u.cut ? 'What you wrote was too long to send along, so all of it is copied: ' : 'The problem report is copied: ')
+      + (this.clip ? 'click in the box called ' + (p ? 'Problem report' : 'What would you like CommsUnit to do?') + ' and press Ctrl+V. ' : '') + 'Look it over, then press the green button to send it.';
+    $('#issForm').hidden = true; $('#issDone').hidden = false; $('#issAgain').hidden = !this.clip; $('#issOk').focus();
+    openThing(u.url);
+  }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-issue]'); if (b) { e.preventDefault(); ISSUE.open(b.dataset.issue); } });
+$('#issForm').addEventListener('submit', e => { e.preventDefault(); ISSUE.send(); });
+$('#issForm').addEventListener('change', e => { if (e.target.name === 'issK') ISSUE.words(); });
+$('#issNo').onclick = $('#issOk').onclick = () => $('#issDlg').close();
+$('#issAgain').onclick = async () => toast(await ISSUE.copy() ? 'Copied.' : 'Couldn\'t copy it. Use Save as a file instead.');
+$('#issSave').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ISSUE.text()], {type:'text/plain'})); a.download = 'CommsUnit feedback.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 document.addEventListener('click', e => { if (e.target.closest('[data-report]')) { e.preventDefault(); REPORT.open(); } });
 $('#repCopy').onclick = async () => { const t = $('#repText'); try { await navigator.clipboard.writeText(t.value); } catch(e){ t.select(); document.execCommand('copy'); } $('#repCopy').textContent = 'Copied'; setTimeout(() => $('#repCopy').textContent = 'Copy', 2000); };
 $('#repSave').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#repText').value], {type:'text/plain'})); a.download = 'CommsUnit problem report.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };

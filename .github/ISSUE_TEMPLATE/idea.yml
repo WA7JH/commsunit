@@ -1,0 +1,24 @@
+name: Suggest a feature
+description: An idea that would make CommsUnit more useful.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public: anyone can read it.** Please look through the open suggestions first. If yours is there, add a thumbs-up to it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like CommsUnit to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When would you use it?
+      description: For example a net, an exercise, a public service event, or every day.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: CommsUnit's version is under its logo.

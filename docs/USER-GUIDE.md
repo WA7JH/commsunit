@@ -1468,6 +1468,22 @@ Windows may be set to reduce animations. Lights then show steadily.
 
 ---
 
+### Reporting a problem or suggesting a feature
+
+**Feedback**, at the bottom of the side bar, opens a short form (3.61). It's also on the Station page under **App behavior**, on problem cards, and on the **Documentation** page.
+
+1. Choose **Report a problem** or **Suggest a feature**, and fill in the boxes.
+2. For a problem, the [problem report](#app-behavior) goes along unless you uncheck it. **See what's in it** shows it, and you can edit it there.
+3. Click **Continue on GitHub**. Your browser opens CommsUnit's page on GitHub with your answers filled in. Sign in if it asks.
+4. For a problem, click in the box called **Problem report** and press **Ctrl+V**. CommsUnit has already copied the report for you.
+5. Look it over and press the green button.
+
+- **It's public.** Anyone can read it, with your GitHub name on it. Passwords, keys, PINs, network addresses, email addresses and your exact position are left out. Callsigns and station names aren't.
+- **It needs a free GitHub account.** Without one, or without internet, use **Save as a file** and email the file to whoever looks after your CommsUnits.
+- **Nothing is sent by CommsUnit itself,** and nothing goes out until you press the button on GitHub.
+
+---
+
 ## 18. Where CommsUnit keeps its files
 
 Everything is in `%LOCALAPPDATA%\CommsUnit`:

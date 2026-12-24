@@ -43,6 +43,10 @@ Get the latest zip from **[Releases](../../releases)**. Unzip it into your Dire 
 
 Requires Windows 10 or 11 (.NET Framework 4.x and Microsoft Edge are built in).
 
+## Problems and ideas
+
+Use **Feedback** in CommsUnit's side bar, or open an [issue](../../issues/new/choose) here. Issues are public, so leave out anything private.
+
 ## Building
 
 - **Windows:** `powershell -ExecutionPolicy Bypass -File build.ps1` (needs Visual Studio or the free Build Tools).

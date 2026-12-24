@@ -39,6 +39,8 @@
 
   </div>
   <div class="foot">
+    <button class="btn sm" id="fbBtn" type="button" data-issue="problem" title="Report a problem or suggest a feature">Feedback</button>
+    <div style="height:10px"></div>
     <div>Dire Wolf folder</div>
     <div id="toolDirLabel" class="mono" style="color:var(--muted)"></div>
     <button class="btn sm ghost" id="changeDir">Change folder</button>
@@ -144,7 +146,7 @@
         <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
         <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select><label class="check small" style="margin-top:6px"><input type="checkbox" id="setUtc" checked> Show UTC next to the local time</label></div>
         <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>
-        <p class="hint" style="margin-top:4px"><a href="#" data-report>Copy a problem report</a> · <a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
+        <p class="hint" style="margin-top:4px"><a href="#" data-issue="problem">Report a problem</a> · <a href="#" data-issue="idea">Suggest a feature</a> · <a href="#" data-report>Copy a problem report</a> · <a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
         <p class="hint" style="margin-top:8px">Automatic starts use the options you last started the TNC with. Right-click the tray icon to open the window, start or stop the TNC, or quit.</p>
       </div>
 

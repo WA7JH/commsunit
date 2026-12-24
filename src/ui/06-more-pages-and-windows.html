@@ -211,6 +211,24 @@
   <p class="muted small" id="offDlgP2" style="margin:0"></p>
   <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn" id="offDlgNo" type="button">Cancel</button><button class="btn primary" id="offDlgYes" type="button">Go offline</button></div>
 </dialog>
+<dialog id="issDlg" class="offdlg" aria-labelledby="issT" style="max-width:min(640px,94vw);width:94vw">
+  <form id="issForm">
+    <h2 id="issT" style="margin:0 0 10px">Feedback</h2>
+    <div class="row" role="radiogroup" aria-label="What kind of feedback" style="gap:16px;margin-bottom:12px"><label class="check"><input type="radio" name="issK" value="problem" data-nosave> Report a problem</label> <label class="check"><input type="radio" name="issK" value="idea" data-nosave> Suggest a feature</label></div>
+    <label class="l" for="issTitle">In a few words</label><input id="issTitle" type="text" maxlength="100" autocomplete="off" data-nosave required style="width:100%;margin:4px 0 12px">
+    <label class="l" for="issWhat" id="issWhatL"></label><textarea id="issWhat" rows="4" data-nosave required style="width:100%;margin:4px 0 12px"></textarea>
+    <label class="l" for="issMore" id="issMoreL"></label><textarea id="issMore" rows="2" data-nosave style="width:100%;margin:4px 0 12px"></textarea>
+    <div id="issRepBox"><label class="check"><input type="checkbox" id="issRep" checked data-nosave> Include the problem report</label>
+      <details class="small" style="margin:6px 0 12px"><summary>See what's in it</summary><textarea id="issRepText" class="mono" rows="9" spellcheck="false" data-nosave aria-label="The problem report" style="width:100%;font-size:11.5px;margin-top:6px"></textarea></details></div>
+    <p class="note tip small" style="margin:0 0 12px"><b>GitHub is public.</b> Anyone can read what you send, with your GitHub name on it. Callsigns and station names in the report are visible; passwords, keys, PINs, network addresses and your exact position are left out. A free GitHub account is needed. Without one, save it as a file and email it to whoever looks after your CommsUnits.</p>
+    <div class="row" style="justify-content:flex-end;gap:10px"><button class="btn" id="issSave" type="button" style="margin-right:auto">Save as a file</button><button class="btn" id="issNo" type="button">Cancel</button><button class="btn primary" type="submit">Continue on GitHub</button></div>
+  </form>
+  <div id="issDone" hidden>
+    <h2 style="margin:0 0 10px">Finish it on GitHub</h2>
+    <p id="issDoneP" style="margin:0 0 16px"></p>
+    <div class="row" style="justify-content:flex-end;gap:10px"><button class="btn" id="issAgain" type="button">Copy it again</button><button class="btn primary" id="issOk" type="button">Done</button></div>
+  </div>
+</dialog>
 <dialog id="repDlg" class="offdlg" aria-labelledby="repT" style="max-width:min(900px,94vw);width:94vw">
   <h2 id="repT" style="margin:0 0 6px">Problem report</h2>
   <p class="muted" style="margin:0 0 10px">Look it over, then copy it into a message to whoever is helping you. Passwords, passcodes, keys, PINs and your exact position are left out. Callsigns, station names and network addresses are in it.</p>
@@ -262,6 +280,11 @@
       <button class="btn ghost" data-url="https://github.com/wb2osz/aprsspec/raw/main/Understanding-APRS-Packets.pdf">Understanding APRS packets</button>
       <button class="btn ghost" data-url="https://groups.io/g/direwolf">Dire Wolf user group</button>
     </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>Feedback</h2>
+    <p class="hint" style="margin:0 0 10px">Reports and ideas go to CommsUnit's page on GitHub, where everyone can read them.</p>
+    <div class="row"><button class="btn" type="button" data-issue="problem">Report a problem</button><button class="btn" type="button" data-issue="idea">Suggest a feature</button><button class="btn ghost" data-url="https://github.com/WA7JH/commsunit/issues">See what's been reported</button></div>
   </div>
   <div class="panel" style="margin-top:16px">
     <h2>About CommsUnit</h2>

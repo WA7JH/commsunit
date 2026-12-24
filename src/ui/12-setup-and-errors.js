@@ -430,7 +430,7 @@ const ERR = {
   add(id, title, body, raw, btn, action){
     if (this.seen[id]) return; this.seen[id] = 1;
     const d = document.createElement('div'); d.className = 'errcard';
-    d.innerHTML = `<span class="ic">!</span><div style="flex:1"><b>${esc(title)}</b><p class="eb">${body}</p>${raw?`<div class="raw">Dire Wolf said: ${esc(raw)}</div>`:''}<div class="row">${btn?`<button class="btn sm primary">${esc(btn)}</button>`:''}<button class="btn sm" type="button" data-report>Copy a problem report</button><button class="btn sm ghost" data-x>Dismiss</button></div></div>`;
+    d.innerHTML = `<span class="ic">!</span><div style="flex:1"><b>${esc(title)}</b><p class="eb">${body}</p>${raw?`<div class="raw">Dire Wolf said: ${esc(raw)}</div>`:''}<div class="row">${btn?`<button class="btn sm primary">${esc(btn)}</button>`:''}<button class="btn sm" type="button" data-report>Copy a problem report</button><button class="btn sm" type="button" data-issue="problem">Report it</button><button class="btn sm ghost" data-x>Dismiss</button></div></div>`;
     if (btn) d.querySelector('.btn.primary').onclick = action;
     d.querySelector('[data-x]').onclick = () => d.remove();
     $('#errCards').appendChild(d);
@@ -608,12 +608,58 @@ const APPLOG = {
 };
 // 3.60.0: everything useful for finding a problem, as text to look over, copy or save. Passwords and keys are left out by CommsUnit.
 const REPORT = {
-  async open(){
-    $('#repDlg').showModal(); const t = $('#repText'); t.value = 'Putting it together…';
+  async open(){ $('#repDlg').showModal(); await this.fill($('#repText')); },
+  async fill(t){
+    t.value = 'Putting it together…';
     try { const r = await api('/api/report'), q = QUIET.list(); t.value = r.text + '\n== Noticed in this window (' + navigator.userAgent.replace(/^.*?(Edg|Chrome|Firefox)\/(\d+).*$/, '$1 $2') + ', page ' + (($('section[data-page].on') || {dataset:{}}).dataset.page || '?') + ', ' + innerWidth + ' x ' + innerHeight + ')\n' + (q.length ? q.slice(0, 60).map(x => x.n + ' x  ' + new Date(x.t).toLocaleTimeString() + '  line ' + x.at + '  ' + x.m).join('\n') : 'Nothing') + '\n'; t.scrollTop = 0; }
     catch(e){ t.value = 'Couldn\'t make the report: ' + e.message; }
   }
 };
+// 3.61.0: Feedback opens CommsUnit's public GitHub page with the form filled in; the person sends it from there with their own
+// account, so CommsUnit holds no GitHub key. Windows can't open a very long address, so the report goes by the clipboard.
+const ISSUE = {
+  HOME:'https://github.com/WA7JH/commsunit/issues/new', MAX:1900, clip:'',
+  kind(){ return $('#issDlg [name=issK]:checked').value; },
+  // For everyone's eyes: network addresses, email addresses and names of computers go too.
+  mask(t){
+    return String(t).replace(/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g, (m, a, b, c, d) => [a, b, c, d].some(x => +x > 255) || a === '127' || m === '0.0.0.0' ? m : '[address]')
+      .replace(/\b(?:[0-9a-f]{1,4}:){4,}:?[0-9a-f]{0,4}\b/gi, '[address]').replace(/\bfe80::[0-9a-f:%]+/gi, '[address]')
+      .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]').replace(/\b[\w-]+\.(?:local|lan|home|internal|localdomain)\b/gi, '[computer]');
+  },
+  async open(kind){
+    if ($('#repDlg').open) $('#repDlg').close();
+    $$('#issDlg [name=issK]').forEach(x => x.checked = x.value === kind); ['#issTitle', '#issWhat', '#issMore'].forEach(i => $(i).value = ''); $('#issRep').checked = true;
+    $('#issForm').hidden = false; $('#issDone').hidden = true; this.words(); $('#issDlg').showModal(); $('#issTitle').focus();
+    const t = $('#issRepText'); await REPORT.fill(t); t.value = this.mask(t.value);
+  },
+  words(){ const p = this.kind() === 'problem'; $('#issWhatL').textContent = p ? 'What happened? The exact words of any message help.' : 'What would you like CommsUnit to do?'; $('#issMoreL').textContent = p ? 'What did you expect instead?' : 'When would you use it?'; $('#issRepBox').hidden = !p; },
+  text(){
+    const p = this.kind() === 'problem', rep = p && $('#issRep').checked ? '\n\n' + $('#issRepText').value : '';
+    return $('#issTitle').value.trim() + '\n\n' + $('#issWhatL').textContent + '\n' + $('#issWhat').value.trim() + '\n\n' + $('#issMoreL').textContent + '\n' + $('#issMore').value.trim() + '\n\nCommsUnit ' + (INFO.studioVersion || '') + rep;
+  },
+  // The form's address, with what's typed cut to what fits. cut says something didn't.
+  url(){
+    const p = this.kind() === 'problem', f = {template:p ? 'problem.yml' : 'idea.yml', title:$('#issTitle').value.trim(), version:String(INFO.studioVersion || '')}, what = $('#issWhat').value.trim(), more = $('#issMore').value.trim(), key = p ? 'expected' : 'why';
+    const make = (w, m) => this.HOME + '?' + Object.entries({...f, what:w, [key]:m}).filter(x => x[1]).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    let w = [...what], m = [...more]; while (make(w.join(''), m.join('')).length > this.MAX && (w.length || m.length)) { const x = m.length > w.length ? m : w; x.length = Math.max(0, x.length - 20); }
+    return {url:make(w.join(''), m.join('')), cut:w.join('') !== what || m.join('') !== more};
+  },
+  async copy(){ try { await navigator.clipboard.writeText(this.clip); return true; } catch(e){ const t = document.createElement('textarea'); t.value = this.clip; $('#issDlg').appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; } },
+  async send(){
+    const u = this.url(), p = this.kind() === 'problem', rep = p && $('#issRep').checked;
+    this.clip = u.cut ? this.text() : rep ? $('#issRepText').value : ''; const ok = !this.clip || await this.copy();
+    $('#issDoneP').textContent = 'GitHub is opening in your browser; sign in if it asks. ' + (!this.clip ? '' : !ok ? 'The rest couldn\'t be copied: press Copy it again, then ' : u.cut ? 'What you wrote was too long to send along, so all of it is copied: ' : 'The problem report is copied: ')
+      + (this.clip ? 'click in the box called ' + (p ? 'Problem report' : 'What would you like CommsUnit to do?') + ' and press Ctrl+V. ' : '') + 'Look it over, then press the green button to send it.';
+    $('#issForm').hidden = true; $('#issDone').hidden = false; $('#issAgain').hidden = !this.clip; $('#issOk').focus();
+    openThing(u.url);
+  }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-issue]'); if (b) { e.preventDefault(); ISSUE.open(b.dataset.issue); } });
+$('#issForm').addEventListener('submit', e => { e.preventDefault(); ISSUE.send(); });
+$('#issForm').addEventListener('change', e => { if (e.target.name === 'issK') ISSUE.words(); });
+$('#issNo').onclick = $('#issOk').onclick = () => $('#issDlg').close();
+$('#issAgain').onclick = async () => toast(await ISSUE.copy() ? 'Copied.' : 'Couldn\'t copy it. Use Save as a file instead.');
+$('#issSave').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ISSUE.text()], {type:'text/plain'})); a.download = 'CommsUnit feedback.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 document.addEventListener('click', e => { if (e.target.closest('[data-report]')) { e.preventDefault(); REPORT.open(); } });
 $('#repCopy').onclick = async () => { const t = $('#repText'); try { await navigator.clipboard.writeText(t.value); } catch(e){ t.select(); document.execCommand('copy'); } $('#repCopy').textContent = 'Copied'; setTimeout(() => $('#repCopy').textContent = 'Copy', 2000); };
 $('#repSave').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#repText').value], {type:'text/plain'})); a.download = 'CommsUnit problem report.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };

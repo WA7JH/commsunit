@@ -1016,6 +1016,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.61.0
+---------------------
+- Feedback, at the bottom of the side bar: report a problem or suggest a
+  feature. It opens CommsUnit's page on GitHub with your answers filled in, and
+  you send it from there. For a problem, the problem report is copied for you to
+  paste in.
+- GitHub is public and needs a free account. Without one, save it as a file and
+  email it. CommsUnit leaves out passwords, keys, network addresses and your
+  exact position, and sends nothing by itself.
+
 What's new in 3.60.2
 ---------------------
 Roku (press Install on Roku again):

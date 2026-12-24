@@ -64,7 +64,7 @@ jobs:
       # The real program with pretend aircraft, ships and weather, opened in Chrome: nothing is published if a check fails.
       - name: Check the program
         run: |
-          pip install playwright numpy pillow
+          pip install playwright numpy pillow pyyaml
           python tests/run.py build/CommsUnit.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/roku.py
