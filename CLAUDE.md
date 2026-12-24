@@ -4,7 +4,7 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 
 ## Related repos
 
-- `WA7JH/pi-skyharbor-feeder` (public) owns the Raspberry Pi feeder and radio decoding. CommsUnit can read its aircraft (SBS, port 30003) and ship (NMEA, port 10110) feeds, and its drone list (`http://<Pi>:8095/map.json`, `drones`, Feeder 2.4.1 and newer). The same reply gives aircraft types (`aircraft`: `hex`, `t`, `desc`, Feeder 2.6.0 and newer). A change to those ports or fields needs a matching change here.
+- `WA7JH/pi-skyharbor` (public) owns the Raspberry Pi feeder and radio decoding. CommsUnit can read its aircraft (SBS, port 30003) and ship (NMEA, port 10110) feeds, and its drone list (`http://<Pi>:8095/map.json`, `drones`, Feeder 2.4.1 and newer). The same reply gives aircraft types (`aircraft`: `hex`, `t`, `desc`, Feeder 2.6.0 and newer). A change to those ports or fields needs a matching change here.
 - Other related repos may be named in the Claude Project's instructions. If one is private, don't name it or copy its code here without asking Jamie.
 
 ## Working across repos
