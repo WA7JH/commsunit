@@ -1016,6 +1016,19 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.59.1
+---------------------
+- Browse: the file window opens on top. It could open hidden under CommsUnit.
+  If it does get covered, click Browse again to bring it back up.
+- Shared map: a Weather map part under Show, with radar, snow in its own colors
+  and snow on the ground, each with its own strength. All off at first, and each
+  viewer chooses for their own screen.
+- Shared map: the choices under Show are used again after the page reloads, and
+  the Show button fits on a phone's screen.
+- Shared map: a ship type you chose (such as icebreaker or ferry) shows there too.
+- Browse works when CommsUnit runs as a Windows service. Its tray icon has to
+  be on; without it, CommsUnit says so and you can paste the path.
+
 What's new in 3.59.0
 ---------------------
 Weather map:

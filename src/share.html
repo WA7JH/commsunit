@@ -23,9 +23,15 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
 #mapBox.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
 .leaflet-popup-content{font-size:13px;line-height:1.45}.leaflet-popup-content b{font-size:14px}
 .hidelabels .lab{display:none}
-@media (max-width:600px){.pill.opt{display:none}}
+@media (max-width:600px){.pill.opt{display:none}.bar .sp{display:none}.bar{flex-wrap:wrap}#showBtn{margin-left:auto}}
 .menu{position:fixed;top:52px;right:10px;z-index:1001;background:rgba(14,26,43,.96);border:1px solid #233957;border-radius:10px;padding:8px 14px;display:flex;flex-direction:column;gap:2px}
 .menu[hidden]{display:none}.menu label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:14px;cursor:pointer}.menu input{width:18px;height:18px;accent-color:#69BE28}
+.menu{max-height:calc(100vh - 70px);overflow:auto}.menu b{margin:8px 0 2px;padding-top:8px;border-top:1px solid #233957;font-size:13px}.menu input[type=range]{width:110px;margin-left:auto}
+/* 3.59.1: what the weather colors mean */
+#wxKey{position:fixed;left:10px;bottom:24px;z-index:900;background:rgba(14,26,43,.9);color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;width:210px}
+#wxKey[hidden]{display:none}#wxKey div{margin-top:4px}#wxKey div:first-child{margin-top:0}#wxKey i{display:flex;height:9px;border-radius:3px;overflow:hidden;margin-top:3px}#wxKey i u{flex:1}
+.saver #wxKey{display:none}
+@media (max-width:600px){.menu{top:auto;bottom:10px;max-height:60vh}#wxKey{width:170px}}
 </style></head>
 <body>
 <div id="mapBox" class="aclights acnav shnav contrails" role="application" aria-label="Map"></div>
@@ -49,7 +55,14 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
   <label><input type="checkbox" data-opt="n"> Buoys and lights</label>
   <label><input type="checkbox" data-opt="shapes"> Drawings</label>
   <label><input type="checkbox" data-opt="anim"> Animations</label>
+  <b>Weather map</b>
+  <label title="National Weather Service radar (US)"><input type="checkbox" data-opt="wxRadar"> Radar</label>
+  <label title="Where NOAA says it's snowing, blue to purple"><input type="checkbox" data-opt="wxFlake"> Snow in its own colors</label>
+  <label>Radar strength <input type="range" min="20" max="100" step="5" data-opt="wxRadarOp"></label>
+  <label title="Snow depth from NOAA, lower 48 states"><input type="checkbox" data-opt="wxSnow"> Snow on the ground</label>
+  <label>Snow strength <input type="range" min="20" max="100" step="5" data-opt="wxSnowOp"></label>
 </div>
+<div id="wxKey" hidden></div>
 <script src="/leaflet.js"></script>
 <script>
 // What CommsUnit's map drawing code (mapdraw.js) asks of the page around it, answered for this view-only map.
@@ -109,8 +122,32 @@ function applyOpts(){
   box.classList.toggle('still', !anim() || reduced);
   LAMPS.reduced = !anim() || reduced;
   document.body.classList.toggle('hidelabels', !opts.labels);
-  document.querySelectorAll('#showMenu input').forEach(i => i.checked = !!opts[i.dataset.opt]);
+  document.querySelectorAll('#showMenu input').forEach(i => { const k = i.dataset.opt; if (i.type === 'range') i.value = opts[k] || 70; else i.checked = !!opts[k]; });
+  WXMAP.apply();
 }
+// 3.59.1: radar and snow on the ground, off until chosen here. CommsUnit gets the pictures; names go on top so they can be read.
+const WXMAP = {
+  l:{},
+  layer(name, url, z, max){
+    let l = this.l[name];
+    if (!url) { if (l) { map.removeLayer(l); delete this.l[name]; } return null; }
+    if (!l) l = this.l[name] = L.tileLayer(url, {pane:'wx', zIndex:z, maxNativeZoom:max, maxZoom:19, attribution:name === 'radar' ? 'Radar: National Weather Service (via Iowa Environmental Mesonet)' : name === 'snow' ? 'Snow depth: NOAA NOHRSC' : ''}).addTo(map);
+    else if (l._url !== url) l.setUrl(url);
+    return l;
+  },
+  apply(){
+    if (!opts) return;
+    if (!map.getPane('wx')) { const p = map.createPane('wx'); p.style.zIndex = 250; p.style.pointerEvents = 'none'; }
+    const v = Math.floor(Date.now() / 300e3), snow = this.layer('snow', opts.wxSnow ? '/wxg/{z}/{x}/{y}.png?v=' + Math.floor(v / 6) : null, 1, 9), radar = this.layer('radar', opts.wxRadar ? '/wxr/' + (opts.wxFlake ? 1 : 0) + '/{z}/{x}/{y}.png?v=' + v : null, 2, 11);
+    if (snow) snow.setOpacity((opts.wxSnowOp || 70) / 100); if (radar) radar.setOpacity((opts.wxRadarOp || 70) / 100);
+    this.layer('names', snow || radar ? '/names/{z}/{x}/{y}.png' + (opts.dark ? '?dark=1' : '') : null, 3, 19);
+    const bar = (t, c) => `<div>${t}<i>${c.split(' ').map(x => `<u style="background:#${x}"></u>`).join('')}</i></div>`, k = document.getElementById('wxKey');
+    k.innerHTML = (radar ? bar('Rain: light to heavy', '5BA6CB 43D67E 0FBC15 0B840E FFE200 FFB600 F80000 B80000') + (opts.wxFlake ? bar('Snowing: light to heavy', 'E4F1FF CFE6FF 9FC8FF 6E9CFF 8A6CF0 C058E8') : '') : '')
+      + (snow ? bar('On the ground: 0.4 inch to 5 feet', 'A9BFBF 65C1C5 63A9CD 5079CA 3C3CC3 5A1EC3 7D00B9') : '');
+    k.hidden = !snow && !radar;
+  }
+};
+setInterval(() => WXMAP.apply(), 30e3);   // a new address every 5 minutes means a new picture
 // Each item as CommsUnit's map knows it, so the app's own drawing code draws it: the same shapes, colors and lights.
 function entity(it){
   const ev = it.e || {}, prev = ents[it.id] || {};
@@ -196,11 +233,13 @@ async function load(){
 setInterval(() => { document.getElementById('age').textContent = last ? 'Updated ' + Math.max(0, Math.round((Date.now() - last) / 1000)) + ' s ago' : ''; }, 1000);
 const menu = document.getElementById('showMenu'), sb = document.getElementById('showBtn');
 sb.onclick = () => { menu.hidden = !menu.hidden; sb.setAttribute('aria-expanded', String(!menu.hidden)); };
-menu.addEventListener('change', e => { const k = e.target.dataset.opt; if (!k || !opts) return; opts[k] = e.target.checked; try { localStorage.setItem('cuShareOpts', JSON.stringify(opts)); } catch(x){} applyOpts(); if (data) load(); });
+menu.addEventListener('change', e => { const k = e.target.dataset.opt; if (!k || !opts) return; opts[k] = e.target.type === 'range' ? +e.target.value : e.target.checked; try { localStorage.setItem('cuShareOpts', JSON.stringify(opts)); } catch(x){} applyOpts(); if (data) load(); });
+menu.addEventListener('input', e => { const k = e.target.dataset.opt; if (e.target.type === 'range' && opts) { opts[k] = +e.target.value; WXMAP.apply(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { menu.hidden = true; sb.setAttribute('aria-expanded', 'false'); } });
 document.getElementById('home').onclick = () => { if (home) map.setView(home, 10); };
 map.on('zoomend', () => { if (data) { Object.values(marks).forEach(m => m._sig = ''); load(); } });   // icons follow the zoom
-if (SAVER) { if (opts) { opts.dark = true; applyOpts(); } BURN.start(); }
+if (opts) { if (SAVER) opts.dark = true; applyOpts(); }   // 3.59.1: this screen's saved choices, from the start
+if (SAVER) BURN.start();
 load(); setInterval(load, 5000);
 </script>
 </body></html>

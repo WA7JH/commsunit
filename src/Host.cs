@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.59.0.0")]
+[assembly: AssemblyVersion("3.59.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.59.0.0")]
+[assembly: AssemblyFileVersion("3.59.1.0")]
 
 namespace CommsUnit
 {
@@ -13731,13 +13731,47 @@ namespace CommsUnit
             Interlocked.Exchange(ref lastPoll, Jobs.Now());
             lock (jobs) { var l = jobs.Where(j => Jobs.Now() - Convert.ToInt64(j["ts"]) < 60000).Cast<object>().ToList(); jobs.Clear(); return l; }
         }
+        // 3.59.1: Browse on a service. The service has no desktop, so the tray icon shows the window there and sends the answer back.
+        class Ask { public readonly ManualResetEvent Done = new ManualResetEvent(false); public string Path, Error; }
+        static readonly Dictionary<string, Ask> asks = new Dictionary<string, Ask>();
+        public static string Pick(string kind, string filter, string initial, string title)
+        {
+            if (!TrayAlive) throw new Exception("CommsUnit runs as a Windows service, which can't open a Browse window by itself. Turn on its tray icon (Configuration > Station > Windows service), or paste the full path in the box.");
+            string id = Guid.NewGuid().ToString("N"); var a = new Ask();
+            lock (jobs)
+            {
+                asks[id] = a;
+                jobs.Add(new Dictionary<string, object> { { "kind", "pick" }, { "target", "" }, { "ts", Jobs.Now() }, { "id", id }, { "pick", kind }, { "filter", filter }, { "initial", initial }, { "title", title } });
+            }
+            try
+            {
+                // closing the tray icon while the window is open ends the wait
+                while (!a.Done.WaitOne(1000)) if (!TrayAlive) throw new Exception("The CommsUnit tray icon stopped answering. Paste the full path in the box instead.");
+            }
+            finally { lock (jobs) asks.Remove(id); }
+            if (!string.IsNullOrEmpty(a.Error)) throw new Exception(a.Error);
+            return a.Path;
+        }
+        public static void Answer(string id, string path, string error)
+        {
+            Ask a; lock (jobs) if (id == null || !asks.TryGetValue(id, out a)) return;
+            a.Path = path; a.Error = error; a.Done.Set();
+        }
         // in the tray icon's process
+        static void ShowPick(Dictionary<string, object> j)
+        {
+            Func<string, string> g = k => j.ContainsKey(k) && j[k] != null ? Convert.ToString(j[k]) : null;
+            string path = null, err = null;
+            try { path = Ui.Pick(g("pick") ?? "open", g("filter"), g("initial"), g("title")); } catch (Exception ex) { err = ex.Message; }
+            ServiceTray.Answer(Program.Json.Serialize(new Dictionary<string, object> { { "id", g("id") }, { "path", path }, { "error", err } }));
+        }
         public static void Run(Dictionary<string, object> j)
         {
             string kind = Convert.ToString(j["kind"]), t = Convert.ToString(j["target"]);
             try
             {
-                if (kind == "reveal") Process.Start("explorer.exe", "/select,\"" + t + "\"");
+                if (kind == "pick") ThreadPool.QueueUserWorkItem(_ => ShowPick(j));
+                else if (kind == "reveal") Process.Start("explorer.exe", "/select,\"" + t + "\"");
                 else if (kind == "open") Process.Start(new ProcessStartInfo(t) { UseShellExecute = true });
             }
             catch (Exception ex) { Log.Write("Tray icon: couldn't open " + t + ": " + ex.Message); }
@@ -14618,9 +14652,18 @@ namespace CommsUnit
             };
             timer.Tick += (s, e) => refresh();
             timer.Start(); refresh();
+            // jobs alone, more often, so a Browse window opens within about a second (3.59.1)
+            int polling = 0;
+            var quick = new System.Threading.Timer(_ =>
+            {
+                if (Interlocked.Exchange(ref polling, 1) == 1) return;
+                try { var tj = GetJson("/api/trayjobs"); if (tj != null) foreach (var j in ((tj.ContainsKey("jobs") ? tj["jobs"] as object[] : null) ?? new object[0]).OfType<Dictionary<string, object>>()) TrayJobs.Run(j); }
+                catch { }
+                finally { Interlocked.Exchange(ref polling, 0); }
+            }, null, 1000, 1000);
             Log.Write("Tray icon for the service is showing"); ThreadPool.QueueUserWorkItem(_ => { try { Saver.Refresh(); } catch { } });
             System.Windows.Forms.Application.Run(ctx);
-            timer.Stop(); icon.Visible = false; icon.Dispose(); mx.ReleaseMutex();
+            quick.Dispose(); timer.Stop(); icon.Visible = false; icon.Dispose(); mx.ReleaseMutex();
             if (relaunch) { Log.Write("Tray icon: the service was updated; starting the icon again from the new version"); try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--tray") { UseShellExecute = true }); } catch { } }
         }
         static string Url() { try { var u = File.ReadAllText(Path.Combine(Program.AppDataDir, "instance.txt")).Trim(); return u.Length > 0 ? u : null; } catch { return null; } }
@@ -14628,6 +14671,11 @@ namespace CommsUnit
         {
             var u = Url(); if (u == null) return null; var uri = new Uri(u);
             using (var wc = new WebClient()) { return Program.Json.DeserializeObject(wc.DownloadString("http://127.0.0.1:" + uri.Port + path + uri.Query)) as Dictionary<string, object>; }
+        }
+        public static void Answer(string body)
+        {
+            try { var u = Url(); if (u == null) return; var uri = new Uri(u); using (var wc = new WebClient { Encoding = Encoding.UTF8 }) { wc.Headers["Content-Type"] = "application/json"; wc.UploadString("http://127.0.0.1:" + uri.Port + "/api/trayjobs" + uri.Query, body); } }
+            catch (Exception ex) { Log.Write("Tray icon: couldn't answer the service: " + ex.Message); }
         }
         static void Post(string path, string body)
         {
@@ -14793,7 +14841,8 @@ namespace CommsUnit
             if (path == "/items.json") { HttpServer.Send(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Program.Json.Serialize(Items()))); return; }
             if (path.StartsWith("/tile/") && q.ContainsKey("dark") && q["dark"] == "1") { DarkTile(path, s); return; }
             if (path.StartsWith("/tile/")) { Tiles.Serve(path, s); return; }
-            if (path.StartsWith("/wxr/") || path.StartsWith("/wxg/")) { Weather.TvTile(path, s); return; }   // 3.59.0: radar and snow for the Roku
+            if (path.StartsWith("/wxr/") || path.StartsWith("/wxg/")) { Weather.TvTile(path, s); return; }   // 3.59.0: radar and snow for the Roku, and the shared map since 3.59.1
+            if (path.StartsWith("/names/")) { Weather.NamesTile(path, s, q.ContainsKey("dark")); return; }
             if (path.StartsWith("/symbol/")) { Symbol(path, s); return; }
             if (path.StartsWith("/icon/") && path.EndsWith(".png")) { var ib = MapIcons.Get(path.Substring(6, path.Length - 10)); if (ib != null) { HttpServer.Send(s, 200, "image/png", ib, "Cache-Control: max-age=86400\r\n"); return; } }
             HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not here"));
@@ -18855,15 +18904,34 @@ namespace CommsUnit
             yield return Path.Combine(pf, @"BraveSoftware\Brave-Browser\Application\brave.exe");
         }
 
+        // 3.59.1: Windows opens a background program's window behind the one in use, so the Browse window could be hidden under
+        // CommsUnit. While it's open, it's kept above other windows; a second click on Browse brings it up again.
+        delegate bool EachWindow(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, EachWindow f, IntPtr l);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint flags);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        static int pickThread;
+        static bool RaisePick()
+        {
+            uint t = (uint)Volatile.Read(ref pickThread); bool any = false; if (t == 0) return false;
+            EnumThreadWindows(t, (h, l) => { if (IsWindowVisible(h)) { SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040); SetForegroundWindow(h); any = true; } return true; }, IntPtr.Zero);   // topmost; size and place unchanged
+            return any;
+        }
         // Native Windows file / folder pickers (must run on an STA thread).
         public static string Pick(string kind, string filter, string initial, string title)
         {
             if (!Program.IsWindows) return null;
-            string result = null;
+            if (Volatile.Read(ref pickThread) != 0) { try { RaisePick(); } catch { } return null; }
+            string result = null, failed = null;
             var t = new Thread(() =>
             {
+                System.Threading.Timer up = null;
                 try
                 {
+                    Volatile.Write(ref pickThread, (int)GetCurrentThreadId());
+                    int n = 0; up = new System.Threading.Timer(_ => { if (Interlocked.Increment(ref n) <= 6) try { RaisePick(); } catch { } }, null, 250, 250);   // the first second and a half, as it appears
                     var owner = new System.Windows.Forms.Form { TopMost = true, ShowInTaskbar = false, Width = 0, Height = 0, StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen };
                     owner.Show(); owner.Activate();
                     if (kind == "folder")
@@ -18898,11 +18966,13 @@ namespace CommsUnit
                     }
                     owner.Close();
                 }
-                catch { }
+                catch (Exception ex) { failed = ex.Message; Log.Write("Browse window: " + ex.Message); }
+                finally { if (up != null) up.Dispose(); Volatile.Write(ref pickThread, 0); }
             });
             t.SetApartmentState(ApartmentState.STA);
             t.Start();
             t.Join();
+            if (failed != null) throw new Exception("The Browse window couldn't open (" + failed + "). Paste the full path in the box instead.");
             return result;
         }
     }
@@ -19163,7 +19233,9 @@ namespace CommsUnit
                             string txt = ""; try { using (var fs = new FileStream(Log.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { long n = Math.Min(fs.Length, 200000); fs.Seek(-n, SeekOrigin.End); var buf = new byte[n]; int got = 0; while (got < n) { int r2 = fs.Read(buf, got, (int)n - got); if (r2 <= 0) break; got += r2; } txt = Encoding.UTF8.GetString(buf, 0, got); int nl = txt.IndexOf('\n'); if (n < fs.Length && nl >= 0) txt = txt.Substring(nl + 1); } } catch (Exception ex) { txt = "Couldn't read the log: " + ex.Message; }
                             SendJson(s, new Dictionary<string, object> { { "text", txt }, { "path", Log.FilePath ?? "" } }); return;
                         }
-                    case "/api/trayjobs": SendJson(s, new Dictionary<string, object> { { "jobs", TrayJobs.Take() }, { "saver", Saver.Wanted() } }); return;
+                    case "/api/trayjobs":
+                        if (r.Method == "POST") { var ab = Body(r); TrayJobs.Answer(Str(ab, "id"), Str(ab, "path"), Str(ab, "error")); SendJson(s, Ok()); return; }
+                        SendJson(s, new Dictionary<string, object> { { "jobs", TrayJobs.Take() }, { "saver", Saver.Wanted() } }); return;
                     case "/api/ping": { var pong = Ok(); pong["boot"] = Program.BootId; SendJson(s, pong); return; }
                     case "/api/geofences":
                         {
@@ -20043,8 +20115,8 @@ namespace CommsUnit
         void Pick(Request r, Stream s)
         {
             var b = Body(r);
-            if (!Program.IsWindows) { SendJson(s, new Dictionary<string, object> { { "unsupported", true } }); return; }
-            string path = Ui.Pick(Str(b, "kind") ?? "open", Str(b, "filter"), Str(b, "initial"), Str(b, "title"));
+            if (!Program.IsWindows && !Devices.Fake) { SendJson(s, new Dictionary<string, object> { { "unsupported", true } }); return; }
+            string path = Program.ServiceMode ? TrayJobs.Pick(Str(b, "kind") ?? "open", Str(b, "filter"), Str(b, "initial"), Str(b, "title")) : Ui.Pick(Str(b, "kind") ?? "open", Str(b, "filter"), Str(b, "initial"), Str(b, "title"));
             SendJson(s, new Dictionary<string, object> { { "path", path } });
         }
 
