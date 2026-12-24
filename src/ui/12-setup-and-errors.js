@@ -576,25 +576,69 @@ async function loadAppSettings(){
   try { APPSET = await api('/api/settings'); } catch(e){ return; }
   $('#setClose').value = APPSET.keepRunning ? 'keep' : 'stop'; $('#setAuto').checked = APPSET.autoStart; $('#setRestart').checked = APPSET.autoRestart !== false; $('#setLogin').checked = APPSET.runAtLogin;
   UNITS = APPSET.units || 'mi'; $('#setUnits').value = UNITS;
-  CLOCK.fmt = APPSET.clock || '24'; CLOCK.utc = APPSET.clockUtc !== false; $('#setClock').value = CLOCK.fmt; $('#setUtc').checked = CLOCK.utc; CLOCK.tick(); PURPOSE.render();
+  CLOCK.fmt = APPSET.clock || '24'; CLOCK.utc = APPSET.clockUtc !== false; CLOCK.load(APPSET.clocks); $('#setClock').value = CLOCK.fmt; $('#setUtc').checked = CLOCK.utc; CLOCK.tick(); PURPOSE.render();
 }
 async function saveAppSetting(o){ try { APPSET = await api('/api/settings', o); toast('Saved'); } catch(e){ toast(e.message, true); } }
 $('#setClose').onchange = () => saveAppSetting({keepRunning: $('#setClose').value==='keep'});
 $('#setAuto').onchange = () => saveAppSetting({autoStart: $('#setAuto').checked});
 $('#setRestart').onchange = () => saveAppSetting({autoRestart: $('#setRestart').checked});
-$('#setClock').onchange = async () => { CLOCK.fmt = $('#setClock').value; CLOCK.tick(); await saveAppSetting({clock: CLOCK.fmt}); };
-$('#setUtc').onchange = async () => { CLOCK.utc = $('#setUtc').checked; CLOCK.tick(); await saveAppSetting({clockUtc: CLOCK.utc}); };
+$('#setClock').onchange = () => { CLOCK.fmt = $('#setClock').value; CLOCK.tick(); saveAppSetting({clock: CLOCK.fmt}); };
+$('#setUtc').onchange = () => { CLOCK.utc = $('#setUtc').checked; CLOCK.tick(); saveAppSetting({clockUtc: CLOCK.utc}); };
 // 3.48.0: a clock, local time, 24- or 12-hour (App behavior), at the top and on the map (useful in full screen)
+// 3.62.0: bigger, with UTC under it and up to three more time zones next to it, chosen in the menu it opens
 const CLOCK = {
-  fmt:'24', utc:true,
+  fmt:'24', utc:true, list:[], max:3, fs:{},
+  US:[['America/New_York','Eastern'],['America/Chicago','Central'],['America/Denver','Mountain'],['America/Phoenix','Arizona'],['America/Los_Angeles','Pacific'],['America/Anchorage','Alaska'],['Pacific/Honolulu','Hawaii'],['America/Puerto_Rico','Puerto Rico'],['Pacific/Guam','Guam']],
+  WORLD:[['Europe/London','London'],['Europe/Berlin','Berlin'],['Asia/Tokyo','Tokyo'],['Australia/Sydney','Sydney'],['Pacific/Auckland','Auckland']],
+  f(o){ const k = JSON.stringify(o); return this.fs[k] || (this.fs[k] = new Intl.DateTimeFormat(o.en ? 'en-US' : [], o)); },   // kept: making one each second is slow
   utcText(d, secs){ return this.utc && this.fmt !== 'off' ? d.toISOString().slice(11, secs ? 19 : 16) + ' UTC' : ''; },   // 3.49.0, always 24-hour
-  text(d, secs){ if (this.fmt === 'off') return ''; return d.toLocaleTimeString([], {hour: this.fmt === '12' ? 'numeric' : '2-digit', minute:'2-digit', second: secs ? '2-digit' : undefined, hour12: this.fmt === '12'}); },
+  text(d, secs, z){ if (this.fmt === 'off') return ''; const h = this.fmt === '12'; return this.f({hour: h ? 'numeric' : '2-digit', minute:'2-digit', second: secs ? '2-digit' : undefined, hourCycle: h ? 'h12' : 'h23', timeZone:z}).format(d); },
+  date(d, z){ return this.f({weekday:'long', month:'long', day:'numeric', timeZone:z}).format(d); },
+  dif(d, z){ return this.date(d, z) === this.date(d) ? '' : ' ' + this.f({weekday:'short', timeZone:z}).format(d); },   // the day, when it's another one there
+  off(d, z){   // how far ahead or behind, in words
+    const at = t => { const p = {}; this.f({en:1, timeZone:t, hourCycle:'h23', year:'numeric', month:'numeric', day:'numeric', hour:'numeric', minute:'numeric'}).formatToParts(d).forEach(x => p[x.type] = +x.value); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute); };
+    const h = (at(z) - at()) / 36e5, n = Math.abs(h); return !h ? 'Same time as you' : +n.toFixed(2) + (n === 1 ? ' hour ' : ' hours ') + (h > 0 ? 'ahead of you' : 'behind you');
+  },
+  load(t){ let l = []; try { l = JSON.parse(t || '[]'); } catch(e){ QUIET(e); }
+    this.list = (Array.isArray(l) ? l : []).filter(c => { try { return !!c && typeof c.z === 'string' && !!this.f({timeZone:c.z, hour:'numeric'}); } catch(e){ QUIET(e); return false; } }).slice(0, this.max).map(c => ({z:c.z, n:String(c.n || c.z).slice(0, 20)})); },
   tick(){
-    const d = new Date(), t = this.text(d, true), u = this.utcText(d, true), c = $('#chipClock');
-    if (c) { c.innerHTML = '<span>' + esc(t) + '</span>' + (u ? '<span class="utc">' + u + '</span>' : ''); c.hidden = !t; const day = z => d.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric', timeZone:z}); c.title = 'Local time · ' + day() + (u ? '\nUTC · ' + day('UTC') : ''); }
+    const d = new Date(), t = this.text(d, true), u = this.utcText(d, true), c = $('#chipClock'), ap = x => esc(x).replace(/\s([AP]M)$/i, '<small>$1</small>');
+    if (c) {
+      c.innerHTML = `<span class="ck"><b>${ap(t)}</b>${u ? `<span class="utc">${u + this.dif(d, 'UTC')}</span>` : ''}</span>` + this.list.map(x => `<span class="ck x"><b>${ap(this.text(d, false, x.z))}</b><span>${esc(x.n) + this.dif(d, x.z)}</span></span>`).join('') + '<span class="car" aria-hidden="true">▾</span>';
+      c.hidden = !t; c.title = ['Local time · ' + this.date(d)].concat(u ? 'UTC · ' + this.date(d, 'UTC') : [], this.list.map(x => x.n + ' · ' + this.date(d, x.z)), 'Click to add or change clocks').join('\n');
+      if (!t && !$('#clockMenu').hidden) this.open(false);
+    }
+    $$('#clockMenu [data-ckt]').forEach(e => { const z = e.dataset.ckt; e.textContent = z === 'UTC' ? d.toISOString().slice(11, 16) + this.dif(d, 'UTC') : this.text(d, false, z || undefined) + (z ? this.dif(d, z) : ''); });
     const m = document.getElementById('mapClock'); if (m) { m.textContent = [this.text(d, false), this.utcText(d, false)].filter(Boolean).join(' · '); m.hidden = !t; }
-  }
+  },
+  async save(o){ this.tick(); this.place(); try { APPSET = await api('/api/settings', o); } catch(e){ toast(e.message, true); } },
+  saveList(){ return this.save({clocks: JSON.stringify(this.list)}); },
+  menu(){
+    const d = new Date(), full = this.list.length >= this.max, o = l => l.map(([z, n, t]) => `<option value="${esc(z)}" data-n="${esc(n)}">${esc(t || n)}</option>`).join('');
+    const every = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).map(z => [z, z.split('/').pop().replace(/_/g, ' '), z.replace(/_/g, ' ')]);
+    $('#clockMenu').innerHTML = `<h2>Clocks</h2><div class="ckrow"><div class="n">Local<small>This computer's time</small></div><span class="t" data-ckt=""></span></div>
+      <div class="ckrow"><label class="check n"><input type="checkbox" id="ckUtc"${this.utc ? ' checked' : ''}> Show UTC under local time</label><span class="t" data-ckt="UTC"></span></div>`
+      + this.list.map((c, i) => `<div class="ckrow"><div class="n"><input type="text" maxlength="20" data-ckn="${i}" value="${esc(c.n)}" aria-label="Name of clock ${i + 1}"><small>${this.off(d, c.z)}</small></div><span class="t" data-ckt="${esc(c.z)}"></span><button class="btn sm" type="button" data-ckup="${i}" title="Move it left" aria-label="Move ${esc(c.n)} left"${i ? '' : ' disabled'}>↑</button><button class="btn sm" type="button" data-ckx="${i}" title="Remove it" aria-label="Remove ${esc(c.n)}">✕</button></div>`).join('')
+      + `<label class="l" for="ckAdd">Add a clock</label><select id="ckAdd"${full ? ' disabled' : ''}><option value="">${full ? 'Three is the most: remove one first' : 'Choose a time zone…'}</option><optgroup label="United States">${o(this.US)}</optgroup><optgroup label="World">${o(this.WORLD)}</optgroup><optgroup label="Every time zone">${o(every)}</optgroup></select>
+      <label class="l" for="ckFmt">Time format</label><select id="ckFmt"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option></select><p class="hint" style="margin:8px 0 0">UTC is always 24-hour. Daylight saving time is handled for every zone.</p>`;
+    $('#ckFmt').value = this.fmt; this.tick(); this.place();
+  },
+  place(){ const m = $('#clockMenu'); if (m.hidden) return; const r = $('#chipClock').getBoundingClientRect(), y = r.bottom + 6; m.style.top = y + 'px'; m.style.maxHeight = Math.max(160, innerHeight - y - 8) + 'px'; m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px'; },
+  open(on){ const m = $('#clockMenu'); m.hidden = !on; $('#chipClock').setAttribute('aria-expanded', String(!!on)); if (on) this.menu(); }
 };
+$('#chipClock').onclick = () => { CLOCK.open($('#clockMenu').hidden); if (!$('#clockMenu').hidden) $('#ckUtc').focus(); };
+$('#clockMenu').addEventListener('input', e => { const i = e.target.dataset.ckn; if (i != null) { CLOCK.list[i].n = e.target.value; CLOCK.tick(); } });
+$('#clockMenu').addEventListener('change', e => { const t = e.target;
+  if (t.dataset.ckn != null) { const c = CLOCK.list[t.dataset.ckn]; if (!c.n.trim()) t.value = c.n = c.z.split('/').pop().replace(/_/g, ' ').slice(0, 20); CLOCK.saveList(); }
+  else if (t.id === 'ckUtc') { CLOCK.utc = $('#setUtc').checked = t.checked; CLOCK.save({clockUtc: CLOCK.utc}); }
+  else if (t.id === 'ckFmt') { CLOCK.fmt = $('#setClock').value = t.value; CLOCK.save({clock: CLOCK.fmt}); }
+  else if (t.id === 'ckAdd' && t.value) { CLOCK.list.push({z:t.value, n:t.selectedOptions[0].dataset.n.slice(0, 20)}); CLOCK.menu(); $('#clockMenu [data-ckn="' + (CLOCK.list.length - 1) + '"]').focus(); CLOCK.saveList(); } });
+$('#clockMenu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const l = CLOCK.list;
+  if (b.dataset.ckx != null) l.splice(+b.dataset.ckx, 1); else { const i = +b.dataset.ckup; [l[i - 1], l[i]] = [l[i], l[i - 1]]; }
+  CLOCK.menu(); $('#ckAdd').focus(); CLOCK.saveList(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#clockMenu').hidden) { CLOCK.open(false); $('#chipClock').focus(); } });
+document.addEventListener('pointerdown', e => { if (!$('#clockMenu').hidden && !e.target.closest('#clockMenu,#chipClock')) CLOCK.open(false); }, true);
+window.addEventListener('resize', () => CLOCK.place());
 setInterval(() => CLOCK.tick(), 1000); CLOCK.tick();
 $('#setDwLog').onclick = e => { e.preventDefault(); openDwLog(); };
 // 3.33.1: CommsUnit's own log, newest at the bottom

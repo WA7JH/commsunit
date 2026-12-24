@@ -131,6 +131,36 @@ def main(browser, a, b):
         pa.click('#lyClose'); assert not pa.is_visible('#layers')
         was = ev("()=>$('#mapShips').checked"); pa.click('[data-fav=mapShips]'); assert ev("()=>$('#mapShips').checked") != was; pa.click('[data-fav=mapShips]')
 
+    @check('names: a switch for each source, and All names')
+    def _():
+        shown = lambda: ev("""()=>{const o={},t={ap:'',ac:'ac',dr:'drone',sh:'ship',bu:'aton'};for(const k in t){const d=document.createElement('div');d.className='leaflet-marker-icon aprs '+t[k];d.innerHTML='<span class="lab"><span class="nm">x</span></span>';$('#mapBox').append(d);o[k]=getComputedStyle(d.firstChild).display!=='none';d.remove()}return o}""")
+        on = dict(ap=True, ac=True, dr=True, sh=True, bu=True); ids = ev('()=>NAMES.of'); pa.click('#mapCtlToggle'); assert shown() == on, shown()
+        for tab, k in (('APRS', 'ap'), ('Aircraft', 'ac'), ('Aircraft', 'dr'), ('Marine', 'sh'), ('Marine', 'bu')):
+            pa.click(f'[data-lytab={tab}]'); pa.check('#' + ev("i=>document.getElementById(i).dataset.of", ids[k])); pa.uncheck('#' + ids[k]); assert shown() == {**on, k: False}, (k, shown()); assert ev("()=>$('#mapNames').indeterminate"), 'no dash'; pa.check('#' + ids[k])
+        pa.uncheck('#mapAton'); assert pa.is_disabled('#mapAtonNames'); pa.check('#mapAton')
+        # tags and emergencies stay with names off; the APRS tag stays without the name
+        t = ev("""()=>{NAMES.set(false);$('#mapShipNames').click();$('#mapAcNames').click();$('#mapAcNames').click();const r=['ac keeplab','ac hasband'].map(c=>{const d=document.createElement('div');d.className='aprs '+c;d.innerHTML='<span class="lab"><span class="nm">x</span><span class="band">APRS</span></span>';$('#mapBox').append(d);const s=q=>getComputedStyle(d.querySelector(q)).display!=='none',v=[s('.lab'),s('.nm')];d.remove();return v});NAMES.set(true);return r}""")
+        assert t == [[True, True], [True, False]], t
+        pa.click('[data-lytab=Map]'); pa.click('#mapNames'); assert not any(shown().values()) and not ev("()=>$('#mapMyLabel').checked"), 'All names left some on'
+        pa.click('#mapNames'); assert shown() == on and ev("()=>$('#mapMyLabel').checked")
+        m = ev("()=>{const w=NAMES.get();NAMES.load({names:false,mylabel:true});const r=[Object.values(NAMES.get()).some(x=>x),$('#mapMyLabel').checked];NAMES.set(true);return r}"); assert m == [False, False], 'an older choice did not carry over'
+        ev("()=>go('map')"); wait(lambda: ev("()=>document.querySelectorAll('#mapBox .aprs .lab').length>1"), 'nothing with a name on the map', 30)
+        mv = ev("""()=>{const p=()=>[...document.querySelectorAll('#mapBox .aprs')].map(e=>e.querySelector('svg,img,.sym,.medot')).filter(Boolean).map(s=>{const r=s.getBoundingClientRect();return [r.x,r.y]}),a=p();$('#mapBox').classList.add('nolabels');const b=p();$('#mapBox').classList.remove('nolabels');return Math.max(...a.map((q,i)=>Math.abs(q[0]-b[i][0])+Math.abs(q[1]-b[i][1])))}""")
+        assert mv == 0, f'symbols moved {mv} px'; g = ev("()=>[getComputedStyle($('.lystar[aria-pressed=true]')).color,getComputedStyle($('#chipClock .ck')).color]"); assert g == ['rgb(105, 190, 40)'] * 2, g
+        pa.click('#lyClose')
+
+    @check('the clocks at the top')
+    def _():
+        z = lambda: ev("()=>JSON.parse(APPSET.clocks||'[]').map(c=>c.n)"); cen = ev("()=>[...$('#chipClock .ck').children].map(e=>{const r=e.getBoundingClientRect();return r.x+r.width/2})"); assert len(cen) == 2 and abs(cen[0] - cen[1]) < 1, f'UTC is not centered: {cen}'
+        pa.click('#chipClock'); pa.select_option('#ckAdd', 'America/New_York'); pa.select_option('#ckAdd', 'Asia/Tokyo'); pa.select_option('#ckAdd', 'America/Phoenix'); assert pa.is_disabled('#ckAdd'), 'a fourth clock'
+        pa.fill('[data-ckn="0"]', 'FEMA <b>'); pa.press('[data-ckn="0"]', 'Tab'); wait(lambda: z() == ['FEMA <b>', 'Tokyo', 'Arizona'], 'not saved'); pa.click('[data-ckup="1"]'); pa.click('[data-ckx="2"]'); wait(lambda: z() == ['Tokyo', 'FEMA <b>'], 'move and remove')
+        t = ev("()=>{const d=new Date('2026-07-04T04:30:15Z');return [CLOCK.text(d,false,'America/New_York'),CLOCK.text(new Date('2026-12-04T05:00:00Z'),false,'America/New_York'),CLOCK.off(d,'UTC')!=='']}"); assert t == ['00:30', '00:00', True], t   # summer and winter time, and midnight isn't 24:00
+        pa.select_option('#ckFmt', '12'); wait(lambda: a.api('/api/settings')['clock'] == '12', 'format'); pa.select_option('#ckFmt', '24'); pa.uncheck('#ckUtc'); wait(lambda: a.api('/api/settings')['clockUtc'] is False, 'UTC off'); assert not ev("()=>!!$('#chipClock .utc')"); pa.check('#ckUtc')
+        pa.keyboard.press('Escape'); assert not pa.is_visible('#clockMenu')
+        for w in (1000, 390):
+            pa.set_viewport_size({'width': w, 'height': 768}); pa.wait_for_timeout(200); r = ev("()=>{const r=$('#chipClock').getBoundingClientRect(),m=$('main').getBoundingClientRect();return [r.left-m.left,m.right-r.right]}"); assert min(r) >= 0, f'{w} px: the clocks stick out, {r}'
+        pa.set_viewport_size({'width': 1366, 'height': 768})
+
     @check('the map works from the keyboard')
     def _():
         pa.focus('#mapBox'); pa.keyboard.press('l'); assert pa.is_visible('#layers'); pa.keyboard.press('Escape'); assert not pa.is_visible('#layers')
@@ -209,7 +239,7 @@ def main(browser, a, b):
     @check('choices are kept after a reload')
     def _():
         ev("()=>go('map')"); ev("()=>{for(const i of ['#mapSnow','#mapDark'])if(!$(i).checked)$(i).click()}"); pa.wait_for_timeout(300); pa.reload(); pa.wait_for_timeout(3500)
-        assert ev("()=>[$('#mapSnow').checked,$('#mapDark').checked,LAYERS.fav.includes('mapSnow'),NAVM.now().includes('tt'),$('section[data-page].on').dataset.page]") == [True, True, True, True, 'map']
+        assert ev("()=>[$('#mapSnow').checked,$('#mapDark').checked,LAYERS.fav.includes('mapSnow'),NAVM.now().includes('tt'),$('section[data-page].on').dataset.page,CLOCK.list.map(c=>c.n).join()]") == [True, True, True, True, 'map', 'Tokyo,FEMA <b>']
 
     @check('the shared map: PIN, items and weather')
     def _():

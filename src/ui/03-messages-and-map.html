@@ -77,9 +77,10 @@
       <span class="small muted" id="mapIsNote"></span>
       <select id="mapIsKm" class="sm" aria-label="APRS-IS area" title="How far around your station to show APRS-IS traffic"></select>
       <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
-      <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
       <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
+      <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" data-of="mapMe" checked> My label</label>
       <label class="check small" title="Everything from APRS, by radio or internet: stations, gateways, digipeaters, weather stations, objects and their tracks. Aircraft, ships, buoys and weather layers stay. A focused one still shows."><input type="checkbox" id="mapAprs" checked> APRS (stations and objects)</label>
+      <label class="check small" title="Names next to stations and objects, your own objects too"><input type="checkbox" id="mapAprsNames" data-of="mapAprs" aria-label="APRS names" checked> Names</label>
       <label class="check small" title="Headlights and markers on vehicles, porch lights and lit windows, from 30 minutes before sunset to 30 minutes after sunrise where each one is"><input type="checkbox" id="mapNightLights" checked> Night lights</label>
       <label class="small" title="How bright the lights on APRS symbols are: aircraft strobes, repeater towers, emergency vehicles and night lights">Light brightness <input type="range" id="mapApLightBr" min="15" max="100" step="5" value="70" aria-label="APRS light brightness"></label>
       <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
@@ -89,6 +90,7 @@
     <div class="mapview mapsec small" data-tab="Aircraft" role="group" aria-labelledby="msAir">
       <h4 id="msAir">Aircraft</h4>
       <label class="check small" title="Show or hide aircraft. They keep being collected while hidden. While this is off there's no emergency banner or alarm either. Set up where they come from on the Configuration page."><input type="checkbox" id="mapAc" checked> Aircraft</label>
+      <label class="check small" title="Flight or tail number, and altitude, next to aircraft. Emergencies and tagged aircraft always show theirs."><input type="checkbox" id="mapAcNames" data-of="mapAc" aria-label="Aircraft names" checked> Names</label>
       <label class="check small" title="Flashing wingtip strobes and red anti-collision beacon on aircraft"><input type="checkbox" id="mapLights" checked> Aircraft lights</label>
       <label class="small" title="How bright and large the strobes and red beacon are">Light brightness <input type="range" id="mapAcLightBr" min="15" max="100" step="5" value="70" aria-label="Aircraft light brightness"></label>
       <label class="check small" title="Steady red and green navigation lights on airplanes and helicopters"><input type="checkbox" id="mapAcNav" checked> Navigation lights</label>
@@ -97,14 +99,17 @@
     <div class="mapview mapsec small" data-tab="Aircraft" data-sub role="group" aria-labelledby="msDrone">
       <h4 id="msDrone">Drones</h4>
       <label class="check small" title="Show or hide drones heard by Remote ID. They keep being tracked while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapDrones" checked> Drones</label>
+      <label class="check small" title="Names next to drones. An emergency always shows its name."><input type="checkbox" id="mapDroneNames" data-of="mapDrones" aria-label="Drone names" checked> Names</label>
       <label class="check small" title="Where each drone says its pilot is, or where it took off, with a dashed line to the drone. Only shown in this window: never on the shared map, the Roku or linked stations."><input type="checkbox" id="mapPilots" checked> Drone pilots</label>
     </div>
     </div>
     <div class="mapview mapsec small" data-tab="Marine" role="group" aria-labelledby="msSea">
       <h4 id="msSea">Marine</h4>
       <label class="check small" title="Show or hide ships. They keep being tracked while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapShips" checked> Ships</label>
+      <label class="check small" title="Names next to ships. Tagged ships under way, and highlighted or followed ones, always show theirs."><input type="checkbox" id="mapShipNames" data-of="mapShips" aria-label="Ship names" checked> Names</label>
       <label class="check small" title="Ships: running lights under way, anchor lights when stopped"><input type="checkbox" id="mapNavLights"> Running lights</label>
       <label class="check small" title="Buoys, beacons and lights sent by AIS"><input type="checkbox" id="mapAton" checked> Buoys and lights</label>
+      <label class="check small" title="Names next to buoys and lights"><input type="checkbox" id="mapAtonNames" data-of="mapAton" aria-label="Buoy names" checked> Names</label>
       <label class="check small" title="Lights flash their published pattern"><input type="checkbox" id="mapAtonFlash" checked> Light flashing</label>
       <label class="small" title="How bright and large the buoy and light glows are">Light brightness <input type="range" id="mapLightBr" min="15" max="100" step="5" value="70" aria-label="Light brightness"></label>
     </div>
@@ -130,7 +135,7 @@
       <button class="btn sm" id="mapFit">Show all</button>
       <label class="check small"><input type="checkbox" id="mapFollow" checked> Zoom to new stations</label>
       <label class="check small" title="Combine crowded stations and objects into numbered groups when zoomed out"><input type="checkbox" id="mapCluster" checked> Group crowded symbols</label>
-      <label class="check small"><input type="checkbox" id="mapNames" checked> Names</label>
+      <label class="check small" title="Turns every Names switch, and My label, on or off at once. A dash means some are on."><input type="checkbox" id="mapNames" checked> All names</label>
       <label class="small">Size <input type="range" id="mapSize" min="14" max="48" step="1" value="24" aria-label="Symbol size"></label>
       <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
       <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>

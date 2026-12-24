@@ -64,7 +64,7 @@ while (i < css.length) {
   const head = css.slice(i, b).trim(), end = block(b), body = css.slice(b, end);
   if (head.startsWith('@media')) { const inner = body.slice(1, -1); const keep = inner.split('}').filter(r => r.includes('{') && KEEP.test(r.split('{')[0]) && !/emgbar|followed/.test(r.split('{')[0])).map(r => r.trim() + '}'); if (keep.length) rules.push(head + '{' + keep.join('') + '}'); }
   else if (head.startsWith('@keyframes')) rules.push({kf:head.split(/\s+/)[1], txt:head + body});
-  else if (KEEP.test(head) && !/#map(Box)?\.(placing|dark)|emgbar|leaflet-popup|\.pp|followed|\.ovl|#mapPop|fullscreen/.test(head)) { rules.push(head + body); (body.match(/animation(-name)?:\s*([\w-]+)/g) || []).forEach(a => usedKf.add(a.split(/:\s*/)[1])); }
+  else if (KEEP.test(head) && !/#map(Box)?\.(placing|dark|nn-)|emgbar|leaflet-popup|\.pp|followed|\.ovl|#mapPop|fullscreen/.test(head)) { rules.push(head + body); (body.match(/animation(-name)?:\s*([\w-]+)/g) || []).forEach(a => usedKf.add(a.split(/:\s*/)[1])); }
   i = end;
 }
 const cssOut = rules.map(r => typeof r === 'string' ? r : (usedKf.has(r.kf) || /animation-name/.test('') ? r.txt : '')).filter(Boolean);

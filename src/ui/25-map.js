@@ -107,7 +107,7 @@ const MAP = {
   },
   note(t){ const n = ISF.noteText(), quiet = /receiving from|connecting/.test(n); $('#mapIsNote').textContent = n; $('#mapNote').textContent = t || (quiet ? '' : n); },   // all's well: only in the panel
   applyView(){
-    $('#mapBox').classList.toggle('nolabels', !$('#mapNames').checked);
+    NAMES.apply();
     $('#mapBox').classList.toggle('dark', $('#mapDark').checked); try { if (WX.names) WX.applyNames(); } catch(e){ QUIET(e); }
     $('#mapBox').classList.toggle('aclights', $('#mapLights').checked);
     $('#mapBox').style.setProperty('--acb', +$('#mapAcLightBr').value/100); $('#mapBox').style.setProperty('--apb', +$('#mapApLightBr').value/100);
@@ -479,7 +479,7 @@ $('#mapAddObj').onclick = () => {
 // as before; a favorite is a second handle on one of them, picked with its star.
 const LAYERS = {
   tab:'APRS', fav:['mapAprs', 'mapAc', 'mapShips', 'mapWx', 'mapDark'], ready:false,
-  NAMES:{mapAprs:'APRS', mapAc:'Aircraft', mapWx:'Radar', mapSnow:'Snow depth', mapWxSnow:'Snow colors', mapDark:'Dark', mapWxWarn:'Warnings', mapAton:'Buoys', mapFollow:'Zoom to new', mapCluster:'Group', mapLtgNear:'Lightning distance'},
+  NAMES:{mapAprs:'APRS', mapAc:'Aircraft', mapWx:'Radar', mapSnow:'Snow depth', mapWxSnow:'Snow colors', mapDark:'Dark', mapWxWarn:'Warnings', mapAton:'Buoys', mapFollow:'Zoom to new', mapCluster:'Group', mapLtgNear:'Lightning distance', mapAprsNames:'APRS names', mapAcNames:'Aircraft names', mapDroneNames:'Drone names', mapShipNames:'Ship names', mapAtonNames:'Buoy names'},
   name(id){ return this.NAMES[id] || document.getElementById(id).closest('label').textContent.trim(); },
   init(){
     if (this.ready || !MAP.map) return; this.ready = true;
@@ -489,7 +489,7 @@ const LAYERS = {
     const body = document.createElement('div'); body.className = 'lybody'; body.id = 'lyBody'; body.setAttribute('role', 'tabpanel'); secs.forEach(x => body.appendChild(x));
     const hint = document.createElement('p'); hint.className = 'lyhint'; hint.textContent = '★ keeps a switch on the map\'s top bar.'; body.appendChild(hint);
     p.innerHTML = ''; p.append(head, bar, body);
-    body.querySelectorAll('label.check > input[type=checkbox]').forEach(i => { const l = i.parentNode, w = document.createElement('div'); w.className = 'lyrow'; l.before(w); w.appendChild(l);
+    body.querySelectorAll('label.check > input[type=checkbox]').forEach(i => { const l = i.parentNode, w = document.createElement('div'); w.className = 'lyrow' + (i.dataset.of ? ' sub' : ''); l.before(w); w.appendChild(l);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lystar'; b.dataset.star = i.id; w.appendChild(b); });
     box.appendChild(p); box.appendChild($('#mapNote')); const f = document.createElement('div'); f.id = 'mapFav'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', 'Favorite layers'); box.appendChild(f);
     [p, f].forEach(x => { L.DomEvent.disableClickPropagation(x); L.DomEvent.disableScrollPropagation(x); });
@@ -513,14 +513,30 @@ const LAYERS = {
   },
   show(t, quiet){ this.tab = t; $$('.lytabs button').forEach(b => { const on = b.dataset.lytab === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); $$('#lyBody .mapsec').forEach(x => x.hidden = x.dataset.tab !== t); if (!quiet) saveMapPrefs(); },
   sync(){
-    if (!this.ready) return;
+    if (!this.ready) return; NAMES.sync();
     $$('#layers [data-star]').forEach(b => { const on = this.fav.includes(b.dataset.star), t = (on ? 'Take ' : 'Keep ') + this.name(b.dataset.star) + (on ? ' off the map\'s top bar' : ' on the map\'s top bar'); if (b.title === t) return; b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', String(on)); b.title = t; b.setAttribute('aria-label', t); });
-    const h = this.fav.map(id => { const i = document.getElementById(id); return i ? `<button type="button" data-fav="${id}" aria-pressed="${i.checked}"${i.disabled ? ' disabled' : ''} title="${esc(i.closest('label').title || this.name(id))}">${esc(this.name(id))}</button>` : ''; }).join('');
+    const h = this.fav.map(id => { const i = document.getElementById(id); return i ? `<button type="button" data-fav="${id}" aria-pressed="${i.indeterminate ? 'mixed' : i.checked}"${i.disabled ? ' disabled' : ''} title="${esc(i.closest('label').title || this.name(id))}">${esc(this.name(id))}</button>` : ''; }).join('');
     const f = $('#mapFav'); if (f._h !== h) { const a = document.activeElement && document.activeElement.dataset && f.contains(document.activeElement) ? document.activeElement.dataset.fav : null; f.innerHTML = f._h = h; if (a) { const b = f.querySelector(`[data-fav="${a}"]`); if (b) b.focus(); } }
   }
 };
+// 3.62.0: names are switched for each source; All names, on the Map tab, turns them all on or off, your own label too.
+const NAMES = {
+  of:{ap:'mapAprsNames', ac:'mapAcNames', dr:'mapDroneNames', sh:'mapShipNames', bu:'mapAtonNames'},
+  all(){ return Object.values(this.of).concat('mapMyLabel').map(id => document.getElementById(id)); },
+  get(){ const o = {}; for (const k in this.of) o[k] = document.getElementById(this.of[k]).checked; return o; },
+  load(p){   // before 3.62.0 one switch, names, covered every source and your label
+    for (const k in this.of) { const v = p.nm ? p.nm[k] : p.names; if (v != null) document.getElementById(this.of[k]).checked = !!v; }
+    if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel; if (!p.nm && p.names === false) $('#mapMyLabel').checked = false; this.sync();
+  },
+  set(on){ this.all().forEach(i => i.checked = on); saveMapPrefs(); this.apply(); MAP.mine(); },
+  sync(){   // a hidden source hides its names, so that switch waits
+    const n = this.all(), on = n.filter(i => i.checked).length, a = $('#mapNames'); a.checked = on === n.length; a.indeterminate = on > 0 && on < n.length;
+    n.forEach(i => { i.disabled = !document.getElementById(i.dataset.of).checked; const r = i.closest('.lyrow'); if (r) r.classList.toggle('off', i.disabled); });
+  },
+  apply(){ this.sync(); const b = $('#mapBox'), a = $('#mapNames'); b.classList.toggle('nolabels', !a.checked && !a.indeterminate); for (const k in this.of) b.classList.toggle('nn-' + k, !document.getElementById(this.of[k]).checked); }
+};
 function saveMapPrefs(){ try { EMG.check(); } catch(e){ QUIET(e); }   // the emergency banner follows the Aircraft box
-  try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){ QUIET(e); } const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, aprs:$('#mapAprs').checked, acv:$('#mapAc').checked, drv:$('#mapDrones').checked, drp:$('#mapPilots').checked, shv:$('#mapShips').checked, panel:!MAP.ctlHidden, tab:LAYERS.tab, fav:LAYERS.fav, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, wxsnow:$('#mapWxSnow').checked, snow:$('#mapSnow').checked, snowop:+$('#mapSnowOp').value, wxtop:$('#mapWxTop').checked, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value, acbr:+$('#mapAcLightBr').value, apbr:+$('#mapApLightBr').value})); } catch(e){ QUIET(e); } }
+  try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){ QUIET(e); } const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, nm:NAMES.get(), mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, aprs:$('#mapAprs').checked, acv:$('#mapAc').checked, drv:$('#mapDrones').checked, drp:$('#mapPilots').checked, shv:$('#mapShips').checked, panel:!MAP.ctlHidden, tab:LAYERS.tab, fav:LAYERS.fav, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, wxsnow:$('#mapWxSnow').checked, snow:$('#mapSnow').checked, snowop:+$('#mapSnowOp').value, wxtop:$('#mapWxTop').checked, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value, acbr:+$('#mapAcLightBr').value, apbr:+$('#mapApLightBr').value})); } catch(e){ QUIET(e); } }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){ QUIET(e); }
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -533,12 +549,11 @@ function loadMapPrefs(){
   $('#mapIsKm').value = String(km);
   $('#mapIsUnit').textContent = mi ? 'miles' : 'km';
   if (p.zoomNew != null) $('#mapFollow').checked = !!p.zoomNew;
-  if (p.names != null) $('#mapNames').checked = !!p.names;
+  NAMES.load(p);
   MAP.ctlHidden = !p.panel; if (p.tab) LAYERS.tab = p.tab; if (Array.isArray(p.fav)) LAYERS.fav = p.fav.filter(id => document.getElementById(id));   // the panel is closed until it's opened (before 3.60.0 the controls sat above the map)
   if (p.cluster != null) $('#mapCluster').checked = !!p.cluster;
   if (p.stale != null) $('#mapStale').value = p.stale;
   if (p.dark != null) $('#mapDark').checked = !!p.dark;
-  if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
   if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me; if (p.aprs != null && $('#mapAprs').checked !== !!p.aprs) { $('#mapAprs').checked = !!p.aprs; if (MAP.map) setTimeout(() => { MAP.redrawAll(); MAP.towerGroups(); }, 0); }   // objects drawn before the saved choice loaded
   if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.wxsnow != null) $('#mapWxSnow').checked = !!p.wxsnow; if (p.snow != null) $('#mapSnow').checked = !!p.snow; if (p.snowop != null) $('#mapSnowOp').value = p.snowop; if (p.wxtop != null) $('#mapWxTop').checked = !!p.wxtop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.ltg != null) $('#mapLtg').checked = !!p.ltg; if (p.ltgop != null) $('#mapLtgOp').value = p.ltgop; if (p.ltgnear != null) $('#mapLtgNear').checked = !!p.ltgnear; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
   if (p.drv != null) $('#mapDrones').checked = !!p.drv; if (p.drp != null) $('#mapPilots').checked = !!p.drp;

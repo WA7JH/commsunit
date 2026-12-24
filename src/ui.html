@@ -58,7 +58,7 @@ html.night{background:#000;--chassis:#000;--panel:#0B0F14;--well:#000;--raised:#
 .nav.on{background:var(--raised);color:var(--ink);box-shadow:inset 3px 0 0 var(--amber)}
 .nav .dot{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--green);display:none}
 .nav .dot.show{display:block}
-.navrow{display:flex;align-items:center}.navrow .nav{flex:1;min-width:0}.navpin{display:none;background:none;border:0;cursor:pointer;color:var(--muted);font-size:16px;padding:4px 7px;border-radius:6px}.navpin[aria-pressed="true"]{color:#F5C542}.navpin:hover{background:var(--panel)}.rail.edit .navpin{display:block}#navEdit{margin:8px 10px 0;align-self:flex-start}#navMore:not([hidden]){border-left:1px solid var(--line);margin-left:14px}#navMoreBtn[aria-expanded="true"]{color:var(--ink)}
+.navrow{display:flex;align-items:center}.navrow .nav{flex:1;min-width:0}.navpin{display:none;background:none;border:0;cursor:pointer;color:var(--muted);font-size:16px;padding:4px 7px;border-radius:6px}.navpin[aria-pressed="true"]{color:var(--accent)}.navpin:hover{background:var(--panel)}.rail.edit .navpin{display:block}#navEdit{margin:8px 10px 0;align-self:flex-start}#navMore:not([hidden]){border-left:1px solid var(--line);margin-left:14px}#navMoreBtn[aria-expanded="true"]{color:var(--ink)}
 @media (max-width:820px){.navpin,#navEdit{display:none !important}}
 .rail .foot{margin-top:auto;padding:12px 8px 0;font-size:11.5px;color:var(--faint);word-break:break-all}
 .rail .foot button{margin-top:6px}
@@ -462,6 +462,11 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 @media (prefers-reduced-motion: reduce){.vico.flash .fa,.vico.flash .fb,.vico.flash .fbeacon{animation:none}}
 #mapBox.placing{cursor:crosshair}
 #mapBox.nolabels .lab{display:none}
+/* 3.62.0: names off for one source (nolabels is every source off). Emergencies, highlights and the APRS and squawk tags stay, as before. */
+#mapBox.nn-ap .leaflet-marker-icon:not(.ac,.ship,.drone,.aton,.me,.keeplab) .lab,#mapBox.nn-ac .ac:not(.keeplab,.hasband) .lab,#mapBox.nn-dr .drone:not(.keeplab) .lab,#mapBox.nn-sh .ship:not(.keeplab,.hasband) .lab,#mapBox.nn-bu .aton .lab{display:none}
+#mapBox.nn-ac .ac.hasband .lab,#mapBox.nn-sh .ship.hasband .lab{background:none;padding:0}
+#mapBox.nn-ac .ac.hasband:not(.keeplab) .nm,#mapBox.nn-sh .ship.hasband:not(.keeplab) .nm{display:none}
+#mapBox.nn-ac .ac.hasband .band,#mapBox.nn-sh .ship.hasband .band{margin-left:0}
 #mapBox.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
 #mapBox.dark{background:#1a1f24}
 .mapview{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:10px}
@@ -488,7 +493,18 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 @media (prefers-reduced-motion: reduce){.acico.cg > path,.acico.law > path,.acico.fire > path,.acico.med > path{animation:none}}
 section[data-page="map"]:fullscreen{background:var(--chassis);padding:14px;overflow:auto}
 section[data-page="map"]:fullscreen #mapBox{height:calc(100vh - 30px)}
-.clockchip .utc{color:var(--muted);font-weight:500;margin-left:8px}.clockchip{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;cursor:default}
+/* 3.62.0: the clocks at the top, and their menu */
+.clocks{display:flex;align-items:center;background:none;border:1px solid transparent;border-radius:10px;padding:2px 8px;margin-right:4px;cursor:pointer;text-align:left}.clocks[hidden]{display:none}
+.clocks:hover,.clocks[aria-expanded="true"]{background:var(--raised);border-color:var(--line2)}
+.ck{display:flex;flex-direction:column;color:var(--accent);font-family:var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.ck:not(.x){align-items:center}
+.ck b{font-size:26px;line-height:1.05;font-weight:700}.ck b small{font-size:12px;margin-left:3px}.ck span{font-size:14px;line-height:1.3;font-weight:700}
+.ck.x{border-left:1px solid var(--line2);margin-left:10px;padding-left:12px}.ck.x b{font-size:20px;line-height:1.3}.ck.x span{font-size:13px;font-weight:500;color:var(--muted);max-width:110px;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:700px){.top{flex-wrap:wrap}.top .right{flex-basis:100%}.clocks{flex-wrap:wrap;justify-content:flex-end;row-gap:6px;margin-right:0}}
+.clocks .car{color:var(--muted);font-size:12px;margin-left:8px}
+#clockMenu{position:fixed;z-index:1600;width:372px;max-width:calc(100vw - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.55);padding:14px}#clockMenu[hidden]{display:none}
+#clockMenu h2{font-size:15px;margin:0 0 4px}.ckrow{display:flex;align-items:center;gap:8px;min-height:42px;padding:6px 0;border-bottom:1px solid var(--line)}.ckrow .n{flex:1;min-width:0}.ckrow .n small{display:block;color:var(--muted);font-size:12px;line-height:1.35}
+.ckrow .t{color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.ckrow input[type=text]{width:100%;padding:3px 7px}.ckrow button{flex:none;width:32px;height:32px;padding:0;justify-content:center}
+#clockMenu .l{margin-top:12px}
 .mapclock{background:rgba(20,27,33,.78);color:#e8eef2;font:600 13px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:5px 8px;border-radius:6px;pointer-events:none}
 #mapBox:fullscreen{width:100vw;height:100vh;border-radius:0}
 .mapfull-ctl a{display:flex!important;align-items:center;justify-content:center}
@@ -527,12 +543,13 @@ section[data-page="map"].ctlhidden .mapctl{display:none !important}
 #mapBox .lybody .mapsec{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:0;border:0;border-radius:0}#mapBox .lybody .mapsec[hidden]{display:none}
 #mapBox .lybody .mapsec h4{display:none}#mapBox .lybody .mapsec[data-sub] h4{display:block;margin:10px 0 0}
 .lybody input[type=range]{width:130px;float:right}.lybody select{max-width:100%}
-.lyrow{display:flex;align-items:center;gap:6px}.lyrow label.check{flex:1}
-.lystar{background:none;border:0;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:3px 6px;border-radius:6px}.lystar[aria-pressed="true"]{color:#F5C542}.lystar:hover{background:var(--raised)}
+.lyrow{display:flex;align-items:center;gap:6px}.lyrow label.check{flex:1}.lyrow.sub{padding-left:26px}.lyrow.off label{opacity:.5}
+.lystar{background:none;border:0;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:3px 6px;border-radius:6px}.lystar[aria-pressed="true"]{color:var(--accent)}.lystar:hover{background:var(--raised)}
 .lyhint{color:var(--muted);font-size:12.5px;margin:10px 0 0}
 #mapFav{position:absolute;top:12px;left:112px;right:140px;z-index:1100;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 #mapFav button{pointer-events:auto;display:flex;align-items:center;gap:6px;background:rgba(16,22,27,.88);color:#B9C6CF;border:1px solid #344652;border-radius:999px;padding:5px 11px;font:600 12.5px/1.2 var(--body);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 #mapFav button::before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid #7C8B96;box-sizing:border-box}
+#mapFav button[aria-pressed="mixed"]{color:#fff;border-color:var(--accent)}#mapFav button[aria-pressed="mixed"]::before{border-color:var(--accent);background:linear-gradient(var(--accent),var(--accent)) center/100% 3px no-repeat}
 #mapFav button[aria-pressed="true"]{color:#fff;border-color:var(--accent)}#mapFav button[aria-pressed="true"]::before{background:var(--accent);border-color:var(--accent)}
 #mapBox #mapNote{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:1050;margin:0 !important;max-width:70%;background:rgba(16,22,27,.92);color:#E4ECF0;border:1px solid #344652;border-radius:10px;padding:7px 13px;font:500 13px/1.35 var(--body);pointer-events:none}#mapBox #mapNote:empty{display:none}
 #mapBox.placing::after{content:'+';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:900;font:300 34px/1 var(--body);color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
@@ -946,10 +963,11 @@ section[data-page="map"].on{margin:-10px -12px 0}
     <span class="small" id="demoNote" style="color:var(--amber)"></span>
     <button class="btn sm" id="demoBarExit" type="button">Exit presentation mode</button>
   </div>
+  <div id="clockMenu" role="dialog" aria-label="Clocks" hidden></div>
   <header class="top">
     <div><h1 id="pageTitle">Station</h1><div class="sub" id="pageSub"></div></div>
     <div class="right" id="topChips">
-      <span class="chip clockchip" id="chipClock" title="Local time on this computer"></span>
+      <button class="clocks" id="chipClock" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="clockMenu"></button>
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
       <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
       <button class="chip nightbtn" id="nightBtn" type="button" aria-pressed="false" title="Night mode: dim red, to keep your night vision (Ctrl+Shift+N)" aria-label="Night mode">☾</button>
@@ -1035,7 +1053,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with the TNC running</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="nightAuto" data-nosave> Night mode at sunset, off at sunrise (at the station's position). The ☾ button at the top, or Ctrl+Shift+N, switches it by hand.</label>
         <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
-        <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select><label class="check small" style="margin-top:6px"><input type="checkbox" id="setUtc" checked> Show UTC next to the local time</label></div>
+        <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select><label class="check small" style="margin-top:6px"><input type="checkbox" id="setUtc" checked> Show UTC with the local time</label><div class="hint" style="margin-top:4px">Click the clock at the top to add clocks for other time zones.</div></div>
         <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>
         <p class="hint" style="margin-top:4px"><a href="#" data-issue="problem">Report a problem</a> · <a href="#" data-issue="idea">Suggest a feature</a> · <a href="#" data-report>Copy a problem report</a> · <a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
         <p class="hint" style="margin-top:8px">Automatic starts use the options you last started the TNC with. Right-click the tray icon to open the window, start or stop the TNC, or quit.</p>
@@ -1150,9 +1168,10 @@ section[data-page="map"].on{margin:-10px -12px 0}
       <span class="small muted" id="mapIsNote"></span>
       <select id="mapIsKm" class="sm" aria-label="APRS-IS area" title="How far around your station to show APRS-IS traffic"></select>
       <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
-      <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
       <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
+      <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" data-of="mapMe" checked> My label</label>
       <label class="check small" title="Everything from APRS, by radio or internet: stations, gateways, digipeaters, weather stations, objects and their tracks. Aircraft, ships, buoys and weather layers stay. A focused one still shows."><input type="checkbox" id="mapAprs" checked> APRS (stations and objects)</label>
+      <label class="check small" title="Names next to stations and objects, your own objects too"><input type="checkbox" id="mapAprsNames" data-of="mapAprs" aria-label="APRS names" checked> Names</label>
       <label class="check small" title="Headlights and markers on vehicles, porch lights and lit windows, from 30 minutes before sunset to 30 minutes after sunrise where each one is"><input type="checkbox" id="mapNightLights" checked> Night lights</label>
       <label class="small" title="How bright the lights on APRS symbols are: aircraft strobes, repeater towers, emergency vehicles and night lights">Light brightness <input type="range" id="mapApLightBr" min="15" max="100" step="5" value="70" aria-label="APRS light brightness"></label>
       <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
@@ -1162,6 +1181,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
     <div class="mapview mapsec small" data-tab="Aircraft" role="group" aria-labelledby="msAir">
       <h4 id="msAir">Aircraft</h4>
       <label class="check small" title="Show or hide aircraft. They keep being collected while hidden. While this is off there's no emergency banner or alarm either. Set up where they come from on the Configuration page."><input type="checkbox" id="mapAc" checked> Aircraft</label>
+      <label class="check small" title="Flight or tail number, and altitude, next to aircraft. Emergencies and tagged aircraft always show theirs."><input type="checkbox" id="mapAcNames" data-of="mapAc" aria-label="Aircraft names" checked> Names</label>
       <label class="check small" title="Flashing wingtip strobes and red anti-collision beacon on aircraft"><input type="checkbox" id="mapLights" checked> Aircraft lights</label>
       <label class="small" title="How bright and large the strobes and red beacon are">Light brightness <input type="range" id="mapAcLightBr" min="15" max="100" step="5" value="70" aria-label="Aircraft light brightness"></label>
       <label class="check small" title="Steady red and green navigation lights on airplanes and helicopters"><input type="checkbox" id="mapAcNav" checked> Navigation lights</label>
@@ -1170,14 +1190,17 @@ section[data-page="map"].on{margin:-10px -12px 0}
     <div class="mapview mapsec small" data-tab="Aircraft" data-sub role="group" aria-labelledby="msDrone">
       <h4 id="msDrone">Drones</h4>
       <label class="check small" title="Show or hide drones heard by Remote ID. They keep being tracked while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapDrones" checked> Drones</label>
+      <label class="check small" title="Names next to drones. An emergency always shows its name."><input type="checkbox" id="mapDroneNames" data-of="mapDrones" aria-label="Drone names" checked> Names</label>
       <label class="check small" title="Where each drone says its pilot is, or where it took off, with a dashed line to the drone. Only shown in this window: never on the shared map, the Roku or linked stations."><input type="checkbox" id="mapPilots" checked> Drone pilots</label>
     </div>
     </div>
     <div class="mapview mapsec small" data-tab="Marine" role="group" aria-labelledby="msSea">
       <h4 id="msSea">Marine</h4>
       <label class="check small" title="Show or hide ships. They keep being tracked while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapShips" checked> Ships</label>
+      <label class="check small" title="Names next to ships. Tagged ships under way, and highlighted or followed ones, always show theirs."><input type="checkbox" id="mapShipNames" data-of="mapShips" aria-label="Ship names" checked> Names</label>
       <label class="check small" title="Ships: running lights under way, anchor lights when stopped"><input type="checkbox" id="mapNavLights"> Running lights</label>
       <label class="check small" title="Buoys, beacons and lights sent by AIS"><input type="checkbox" id="mapAton" checked> Buoys and lights</label>
+      <label class="check small" title="Names next to buoys and lights"><input type="checkbox" id="mapAtonNames" data-of="mapAton" aria-label="Buoy names" checked> Names</label>
       <label class="check small" title="Lights flash their published pattern"><input type="checkbox" id="mapAtonFlash" checked> Light flashing</label>
       <label class="small" title="How bright and large the buoy and light glows are">Light brightness <input type="range" id="mapLightBr" min="15" max="100" step="5" value="70" aria-label="Light brightness"></label>
     </div>
@@ -1203,7 +1226,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
       <button class="btn sm" id="mapFit">Show all</button>
       <label class="check small"><input type="checkbox" id="mapFollow" checked> Zoom to new stations</label>
       <label class="check small" title="Combine crowded stations and objects into numbered groups when zoomed out"><input type="checkbox" id="mapCluster" checked> Group crowded symbols</label>
-      <label class="check small"><input type="checkbox" id="mapNames" checked> Names</label>
+      <label class="check small" title="Turns every Names switch, and My label, on or off at once. A dash means some are on."><input type="checkbox" id="mapNames" checked> All names</label>
       <label class="small">Size <input type="range" id="mapSize" min="14" max="48" step="1" value="24" aria-label="Symbol size"></label>
       <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
       <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>
@@ -4580,25 +4603,69 @@ async function loadAppSettings(){
   try { APPSET = await api('/api/settings'); } catch(e){ return; }
   $('#setClose').value = APPSET.keepRunning ? 'keep' : 'stop'; $('#setAuto').checked = APPSET.autoStart; $('#setRestart').checked = APPSET.autoRestart !== false; $('#setLogin').checked = APPSET.runAtLogin;
   UNITS = APPSET.units || 'mi'; $('#setUnits').value = UNITS;
-  CLOCK.fmt = APPSET.clock || '24'; CLOCK.utc = APPSET.clockUtc !== false; $('#setClock').value = CLOCK.fmt; $('#setUtc').checked = CLOCK.utc; CLOCK.tick(); PURPOSE.render();
+  CLOCK.fmt = APPSET.clock || '24'; CLOCK.utc = APPSET.clockUtc !== false; CLOCK.load(APPSET.clocks); $('#setClock').value = CLOCK.fmt; $('#setUtc').checked = CLOCK.utc; CLOCK.tick(); PURPOSE.render();
 }
 async function saveAppSetting(o){ try { APPSET = await api('/api/settings', o); toast('Saved'); } catch(e){ toast(e.message, true); } }
 $('#setClose').onchange = () => saveAppSetting({keepRunning: $('#setClose').value==='keep'});
 $('#setAuto').onchange = () => saveAppSetting({autoStart: $('#setAuto').checked});
 $('#setRestart').onchange = () => saveAppSetting({autoRestart: $('#setRestart').checked});
-$('#setClock').onchange = async () => { CLOCK.fmt = $('#setClock').value; CLOCK.tick(); await saveAppSetting({clock: CLOCK.fmt}); };
-$('#setUtc').onchange = async () => { CLOCK.utc = $('#setUtc').checked; CLOCK.tick(); await saveAppSetting({clockUtc: CLOCK.utc}); };
+$('#setClock').onchange = () => { CLOCK.fmt = $('#setClock').value; CLOCK.tick(); saveAppSetting({clock: CLOCK.fmt}); };
+$('#setUtc').onchange = () => { CLOCK.utc = $('#setUtc').checked; CLOCK.tick(); saveAppSetting({clockUtc: CLOCK.utc}); };
 // 3.48.0: a clock, local time, 24- or 12-hour (App behavior), at the top and on the map (useful in full screen)
+// 3.62.0: bigger, with UTC under it and up to three more time zones next to it, chosen in the menu it opens
 const CLOCK = {
-  fmt:'24', utc:true,
+  fmt:'24', utc:true, list:[], max:3, fs:{},
+  US:[['America/New_York','Eastern'],['America/Chicago','Central'],['America/Denver','Mountain'],['America/Phoenix','Arizona'],['America/Los_Angeles','Pacific'],['America/Anchorage','Alaska'],['Pacific/Honolulu','Hawaii'],['America/Puerto_Rico','Puerto Rico'],['Pacific/Guam','Guam']],
+  WORLD:[['Europe/London','London'],['Europe/Berlin','Berlin'],['Asia/Tokyo','Tokyo'],['Australia/Sydney','Sydney'],['Pacific/Auckland','Auckland']],
+  f(o){ const k = JSON.stringify(o); return this.fs[k] || (this.fs[k] = new Intl.DateTimeFormat(o.en ? 'en-US' : [], o)); },   // kept: making one each second is slow
   utcText(d, secs){ return this.utc && this.fmt !== 'off' ? d.toISOString().slice(11, secs ? 19 : 16) + ' UTC' : ''; },   // 3.49.0, always 24-hour
-  text(d, secs){ if (this.fmt === 'off') return ''; return d.toLocaleTimeString([], {hour: this.fmt === '12' ? 'numeric' : '2-digit', minute:'2-digit', second: secs ? '2-digit' : undefined, hour12: this.fmt === '12'}); },
+  text(d, secs, z){ if (this.fmt === 'off') return ''; const h = this.fmt === '12'; return this.f({hour: h ? 'numeric' : '2-digit', minute:'2-digit', second: secs ? '2-digit' : undefined, hourCycle: h ? 'h12' : 'h23', timeZone:z}).format(d); },
+  date(d, z){ return this.f({weekday:'long', month:'long', day:'numeric', timeZone:z}).format(d); },
+  dif(d, z){ return this.date(d, z) === this.date(d) ? '' : ' ' + this.f({weekday:'short', timeZone:z}).format(d); },   // the day, when it's another one there
+  off(d, z){   // how far ahead or behind, in words
+    const at = t => { const p = {}; this.f({en:1, timeZone:t, hourCycle:'h23', year:'numeric', month:'numeric', day:'numeric', hour:'numeric', minute:'numeric'}).formatToParts(d).forEach(x => p[x.type] = +x.value); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute); };
+    const h = (at(z) - at()) / 36e5, n = Math.abs(h); return !h ? 'Same time as you' : +n.toFixed(2) + (n === 1 ? ' hour ' : ' hours ') + (h > 0 ? 'ahead of you' : 'behind you');
+  },
+  load(t){ let l = []; try { l = JSON.parse(t || '[]'); } catch(e){ QUIET(e); }
+    this.list = (Array.isArray(l) ? l : []).filter(c => { try { return !!c && typeof c.z === 'string' && !!this.f({timeZone:c.z, hour:'numeric'}); } catch(e){ QUIET(e); return false; } }).slice(0, this.max).map(c => ({z:c.z, n:String(c.n || c.z).slice(0, 20)})); },
   tick(){
-    const d = new Date(), t = this.text(d, true), u = this.utcText(d, true), c = $('#chipClock');
-    if (c) { c.innerHTML = '<span>' + esc(t) + '</span>' + (u ? '<span class="utc">' + u + '</span>' : ''); c.hidden = !t; const day = z => d.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric', timeZone:z}); c.title = 'Local time · ' + day() + (u ? '\nUTC · ' + day('UTC') : ''); }
+    const d = new Date(), t = this.text(d, true), u = this.utcText(d, true), c = $('#chipClock'), ap = x => esc(x).replace(/\s([AP]M)$/i, '<small>$1</small>');
+    if (c) {
+      c.innerHTML = `<span class="ck"><b>${ap(t)}</b>${u ? `<span class="utc">${u + this.dif(d, 'UTC')}</span>` : ''}</span>` + this.list.map(x => `<span class="ck x"><b>${ap(this.text(d, false, x.z))}</b><span>${esc(x.n) + this.dif(d, x.z)}</span></span>`).join('') + '<span class="car" aria-hidden="true">▾</span>';
+      c.hidden = !t; c.title = ['Local time · ' + this.date(d)].concat(u ? 'UTC · ' + this.date(d, 'UTC') : [], this.list.map(x => x.n + ' · ' + this.date(d, x.z)), 'Click to add or change clocks').join('\n');
+      if (!t && !$('#clockMenu').hidden) this.open(false);
+    }
+    $$('#clockMenu [data-ckt]').forEach(e => { const z = e.dataset.ckt; e.textContent = z === 'UTC' ? d.toISOString().slice(11, 16) + this.dif(d, 'UTC') : this.text(d, false, z || undefined) + (z ? this.dif(d, z) : ''); });
     const m = document.getElementById('mapClock'); if (m) { m.textContent = [this.text(d, false), this.utcText(d, false)].filter(Boolean).join(' · '); m.hidden = !t; }
-  }
+  },
+  async save(o){ this.tick(); this.place(); try { APPSET = await api('/api/settings', o); } catch(e){ toast(e.message, true); } },
+  saveList(){ return this.save({clocks: JSON.stringify(this.list)}); },
+  menu(){
+    const d = new Date(), full = this.list.length >= this.max, o = l => l.map(([z, n, t]) => `<option value="${esc(z)}" data-n="${esc(n)}">${esc(t || n)}</option>`).join('');
+    const every = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).map(z => [z, z.split('/').pop().replace(/_/g, ' '), z.replace(/_/g, ' ')]);
+    $('#clockMenu').innerHTML = `<h2>Clocks</h2><div class="ckrow"><div class="n">Local<small>This computer's time</small></div><span class="t" data-ckt=""></span></div>
+      <div class="ckrow"><label class="check n"><input type="checkbox" id="ckUtc"${this.utc ? ' checked' : ''}> Show UTC under local time</label><span class="t" data-ckt="UTC"></span></div>`
+      + this.list.map((c, i) => `<div class="ckrow"><div class="n"><input type="text" maxlength="20" data-ckn="${i}" value="${esc(c.n)}" aria-label="Name of clock ${i + 1}"><small>${this.off(d, c.z)}</small></div><span class="t" data-ckt="${esc(c.z)}"></span><button class="btn sm" type="button" data-ckup="${i}" title="Move it left" aria-label="Move ${esc(c.n)} left"${i ? '' : ' disabled'}>↑</button><button class="btn sm" type="button" data-ckx="${i}" title="Remove it" aria-label="Remove ${esc(c.n)}">✕</button></div>`).join('')
+      + `<label class="l" for="ckAdd">Add a clock</label><select id="ckAdd"${full ? ' disabled' : ''}><option value="">${full ? 'Three is the most: remove one first' : 'Choose a time zone…'}</option><optgroup label="United States">${o(this.US)}</optgroup><optgroup label="World">${o(this.WORLD)}</optgroup><optgroup label="Every time zone">${o(every)}</optgroup></select>
+      <label class="l" for="ckFmt">Time format</label><select id="ckFmt"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option></select><p class="hint" style="margin:8px 0 0">UTC is always 24-hour. Daylight saving time is handled for every zone.</p>`;
+    $('#ckFmt').value = this.fmt; this.tick(); this.place();
+  },
+  place(){ const m = $('#clockMenu'); if (m.hidden) return; const r = $('#chipClock').getBoundingClientRect(), y = r.bottom + 6; m.style.top = y + 'px'; m.style.maxHeight = Math.max(160, innerHeight - y - 8) + 'px'; m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px'; },
+  open(on){ const m = $('#clockMenu'); m.hidden = !on; $('#chipClock').setAttribute('aria-expanded', String(!!on)); if (on) this.menu(); }
 };
+$('#chipClock').onclick = () => { CLOCK.open($('#clockMenu').hidden); if (!$('#clockMenu').hidden) $('#ckUtc').focus(); };
+$('#clockMenu').addEventListener('input', e => { const i = e.target.dataset.ckn; if (i != null) { CLOCK.list[i].n = e.target.value; CLOCK.tick(); } });
+$('#clockMenu').addEventListener('change', e => { const t = e.target;
+  if (t.dataset.ckn != null) { const c = CLOCK.list[t.dataset.ckn]; if (!c.n.trim()) t.value = c.n = c.z.split('/').pop().replace(/_/g, ' ').slice(0, 20); CLOCK.saveList(); }
+  else if (t.id === 'ckUtc') { CLOCK.utc = $('#setUtc').checked = t.checked; CLOCK.save({clockUtc: CLOCK.utc}); }
+  else if (t.id === 'ckFmt') { CLOCK.fmt = $('#setClock').value = t.value; CLOCK.save({clock: CLOCK.fmt}); }
+  else if (t.id === 'ckAdd' && t.value) { CLOCK.list.push({z:t.value, n:t.selectedOptions[0].dataset.n.slice(0, 20)}); CLOCK.menu(); $('#clockMenu [data-ckn="' + (CLOCK.list.length - 1) + '"]').focus(); CLOCK.saveList(); } });
+$('#clockMenu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const l = CLOCK.list;
+  if (b.dataset.ckx != null) l.splice(+b.dataset.ckx, 1); else { const i = +b.dataset.ckup; [l[i - 1], l[i]] = [l[i], l[i - 1]]; }
+  CLOCK.menu(); $('#ckAdd').focus(); CLOCK.saveList(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#clockMenu').hidden) { CLOCK.open(false); $('#chipClock').focus(); } });
+document.addEventListener('pointerdown', e => { if (!$('#clockMenu').hidden && !e.target.closest('#clockMenu,#chipClock')) CLOCK.open(false); }, true);
+window.addEventListener('resize', () => CLOCK.place());
 setInterval(() => CLOCK.tick(), 1000); CLOCK.tick();
 $('#setDwLog').onclick = e => { e.preventDefault(); openDwLog(); };
 // 3.33.1: CommsUnit's own log, newest at the bottom
@@ -9537,7 +9604,7 @@ const MAP = {
   },
   note(t){ const n = ISF.noteText(), quiet = /receiving from|connecting/.test(n); $('#mapIsNote').textContent = n; $('#mapNote').textContent = t || (quiet ? '' : n); },   // all's well: only in the panel
   applyView(){
-    $('#mapBox').classList.toggle('nolabels', !$('#mapNames').checked);
+    NAMES.apply();
     $('#mapBox').classList.toggle('dark', $('#mapDark').checked); try { if (WX.names) WX.applyNames(); } catch(e){ QUIET(e); }
     $('#mapBox').classList.toggle('aclights', $('#mapLights').checked);
     $('#mapBox').style.setProperty('--acb', +$('#mapAcLightBr').value/100); $('#mapBox').style.setProperty('--apb', +$('#mapApLightBr').value/100);
@@ -9909,7 +9976,7 @@ $('#mapAddObj').onclick = () => {
 // as before; a favorite is a second handle on one of them, picked with its star.
 const LAYERS = {
   tab:'APRS', fav:['mapAprs', 'mapAc', 'mapShips', 'mapWx', 'mapDark'], ready:false,
-  NAMES:{mapAprs:'APRS', mapAc:'Aircraft', mapWx:'Radar', mapSnow:'Snow depth', mapWxSnow:'Snow colors', mapDark:'Dark', mapWxWarn:'Warnings', mapAton:'Buoys', mapFollow:'Zoom to new', mapCluster:'Group', mapLtgNear:'Lightning distance'},
+  NAMES:{mapAprs:'APRS', mapAc:'Aircraft', mapWx:'Radar', mapSnow:'Snow depth', mapWxSnow:'Snow colors', mapDark:'Dark', mapWxWarn:'Warnings', mapAton:'Buoys', mapFollow:'Zoom to new', mapCluster:'Group', mapLtgNear:'Lightning distance', mapAprsNames:'APRS names', mapAcNames:'Aircraft names', mapDroneNames:'Drone names', mapShipNames:'Ship names', mapAtonNames:'Buoy names'},
   name(id){ return this.NAMES[id] || document.getElementById(id).closest('label').textContent.trim(); },
   init(){
     if (this.ready || !MAP.map) return; this.ready = true;
@@ -9919,7 +9986,7 @@ const LAYERS = {
     const body = document.createElement('div'); body.className = 'lybody'; body.id = 'lyBody'; body.setAttribute('role', 'tabpanel'); secs.forEach(x => body.appendChild(x));
     const hint = document.createElement('p'); hint.className = 'lyhint'; hint.textContent = '★ keeps a switch on the map\'s top bar.'; body.appendChild(hint);
     p.innerHTML = ''; p.append(head, bar, body);
-    body.querySelectorAll('label.check > input[type=checkbox]').forEach(i => { const l = i.parentNode, w = document.createElement('div'); w.className = 'lyrow'; l.before(w); w.appendChild(l);
+    body.querySelectorAll('label.check > input[type=checkbox]').forEach(i => { const l = i.parentNode, w = document.createElement('div'); w.className = 'lyrow' + (i.dataset.of ? ' sub' : ''); l.before(w); w.appendChild(l);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lystar'; b.dataset.star = i.id; w.appendChild(b); });
     box.appendChild(p); box.appendChild($('#mapNote')); const f = document.createElement('div'); f.id = 'mapFav'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', 'Favorite layers'); box.appendChild(f);
     [p, f].forEach(x => { L.DomEvent.disableClickPropagation(x); L.DomEvent.disableScrollPropagation(x); });
@@ -9943,14 +10010,30 @@ const LAYERS = {
   },
   show(t, quiet){ this.tab = t; $$('.lytabs button').forEach(b => { const on = b.dataset.lytab === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); $$('#lyBody .mapsec').forEach(x => x.hidden = x.dataset.tab !== t); if (!quiet) saveMapPrefs(); },
   sync(){
-    if (!this.ready) return;
+    if (!this.ready) return; NAMES.sync();
     $$('#layers [data-star]').forEach(b => { const on = this.fav.includes(b.dataset.star), t = (on ? 'Take ' : 'Keep ') + this.name(b.dataset.star) + (on ? ' off the map\'s top bar' : ' on the map\'s top bar'); if (b.title === t) return; b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', String(on)); b.title = t; b.setAttribute('aria-label', t); });
-    const h = this.fav.map(id => { const i = document.getElementById(id); return i ? `<button type="button" data-fav="${id}" aria-pressed="${i.checked}"${i.disabled ? ' disabled' : ''} title="${esc(i.closest('label').title || this.name(id))}">${esc(this.name(id))}</button>` : ''; }).join('');
+    const h = this.fav.map(id => { const i = document.getElementById(id); return i ? `<button type="button" data-fav="${id}" aria-pressed="${i.indeterminate ? 'mixed' : i.checked}"${i.disabled ? ' disabled' : ''} title="${esc(i.closest('label').title || this.name(id))}">${esc(this.name(id))}</button>` : ''; }).join('');
     const f = $('#mapFav'); if (f._h !== h) { const a = document.activeElement && document.activeElement.dataset && f.contains(document.activeElement) ? document.activeElement.dataset.fav : null; f.innerHTML = f._h = h; if (a) { const b = f.querySelector(`[data-fav="${a}"]`); if (b) b.focus(); } }
   }
 };
+// 3.62.0: names are switched for each source; All names, on the Map tab, turns them all on or off, your own label too.
+const NAMES = {
+  of:{ap:'mapAprsNames', ac:'mapAcNames', dr:'mapDroneNames', sh:'mapShipNames', bu:'mapAtonNames'},
+  all(){ return Object.values(this.of).concat('mapMyLabel').map(id => document.getElementById(id)); },
+  get(){ const o = {}; for (const k in this.of) o[k] = document.getElementById(this.of[k]).checked; return o; },
+  load(p){   // before 3.62.0 one switch, names, covered every source and your label
+    for (const k in this.of) { const v = p.nm ? p.nm[k] : p.names; if (v != null) document.getElementById(this.of[k]).checked = !!v; }
+    if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel; if (!p.nm && p.names === false) $('#mapMyLabel').checked = false; this.sync();
+  },
+  set(on){ this.all().forEach(i => i.checked = on); saveMapPrefs(); this.apply(); MAP.mine(); },
+  sync(){   // a hidden source hides its names, so that switch waits
+    const n = this.all(), on = n.filter(i => i.checked).length, a = $('#mapNames'); a.checked = on === n.length; a.indeterminate = on > 0 && on < n.length;
+    n.forEach(i => { i.disabled = !document.getElementById(i.dataset.of).checked; const r = i.closest('.lyrow'); if (r) r.classList.toggle('off', i.disabled); });
+  },
+  apply(){ this.sync(); const b = $('#mapBox'), a = $('#mapNames'); b.classList.toggle('nolabels', !a.checked && !a.indeterminate); for (const k in this.of) b.classList.toggle('nn-' + k, !document.getElementById(this.of[k]).checked); }
+};
 function saveMapPrefs(){ try { EMG.check(); } catch(e){ QUIET(e); }   // the emergency banner follows the Aircraft box
-  try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){ QUIET(e); } const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, aprs:$('#mapAprs').checked, acv:$('#mapAc').checked, drv:$('#mapDrones').checked, drp:$('#mapPilots').checked, shv:$('#mapShips').checked, panel:!MAP.ctlHidden, tab:LAYERS.tab, fav:LAYERS.fav, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, wxsnow:$('#mapWxSnow').checked, snow:$('#mapSnow').checked, snowop:+$('#mapSnowOp').value, wxtop:$('#mapWxTop').checked, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value, acbr:+$('#mapAcLightBr').value, apbr:+$('#mapApLightBr').value})); } catch(e){ QUIET(e); } }
+  try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){ QUIET(e); } const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, nm:NAMES.get(), mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, aprs:$('#mapAprs').checked, acv:$('#mapAc').checked, drv:$('#mapDrones').checked, drp:$('#mapPilots').checked, shv:$('#mapShips').checked, panel:!MAP.ctlHidden, tab:LAYERS.tab, fav:LAYERS.fav, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, wxsnow:$('#mapWxSnow').checked, snow:$('#mapSnow').checked, snowop:+$('#mapSnowOp').value, wxtop:$('#mapWxTop').checked, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value, acbr:+$('#mapAcLightBr').value, apbr:+$('#mapApLightBr').value})); } catch(e){ QUIET(e); } }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){ QUIET(e); }
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -9963,12 +10046,11 @@ function loadMapPrefs(){
   $('#mapIsKm').value = String(km);
   $('#mapIsUnit').textContent = mi ? 'miles' : 'km';
   if (p.zoomNew != null) $('#mapFollow').checked = !!p.zoomNew;
-  if (p.names != null) $('#mapNames').checked = !!p.names;
+  NAMES.load(p);
   MAP.ctlHidden = !p.panel; if (p.tab) LAYERS.tab = p.tab; if (Array.isArray(p.fav)) LAYERS.fav = p.fav.filter(id => document.getElementById(id));   // the panel is closed until it's opened (before 3.60.0 the controls sat above the map)
   if (p.cluster != null) $('#mapCluster').checked = !!p.cluster;
   if (p.stale != null) $('#mapStale').value = p.stale;
   if (p.dark != null) $('#mapDark').checked = !!p.dark;
-  if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
   if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me; if (p.aprs != null && $('#mapAprs').checked !== !!p.aprs) { $('#mapAprs').checked = !!p.aprs; if (MAP.map) setTimeout(() => { MAP.redrawAll(); MAP.towerGroups(); }, 0); }   // objects drawn before the saved choice loaded
   if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.wxsnow != null) $('#mapWxSnow').checked = !!p.wxsnow; if (p.snow != null) $('#mapSnow').checked = !!p.snow; if (p.snowop != null) $('#mapSnowOp').value = p.snowop; if (p.wxtop != null) $('#mapWxTop').checked = !!p.wxtop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.ltg != null) $('#mapLtg').checked = !!p.ltg; if (p.ltgop != null) $('#mapLtgOp').value = p.ltgop; if (p.ltgnear != null) $('#mapLtgNear').checked = !!p.ltgnear; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
   if (p.drv != null) $('#mapDrones').checked = !!p.drv; if (p.drp != null) $('#mapPilots').checked = !!p.drp;
@@ -10164,13 +10246,14 @@ $('#acMode').onchange = () => acPortUi();
 
 
 /* ---- map view: names, dark, size, pop out, full screen */
-['#mapNames','#mapDark','#mapLights','#mapNavLights','#mapAcNav','#mapContrails'].forEach(id => $(id).addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); }));
+$('#mapNames').addEventListener('change', () => NAMES.set($('#mapNames').checked));
+[...Object.values(NAMES.of).map(id => '#' + id),'#mapDark','#mapLights','#mapNavLights','#mapAcNav','#mapContrails'].forEach(id => $(id).addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); }));
 $('#mapAnimate').addEventListener('change', () => { try { localStorage.setItem('dws.animate', $('#mapAnimate').checked ? '1' : '0'); } catch(e){ QUIET(e); } MOTION.apply(); MAP.redrawAll && MAP.redrawAll(); });
 if (MOTION.mq) { const f = () => MOTION.apply(); MOTION.mq.addEventListener ? MOTION.mq.addEventListener('change', f) : MOTION.mq.addListener(f); }
 MOTION.apply();
 $('#mapNightLights').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
 ['#mapSize','#mapScale'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(MAP.st); MAP.st = setTimeout(() => { saveMapPrefs(); MAP.redrawAll(); }, 80); }));
-$('#mapMyLabel').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
+$('#mapMyLabel').addEventListener('change', () => { NAMES.apply(); saveMapPrefs(); MAP.mine(); });
 $('#mapMe').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
 $('#mapFade').addEventListener('input', () => { if (MAP.base) MAP.base.setOpacity(+$('#mapFade').value/100); saveMapPrefs(); });
 $('#mapWx').addEventListener('change', () => { saveMapPrefs(); WX.apply(); });

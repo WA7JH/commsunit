@@ -125,6 +125,7 @@ At the bottom of the side bar is the **Dire Wolf folder** CommsUnit is using. Us
 Across the top of the window:
 
 - **The page title,** and under the logo a **version line** showing CommsUnit's version and the Dire Wolf version in your folder. Click the version line for About.
+- **The clock (3.62):** local time, with UTC under it. Click it for its menu: **Add a clock** puts up to three more time zones next to it, such as Eastern to work with the east coast. Give a clock your own name (such as FEMA), move it, or remove it. When it's already another day there, the day shows too. The menu also turns UTC on or off and picks 24- or 12-hour time. The extra clocks show only in this bar.
 - **A transmit indicator,** which lights while the radio is keyed.
 - **The Online pill (the globe):** gray while the internet works, amber with "Offline - using saved data" when it doesn't. Click it to open the Network page.
 - **The Local pill:** amber when a local source such as your aircraft feeder goes quiet, red when it can't be reached.
@@ -399,7 +400,7 @@ These settings are on the Station page:
 
 - **When the window closes:** stop the TNC and quit, or keep running in the tray. Right-click the tray icon to open the window, start or stop the TNC, view the log, or quit.
 - **Start the TNC when CommsUnit opens.**
-- **Clock (3.48):** 24-hour, 12-hour or off. It shows at the top of every page, on the map, the shared map, the screen saver and the Roku. **Show UTC next to the local time** (3.49), on at first, adds UTC, always in 24-hour time. Point at the clock at the top for both dates. The Roku needs **Install on Roku** again to show UTC.
+- **Clock (3.48):** 24-hour, 12-hour or off. It shows at the top of every page, on the map, the shared map, the screen saver and the Roku. **Show UTC with the local time** (3.49), on at first, adds UTC, always in 24-hour time. Point at the clock at the top for the dates, or click it to add clocks for other time zones (3.62). The Roku needs **Install on Roku** again to show UTC.
 - **Start in the tray when you sign in to Windows,** with the TNC running.
 - **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. CommsUnit restarts it after a few seconds and says so. If it keeps stopping right after each restart, CommsUnit stops trying and asks you to check the radio. See [Troubleshooting](#17-troubleshooting).
 
@@ -601,8 +602,9 @@ The color key at the lower right folds away with **Hide**.
 |---|---|
 | Show | Heard on the radio, from APRS-IS (internet), or both. |
 | APRS-IS area | How far around your station to show APRS-IS traffic: 15 to 1,000 miles, or a custom distance. |
-| My label / My station | Show or hide your callsign, and your own dot. |
+| My station / My label | Show or hide your own dot, and your callsign next to it. |
 | APRS (stations and objects) | Show or hide everything from APRS, by radio or internet: stations, gateways, digipeaters, weather stations, objects and their tracks. Aircraft, ships, buoys and the weather layers stay. Something you focus on still shows. |
+| Names (3.62) | The names next to stations and objects, your own objects too. |
 | Night lights | Vehicle headlights, porch lights and lit buildings at night (on by default). See [Night lights](#night-lights). |
 | Light brightness | How bright the lights on APRS symbols are: aircraft strobes and beacons, repeater tower lights, emergency vehicle light bars and night lights. |
 | Remove after | Stations and objects fade at half this time and disappear after it (default 2 hours, or Never). Your own objects always stay. |
@@ -612,11 +614,11 @@ The color key at the lower right folds away with **Hide**.
 
 **Windows animation effects.** When Settings > Accessibility > Visual effects > Animation effects is off in Windows, lights and flashing symbols stand still, and a note above the map says so. **Animate anyway** turns the motion back on in CommsUnit only.
 
-**Aircraft:** Aircraft, Aircraft lights, Light brightness, Navigation lights, Contrails. See [Aircraft](#8-aircraft).
+**Aircraft:** Aircraft, Names (flight or tail number, and altitude), Aircraft lights, Light brightness, Navigation lights, Contrails. See [Aircraft](#8-aircraft).
 
-**Drones:** Drones, Drone pilots. See [Drones](#drones-remote-id).
+**Drones:** Drones, Names, Drone pilots. See [Drones](#drones-remote-id).
 
-**Marine:** Ships, Running lights, Buoys and lights, Light flashing, Light brightness. See [Ships](#9-ships-ferries-buoys-and-lights).
+**Marine:** Ships, Names, Running lights, Buoys and lights, Names, Light flashing, Light brightness. See [Ships](#9-ships-ferries-buoys-and-lights).
 
 **Weather:** Weather radar, Snow in its own colors, Radar strength, Play, Snow on the ground, Snow strength, Town names, Lightning, Lightning strength, Lightning distance, Warnings, Weather labels. See [Weather and lightning](#10-weather-and-lightning).
 
@@ -627,7 +629,7 @@ The color key at the lower right folds away with **Hide**.
 | Show all | Zooms to fit everything. |
 | Zoom to new stations | Moves the map to newly heard stations. |
 | Group crowded symbols | Combines nearby stations and objects into numbered circles when zoomed out. Click one to zoom in. Aircraft, ships and your own objects aren't grouped. |
-| Names | Labels on everything, including aircraft altitude. |
+| All names (3.62) | Turns every Names switch, and My label, on or off at once. A dash means some are on. Hiding a source, such as ships, hides its names too. Emergencies, and most tagged or highlighted aircraft and ships, show their names either way. |
 | Size / Zoom scaling | How big symbols are, and how much they shrink as you zoom out. |
 | Map | Fades the map background so stations, aircraft and ships stand out. |
 | Dark map | The same map in dark colors. |
@@ -1097,7 +1099,7 @@ Washington State Ferries show their sidelights on the bridge at the front and a 
 
 ### Labels on moored ships
 
-The **Labels** switch now decides whether moored ships show their names, even ships tagged `cg`, `law`, `sar` or `highlight`. A highlighted or followed ship always keeps its label.
+**Names** under Ships decides whether moored ships show their names, even ships tagged `cg`, `law`, `sar` or `highlight`. A highlighted or followed ship always keeps its label.
 
 ### Ship names
 
@@ -1197,7 +1199,7 @@ CommsUnit reads a **Tempest** weather station straight from its hub on your netw
 
 ### Weather labels
 
-**Weather labels** shows temperature and wind next to APRS weather stations, even with Names turned off. Values are rounded to whole numbers, for example "41°F · WSW 1 mph g5".
+**Weather labels** shows temperature and wind next to APRS weather stations, even with their names turned off. Values are rounded to whole numbers, for example "41°F · WSW 1 mph g5".
 
 ---
 

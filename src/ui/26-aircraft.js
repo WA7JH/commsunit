@@ -126,13 +126,14 @@ $('#acMode').onchange = () => acPortUi();
 
 
 /* ---- map view: names, dark, size, pop out, full screen */
-['#mapNames','#mapDark','#mapLights','#mapNavLights','#mapAcNav','#mapContrails'].forEach(id => $(id).addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); }));
+$('#mapNames').addEventListener('change', () => NAMES.set($('#mapNames').checked));
+[...Object.values(NAMES.of).map(id => '#' + id),'#mapDark','#mapLights','#mapNavLights','#mapAcNav','#mapContrails'].forEach(id => $(id).addEventListener('change', () => { saveMapPrefs(); MAP.applyView(); }));
 $('#mapAnimate').addEventListener('change', () => { try { localStorage.setItem('dws.animate', $('#mapAnimate').checked ? '1' : '0'); } catch(e){ QUIET(e); } MOTION.apply(); MAP.redrawAll && MAP.redrawAll(); });
 if (MOTION.mq) { const f = () => MOTION.apply(); MOTION.mq.addEventListener ? MOTION.mq.addEventListener('change', f) : MOTION.mq.addListener(f); }
 MOTION.apply();
 $('#mapNightLights').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
 ['#mapSize','#mapScale'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(MAP.st); MAP.st = setTimeout(() => { saveMapPrefs(); MAP.redrawAll(); }, 80); }));
-$('#mapMyLabel').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
+$('#mapMyLabel').addEventListener('change', () => { NAMES.apply(); saveMapPrefs(); MAP.mine(); });
 $('#mapMe').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
 $('#mapFade').addEventListener('input', () => { if (MAP.base) MAP.base.setOpacity(+$('#mapFade').value/100); saveMapPrefs(); });
 $('#mapWx').addEventListener('change', () => { saveMapPrefs(); WX.apply(); });

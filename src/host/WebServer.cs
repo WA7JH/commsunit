@@ -1182,6 +1182,7 @@ namespace CommsUnit
                     if (kv.Key == "runAtLogin") Startup.Enabled = on;
                     else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart" || kv.Key == "clockUtc") Settings.Set(kv.Key, on ? "true" : "false");
                     else if (kv.Key == "units" || kv.Key == "msgState" || kv.Key == "purpose") Settings.Set(kv.Key, Convert.ToString(kv.Value));
+                    else if (kv.Key == "clocks") { var c = Convert.ToString(kv.Value); if (c.Length <= 1000) Settings.Set("clocks", c); }   // 3.62.0: more time zones at the top, [{z,n}] as JSON; the page checks them
                     else if (kv.Key == "clock") { var c = Convert.ToString(kv.Value); Settings.Set("clock", c == "12" || c == "off" ? c : "24"); }
                 }
             }
@@ -1189,7 +1190,7 @@ namespace CommsUnit
                 { "keepRunning", Settings.Get("keepRunning") == "true" }, { "autoStart", Settings.Get("autoStart") == "true" },
                 { "autoRestart", Jobs.AutoRestart }, { "dwLog", Jobs.DwLogPath ?? "" },
                 { "runAtLogin", Startup.Enabled }, { "background", Program.Background }, { "units", Settings.Get("units") ?? "mi" },
-                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }, { "clockUtc", ClockUtc }, { "purpose", Settings.Get("purpose") ?? "" }
+                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }, { "clockUtc", ClockUtc }, { "clocks", Settings.Get("clocks") ?? "" }, { "purpose", Settings.Get("purpose") ?? "" }
             });
         }
 

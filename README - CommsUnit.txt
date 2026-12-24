@@ -1016,6 +1016,21 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.62.0
+---------------------
+Clock, at the top of every page:
+- Bigger, bold and green, with UTC centered under the local time.
+- Click it to add up to three more time zones next to it, such as Eastern. Name
+  them, move them or remove them. The day shows when it's another day there.
+- UTC on or off and 24- or 12-hour time are in the same menu.
+
+Layers:
+- Names are now switched for each source: APRS, aircraft, drones, ships, and
+  buoys and lights, each under its own switch.
+- All names, on the Map tab, turns them all on or off, with My label. Your
+  earlier choice carries over.
+- The stars are the same green as everything else, here and in the side menu.
+
 What's new in 3.61.0
 ---------------------
 - Feedback, at the bottom of the side bar: report a problem or suggest a
