@@ -148,13 +148,15 @@ const WX = {
     let r; try { r = await api('/api/wx/alerts?'+q); } catch(e){ return; }
     if (!$('#mapWxWarn').checked) return;
     if (this.alertsLayer) MAP.map.removeLayer(this.alertsLayer);
-    const pop = a => `<div class="pp"><div class="pp-h"><div><div class="pp-t">${esc(a.event)}</div><div class="pp-s">Until ${a.expires ? new Date(a.expires).toLocaleString([], {weekday:'short', hour:'2-digit', minute:'2-digit'}) : '?'}</div></div></div><div class="pp-x">${esc(a.headline||'')}</div><p class="pp-x" style="white-space:pre-wrap;max-height:180px;overflow:auto">${esc(a.desc||'')}</p>${a.instr ? `<p class="pp-x"><b>What to do:</b> ${esc(a.instr)}</p>` : ''}<div class="pp-m">${esc(a.area||'')} · National Weather Service</div></div>`;
+    const pop = a => `<div class="pp"><div class="pp-h"><div><div class="pp-t">${esc(a.event)}</div><div class="pp-s">Until ${a.expires ? new Date(a.expires).toLocaleString([], {weekday:'short', hour:'2-digit', minute:'2-digit'}) : '?'}</div></div></div><div class="pp-x">${esc(a.headline||'')}</div><p class="pp-x" style="white-space:pre-wrap">${esc(a.desc||'')}</p>${a.instr ? `<p class="pp-x"><b>What to do:</b> ${esc(a.instr)}</p>` : ''}<div class="pp-m">${esc(a.area||'')} · National Weather Service</div></div>`;
     this.alertsLayer = L.geoJSON({type:'FeatureCollection', features:(r.alerts||[]).filter(a => a.geometry).map(a => ({type:'Feature', geometry:a.geometry, properties:a}))}, {
       style:f => ({color:this.color(f.properties.event), weight:2, opacity:.95, fillOpacity:.12, dashArray:/Watch/i.test(f.properties.event) ? '6 4' : null}),
-      onEachFeature:(f, l) => l.bindPopup(pop(f.properties), {maxWidth:360})
+      onEachFeature:(f, l) => l.bindPopup(pop(f.properties), {maxWidth:360, ...this.popFit()})
     }).addTo(MAP.map);
     this.atStation = r.atStation || []; this.badge(pop); WXKEY.update();
   },
+  // 3.62.2: a notice window fits the map, below the favorite switches, and scrolls instead of running off the bottom.
+  popFit(){ const f = $('#mapFav'), top = f && f.offsetHeight ? f.offsetTop + f.offsetHeight + 6 : 5; return {maxHeight:Math.max(120, MAP.map.getSize().y - top - 45), autoPanPaddingTopLeft:[5, top], className:'wxal-pop'}; },
   badge(pop){
     const n = this.atStation.length, el = $('#mapWxAlert');
     // On the map itself (top left, under List), so it shows with the controls hidden and in full screen.
@@ -162,9 +164,12 @@ const WX = {
     el.style.display = n ? '' : 'none';
     document.body.classList.toggle('wxalert-on', !!n);   // simulation captions move down below it
     const rank = ev => /warning/i.test(ev) ? 0 : /watch/i.test(ev) ? 1 : /advisory/i.test(ev) ? 2 : 3;
-    const top = this.atStation.slice().sort((a, b) => rank(a.event) - rank(b.event))[0];
+    const list = this.atStation.slice().sort((a, b) => rank(a.event) - rank(b.event)), top = list[0];   // the one the button names comes first
     el.textContent = !n ? '' : top.event + ' at your station' + (n > 1 ? ' +' + (n - 1) + ' more' : '');
-    el.onclick = () => { if (!MAP.map || MY.lat==null) return; L.popup({maxWidth:380}).setLatLng([MY.lat, MY.lon]).setContent(this.atStation.map(a => pop ? pop(a) : esc(a.event)).join('<hr style="border:0;border-top:1px solid var(--line);margin:8px 0">')).openOn(MAP.map); };
+    el.onclick = () => { if (!MAP.map || MY.lat==null) return; const w = L.popup({maxWidth:380, ...this.popFit()}), fit = () => { Object.assign(w.options, this.popFit()); w.update(); };
+      w.on('add', () => MAP.map.on('resize', fit)).on('remove', () => MAP.map.off('resize', fit));
+      w.setLatLng([MY.lat, MY.lon]).setContent(list.map(a => pop ? pop(a) : esc(a.event)).join('<hr style="border:0;border-top:1px solid var(--line);margin:8px 0">')).openOn(MAP.map);
+    };
   }
 };
 // Weather reports from APRS weather stations: "c/s g t r p P h b" fields (wind in mph, temperature °F, pressure tenths of mb).

@@ -1016,6 +1016,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.62.2
+--------------------
+- Weather notices at your station: with more than one, the window ran off the
+  bottom of the map and the last one couldn't be read. The window now fits the
+  map and scrolls through all of them, the most serious first.
+
 What's new in 3.62.1
 --------------------
 - The mouse wheel zooms the map one level at a time. One notch could jump three

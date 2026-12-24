@@ -1166,6 +1166,7 @@ It's an estimate from measurements and a model, so a single road or yard can dif
 - **Warnings:** active National Weather Service warnings, outlined on the map. Click one for details.
 - **The alert at your station:** a warning, watch or advisory that covers your station also shows at the top center of the map.
   - It shows the most serious first (warning, then watch, then advisory) and how many more there are.
+  - Click it to read them all. With several, the window scrolls.
   - It's there in full screen and in the pop-out map.
   - A station's window opens on top of it.
 

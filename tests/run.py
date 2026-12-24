@@ -273,6 +273,23 @@ def main(browser, a, b):
             assert s.evaluate(f"()=>!!ents['ship:{SHIP}']"), 'no ship on the shared map'; wheel_check(s, 'map'); s.context.close()
         d = urllib.request.urlopen(f"{base}/wxr/1/14/2690/5720.png?pin={sh['pin']}").read(); assert px(d)[2] > 200, 'the Roku picture'
 
+    @check('weather notices: all of them can be read')
+    def _():
+        ev("""()=>{go('map');MY.lat=47.6;MY.lon=-122.6;const n=(event,k)=>({event,headline:event+' issued by NWS Seattle WA',desc:('* WHAT...Flooding of low-lying areas is expected.\\n').repeat(18),instr:'Do not drive through water. '.repeat(8),area:'Eastern Kitsap County',expires:Date.now()+k*36e5});
+          window.__api=api;api=(u,...r)=>u.startsWith('/api/wx/alerts')?Promise.resolve({alerts:[],atStation:[n('Coastal Flood Advisory',9),n('Coastal Flood Watch',30),n('Wind Advisory',5)]}):__api(u,...r);$('#mapWxWarn').checked=true;return WX.alerts()}"""); pa.wait_for_timeout(500)
+        def look(what):
+            pa.wait_for_timeout(900)
+            r = ev("""()=>{const c=$('#mapBox .leaflet-popup-content'),m=$('#mapBox').getBoundingClientRect(),h=[...c.querySelectorAll('.pp-t')].map(e=>e.textContent);c.scrollTop=1e6;const b=c.getBoundingClientRect(),l=[...c.querySelectorAll('.pp-m')].pop().getBoundingClientRect(),x=$('#mapBox .leaflet-popup-close-button').getBoundingClientRect();
+              return {h,top:b.top-$('#mapFav').getBoundingClientRect().bottom,bottom:m.bottom-b.bottom,last:b.bottom-l.bottom,x:x.top-m.top}}""")
+            assert r['h'] == ['Coastal Flood Watch', 'Coastal Flood Advisory', 'Wind Advisory'], r
+            assert min(r['top'], r['bottom'], r['last'], r['x']) >= -1, f'{what}: {r}'
+        assert 'Coastal Flood Watch' in pa.inner_text('#mapWxAlert') and '+2 more' in pa.inner_text('#mapWxAlert')
+        pa.click('#mapWxAlert'); look('opened')
+        if os.environ.get('SHOT'):
+            pa.screenshot(path=os.environ['SHOT'] + '2.png'); ev("()=>{$('#mapBox .leaflet-popup-content').scrollTop=0}"); pa.screenshot(path=os.environ['SHOT'] + '1.png')
+        pa.set_viewport_size({'width': 1366, 'height': 560}); look('smaller window'); pa.set_viewport_size({'width': 1366, 'height': 768})
+        ev("()=>{api=window.__api;MAP.map.closePopup()}")
+
     @check('two linked copies: share a ship name, and move an object')
     def _():
         pb = b.page(browser); la, lb = free(), free()
