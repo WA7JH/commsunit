@@ -127,16 +127,25 @@ function iconFor(it, e){
   if (it.emerg && !e.ac) ic.options.className += ' em';
   return ic;
 }
-function ago(ts){ const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago'; }
+let SKEW = 0;   // CommsUnit's clock minus this screen's, so "ago" is right on a screen whose clock is off
+function ago(ts){ const s = Math.max(0, Math.floor((Date.now() + SKEW - ts) / 1000)), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return (d ? d + ' d ' : '') + (s >= 3600 ? h + ' h ' : '') + (s >= 60 ? m + ' min ' : '') + s % 60 + ' s ago'; }
+function heardAt(ts){ const d = new Date(ts); return d.toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}) + ', ' + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'}); }
+// 3.57.0: how long ago, counting while the window is open, then the date and time. Not for this station's own objects: they aren't heard.
+function lastHeard(it){
+  if (it.own) return '';
+  const ts = it.last || it.ts, old = it.wx && Date.now() + SKEW - (it.wxts || it.ts) > 2 * 3600e3;
+  return `<b class="lh" data-ts="${ts}"${old ? ' style="color:#D9363E"' : ''}>Last heard ${ago(ts)}</b><br>${heardAt(ts)}<br>`;
+}
+setInterval(() => document.querySelectorAll('.lh').forEach(el => { el.textContent = 'Last heard ' + ago(+el.dataset.ts); }), 1000);
 // A weather station's readings in the pop-up (US units, as the station sends them; the PC map can switch to metric).
-function wxLines(w, ts){
+function wxLines(w, ts, late){
   const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'], cmp = d => dirs[Math.round(d / 22.5) % 16];
   const out = [];
   if (w.tf != null) out.push('Temperature ' + Math.round(w.tf) + '°F' + (w.hum != null ? ' · humidity ' + w.hum + '%' : ''));
   if (w.spd != null) out.push('Wind ' + (w.spd < 1 ? 'calm' : (w.dir != null ? cmp(w.dir) + ' ' : '') + Math.round(w.spd) + ' mph') + (w.gust > (w.spd || 0) ? ', gusts ' + w.gust + ' mph' : ''));
   if (w.mb != null) out.push('Pressure ' + (w.mb * 0.02953).toFixed(2) + ' inHg');
   const r = w.rMid != null ? w.rMid : w.r24; if (r != null) out.push('Rain today ' + r.toFixed(2) + ' in');
-  if (Date.now() - ts > 2 * 3600e3) out.push('Last weather report ' + ago(ts));
+  if (late) out.push('Weather report from ' + heardAt(ts));
   return out.map(esc).join('<br>') + '<br>';
 }
 function popup(it){
@@ -144,8 +153,8 @@ function popup(it){
   if (it.spd > 0) bits.push(it.spd + ' km/h' + (it.crs >= 0 ? ' heading ' + it.crs + '°' : ''));
   if (it.alt != null) bits.push(it.alt.toLocaleString() + ' ft');
   return `<b>${esc(it.name)}</b>${it.k === 'o' && it.by ? ' <span style="opacity:.7">object by ' + esc(it.by) + '</span>' : ''}${it.own ? ' <span style="opacity:.7">(this station\'s object)</span>' : ''}<br>`
-    + (it.wx ? wxLines(it.wx, it.wxts || it.ts) : it.cmt ? esc(it.cmt) + '<br>' : '') + (bits.length ? esc(bits.join(' · ')) + '<br>' : '')
-    + `<span style="opacity:.7">${it.k === 'a' ? 'Aircraft' : it.k === 'v' ? 'Vessel' : it.src === 'is' ? 'Heard on the internet' : 'Heard by radio'} · ${ago(it.ts)}</span>`;
+    + (it.wx ? wxLines(it.wx, it.wxts || it.ts, it.wxts && it.ts - it.wxts > 60000) : it.cmt ? esc(it.cmt) + '<br>' : '') + (bits.length ? esc(bits.join(' · ')) + '<br>' : '')
+    + lastHeard(it) + (it.own ? '' : `<span style="opacity:.7">${it.k === 'a' ? 'Aircraft' : it.k === 'v' ? 'Vessel' : it.k === 'n' ? 'Aid to navigation (AIS)' : it.src === 'is' ? 'Heard on the internet' : 'Heard by radio'}</span>`);
 }
 // Draw or update one marker. A marker whose picture hasn't changed (apart from animation timing and generated ids) keeps its
 // icon, so its lights carry on flashing instead of starting over every 5 seconds.
@@ -162,7 +171,7 @@ async function load(){
   try {
     const r = await fetch('/items.json', {cache:'no-store', credentials:'same-origin'});
     if (r.status === 403) { location.href = '/'; return; }
-    const d = await r.json(); last = Date.now(); data = d;
+    const d = await r.json(); last = Date.now(); data = d; if (d.ts) SKEW = d.ts - last;
     if (!opts) { opts = Object.assign({dark:true, labels:true, s:true, o:true, a:true, v:true, n:true, shapes:true, anim:true, inet:true}, d.defaults || {}); if (SAVER) opts.dark = true; applyOpts(); }
     else ['n', 'anim', 'inet'].forEach(k => { if (opts[k] == null) { opts[k] = d.defaults && d.defaults[k] != null ? d.defaults[k] : true; applyOpts(); } });
     document.getElementById('who').textContent = d.name || d.call || 'CommsUnit';

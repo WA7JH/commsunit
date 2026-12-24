@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.56.0.0")]
+[assembly: AssemblyVersion("3.57.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.56.0.0")]
+[assembly: AssemblyFileVersion("3.57.0.0")]
 
 namespace CommsUnit
 {
@@ -12100,7 +12100,7 @@ namespace CommsUnit
                     if (!s.Dirty || double.IsNaN(s.Lat)) continue;
                     s.Dirty = false;
                     History.Sample("sh:" + s.Mmsi, Jobs.Now(), 30000, new Dictionary<string, object> { { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 || s.Heading == 511 ? (object)null : s.Heading }, { "name", NameOf(s) } });
-                    s.Ev = new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "name", NameOf(s) }, { "own", s.Name.Length == 0 && UserName(s.Mmsi).Length > 0 }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "status", s.Status },
+                    s.Ev = new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "last", Jobs.Epoch(s.Seen) }, { "name", NameOf(s) }, { "own", s.Name.Length == 0 && UserName(s.Mmsi).Length > 0 }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "status", s.Status },
                         { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 ? (object)null : s.Heading }, { "len", s.Length > 0 ? (object)s.Length : null } };
                     list.Add(s.Ev);
                 }
@@ -12122,7 +12122,7 @@ namespace CommsUnit
                 foreach (var a in atons.Values.Where(x => x.Dirty && !double.IsNaN(x.Lat)))
                 {
                     a.Dirty = false;
-                    a.Ev = new Dictionary<string, object> { { "mmsi", a.Mmsi }, { "name", a.Name }, { "atype", a.Type }, { "lat", Math.Round(a.Lat, 6) }, { "lon", Math.Round(a.Lon, 6) }, { "virt", a.Virt }, { "off", a.Off }, { "ll", a.Ll } };
+                    a.Ev = new Dictionary<string, object> { { "mmsi", a.Mmsi }, { "last", Jobs.Epoch(a.Seen) }, { "name", a.Name }, { "atype", a.Type }, { "lat", Math.Round(a.Lat, 6) }, { "lon", Math.Round(a.Lon, 6) }, { "virt", a.Virt }, { "off", a.Off }, { "ll", a.Ll } };
                     al.Add(a.Ev);
                 }
             if (al.Count > 0 || ag.Count > 0) Events.Publish(new Dictionary<string, object> { { "type", "aton" }, { "atons", al }, { "gone", ag }, { "ts", Jobs.Now() } }, true);
@@ -14605,7 +14605,7 @@ namespace CommsUnit
                 if (double.IsNaN(a.Lat) || (DateTime.UtcNow - a.PosTime).TotalSeconds > 90) continue;
                 items.Add(new Dictionary<string, object> { { "id", "ac:" + a.Hex }, { "k", "a" }, { "name", string.IsNullOrEmpty(a.Call) ? a.Hex.ToUpperInvariant() : a.Call.Trim() },
                     { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "crs", a.Track }, { "spd", a.Speed < 0 ? -1 : (int)Math.Round(a.Speed * 1.852) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt },
-                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track }, { "e", a.Ev } });
+                    { "st", "/" }, { "sc", a.Cat == "A7" ? "X" : "^" }, { "emerg", !string.IsNullOrEmpty(a.Emerg) && a.Emerg != "none" }, { "ts", now }, { "last", Jobs.Epoch(a.Seen) }, { "icon", Adsb.IconName(a) }, { "rot", a.Track < 0 ? 0 : a.Track }, { "e", a.Ev } });
                 if (!fences) MapIcons.AircraftLights(items[items.Count - 1], a.Ev);
             }
             items.AddRange(Drones.Items(fences));
@@ -14614,7 +14614,7 @@ namespace CommsUnit
                 if (double.IsNaN(v.Lat) || (DateTime.UtcNow - v.Seen).TotalMinutes > 20) continue;
                 items.Add(new Dictionary<string, object> { { "id", "ship:" + v.Mmsi }, { "k", "v" }, { "name", string.IsNullOrEmpty(v.Name) ? v.Mmsi : v.Name.Trim() },
                     { "lat", Math.Round(v.Lat, 5) }, { "lon", Math.Round(v.Lon, 5) }, { "crs", v.Cog < 0 ? (v.Heading >= 0 && v.Heading < 360 ? v.Heading : -1) : (int)v.Cog }, { "spd", v.Sog < 0 ? -1 : (int)Math.Round(v.Sog * 1.852) },
-                    { "st", "/" }, { "sc", "s" }, { "ts", now }, { "icon", "ship-" + MapIcons.ShipKind(v) }, { "rot", v.Heading >= 0 && v.Heading < 360 ? v.Heading : v.Cog >= 0 ? (int)v.Cog : 0 }, { "e", v.Ev } });
+                    { "st", "/" }, { "sc", "s" }, { "ts", now }, { "last", Jobs.Epoch(v.Seen) }, { "icon", "ship-" + MapIcons.ShipKind(v) }, { "rot", v.Heading >= 0 && v.Heading < 360 ? v.Heading : v.Cog >= 0 ? (int)v.Cog : 0 }, { "e", v.Ev } });
                 if (!fences && v.Status != 5) { var nv = "shnv-" + MapIcons.ShipKind(v) + (v.Sog > 0.5 && v.Status != 1 ? "-way" : "-still"); if (MapIcons.Has(nv)) items[items.Count - 1]["ov"] = new List<object> { nv };
                     if (nv.EndsWith("-way") && MapIcons.ShipKind(v) == "hosp" && MapIcons.Has("shhb-hosp")) items[items.Count - 1]["fl"] = new Dictionary<string, object> { { "wa", "shhb-hosp" } }; }
             }
@@ -14625,7 +14625,7 @@ namespace CommsUnit
                     int at = Convert.ToInt32(a["atype"]); bool virt = Convert.ToBoolean(a["virt"]);
                     string lc = virt ? null : !string.IsNullOrEmpty(Convert.ToString(ch)) ? Convert.ToString(ch) : Lights.Default(at);
                     var it = new Dictionary<string, object> { { "id", "aton:" + a["mmsi"] }, { "k", "n" }, { "name", Convert.ToString(a["name"]).Trim().Length > 0 ? Convert.ToString(a["name"]).Trim() : "Aid " + a["mmsi"] },
-                        { "lat", a["lat"] }, { "lon", a["lon"] }, { "ts", now }, { "icon", "aton-" + (at >= 0 && at < 32 ? at : 0) + (virt ? "-v" : "") }, { "e", a } };
+                        { "lat", a["lat"] }, { "lon", a["lon"] }, { "ts", now }, { "last", a["last"] }, { "icon", "aton-" + (at >= 0 && at < 32 ? at : 0) + (virt ? "-v" : "") }, { "e", a } };
                     var lamp = Lights.Char(lc); if (lamp != null) it["lamp"] = lamp;   // the Roku flashes it in this pattern
                     items.Add(it);
                 }
@@ -15903,7 +15903,7 @@ namespace CommsUnit
         public string Hex, Call = "";
         public double Lat = double.NaN, Lon = double.NaN;
         public int Alt = int.MinValue, Speed = -1, Track = -1;
-        public DateTime Seen, PosTime;
+        public DateTime Seen, PosTime, SentSeen;   // SentSeen: the last-heard time the map was given
         public bool Dirty;
         public string Role = "", RoleCall; public bool RoleReg;
         public DateTime[] BandTime = new DateTime[2];   // [0] 1090 MHz, [1] 978 MHz UAT
@@ -16746,8 +16746,9 @@ namespace CommsUnit
                 foreach (var a in planes.Values.ToList())
                 {
                     if ((DateTime.UtcNow - a.Seen).TotalSeconds > 60) { planes.Remove(a.Hex); gone.Add(a.Hex); continue; }
-                    if (!a.Dirty || double.IsNaN(a.Lat)) continue;
-                    a.Dirty = false;
+                    // 3.57.0: one that is still heard but hasn't changed (parked, for example) is sent every 5 seconds, so its last-heard time is right
+                    if ((!a.Dirty && (a.Seen - a.SentSeen).TotalSeconds < 5) || double.IsNaN(a.Lat)) continue;
+                    a.Dirty = false; a.SentSeen = a.Seen;
                     bool icao = a.Hex.Length == 6;   // "~ABC123" = a non-ICAO (TIS-B) address: no registry entry
                     var reg = icao ? AcRegistry.Find(a.Hex) : null;
                     string n = reg != null ? reg[0] : icao ? AcRegistry.NNumber(a.Hex) : null;
@@ -16756,7 +16757,7 @@ namespace CommsUnit
                     string k0 = KindOf(a.Cat, reg, a.Call), fam = FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0, ty != null && ty.Length > 2 ? ty[2] : "");
                     string mdl = reg != null ? reg[2] : null; fam = HeliRefine(fam, ty != null ? ty[0] : "", mdl); int blades = BladesOf(fam, ty != null ? ty[0] : "", mdl, a.Call);
                     History.Sample("ac:" + a.Hex, Jobs.Now(), 15000, new Dictionary<string, object> { { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track }, { "call", a.Call }, { "n", n } });
-                    list.Add(a.Ev = new Dictionary<string, object> { { "hex", a.Hex }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
+                    list.Add(a.Ev = new Dictionary<string, object> { { "hex", a.Hex }, { "last", Jobs.Epoch(a.Seen) }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
                         { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role },
                         { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track },
                         { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg }, { "kind", KindFromFamily(fam, k0) }, { "fam", fam }, { "bl", blades },
@@ -17404,7 +17405,7 @@ namespace CommsUnit
                     if (d.Lost) continue;
                     int trk = d.Track == null ? -1 : (int)Math.Round(d.Track.Value); string name = d.Id.Replace("mac:", "");
                     var it = new Dictionary<string, object> { { "id", (fences ? "dr:" : "ac:dr-") + d.Id }, { "k", fences ? "d" : "a" }, { "name", fences ? name : Label(d.Id) }, { "lat", Math.Round(d.Lat, 6) }, { "lon", Math.Round(d.Lon, 6) },
-                        { "crs", trk }, { "spd", d.Speed == null ? -1 : (int)Math.Round(d.Speed.Value * 1.852) }, { "alt", R(d.Alt, 0) }, { "st", "/" }, { "sc", "^" }, { "emerg", false }, { "ts", now } };
+                        { "crs", trk }, { "spd", d.Speed == null ? -1 : (int)Math.Round(d.Speed.Value * 1.852) }, { "alt", R(d.Alt, 0) }, { "st", "/" }, { "sc", "^" }, { "emerg", false }, { "ts", now }, { "last", Jobs.Epoch(d.PosTime) } };
                     if (!fences)
                     {
                         it["icon"] = "ac-drone-amber"; it["rot"] = Math.Max(0, trk);

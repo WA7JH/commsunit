@@ -1016,6 +1016,17 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.57.0
+--------------------
+Map:
+- The window of every station, object, aircraft, ship, buoy and drone now says
+  when it was last heard the same way: how long ago, down to the second, then
+  the date and time. The count runs while the window is open.
+- While a window is open, its readings (altitude, speed and so on) now follow
+  the item as it's heard.
+- The shared map shows the same. It used to say "just now" for every aircraft,
+  ship and buoy, however long ago each was really heard.
+
 What's new in 3.56.0
 --------------------
 VARA FM:

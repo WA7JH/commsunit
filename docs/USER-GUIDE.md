@@ -842,9 +842,13 @@ Stations and objects use the full APRS symbol set (the aprs.fi set by OH7LZB). S
   - Towers that would overlap when you zoom out are drawn as one tower. Click it to see them all and pick one.
 - **Objects and items** appear under their own names, not as the station that sent them. Removed (killed) objects disappear.
 
+### When an item was last heard
+
+The window of every station, object, aircraft, ship, buoy and drone says when it was last heard (3.57): how long ago, down to the second, then the date and time. For example, **Last heard 12 min 5 s ago**, and under it **Dec 23, 2026, 18:31:40**. The count runs while the window is open and starts over each time the item is heard. The readings above it keep up too. The shared map shows the same.
+
 ### Weather station details
 
-A weather station's window shows its readings in large, plain tiles: temperature (with humidity, and tinted like the station's icon), wind with an arrow pointing where it's blowing, speed and gusts, pressure, and rain today, in the last hour and over 24 hours, plus how long ago it reported. Old reports are marked.
+A weather station's window shows its readings in large, plain tiles: temperature (with humidity, and tinted like the station's icon), wind with an arrow pointing where it's blowing, speed and gusts, pressure, and rain today, in the last hour and over 24 hours. When the last report is more than 2 hours old, its **Last heard** line turns red.
 
 ### Stacked markers
 

@@ -630,7 +630,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .wxp-t{background:var(--pp-tile,rgba(127,127,127,.12));border-radius:8px;padding:8px 10px}
 .wxp-l{font-size:11.5px;color:var(--pp-mute)}.wxp-v{font-size:21px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}.wxp-v small{font-size:12px;font-weight:600;margin-left:2px;color:var(--pp-mute)}
 .wxp-w{display:inline-flex;align-items:center;gap:6px}.wxp-s{font-size:12px;color:var(--pp-mute);margin-top:1px}
-.wxp-ago{grid-column:1/-1;font-size:12px;color:var(--pp-mute)}.wxp-ago.old{color:var(--red)}
+.pp-lh b,.pp-lh span{display:block}.pp-lh b{font:600 13.5px/1.35 var(--body);color:var(--pp-ink);font-variant-numeric:tabular-nums}.pp-lh.old b{color:var(--red)}
 .pp-g{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--pp-line)}
 .pp-g dt{color:var(--pp-mute);font-size:12px;padding-top:1px}
 .pp-g dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
@@ -5285,7 +5285,7 @@ function wxTiles(e){
   h += tile('Wind', `<span class="wxp-w">${arrow}${unit(wind)}</span>`, w.gust != null && w.gust > (w.spd || 0) ? 'Gusts ' + spd(w.gust) : w.dir != null && w.spd >= 1 ? 'From ' + w.dir + '°' : '');
   if (pres) h += tile('Pressure', pres, km ? '' : Math.round(w.mb) + ' hPa');
   if (w.rMid != null || w.r1 != null || w.r24 != null) h += tile('Rain today', rain(w.rMid != null ? w.rMid : w.r24) || '—', [w.r1 != null ? 'Last hour ' + rain(w.r1) : '', w.r24 != null && w.rMid != null ? '24 h ' + rain(w.r24) : ''].filter(Boolean).join(' · '));
-  h += `<div class="wxp-ago${old ? ' old' : ''}">${old ? 'Last report ' : 'Reported '}${ago < 90000 ? 'just now' : Math.round(ago / 60000) < 120 ? Math.round(ago / 60000) + ' min ago' : fmtTime(e.last)}</div></div>`;
+  h += '</div>';
   return h;
 }
 function wxLabel(w){
@@ -7252,6 +7252,27 @@ const LAMPS = {
     if (!this.list.size) { clearInterval(this.timer); this.timer = null; }
   }
 };
+// 3.57.0: when an item on the map was last heard: how long ago, counting while its window is open, then the date and time.
+const LH = {
+  ago(ms){ const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return (d ? d + ' d ' : '') + (s >= 3600 ? h + ' h ' : '') + (s >= 60 ? m + ' min ' : '') + s % 60 + ' s ago'; },
+  at(ts){ return new Date(ts).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}) + ', ' + fmtTime(ts); },
+  of(ev, x){ return ev.replay ? ev.ts : x.last || ev.ts || Date.now(); },   // a recording's own times are old; the replay's are now
+  late(e){ return !!e.wx && Date.now() - e.last > 2 * 3600e3; },   // an old weather report is marked
+  html(e, note){ return (e.last ? `<div class="pp-lh${this.late(e) ? ' old' : ''}" data-lh="${esc(e.key)}" data-ts="${e.last}"><b>Last heard ${this.ago(Date.now() - e.last)}</b><span>${this.at(e.last)}</span></div>` : '') + (note ? `<div>${note}</div>` : ''); },
+  // Only the text changes, so the buttons and the map stay put. When the item has been heard again, its readings are brought up to date too.
+  tick(){
+    document.querySelectorAll('.pp-lh').forEach(el => {
+      const e = MAP.ents[el.dataset.lh], ts = e && e.last || +el.dataset.ts;
+      el.firstChild.textContent = 'Last heard ' + this.ago(Date.now() - ts);
+      if (e) el.classList.toggle('old', this.late(e));
+      if (ts === +el.dataset.ts) return;
+      el.dataset.ts = ts; el.lastChild.textContent = this.at(ts);
+      const pp = el.closest('.pp'), t = document.createElement('template'); try { t.innerHTML = MAP.popup(e); } catch(x){ return; }
+      ['.pp-g', '.wxp'].forEach(q => { const a = pp.querySelector(q), b = t.content.querySelector(q); if (a && b && a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; });
+    });
+  }
+};
+setInterval(() => LH.tick(), 1000);
 const ATON = {
   on(){ return $('#mapAton').checked; },
   onEvent(ev){
@@ -7259,7 +7280,7 @@ const ATON = {
     (ev.atons||[]).forEach(a => {
       const key = 'at:'+a.mmsi; let e = MAP.ents[key]; const isNew = !e;
       if (!e) e = MAP.ents[key] = {key, aton:true, track:[], rf:false, is:false};
-      Object.assign(e, {label:a.name || 'Aid '+a.mmsi, name:a.name, mmsi:a.mmsi, atype:a.atype, lat:a.lat, lon:a.lon, virt:!!a.virt, off:!!a.off, ll:a.ll || null, last:ev.ts || Date.now()});
+      Object.assign(e, {label:a.name || 'Aid '+a.mmsi, name:a.name, mmsi:a.mmsi, atype:a.atype, lat:a.lat, lon:a.lon, virt:!!a.virt, off:!!a.off, ll:a.ll || null, last:LH.of(ev, a)});
       if (MAP.map) MAP.draw(e);
     });
   },
@@ -7278,7 +7299,7 @@ const ATON = {
       + row('Range', ll && ll.range ? ll.range + ' nm' : '') + row('Height', ll && ll.height ? ll.height + ' ft' : '') + row('Structure', ll && ll.struct ? esc(ll.struct) : '')
       + row('Distance', dist) + row('MMSI', esc(e.mmsi));
     const badge = e.off ? ['Off position', 'emg'] : e.virt ? ['Virtual', 'hl'] : null;
-    return card(atonSvg(st, 26, e.virt), esc(e.label), 'Aid to navigation (AIS)', badge, rows, 'Updated '+fmtTime(e.last), common);
+    return card(atonSvg(st, 26, e.virt), esc(e.label), 'Aid to navigation (AIS)', badge, rows, LH.html(e), common);
   }
 };
 
@@ -9422,7 +9443,7 @@ const MAP = {
       const stx = ACS.get('S:'+e.mmsi);
       const rows2 = rows + row('To APRS', stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : '');
       return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), 'AIS type: ' + esc(shipTypeName(e)) + (c.role === 'cg' ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role ? [{law:'Law enforcement',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
-        rows2, 'Updated '+fmtTime(e.last), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + (!e.name || e.own ? btn(`data-shname="${esc(e.mmsi)}"`, e.own ? 'Rename' : 'Name this ship') : '') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
+        rows2, LH.html(e), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + (!e.name || e.own ? btn(`data-shname="${esc(e.mmsi)}"`, e.own ? 'Rename' : 'Name this ship') : '') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
     if (e.ac) {
       const c = acColor(e), al = acAirline(e), em = acEmerg(e), role = em ? (em.code ? em.code + ' ' : '') + em.text : {law:'Law enforcement', fire:'Firefighting', med:'Medical', mil:'Military', cg:'Coast Guard', hl:'Highlighted'}[e.role] || '', tx = ACS.get(e.hex);
@@ -9443,7 +9464,7 @@ const MAP = {
         + row('To APRS', tx ? `As <b>${esc(tx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[tx.via]||'radio'}, every ${tx.every} min${tx.auto?' (automatic)':''}${tx.err ? ` <span class="pp-u">waiting: ${esc(tx.err)}</span>` : tx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(tx.lastSent)}</span>` : ''}` : '');
       const hlOn = e.role === 'hl' || HL.has(e.key);
       const bandTag = (e.bands||[]).includes('uat') ? ' <span class="pp-band" title="Heard on 978 MHz UAT">978 UAT</span>' : e.rb ? ' <span class="pp-band rb" title="Only heard through a ground station rebroadcast">TIS-B</span>' : '';
-      return card(icon, esc(e.label) + bandTag, sub, role ? [role, em ? 'emg' : e.role] : null, rows, 'Updated '+fmtTime(e.last),
+      return card(icon, esc(e.label) + bandTag, sub, role ? [role, em ? 'emg' : e.role] : null, rows, LH.html(e),
         common + btn(`data-acsend="${esc(e.hex)}"`, tx ? 'Stop sending to APRS' : 'Send to APRS') + (e.hex ? btn(`data-achl="${esc(e.hex)}"`, hlOn ? 'Remove highlight' : 'Highlight') : '') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings')
         + btn(`data-url="https://globe.adsbexchange.com/?icao=${esc(e.hex.replace(/^~/,'').toLowerCase())}"`, 'ADS-B Exchange'));
     }
@@ -9459,10 +9480,10 @@ const MAP = {
     const symLine = `<span class="pp-sym">${symHtml(e.symT||'/', e.symC||'/', 16)} APRS symbol: ${esc(sname)} (${esc(tbl + (e.symC||''))}${ov ? ', overlay ' + esc(ov) : ''})</span>`;
     const tt = TACT.of(e);
     if (e.wx) return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
-      (e.comment && !/^[\d.]{3}\/[\d.]{3}/.test(e.comment) ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + src + ', ' + fmtTime(e.last),
+      (e.comment && !/^[\d.]{3}\/[\d.]{3}/.test(e.comment) ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + LH.html(e, src),
       common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name')).replace('<div class="pp-h">', '<div class="pp-h">').replace(/(<\/div><\/div>)(<dl class="pp-g">|<div class="pp-m">)/, '$1' + wxTiles(e) + '$2');
     return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
-      (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + src + ', ' + fmtTime(e.last),
+      (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + LH.html(e, src),
       common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !OBJ.byName(e.label) && !isMyCall(e.by) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
   },
   setFollow(key){
@@ -9791,7 +9812,7 @@ const ADSB = {
       const key = 'ac:'+a.hex;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ac:true, hex:a.hex, track:[]};
-      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:ev.ts || Date.now(), n:a.n, owner:a.owner, model:a.model, role:a.role||'', bands:a.bands||[], rb:!!a.rb, sq:a.sq||'', em:a.em||'', kind:a.kind||'', fam:a.fam||'', bl:a.bl||0, vr:a.vr, gnd:a.gnd, t:a.t||'', tdesc:a.tdesc||'', cat:a.cat||''});
+      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:LH.of(ev, a), n:a.n, owner:a.owner, model:a.model, role:a.role||'', bands:a.bands||[], rb:!!a.rb, sq:a.sq||'', em:a.em||'', kind:a.kind||'', fam:a.fam||'', bl:a.bl||0, vr:a.vr, gnd:a.gnd, t:a.t||'', tdesc:a.tdesc||'', cat:a.cat||''});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.05) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);
@@ -10530,7 +10551,7 @@ const DRONES = {
     (ev.drones || []).forEach(d => {
       const key = 'dr:' + d.id; let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, drone:true, id:d.id, track:[]};
-      Object.assign(e, {label:droneLabel(d.id), idt:d.idt, type:d.ua, lat:d.lat, lon:d.lon, alt:d.alt, hgt:d.hgt, hgtRef:d.hgtRef, speed:d.spd, course:d.trk, vr:d.vr, status:d.status, op:d.op, note:d.desc, rssi:d.rssi, from:d.from || [], lost:!!d.lost, pilot:d.pilot, last:d.last || ev.ts || Date.now()});
+      Object.assign(e, {label:droneLabel(d.id), idt:d.idt, type:d.ua, lat:d.lat, lon:d.lon, alt:d.alt, hgt:d.hgt, hgtRef:d.hgtRef, speed:d.spd, course:d.trk, vr:d.vr, status:d.status, op:d.op, note:d.desc, rssi:d.rssi, from:d.from || [], lost:!!d.lost, pilot:d.pilot, last:LH.of(ev, d)});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], d.lat, d.lon) > 0.005) { t.push([d.lat, d.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);
@@ -10561,7 +10582,7 @@ const DRONES = {
       + (p ? row(this.PILOT[p.kind] || this.PILOT.takeoff, `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` + u(len(distKm(e.lat, e.lon, p.lat, p.lon)) + ' ' + compass(bearing(e.lat, e.lon, p.lat, p.lon)) + ' of the drone') + (p.kind === 'takeoff' ? u('the pilot may be elsewhere') : '')) : '')
       + row(this.IDS[e.idt] || 'Radio address', esc(e.id.replace(/^mac:/, ''))) + row('Operator ID', e.op ? esc(e.op) : '') + row('Says', e.note ? esc(e.note) : '')
       + row('Heard by', e.from.length ? esc(e.from.join(' and ')) + (e.rssi != null ? u(e.rssi + ' dBm') : '') : '');
-    return card(droneSvg(28, e), esc(e.label), esc(e.type || 'Drone'), e.status === 'emergency' ? ['Emergency', 'emg'] : null, rows, 'Sent by the drone, not verified. Position from ' + fmtTime(e.last), common);
+    return card(droneSvg(28, e), esc(e.label), esc(e.type || 'Drone'), e.status === 'emergency' ? ['Emergency', 'emg'] : null, rows, LH.html(e, 'Sent by the drone, not verified.'), common);
   },
   async load(){ try { const r = await api('/api/drones'); this.status(r); this.form(); if (r.load && r.load.state === 'busy') this.loading(r.load); this.onEvent({drones:r.drones}); } catch(e){} },
   form(){ if (document.activeElement !== $('#drUrl')) $('#drUrl').value = this.cfg.savedUrl || ''; this.fill(this.cfg.savedCom || ''); this.pick(this.cfg.source || 'off'); },
@@ -10733,7 +10754,7 @@ const SHIPS = {
       const key = 'sh:'+a.mmsi;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ship:true, mmsi:a.mmsi, track:[]};
-      Object.assign(e, {label:a.name || a.call || a.mmsi, name:a.name, own:!!a.own, call:a.call, dest:a.dest, type:a.type, status:a.status, len:a.len || e.len, lat:a.lat, lon:a.lon, sog:a.sog, cog:a.cog, hdg:a.hdg, last:ev.ts || Date.now()});
+      Object.assign(e, {label:a.name || a.call || a.mmsi, name:a.name, own:!!a.own, call:a.call, dest:a.dest, type:a.type, status:a.status, len:a.len || e.len, lat:a.lat, lon:a.lon, sog:a.sog, cog:a.cog, hdg:a.hdg, last:LH.of(ev, a)});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.03) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);
