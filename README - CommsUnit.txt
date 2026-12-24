@@ -1037,7 +1037,7 @@ Easier to find your way:
 When something goes wrong:
 - Copy a problem report, on problem cards and under App behavior: versions,
   connections, what went wrong and the end of the log, without passwords or keys.
-- CommsUnit tells you if it can't save a setting, a form or a test tone's stop.
+- CommsUnit tells you if it can't save a setting or a form, or stop a test tone.
 
 Also:
 - The window opens with far fewer requests, which helps slow computers.

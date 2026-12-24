@@ -7409,7 +7409,7 @@ const MOTION = {
       for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules; } catch(e){ continue; }
         for (let i = rs.length - 1; i >= 0; i--) { const r = rs[i]; if (r.media && /prefers-reduced-motion/.test(r.media.mediaText)) { this.saved.push([sh, r.cssText, i]); sh.deleteRule(i); } } }
     } else if ((!force || !reduced) && this.saved.length) {
-      this.saved.slice().reverse().forEach(([sh, txt, i]) => { try { sh.insertRule(txt, Math.min(i, sh.cssRules.length)); } catch(e){ QUIET(e); } }); this.saved = [];
+      this.saved.slice().reverse().forEach(([sh, txt, i]) => { try { sh.insertRule(txt, Math.min(i, sh.cssRules.length)); } catch(e){} }); this.saved = [];
     }
     if (typeof LAMPS !== 'undefined') LAMPS.reduced = reduced && !force;
   }
@@ -10323,7 +10323,7 @@ const NIGHT_ON = () => !$('#mapNightLights') || $('#mapNightLights').checked;
 const VFLASH = { m:(() => { try { return JSON.parse(localStorage.getItem('dws.vflash')||'{}'); } catch(e){ return {}; } })(),
   auto(e){ return !!e.emerg || e.symT === '\\' && e.symC === '!' || /\b(responding|emergency|code ?3|en ?route|lights and sirens|loading|unloading|stopped for students)\b/i.test(e.comment||''); },
   on(e){ return e.key in this.m ? this.m[e.key] : this.auto(e); },
-  toggle(e){ const v = !this.on(e); if (v === this.auto(e)) delete this.m[e.key]; else this.m[e.key] = v; try { localStorage.setItem('dws.vflash', JSON.stringify(this.m)); } catch(x){ QUIET(x); } return v; } };
+  toggle(e){ const v = !this.on(e); if (v === this.auto(e)) delete this.m[e.key]; else this.m[e.key] = v; try { localStorage.setItem('dws.vflash', JSON.stringify(this.m)); } catch(x){} return v; } };
 let VUID = 0;
 function vehSvg(e, v, z){
   const moving = (e.speed||0) >= 3, night = NIGHT_ON() && isNight(e.lat, e.lon), flash = v.fl && VFLASH.on(e);
