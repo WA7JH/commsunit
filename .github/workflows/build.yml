@@ -66,6 +66,8 @@ jobs:
         run: |
           pip install playwright numpy pillow
           python tests/run.py build/CommsUnit.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/roku.py
         timeout-minutes: 15
 
       - name: Package

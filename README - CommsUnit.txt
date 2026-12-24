@@ -1016,6 +1016,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.60.2
+---------------------
+Roku (press Install on Roku again):
+- The radar no longer blanks while a new picture loads. The old one stays up
+  until the new one is ready.
+- The burn-in zoom changes over the same way, and going back out is instant.
+- Snow on the ground loads again only when it's due, not with every radar update.
+
 What's new in 3.60.1
 ---------------------
 - Shared map: a Town names switch under Show, for the names drawn over the radar

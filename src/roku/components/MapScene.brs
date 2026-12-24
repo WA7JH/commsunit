@@ -41,6 +41,10 @@ sub init()
     m.shapes = m.top.findNode("shapes")
     m.wxSnowLy = m.top.findNode("wxSnowLy") : m.wxRadarLy = m.top.findNode("wxRadarLy")
     m.wxStamp = 0
+    m.view = invalid : m.keep = invalid : m.nextView = invalid : m.fresh = invalid
+    m.wxRadarLy.opacity = m.opts.wxRadarOp / 100 : m.wxSnowLy.opacity = m.opts.wxSnowOp / 100
+    m.swapTimer = m.top.findNode("swapTick")
+    m.swapTimer.observeField("fire", "swapTick")
     m.marks = m.top.findNode("marks")
     m.top.findNode("title").font = "font:MediumBoldSystemFont"
     m.top.findNode("counts").font = "font:SmallSystemFont"
@@ -185,50 +189,48 @@ function screenXY(lat as float, lon as float) as object
     return [worldX(lon, m.z) - worldX(m.center[1], m.z) + m.W / 2, worldY(lat, m.z) - worldY(m.center[0], m.z) + m.H / 2]
 end function
 
+' ---- the map picture and the weather over it. 3.60.2: each is a set of tiles that loads out of sight and is shown only once
+' it has arrived, so a new radar picture or the burn-in zoom never leaves a gap. A "view" is the map, the snow on the ground
+' and the radar for one place and zoom.
+' For a move or a change made with the remote: everything for the new place, at once.
 sub drawTiles()
-    m.tiles.removeChildrenIndex(m.tiles.getChildCount(), 0)
-    cx = worldX(m.center[1], m.z) : cy = worldY(m.center[0], m.z)
-    left = cx - m.W / 2 : top = cy - m.H / 2
-    n = Int(2 ^ m.z)
-    tx0 = Int((left - 64) / 256) : ty0 = Int((top - 64) / 256)
-    tx1 = Int((left + m.W + 64) / 256) : ty1 = Int((top + m.H + 64) / 256)
-    for ty = ty0 to ty1
-        if ty >= 0 and ty < n then
-            for tx = tx0 to tx1
-                x = tx mod n
-                if x < 0 then x = x + n
-                p = CreateObject("roSGNode", "Poster")
-                p.width = 256 : p.height = 256
-                p.translation = [tx * 256 - left, ty * 256 - top]
-                p.loadDisplayMode = "noScale"
-                p.uri = m.base + "/tile/" + m.z.ToStr() + "/" + x.ToStr() + "/" + ty.ToStr() + ".png?" + m.pin + m.darkq
-                p.observeField("loadStatus", "tileStatus")
-                m.tiles.appendChild(p)
-            end for
-        end if
-    end for
-    drawWx()
+    dropNext() : dropFresh()
+    dropView(m.keep) : m.keep = invalid
+    dropView(m.view)
+    m.view = makeView(m.z, true)
+    m.wxStamp = m.view.radarStamp
 end sub
 
-' ---- weather map (3.59.0): radar and snow on the ground, over the map and under everything else. CommsUnit gets the
-' pictures and fits them to any zoom. Radar is new every 5 minutes, snow depth four times a day.
 function epochNow() as integer
     dt = CreateObject("roDateTime")
     return dt.AsSeconds()
 end function
-sub drawWx()
-    m.wxStamp = Int(epochNow() / 300)
-    wxLayer(m.wxSnowLy, m.opts.wxSnow = true, m.opts.wxSnowOp, "/wxg/", Int(m.wxStamp / 6))
-    kind = "/wxr/0/"
-    if m.opts.wxFlake = true then kind = "/wxr/1/"
-    wxLayer(m.wxRadarLy, m.opts.wxRadar = true, m.opts.wxRadarOp, kind, m.wxStamp)
+
+function makeView(z as integer, show as boolean) as object
+    v = { z: z, radarStamp: Int(epochNow() / 300) }
+    v.tiles = tileSet(m.tiles, "/tile/", m.darkq, z, show)
+    addWx(v, show)
+    return v
+end function
+' Radar is new every 5 minutes, snow depth four times a day (asked for every half hour).
+sub addWx(v as object, show as boolean)
+    v.radarStamp = Int(epochNow() / 300) : v.snowStamp = Int(v.radarStamp / 6)
+    v.snow = invalid : v.radar = invalid
+    if m.opts.wxSnow = true then v.snow = tileSet(m.wxSnowLy, "/wxg/", "&v=" + v.snowStamp.ToStr(), v.z, show)
+    if m.opts.wxRadar = true then v.radar = radarSet(v.radarStamp, v.z, show)
 end sub
-sub wxLayer(ly as object, show as boolean, op as integer, path as string, stamp as integer)
-    ly.removeChildrenIndex(ly.getChildCount(), 0)
-    if not show then return
-    ly.opacity = op / 100
-    left = worldX(m.center[1], m.z) - m.W / 2 : top = worldY(m.center[0], m.z) - m.H / 2
-    n = Int(2 ^ m.z)
+function radarSet(stamp as integer, z as integer, show as boolean) as object
+    path = "/wxr/0/"
+    if m.opts.wxFlake = true then path = "/wxr/1/"
+    return tileSet(m.wxRadarLy, path, "&v=" + stamp.ToStr(), z, show)
+end function
+
+' One set of tiles in its own group. Out of sight means nearly clear, not hidden: a hidden picture may never load.
+function tileSet(parent as object, path as string, query as string, z as integer, show as boolean) as object
+    g = CreateObject("roSGNode", "Group")
+    if not show then g.opacity = 0.01
+    left = worldX(m.center[1], z) - m.W / 2 : top = worldY(m.center[0], z) - m.H / 2
+    n = Int(2 ^ z)
     for ty = Int((top - 64) / 256) to Int((top + m.H + 64) / 256)
         if ty >= 0 and ty < n then
             for tx = Int((left - 64) / 256) to Int((left + m.W + 64) / 256)
@@ -237,12 +239,129 @@ sub wxLayer(ly as object, show as boolean, op as integer, path as string, stamp 
                 p = CreateObject("roSGNode", "Poster")
                 p.width = 256 : p.height = 256
                 p.translation = [tx * 256 - left, ty * 256 - top]
-                p.uri = m.base + path + m.z.ToStr() + "/" + x.ToStr() + "/" + ty.ToStr() + ".png?" + m.pin + "&v=" + stamp.ToStr()
+                p.loadDisplayMode = "noScale"
                 p.observeField("loadStatus", "tileStatus")
-                ly.appendChild(p)
+                p.uri = m.base + path + z.ToStr() + "/" + x.ToStr() + "/" + ty.ToStr() + ".png?" + m.pin + query
+                g.appendChild(p)
             end for
         end if
     end for
+    parent.appendChild(g)
+    return g
+end function
+sub dropSet(g as object)
+    if g = invalid then return
+    p = g.getParent()
+    if p <> invalid then p.removeChild(g)
+end sub
+sub dropView(v as object)
+    if v = invalid then return
+    dropSet(v.tiles) : dropSet(v.snow) : dropSet(v.radar)
+end sub
+' Shown, or put away (kept, but free for the Roku to unload if it needs the memory).
+sub showView(v as object, on as boolean)
+    for each g in [v.tiles, v.snow, v.radar]
+        if g <> invalid then
+            g.visible = on
+            if on then g.opacity = 1
+        end if
+    end for
+end sub
+' How far along a set is: { wait: still loading, bad: failed for good, n: all }
+function setState(g as object) as object
+    r = { wait: 0, bad: 0, n: 0 }
+    if g = invalid then return r
+    for i = 0 to g.getChildCount() - 1
+        p = g.getChild(i) : r.n = r.n + 1
+        if p.loadStatus = "failed" and p.uri.Instr("&r=2") > 0 then
+            r.bad = r.bad + 1
+        else if p.loadStatus <> "ready" then
+            r.wait = r.wait + 1
+        end if
+    end for
+    return r
+end function
+' 1: ready to show, 0: still loading, -1: give up (most of it never came)
+function arrived(sets as object, secs as integer) as integer
+    waiting = 0 : missing = 0 : all = 0
+    for each g in sets
+        s = setState(g)
+        waiting = waiting + s.wait : missing = missing + s.wait + s.bad : all = all + s.n
+    end for
+    if waiting > 0 and secs < 20 then return 0
+    if missing * 2 > all then return -1
+    return 1
+end function
+
+' A weather switch on the menu: this view's weather, made new.
+sub drawWx()
+    m.wxRadarLy.opacity = m.opts.wxRadarOp / 100 : m.wxSnowLy.opacity = m.opts.wxSnowOp / 100
+    if m.view = invalid then return
+    dropFresh()
+    dropSet(m.view.snow) : dropSet(m.view.radar)
+    addWx(m.view, true)
+    m.wxStamp = m.view.radarStamp
+end sub
+
+' A new radar picture (and new snow, only when that's due) loads out of sight; swapTick shows it.
+sub refreshWx()
+    if m.view = invalid or m.fresh <> invalid or m.nextView <> invalid then return
+    stamp = Int(epochNow() / 300)
+    if stamp = m.wxStamp then return
+    m.wxStamp = stamp
+    f = { radar: invalid, snow: invalid, radarStamp: stamp, snowStamp: Int(stamp / 6), since: CreateObject("roTimespan") }
+    if m.opts.wxRadar = true and stamp <> m.view.radarStamp then f.radar = radarSet(stamp, m.view.z, false)
+    if m.opts.wxSnow = true and f.snowStamp <> m.view.snowStamp then f.snow = tileSet(m.wxSnowLy, "/wxg/", "&v=" + f.snowStamp.ToStr(), m.view.z, false)
+    if f.radar = invalid and f.snow = invalid then return
+    m.fresh = f
+    m.swapTimer.control = "start"
+end sub
+sub dropFresh()
+    if m.fresh = invalid then return
+    dropSet(m.fresh.radar) : dropSet(m.fresh.snow)
+    m.fresh = invalid
+end sub
+sub dropNext()
+    if m.nextView = invalid then return
+    dropView(m.nextView)
+    m.nextView = invalid
+end sub
+
+sub swapTick()
+    if m.fresh = invalid and m.nextView = invalid then
+        m.swapTimer.control = "stop"
+        return
+    end if
+    if m.fresh <> invalid then
+        f = m.fresh
+        a = arrived([f.radar, f.snow], Int(f.since.TotalSeconds()))
+        ' never came: the last picture stays, up to 20 minutes old; after that, an empty sky is more honest
+        if a = -1 and f.radarStamp - m.view.radarStamp > 4 then a = 1
+        if a = -1 then dropFresh()
+        if a = 1 then
+            if f.radar <> invalid then
+                f.radar.opacity = 1 : dropSet(m.view.radar)
+                m.view.radar = f.radar : m.view.radarStamp = f.radarStamp
+            end if
+            if f.snow <> invalid then
+                f.snow.opacity = 1 : dropSet(m.view.snow)
+                m.view.snow = f.snow : m.view.snowStamp = f.snowStamp
+            end if
+            m.fresh = invalid
+        end if
+    end if
+    if m.nextView <> invalid then
+        v = m.nextView
+        a = arrived([v.tiles, v.snow, v.radar], Int(m.nextSince.TotalSeconds()))
+        if a = -1 then dropNext()
+        if a = 1 then
+            m.nextView = invalid
+            m.keep = m.view : m.view = v
+            m.z = v.z : m.zoomed = true
+            showView(v, true) : showView(m.keep, false)
+            drawItems()
+        end if
+    end if
 end sub
 ' The colors, at the lower left; it fades with the bars.
 sub drawKey()
@@ -629,7 +748,7 @@ end sub
 
 ' ---- clock (3.48.0)
 sub clockTick()
-    if (m.opts.wxRadar = true or m.opts.wxSnow = true) and Int(epochNow() / 300) <> m.wxStamp then drawWx()
+    if m.opts.wxRadar = true or m.opts.wxSnow = true then refreshWx()
     if m.clockFmt = "off" then
         m.clockLbl.text = ""
         if m.barsHidden and m.wxShort <> invalid then m.clockLbl.text = m.wxShort
@@ -667,19 +786,31 @@ sub burnTick()
     if idle >= 60 and m.fails = 0 and not m.top.findNode("menu").visible then hideBars()
     if idle >= 600 and not m.emerg and dimLevel() = 0 then m.dim.opacity = 0.3 else m.dim.opacity = 0
     cyc = m.burnMin mod 15
-    if idle >= 60 and cyc = 0 and not m.zoomed and m.z < 18 then
-        m.zoomed = true : m.z = m.z + 1
-        drawTiles() : drawItems()
+    if idle >= 60 and cyc = 0 and not m.zoomed and m.z < 18 and m.nextView = invalid and m.view <> invalid then
+        ' the closer view loads out of sight; swapTick changes over when it's ready, and keeps this one for the way back
+        dropFresh()
+        m.nextSince = CreateObject("roTimespan")
+        m.nextView = makeView(m.z + 1, false)
+        m.swapTimer.control = "start"
     else if cyc = 3 and m.zoomed then
         unzoom()
     end if
 end sub
 
 sub unzoom()
+    dropNext()
     if not m.zoomed then return
     m.zoomed = false
     if m.z > 3 then m.z = m.z - 1
-    drawTiles() : drawItems()
+    if m.keep <> invalid and m.keep.z = m.z then
+        dropFresh()
+        old = m.view : m.view = m.keep : m.keep = invalid
+        showView(m.view, true) : dropView(old)
+        m.wxStamp = m.view.radarStamp   ' if a newer radar picture came out meanwhile, the clock's next tick gets it
+    else
+        drawTiles()
+    end if
+    drawItems()
 end sub
 
 ' a key: the bars come back, the picture brightens, and a burn-in zoom is undone before the key does its own work

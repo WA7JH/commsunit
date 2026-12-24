@@ -34,6 +34,7 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 ## Build and release
 
 - `python3 tests/run.py build/CommsUnit.exe` runs the checks (`tests/fakes.py` has the pretend aircraft, ships and weather). Run them before every push, and add one for each new feature or fixed bug. The release build runs them on Windows and publishes nothing if one fails.
+- `python3 tests/roku.py` runs the Roku map's tile loading in a simulator. After changing the Roku channel, raise `minor_version` in `src/roku/manifest` and tell Jamie to press Install on Roku again.
 - `tools/check_map_packs.py` tests map packs. The release build runs it on Windows before publishing.
 - `src/host/*.cs` is the program, one file a subject (`Program.cs` has the version number); `src/ui/*` is its interface.
 - Build with `build.ps1` on Windows or `./build.sh` on Linux (needs `mono-devel`).

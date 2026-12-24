@@ -49,6 +49,7 @@
       <Label id="msg" translation="[40,30]" width="1120" height="140" wrap="true" horizAlign="center" vertAlign="center" color="0xFFFFFFFF" text="" />
     </Rectangle>
     <Video id="keepAwake" visible="false" width="2" height="2" disableScreenSaver="true" />
+    <Timer id="swapTick" repeat="true" duration="0.5" />
     <Timer id="refresh" repeat="true" duration="5" />
     <Timer id="shift" repeat="true" duration="180" />
     <Timer id="burnTick" repeat="true" duration="60" />
