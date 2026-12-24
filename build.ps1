@@ -25,6 +25,6 @@ $res = @('src\ui.html,ui.html','src\icon.png,icon.png','src\sym0.png,sym0.png','
 $board = 'build\firmware\remoteid-esp32s3.bin'
 if (Test-Path $board) { $res += "/resource:$board,remoteid-esp32s3.bin" }
 
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ /out:build\CommsUnit.exe /win32icon:src\icon.ico @res @refs src\Host.cs
+& $csc /nologo /target:winexe /platform:anycpu /optimize+ /out:build\CommsUnit.exe /win32icon:src\icon.ico @res @refs (Get-ChildItem src\host\*.cs).FullName
 if ($LASTEXITCODE -ne 0) { throw "csc failed ($LASTEXITCODE)" }
 Write-Host 'Built build\CommsUnit.exe'

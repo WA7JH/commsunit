@@ -1,0 +1,205 @@
+<!-- ======================================================= APPS -->
+<section data-page="ref" data-title="Reference" data-sub="Field guides and plans kept on this computer, for when there's no internet">
+  <div class="panel">
+    <h2>Field operations guides and documents</h2>
+    <p class="hint" style="margin-top:-4px">Save these while you have internet; they open from this computer after that. CISA updates the NIFOG from time to time: if a newer one is out, download it from <a href="https://www.cisa.gov/safecom/field-operations-guides" target="_blank" rel="noopener">cisa.gov</a> and use <b>Use my copy</b>.</p>
+    <div id="refList" class="reflist"></div>
+    <div class="row" style="gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap">
+      <button class="btn" id="refAdd" type="button">Add a document…</button><input type="file" id="refFile" aria-label="Document to add (PDF)" accept="application/pdf,.pdf" hidden>
+      <span class="small muted">Any PDF: a state or county FOG, the TICP, a net plan, a repeater list.</span>
+    </div>
+  </div>
+</section>
+<section data-page="apps" data-title="Connect apps" data-sub="Settings for programs that use Dire Wolf as their TNC">
+  <p class="intro">Dire Wolf works as a TNC for other programs on this computer. Use these settings in the program you want to connect. They come from the running TNC, or from your configuration if it isn't running.</p>
+  <div class="grid g2" style="margin-bottom:16px">
+    <div class="panel" style="margin:0"><h2>KISS over TCP</h2><dl class="kv"><dt>Host</dt><dd class="mono">127.0.0.1 <button class="copy" data-copy="127.0.0.1">Copy</button></dd><dt>Port</dt><dd class="mono"><span id="appKiss">8001</span> <button class="copy" id="appKissCopy" data-copy="8001">Copy</button></dd></dl><p class="hint" style="margin-top:8px">Most modern programs use this.</p></div>
+    <div class="panel" style="margin:0"><h2>AGW (AGWPE)</h2><dl class="kv"><dt>Host</dt><dd class="mono">127.0.0.1 <button class="copy" data-copy="127.0.0.1">Copy</button></dd><dt>Port</dt><dd class="mono"><span id="appAgw">8000</span> <button class="copy" id="appAgwCopy" data-copy="8000">Copy</button></dd></dl><p class="hint" style="margin-top:8px">For programs written for the AGW Packet Engine.</p></div>
+  </div>
+  <div class="panel">
+    <h2>Common programs</h2>
+    <table class="apps"><thead><tr><th>Program</th><th>Choose</th><th>Port</th></tr></thead><tbody id="appRows"></tbody></table>
+    <p class="hint" style="margin-top:10px">Menu names differ between versions. Look for the TNC or port settings and pick the connection type shown. Only one program at a time should transmit beacons, or you'll send duplicates.</p>
+  </div>
+</section>
+
+<!-- ======================================================= HEARD -->
+<section data-page="weather" data-title="Weather station" data-sub="Your Tempest, read over your own network: no internet needed">
+  <div class="state" id="wxsState" style="margin-bottom:10px"></div>
+  <div class="wxgrid" id="wxsCards"></div>
+  <div class="panel" style="margin-top:12px"><h2>The last 48 hours</h2><div class="wxcharts" id="wxsCharts"></div></div>
+  <div class="panel" style="margin-top:12px" id="wxsSetPanel">
+    <h2>Tempest and APRS</h2>
+    <label class="check"><input type="checkbox" id="wxsOn"> Use my Tempest weather station</label>
+    <span class="hint" style="display:block">The Tempest hub sends its readings over your network every minute. This computer must be on the same network as the hub, and Windows may ask to allow CommsUnit through the firewall.</span>
+    <div class="fields" style="margin-top:10px">
+      <div class="field"><label class="l" for="wxsElev">Height of the station above sea level (feet)</label><input id="wxsElev" type="number" class="mono" placeholder="0"><span class="hint">For the pressure reported to APRS (corrected to sea level).</span></div>
+      <div class="field"><label class="l" for="wxsPort">UDP port</label><input id="wxsPort" type="number" class="mono" placeholder="50222"></div>
+    </div>
+    <h3 style="margin:14px 0 6px;font-size:14px">Report the weather to APRS</h3>
+    <div class="fields">
+      <div class="field"><label class="l" for="wxsVia">Send</label><select id="wxsVia"><option value="off">Don't send</option><option value="rf">By radio</option><option value="is">By internet (APRS-IS)</option><option value="both">Both</option></select></div>
+      <div class="field"><label class="l" for="wxsEvery">Every</label><select id="wxsEvery"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></div>
+      <div class="field"><label class="l" for="wxsCall">From callsign</label><input id="wxsCall" class="mono" placeholder="Your callsign with -13"><span class="hint">Blank sends as your callsign with SSID 13, so the weather station shows as its own station.</span></div>
+      <div class="field wide" role="radiogroup" aria-label="Where the Tempest is"><span class="l">Where the Tempest is</span>
+        <label class="check"><input type="radio" name="wxsAt" value="station" checked> At the station <span class="muted" id="wxsStnPos"></span></label>
+        <label class="check"><input type="radio" name="wxsAt" value="else"> Somewhere else</label>
+        <div id="wxsElse" hidden style="margin:6px 0 0 26px">
+          <div class="inline" style="margin-bottom:6px"><input id="wxsFind" aria-label="Grid square, address or place name" placeholder="Grid square, address, or place name"><button class="btn sm" type="button" id="wxsFindGo">Look up</button><button class="btn sm" type="button" id="wxsPick">Pick on the map</button></div>
+          <div id="wxsFindOut"></div>
+          <div class="row" style="gap:8px"><div class="field"><label class="l" for="wxsLat">Latitude</label><input id="wxsLat" class="mono" inputmode="decimal" placeholder="47.5650"></div>
+          <div class="field"><label class="l" for="wxsLon">Longitude</label><input id="wxsLon" class="mono" inputmode="decimal" placeholder="-122.6240"></div></div></div>
+        <span class="hint">The weather station's position is your station's, unless it's mounted somewhere else.</span></div>
+      <div class="field"><label class="l" for="wxsPath">Radio path</label><input id="wxsPath" class="mono" placeholder="WIDE2-1"></div>
+      <div class="field"><label class="l" for="wxsComment">Comment</label><input id="wxsComment" maxlength="30" placeholder="Tempest"></div>
+    </div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn primary save" id="wxsSave" type="button">Save</button><button class="btn sm" id="wxsSendNow" type="button">Send a report now</button><span class="small muted" id="wxsLast"></span></div>
+    <div class="small mono muted" id="wxsPkt" style="margin-top:6px;word-break:break-all"></div>
+  </div>
+</section>
+
+<section data-page="heard" data-title="Heard stations" data-sub="Every station decoded since the TNC started">
+  <div class="panel">
+    <h2>Stations <span class="act"><input id="hdFilter" aria-label="Filter by callsign or text" placeholder="Filter by callsign or text" style="width:220px;padding:4px 8px"><button class="btn sm" id="hdExport">Download CSV</button></span></h2>
+    <div style="overflow:auto">
+      <table id="hdTable">
+        <thead><tr>
+          <th data-k="call">Callsign</th><th data-k="last" class="sorted">Last heard</th><th data-k="count">Packets</th><th data-k="level">Level</th><th data-k="dist">Distance</th>
+          <th data-k="kind">Type</th><th data-k="pos">Position</th><th data-k="via">Path</th><th data-k="comment">Last text</th>
+        </tr></thead>
+        <tbody id="hdBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="hdEmpty" style="margin-top:10px">No stations yet. They appear as the TNC decodes packets.</div>
+    <p class="hint" style="margin-top:10px">Click a callsign to look it up on aprs.fi.</p>
+  </div>
+</section>
+
+<!-- ======================================================= SEND -->
+<section data-page="send" data-title="Send" data-sub="Transmit through the running TNC">
+  <p class="intro">These send through Dire Wolf's KISS network port, so the TNC must be running. Each send keys your radio.</p>
+  <div id="sendOff" class="note warn">The TNC isn't running. Start it from Station first.</div>
+  <div class="grid g2">
+    <div class="panel">
+      <h2>APRS message</h2>
+      <div class="fields">
+        <div class="field"><label class="l" for="msgFrom">From</label><input id="msgFrom" placeholder="Your callsign"></div>
+        <div class="field"><label class="l" for="msgTo">To</label><input id="msgTo" placeholder="e.g. N7ABC-9"></div>
+        <div class="field wide"><label class="l" for="msgText">Message <span class="hint" id="msgCount">0 / 67</span></label><input id="msgText" maxlength="67"></div>
+        <div class="field"><label class="l" for="msgPath">Path</label><input id="msgPath" value="WIDE1-1,WIDE2-1"></div>
+        <div class="field"><label class="check" style="margin-top:24px"><input type="checkbox" id="msgAck" checked> Ask for acknowledgement</label></div>
+      </div>
+      <div class="row end" style="margin-top:12px"><button class="btn primary" id="msgSend">Send message</button></div>
+    </div>
+    <div class="panel">
+      <h2>Status or position</h2>
+      <div class="fields">
+        <div class="field"><label class="l" for="stKind">Packet type</label>
+          <select id="stKind"><option value="status">Status text</option><option value="pos">Position with comment</option></select></div>
+        <div class="field"><label class="l" for="stFrom">From</label><input id="stFrom" placeholder="Your callsign"></div>
+        <div class="field pos-only"><label class="l" for="stLat">Latitude</label><input id="stLat" placeholder="47.5650"></div>
+        <div class="field pos-only"><label class="l" for="stLon">Longitude</label><input id="stLon" placeholder="-122.6240"></div>
+        <div class="field pos-only"><label class="l" for="stSym">Symbol</label><select id="stSym"></select></div>
+        <div class="field"><label class="l" for="stPath">Path</label><input id="stPath" value="WIDE1-1,WIDE2-1"></div>
+        <div class="field wide"><label class="l" for="stText">Text</label><input id="stText" maxlength="62"></div>
+      </div>
+      <div class="row end" style="margin-top:12px"><button class="btn primary" id="stSend">Send packet</button></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Raw packet</h2>
+    <p class="muted small">Type a frame in monitor format, for example <span class="mono">N0CALL&gt;APDW18,WIDE1-1:&gt;On the air</span>. Prefix with <span class="mono">[1]</span> to send on channel 1.</p>
+    <div class="inline"><input id="rawPkt" aria-label="Packet to send" class="mono"><button class="btn primary" id="rawSend">Send packet</button></div>
+    <h3 style="margin:16px 0 6px">Sent this session</h3>
+    <pre class="out" id="sendLog" data-empty="Nothing sent yet."></pre>
+  </div>
+</section>
+
+<!-- ======================================================= KISS -->
+<section data-page="packet" data-title="Packet terminal" data-sub="Connected-mode packet through Dire Wolf: BBSes, nodes and other stations">
+  <div class="panel">
+    <h2>Connect</h2>
+    <div class="fields" style="grid-template-columns:1.2fr 2fr 1fr auto;align-items:end">
+      <div class="field"><label class="l" for="ptCall">Station</label><input id="ptCall" class="mono" placeholder="W7XYZ-1" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label class="l" for="ptVia">Via (optional)</label><input id="ptVia" class="mono" placeholder="Digipeaters or node calls, for example K7ABC-7" autocomplete="off" spellcheck="false"></div>
+      <div class="field" id="ptPortF"><label class="l" for="ptPort">Connection</label><select id="ptPort"><option value="0">Radio 1</option></select></div>
+      <div class="field"><button class="btn primary" id="ptGo" type="button">Connect</button></div>
+    </div>
+    <div class="row small" style="gap:14px;margin-top:8px;flex-wrap:wrap;align-items:center">
+      <label class="check"><input type="checkbox" id="ptAccept"> Let stations connect to me as <b class="mono" id="ptMe">your call</b></label>
+      <span class="muted" id="ptRecent"></span>
+    </div>
+    <div class="note warn small" id="ptNote" hidden style="margin-top:10px"></div>
+  </div>
+  <div class="panel">
+    <div class="pttabs" id="ptTabs" role="tablist" aria-label="Sessions"></div>
+    <pre class="out mono ptout" id="ptOut" data-empty="Connect to a station to start. Everything it sends shows here."></pre>
+    <div class="inline" style="margin-top:8px"><input id="ptIn" aria-label="Text to send" class="mono" placeholder="Type and press Enter to send" disabled autocomplete="off" spellcheck="false"><button class="btn" id="ptSend" type="button" disabled>Send</button><button class="btn ghost" id="ptBye" type="button" disabled>Disconnect</button></div>
+    <div class="row small muted" style="margin-top:8px;gap:10px;flex-wrap:wrap;align-items:center">
+      <span>Common commands:</span>
+      <button class="btn sm ghost ptcmd" type="button" data-c="?" disabled>? (help)</button>
+      <button class="btn sm ghost ptcmd" type="button" data-c="L" disabled>L (list messages)</button>
+      <button class="btn sm ghost ptcmd" type="button" data-c="N" disabled>N (nodes)</button>
+      <button class="btn sm ghost ptcmd" type="button" data-c="B" disabled>B (bye)</button>
+      <span style="flex:1"></span>
+      <button class="btn sm" id="ptSave" type="button" disabled>Download the session</button>
+    </div>
+  </div>
+</section>
+<section data-page="kiss" data-title="KISS terminal" data-sub="kissutil: talk to any KISS TNC over TCP or a serial port">
+  <div class="panel" id="stPanel">
+    <h2>Serial terminal <span class="hint" style="font-weight:400">a TNC's own text command mode, for settings</span></h2>
+    <p class="hint" style="margin-top:-4px">Type commands to a TNC on a COM port, such as a TinyTrak4's settings or KISS ON. If the KISS TNC is running on that port, it's stopped while you're connected and started again when you disconnect.</p>
+    <div class="fields" style="grid-template-columns:2fr 1fr auto;align-items:end">
+      <div class="field"><label class="l" for="stCom">COM port</label><select id="stCom"></select></div>
+      <div class="field"><label class="l" for="stBaud">Baud rate</label><select id="stBaud"><option>1200</option><option>4800</option><option>9600</option><option selected>19200</option><option>38400</option><option>57600</option><option>115200</option></select></div>
+      <div class="field"><button class="btn primary" id="stConnect" type="button">Connect</button></div>
+    </div>
+    <pre class="out mono" id="stOut" style="max-height:340px;min-height:180px;margin-top:10px;white-space:pre-wrap" data-empty="Connect to see what the TNC prints."></pre>
+    <div class="inline" style="margin-top:8px"><input id="stIn" aria-label="Command for the serial port" class="mono" placeholder="Type a command, for example HELP" disabled><button class="btn" id="stTermSend" type="button" disabled>Send</button></div>
+    <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center">
+      <span class="small muted">TinyTrak4:</span>
+      <button class="btn sm" type="button" id="stEsc" disabled title="Sends Esc for 10 seconds: power-cycle the TT4 meanwhile to enter its command mode">Esc ×3 (then power-cycle)</button>
+      <button class="btn sm ghost stcmd" type="button" data-c="HELP" disabled>HELP</button>
+      <button class="btn sm ghost stcmd" type="button" data-c="DISP" disabled>DISP (show settings)</button>
+      <button class="btn sm ghost stcmd" type="button" data-c="AMODE KISS|SOFTRST TRUE" disabled>Back to KISS (AMODE KISS, SOFTRST TRUE)</button>
+    </div>
+    <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap;align-items:center">
+      <span class="small muted">Other TNCs:</span>
+      <button class="btn sm ghost stcmd" type="button" data-c="KISS ON|RESTART" disabled>KISS ON, RESTART (TNC2, Kenwood)</button>
+      <button class="btn sm ghost stcmd" type="button" data-c="INTFACE KISS|RESET" disabled>INTFACE KISS, RESET (Kantronics)</button>
+      <span style="margin-left:auto"></span><button class="btn sm" type="button" id="stSave">Download</button><button class="btn sm ghost" type="button" id="stClear">Clear</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Connection</h2>
+    <div class="fields">
+      <div class="field"><label class="l" for="kHost">Host</label><input id="kHost" value="localhost"></div>
+      <div class="field"><label class="l" for="kPort">TCP port or serial port</label><input id="kPort" value="8001" list="comList"><datalist id="comList"></datalist><span class="hint">8001, or a port like COM3</span></div>
+      <div class="field"><label class="l" for="kBaud">Serial speed</label><select id="kBaud"><option>1200</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></div>
+      <div class="field"><label class="l" for="kTime">Time stamp received frames</label><select id="kTime"><option value="">No</option><option value="%H:%M:%S" selected>Time</option><option value="%Y-%m-%d %H:%M:%S">Date and time</option></select></div>
+    </div>
+    <details class="more"><summary>Folders for automated sending and saving</summary>
+      <div class="fields">
+        <div class="field"><label class="l" for="kTxDir">Send every file dropped in this folder</label><div class="inline"><input id="kTxDir"><button class="btn sm" data-pick="folder" data-target="kTxDir">Browse</button></div><span class="hint">Files are deleted after sending.</span></div>
+        <div class="field"><label class="l" for="kRxDir">Save each received frame to this folder</label><div class="inline"><input id="kRxDir"><button class="btn sm" data-pick="folder" data-target="kRxDir">Browse</button></div></div>
+      </div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="kVerbose"> Show KISS frame bytes</label>
+    </details>
+    <div class="row" style="margin-top:14px"><button class="btn primary" id="kConnect">Connect</button><span class="muted small" id="kState"></span></div>
+  </div>
+  <div class="panel">
+    <h2>Session <span class="act"><button class="btn sm ghost" id="kClear">Clear</button></span></h2>
+    <pre class="out" id="kOut" style="max-height:380px;min-height:220px" data-empty="Connect to see frames."></pre>
+    <div class="inline" style="margin-top:10px"><input id="kIn" aria-label="Packet or KISS command" class="mono" placeholder="N0CALL>APDW18:>Hello, or a command such as d 30" disabled><button class="btn" id="kSend" disabled>Send</button></div>
+    <div class="row" style="margin-top:8px">
+      <span class="small muted">TNC settings:</span>
+      <button class="btn sm ghost kcmd" data-c="d 30">TX delay 300 ms</button>
+      <button class="btn sm ghost kcmd" data-c="p 63">Persistence 63</button>
+      <button class="btn sm ghost kcmd" data-c="s 10">Slot time 100 ms</button>
+      <button class="btn sm ghost kcmd" data-c="t 5">TX tail 50 ms</button>
+      <button class="btn sm ghost kcmd" data-c="f 0">Half duplex</button>
+    </div>
+  </div>
+</section>
+

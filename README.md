@@ -50,7 +50,7 @@ Requires Windows 10 or 11 (.NET Framework 4.x and Microsoft Edge are built in).
 
 Every push builds automatically on GitHub Actions. When a push to `main` carries a new version number, the build publishes it as a release (tag `v<version>`).
 
-The program is a single C# file (`src/Host.cs`) that serves a local web page (`src/ui.html`) shown in an Edge app window.
+The program is C# (`src/host`, one file a subject) that serves a local web page (`src/ui.html`, joined from the pieces in `src/ui` by `tools/build_ui.py`) shown in an Edge app window.
 
 ## License
 

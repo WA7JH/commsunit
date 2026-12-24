@@ -43,6 +43,9 @@ jobs:
           name: remoteid-esp32s3
           path: build/firmware
 
+      - name: Check that the page matches its pieces
+        run: python tools/build_ui.py --check
+
       - name: Compile
         shell: pwsh
         run: ./build.ps1

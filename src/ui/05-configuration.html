@@ -1,0 +1,572 @@
+<!-- ======================================================= SETUP -->
+<section data-page="setup" data-title="Configuration" data-sub="CommsUnit's settings. Radio settings are saved to direwolf.conf for Dire Wolf.">
+  <div class="row" style="margin-bottom:14px">
+    <select id="cfFile" aria-label="Configuration file" style="width:auto;min-width:200px"></select>
+    <button class="btn" id="cfReload">Reload from disk</button>
+    <button class="btn primary save" id="cfSave" disabled>Save</button>
+    <span class="muted small" id="cfState"></span>
+    <span style="margin-left:auto" class="row"><button class="btn ghost sm" id="wizAgain">Run first-time setup</button><button class="btn ghost sm" id="cfOpenFolder">Show in folder</button><button class="btn ghost sm" id="cfNew">New file from this one</button></span>
+  </div>
+  <div class="tabs"><button class="tab on" data-cftab="form">Guided</button><button class="tab" data-cftab="raw">Dire Wolf's file (direwolf.conf)</button></div>
+
+  <div id="cfForm">
+    <div class="note tip" id="cfRestart" style="display:none">The TNC restarts in a moment to use the saved changes.</div>
+    <div class="grid g2">
+      <div class="panel" style="grid-column:1/-1">
+        <h2>Station</h2>
+        <div class="fields">
+          <div class="field"><label class="l" for="cMYCALL">Callsign and SSID</label><input id="cMYCALL" data-key="MYCALL" placeholder="N0CALL-10"><span class="hint">Upper case. SSID 1 to 15 is optional.</span></div>
+          <div class="field"><label class="l" for="cMODEM">Modem speed</label>
+            <select id="cMODEM" data-key="MODEM"><option value="">1200 (default)</option><option>300</option><option>1200</option><option>2400</option><option>4800</option><option>9600</option><option>AIS</option><option>EAS</option></select>
+            <span class="hint">1200 for VHF/UHF APRS. 300 for HF.</span></div>
+        </div>
+
+        <h3 style="margin:16px 0 8px;font-size:14px">Position</h3>
+      <div class="fields roomy" style="margin-bottom:12px">
+        <div class="field"><label class="l" for="bMode">Your position comes from</label>
+          <select id="bMode"><option value="fixed">A fixed location (home, IGate, digipeater)</option><option value="gps">A GPS receiver, updated as you move (mobile)</option></select></div>
+      </div>
+      <div class="bm-fixed">
+        <div class="field" style="margin-bottom:10px"><label class="l" for="bFind">Find your location</label>
+          <div class="inline"><input id="bFind" placeholder="Grid square (CN87sn), address, or place name"><button class="btn sm" id="bFindGo">Look up</button><button class="btn sm" id="bPickMap" type="button">Pick on the map</button></div>
+          <div id="bFindOut"></div></div>
+        <div class="gpsbox" id="bGps" style="margin-bottom:12px"></div>
+      </div>
+      <div class="bm-gps">
+        <div class="fields roomy" style="margin-bottom:12px">
+          <div class="field"><label class="l" for="gGpsPort">GPS receiver's COM port</label><select id="gGpsPort"></select></div>
+          <div class="field"><label class="l" for="gGpsBaud">GPS speed</label><select id="gGpsBaud"><option value="">4800 (most GPS receivers)</option><option>9600</option><option>38400</option><option>115200</option></select></div>
+        </div>
+        <div class="gpsbox" id="gGpsCheck" style="margin-bottom:12px"></div>
+        <p class="hint" style="margin:-4px 0 12px">While the TNC runs, Dire Wolf reads this GPS itself, so other programs can't use the same COM port. Windows location can't feed Dire Wolf; live mode needs a GPS on a COM port.</p>
+      </div>
+      <div class="fields" id="posFields">
+        <div class="field bm-fixed"><label class="l" for="bLat">Latitude</label><input id="bLat" placeholder="47.5650"></div>
+        <div class="field bm-fixed"><label class="l" for="bLon">Longitude</label><input id="bLon" placeholder="-122.6240"></div>
+        <div class="field bm-fixed"><label class="l">Grid square</label><input id="bGrid" aria-label="Grid square" readonly placeholder="From latitude and longitude"></div>
+        <div class="field"><label class="l" for="bSym">Symbol</label><select id="bSym"></select></div>
+      </div>
+      </div>
+      <div class="panel">
+        <h2>Client ports</h2>
+        <div class="fields">
+          <div class="field"><label class="l" for="cAGWPORT">AGW port</label><input id="cAGWPORT" data-key="AGWPORT" placeholder="8000 (default)"></div>
+          <div class="field"><label class="l" for="cKISSPORT">KISS TCP port</label><input id="cKISSPORT" data-key="KISSPORT" placeholder="8001 (default)"></div>
+        </div>
+        <p class="hint" style="margin-top:8px">Programs like APRSIS32, YAAC, Xastir and Winlink connect here. Use 0 to turn a port off.</p>
+      </div>
+      <div class="panel" id="bkPanel">
+        <h2>Backup and restore</h2>
+        <p class="muted small" style="margin-bottom:10px">CommsUnit keeps a copy every day (the last 14) and one before every restore. A full backup has everything to bring the station back quickly: settings, Dire Wolf configuration, Winlink mail and folders, objects and drawings, the Winlink password and your VARA registration. It's locked with a password.</p>
+        <div id="bkPwState" class="small" style="margin-bottom:10px"></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn sm primary" id="bkFull" type="button">Download a full backup…</button>
+          <button class="btn sm" id="bkSave" type="button">Download settings only</button>
+          <button class="btn sm" id="bkLoad" type="button">Restore from a file…</button>
+          <input type="file" id="bkFile" aria-label="Backup file to restore" accept=".json,.cubackup,.cumobile,application/json" style="display:none">
+          <button class="btn sm ghost" id="bkFolder" type="button">Open the backups folder</button>
+        </div>
+        <div id="bkList" class="small" style="margin-top:10px"></div>
+      </div>
+      <div class="panel" id="svcPanel">
+        <h2>Windows service</h2>
+        <p class="muted small" style="margin-bottom:10px">For an unattended station: CommsUnit starts when the computer starts, before anyone signs in, and Windows restarts it if it stops. It comes up as set here: the TNC, links, APRS-IS, beacons, objects and feeds. Your settings and files stay where they are.</p>
+        <div id="svcState" class="small" style="margin-bottom:10px"></div>
+        <div class="note warn small" id="svcAudio" hidden style="margin-bottom:10px"></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm primary" id="svcInstall" type="button">Run as a Windows service…</button><button class="btn sm" id="svcRemove" type="button" hidden>Stop running as a service…</button></div>
+        <label class="check" id="svcTrayBox" hidden style="margin-top:10px"><input type="checkbox" id="svcTray"> Show a tray icon when I sign in</label>
+        <label class="check" id="svcSignInBox" hidden style="margin-top:6px"><input type="checkbox" id="svcSignIn"> Open the window when I sign in, minimized</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="svcUnatt"> Unattended station: nobody watches this screen</label>
+        <p class="hint" style="margin:2px 0 0 26px">Nothing waits for a click. It never becomes the Backup Net Control, hands Net Control over when another station asks, and shows no notices that need an answer. Every choice it makes goes in the log.</p>
+        <p class="hint" style="margin-top:8px">Windows asks an administrator to allow it. Closing the window leaves the station running; the tray icon or the CommsUnit shortcut opens it again.</p>
+      </div>
+      <div class="panel" id="sharePanel">
+        <h2>Share the map</h2>
+        <p class="hint" style="margin-top:0">A live, view-only map for other screens on this network (LAN, mesh or VPN): phones, tablets, a wall TV. Viewers see stations, objects, drawings, aircraft and ships. Nothing they do can change anything or transmit.</p>
+        <label class="check"><input type="checkbox" id="shOn"> Share a view-only map on this network</label>
+        <div id="mpState" class="small" style="margin:10px 0"></div>
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <label class="small">Port<br><input id="mpPort" type="number" min="1025" max="65535" style="width:7em"></label>
+          <label class="small">Show stations heard in the last<br><select id="shAge"><option value="30">30 minutes</option><option value="60">hour</option><option value="120">2 hours</option><option value="360">6 hours</option><option value="1440">24 hours</option></select></label>
+          <button class="btn sm ghost" id="shPin" type="button">New PIN</button>
+          <button class="btn sm ghost" id="shFw" type="button" title="Adds a Windows Firewall rule for this port, on private networks only">Allow through Windows Firewall</button>
+        </div>
+        <div class="small" style="margin-top:12px"><b>New screens start with</b> <span class="hint">(each screen then keeps its own choices)</span></div>
+        <div class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px" id="shDefaults">
+          <label class="check"><input type="checkbox" data-shdef="dark"> Dark map</label><label class="check"><input type="checkbox" data-shdef="labels"> Labels</label>
+          <label class="check"><input type="checkbox" data-shdef="s"> APRS stations</label><label class="check"><input type="checkbox" data-shdef="o"> APRS objects</label><label class="check" title="Stations and objects heard on the internet (APRS-IS) rather than by radio"><input type="checkbox" data-shdef="inet"> From APRS-IS</label>
+          <label class="check"><input type="checkbox" data-shdef="a"> Aircraft</label><label class="check"><input type="checkbox" data-shdef="v"> Ships</label><label class="check"><input type="checkbox" data-shdef="n"> Buoys and lights</label><label class="check"><input type="checkbox" data-shdef="shapes"> Drawings</label><label class="check"><input type="checkbox" data-shdef="anim"> Animations</label></div>
+        <div id="shSaverRow" hidden>
+        <h3 style="margin:18px 0 6px;font-size:14px">Screen saver</h3>
+        <p class="hint" style="margin-top:0">Shows this map full screen when the computer sits idle, and keeps it updating. A key, a click or moving the mouse ends it, and Windows asks for your password, so the computer stays locked.</p>
+        <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
+          <label class="check"><input type="checkbox" id="shSaver"> Show the map as my screen saver</label>
+          <label class="small">after <select id="shSaverMin"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
+        </div>
+        <p class="hint" id="shSaverNote"></p>
+        </div>
+        <h3 style="margin:18px 0 6px;font-size:14px">Roku TV</h3>
+        <p class="hint" style="margin-top:0">The CommsUnit Map channel shows this map on a Roku. Remote: arrows move, fast forward and rewind zoom, OK goes home, Play/Pause (or ✱) chooses what to show (dark map, labels, APRS, aircraft, ships, buoys and lights, drawings, animations).</p>
+        <ol class="small" style="margin:0 0 10px;padding-left:20px;line-height:1.6">
+          <li>On the Roku remote press <b>Home</b> three times, <b>Up</b> twice, then <b>Right, Left, Right, Left, Right</b>. Choose <b>Enable installer and restart</b>, agree, and set a developer password.</li>
+          <li>Find the Roku's IP address: <b>Settings &gt; Network &gt; About</b>.</li>
+          <li>Type both below and click <b>Install on Roku</b>. CommsUnit Map opens on the TV, and stays on the Roku's home screen.</li>
+        </ol>
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <label class="small">Roku IP address<br><input id="rkIp" placeholder="192.168.1.50" style="width:10em"></label>
+          <label class="small">Developer password<br><input id="rkPw" type="password" autocomplete="off" style="width:10em"></label>
+          <label class="small">The Roku reads the map from<br><select id="rkHost" style="max-width:18em"></select></label>
+          <button class="btn sm primary" id="rkGo" type="button">Install on Roku</button>
+          <a class="btn sm ghost" id="rkZip" href="#" download="commsunit-map-roku.zip">Download the channel</a>
+        </div>
+        <p class="hint" style="margin-top:8px">The channel has this computer's address and the map PIN built in. After a new PIN or port, install it again.</p>
+      </div>
+      <div class="panel" id="updPanel">
+        <h2>Updates</h2>
+        <div id="updState" class="small" style="margin-bottom:10px"></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn sm" id="updCheck" type="button">Check now</button><button class="btn sm primary" id="updInstall" type="button" hidden>Install…</button><button class="btn sm ghost" id="updBack" type="button" hidden>Go back to the previous version…</button><button class="btn sm ghost" id="updLink" type="button" hidden title="Puts a CommsUnit shortcut on your desktop">Make a desktop shortcut</button></div>
+        <label class="check"><input type="checkbox" id="updAutoCheck"> Check for updates automatically, every hour</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="updAutoInstall"> Install updates automatically</label>
+        <p class="hint" style="margin-top:8px">Updates come from the project's GitHub releases. A linked station gets them from the services host over the links, so a station without internet can update too. Installing restarts CommsUnit for about 15 seconds. Shortcuts to CommsUnit on the desktop, in the Start menu and on the taskbar keep working after an update.</p>
+      </div>
+      <div class="panel" id="kitPanel">
+        <h2>Go-kit</h2>
+        <p class="hint" style="margin:0 0 10px">One folder with CommsUnit and everything it needs: Dire Wolf, Pat, the VARA installers, radio drivers, your station's settings and mail, and the map tiles seen so far. Put it on a USB drive to run the station on any Windows PC, or to install and update CommsUnit without internet.</p>
+        <div class="field"><label class="l" for="kitDir">Where the kit goes</label><div class="inline"><input id="kitDir" placeholder="E:\CommsUnit Kit" data-nosave><button class="btn sm" data-pick="folder" data-target="kitDir" type="button">Browse</button></div><span class="hint" id="kitFree"></span></div>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary" id="kitBuild" type="button">Build the kit</button><button class="btn sm" id="kitOpen" type="button" hidden>Open the kit folder</button><span class="small muted" id="kitStep" aria-live="polite"></span></div>
+        <div id="kitList" style="margin-top:10px"></div>
+        <h3 style="margin:16px 0 6px">Go Mobile</h3>
+        <p class="hint" style="margin:0 0 8px">A complete, password-protected copy of this station: settings, mail, objects and drawings, the Winlink password and your VARA registration. Import it on another PC (or this one) to be on the air with the same setup. It's saved in the kit's Go Mobile folder, or in Downloads if there's no kit. It can build or update the kit in the same step.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm primary" id="gmMake" type="button">Go Mobile…</button><button class="btn sm" id="gmImport" type="button">Import a Go Mobile file…</button><span class="small muted" id="gmStep" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="panel" id="packPanel">
+      <h2>Map pack</h2>
+      <p class="hint" style="margin:0 0 10px">A whole area's map in one file, so the map works without internet, including places you've never looked at. The shared map, the screen saver and the Roku use it too. The file stays where it is, so keep it on a drive that's always there.</p>
+      <div class="field"><label class="l" for="packPath">Map file (.pmtiles or .mbtiles)</label><div class="inline"><input id="packPath" class="mono" placeholder="D:\Maps\my-area.pmtiles" data-nosave><button class="btn sm" data-pick="open" data-filter="Map packs (*.pmtiles;*.mbtiles)|*.pmtiles;*.mbtiles" data-target="packPath" type="button">Browse</button></div><div class="state" id="packState" style="margin-top:6px" aria-live="polite"></div></div>
+      <fieldset style="border:0;padding:0;margin:10px 0 0"><legend class="l" style="margin-bottom:4px">When to use it</legend>
+        <label class="check"><input type="radio" name="packMode" value="" checked data-nosave> Without internet, for places with no saved map</label>
+        <label class="check"><input type="radio" name="packMode" value="always" data-nosave> Always, wherever the file has a map</label></fieldset>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary save" id="packSave" type="button">Save</button><button class="btn sm" id="packShow" type="button" hidden>Show its area on the map</button><button class="btn sm ghost" id="packRemove" type="button" hidden>Stop using it</button></div>
+      <details style="margin-top:12px" id="packHow"><summary class="small">Make one for the area on the Map page</summary>
+        <ol class="small" style="margin:8px 0 0;padding-left:20px;line-height:1.6"><li>Get the free <b>pmtiles</b> program for Windows from <a href="#" data-url="https://github.com/protomaps/go-pmtiles/releases">its download page</a> and unzip it. Pick the file with <b>Windows_x86_64</b> in its name; the ones with Darwin are for Macs and have no pmtiles.exe.</li>
+        <li>On the Map page, zoom to the area you want, then come back here.</li>
+        <li>In the folder with pmtiles.exe, right-click, choose <b>Open in Terminal</b>, and paste this:<pre class="out" id="packCmd" style="margin:6px 0;white-space:pre-wrap;user-select:all"></pre><button class="btn sm" id="packCopy" type="button">Copy</button></li>
+        <li>Choose the finished file above. If the date isn't found, use a newer one from <a href="#" data-url="https://maps.protomaps.com/builds">the list of maps</a>.</li></ol>
+        <p class="hint" style="margin:6px 0 0">Map data is from OpenStreetMap, prepared by Protomaps. It's only downloaded when you run the command.</p></details>
+    </div>
+
+    <div class="panel" id="connPanel">
+      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option><option value="dronesusb">Drone receiver (Remote ID, ESP32-S3)</option><option value="aprssdr">APRS, receive only, from an SDR (no license needed)</option></optgroup><optgroup label="A feed or link over the network"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="drones">Drones feed (Remote ID)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option></optgroup></select></span></h2>
+      <p class="muted small" id="connIntro" style="margin:-4px 0 10px">A connection is a radio, how it connects (a radio sound modem, a TNC, or direct to the radio) and what it's for: APRS, Winlink or Packet; ADS-B or AIS for an SDR; Remote ID for a drone receiver. A radio CommsUnit can tune can share functions; any other radio has one.</p>
+      <div id="connNotice" class="note" hidden style="margin-bottom:10px"></div>
+      <h3 class="conn-h">Radios</h3>
+      <div id="connFilt" class="chips conn-filt" role="group" aria-label="Show connections for" hidden></div>
+      <div id="connList" class="conn-list"></div>
+      <div id="connWiz" class="conn-wiz" hidden></div>
+      <h3 class="conn-h">Feeds and links <span class="muted small" style="font-weight:400">: data that arrives over a network</span></h3>
+      <div id="feedList" class="conn-list"></div>
+    </div>
+  <div class="panel" id="isTxPanel">
+    <h2>Internet (APRS-IS)</h2>
+    <p class="hint" style="margin-top:-4px">Lets CommsUnit send your position, your objects and messages over the internet, even with the radio off. APRS-IS needs your callsign's passcode before it accepts anything you send.</p>
+    <label class="check"><input type="checkbox" id="isTx"> Transmit to APRS-IS</label>
+    <div class="fields" style="grid-template-columns:1fr auto 2fr;align-items:end;margin-top:10px">
+      <div class="field"><label class="l" for="isPass">APRS-IS passcode</label><input id="isPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
+      <div class="field"><button class="btn" id="isGen">Generate from my callsign</button></div>
+      <div class="field"><span class="hint" id="isGenHint">For your own licensed callsign only (Station callsign in Configuration).</span></div>
+    </div>
+    <div class="fields" style="grid-template-columns:2fr auto;align-items:end;margin-top:6px">
+      <div class="field"><label class="l" for="isBcn">Position beacon over the internet</label><select id="isBcn"><option value="0">Off</option><option value="same">Same schedule as my radio beacon</option><option value="10">Every 10 minutes</option><option value="20">Every 20 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select></div>
+      <div class="field"><button class="btn" id="isBcnNow">Send beacon now</button></div>
+    </div>
+    <div class="small" id="isIgNote" style="margin-top:6px;display:none"></div>
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary save" id="isTxSave">Save</button><span class="state" id="isTxState"></span></div>
+    <p class="hint" style="margin-top:8px">Safeguards: at most 20 packets a minute, the same packet at most once every 20 seconds, and every packet sent is shown on the Station page and written to the log.</p>
+    <h3 style="margin:16px 0 4px;font-size:14px">Also send as</h3>
+    <p class="hint" style="margin:0 0 8px">For objects sent under a club or group callsign you're authorized to use, such as your club's call. APRS-IS only takes packets from the callsign that logged in, so CommsUnit logs in a second time as that call. Used for objects only; your position beacon always uses your own call.</p>
+    <div class="fields" style="grid-template-columns:1fr 1fr auto;align-items:end">
+      <div class="field"><label class="l" for="isAlsoCall">Club or group callsign</label><input id="isAlsoCall" class="mono" maxlength="9" placeholder="KC7Z" autocapitalize="characters"></div>
+      <div class="field"><label class="l" for="isAlsoPass">Its APRS-IS passcode</label><input id="isAlsoPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"></div>
+      <div class="field"><button class="btn" id="isAlsoGen" type="button">Generate passcode</button></div>
+    </div>
+    <div class="row" style="margin-top:8px;gap:8px;align-items:center"><button class="btn primary save" id="isAlsoSave" type="button">Save</button><button class="btn sm ghost" id="isAlsoRemove" type="button">Remove</button><span class="state" id="isAlsoState"></span></div>
+  </div>
+  <div class="panel" id="acPanel" >
+    <h2>Aircraft (ADS-B)</h2>
+    <p class="hint" style="margin-top:-4px">Shows aircraft from an ADS-B receiver on your network, such as dump1090, readsb or a FlightAware or FlightRadar24 feeder. This is a CommsUnit setting, not part of the Dire Wolf file, and it applies right away. The Aircraft box on the Map page shows or hides them; they keep being collected either way. To stop collecting, choose Off here.</p>
+    <div class="srcpick" role="radiogroup" aria-label="Where aircraft come from">
+      <label><input type="radio" name="acSrc" value="remote"> <b>I already have a receiver or feeder</b><span>Connect to it over the network.</span></label>
+      <label><input type="radio" name="acSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the decoder for you.</span></label>
+      <label><input type="radio" name="acSrc" value="off"> <b>Off</b></label>
+    </div>
+    <div id="acSdrBox" class="sdrbox" style="display:none" data-which="adsb"></div>
+    <div class="fields" id="acRemoteBox" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end">
+      <div class="field"><label class="l" for="acHost">Receiver address</label><input id="acHost" class="mono" placeholder="127.0.0.1"></div>
+      <div class="field"><label class="l" for="acPortSel">Port</label><select id="acPortSel"><option value="std">30003</option><option value="custom">Use a different port</option></select><input id="acPort" class="mono" type="number" min="1" max="65535" style="display:none;margin-top:6px" aria-label="Port number"></div>
+      <div class="field"><label class="l" for="acMode">Format</label><select id="acMode"><option value="sbs">Decoded positions (BaseStation, usually port 30003)</option><option value="raw">Raw messages (usually port 30002)</option></select></div>
+      <div class="field"><button class="btn" id="acSave">Connect</button></div>
+    </div>
+    <div class="state" id="acState" style="margin-top:8px"></div>
+    <h3 style="margin:16px 0 4px;font-size:14px">More aircraft sources</h3>
+    <p class="hint" style="margin:0 0 6px">Use these at the same time as the source above, for example a 978 MHz UAT receiver (dump978-fa or skyaware978) next to your 1090 MHz feeder. A plane heard by more than one source shows once. <b>Decoded aircraft list</b> is the aircraft.json file that dump1090-fa, dump978-fa, readsb and tar1090 publish, such as <span class="mono">http://192.168.1.20/skyaware978/data/aircraft.json</span>; CommsUnit reads it about once a second.</p>
+    <div id="acFeeds"></div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm" id="acFeedAdd">Add a source</button><button class="btn primary save" id="acFeedSave">Save sources</button></div>
+    <h3 style="margin:16px 0 4px;font-size:14px">Tail numbers and owners</h3>
+    <p class="hint" style="margin:0 0 8px">US tail numbers are worked out from each aircraft's address. Owner and model come from the FAA's public aircraft registry, a free download of about 60 MB that refreshes monthly. Law enforcement aircraft flash red and blue, firefighting red and amber, and medical blue and white, going by the owner's name and the callsign.</p>
+    <div class="row" style="gap:10px"><button class="btn sm" id="acRegGet">Download FAA registry</button><span class="small muted" id="acRegState"></span></div>
+    <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="acTypeLookup" checked> Look up each aircraft's type online (hexdb.io) so it's drawn with the right shape</label>
+    <p class="hint" style="margin:2px 0 0 26px">Each aircraft is looked up once and the answer is saved, so shapes work offline afterwards. Your feeder's own type codes (readsb or tar1090 aircraft lists) are used first. A Pi SkyHarbor Feeder (2.6.0 or newer) has types too, and they work without internet, also with this unticked. <span id="acTypeCount"></span></p>
+    <h3 style="margin:16px 0 4px;font-size:14px">Emergency squawks</h3>
+    <p class="hint" style="margin:0 0 8px">Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700 (emergency), or broadcasting an ADS-B emergency, flash red on the map and raise a red banner at the top of CommsUnit with an alarm. Silence stops the sound for that aircraft; it keeps flashing until the code changes. While <b>Aircraft</b> is unticked on the Map page, there's no banner and no alarm.</p>
+    <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
+      <label class="check"><input type="checkbox" id="emgSound" checked> Sound the alarm</label>
+      <label class="small" style="display:flex;align-items:center;gap:8px">Volume <input type="range" id="emgVol" min="0.05" max="1" step="0.05" value="0.6" style="width:140px"></label>
+      <label class="check"><input type="checkbox" id="emgSkip7600"> No sound for 7600 (radio failure)</label>
+      <button class="btn sm" id="emgTest">Test alarm</button>
+    </div>
+    <h3 style="margin:16px 0 4px;font-size:14px">Send aircraft to APRS</h3>
+    <p class="hint" style="margin:0 0 8px">Any aircraft can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the aircraft turns, climbs, descends or changes speed; parked aircraft slow down to every 30 minutes. At most 10 aircraft and ships are sent at once, and each counts toward the usual transmit limits.</p>
+    <label class="check"><input type="checkbox" id="acsAuto"> Automatically send law enforcement, firefighting, medical and Coast Guard aircraft</label>
+    <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
+      <div class="field"><label class="l" for="acsAutoVia">Send by</label><select id="acsAutoVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
+      <div class="field"><label class="l" for="acsAutoEvery">Update</label><select id="acsAutoEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
+      <div class="field"><label class="l" for="acsAutoPath">Path</label><input id="acsAutoPath" class="mono" value="WIDE2-1"></div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="acsAutoSave">Save</button><span class="small muted" id="acsNow"></span></div>
+  </div>
+  <div class="panel" id="shPanel">
+    <h2>Ships (AIS)</h2>
+    <p class="hint" style="margin-top:-4px">Shows ships from AIS, the marine position system. The Ships box on the Map page shows or hides them; they keep being tracked either way. To stop, choose Off here.</p>
+    <div class="srcpick" role="radiogroup" aria-label="Where ships come from">
+      <label><input type="radio" name="shSrc" value="remote"> <b>I already have an AIS receiver</b><span>Connect to it over the network (NMEA, usually port 10110).</span></label>
+      <label><input type="radio" name="shSrc" value="sdr"> <b>Use an SDR plugged into this computer</b><span>CommsUnit runs the AIS-catcher decoder for you.</span></label>
+      <label><input type="radio" name="shSrc" value="off"> <b>Off</b></label>
+    </div>
+    <div id="shSdrBox" class="sdrbox" style="display:none" data-which="ais"></div>
+    <div class="fields" id="shRemoteBox" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end">
+      <div class="field"><label class="l" for="shHost">Receiver address</label><input id="shHost" class="mono" placeholder="127.0.0.1"></div>
+      <div class="field"><label class="l" for="shPort">Port</label><input id="shPort" class="mono" type="number" min="1" max="65535" placeholder="10110"></div>
+      <div class="field"><label class="l" for="shProto">Connection</label><select id="shProto"><option value="tcp">TCP (CommsUnit connects to the receiver)</option><option value="udp">UDP (the receiver sends to this computer)</option></select></div>
+      <div class="field"><button class="btn" id="shSave">Connect</button></div>
+    </div>
+    <div class="state" id="shState" style="margin-top:8px"></div>
+    <div id="shWebBox" style="margin-top:12px">
+      <label class="check"><input type="checkbox" id="shWebOn" checked> Get ship names from AIS-catcher's web view</label>
+      <span class="hint" style="display:block">Ships send their name only about every 6 minutes. AIS-catcher's web view lists every ship it already knows, so new ships are named right away. CommsUnit reads it when it connects and every 3 minutes.</span>
+      <div class="row" style="margin-top:6px;gap:8px;align-items:flex-end">
+        <div class="field" style="flex:1;min-width:240px;margin:0"><label class="l" for="shWeb">Web view address</label><input id="shWeb" class="mono" placeholder="http://127.0.0.1:8100"></div>
+        <button class="btn primary save" id="shWebSave" type="button">Save address</button>
+        <button class="btn sm ghost" id="shWebReset" type="button" title="Go back to the usual address">Use the default</button>
+      </div>
+      <div class="state" id="shWebState" style="margin-top:6px"></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), icebreaker or tender (a Coast Guard icebreaker or buoy tender, in its own colors), law, sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div>
+    <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The list below has names and types set with the Name and type button in a ship's window, which can also win over AIS.</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shNamesSave" type="button">Save names</button></div>
+    <div class="field" style="margin-top:12px"><span class="l">Ship names and types you've set</span><div id="shInfoList"></div></div>
+    <h3 style="margin:16px 0 4px;font-size:14px">Send ships to APRS</h3>
+    <p class="hint" style="margin:0 0 8px">Any ship can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the ship turns or changes speed; ships at anchor or tied up slow down to every 30 minutes. Ships count toward the same 10-at-once limit as aircraft.</p>
+    <label class="check"><input type="checkbox" id="shsAuto"> Automatically send:</label>
+    <div class="row" style="gap:16px;margin:6px 0 0 26px;flex-wrap:wrap">
+      <label class="check small"><input type="checkbox" id="shsShips" checked> Coast Guard, law enforcement and search-and-rescue vessels</label>
+      <label class="check small"><input type="checkbox" id="shsWsf"> Washington State Ferries</label>
+    </div>
+    <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
+      <div class="field"><label class="l" for="shsVia">Send by</label><select id="shsVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
+      <div class="field"><label class="l" for="shsEvery">Update</label><select id="shsEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
+      <div class="field"><label class="l" for="shsPath">Path</label><input id="shsPath" class="mono" value="WIDE2-1"></div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="shsSave">Save</button></div>
+  </div>
+  <div class="panel" id="dronePanel">
+    <h2>Drones (Remote ID)</h2>
+    <p class="hint" style="margin-top:-4px">Shows drones from the Remote ID they broadcast: who they are, where they are, and where the pilot is or the drone took off. Receive only. The Drones box on the Map page shows or hides them; they keep being tracked either way. To stop, choose Off here.</p>
+    <p class="hint" style="margin:0 0 8px"><b>Remote ID isn't verified.</b> A false one is easy to send, some drones don't send one, and range is short. No drone on the map doesn't mean there's no drone.</p>
+    <div class="srcpick" role="radiogroup" aria-label="Where drones come from">
+      <label><input type="radio" name="drSrc" value="list"> <b>I already have a receiver on my network</b><span>Read its list of drones, such as Sky Harbor's.</span></label>
+      <label><input type="radio" name="drSrc" value="usb"> <b>Use a receiver plugged into this computer</b><span>An ESP32-S3 board that hears Remote ID.</span></label>
+      <label><input type="radio" name="drSrc" value="both"> <b>Both</b><span>A drone heard by both shows once.</span></label>
+      <label><input type="radio" name="drSrc" value="off"> <b>Off</b></label>
+    </div>
+    <div id="drBox"><div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+      <div class="field" id="drUsbBox"><label class="l" for="drCom">Remote ID receiver on this computer</label><select id="drCom"></select><span class="hint">An ESP32-S3 board with CommsUnit's receiver program on it. An RTL-SDR can't receive Remote ID.</span><div class="row" style="gap:8px;margin-top:6px"><button class="btn sm" id="drLoad" type="button" title="Puts the receiver program on an ESP32-S3 board and starts using it. Works without internet.">Load the program onto a board</button></div><div id="drLoadBox" hidden style="margin-top:6px"><div class="drbar" id="drLoadBar" role="progressbar" aria-label="Loading the board" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="state" id="drLoadText" role="status"></div></div><div class="state" id="drUsbState" style="margin-top:6px"></div></div>
+      <div class="field" id="drListBox"><label class="l" for="drUrl">Drone list on your network</label><input id="drUrl" class="mono" placeholder="http://192.168.1.50/…"><div class="row" style="gap:8px;margin-top:6px;align-items:center"><button class="btn sm" id="drFind" type="button">Find Sky Harbor</button><span class="small muted" id="drFindNote" aria-live="polite"></span></div><span class="hint">A Pi SkyHarbor Feeder with drone tracking, or another receiver's list of drones (its full address, JSON).</span><div class="state" id="drNetState" style="margin-top:6px"></div></div>
+    </div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn primary save" id="drSave" type="button">Save</button><button class="btn sm ghost" id="drPorts" type="button">Look for ports again</button></div></div>
+    <p class="hint" style="margin:10px 0 0">The shared map and the Roku show drones but never the pilot. Nothing about drones is sent to APRS or to linked stations, except a geofence alert you choose to share.</p>
+  </div>
+  <div class="panel" id="sdrPanel">
+    <h2>SDR receivers on this computer</h2>
+    <p class="hint" style="margin-top:-4px">RTL-SDR dongles (RTL-SDR Blog V3 and V4, NooElec, FlightAware Pro Stick), Airspy, HackRF and SDRplay. Each SDR listens to one band, so aircraft and ships need one each.</p>
+    <div id="sdrList"></div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" id="sdrScan">Look again</button><span class="small muted" id="sdrNote"></span></div>
+    <div class="row" style="margin-top:10px;gap:8px;align-items:center"><button class="btn sm" id="sdrGetAll" title="Downloads Zadig, AIS-catcher (both versions), dump1090 and rtl_fm now, so SDR setup works later without the internet">Download SDR tools for offline use</button><span class="small muted" id="sdrAllNote"></span></div>
+  </div>
+  <div class="panel" id="apSdrPanel">
+    <h2>APRS from an SDR</h2>
+    <p class="hint" style="margin-top:-4px">Receive only, for a station with an RTL-SDR and no radio that can transmit. No license needed. Dire Wolf decodes APRS from the SDR, and everything heard shows on the map and in Messages as from a radio. Beacons, digipeating and anything else that transmits by radio are off. Each SDR does one band, so this one can't also receive aircraft or ships.</p>
+    <div id="apSdrBox"></div>
+  </div>
+    <div class="panel" id="portsPanel">
+      <h2>Ports for other programs</h2>
+      <div id="portBox"></div>
+    </div>
+    <div class="panel" id="lkPanel">
+      <h2>Other CommsUnits</h2>
+      <div id="lkBlock">
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <label class="check"><input type="checkbox" id="lkOn"> Let this station link with other CommsUnits</label>
+        <div class="field" style="min-width:180px"><label class="l" for="lkName">This station's name</label><input id="lkName" placeholder="Your callsign"></div>
+        <div class="field" style="width:100px"><label class="l" for="lkPort">Link port</label><input id="lkPort" class="mono" placeholder="7373"></div>
+        <button class="btn primary save" id="lkSave" type="button">Save</button>
+      </div>
+      <p class="hint" style="margin:6px 0 10px">Linked stations share what they hear: the map, messages and bulletins, and weather. Stations on this network show up on their own; others are added by address. Windows may ask to let CommsUnit through the firewall the first time.</p>
+      <div id="lkList" class="conn-list"></div>
+      <div id="lkMesh"></div>
+      <div id="lkPair" class="conn-wiz" hidden></div>
+      </div>
+    </div>
+
+    <div class="panel" id="tncPanel">
+      <h2>TNC</h2>
+      <p class="muted small" style="margin-bottom:10px">What turns radio audio into packets: Dire Wolf with a sound card interface, or a KISS TNC on a COM port, such as a TinyTrak4, TNC-Pi, Mobilinkd, NinoTNC or a radio with a built-in TNC in KISS mode.</p>
+      <div class="row" style="gap:18px;flex-wrap:wrap">
+        <label class="check"><input type="radio" name="tncType" value="direwolf" checked> Sound card interface (Digirig, SignaLink, a radio's USB sound card; Dire Wolf runs the packet)</label>
+        <label class="check"><input type="radio" name="tncType" value="kiss"> Hardware TNC (KISS) on a COM port</label>
+      </div>
+      <div id="kissBox" style="display:none;margin-top:12px">
+        <div class="fields roomy">
+          <div class="field"><label class="l" for="kissCom">COM port</label><select id="kissCom"></select></div>
+          <div class="field"><label class="l" for="kissBaud">Baud rate</label><select id="kissBaud"><option value="1200">1200</option><option value="2400">2400</option><option value="4800">4800</option><option value="9600">9600</option><option value="19200">19200</option><option value="38400">38400</option><option value="57600">57600</option><option value="115200">115200</option></select><span class="hint">A TinyTrak4 uses 19200 (its ABAUD setting).</span></div>
+          <div class="field"><label class="l" for="kissTcp">KISS TCP port for programs</label><input id="kissTcp" type="number" min="1" max="65535" class="mono" placeholder="8001"></div>
+        </div>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="kissRemote" checked> Allow programs on other computers to use this TNC (remote access)</label>
+        <span class="hint" style="display:block">Programs connect to this computer's address on the KISS TCP port. Windows may ask to allow CommsUnit through the firewall the first time.</span>
+        <div class="field" style="margin-top:10px"><label class="l" for="kissCatPort">Tuning port (Kenwood TH-D74/D75)</label><select id="kissCatPort"></select><span class="hint">Optional. With a tuning port, Winlink can borrow this radio: CommsUnit tunes band A to the gateway over CAT and back again afterwards.</span></div>
+        <details class="small" style="margin-top:6px"><summary>Setting up a TH-D74 or TH-D75</summary>
+          <p style="margin:6px 0 4px">KISS goes over one of the radio's connections and tuning over the other. For example, KISS over the USB cable and tuning over Bluetooth:</p>
+          <ol style="margin:0 0 0 18px;padding:0">
+            <li><b>Menu 983</b> (KISS interface): <b>USB</b>.</li>
+            <li><b>Menu 930</b> (Bluetooth): <b>On</b>. Pair it with this computer: <b>Menu 934</b> (Pairing Mode) on the radio, and <b>Settings › Bluetooth &amp; devices › Add device</b> in Windows.</li>
+            <li>Find the COM ports. The USB cable's is in <b>Device Manager › Ports (COM &amp; LPT)</b>. The Bluetooth one is the <b>Outgoing</b> port for the radio in Windows' <b>More Bluetooth settings › COM Ports</b>.</li>
+            <li><b>Menu 505</b> (Data Speed): <b>1200</b> for packet gateways. <b>Menu 506</b> (Data Band): <b>A</b>.</li>
+            <li>Put <b>band A</b> in <b>VFO mode</b>, not a memory channel.</li>
+            <li>Turn on KISS: press <b>[F] [5]</b> twice (the first press is APRS, the second KISS). The display shows <b>KISS12</b> (1200 baud); <b>KISS96</b> means Menu 505 is on 9600.</li>
+            <li>Here: the USB port above as the COM port, the Bluetooth port as the tuning port, then <b>Save TNC</b>. On the APRS card under Connections, tick <b>Winlink packet borrows it</b>.</li>
+          </ol>
+          <p class="hint" style="margin:6px 0 0">A Bluetooth link can miss the first command after a quiet spell; CommsUnit wakes the radio and tries again.</p>
+        </details>
+        <details style="margin-top:10px"><summary class="small">Timing and start-up commands</summary>
+          <div class="fields" style="margin-top:8px">
+            <div class="field"><label class="l" for="kissTxDelay">TX delay (ms)</label><input id="kissTxDelay" type="number" min="0" max="2550" step="10" class="mono" placeholder="300"></div>
+            <div class="field"><label class="l" for="kissTxTail">TX tail (ms)</label><input id="kissTxTail" type="number" min="0" max="2550" step="10" class="mono" placeholder="the TNC's own"></div>
+            <div class="field"><label class="l" for="kissPersist">Persistence (0–255)</label><input id="kissPersist" type="number" min="0" max="255" class="mono" placeholder="63"></div>
+            <div class="field"><label class="l" for="kissSlot">Slot time (ms)</label><input id="kissSlot" type="number" min="0" max="2550" step="10" class="mono" placeholder="100"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="kissParams" checked> Send these timing settings to the TNC when it starts</label>
+          <div class="field" style="margin-top:8px"><label class="l" for="kissInit">Commands to send first (one per line)</label><textarea id="kissInit" rows="2" class="mono" placeholder="KISS ON&#10;RESTART"></textarea><span class="hint">Only for TNCs that need switching into KISS mode, such as some radios with a built-in TNC. A TinyTrak4 set to AMODE KISS needs none.</span></div>
+        </details>
+        <div class="note" style="margin-top:10px">With a KISS TNC, CommsUnit does the work Dire Wolf would: it shows everything heard, sends your messages and objects, and sends your position beacon from the beacon settings under APRS. Dire Wolf's sound card and push to talk settings don't apply; the TNC handles keying the radio. CommsUnit's digipeater and IGate (under APRS) work with a KISS TNC too.</div>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn primary save" id="kissSave" type="button">Save</button><button class="btn sm" id="kissTest" type="button" title="Check the port, that the TNC is in KISS mode, and that it hears packets">Test</button><button class="btn sm ghost" id="kissTerm" type="button" title="Talk to the TNC's own command mode">Open terminal</button><span class="state" id="kissState"></span></div>
+      <div id="kissTestBox" class="kisstest" hidden></div>
+    </div>
+
+    <div class="panel" id="rsPanel">
+      <h2>Radio and interface <span class="act"><button class="btn sm ghost" id="rsRefresh">Check devices again</button></span></h2>
+      <p class="muted small" style="margin-bottom:12px">Pick your radio and how it connects to this computer. The sound card and push to talk are filled in for you.</p>
+      <div class="fields roomy">
+        <div class="field"><label class="l" for="rsRadio">Radio</label><select id="rsRadio"></select></div>
+        <div class="field"><label class="l" for="rsIface">Connects through</label><select id="rsIface"></select></div>
+        <div class="field" id="rsPortF" style="display:none"><label class="l" for="rsPort">COM port for push to talk</label><select id="rsPort"></select></div>
+      </div>
+      <div id="rsStatus"></div>
+      <div id="rsSteps"></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" data-finder>Find my sound card</button><span class="small muted">Not sure which sound card is the radio? Unplug it and plug it back in, or listen for it.</span></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="txTest">Test transmit</button>
+        <select id="txMode" aria-label="What the test sends" class="txmode" style="width:auto"><option value="a">With test tones</option><option value="p">Silent, push to talk only</option></select>
+        <span class="small muted" id="txTestState">Keys the radio and keeps it keyed until you press the button again. Saves your changes first, and pauses the TNC while transmitting.</span>
+      </div>
+    </div>
+
+    <details class="more" id="advAudio" style="margin:-4px 0 16px">
+      <summary>Adjust sound card and push to talk by hand</summary>
+      <div class="panel" id="adPanel">
+        <h2>USB sound adapters on this computer <span class="act"><button class="btn sm ghost" id="adRefresh">Check again</button></span></h2>
+        <p class="muted small" style="margin-bottom:10px">Radio sound cards, interfaces and USB sound adapters that are plugged in, with the names Windows shows for them. Adapters with a PTT pin (C-Media CM108 family, AIOC, DRA boards) can key a radio without a COM port.</p>
+        <div id="adList"><div class="empty">Looking for adapters…</div></div>
+        <details class="more"><summary>Show cm108's full list</summary><pre class="out" id="adRaw" data-empty="Nothing yet."></pre></details>
+        <p class="hint" style="margin-top:8px"><b>Test PTT</b> keys and unkeys the radio once a second through the adapter's PTT pin. Connect a dummy load or turn the power down first. Some adapters use this chip without wiring the pin to the radio, for example Digirig Mobile, which keys through its COM port instead.</p>
+      </div>
+    <div class="panel">
+      <h2>Sound card <span class="act"><button class="btn sm" data-finder>Find my sound card</button><button class="btn sm ghost" id="devRefresh">Refresh list</button></span></h2>
+      <div class="fields roomy">
+        <div class="field"><label class="l" for="cAdevInSel">Receive from</label><select id="cAdevInSel"></select>
+          <input id="cAdevIn" aria-label="Receive audio device" class="mono other-in" placeholder="Part of a device name, a number, or UDP:7355" style="display:none"></div>
+        <div class="field"><label class="l" for="cAdevOutSel">Transmit to</label><select id="cAdevOutSel"></select>
+          <input id="cAdevOut" aria-label="Transmit audio device" class="mono other-in" placeholder="Part of a device name or a number" style="display:none"></div>
+        <div class="field"><label class="l" for="cACH">Audio channels</label><select id="cACH" data-key="ACHANNELS"><option value="">Mono (default)</option><option value="1">Mono</option><option value="2">Stereo: two radios</option></select></div>
+      </div>
+      <p class="hint" style="margin-top:8px" id="devHint">These are the recording and playback devices Windows reports right now, by their full names. Dire Wolf only sees the first 31 characters of a name, so that shorter form is what gets saved in the file. Radios with built-in USB audio usually show up as <span class="mono">USB Audio CODEC</span>; Digirig and most USB adapters as <span class="mono">USB Audio Device</span> or <span class="mono">USB PnP Sound Device</span>.</p>
+    </div>
+
+      <div class="panel">
+      <h2>Push to talk</h2>
+      <div class="fields roomy">
+        <div class="field"><label class="l" for="cPttType">Method</label>
+          <select id="cPttType">
+            <option value="">None (VOX or receive only)</option>
+            <option value="CM108">USB sound adapter GPIO (CM108)</option>
+            <option value="RTS">Serial port RTS</option>
+            <option value="DTR">Serial port DTR</option>
+            <option value="cat">Radio CAT command (sent by CommsUnit)</option>
+            <option value="custom">Other (type the line)</option>
+          </select></div>
+        <div class="field ptt-com"><label class="l" for="cPttPortSel">COM port</label><select id="cPttPortSel"></select>
+          <input id="cPttPort" aria-label="Push to talk COM port" class="mono other-in" placeholder="COM3" style="display:none"></div>
+        <div class="field ptt-cat"><label class="l" for="cCatProto">Radio's CAT commands</label>
+          <select id="cCatProto"><option value="anytone">AnyTone AT-D578 (hand-mic protocol)</option><option value="icom">Icom CI-V</option><option value="yaesu">Yaesu (TX1; / TX0;)</option><option value="kenwood">Kenwood or Elecraft (TX; / RX;)</option></select></div>
+        <div class="field ptt-cat ptt-baud"><label class="l" for="cCatBaud">CAT speed</label>
+          <select id="cCatBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option></select></div>
+        <div class="field ptt-civ"><label class="l" for="cCatCiv">CI-V address (hex)</label>
+          <select id="cCatCiv"><option value="94">94 (IC-7300)</option><option value="B6">B6 (IC-7300MK2)</option><option value="A4">A4 (IC-705)</option><option value="A2">A2 (IC-9700)</option><option value="88">88 (IC-7100)</option><option value="98">98 (IC-7610)</option><option value="70">70 (IC-7000)</option><option value="48">48 (IC-706)</option></select></div>
+        <div class="field ptt-cm"><label class="l" for="cPttGpio">GPIO pin</label><input id="cPttGpio" placeholder="3 (default)"><input id="cPttHid" type="hidden"><span class="hint" id="cPttHidLabel"></span></div>
+        <div class="field ptt-custom wide"><label class="l" for="cPttCustom">PTT line</label><input id="cPttCustom" class="mono" placeholder="PTT COM1 RTS -DTR"></div>
+      </div>
+      <div class="note warn" id="portNeeded" style="display:none">Choose the COM port to finish. The PTT line is saved once a port is picked.</div>
+      <div class="note tip ptt-cat" style="display:none">Dire Wolf for Windows can't send CAT commands itself, so CommsUnit watches for Dire Wolf's transmit and receive moments and sends your radio's own command on this COM port. Keep CommsUnit running while you operate (the tray is fine). If Dire Wolf stops for any reason, CommsUnit sends the receive command so the radio isn't left transmitting.</div>
+      <div class="note warn" id="rigNote" style="display:none">This file uses <span class="mono">PTT RIG</span> (hamlib). The Windows version of Dire Wolf doesn't include hamlib and stops at this line. Pick your radio under <b>Radio and interface</b> instead. Most radios with a USB port can be keyed through their COM port.</div>
+      <p class="hint" style="margin-top:8px">The list of USB sound adapters above shows which ones have a PTT pin.</p>
+    </div>
+
+    </details>
+
+    <div class="panel" id="bcnPanel">
+      <h2>Beacon
+        <span class="act"><label class="check small"><input type="checkbox" id="cBcnOn"> Send a beacon</label></span></h2>
+      <p class="hint" style="margin:-4px 0 10px">Sends the position set under Station.</p>
+      <div class="fields" id="bcnFields">
+          <div class="field bm-gps"><label class="l" for="gSmart">How often to beacon</label><select id="gSmart"><option value="smart">SmartBeaconing: more often when moving fast or turning</option><option value="fixed">On a fixed schedule</option></select></div>
+
+        <div class="field bm-every"><label class="l" for="bEvery">Every (minutes)</label><input id="bEvery" placeholder="10 (default)"></div>
+        <div class="field"><label class="l" for="bVia">Path</label><input id="bVia" placeholder="WIDE1-1,WIDE2-1"></div>
+        <div class="field bm-fixed"><label class="l" for="bTo">Send to</label><select id="bTo"><option value="">Radio</option><option value="IG">Internet only (APRS-IS)</option><option value="BOTH">Both</option></select><span class="hint" id="bToHint"></span></div>
+        <div class="field wide"><label class="l" for="bComment">Comment</label><input id="bComment" placeholder="Bremerton, WA"></div>
+      </div>
+      <p class="hint" style="margin-top:8px" id="bcnHint">Edits the first PBEACON line. Add more beacons in File text.</p>
+    </div>
+
+    <div class="panel" id="tactPanel">
+      <h2>Tactical names</h2>
+      <p class="muted small" style="margin-bottom:8px">Show a station or object under a name such as AID 3, NET CONTROL or SAG WAGON. One per line: callsign or object name, tactical name, and an optional APRS symbol (such as /a for an ambulance). You can also use Tactical name in a station's window on the map.</p>
+      <textarea id="tactList" aria-label="Tactical names, one a line" rows="4" class="mono" placeholder="KE7ABC-9,AID 3,/a&#10;N7XYZ,NET CONTROL&#10;KC7DEF-7,SAG WAGON,/k"></textarea>
+      <div class="row" style="margin-top:6px;gap:8px"><button class="btn primary save" id="tactSave" type="button">Save</button><button class="btn sm" id="tactImport" type="button">Import CSV…</button><button class="btn sm ghost" id="tactExport" type="button">Export CSV</button><input type="file" id="tactFile" aria-label="Tactical names file (CSV)" accept=".csv,text/csv,text/plain" style="display:none"></div>
+    </div>
+
+    <div class="grid g2">
+      <div class="panel" id="digiPanel">
+        <h2>Digipeater</h2>
+        <div class="fields">
+          <div class="field"><label class="l" for="dgMode">Repeat</label>
+            <select id="dgMode"><option value="">Off</option><option value="fill">Fill-in: WIDE1-1 only</option><option value="wide">Wide area: WIDE1 and WIDE2</option></select>
+            <span class="hint">Use fill-in unless your local APRS coordinator asks for a wide-area digi.</span></div>
+          <div class="field"><label class="l" for="dgAlias">Also answer to</label><input id="dgAlias" placeholder="Optional aliases, e.g. SAR" class="mono"><span class="hint">Your own callsign always works.</span></div>
+        </div>
+        <div class="note" id="dgMove" hidden style="margin-top:10px"></div>
+        <div class="row" style="margin-top:10px;gap:10px"><button class="btn primary save" id="dgSave" type="button">Save</button><span class="small muted" id="dgSt"></span></div>
+        <p class="hint" style="margin-top:8px">CommsUnit repeats what your TNC hears, with Dire Wolf or a KISS TNC, adding your callsign to the path. Duplicates within 30 seconds aren't repeated.</p>
+      </div>
+      <div class="panel" id="igPanel">
+        <h2>Internet gateway (IGate)</h2>
+        <div class="fields">
+          <div class="field"><label class="check" style="margin-top:20px"><input type="checkbox" id="igOn"> Gate what the radio hears to APRS-IS</label></div>
+          <div class="field"><label class="l" for="igPass">APRS-IS passcode</label><div class="inline"><input id="igPass" class="mono" inputmode="numeric" maxlength="6" placeholder="12345"><button class="btn sm" id="igGen" type="button" title="Work out the passcode for your callsign">Generate</button></div></div>
+          <div class="field"><label class="check" style="margin-top:20px"><input type="checkbox" id="igTx"> Send internet messages to stations heard here by radio</label></div>
+          <div class="field"><label class="l" for="igPath">Radio path for those messages</label><input id="igPath" class="mono" placeholder="WIDE1-1"></div>
+        </div>
+        <div class="note" id="igMove" hidden style="margin-top:10px"></div>
+        <div class="row" style="margin-top:10px;gap:10px"><button class="btn primary save" id="igSave" type="button">Save</button><span class="small muted" id="igSt"></span></div>
+        <p class="hint" style="margin-top:8px">Uses CommsUnit's own APRS-IS connection (the Internet group), logged in with your callsign and passcode. Packets marked NOGATE, RFONLY or TCPIP stay off the internet.</p>
+      </div>
+      <div hidden id="dwDigiOld">
+      <div class="panel">
+        <h2>Dire Wolf digipeater (old)</h2>
+        <div class="field">
+          <select id="cDigi" aria-label="Digipeater">
+            <option value="">Off</option>
+            <option value="fill">Fill-in: repeat WIDE1-1 only</option>
+            <option value="wide">Wide area: WIDE1 and WIDE2</option>
+            <option value="custom">Custom (kept as written)</option>
+          </select>
+          <span class="hint">Use fill-in unless your local APRS coordinator asks for a wide-area digi.</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Dire Wolf IGate (old)</h2>
+        <div class="fields">
+          <div class="field"><label class="l" for="cIGSERVER">Server</label>
+            <select id="cIGSERVER" data-key="IGSERVER"><option value="">Off</option><option>noam.aprs2.net</option><option>soam.aprs2.net</option><option>euro.aprs2.net</option><option>asia.aprs2.net</option><option>aunz.aprs2.net</option><option>rotate.aprs2.net</option></select></div>
+          <div class="field"><label class="l" for="cIgCall">Login callsign</label><input id="cIgCall" placeholder="N0CALL-10"></div>
+          <div class="field"><label class="l" for="cIgPass">Passcode</label><div class="inline"><input id="cIgPass"><button class="btn sm" id="cIgGen" title="Work out the APRS-IS passcode for the login callsign">Generate</button></div></div>
+          <div class="field"><label class="check" style="margin-top:24px"><input type="checkbox" id="cIgTx"> Relay internet messages to radio</label></div>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Transmit level calibration</h2>
+      <p class="muted small">Dire Wolf sends a steady tone so you can set deviation with a service monitor or a second receiver. This keys the radio until you stop it, and the TNC must be stopped first.</p>
+      <div class="row">
+        <select id="calMode" aria-label="Calibration tone" style="width:auto"><option value="a">Alternating mark and space</option><option value="m">Mark tone only</option><option value="s">Space tone only</option><option value="p">PTT only, silence</option></select>
+        <input id="calChan" aria-label="Channel for the calibration tone" style="width:110px" placeholder="Channel 0">
+        <button class="btn danger" id="calStart">Start tone</button>
+        <span class="muted small" id="calState"></span>
+      </div>
+    </div>
+  <div class="panel" id="aaPanel">
+    <h2>Answering queries</h2>
+    <label class="check"><input type="checkbox" id="aaOn" checked> Answer queries sent to my callsign automatically</label>
+    <p class="hint" style="margin:8px 0 0">When another station sends ?APRSP (your position now), ?APRST or ?PING? (the path its query took), ?APRS? (what you answer) or ?VER, CommsUnit answers the way the query came: by radio when the TNC is running, by internet when Transmit to APRS-IS is on. The same question from the same station is answered at most once every 5 minutes. Works while CommsUnit runs, even with the window closed.</p>
+  </div>
+  <div class="panel" id="wlPanel">
+    <h2>Winlink</h2>
+    <div id="wlCfg"></div>
+  </div>
+  <div class="panel" id="addrPanel">
+    <h2>Address search</h2>
+    <p class="hint" style="margin-top:-4px">Address points saved on this computer, so <b>Find an address</b> on the map works with no internet. Most US counties publish theirs; OpenAddresses collects them.</p>
+    <div id="addrHave"></div>
+    <div id="addrAddBox">
+    <h3 style="margin:16px 0 6px;font-size:14px">Download from OpenAddresses</h3>
+    <p class="hint" style="margin:0 0 8px">Needs your own free key: make an account at <a href="https://batch.openaddresses.io" target="_blank" rel="noopener">batch.openaddresses.io</a>, then copy a key from Profile, Tokens. Each area's data keeps the license its county or city publishes it under.</p>
+    <div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">
+      <div class="field" style="flex:1;min-width:240px"><label class="l" for="oaKey">OpenAddresses key</label><input id="oaKey" class="mono" type="password" autocomplete="off" placeholder="Paste your key"></div>
+      <button class="btn primary save" id="oaKeySave" type="button">Save key</button>
+      <div class="field" style="width:120px"><label class="l" for="oaState">State</label><select id="oaState"></select></div>
+      <button class="btn sm" id="oaShow" type="button">Show areas</button>
+    </div>
+    <div id="oaList" style="margin-top:10px"></div>
+    <h3 style="margin:16px 0 6px;font-size:14px">Add your own file</h3>
+    <p class="hint" style="margin:0 0 8px">A county's or agency's address points, as GeoJSON or CSV (a .gz of either is fine). It needs latitude and longitude.</p>
+    <div class="row" style="gap:8px;align-items:center"><button class="btn sm" id="addrFileBtn" type="button">Choose a file…</button><input type="file" id="addrFile" aria-label="Address file" accept=".geojson,.json,.csv,.txt,.gz" hidden><span class="small muted" id="addrFileStat"></span></div>
+    <div id="addrMapCols" hidden style="margin-top:10px"></div>
+    </div>
+  </div>
+  </div>
+
+  <div id="cfRaw" style="display:none">
+    <div class="panel">
+      <h2><span id="cfRawName">direwolf.conf</span><span class="act"><label class="check small"><input type="checkbox" id="cfHideComments"> Show only active lines</label></span></h2>
+      <textarea id="cfText" aria-label="The configuration file's text" spellcheck="false" style="height:62vh"></textarea>
+      <pre class="out" id="cfActive" style="display:none;max-height:62vh"></pre>
+    </div>
+  </div>
+</section>
+

@@ -1,0 +1,166 @@
+<!-- ======================================================= MESSAGES -->
+<section data-page="chat" data-title="CommsUnit chat" data-sub="Typed messages between the operators at linked CommsUnits">
+  <div id="chatOff" class="note tip" style="display:none">CommsUnit chat works between linked CommsUnits. Turn on linking and pair with another station in Configuration, Connections.</div>
+  <div class="msgwrap">
+    <div class="convs"><div id="chatConvs"></div></div>
+    <div class="thread">
+      <div class="head"><b id="chatWho">Everyone</b><span class="small muted" id="chatInfo"></span></div>
+      <div class="bubbles" id="chatBubbles"></div>
+      <div class="compose"><input id="chatText" aria-label="Message to everyone linked" maxlength="2000" placeholder="Message to everyone"><button class="btn primary" id="chatSend">Send</button></div>
+    </div>
+  </div>
+</section>
+
+<section data-page="forms" data-title="ICS forms" data-sub="Fill in ICS forms and send them to linked CommsUnits, with delivery and read receipts">
+  <div class="msgwrap formwrap">
+    <div class="convs">
+      <div class="fnew"><select id="fmType" aria-label="Form to start"></select><button class="btn primary sm" id="fmNew" type="button">New</button><button class="btn ghost sm" id="fmIap" type="button" title="Print the newest ICS 202, 203, 204s, 205, 205A, 206, 207 and 208 for an incident, with a cover page">Print IAP</button></div>
+      <div class="ftabs" role="tablist"><button type="button" data-fbox="in" class="on">Received <i id="fmInN"></i></button><button type="button" data-fbox="out">Sent</button><button type="button" data-fbox="draft">Drafts</button></div>
+      <div id="fmList"></div>
+    </div>
+    <div class="thread fpane" id="fmPane"><div class="fempty">Choose a form on the left, or start a new one.</div></div>
+  </div>
+</section>
+<section data-page="winlink" data-title="Winlink" data-sub="Winlink email through Pat. With a Net Control, every linked CommsUnit shares its mailbox.">
+  <div id="wlBanner" class="note tip" hidden></div>
+  <div class="msgwrap formwrap wlwrap">
+    <div class="convs wlside">
+      <button class="btn primary" id="wlNew" type="button">New message</button>
+      <div class="wlcard">
+        <div class="wlvia"><label class="small muted" for="wlVia">Send/receive by</label><select id="wlVia"><option value="default">Default</option></select></div>
+        <div class="small" id="wlStat" aria-live="polite"></div>
+        <button class="btn wlgo" id="wlSync" type="button">Send/receive</button>
+        <button class="btn" id="wlPick" type="button" hidden>Choose gateway</button>
+        <div class="wltimer" id="wlTimer" hidden><label class="small muted" for="wlEvery">Connect every</label><select id="wlEvery"></select><div class="small muted" id="wlNext"></div></div>
+        <button class="wllast" id="wlSess" type="button" hidden></button>
+      </div>
+      <div class="wlboxes" role="group" aria-label="Folders">
+        <button type="button" data-wlbox="in">Inbox <i id="wlN_in"></i></button>
+        <button type="button" data-wlbox="review">Waiting for review <i id="wlN_review"></i></button>
+        <button type="button" data-wlbox="out">Outbox <i id="wlN_out"></i></button>
+        <button type="button" data-wlbox="sent">Sent</button>
+        <button type="button" data-wlbox="archive">Archive</button>
+        <div id="wlFolders"></div>
+      </div>
+      <button class="btn ghost sm" id="wlSetBtn" type="button">Winlink settings</button>
+    </div>
+    <div class="thread fpane" id="wlPane"></div>
+  </div>
+</section>
+<section data-page="messages" data-title="Messages" data-sub="APRS messages to and from your callsign">
+  <div class="demohide note tip">Messages are hidden during presentation mode, so private conversations stay private. <button class="btn sm" id="demoShowMsgs" type="button" style="margin-left:8px">Show messages</button></div>
+  <div id="msgOff" class="note warn" style="display:none">The TNC isn't running. Start it from Station to send and receive messages.</div>
+  <div class="msgwrap">
+    <div class="convs">
+      <div style="padding:10px;border-bottom:1px solid var(--line)"><div class="inline"><input id="msgNewTo" aria-label="Callsign to message" placeholder="Callsign, e.g. N7ABC-9"><button class="btn sm primary" id="msgNew">New</button></div><div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" id="svcOpen" style="flex:1">APRS services…</button><button class="btn sm" id="groupsOpen" style="flex:1">Groups</button><button class="btn sm" id="blnOpen" style="flex:1">Bulletins <span class="cnt" id="blnCnt"></span></button></div></div>
+      <div id="convList"></div>
+    </div>
+    <div class="thread">
+      <div class="head"><b id="thrCall">No conversation selected</b><span class="small muted" id="thrInfo"></span><span style="margin-left:auto;display:flex;gap:8px;align-items:center"><select id="thrVia" class="sm" style="width:auto;padding:3px 24px 3px 8px;font-size:12.5px" aria-label="Send by"><option value="rf">Send by radio</option><option value="is">Send by internet</option><option value="both">Send by both</option></select><button class="btn sm ghost" id="thrDelete" style="display:none">Delete conversation</button></span></div>
+      <div class="bubbles" id="bubbles"><div class="empty">Messages sent to your callsign show up here. CommsUnit acknowledges them for you while it's open.</div></div>
+      <div class="cmdbar" id="thrCmds" hidden></div>
+      <div class="thrform" id="thrForm" hidden><div id="thrFormHost"></div><div class="row end" style="gap:8px;margin-top:8px"><button class="btn sm ghost" id="thrFormCancel" type="button">Cancel</button><button class="btn sm primary" id="thrFormSend" type="button">Send</button></div></div>
+      <div class="thrform" id="thrPass" hidden><b>Winlink password</b><p class="hint" style="margin:4px 0 8px">Saved encrypted on this computer, never shown again, and never sent to linked stations. Only full backups and Go Mobile files carry it, locked with your password. When Winlink's APRS gateway (WLNK-1) asks you to log in, CommsUnit answers for you. Each answer gives away the three characters Winlink asks for (plus three random ones), and it travels in the clear, so use a Winlink password you don't use anywhere else.</p>
+        <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><input id="wlPass" aria-label="Winlink password" type="password" maxlength="12" autocomplete="off" placeholder="Winlink password" style="max-width:14em"><button class="btn primary save" id="wlSave" type="button">Save</button><button class="btn sm ghost" id="wlClear" type="button">Remove the saved password</button><button class="btn sm ghost" id="wlCancel" type="button">Close</button><span class="small muted" id="wlState"></span></div></div>
+      <div class="compose"><input id="thrText" aria-label="Message" maxlength="67" placeholder="Message (up to 67 characters)" disabled><button class="btn primary" id="thrSend" disabled>Send</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= MAP -->
+<section data-page="map" data-title="Map" data-sub="Stations and objects with a position, and your own">
+  <div class="mapctl">
+    <div class="mapview mapsec mapsec-aprs small" data-tab="APRS" role="group" aria-labelledby="msAprs">
+      <h4 id="msAprs">APRS</h4>
+      <label class="small muted" for="mapSrc">Show</label>
+      <select id="mapSrc" class="sm"><option value="rf">Heard on the radio (here and linked)</option><option value="is">From APRS-IS (internet)</option><option value="both">Both</option></select>
+      <span class="small muted" id="mapIsNote"></span>
+      <select id="mapIsKm" class="sm" aria-label="APRS-IS area" title="How far around your station to show APRS-IS traffic"></select>
+      <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
+      <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" checked> My label</label>
+      <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
+      <label class="check small" title="Everything from APRS, by radio or internet: stations, gateways, digipeaters, weather stations, objects and their tracks. Aircraft, ships, buoys and weather layers stay. A focused one still shows."><input type="checkbox" id="mapAprs" checked> APRS (stations and objects)</label>
+      <label class="check small" title="Headlights and markers on vehicles, porch lights and lit windows, from 30 minutes before sunset to 30 minutes after sunrise where each one is"><input type="checkbox" id="mapNightLights" checked> Night lights</label>
+      <label class="small" title="How bright the lights on APRS symbols are: aircraft strobes, repeater towers, emergency vehicles and night lights">Light brightness <input type="range" id="mapApLightBr" min="15" max="100" step="5" value="70" aria-label="APRS light brightness"></label>
+      <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
+      <span class="mapsec-btns"><button class="btn sm" id="mapClearTracks" disabled title="Turn off every track you've turned on">Clear all tracks</button> <button class="btn sm primary" id="mapAddObj" style="display:none">Add object</button></span>
+    </div>
+    <div class="mapstack">
+    <div class="mapview mapsec small" data-tab="Aircraft" role="group" aria-labelledby="msAir">
+      <h4 id="msAir">Aircraft</h4>
+      <label class="check small" title="Show or hide aircraft. They keep being collected while hidden. While this is off there's no emergency banner or alarm either. Set up where they come from on the Configuration page."><input type="checkbox" id="mapAc" checked> Aircraft</label>
+      <label class="check small" title="Flashing wingtip strobes and red anti-collision beacon on aircraft"><input type="checkbox" id="mapLights" checked> Aircraft lights</label>
+      <label class="small" title="How bright and large the strobes and red beacon are">Light brightness <input type="range" id="mapAcLightBr" min="15" max="100" step="5" value="70" aria-label="Aircraft light brightness"></label>
+      <label class="check small" title="Steady red and green navigation lights on airplanes and helicopters"><input type="checkbox" id="mapAcNav" checked> Navigation lights</label>
+      <label class="check small" title="Contrails behind jets at 26,000 ft and up"><input type="checkbox" id="mapContrails" checked> Contrails</label>
+    </div>
+    <div class="mapview mapsec small" data-tab="Aircraft" data-sub role="group" aria-labelledby="msDrone">
+      <h4 id="msDrone">Drones</h4>
+      <label class="check small" title="Show or hide drones heard by Remote ID. They keep being tracked while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapDrones" checked> Drones</label>
+      <label class="check small" title="Where each drone says its pilot is, or where it took off, with a dashed line to the drone. Only shown in this window: never on the shared map, the Roku or linked stations."><input type="checkbox" id="mapPilots" checked> Drone pilots</label>
+    </div>
+    </div>
+    <div class="mapview mapsec small" data-tab="Marine" role="group" aria-labelledby="msSea">
+      <h4 id="msSea">Marine</h4>
+      <label class="check small" title="Show or hide ships. They keep being tracked while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapShips" checked> Ships</label>
+      <label class="check small" title="Ships: running lights under way, anchor lights when stopped"><input type="checkbox" id="mapNavLights"> Running lights</label>
+      <label class="check small" title="Buoys, beacons and lights sent by AIS"><input type="checkbox" id="mapAton" checked> Buoys and lights</label>
+      <label class="check small" title="Lights flash their published pattern"><input type="checkbox" id="mapAtonFlash" checked> Light flashing</label>
+      <label class="small" title="How bright and large the buoy and light glows are">Light brightness <input type="range" id="mapLightBr" min="15" max="100" step="5" value="70" aria-label="Light brightness"></label>
+    </div>
+    <div class="mapview mapsec mapwx small" data-tab="Weather" role="group" aria-labelledby="msWx">
+      <h4 id="msWx">Weather</h4>
+      <label class="check small" title="NWS weather radar (US), updating every 5 minutes"><input type="checkbox" id="mapWx"> Weather radar</label>
+      <label class="check small" title="Where NOAA says what's falling is snow, the radar is drawn in blues and purples instead of greens and reds (lower 48 states)"><input type="checkbox" id="mapWxSnow"> Snow in its own colors</label>
+      <label class="small">Radar <input type="range" id="mapWxOp" min="20" max="100" step="5" value="70" aria-label="Radar strength"></label>
+      <button class="btn sm" id="mapWxPlay" aria-pressed="false" title="Loop the last 50 minutes">▶ Play</button>
+      <span class="small muted" id="mapWxTime"></span>
+      <label class="check small" title="How deep the snow on the ground is (NOAA NOHRSC, lower 48 states). New four times a day."><input type="checkbox" id="mapSnow"> Snow on the ground</label>
+      <label class="small" title="How strong the snow on the ground is drawn">Snow <input type="range" id="mapSnowOp" min="20" max="100" step="5" value="70" aria-label="Snow strength"></label>
+      <label class="check small" title="Draws the map's names over the radar and snow, so they stay readable"><input type="checkbox" id="mapWxTop" checked> Keep town names on top</label>
+      <label class="check small" title="Where lightning struck in the last 15 minutes (NOAA nowCOAST, about a 5 mile grid; North and South America and the Pacific). Updates every 5 minutes."><input type="checkbox" id="mapLtg"> Lightning</label>
+      <label class="small" title="How strong the lightning squares are drawn">Lightning <input type="range" id="mapLtgOp" min="20" max="100" step="5" value="85" aria-label="Lightning strength"></label>
+      <label class="check small" title="10 and 30 mile rings around your station and the distance to the nearest lightning. Turns red while lightning is within 10 miles, and stays red until 30 minutes after the last strike there."><input type="checkbox" id="mapLtgNear"> Lightning distance</label>
+      <label class="check small" title="National Weather Service warnings, outlined on the map"><input type="checkbox" id="mapWxWarn"> Warnings</label>
+      <label class="check small" title="Temperature and wind next to APRS weather stations"><input type="checkbox" id="mapWxLab"> Weather labels</label>
+      <button class="btn sm wxalert" id="mapWxAlert" style="display:none"></button>
+    </div>
+    <div class="mapview mapsec small" data-tab="Map" role="group" aria-labelledby="msMap">
+      <h4 id="msMap">Map</h4>
+      <button class="btn sm" id="mapFit">Show all</button>
+      <label class="check small"><input type="checkbox" id="mapFollow" checked> Zoom to new stations</label>
+      <label class="check small" title="Combine crowded stations and objects into numbered groups when zoomed out"><input type="checkbox" id="mapCluster" checked> Group crowded symbols</label>
+      <label class="check small"><input type="checkbox" id="mapNames" checked> Names</label>
+      <label class="small">Size <input type="range" id="mapSize" min="14" max="48" step="1" value="24" aria-label="Symbol size"></label>
+      <label class="small" title="How much symbols shrink as you zoom out. All the way left keeps them the same size.">Zoom scaling <input type="range" id="mapScale" min="0" max="100" step="5" value="40" aria-label="Zoom scaling"></label>
+      <label class="small" title="Fade the map background so stations and aircraft stand out">Map <input type="range" id="mapFade" min="20" max="100" step="5" value="100" aria-label="Map background strength"></label>
+      <label class="check small"><input type="checkbox" id="mapDark"> Dark map</label>
+      <span class="mapsec-btns"><button class="btn sm" id="mapPop" title="Open the map in its own window">Pop out</button> <button class="btn sm" id="mapListBtn" aria-pressed="false" title="Show or hide the list of stations, aircraft and ships on the map">List</button> <button class="btn sm" id="mapWxBtn" aria-pressed="false" title="Show or hide the list of weather stations on the map">Weather</button> <button class="btn sm ghost" id="mapHideCtl">Hide controls</button></span>
+    </div>
+  </div>
+  <div class="row small" id="mapFocusBar" style="display:none;margin-bottom:8px;gap:12px">
+    <span>Showing only <b id="mapFocusName"></b></span>
+    <button class="btn sm" id="mapFocusOff">Show everything</button>
+  </div>
+  <div class="row small" id="mapTrackBar" style="display:none;margin-bottom:8px;gap:12px">
+    <span>Following <b id="mapTrackCall"></b> <span class="muted" id="mapTrackInfo"></span></span>
+    <label class="check small"><input type="checkbox" id="mapCenter"> Keep it centered</label>
+    <button class="btn sm ghost" id="mapTrackStop">Stop following</button>
+  </div>
+    <div class="note tip small" id="mapAnimNote" hidden style="grid-column:1/-1;margin:0;display:none;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:240px">Windows animation effects are off, so aircraft lights, lighthouses and other flashing symbols stand still. To change it for everything, turn on Settings &gt; Accessibility &gt; Visual effects &gt; Animation effects.</span><label class="check small" style="margin:0"><input type="checkbox" id="mapAnimate"> Animate anyway</label></div>
+  <div class="small muted" id="mapNote" role="status"></div>
+  <div class="small" id="mapObjHide" style="margin-bottom:6px;display:none"></div>
+  <div id="mapBox"></div>
+  <details class="small" id="acKeyBox" style="margin-top:6px;display:none"><summary class="muted">Aircraft colors and filter</summary><div class="ackey" id="acKey"></div></details>
+  <details class="small" id="shKeyBox" style="margin-top:6px;display:none"><summary class="muted">Ship colors</summary><div class="ackey" id="shKey"></div></details>
+  <div class="panel" id="objPanel" style="margin-top:12px">
+    <h2 class="cfg-tog" id="objPanelH" title="Roll up or open">My objects <span class="act"><button class="btn sm" id="objSendAll" type="button" hidden title="Send every object now, a few seconds apart">Send all now</button><button class="btn sm ghost" id="objExport" type="button">Export CSV</button><button class="btn sm ghost" id="objImport" type="button">Import CSV…</button><input type="file" id="objFile" aria-label="Objects file (CSV)" accept=".csv,text/csv,text/plain" style="display:none"></span></h2>
+    <p class="hint" style="margin-top:-4px">Objects you place are sent on the air with your callsign, then repeated on a schedule while the TNC runs, even with this window closed. Stations and APRS-IS gateways that hear them put them on everyone's map. Drag an object on the map to move it.</p>
+    <div class="note tip small" id="objCallLine" hidden style="margin-bottom:8px"></div>
+    <div id="objReqs"></div>
+    <div id="objList"></div>
+    <details id="objLogBox" class="more" style="margin-top:10px"><summary>Changes and removed objects <span class="muted small" id="objLogN"></span></summary><div id="objLog" class="small" style="margin-top:6px"></div></details>
+  </div>
+  <p class="hint" style="margin-top:6px">Map data © OpenStreetMap contributors. APRS symbols from the aprs.fi symbol set by Heikki Hannikainen, OH7LZB. The map needs an internet connection.</p>
+</section>
+

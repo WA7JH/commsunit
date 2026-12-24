@@ -18,22 +18,24 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 
 ## Map code is shared
 
-- The source is `src/ui.html`. `src/mapdraw.js` and `src/mapdraw.css` are generated: don't edit them by hand. After changing the drawing code, run `node tools/make_mapdraw.mjs` (needs `acorn` and `acorn-walk`).
+- **Don't let `QUIET(` into drawing code** other projects copy (`VFLASH`, `MOTION` and what `src/mapdraw.js` carries).
+- The page is `src/ui.html`, joined from the pieces in `src/ui` by `python3 tools/build_ui.py`. Edit the pieces, never `src/ui.html`. Commit both: other projects read `src/ui.html`.
+- `src/mapdraw.js` and `src/mapdraw.css` are generated: don't edit them by hand. After changing the drawing code, run `node tools/make_mapdraw.mjs` (needs `acorn` and `acorn-walk`).
 - Other projects copy top-level drawing functions and tables out of `src/ui.html` by name. If you rename, remove or split one, say so.
 - The Feeder (2.6.0 and newer) carries unedited copies of `src/mapdraw.js`, `src/mapdraw.css` and `src/sym*.png` in its `symbols` folder, with their checksums in `sdr_status.py`. When one of those changes here, tell Jamie the Feeder needs new copies.
-- The aircraft type rules in `src/Host.cs` (`FamilyOf`, `Families`, `Blades`, `HeliRefine`, `KindFromFamily`, `KindOf`, `Role`) are ported by hand elsewhere, in the Feeder's `symbols/aircraft.js` for one. When they change, say what to change there.
+- The aircraft type rules in `src/host/Aircraft.cs` (`FamilyOf`, `Families`, `Blades`, `HeliRefine`, `KindFromFamily`, `KindOf`, `Role`) are ported by hand elsewhere, in the Feeder's `symbols/aircraft.js` for one. When they change, say what to change there.
 
 ## Drone receiver firmware is shared
 
 - `firmware/remoteid-esp32s3` is the same source in every project that uses it, comments included. Only its README is CommsUnit's own. Don't edit it here alone: a change goes to the others too.
-- The release build puts the built program in `CommsUnit.exe`, and `DroneBoard` in `src/Host.cs` loads it onto a board. To have it in a local build, put `remoteid-esp32s3.bin` in `build/firmware` first.
-- `Drones` in `src/Host.cs` is CommsUnit's own decoder for what that firmware sends (`RID1` and `RIDHB` lines). The Feeder's `remoteid.py` decodes the same lines, so keep the two in step.
+- The release build puts the built program in `CommsUnit.exe`, and `DroneBoard` in `src/host/Receivers.cs` loads it onto a board. To have it in a local build, put `remoteid-esp32s3.bin` in `build/firmware` first.
+- `Drones` in `src/host/Receivers.cs` is CommsUnit's own decoder for what that firmware sends (`RID1` and `RIDHB` lines). The Feeder's `remoteid.py` decodes the same lines, so keep the two in step.
 
 ## Build and release
 
 - `python3 tests/run.py build/CommsUnit.exe` runs the checks (`tests/fakes.py` has the pretend aircraft, ships and weather). Run them before every push, and add one for each new feature or fixed bug. The release build runs them on Windows and publishes nothing if one fails.
 - `tools/check_map_packs.py` tests map packs. The release build runs it on Windows before publishing.
-- `src/Host.cs` is the program; `src/ui.html` is its interface.
+- `src/host/*.cs` is the program, one file a subject (`Program.cs` has the version number); `src/ui/*` is its interface.
 - Build with `build.ps1` on Windows or `./build.sh` on Linux (needs `mono-devel`).
 - A push to `main` with a new version number publishes a release automatically.
 - Release notes come from the "What's new in <version>" section of `README - CommsUnit.txt`.
