@@ -153,7 +153,7 @@ function entity(it){
   const ev = it.e || {}, prev = ents[it.id] || {};
   let e;
   if (it.k === 'a') e = {key:'ac:' + (ev.hex || it.id), ac:true, hex:ev.hex || it.id.slice(3), label:ev.call || ev.n || String(ev.hex || it.name).replace(/^~/, ''), alt:ev.alt != null ? ev.alt : it.alt, speed:ev.spd, course:ev.trk != null ? ev.trk : it.crs, n:ev.n, role:ev.role || '', sq:ev.sq || '', em:ev.em || '', kind:ev.kind || '', fam:ev.fam || '', bl:ev.bl || 0, vr:ev.vr, gnd:ev.gnd, cat:ev.cat || ''};
-  else if (it.k === 'v') e = {key:'sh:' + (ev.mmsi || it.id), ship:true, mmsi:ev.mmsi, label:ev.name || ev.call || it.name, name:ev.name, type:ev.type, status:ev.status, len:ev.len, sog:ev.sog, cog:ev.cog, hdg:ev.hdg, lastDir:prev.lastDir};
+  else if (it.k === 'v') e = {key:'sh:' + (ev.mmsi || it.id), ship:true, mmsi:ev.mmsi, label:ev.name || ev.call || it.name, name:ev.name, type:ev.type, mk:ev.mk || null, status:ev.status, len:ev.len, sog:ev.sog, cog:ev.cog, hdg:ev.hdg, lastDir:prev.lastDir};
   else if (it.k === 'n') e = {key:'at:' + (ev.mmsi || it.id), aton:true, label:it.name, name:ev.name, mmsi:ev.mmsi, atype:ev.atype, virt:!!ev.virt, off:!!ev.off, ll:ev.ll || null};
   else e = {key:it.id, symT:it.st || '/', symC:it.sc || '/', label:it.name, rf:it.src !== 'is', is:it.src === 'is', course:it.crs, speed:it.spd, obj:it.k === 'o', wx:it.wx || null, last:it.wxts || it.ts};
   e.lat = it.lat; e.lon = it.lon;
