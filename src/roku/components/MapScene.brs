@@ -11,7 +11,7 @@ sub init()
     m.center = [m.home[0], m.home[1]]
     m.z = 11
     ' what to show: CommsUnit's defaults, then the choices made on this TV (kept in the Roku's registry)
-    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true, sound: false, burn: true, wx: true, dim: 0 }
+    m.opts = { dark: true, labels: true, s: true, o: true, a: true, v: true, n: true, shapes: true, anim: true, awake: true, inet: true, sound: false, burn: true, wx: true, dim: 0, dimLast: 0, wxRadar: false, wxRadarOp: 75, wxFlake: false, wxSnow: false, wxSnowOp: 75 }
     if m.cfg.defaults <> invalid then
         for each k in m.opts
             if m.cfg.defaults[k] <> invalid then m.opts[k] = m.cfg.defaults[k]
@@ -24,14 +24,23 @@ sub init()
             for each k in m.opts
                 if saved[k] <> invalid and k <> "sound" then m.opts[k] = saved[k]
             end for
+            if saved.dimLast = invalid and saved.dim <> invalid then m.opts.dimLast = saved.dim   ' from before 3.59.0
         end if
     end if
-    m.menuItems = [["dark", "Dark map"], ["dim", "Dim"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"], ["burn", "Burn-in protection"], ["wx", "Weather"], ["sound", "Ambient sound"]]
+    ' 3.59.0: the picture always starts at full brightness; the first OK on Dim goes straight back to the last level
+    m.opts.dim = 0
+    m.dimFirst = true
+    ' the menu's second page, opened by Weather map
+    m.wxItems = [["wxRadar", "Radar"], ["wxRadarOp", "Radar strength"], ["wxFlake", "Snow in its own colors"], ["wxSnow", "Snow on the ground"], ["wxSnowOp", "Snow strength"]]
+    m.page = "main"
+    m.menuItems = [["dark", "Dark map"], ["dim", "Dim"], ["labels", "Labels"], ["s", "APRS stations"], ["o", "APRS objects"], ["inet", "From APRS-IS"], ["a", "Aircraft"], ["v", "Ships"], ["n", "Buoys and lights"], ["shapes", "Drawings"], ["anim", "Animations"], ["awake", "Keep the TV awake"], ["burn", "Burn-in protection"], ["wx", "Weather"], ["wxmap", "Weather map"], ["sound", "Ambient sound"]]
     m.menuAt = 0
     m.items = []
     m.gotHome = false
     m.tiles = m.top.findNode("tiles")
     m.shapes = m.top.findNode("shapes")
+    m.wxSnowLy = m.top.findNode("wxSnowLy") : m.wxRadarLy = m.top.findNode("wxRadarLy")
+    m.wxStamp = 0
     m.marks = m.top.findNode("marks")
     m.top.findNode("title").font = "font:MediumBoldSystemFont"
     m.top.findNode("counts").font = "font:SmallSystemFont"
@@ -99,6 +108,7 @@ sub init()
     applySound()
     m.top.setFocus(true)
     drawTiles()
+    drawKey()
     load()
 end sub
 
@@ -196,6 +206,71 @@ sub drawTiles()
                 m.tiles.appendChild(p)
             end for
         end if
+    end for
+    drawWx()
+end sub
+
+' ---- weather map (3.59.0): radar and snow on the ground, over the map and under everything else. CommsUnit gets the
+' pictures and fits them to any zoom. Radar is new every 5 minutes, snow depth four times a day.
+function epochNow() as integer
+    dt = CreateObject("roDateTime")
+    return dt.AsSeconds()
+end function
+sub drawWx()
+    m.wxStamp = Int(epochNow() / 300)
+    wxLayer(m.wxSnowLy, m.opts.wxSnow = true, m.opts.wxSnowOp, "/wxg/", Int(m.wxStamp / 6))
+    kind = "/wxr/0/"
+    if m.opts.wxFlake = true then kind = "/wxr/1/"
+    wxLayer(m.wxRadarLy, m.opts.wxRadar = true, m.opts.wxRadarOp, kind, m.wxStamp)
+end sub
+sub wxLayer(ly as object, show as boolean, op as integer, path as string, stamp as integer)
+    ly.removeChildrenIndex(ly.getChildCount(), 0)
+    if not show then return
+    ly.opacity = op / 100
+    left = worldX(m.center[1], m.z) - m.W / 2 : top = worldY(m.center[0], m.z) - m.H / 2
+    n = Int(2 ^ m.z)
+    for ty = Int((top - 64) / 256) to Int((top + m.H + 64) / 256)
+        if ty >= 0 and ty < n then
+            for tx = Int((left - 64) / 256) to Int((left + m.W + 64) / 256)
+                x = tx mod n
+                if x < 0 then x = x + n
+                p = CreateObject("roSGNode", "Poster")
+                p.width = 256 : p.height = 256
+                p.translation = [tx * 256 - left, ty * 256 - top]
+                p.uri = m.base + path + m.z.ToStr() + "/" + x.ToStr() + "/" + ty.ToStr() + ".png?" + m.pin + "&v=" + stamp.ToStr()
+                p.observeField("loadStatus", "tileStatus")
+                ly.appendChild(p)
+            end for
+        end if
+    end for
+end sub
+' The colors, at the lower left; it fades with the bars.
+sub drawKey()
+    k = m.top.findNode("wxkey")
+    k.removeChildrenIndex(k.getChildCount(), 0)
+    list = []
+    if m.opts.wxRadar = true then
+        list.Push(["Rain: light, moderate, heavy", ["5BA6CB", "43D67E", "0FBC15", "0B840E", "FFE200", "FFB600", "F80000", "B80000"]])
+        if m.opts.wxFlake = true then list.Push(["Snow: light, moderate, heavy", ["E4F1FF", "CFE6FF", "9FC8FF", "6E9CFF", "8A6CF0", "C058E8"]])
+    end if
+    if m.opts.wxSnow = true then list.Push(["On the ground: 0.4 inch to 5 feet", ["A9BFBF", "65C1C5", "63A9CD", "5079CA", "3C3CC3", "5A1EC3", "7D00B9"]])
+    k.visible = list.Count() > 0
+    if list.Count() = 0 then return
+    k.width = 430 : k.height = list.Count() * 62 + 14
+    k.translation = [32, 972 - k.height]
+    for i = 0 to list.Count() - 1
+        l = CreateObject("roSGNode", "Label")
+        l.translation = [16, 8 + i * 62] : l.width = 400 : l.height = 30
+        l.font = "font:SmallestSystemFont" : l.color = "0xFFFFFFFF" : l.text = list[i][0]
+        k.appendChild(l)
+        cols = list[i][1]
+        w = Int(398 / cols.Count())
+        for j = 0 to cols.Count() - 1
+            r = CreateObject("roSGNode", "Rectangle")
+            r.translation = [16 + j * w, 42 + i * 62] : r.width = w : r.height = 16
+            r.color = "0x" + cols[j] + "FF"
+            k.appendChild(r)
+        end for
     end for
 end sub
 
@@ -554,6 +629,7 @@ end sub
 
 ' ---- clock (3.48.0)
 sub clockTick()
+    if (m.opts.wxRadar = true or m.opts.wxSnow = true) and Int(epochNow() / 300) <> m.wxStamp then drawWx()
     if m.clockFmt = "off" then
         m.clockLbl.text = ""
         if m.barsHidden and m.wxShort <> invalid then m.clockLbl.text = m.wxShort
@@ -637,12 +713,13 @@ sub showBars()
     m.clockLbl.translation = [760, 12]
     m.clockLbl.opacity = 1
     m.top.findNode("wxbar").opacity = 1
+    m.top.findNode("wxkey").opacity = 1
     clockTick()
     m.top.findNode("topbar").opacity = 1
     m.top.findNode("bottombar").opacity = 1
 end sub
 
-' 3.50.0: Dim, off or 50, 70, 85 or 95%, for a dark room. It stays until it's changed: a key or an aircraft emergency
+' 3.50.0: Dim, off or 50, 70, 85 or 95%, for a dark room. It stays until it's changed or the channel closes: a key or an aircraft emergency
 ' doesn't brighten it. The menu and messages stay a little brighter than the picture so they can be read.
 function dimLevel() as integer
     n = m.opts.dim
@@ -661,6 +738,7 @@ end sub
 
 function dimNext() as integer
     n = dimLevel()
+    if m.dimFirst and n = 0 and m.opts.dimLast > 0 then return m.opts.dimLast
     if n = 0 then return 50
     if n = 50 then return 70
     if n = 70 then return 85
@@ -687,17 +765,37 @@ end sub
 
 sub showMenu(open as boolean)
     m.top.findNode("menu").visible = open
-    if open then drawMenu()
+    if open then openPage("main")
 end sub
+
+' "main", or "wx": the Weather map page
+sub openPage(page as string)
+    if page = "wx" then
+        m.mainAt = m.menuAt : m.menuAt = 0
+        m.top.findNode("menuTitle").text = "Weather map"
+        m.top.findNode("menuHelp").text = "OK changes it. Back: the menu."
+    else
+        if m.page = "wx" and m.mainAt <> invalid then m.menuAt = m.mainAt
+        m.top.findNode("menuTitle").text = "Show on the map"
+        m.top.findNode("menuHelp").text = "OK changes it. Back or Play/Pause closes."
+    end if
+    m.page = page
+    drawMenu()
+end sub
+function pageItems() as object
+    if m.page = "wx" then return m.wxItems
+    return m.menuItems
+end function
 
 sub drawMenu()
     rows = m.top.findNode("menuRows")
     rows.removeChildrenIndex(rows.getChildCount(), 0)
-    for i = 0 to m.menuItems.Count() - 1
-        item = m.menuItems[i]
+    items = pageItems()
+    for i = 0 to items.Count() - 1
+        item = items[i]
         r = CreateObject("roSGNode", "Rectangle")
-        r.translation = [16, i * 48]
-        r.width = 468 : r.height = 44
+        r.translation = [16, i * 46]
+        r.width = 468 : r.height = 43
         if i = m.menuAt then r.color = "0xF0B03CFF" else r.color = "0x00000000"
         l = CreateObject("roSGNode", "Label")
         l.translation = [20, 6] : l.width = 300 : l.height = 32
@@ -710,6 +808,12 @@ sub drawMenu()
         if item[0] = "dim" then
             isOn = dimLevel() > 0
             if isOn then v.text = dimLevel().ToStr() + "%" else v.text = "Off"
+        else if item[0] = "wxmap" then
+            isOn = (m.opts.wxRadar = true or m.opts.wxSnow = true)
+            if isOn then v.text = "On  >" else v.text = "Off  >"
+        else if item[0] = "wxRadarOp" or item[0] = "wxSnowOp" then
+            isOn = (item[0] = "wxRadarOp" and m.opts.wxRadar = true) or (item[0] = "wxSnowOp" and m.opts.wxSnow = true)
+            v.text = m.opts[item[0]].ToStr() + "%"
         else
             isOn = (m.opts[item[0]] = true)
             if isOn then v.text = "On" else v.text = "Off"
@@ -730,13 +834,23 @@ function menuKey(key as string) as boolean
         if m.menuAt > 0 then m.menuAt = m.menuAt - 1
         drawMenu()
     else if key = "down" then
-        if m.menuAt < m.menuItems.Count() - 1 then m.menuAt = m.menuAt + 1
+        if m.menuAt < pageItems().Count() - 1 then m.menuAt = m.menuAt + 1
         drawMenu()
     else if key = "OK" then
-        k = m.menuItems[m.menuAt][0]
+        k = pageItems()[m.menuAt][0]
+        if k = "wxmap" then
+            openPage("wx")
+            return true
+        end if
         if k = "dim" then
             m.opts.dim = dimNext()
+            m.dimFirst = false
+            if m.opts.dim > 0 then m.opts.dimLast = m.opts.dim
             applyDim()
+        else if k = "wxRadarOp" or k = "wxSnowOp" then
+            m.opts[k] = m.opts[k] + 25
+            if m.opts[k] > 100 then m.opts[k] = 25
+            m.wxRadarLy.opacity = m.opts.wxRadarOp / 100 : m.wxSnowLy.opacity = m.opts.wxSnowOp / 100
         else
             m.opts[k] = not m.opts[k]
         end if
@@ -745,6 +859,9 @@ function menuKey(key as string) as boolean
         if k = "awake" then applyAwake()
         if k = "burn" then applyBurn()
         if k = "wx" then showWx()
+        if k = "wxRadar" or k = "wxFlake" or k = "wxSnow" then
+            drawWx() : drawKey()
+        end if
         if k = "anim" then applyAnim()
         if k = "sound" then applySound()
         if k = "dark" then
@@ -753,6 +870,8 @@ function menuKey(key as string) as boolean
         end if
         drawItems()
         drawMenu()
+    else if key = "back" and m.page = "wx" then
+        openPage("main")
     else if key = "back" or key = "options" or key = "play" then
         showMenu(false)
     end if

@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.58.0.0")]
+[assembly: AssemblyVersion("3.59.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.58.0.0")]
+[assembly: AssemblyFileVersion("3.59.0.0")]
 
 namespace CommsUnit
 {
@@ -6801,8 +6801,8 @@ namespace CommsUnit
         static bool NetAllowed(string url)
         {
             Uri u; if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) return false;
-            var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tile.openstreetmap.org", "mesonet.agron.iastate.edu", "nowcoast.noaa.gov", "api.weather.gov", "nominatim.openstreetmap.org" };
-            foreach (var k in new[] { "wxRadarBase", "wxNwsBase", "wxLtgBase", "tileBase", "nominatimBase", "netRelayAllow" }) { var v = Settings.Get(k); Uri b; if (!string.IsNullOrEmpty(v) && Uri.TryCreate(v, UriKind.Absolute, out b)) hosts.Add(b.Host); }
+            var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tile.openstreetmap.org", "mesonet.agron.iastate.edu", "nowcoast.noaa.gov", "mrms.ncep.noaa.gov", "mapservices.weather.noaa.gov", "api.weather.gov", "nominatim.openstreetmap.org" };
+            foreach (var k in new[] { "wxRadarBase", "wxNwsBase", "wxLtgBase", "wxTypeBase", "wxSnowBase", "tileBase", "nominatimBase", "netRelayAllow" }) { var v = Settings.Get(k); Uri b; if (!string.IsNullOrEmpty(v) && Uri.TryCreate(v, UriKind.Absolute, out b)) hosts.Add(b.Host); }
             return hosts.Contains(u.Host);
         }
         public static byte[] NetGet(string url, string accept)
@@ -6901,8 +6901,8 @@ namespace CommsUnit
         // ("My tags"); their entries are shared unless a line ends with "private". The newest change to a key wins.
         static readonly object tagGate = new object(); static Dictionary<string, Dictionary<string, object>> tags;
         static string TagsPath { get { return Path.Combine(Program.AppDataDir, "shared-tags.json"); } }
-        static readonly string[] TagKinds = { "ac", "sh", "tac" };
-        static string TagSetting(string kind) { return kind == "ac" ? "acRoles" : kind == "sh" ? "shRoles" : "tactical"; }
+        static readonly string[] TagKinds = { "ac", "sh", "tac", "shi" };   // shi (3.59.0): a ship's name and type
+        static string TagSetting(string kind) { return kind == "ac" ? "acRoles" : kind == "sh" ? "shRoles" : kind == "shi" ? "shInfo" : "tactical"; }
         static Dictionary<string, Dictionary<string, object>> Tags()
         {
             if (tags != null) return tags; tags = new Dictionary<string, Dictionary<string, object>>();
@@ -6920,7 +6920,8 @@ namespace CommsUnit
             {
                 bool priv; var l = StripPrivate(raw.Trim(), out priv).Trim(); if (l.Length == 0 || l.StartsWith("#") || (priv && !withPrivate)) continue;
                 string key, val;
-                if (kind == "tac") { var f = l.Split(','); key = f[0].Trim().ToUpperInvariant(); val = (f.Length > 1 ? f[1].Trim() : "") + "," + (f.Length > 2 ? f[2].Trim() : ""); if (key.Length == 0 || val.StartsWith(",") || key == "CALL" || key == "CALLSIGN") continue; }
+                if (kind == "shi") { int c = l.IndexOf(','); if (c != 9) continue; key = l.Substring(0, 9); val = l.Substring(10); }
+                else if (kind == "tac") { var f = l.Split(','); key = f[0].Trim().ToUpperInvariant(); val = (f.Length > 1 ? f[1].Trim() : "") + "," + (f.Length > 2 ? f[2].Trim() : ""); if (key.Length == 0 || val.StartsWith(",") || key == "CALL" || key == "CALLSIGN") continue; }
                 else if (kind == "ac") { var p = l.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries); if (p.Length < 2) continue; key = p[0].ToUpperInvariant(); val = p[1].ToLowerInvariant(); }
                 else { int sp = l.LastIndexOfAny(new[] { ' ', '\t', ',' }); if (sp < 1) continue; key = l.Substring(0, sp).Trim().TrimEnd(',').ToUpperInvariant(); val = Ais.NormRole(l.Substring(sp + 1)); if (val == null) continue; }
                 d[key] = val;
@@ -6951,7 +6952,7 @@ namespace CommsUnit
             Originate("tag", "chat", null, new Dictionary<string, object> { { "entry", e } }, "tg:" + kind + ":" + key);
             TagsChanged();
         }
-        static void TagsChanged() { try { Adsb.Reclassify(); } catch { } Events.Publish(new Dictionary<string, object> { { "type", "tags" } }); }
+        static void TagsChanged() { try { Adsb.Reclassify(); Ais.Renamed(); } catch { } Events.Publish(new Dictionary<string, object> { { "type", "tags" } }); }
         static void OnTag(Dictionary<string, object> msg, string origin)
         {
             var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var e = d != null && d.ContainsKey("entry") ? d["entry"] as Dictionary<string, object> : null;
@@ -6967,8 +6968,8 @@ namespace CommsUnit
         {
             var lines = (Settings.Get(TagSetting(kind)) ?? "").Split('\n').Select(x => x.TrimEnd('\r')).ToList();
             int idx = -1;
-            for (int i = 0; i < lines.Count; i++) { bool pv; var l = StripPrivate(lines[i].Trim(), out pv); string k = kind == "tac" ? l.Split(',')[0].Trim().ToUpperInvariant() : kind == "ac" ? (l.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "").ToUpperInvariant() : (l.LastIndexOfAny(new[] { ' ', '\t', ',' }) > 0 ? l.Substring(0, l.LastIndexOfAny(new[] { ' ', '\t', ',' })).Trim().TrimEnd(',').ToUpperInvariant() : ""); if (k == key) { idx = i; break; } }
-            string line = removed ? null : kind == "tac" ? key + "," + val : key + " " + val;
+            for (int i = 0; i < lines.Count; i++) { bool pv; var l = StripPrivate(lines[i].Trim(), out pv); string k = kind == "tac" || kind == "shi" ? l.Split(',')[0].Trim().ToUpperInvariant() : kind == "ac" ? (l.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "").ToUpperInvariant() : (l.LastIndexOfAny(new[] { ' ', '\t', ',' }) > 0 ? l.Substring(0, l.LastIndexOfAny(new[] { ' ', '\t', ',' })).Trim().TrimEnd(',').ToUpperInvariant() : ""); if (k == key) { idx = i; break; } }
+            string line = removed ? null : kind == "tac" || kind == "shi" ? key + "," + val : key + " " + val;
             if (idx >= 0) { if (line == null) lines.RemoveAt(idx); else lines[idx] = line; } else if (line != null) lines.Add(line);
             Settings.Set(TagSetting(kind), string.Join("\n", lines.Where(x => x.Trim().Length > 0)));
             Dictionary<string, string> pub; try { pub = (Program.Json.DeserializeObject(Settings.Get("tagPub") ?? "{}") as Dictionary<string, object> ?? new Dictionary<string, object>()).ToDictionary(x => x.Key, x => Convert.ToString(x.Value)); } catch { pub = new Dictionary<string, string>(); }
@@ -6984,6 +6985,8 @@ namespace CommsUnit
             SendTag(kind, key, remove ? "" : val, remove, owner);
             if (owner == MyId) ApplyToMine(kind, key, val, remove);
         }
+        public static string SharedBy(string kind, string key) { lock (tagGate) { Dictionary<string, object> e; return Tags().TryGetValue(kind + ":" + key, out e) && J(e, "removed") != "True" ? J(e, "byName") : null; } }
+        public static void TagsSoon() { ThreadPool.QueueUserWorkItem(_ => { try { PublishMyTags(); } catch { } }); }
         // What a shared entry says for a key (null when none, or removed). Used where this station has no tag of its own.
         public static string SharedTag(string kind, string key)
         {
@@ -7253,6 +7256,13 @@ namespace CommsUnit
             if (exact.Count == 1) return exact[0];
             if (exact.Count + byBase.Count > 0) return "*";
             return null;
+        }
+        // The linked stations' calls and names, so the map knows whose objects can be dragged (3.59.0).
+        public static List<object> OwnerCalls()
+        {
+            var r = new List<object>(); if (!on) return r;
+            lock (stations) foreach (var kv in stations) { if (kv.Key == MyId) continue; foreach (var c in new[] { J(kv.Value, "call"), J(kv.Value, "myObjCall"), J(kv.Value, "objCall") }.Where(x => !string.IsNullOrEmpty(x)).Select(x => x.ToUpperInvariant()).Distinct()) r.Add(new Dictionary<string, object> { { "call", c }, { "name", NameOf(kv.Key) } }); }
+            return r;
         }
         public static void ObjEdit(string ownerId, string op, string name, Dictionary<string, object> obj, string note, string logId)
         {
@@ -8563,6 +8573,9 @@ namespace CommsUnit
             rows.Add(Row("radar", "Weather radar (NWS, through Iowa Environmental Mesonet)", Svc2("radar", Weather.RadarUsed), Weather.RadarUsed ? "" : "Weather is off on the map", Weather.RadarSaved()));
             bool ltgUsed = (DateTime.UtcNow - Weather.LtgAt).TotalMinutes < 30;
             rows.Add(Row("lightning", "Lightning (NOAA nowCOAST)", Svc2("lightning", ltgUsed), ltgUsed ? "" : "Lightning is off on the map", ""));
+            bool snUsed = (DateTime.UtcNow - Weather.SnowAt).TotalMinutes < 30;
+            rows.Add(Row("snowtype", "Rain or snow, for the radar's colors (NOAA MRMS)", Svc2("snowtype", Weather.TypeUsed), Weather.TypeUsed ? "" : "Snow colors aren't in use", ""));
+            rows.Add(Row("snow", "Snow on the ground (NOAA NOHRSC)", Svc2("snow", snUsed), snUsed ? "" : "Snow on the ground is off on the map", ""));
             rows.Add(Row("alerts", "Weather warnings (National Weather Service)", Svc2("alerts", Weather.AlertsUsed), Weather.AlertsUsed ? "" : "Warnings are off on the map", Weather.AlertsSaved()));
             var faa = Path.Combine(Program.AppDataDir, "faa-registry.tsv");
             rows.Add(Row("faa", "FAA aircraft registry", Svc2("faa", AcRegistry.State == "downloading" || File.Exists(faa)), AcRegistry.State == "downloading" ? "Downloading" : "Checked monthly", File.Exists(faa) ? "Saved " + Age(File.GetLastWriteTimeUtc(faa)) + ", " + (new FileInfo(faa).Length / 1048576.0).ToString("0") + " MB" : ""));
@@ -8606,7 +8619,7 @@ namespace CommsUnit
     static class Weather
     {
         static string Dir { get { return Path.Combine(Program.AppDataDir, "weather"); } }
-        static readonly System.Text.RegularExpressions.Regex Rx = new System.Text.RegularExpressions.Regex(@"^/wx/(nexrad-n0q-900913(?:-m(?:05|10|15|20|25|30|35|40|45|50)m)?)/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
+        static readonly System.Text.RegularExpressions.Regex Rx = new System.Text.RegularExpressions.Regex(@"^/wxs?/(nexrad-n0q-900913(?:-m(?:05|10|15|20|25|30|35|40|45|50)m)?)/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
         public static DateTime RadarAt, AlertsAt; public static bool RadarUsedFlag, AlertsUsedFlag;
         public static bool RadarUsed { get { return RadarUsedFlag || (DateTime.UtcNow - RadarAt).TotalMinutes < 30; } }
         public static bool AlertsUsed { get { return AlertsUsedFlag || (DateTime.UtcNow - AlertsAt).TotalMinutes < 30; } }
@@ -8636,24 +8649,277 @@ namespace CommsUnit
             var m = Rx.Match(path);
             if (!m.Success || int.Parse(m.Groups[2].Value) > 12) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
             RadarAt = DateTime.UtcNow;
-            string layer = m.Groups[1].Value, file = Path.Combine(Dir, "radar", layer, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value + ".png");
+            string layer = m.Groups[1].Value;
             var rec = Demo.RadarTile(layer, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value);
             if (rec != null) { if (rec.Length == 0) HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not in the recording")); else HttpServer.Send(s, 200, "image/png", rec); return; }
-            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; } } catch { }
             try
             {
-                var data = Http(Base + layer + "/" + m.Groups[2].Value + "/" + m.Groups[3].Value + "/" + m.Groups[4].Value + ".png", null);
+                int z = int.Parse(m.Groups[2].Value), x = int.Parse(m.Groups[3].Value), y = int.Parse(m.Groups[4].Value);
+                HttpServer.Send(s, 200, "image/png", path.StartsWith("/wxs/") ? SnowRadar(layer, z, x, y) : RadarGet(layer, z, x, y));
+            }
+            catch { HttpServer.Send(s, 502, "text/plain", Encoding.ASCII.GetBytes("radar unavailable")); }
+        }
+        // One radar tile: the saved copy while it's fresh, else a new one, else the saved copy whatever its age.
+        static byte[] RadarGet(string layer, int z, int x, int y)
+        {
+            string file = Path.Combine(Dir, "radar", layer, z.ToString(), x.ToString(), y + ".png");
+            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) return File.ReadAllBytes(file); } catch { }
+            try
+            {
+                var data = Http(Base + layer + "/" + z + "/" + x + "/" + y + ".png", null);
                 Net.Ok("radar");
                 try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch { }
-                HttpServer.Send(s, 200, "image/png", data);
+                return data;
             }
-            catch (Exception ex)
+            catch (Exception ex) { Net.Fail("radar", ex.Message); if (File.Exists(file)) return File.ReadAllBytes(file); throw; }
+        }
+
+        // ---- 3.59.0: snow in its own colors. The radar picture, recolored where NOAA's MRMS says what's falling is snow.
+        // The radar's colors stand for strength (dBZ); these are the ones IEM draws, from its published table, every 2 dBZ from -10.
+        static readonly int[] RampRgb = { 0xCFD2B4, 0xC0C4B4, 0xB3B9B4, 0xA4ABB4, 0x97A0B4, 0x9098B4, 0x7C89AF, 0x6C7DAA, 0x5B70A6, 0x4761A0, 0x4568A6, 0x4F84B6, 0x5BA6CB, 0x65C2DC, 0x68D6D7, 0x43D67E, 0x11D117, 0x0FBC15, 0x0EAB13, 0x0C9911, 0x0B840E, 0x09730C, 0x08620A,
+            0x5B8807, 0xADB205, 0xFFE200, 0xFFC900, 0xFFB600, 0xFFA200, 0xFF8A00, 0xF80000, 0xD50000, 0xB80000, 0x9B0000, 0x780000, 0xFFEAFF, 0xFFBEFF, 0xFF75FF, 0xF34BF4, 0xE720E9, 0xA400F7, 0x8300E8, 0x05ECF0 };
+        static readonly Dictionary<int, int> snowOf = new Dictionary<int, int>();   // radar color -> snow color
+        static readonly int[][] SnowRamp = { new[] { 5, 0xE4F1FF }, new[] { 14, 0xCFE6FF }, new[] { 21, 0x9FC8FF }, new[] { 28, 0x6E9CFF }, new[] { 34, 0x8A6CF0 }, new[] { 42, 0xC058E8 }, new[] { 55, 0xE040C0 } };
+        static int SnowColor(int rgb)
+        {
+            int got; lock (snowOf) if (snowOf.TryGetValue(rgb, out got)) return got;
+            int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255, best = int.MaxValue, at = 0;
+            for (int i = 0; i < RampRgb.Length; i++) { int q = RampRgb[i], dr = (q >> 16 & 255) - r, dg = (q >> 8 & 255) - g, db = (q & 255) - b, d = dr * dr + dg * dg + db * db; if (d < best) { best = d; at = i; } }
+            int dbz = -10 + 2 * at, c = rgb;
+            if (dbz >= SnowRamp[0][0])   // weaker than that is barely an echo: left as it is
             {
-                Net.Fail("radar", ex.Message);
-                if (File.Exists(file)) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; }
-                HttpServer.Send(s, 502, "text/plain", Encoding.ASCII.GetBytes("radar unavailable"));
+                int k = 0; while (k < SnowRamp.Length - 2 && dbz > SnowRamp[k + 1][0]) k++;
+                double f = Math.Max(0, Math.Min(1, (dbz - SnowRamp[k][0]) / (double)(SnowRamp[k + 1][0] - SnowRamp[k][0]))); int p = SnowRamp[k][1], n = SnowRamp[k + 1][1];
+                Func<int, int> mix = sh => (int)Math.Round((p >> sh & 255) + f * ((n >> sh & 255) - (p >> sh & 255)));
+                c = mix(16) << 16 | mix(8) << 8 | mix(0);
+            }
+            lock (snowOf) { if (snowOf.Count > 5000) snowOf.Clear(); snowOf[rgb] = c; }
+            return c;
+        }
+        static byte[] SnowRadar(string layer, int z, int x, int y)
+        {
+            var png = RadarGet(layer, z, x, y);
+            var mk = System.Text.RegularExpressions.Regex.Match(layer, @"-m(\d+)m$");
+            var ty = PrecipType.For(mk.Success ? int.Parse(mk.Groups[1].Value) : 0); if (ty == null) return png;   // no answer from NOAA: the plain radar
+            using (var ms = new MemoryStream(png)) using (var src = new System.Drawing.Bitmap(ms))
+            using (var bm = new System.Drawing.Bitmap(src.Width, src.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            {
+                int W = src.Width, H = src.Height; var all = new System.Drawing.Rectangle(0, 0, W, H);
+                using (var g = System.Drawing.Graphics.FromImage(bm)) { g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy; g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half; g.DrawImage(src, all, 0, 0, W, H, System.Drawing.GraphicsUnit.Pixel); }
+                var d = bm.LockBits(all, System.Drawing.Imaging.ImageLockMode.ReadWrite, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                var px = new int[W * H]; bool any = false;
+                System.Runtime.InteropServices.Marshal.Copy(d.Scan0, px, 0, px.Length);
+                double n = Math.Pow(2, z); var col = new int[W];
+                for (int i = 0; i < W; i++) col[i] = PrecipType.Col((x + (i + .5) / W) / n * 360 - 180);
+                for (int j = 0; j < H; j++)
+                {
+                    int row = PrecipType.Row(Math.Atan(Math.Sinh(Math.PI * (1 - 2 * (y + (j + .5) / H) / n))) * 180 / Math.PI);
+                    for (int i = 0; i < W; i++) { int v = px[j * W + i]; if ((v >> 24 & 255) < 20 || !ty.Snow(row, col[i])) continue; px[j * W + i] = v & unchecked((int)0xFF000000) | SnowColor(v & 0xFFFFFF); any = true; }
+                }
+                System.Runtime.InteropServices.Marshal.Copy(px, 0, d.Scan0, px.Length); bm.UnlockBits(d);
+                if (!any) return png;
+                using (var o = new MemoryStream()) { bm.Save(o, System.Drawing.Imaging.ImageFormat.Png); return o.ToArray(); }
             }
         }
+        // What's falling, from NOAA's MRMS "PrecipFlag": one GRIB2 file every 2 minutes, 0.01 degree cells over the lower 48,
+        // held here as two bits a cell: snow, and any other precipitation. It says the kind, not how hard.
+        class PrecipType
+        {
+            const int NX = 7000, NY = 3500; const double Lat1 = 54.995, Lon1 = -129.995;
+            byte[] snow, wet; public DateTime Valid, Got; string key;
+            static readonly object gate = new object(); static readonly List<PrecipType> have = new List<PrecipType>(); static readonly Dictionary<string, DateTime> failed = new Dictionary<string, DateTime>();
+            public static DateTime Asked = DateTime.MinValue;
+            static string Src { get { var v = Settings.Get("wxTypeBase"); return string.IsNullOrEmpty(v) ? "https://mrms.ncep.noaa.gov/2D/PrecipFlag/" : v; } }
+            public static int Row(double lat) { int r = (int)Math.Round((Lat1 - lat) * 100); return r < 0 || r >= NY ? -1 : r; }
+            public static int Col(double lon) { int c = (int)Math.Round((lon - Lon1) * 100); return c < 0 || c >= NX ? -1 : c; }
+            static bool Bit(byte[] a, int r, int c) { int i = r * NX + c; return (a[i >> 3] >> (i & 7) & 1) != 0; }
+            // The radar and NOAA's picture don't line up to the cell, so an echo where NOAA has nothing takes the nearest kind within 6 cells.
+            public bool Snow(int r, int c)
+            {
+                if (r < 0 || c < 0) return false;
+                if (Bit(snow, r, c)) return true; if (Bit(wet, r, c)) return false;
+                for (int d = 1; d <= 6; d++)
+                    for (int k = -d; k <= d; k++)
+                        for (int side = 0; side < 4; side++)
+                        {
+                            int rr = side == 0 ? r - d : side == 1 ? r + d : r + k, cc = side == 2 ? c - d : side == 3 ? c + d : c + k;
+                            if (rr < 0 || cc < 0 || rr >= NY || cc >= NX) continue;
+                            if (Bit(snow, rr, cc)) return true; if (Bit(wet, rr, cc)) return false;
+                        }
+                return false;
+            }
+            public static PrecipType Newest() { lock (have) return have.Where(x => x.key == "latest").OrderByDescending(x => x.Got).FirstOrDefault(); }
+            // The one for now (ago 0), or for the radar picture that many minutes back (the Play loop).
+            public static PrecipType For(int ago)
+            {
+                Asked = DateTime.UtcNow; string k = "latest", file = "MRMS_PrecipFlag.latest.grib2.gz";
+                if (ago > 0)
+                {
+                    DateTime t; if (!DateTime.TryParse(radarValid ?? "", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out t)) return null;
+                    t = t.AddMinutes(-ago); t = t.AddMinutes(-(t.Minute % 2)); k = t.ToString("yyyyMMdd-HHmm"); file = "MRMS_PrecipFlag_00.00_" + k + "00.grib2.gz";
+                }
+                lock (gate)
+                {
+                    PrecipType p; lock (have) p = have.FirstOrDefault(x => x.key == k);
+                    if (p != null && (ago > 0 || (DateTime.UtcNow - p.Got).TotalSeconds < 115)) { p.Used = DateTime.UtcNow; return ago > 0 || p.Fresh ? p : null; }
+                    DateTime f; if (!failed.TryGetValue(k, out f) || (DateTime.UtcNow - f).TotalSeconds > 60)
+                        try
+                        {
+                            var np = Read(Http(Src + file, null)); np.key = k; np.Got = np.Used = DateTime.UtcNow; Net.Ok("snowtype"); failed.Remove(k);
+                            lock (have) { have.RemoveAll(x => x.key == k || (x.key != "latest" && (DateTime.UtcNow - x.Used).TotalMinutes > 5)); have.Add(np); }
+                            if (ago == 0 && !np.Fresh) { Net.Fail("snowtype", "NOAA's newest file is from " + np.Valid.ToString("HH:mm") + " UTC"); return null; }
+                            return np;
+                        }
+                        catch (Exception ex) { if (failed.Count > 50) failed.Clear(); failed[k] = DateTime.UtcNow; Net.Fail("snowtype", ex.Message); }
+                    return p != null && p.Fresh ? p : null;   // old news about what's falling is worse than none
+                }
+            }
+            DateTime Used; public bool Fresh { get { return Math.Abs((DateTime.UtcNow - Valid).TotalMinutes) < 30; } }
+            static int U(byte[] b, int i, int n) { int v = 0; for (int k = 0; k < n; k++) v = v << 8 | b[i + k]; return v; }
+            static PrecipType Read(byte[] b)
+            {
+                if (b.Length > 2 && b[0] == 0x1F && b[1] == 0x8B) using (var z = new System.IO.Compression.GZipStream(new MemoryStream(b), System.IO.Compression.CompressionMode.Decompress)) using (var m = new MemoryStream()) { z.CopyTo(m); b = m.ToArray(); }
+                if (b.Length < 200 || b[0] != 'G' || b[1] != 'R' || b[2] != 'I' || b[3] != 'B' || b[7] != 2) throw new Exception("NOAA's precipitation type file isn't one");
+                var r = new PrecipType { snow = new byte[(NX * NY + 7) / 8], wet = new byte[(NX * NY + 7) / 8] }; int p = 16; bool grid = false, kind = false, pack = false, done = false;
+                while (p + 5 <= b.Length && !(b[p] == '7' && b[p + 1] == '7' && b[p + 2] == '7' && b[p + 3] == '7'))
+                {
+                    int len = U(b, p, 4), s = b[p + 4]; if (len < 5 || p + len > b.Length) throw new Exception("NOAA's precipitation type file was cut short");
+                    if (s == 1) r.Valid = new DateTime(U(b, p + 12, 2), b[p + 14], b[p + 15], b[p + 16], b[p + 17], Math.Min((byte)59, b[p + 18]), DateTimeKind.Utc);
+                    // the layout is checked, not assumed: a change at NOAA gives the plain radar, never wrong colors
+                    if (s == 3) grid = U(b, p + 12, 2) == 0 && U(b, p + 30, 4) == NX && U(b, p + 34, 4) == NY && Math.Abs(U(b, p + 46, 4) - 54995000) < 2000 && Math.Abs(U(b, p + 50, 4) - 230005000) < 2000 && U(b, p + 63, 4) == 10000 && b[p + 71] == 0;
+                    if (s == 4) kind = b[p + 9] == 6 && b[p + 10] == 0;
+                    if (s == 5) pack = U(b, p + 9, 2) == 41 && U(b, p + 11, 4) == unchecked((int)0xC0400000) && U(b, p + 15, 2) == 0 && U(b, p + 17, 2) == 0 && b[p + 19] == 8;   // value = code - 3
+                    if (s == 7) { if (!grid || !kind || !pack) throw new Exception("NOAA's precipitation type file has a new layout"); r.Png(b, p + 5, len - 5); done = true; }
+                    p += len;
+                }
+                if (!done) throw new Exception("NOAA's precipitation type file has no picture");
+                return r;
+            }
+            // An 8-bit gray PNG, 7000 x 3500, read a line at a time.
+            void Png(byte[] b, int o, int n)
+            {
+                var id = new MemoryStream(); int p = o + 8, end = o + n;
+                if (U(b, p + 8, 4) != NX || U(b, p + 12, 4) != NY || b[p + 16] != 8 || b[p + 17] != 0 || b[p + 20] != 0) throw new Exception("NOAA's precipitation type picture has a new layout");
+                while (p + 12 <= end) { int l = U(b, p, 4); if (l < 0 || p + 12 + l > end) break; if (b[p + 4] == 'I' && b[p + 5] == 'D' && b[p + 6] == 'A' && b[p + 7] == 'T') id.Write(b, p + 8, l); p += 12 + l; }
+                id.Position = 2; byte[] prev = new byte[NX], cur = new byte[NX];
+                using (var z = new System.IO.Compression.DeflateStream(id, System.IO.Compression.CompressionMode.Decompress))
+                    for (int y = 0; y < NY; y++)
+                    {
+                        int f = z.ReadByte(), k = 0; while (k < NX) { int q = z.Read(cur, k, NX - k); if (q <= 0) throw new Exception("NOAA's precipitation type picture was cut short"); k += q; }
+                        if (f == 1) for (int x = 1; x < NX; x++) cur[x] += cur[x - 1];
+                        else if (f == 2) for (int x = 0; x < NX; x++) cur[x] += prev[x];
+                        else if (f == 3) for (int x = 0; x < NX; x++) cur[x] += (byte)(((x > 0 ? cur[x - 1] : 0) + prev[x]) / 2);
+                        else if (f == 4) for (int x = 0; x < NX; x++) { int A = x > 0 ? cur[x - 1] : 0, B = prev[x], C = x > 0 ? prev[x - 1] : 0, q = A + B - C, pa = Math.Abs(q - A), pb = Math.Abs(q - B), pc = Math.Abs(q - C); cur[x] += (byte)(pa <= pb && pa <= pc ? A : pb <= pc ? B : C); }
+                        else if (f != 0) throw new Exception("NOAA's precipitation type picture can't be read");
+                        for (int x = 0, i = y * NX; x < NX; x++, i++) { int v = cur[x]; if (v == 6) snow[i >> 3] |= (byte)(1 << (i & 7)); else if (v > 3) wet[i >> 3] |= (byte)(1 << (i & 7)); }
+                        var t = prev; prev = cur; cur = t;
+                    }
+            }
+        }
+        // Snow on the ground: NOAA NOHRSC's snow depth (1 km cells, the lower 48, new four times a day), as map tiles, kept for offline.
+        public static DateTime SnowAt = DateTime.MinValue;
+        static string SnowBase { get { var v = Settings.Get("wxSnowBase"); return string.IsNullOrEmpty(v) ? "https://mapservices.weather.noaa.gov/raster/rest/services/snow/NOHRSC_Snow_Analysis/MapServer/export" : v; } }
+        static byte[] SnowGet(int z, int x, int y)
+        {
+            string file = Path.Combine(Dir, "snow", z.ToString(), x.ToString(), y + ".png");
+            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 60 && DateTime.UtcNow > forceUntil) return File.ReadAllBytes(file); } catch { }
+            try
+            {
+                double n = Math.Pow(2, z), w = 40075016.68557849 / n, o = 20037508.342789244, minx = -o + x * w, maxy = o - y * w;
+                var data = Http(SnowBase + "?bbox=" + string.Join(",", new[] { minx, maxy - w, minx + w, maxy }.Select(v => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))) + "&bboxSR=3857&imageSR=3857&size=256,256&layers=show:3&format=png32&transparent=true&f=image", "image/png");
+                if (data.Length < 8 || data[0] != 0x89 || data[1] != 0x50) throw new Exception("NOAA's snow map answered with something else");
+                Net.Ok("snow");
+                try { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllBytes(file, data); } catch { }
+                return data;
+            }
+            catch (Exception ex) { Net.Fail("snow", ex.Message); return File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalHours < 48 ? File.ReadAllBytes(file) : EmptyPng; }
+        }
+        static readonly System.Text.RegularExpressions.Regex SnowRx = new System.Text.RegularExpressions.Regex(@"^/wxg/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
+        public static void SnowTile(string path, Stream s)
+        {
+            var m = SnowRx.Match(path); if (!m.Success || int.Parse(m.Groups[1].Value) > 10) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
+            SnowAt = DateTime.UtcNow; HttpServer.Send(s, 200, "image/png", SnowGet(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value)));
+        }
+        // For the Roku, which can't stretch a tile itself: /wxr/0 (radar), /wxr/1 (radar with snow colors) and /wxg (snow on the
+        // ground) at any zoom; past the sources' own detail, a piece of the bigger tile is enlarged.
+        static readonly System.Text.RegularExpressions.Regex TvRx = new System.Text.RegularExpressions.Regex(@"^/(wxr/0|wxr/1|wxg)/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
+        public static void TvTile(string path, Stream s)
+        {
+            var m = TvRx.Match(path); int z = m.Success ? int.Parse(m.Groups[2].Value) : 99; if (z > 19) { HttpServer.Send(s, 404, "text/plain", new byte[0]); return; }
+            int x = int.Parse(m.Groups[3].Value), y = int.Parse(m.Groups[4].Value), max = m.Groups[1].Value == "wxg" ? 9 : 11, dz = Math.Max(0, z - max); byte[] png;
+            try
+            {
+                if (m.Groups[1].Value == "wxg") { SnowAt = DateTime.UtcNow; png = SnowGet(z - dz, x >> dz, y >> dz); }
+                else { RadarAt = DateTime.UtcNow; png = m.Groups[1].Value == "wxr/1" ? SnowRadar("nexrad-n0q-900913", z - dz, x >> dz, y >> dz) : RadarGet("nexrad-n0q-900913", z - dz, x >> dz, y >> dz); }
+                if (dz > 0 && png != EmptyPng)
+                    using (var ms = new MemoryStream(png)) using (var src = new System.Drawing.Bitmap(ms)) using (var bm = new System.Drawing.Bitmap(256, 256, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                    {
+                        float w = src.Width / (float)(1 << dz);
+                        using (var g = System.Drawing.Graphics.FromImage(bm)) { g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy; g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half; g.DrawImage(src, new System.Drawing.RectangleF(0, 0, 256, 256), new System.Drawing.RectangleF((x & (1 << dz) - 1) * w, (y & (1 << dz) - 1) * w, w, w), System.Drawing.GraphicsUnit.Pixel); }
+                        using (var o = new MemoryStream()) { bm.Save(o, System.Drawing.Imaging.ImageFormat.Png); png = o.ToArray(); }
+                    }
+            }
+            catch { png = EmptyPng; }
+            HttpServer.Send(s, 200, "image/png", png, "Cache-Control: max-age=240\r\n");
+        }
+        // The writing on a map tile (names, and some thin dark lines), alone on a clear picture with a halo round it, to
+        // go over the radar and snow. White writing for the dark map, black for the light one.
+        static readonly System.Text.RegularExpressions.Regex NamesRx = new System.Text.RegularExpressions.Regex(@"^/names/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
+        // Each cell's brightest (or darkest) neighbor within 3, across then down.
+        static int[] Spread(int[] a, int W, int H, bool max)
+        {
+            foreach (int step in new[] { 1, W })
+            {
+                var o = new int[a.Length];
+                for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+                {
+                    int at = step == 1 ? x : y, end = step == 1 ? W : H, i = y * W + x, b = a[i];
+                    for (int k = -3; k <= 3; k++) { if (at + k < 0 || at + k >= end) continue; int v = a[i + k * step]; if (max ? v > b : v < b) b = v; }
+                    o[i] = b;
+                }
+                a = o;
+            }
+            return a;
+        }
+        public static void NamesTile(string path, Stream s, bool dark)
+        {
+            var m = NamesRx.Match(path); int z = m.Success ? int.Parse(m.Groups[1].Value) : 99; if (z > 19) { HttpServer.Send(s, 404, "text/plain", new byte[0]); return; }
+            byte[] png = EmptyPng;
+            try
+            {
+                var src = Tiles.Get(z, long.Parse(m.Groups[2].Value), long.Parse(m.Groups[3].Value));
+                if (src == null) { HttpServer.Send(s, 404, "text/plain", new byte[0]); return; }   // the page asks again
+                if (MapPack.TypeOf(src) != "image/webp")   // Windows can't read WebP: no names on top from such a map pack
+                    using (var ms = new MemoryStream(src)) using (var im = new System.Drawing.Bitmap(ms)) using (var bm = new System.Drawing.Bitmap(im.Width, im.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                    {
+                        int W = im.Width, H = im.Height; var all = new System.Drawing.Rectangle(0, 0, W, H);
+                        using (var g = System.Drawing.Graphics.FromImage(bm)) g.DrawImage(im, all, 0, 0, W, H, System.Drawing.GraphicsUnit.Pixel);
+                        var d = bm.LockBits(all, System.Drawing.Imaging.ImageLockMode.ReadWrite, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                        var px = new int[W * H]; System.Runtime.InteropServices.Marshal.Copy(d.Scan0, px, 0, px.Length);
+                        var a = new int[W * H];
+                        for (int i = 0; i < a.Length; i++) { int v = px[i]; a[i] = (30 * (v >> 16 & 255) + 59 * (v >> 8 & 255) + 11 * (v & 255)) / 100; }
+                        // writing is thin and darker than what's round it: fill it in from its surroundings, and see what that changed
+                        var fill = Spread(Spread(a, W, H, true), W, H, false);
+                        for (int i = 0; i < a.Length; i++) a[i] = Math.Max(0, Math.Min(255, (fill[i] - a[i] - 45) * 255 / 60));
+                        int ink = dark ? 255 : 0, halo = 255 - ink;
+                        for (int y = 0; y < H; y++)
+                            for (int x = 0; x < W; x++)
+                            {
+                                int t = a[y * W + x], h = t;
+                                for (int j = -2; j <= 2; j++) for (int k = -2; k <= 2; k++) { int q = j * j + k * k; if (q == 0 || q > 5) continue; int yy = y + j, xx = x + k; if (yy < 0 || xx < 0 || yy >= H || xx >= W) continue; int n = a[yy * W + xx] * (q <= 2 ? 8 : 4) / 10; if (n > h) h = n; }
+                                if (h == 0) { px[y * W + x] = 0; continue; }
+                                int c = (ink * t + halo * (255 - t)) / 255, al = Math.Max(t, h); px[y * W + x] = al << 24 | c << 16 | c << 8 | c;
+                            }
+                        System.Runtime.InteropServices.Marshal.Copy(px, 0, d.Scan0, px.Length); bm.UnlockBits(d);
+                        using (var o = new MemoryStream()) { bm.Save(o, System.Drawing.Imaging.ImageFormat.Png); png = o.ToArray(); }
+                    }
+            }
+            catch { }
+            HttpServer.Send(s, 200, "image/png", png, "Cache-Control: max-age=3600\r\n");
+        }
+        public static bool TypeUsed { get { return (DateTime.UtcNow - PrecipType.Asked).TotalMinutes < 30; } }
+        public static object TypeValid() { var p = PrecipType.Newest(); return p == null || !p.Fresh ? null : (object)Jobs.Epoch(p.Valid); }
+
         // ---- Lightning: NOAA nowCOAST's 15-minute lightning strike density (about an 8 km grid, the Americas and Pacific),
         // fetched as map tiles from its WMS and kept for offline use like the radar.
         static readonly System.Text.RegularExpressions.Regex LtgRx = new System.Text.RegularExpressions.Regex(@"^/wxl/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
@@ -8827,7 +9093,7 @@ namespace CommsUnit
                 }
                 catch (Exception ex) { Net.Fail("radar", ex.Message); radarValidAt = DateTime.UtcNow.AddMinutes(-1); try { if (radarValid == null && File.Exists(Path.Combine(Dir, "radar-valid.txt"))) radarValid = File.ReadAllText(Path.Combine(Dir, "radar-valid.txt")).Trim(); } catch { } }
             }
-            return new Dictionary<string, object> { { "valid", radarValid }, { "online", Net.Online } };
+            return new Dictionary<string, object> { { "valid", radarValid }, { "online", Net.Online }, { "types", TypeValid() } };
         }
         public static string RadarSaved()
         {
@@ -11899,7 +12165,54 @@ namespace CommsUnit
             }
             string n; return userNames.TryGetValue(mmsi ?? "", out n) ? n : "";
         }
-        static string NameOf(Ship s) { return s.Name.Length > 0 ? s.Name : UserName(s.Mmsi); }
+        // 3.59.0: your own name and type for a ship, each either filling in until the ship sends its own over AIS, or always
+        // used. One line a ship in "shInfo": MMSI,NAME,fill|always,type,fill|always (then "private" to keep it off linked
+        // stations). Yours first, then one shared by a linked station; the older "Your own ship names" list fills in after those.
+        public class Mine { public string Name = "", Kind = ""; public bool NameAlways, KindAlways, Private; }
+        // The kinds to choose from: the map's icon for each, and the AIS type number that stands for it.
+        public static readonly Dictionary<string, int> Kinds = new Dictionary<string, int> { { "tug", 52 }, { "fish", 30 }, { "cargo", 70 }, { "tanker", 80 }, { "pass", 60 }, { "wsfA", 60 }, { "sail", 36 }, { "pleasure", 37 }, { "hsc", 40 }, { "pilot", 50 }, { "dredge", 33 },
+            { "sar", 51 }, { "law", 55 }, { "mil", 35 }, { "cg", 35 }, { "cgIce", 35 }, { "cgBuoy", 35 }, { "hosp", 58 }, { "other", 90 } };
+        public static Mine ParseMine(string val)
+        {
+            var f = (val ?? "").Split(','); Func<int, string> g = i => f.Length > i ? f[i].Trim() : "";
+            return new Mine { Name = g(0).ToUpperInvariant(), NameAlways = g(1) == "always", Kind = Kinds.ContainsKey(g(2)) ? g(2) : "", KindAlways = g(3) == "always" };
+        }
+        static Dictionary<string, Mine> mineOwn; static string mineText;
+        public static Mine OwnMine(string mmsi)
+        {
+            string text = Settings.Get("shInfo") ?? ""; var have = mineOwn;
+            if (have == null || text != mineText)
+            {
+                have = new Dictionary<string, Mine>();
+                foreach (var raw in text.Split('\n')) { bool pv; var l = Links.StripPrivate(raw.Trim(), out pv); int c = l.IndexOf(','); if (c != 9) continue; var m = ParseMine(l.Substring(10)); m.Private = pv; have[l.Substring(0, 9)] = m; }
+                mineText = text; mineOwn = have;
+            }
+            Mine r; return have.TryGetValue(mmsi ?? "", out r) ? r : null;
+        }
+        public static Mine MineOf(string mmsi) { var m = OwnMine(mmsi); if (m != null) return m; var sv = Links.SharedTag("shi", mmsi); return sv == null ? null : ParseMine(sv); }
+        public static string NameOf(Ship s)
+        {
+            var m = MineOf(s.Mmsi); if (m != null && m.Name.Length > 0 && (m.NameAlways || s.Name.Length == 0)) return m.Name;
+            return s.Name.Length > 0 ? s.Name : UserName(s.Mmsi);
+        }
+        // Your type for a ship when it's the one in use, else null. AIS type 0 means "not available".
+        public static string KindOf(Ship s) { var m = MineOf(s.Mmsi); return m != null && m.Kind.Length > 0 && (m.KindAlways || s.Type <= 0) ? m.Kind : null; }
+        public static int TypeOf(Ship s) { var k = KindOf(s); return k == null ? s.Type : Kinds[k]; }
+        public static void SetMine(string mmsi, Mine m)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(mmsi ?? "", @"^\d{9}$")) throw new Exception("That isn't a ship's MMSI number.");
+            string name = System.Text.RegularExpressions.Regex.Replace(m.Name ?? "", @"[,\s]+", " ").Trim().ToUpperInvariant(); if (name.Length > 30) name = name.Substring(0, 30);
+            string kind = Kinds.ContainsKey(m.Kind ?? "") ? m.Kind : "";
+            var lines = (Settings.Get("shInfo") ?? "").Split('\n').Select(x => x.TrimEnd('\r')).Where(x => x.Trim().Length > 0 && !x.Trim().StartsWith(mmsi)).ToList();
+            if (name.Length > 0 || kind.Length > 0) lines.Add(mmsi + "," + name + "," + (m.NameAlways ? "always" : "fill") + "," + kind + "," + (m.KindAlways ? "always" : "fill") + (m.Private ? " private" : ""));
+            Settings.Set("shInfo", string.Join("\n", lines));
+            SetUserName(mmsi, "");   // it's in the new list now
+        }
+        public static Dictionary<string, object> MineInfo(string mmsi)
+        {
+            Ship s; lock (gate) ships.TryGetValue(mmsi ?? "", out s); var own = OwnMine(mmsi); var m = own ?? MineOf(mmsi) ?? new Mine { Name = UserName(mmsi) };
+            return new Dictionary<string, object> { { "mmsi", mmsi }, { "aisName", s == null ? "" : s.Name }, { "aisType", s == null ? -1 : s.Type }, { "name", m.Name }, { "nameAlways", m.NameAlways }, { "kind", m.Kind }, { "kindAlways", m.KindAlways }, { "private", m.Private }, { "from", own == null ? Links.SharedBy("shi", mmsi) : null }, { "linked", Links.On } };
+        }
         public static void SetUserName(string mmsi, string name)
         {
             if (!System.Text.RegularExpressions.Regex.IsMatch(mmsi ?? "", @"^\d{9}$")) return;
@@ -11945,6 +12258,8 @@ namespace CommsUnit
             catch (Exception ex) { Log.Write("Ship name memory: " + ex.Message); }
         }
         public static int KnownCount { get { lock (gate) return Known().Count; } }
+        // What your own type for a ship counts as, for sending ships to APRS (null: go by AIS).
+        static string MineRole(string k) { return k == null || k == "wsfA" ? null : k.StartsWith("cg") ? "cg" : k == "law" || k == "sar" ? k : ""; }
         public static List<Adsb.Snap> Snaps()
         {
             var r = new List<Adsb.Snap>();
@@ -11952,10 +12267,10 @@ namespace CommsUnit
                 foreach (var s in ships.Values)
                 {
                     if (double.IsNaN(s.Lat)) continue;
-                    string n = NameOf(s).ToUpperInvariant().Trim(), role = ShipTag(s.Mmsi, n) ??
+                    string n = NameOf(s).ToUpperInvariant().Trim(), role = ShipTag(s.Mmsi, n) ?? MineRole(KindOf(s)) ??
                         (MapIcons.IsCg(s.Mmsi, n, s.Type) ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : WsfMmsi.Contains(s.Mmsi) || IsWsf(n, s.Type) ? "wsf" : "");
                     r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = NameOf(s), N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.Seen).TotalSeconds,
-                        Alt = int.MinValue, Spd = s.Sog < 0 ? -1 : (int)Math.Round(s.Sog), Trk = s.Cog < 0 ? -1 : (int)Math.Round(s.Cog), Ship = true, Sail = s.Type == 36 || s.Status == 8 });
+                        Alt = int.MinValue, Spd = s.Sog < 0 ? -1 : (int)Math.Round(s.Sog), Trk = s.Cog < 0 ? -1 : (int)Math.Round(s.Cog), Ship = true, Sail = TypeOf(s) == 36 || s.Status == 8 });
                 }
             return r;
         }
@@ -12113,7 +12428,7 @@ namespace CommsUnit
                     if (!s.Dirty || double.IsNaN(s.Lat)) continue;
                     s.Dirty = false;
                     History.Sample("sh:" + s.Mmsi, Jobs.Now(), 30000, new Dictionary<string, object> { { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 || s.Heading == 511 ? (object)null : s.Heading }, { "name", NameOf(s) } });
-                    s.Ev = new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "last", Jobs.Epoch(s.Seen) }, { "name", NameOf(s) }, { "own", s.Name.Length == 0 && UserName(s.Mmsi).Length > 0 }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "status", s.Status },
+                    s.Ev = new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "last", Jobs.Epoch(s.Seen) }, { "name", NameOf(s) }, { "own", NameOf(s).Length > 0 && NameOf(s) != s.Name }, { "aisName", s.Name }, { "aisType", s.Type }, { "mk", KindOf(s) }, { "call", s.Call }, { "dest", s.Dest }, { "type", TypeOf(s) }, { "status", s.Status },
                         { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 ? (object)null : s.Heading }, { "len", s.Length > 0 ? (object)s.Length : null } };
                     list.Add(s.Ev);
                 }
@@ -14478,6 +14793,7 @@ namespace CommsUnit
             if (path == "/items.json") { HttpServer.Send(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Program.Json.Serialize(Items()))); return; }
             if (path.StartsWith("/tile/") && q.ContainsKey("dark") && q["dark"] == "1") { DarkTile(path, s); return; }
             if (path.StartsWith("/tile/")) { Tiles.Serve(path, s); return; }
+            if (path.StartsWith("/wxr/") || path.StartsWith("/wxg/")) { Weather.TvTile(path, s); return; }   // 3.59.0: radar and snow for the Roku
             if (path.StartsWith("/symbol/")) { Symbol(path, s); return; }
             if (path.StartsWith("/icon/") && path.EndsWith(".png")) { var ib = MapIcons.Get(path.Substring(6, path.Length - 10)); if (ib != null) { HttpServer.Send(s, 200, "image/png", ib, "Cache-Control: max-age=86400\r\n"); return; } }
             HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not here"));
@@ -14625,7 +14941,7 @@ namespace CommsUnit
             foreach (var v in Ais.Snapshot())
             {
                 if (double.IsNaN(v.Lat) || (DateTime.UtcNow - v.Seen).TotalMinutes > 20) continue;
-                items.Add(new Dictionary<string, object> { { "id", "ship:" + v.Mmsi }, { "k", "v" }, { "name", string.IsNullOrEmpty(v.Name) ? v.Mmsi : v.Name.Trim() },
+                items.Add(new Dictionary<string, object> { { "id", "ship:" + v.Mmsi }, { "k", "v" }, { "name", Ais.NameOf(v).Trim().Length == 0 ? v.Mmsi : Ais.NameOf(v).Trim() },
                     { "lat", Math.Round(v.Lat, 5) }, { "lon", Math.Round(v.Lon, 5) }, { "crs", v.Cog < 0 ? (v.Heading >= 0 && v.Heading < 360 ? v.Heading : -1) : (int)v.Cog }, { "spd", v.Sog < 0 ? -1 : (int)Math.Round(v.Sog * 1.852) },
                     { "st", "/" }, { "sc", "s" }, { "ts", now }, { "last", Jobs.Epoch(v.Seen) }, { "icon", "ship-" + MapIcons.ShipKind(v) }, { "rot", v.Heading >= 0 && v.Heading < 360 ? v.Heading : v.Cog >= 0 ? (int)v.Cog : 0 }, { "e", v.Ev } });
                 if (!fences && v.Status != 5) { var nv = "shnv-" + MapIcons.ShipKind(v) + (v.Sog > 0.5 && v.Status != 1 ? "-way" : "-still"); if (MapIcons.Has(nv)) items[items.Count - 1]["ov"] = new List<object> { nv };
@@ -14887,6 +15203,7 @@ namespace CommsUnit
         }
         public static string ShipKind(Ship v)
         {
+            var mk = Ais.KindOf(v); if (mk != null && mk != "wsfA") return mk;   // 3.59.0: your own type for it (a ferry keeps its own class below)
             string n = (v.Name ?? "").ToUpperInvariant().Trim(); string kn = System.Text.RegularExpressions.Regex.Replace(n, @"^((M/?V)\b[ ./-]*)+", "").Trim();
             // Washington State Ferries
             bool wsf = List("wsfMmsi").Contains(v.Mmsi);
@@ -14898,6 +15215,7 @@ namespace CommsUnit
             }
             if (wsf) { string w = System.Text.RegularExpressions.Regex.Replace(n, @"^((WSF|M/?V)\b[ ./-]*)+", "").Trim(); return List("wsfTwo").Contains(w) ? "wsfB" : "wsfA"; }
             var kt = Map("ktMmsi", v.Mmsi) ?? Map("ktFerry", kn); if (kt != null) return kt;
+            if (mk != null) return mk;
             int t = v.Type;
             if (IsCg(v.Mmsi, n, t) || Ais.ShipTag(v.Mmsi, n) == "cg") return CgKind(v.Mmsi, n);
             if (t == 55) return "law"; if (t == 51) return "sar";
@@ -18798,9 +19116,11 @@ namespace CommsUnit
             }
             try
             {
+                if (r.Path.StartsWith("/names/")) { Weather.NamesTile(r.Path, s, r.Q.ContainsKey("dark")); return; }
                 if (r.Path.StartsWith("/tile/")) { Tiles.Serve(r.Path, s, r.Q.ContainsKey("fresh")); return; }
                 if (r.Path.StartsWith("/ref/")) { RefDocs.Serve(r.Path, s); return; }
-                if (r.Path.StartsWith("/wx/")) { Weather.Tile(r.Path, s); return; }
+                if (r.Path.StartsWith("/wx/") || r.Path.StartsWith("/wxs/")) { Weather.Tile(r.Path, s); return; }
+                if (r.Path.StartsWith("/wxg/")) { Weather.SnowTile(r.Path, s); return; }
                 if (r.Path.StartsWith("/wxl/")) { Weather.LightningTile(r.Path, s); return; }
                 switch (r.Path)
                 {
@@ -19179,6 +19499,7 @@ namespace CommsUnit
                                         Links.ObjEdit(oid, op == "remove" ? "remove" : "edit", fname, obj, note, null);
                                         SendJson(s, new Dictionary<string, object> { { "routed", oid == "*" ? "the linked station that sends it" : Links.NameOfPublic(oid) }, { "objects", ObjectBeacons.List() } }); return;
                                     }
+                                    if (Bool(b, "linkedOnly")) throw new Exception(owner + " isn't linked any more, so its object wasn't moved.");
                                     string me = Links.ObjectCall() ?? Station.Call() ?? "";
                                     if (op == "remove")
                                     {
@@ -19259,6 +19580,7 @@ namespace CommsUnit
                                 }
                             }
                             if (r.Q.ContainsKey("log")) { SendJson(s, new Dictionary<string, object> { { "log", ObjLog.Recent() }, { "me", Links.MyIdPublic }, { "nc", Links.IsNc } }); return; }
+                            if (r.Q.ContainsKey("linked")) { SendJson(s, new Dictionary<string, object> { { "linked", Links.OwnerCalls() } }); return; }
                             if (r.Q.ContainsKey("nc")) { var st = Links.ObjState(); st["objects"] = ObjectBeacons.List(); SendJson(s, st); return; }
                             SendJson(s, new Dictionary<string, object> { { "objects", ObjectBeacons.List() }, { "tnc", Jobs.TncRunning && ObjectBeacons.KissPort > 0 } }); return;
                         }
@@ -19288,6 +19610,13 @@ namespace CommsUnit
                                 var b = Body(r);
                                 if (b.ContainsKey("testFile") && Devices.Fake) { SendJson(s, Ais.DecodeFile(Str(b, "testFile"))); return; }
                                 if (b.ContainsKey("tagMmsi")) { Ais.SetShipTag(Str(b, "tagMmsi"), Ais.NormRole(Str(b, "tagRole"))); SendJson(s, new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" } }); return; }
+                                if (b.ContainsKey("mineMmsi"))
+                                {
+                                    Ais.SetMine(Str(b, "mineMmsi"), new Ais.Mine { Name = Str(b, "name") ?? "", NameAlways = Bool(b, "nameAlways"), Kind = Str(b, "kind") ?? "", KindAlways = Bool(b, "kindAlways"), Private = Bool(b, "private") });
+                                    // "Use what the ship sends", for a name or type a linked station shared: removed there too
+                                    if (Ais.OwnMine(Str(b, "mineMmsi")) == null && Links.On && Links.SharedBy("shi", Str(b, "mineMmsi")) != null) try { Links.EditShared("shi", Str(b, "mineMmsi"), "", true); } catch { }
+                                    Ais.Renamed(); Links.TagsSoon(); var mi = Ais.MineInfo(Str(b, "mineMmsi")); mi["names"] = Settings.Get("shNames") ?? ""; mi["info"] = Settings.Get("shInfo") ?? ""; SendJson(s, mi); return;
+                                }
                                 if (b.ContainsKey("nameMmsi")) { Ais.SetUserName(Str(b, "nameMmsi"), Str(b, "name")); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
                                 if (b.ContainsKey("shNames")) { Settings.Set("shNames", Str(b, "shNames") ?? ""); Ais.Renamed(); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
                                 if (b.ContainsKey("shRoles")) { Settings.Set("shRoles", Str(b, "shRoles") ?? ""); SendJson(s, new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" } }); return; }
@@ -19295,7 +19624,8 @@ namespace CommsUnit
                                 if (b.ContainsKey("aisPort")) Settings.Set("aisPort", Int(b, "aisPort").ToString());
                                 Ais.Apply();
                             }
-                            SendJson(s, new Dictionary<string, object> { { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "on", (Ais.Source ?? "off") != "off" }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" } }); return;
+                            if (r.Q.ContainsKey("mine")) { SendJson(s, Ais.MineInfo(r.Q["mine"])); return; }
+                            SendJson(s, new Dictionary<string, object> { { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "on", (Ais.Source ?? "off") != "off" }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" }, { "info", Settings.Get("shInfo") ?? "" } }); return;
                         }
                     case "/api/drones":
                         {

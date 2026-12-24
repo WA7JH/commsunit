@@ -254,7 +254,7 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **Services host chip (3.6).** The top bar on every linked station shows the host: **Connected to: WA7JH** (green when reachable, amber when its last answer was a problem, red when it can't be reached or nobody can host), or **Hosting for 2 stations** on the host. An arrow flashes when data goes to (or arrives at) the host; hovering shows what was sent last, how much in the last 10 minutes, and the last answer. Clicking it opens the Services host section. Since 3.24 the host gets no notice that waits for a click: a message says it's now the host, and **Decline** is in the Services host section the chip opens.
 - **Internet data through the services host (3.8).** A linked station without internet gets map tiles, weather radar, lightning and warnings through the services host, over the links. The Online pill says **Internet through HOSTNAME**, and the Network page shows how much came through. Only those services are fetched for other stations, never other websites. Working offline (your choice) turns this off too.
 - **FAA registry and Light List from the services host (3.9).** A linked station without them, or with an older copy, gets the host's copy over the links in the background, compressed and in pieces; if the copy is interrupted, it picks up where it stopped. Map, chat, forms and messages go first. The Network page shows the progress ("FAA registry from Kitsap EOC: 40%") and the date of the copy. The Light List comes over only when the host's covers this station's Coast Guard districts.
-- **Shared tags and tactical names (3.9).** Aircraft tags, ship tags and tactical names are shared with linked CommsUnits. Your own lists stay as they are (**My tags**); under each list, **Shared tags** shows the other stations' entries, who made them and when. **Change** or **Remove** on a shared entry changes it on every station, including the one that made it. End a line with `private` to keep it on your station only. If your tag and a shared tag disagree, yours shows on your map. A station that was offline gets the current lists when it reconnects.
+- **Shared tags and tactical names (3.9).** Aircraft tags, ship tags, ship names and types (3.59) and tactical names are shared with linked CommsUnits. Your own lists stay as they are (**My tags**); under each list, **Shared tags** shows the other stations' entries, who made them and when. **Change** or **Remove** on a shared entry changes it on every station, including the one that made it. End a line with `private` to keep it on your station only. If your tag and a shared tag disagree, yours shows on your map. A station that was offline gets the current lists when it reconnects.
 - **Signing off (3.9).** **Sign off** in the top bar (shown only while linked), or **Sign off…** under Linked stations, is for an operator leaving for somewhere off the network. If this station is Net Control, Net Control goes to the backup (or is released when there's none); a backup declines, and a services host hands on. The other stations show **Signed off at 09:15 by WA7JH** instead of a "not reachable" warning, and leave it out of the elections. Pairings stay. **Rejoin** brings it back and catches it up on forms, chat, highlights, tags and object changes from up to 7 days; the map picture covers the usual 2 hours. A signed-off station stays signed off after a restart.
 - **ICS forms (3.8).** See [ICS forms](#ics-forms).
 
@@ -608,7 +608,7 @@ The controls above the map come in five panels. The **Hide controls** button at 
 
 **Marine:** Ships, Running lights, Buoys and lights, Light flashing, Light brightness. See [Ships](#9-ships-ferries-buoys-and-lights).
 
-**Weather:** Weather radar, Radar strength, Play, Lightning, Lightning strength, Lightning distance, Warnings, Weather labels. See [Weather and lightning](#10-weather-and-lightning).
+**Weather:** Weather radar, Snow in its own colors, Radar strength, Play, Snow on the ground, Snow strength, Keep town names on top, Lightning, Lightning strength, Lightning distance, Warnings, Weather labels. See [Weather and lightning](#10-weather-and-lightning).
 
 **Map**
 
@@ -730,7 +730,7 @@ Click anything on the map to open its window. Depending on what it is, you'll fi
 - **Edit** and **Remove everywhere** (objects from other stations): see [Changing other stations' objects](#changing-other-stations-objects).
 - **History:** plays back where it went and what changed. See [History playback](#history-playback).
 - **Flash lights:** turns a vehicle's light bar on or off by hand.
-- **Name this ship:** for a ship that's only showing its MMSI number.
+- **Name and type:** your own name and type for a ship. See [Ships](#9-ships-ferries-buoys-and-lights).
 
 Station and object windows show CommsUnit's drawing and the APRS symbol with its name and code, for example "APRS symbol: Police (/P)".
 
@@ -768,7 +768,7 @@ The List window shows stations by callsign, aircraft by tail number, and ships b
 
 **Make one for your area** (free, needs internet once):
 
-1. Download the **pmtiles** program for Windows from [its download page](https://github.com/protomaps/go-pmtiles/releases) and unzip it.
+1. Download the **pmtiles** program for Windows from [its download page](https://github.com/protomaps/go-pmtiles/releases) and unzip it. Pick the file with **Windows_x86_64** in its name. The ones with Darwin in the name are for Macs and have no pmtiles.exe.
 2. On CommsUnit's Map page, zoom to the area you want.
 3. Under **Configuration > Station > Map pack**, open **Make one for the area on the Map page** and press **Copy**.
 4. In the folder with pmtiles.exe, right-click, choose **Open in Terminal**, paste, and press Enter.
@@ -819,7 +819,8 @@ On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms 
 - **Download the channel** saves the same zip, to install it yourself from the Roku's own developer page (open the Roku's IP address in a browser, sign in as `rokudev` with the developer password, and upload the zip).
 - **Keep the TV awake** is on at first, so the Roku's screensaver doesn't cover the map. Turn it off to let the screensaver work as usual. To guard against burn-in on a TV left on all day, the text in the top and bottom bars moves a few pixels every few minutes.
 - **Weather (3.48):** with a Tempest set up in CommsUnit, its readings show in a line above the bottom bar: temperature, humidity, wind and gusts, rain today (with the rate while it's raining), lightning in the last 30 minutes, and pressure with its 3-hour trend. When there's a lot to show, the wording gets shorter so it fits on one line. Units follow **Show distances in** (miles: °F, mph, inches, inHg; kilometers: °C, km/h, mm, hPa). **Weather** on the menu turns it off. When the bars fade, the temperature, wind and rain ride along with the small moving clock (rain since 3.58: install the channel on the Roku again to get it).
-- **Dim (3.50)** is on the same menu, for a bedroom or a dark room. **OK** steps through Off, 50, 70, 85 and 95%, and it starts right away. It dims the whole picture, the bars and the clock too, and stays until you change it: pressing a button doesn't brighten it, and neither does an aircraft emergency. The menu stays a little brighter so you can read it. The TV remembers it. CommsUnit can't turn down the TV's backlight, so if the screen still glows, lower the backlight in the TV's own picture settings. Install on Roku again to get it.
+- **Weather map (3.59)** on the menu opens a page of its own: **Radar**, **Radar strength**, **Snow in its own colors**, **Snow on the ground** and **Snow strength** (25, 50, 75 or 100%). **OK** changes a setting and **Back** returns to the menu. The TV remembers your choices. The colors are explained at the lower left, and fade with the bars. Aircraft, ships and stations draw on top. Install on Roku again to get it.
+- **Dim (3.50)** is on the same menu, for a bedroom or a dark room. **OK** steps through Off, 50, 70, 85 and 95%, and it starts right away. It dims the whole picture, the bars and the clock too, and stays until you change it: pressing a button doesn't brighten it, and neither does an aircraft emergency. The menu stays a little brighter so you can read it. The channel always opens at full brightness, and the first **OK** on Dim goes straight back to the level you used last (3.59). CommsUnit can't turn down the TV's backlight, so if the screen still glows, lower the backlight in the TV's own picture settings. Install on Roku again to get it.
 
 - **Burn-in protection (3.48)** is on the same menu, on at first. The whole map drifts slowly, about 60 pixels each way, a small step every minute; a minute after the last button the top and bottom bars fade away (any button brings them back, and so does losing touch with CommsUnit); after 10 minutes without the remote the picture dims, unless **Dim** is on (an aircraft emergency brings it back to full); and every 15 minutes the map zooms in one level for 3 minutes, so coastlines, roads and labels don't stay on the same pixels. It greatly reduces burn-in; nothing in software can rule it out on an OLED or plasma TV left on all day. Install on Roku again to get it.
 - A Roku holds one developer channel at a time; installing another one replaces CommsUnit Map.
@@ -888,7 +889,7 @@ What happens after that:
 - **Schedule:** after you create or change an object, it's sent right away, then after 2, 4, 8 and 16 minutes, then at the rate you chose.
 - **Rolling it up:** click the **My objects** heading to roll the panel up or open it; it stays the way you left it.
 - **Send now:** each object in My objects, and the object's own window, has **Send now** to send it right away instead of waiting for its schedule. **Send all now** sends every object, 3 seconds apart. Each object can be sent at most once every 30 seconds. With Net Control, Send now asks Net Control to send it.
-- **Moving:** drag an object on the map to move it.
+- **Moving:** drag an object on the map to move it. An object sent by a linked CommsUnit can be dragged too (3.59): CommsUnit asks first, then the station that sends it makes the move. See [Changing other stations' objects](#changing-other-stations-objects).
 - **Export CSV and Import CSV:** back up your objects or build a set for an event in a spreadsheet. The columns are Name, Latitude, Longitude, Symbol, Comment, Every (minutes), Path and Send by. Imported objects with the same name as one you have update it, and they go out one a minute rather than all at once.
 - **Deleting or renaming:** CommsUnit sends the removal three times: right away, after about 1 minute and after about 5 minutes. If the TNC is stopped, radio removals wait and go out when it starts.
 - **Kill:** this button appears in the window of any object your station sent. That includes objects your callsign sent from another program, which get a one-off removal with the same name.
@@ -1097,7 +1098,12 @@ The **Labels** switch now decides whether moored ships show their names, even sh
   - Type another address and press **Save address** if yours is different. **Use the default** puts it back.
   - On your own receiver, AIS-catcher's web view has to be turned on: `-N 8100` on its command line, or the web server section of its configuration.
 - **Remembered names:** CommsUnit remembers every name it decodes, so ships heard before are named right away, even after a restart. Ships not heard for 90 days are forgotten.
-- **Your own names:** to name a ship yourself, use **Name this ship** in its window, or the **Ship names** box in Configuration (one ship per line, MMSI then name). A name the ship sends over AIS still wins, and yours never expire.
+- **Your own names and types (3.59):** click a ship, then **Name and type**. Give it a name, a type (tug, fishing, ferry, Coast Guard icebreaker and so on) or both. The type sets its picture and color.
+  - For each one, choose **Fill in until AIS sends it** (what the ship sends takes over when it arrives) or **Always use mine**.
+  - The ship's window keeps showing what AIS says. **Use what the ship sends** clears yours.
+  - Linked CommsUnits get them too, unless you check **Keep on this station only**.
+  - **Configuration > Connections > Ships (AIS)** lists all of them.
+- **The older names box:** **Your own ship names** in Configuration still works (one ship per line, MMSI then name). A name the ship sends always wins over those, and they never expire.
 
 ### Sending ships to APRS
 
@@ -1129,9 +1135,18 @@ All weather controls are in the map's **Weather** panel.
 ### Radar
 
 - **Weather radar:** live NWS radar for the US, updating every 5 minutes. A key in the lower right of the map explains the colors.
-- **Radar strength** slider.
+- **Snow in its own colors (3.59):** where NOAA says what's falling is snow, the radar is drawn in light blue (light), blue and violet (moderate) and purple (heavy). The radar itself is the same; NOAA's MRMS says what kind of precipitation it is, new every 2 minutes, for the lower 48 states. When that isn't available, the key says so and everything is in the rain colors.
+- **Radar strength** slider. It covers snow in its own colors too.
 - **Play:** loops the last 50 minutes, then returns to live.
 - **Offline:** the radar time is shown, and saved radar is labeled "saved, offline".
+
+### Snow on the ground
+
+**Snow on the ground (3.59)** colors the map by how deep the snow is, from NOAA's National Operational Hydrologic Remote Sensing Center. It covers the lower 48 states, with a square about every kilometer, and is new four times a day. It has its own **Snow strength** slider, and the key gives the depths in inches, or centimeters when distances are in kilometers.
+
+It's an estimate from measurements and a model, so a single road or yard can differ. For driving over a pass, check the highway department.
+
+**Keep town names on top** (on at first) draws the map's names over the radar and snow so you can read them.
 
 ### Warnings
 
@@ -1267,7 +1282,7 @@ Once it's verified:
 
 ## 13. The Network page and working offline
 
-**Tools > Network** shows each internet service, its status, when it last worked and what's saved. The services are APRS-IS, Dire Wolf's IGate, map tiles, radar, warnings, lightning, the FAA registry, aircraft types, the Light List and GitHub (for SDR tools).
+**Tools > Network** shows each internet service, its status, when it last worked and what's saved. The services are APRS-IS, Dire Wolf's IGate, map tiles, radar, rain or snow type, snow on the ground, warnings, lightning, the FAA registry, aircraft types, the Light List and GitHub (for SDR tools).
 
 - **Buttons:** **Reconnect**, **Refresh** or **Check now**, as fits each service.
 - **Local sources:** your radio, aircraft feeds, 978 lists and ships are listed separately, with when data last arrived and a Reconnect button.
@@ -1452,7 +1467,7 @@ Everything is in `%LOCALAPPDATA%\CommsUnit`:
 | `direwolf.log`, `studio.log` | Dire Wolf's output and CommsUnit's own log. |
 | `tiles\` | Saved map pieces. |
 | `mappack\` | In a go-kit: its copy of the map pack. |
-| `weather\` | Saved radar, warnings and lightning. |
+| `weather\` | Saved radar, snow on the ground, warnings and lightning. |
 | `aprsis-cache.txt` | APRS-IS stations and objects, kept between sessions. |
 | `faa-registry.tsv` | The FAA aircraft registry, if downloaded. |
 | `aircraft-types.tsv` | Aircraft types looked up online, saved for offline use. |
@@ -1486,6 +1501,8 @@ Data sources:
 
 - **Map data:** © OpenStreetMap contributors.
 - **Radar:** National Weather Service, through the Iowa Environmental Mesonet.
+- **Rain or snow:** NOAA Multi-Radar Multi-Sensor (MRMS) precipitation type.
+- **Snow on the ground:** NOAA National Operational Hydrologic Remote Sensing Center (NOHRSC).
 - **Warnings:** National Weather Service.
 - **Lightning:** NOAA/NWS nowCOAST, derived from Vaisala NLDN/GLD360.
 - **Aircraft:** the FAA aircraft registry, and aircraft types from hexdb.io.

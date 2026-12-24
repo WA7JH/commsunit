@@ -1016,6 +1016,35 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.59.0
+---------------------
+Weather map:
+- Snow on the ground: how deep it is, from NOAA, with its own strength slider.
+- Snow in its own colors: where NOAA says it's snowing, the radar is blue to
+  purple instead of green to red. The radar comes from the same place as before.
+- Keep town names on top: the map's names stay readable over radar and snow.
+- On the dark map, radar and lightning now show their true colors, and the
+  radar key matches them. The dark map used to change them.
+- The snow layers cover the lower 48 states.
+
+Roku (press Install on Roku again):
+- Weather map on the menu: radar, snow in its own colors and snow on the ground,
+  with a strength for each.
+- Dim always starts off, so the picture is never too dark to see when the
+  channel opens. The first OK on Dim goes back to your last level.
+
+Ships:
+- Name and type, in every ship's window: give a ship a name, a type or both.
+  Each can fill in until the ship sends its own, or always win. Linked
+  CommsUnits get them too, unless you keep them on this station.
+
+Objects:
+- Drag an object sent by a linked CommsUnit to move it. It asks first, and the
+  station that sends the object makes the move.
+
+Map packs:
+- The steps now say which pmtiles download is the Windows one.
+
 What's new in 3.58.0
 --------------------
 Weather (Tempest):

@@ -355,7 +355,7 @@ body.popup-open .wxalert-ctl{z-index:350}
 .wxcard dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:12.5px}.wxcard dt{color:var(--muted,#A9B6BF)}.wxcard dd{margin:0}
 .wxrose{position:absolute;right:12px;top:12px;color:var(--muted,#A9B6BF)}.wxcard:has(.wxrose) .wxbig{margin-right:80px}.wxcard:has(.wxrose) dl{margin-top:14px}
 .wxcharts{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}.wxchart svg{color:var(--muted,#A9B6BF)}
-.wxkey{margin-left:auto;font-size:11.5px;background:none!important;padding:0!important}.wxkey i{display:inline-block;width:10px;height:3px;margin:0 4px 2px 8px;vertical-align:middle}
+span.wxkey{margin-left:auto;font-size:11.5px;background:none!important;padding:0!important;width:auto;box-shadow:none;color:inherit}span.wxkey i{display:inline-block;width:10px;height:3px;margin:0 4px 2px 8px;vertical-align:middle}
 .aprs.approx{opacity:.7}.aprs.approx::before{content:'';position:absolute;inset:-5px;border:1.5px dashed #9FB3BF;border-radius:50%}
 .blnrow{padding:6px 0;border-bottom:1px solid var(--line)}#blnCnt:not(:empty){background:var(--accent);color:#10202a;border-radius:8px;padding:0 6px;font-size:11px;margin-left:4px}
 .panel.dimmed{opacity:.55}
@@ -670,6 +670,7 @@ section[data-page="map"].ctlhidden .mapctl,section[data-page="map"].ctlhidden .m
 .wxkey .wl i{width:16px;height:0;border-top:3px solid;flex:none}
 .wxkey .wl i.dash{border-top-style:dashed}
 .wxkey .wsep{margin-top:8px}
+.wxkey .kw3,.wxkey .kw9{display:flex;margin-top:2px;font-size:10.5px;color:#A9B6BF}.wxkey .kw3 span,.wxkey .kw9 span{flex:1}.wxkey .kw3 span:nth-child(2){text-align:center}.wxkey .kw3 span:last-child{text-align:right}
 section[data-page="map"].ctlhidden .wxkey{display:none}
 /* Movable list window on the map */
 .maplist{position:absolute;z-index:800;top:12px;right:12px;width:280px;height:420px;min-width:220px;min-height:160px;max-width:90%;max-height:calc(100% - 24px);
@@ -1152,9 +1153,13 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     <div class="mapview mapsec mapwx small" role="group" aria-labelledby="msWx">
       <h4 id="msWx">Weather</h4>
       <label class="check small" title="NWS weather radar (US), updating every 5 minutes"><input type="checkbox" id="mapWx"> Weather radar</label>
+      <label class="check small" title="Where NOAA says what's falling is snow, the radar is drawn in blues and purples instead of greens and reds (lower 48 states)"><input type="checkbox" id="mapWxSnow"> Snow in its own colors</label>
       <label class="small">Radar <input type="range" id="mapWxOp" min="20" max="100" step="5" value="70" aria-label="Radar strength"></label>
       <button class="btn sm" id="mapWxPlay" aria-pressed="false" title="Loop the last 50 minutes">▶ Play</button>
       <span class="small muted" id="mapWxTime"></span>
+      <label class="check small" title="How deep the snow on the ground is (NOAA NOHRSC, lower 48 states). New four times a day."><input type="checkbox" id="mapSnow"> Snow on the ground</label>
+      <label class="small" title="How strong the snow on the ground is drawn">Snow <input type="range" id="mapSnowOp" min="20" max="100" step="5" value="70" aria-label="Snow strength"></label>
+      <label class="check small" title="Draws the map's names over the radar and snow, so they stay readable"><input type="checkbox" id="mapWxTop" checked> Keep town names on top</label>
       <label class="check small" title="Where lightning struck in the last 15 minutes (NOAA nowCOAST, about a 5 mile grid; North and South America and the Pacific). Updates every 5 minutes."><input type="checkbox" id="mapLtg"> Lightning</label>
       <label class="small" title="How strong the lightning squares are drawn">Lightning <input type="range" id="mapLtgOp" min="20" max="100" step="5" value="85" aria-label="Lightning strength"></label>
       <label class="check small" title="10 and 30 mile rings around your station and the distance to the nearest lightning. Turns red while lightning is within 10 miles, and stays red until 30 minutes after the last strike there."><input type="checkbox" id="mapLtgNear"> Lightning distance</label>
@@ -1557,7 +1562,7 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
         <label class="check"><input type="radio" name="packMode" value="always" data-nosave> Always, wherever the file has a map</label></fieldset>
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary save" id="packSave" type="button">Save</button><button class="btn sm" id="packShow" type="button" hidden>Show its area on the map</button><button class="btn sm ghost" id="packRemove" type="button" hidden>Stop using it</button></div>
       <details style="margin-top:12px" id="packHow"><summary class="small">Make one for the area on the Map page</summary>
-        <ol class="small" style="margin:8px 0 0;padding-left:20px;line-height:1.6"><li>Get the free <b>pmtiles</b> program for Windows from <a href="#" data-url="https://github.com/protomaps/go-pmtiles/releases">its download page</a> and unzip it.</li>
+        <ol class="small" style="margin:8px 0 0;padding-left:20px;line-height:1.6"><li>Get the free <b>pmtiles</b> program for Windows from <a href="#" data-url="https://github.com/protomaps/go-pmtiles/releases">its download page</a> and unzip it. Pick the file with <b>Windows_x86_64</b> in its name; the ones with Darwin are for Macs and have no pmtiles.exe.</li>
         <li>On the Map page, zoom to the area you want, then come back here.</li>
         <li>In the folder with pmtiles.exe, right-click, choose <b>Open in Terminal</b>, and paste this:<pre class="out" id="packCmd" style="margin:6px 0;white-space:pre-wrap;user-select:all"></pre><button class="btn sm" id="packCopy" type="button">Copy</button></li>
         <li>Choose the finished file above. If the date isn't found, use a newer one from <a href="#" data-url="https://maps.protomaps.com/builds">the list of maps</a>.</li></ol>
@@ -1673,8 +1678,9 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
     </div>
     <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), icebreaker or tender (a Coast Guard icebreaker or buoy tender, in its own colors), law, sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
     <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div>
-    <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The Name this ship button in a ship's window adds lines here for you.</span></div>
+    <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The list below has names and types set with the Name and type button in a ship's window, which can also win over AIS.</span></div>
     <div class="row" style="margin-top:6px"><button class="btn primary save" id="shNamesSave" type="button">Save names</button></div>
+    <div class="field" style="margin-top:12px"><span class="l">Ship names and types you've set</span><div id="shInfoList"></div></div>
     <h3 style="margin:16px 0 4px;font-size:14px">Send ships to APRS</h3>
     <p class="hint" style="margin:0 0 8px">Any ship can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the ship turns or changes speed; ships at anchor or tied up slow down to every 30 minutes. Ships count toward the same 10-at-once limit as aircraft.</p>
     <label class="check"><input type="checkbox" id="shsAuto"> Automatically send:</label>
@@ -2189,6 +2195,22 @@ section[data-page="map"].ctlhidden .wxkey{display:none}
   <p class="muted small" id="offDlgP2" style="margin:0"></p>
   <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn" id="offDlgNo" type="button">Cancel</button><button class="btn primary" id="offDlgYes" type="button">Go offline</button></div>
 </dialog>
+<dialog id="shnDlg" class="offdlg" aria-labelledby="shnT" style="max-width:460px">
+  <form id="shnForm">
+    <h2 id="shnT" style="margin:0 0 4px"></h2>
+    <p class="hint" id="shnMmsi" style="margin:0 0 14px"></p>
+    <label class="l" for="shnName">Your name for it</label><input id="shnName" type="text" maxlength="30" autocomplete="off" data-nosave style="width:100%;margin:4px 0 4px">
+    <div class="hint" id="shnNameAis"></div>
+    <div role="radiogroup" aria-label="When to use your name" style="margin:6px 0 16px"><label class="check"><input type="radio" name="shnN" id="shnNF" data-nosave> Fill in until AIS sends it</label> <label class="check"><input type="radio" name="shnN" id="shnNA" data-nosave> Always use mine</label></div>
+    <label class="l" for="shnKind">Your type for it</label><select id="shnKind" data-nosave style="width:100%;margin:4px 0 4px"></select>
+    <div class="hint" id="shnKindAis"></div>
+    <div role="radiogroup" aria-label="When to use your type" style="margin:6px 0 14px"><label class="check"><input type="radio" name="shnK" id="shnKF" data-nosave> Fill in until AIS sends it</label> <label class="check"><input type="radio" name="shnK" id="shnKA" data-nosave> Always use mine</label></div>
+    <label class="check" title="Otherwise linked CommsUnits get your name and type too"><input type="checkbox" id="shnPriv" data-nosave> Keep on this station only</label>
+    <p id="shnHint" aria-live="polite" style="margin:12px 0 0;font-weight:600"></p>
+    <div class="small" id="shnE" style="color:var(--red);min-height:1.2em" aria-live="polite"></div>
+    <div class="row" style="justify-content:flex-end;gap:10px;margin-top:8px"><button class="btn" id="shnClear" type="button" style="margin-right:auto">Use what the ship sends</button><button class="btn" id="shnNo" type="button">Cancel</button><button class="btn primary" type="submit">Save</button></div>
+  </form>
+</dialog>
 <dialog id="pwDlg" class="offdlg" aria-labelledby="pwDlgT" style="max-width:500px">
   <form method="dialog" id="pwForm">
     <h2 id="pwDlgT" style="margin:0 0 10px"></h2>
@@ -2601,7 +2623,7 @@ function connectEvents(){
     if (ev.type === 'aisWeb'){ SHIPS.webStatus(ev.state, ev.detail); return; }
     if (ev.type === 'wx' || ev.type === 'wxStatus' || ev.type === 'wxStrike'){ clearTimeout(WXS.tm); WXS.tm = setTimeout(() => WXS.load(false), 500); if (ev.type === 'wxStrike') { clearTimeout(WX.ltgT); WX.ltgT = setTimeout(() => WX.ltgSpots && WX.ltgSpots(), 800); } return; }
     if (ev.type === 'digi'){ if (DG.d) { DG.d.digiCount++; DG.d.digiLast = Date.now(); DG.render(); } return; }
-    if (ev.type === 'links'){ clearTimeout(LINK.t); LINK.t = setTimeout(() => LINK.load(), 300); return; }
+    if (ev.type === 'links'){ clearTimeout(LINK.t); LINK.t = setTimeout(() => { LINK.load(); LNKOBJ.load(); }, 300); return; }
     if (ev.type === 'linkPairCode'){ LINK.showCode(ev); return; }
     if (ev.type === 'linkPairDone'){ LINK.hideCode(); return; }
     if (ev.type === 'conn'){ clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
@@ -5118,16 +5140,42 @@ setInterval(() => GROUPS.render(), 30e3);
 // NWS warnings outlined on the map, warnings at your station, and temperature/wind labels on APRS weather stations.
 const WX = {
   live:null, frames:[], timer:null, playing:false, stamp:0, valid:null, alertsLayer:null, atStation:[], playLoops:0,
-  url(layer){ return '/wx/'+layer+'/{z}/{x}/{y}.png?t='+TOKEN+'&v='+this.stamp; },
-  opts(){ return {maxNativeZoom:DEMO.radar ? 9 : 11, maxZoom:18, opacity:(+$('#mapWxOp').value||70)/100, zIndex:350, attribution:'Radar and warnings: National Weather Service (radar via Iowa Environmental Mesonet)'}; },
+  snowOn(){ return $('#mapWxSnow').checked && !DEMO.radar; },   // a recording has no rain-or-snow data
+  url(layer){ return (this.snowOn() ? '/wxs/' : '/wx/')+layer+'/{z}/{x}/{y}.png?t='+TOKEN+'&v='+this.stamp; },
+  opts(){ return {maxNativeZoom:DEMO.radar ? 9 : 11, maxZoom:18, opacity:(+$('#mapWxOp').value||70)/100, zIndex:350, pane:'wxPane', attribution:'Radar and warnings: National Weather Service (radar via Iowa Environmental Mesonet)'}; },
   on(){ return $('#mapWx').checked; },
+  // 3.59.0: the weather has its own layer above the map picture, so the dark map's filter no longer changes its colors.
+  // Above it goes the map's writing alone (CommsUnit lifts it off each tile), so town names stay readable.
+  panes(){
+    const p = (n, z) => { if (!MAP.map.getPane(n)) { const el = MAP.map.createPane(n); el.style.zIndex = z; el.style.pointerEvents = 'none'; } };
+    p('wxPane', 250); p('wxNames', 260);
+  },
+  names:null,
+  namesUrl(){ return '/names/{z}/{x}/{y}.png?t=' + TOKEN + ($('#mapDark').checked ? '&dark=1' : ''); },
+  applyNames(){
+    const on = $('#mapWxTop').checked && (this.on() || $('#mapSnow').checked);
+    if (on && !this.names) this.names = tileRetry(L.tileLayer(this.namesUrl(), {maxZoom:18, pane:'wxNames'})).addTo(MAP.map);
+    else if (!on && this.names) { MAP.map.removeLayer(this.names); this.names = null; }
+    if (this.names && this.names._url !== this.namesUrl()) this.names.setUrl(this.namesUrl());
+  },
+  // Snow on the ground: NOAA NOHRSC snow depth, below the radar. Asked for again every half hour.
+  snow:null, snowStamp:0,
+  snowUrl(){ return '/wxg/{z}/{x}/{y}.png?t='+TOKEN+'&v='+this.snowStamp; },
+  applySnow(){
+    const on = $('#mapSnow').checked;
+    if (on && !this.snow) { this.snowStamp = Math.floor(Date.now()/1800e3); this.snow = L.tileLayer(this.snowUrl(), {maxNativeZoom:9, maxZoom:18, opacity:(+$('#mapSnowOp').value||70)/100, zIndex:340, pane:'wxPane', attribution:'Snow depth: NOAA NOHRSC'}).addTo(MAP.map);
+      clearInterval(this.snowTimer); this.snowTimer = setInterval(() => { const st = Math.floor(Date.now()/1800e3); if (st !== this.snowStamp && this.snow) { this.snowStamp = st; this.snow.setUrl(this.snowUrl()); } }, 60e3); }
+    else if (!on && this.snow) { MAP.map.removeLayer(this.snow); this.snow = null; clearInterval(this.snowTimer); }
+    if (this.snow) this.snow.setOpacity((+$('#mapSnowOp').value||70)/100);
+    $('#mapSnowOp').disabled = !on; $('#mapWxTop').disabled = !on && !this.on();
+  },
   // Lightning: 15-minute strike density from NOAA nowCOAST, drawn above the radar, new tiles every 5 minutes.
   ltg:null, ltgStamp:0,
   ltgUrl(){ return '/wxl/{z}/{x}/{y}.png?t='+TOKEN+'&v='+this.ltgStamp; },
   applyLtg(){
     if (!MAP.map) return;
     const on = $('#mapLtg').checked;
-    if (on && !this.ltg) { this.ltgStamp = Math.floor(Date.now()/300e3); this.ltg = L.tileLayer(this.ltgUrl(), {maxNativeZoom:9, maxZoom:18, opacity:(+$('#mapLtgOp').value||85)/100, zIndex:360, className:'ltg-layer', attribution:'Lightning: NOAA/NWS nowCOAST (from Vaisala NLDN/GLD360)'}).addTo(MAP.map);
+    if (on && !this.ltg) { this.ltgStamp = Math.floor(Date.now()/300e3); this.ltg = L.tileLayer(this.ltgUrl(), {maxNativeZoom:9, maxZoom:18, opacity:(+$('#mapLtgOp').value||85)/100, zIndex:360, pane:'wxPane', className:'ltg-layer', attribution:'Lightning: NOAA/NWS nowCOAST (from Vaisala NLDN/GLD360)'}).addTo(MAP.map);
       clearInterval(this.ltgTimer); this.ltgTimer = setInterval(() => { const st = Math.floor(Date.now()/300e3); if (st !== this.ltgStamp && this.ltg) { this.ltgStamp = st; this.ltg.setUrl(this.ltgUrl()); } }, 60e3); }
     else if (!on && this.ltg) { MAP.map.removeLayer(this.ltg); this.ltg = null; clearInterval(this.ltgTimer); }
     if (this.ltg) this.ltg.setOpacity((+$('#mapLtgOp').value||85)/100);
@@ -5175,13 +5223,13 @@ const WX = {
   },
   apply(){
     if (!MAP.map) return;
-    this.applyLtg();
+    this.panes(); this.applySnow(); this.applyLtg(); this.applyNames();
     if (this.on()) {
       if (!this.live) { this.stamp = Math.floor(Date.now()/300e3); this.live = L.tileLayer(this.url('nexrad-n0q-900913'), this.opts()).addTo(MAP.map); this.info(); }
       this.live.setOpacity((+$('#mapWxOp').value||70)/100);
       clearInterval(this.timer); this.timer = setInterval(() => this.refresh(), 60e3);
     } else { this.stop(); if (this.live) { MAP.map.removeLayer(this.live); this.live = null; } clearInterval(this.timer); this.timer = null; $('#mapWxTime').textContent = ''; }
-    $('#mapWxPlay').disabled = !this.on(); $('#mapWxOp').disabled = !this.on();
+    $('#mapWxPlay').disabled = !this.on(); $('#mapWxOp').disabled = !this.on(); $('#mapWxSnow').disabled = !this.on();
     this.alerts(); WXKEY.update();
   },
   // Every minute: a new 5-minute stamp means fresh tiles.
@@ -5192,7 +5240,7 @@ const WX = {
     if (Date.now() - (this.alertsAt||0) > 300e3) this.alerts();
   },
   async info(quiet){
-    try { const r = await api('/api/wx/radar'); this.valid = r.valid ? new Date(r.valid) : null; this.offline = !r.online; } catch(e){}
+    try { const r = await api('/api/wx/radar'); this.valid = r.valid ? new Date(r.valid) : null; this.offline = !r.online; const nt = this.on() && this.snowOn() && !r.types; if (nt !== this.noTypes) { this.noTypes = nt; WXKEY.update(); if (!nt && this.live && !this.playing) this.live.setUrl(this.url('nexrad-n0q-900913')); } } catch(e){}
     if (!this.playing) this.showTime(this.valid);
   },
   showTime(t, extra, looping){
@@ -7316,17 +7364,21 @@ const ATON = {
 // Radar reflectivity colors (NWS scale, as on the radar tiles) and the outline colors of the warnings in view.
 const WXKEY = {
   ctl:null,
-  bands:[['#04E9E7',5],['#019FF4',10],['#0300F4',15],['#02FD02',20],['#01C501',25],['#008E00',30],['#FDF802',35],['#E5BC00',40],['#FD9500',45],['#FD0000',50],['#D40000',55],['#BC0000',60],['#F800FD',65],['#9854C6',70]],
+  // the colors the radar picture itself uses (3.59.0), 5 dBZ apart
+  bands:[['#5B70A6',5],['#4568A6',10],['#5BA6CB',15],['#43D67E',20],['#0FBC15',25],['#0B840E',30],['#08620A',35],['#FFE200',40],['#FFB600',45],['#F80000',50],['#B80000',55],['#FFEAFF',60],['#FF75FF',65],['#A400F7',70]],
+  snowBands:['#E4F1FF','#CFE6FF','#9FC8FF','#6E9CFF','#8A6CF0','#C058E8','#E040C0'],
+  // NOHRSC's own depth colors: from this many inches up
+  depth:[['#A9BFBF',.4],['#65C1C5',2],['#63A9CD',4],['#5079CA',10],['#3C3CC3',20],['#5A1EC3',39],['#7D00B9',59],['#B400B0',98],['#A01070',197]],
   update(){
     if (!MAP.map) return;
-    const radar = WX.on(), warns = [];
+    const radar = WX.on(), depth = $('#mapSnow').checked, warns = [];
     if ($('#mapWxWarn').checked && WX.alertsLayer) {
       const seen = new Map(); WX.alertsLayer.eachLayer(l => { const ev = l.feature && l.feature.properties.event; if (ev && !seen.has(ev)) seen.set(ev, WX.color(ev)); });
       [...seen].sort((a, b) => a[0].localeCompare(b[0])).forEach(x => warns.push(x));
     }
     // Temperature key, while weather stations with a temperature are on the map.
     const temps = Object.values(MAP.ents).some(e => (symKey(e) === '/_' || symKey(e) === '\\_') && e.wx && e.wx.tf != null && MAP.marks[e.key] && MAP.visible(e));
-    if (!radar && !warns.length && !temps) { if (this.ctl) { this.ctl.remove(); this.ctl = null; } return; }
+    if (!radar && !depth && !warns.length && !temps) { if (this.ctl) { this.ctl.remove(); this.ctl = null; } return; }
     if (!this.ctl) {
       this.ctl = L.control({position:'bottomright'});
       this.ctl.onAdd = () => { const d = L.DomUtil.create('div', 'wxkey'); d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Weather color key'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
@@ -7338,8 +7390,11 @@ const WXKEY = {
         + `<div class="ticks" aria-hidden="true"><span>${lab(10)}</span><span>${lab(32)}</span><span>${lab(50)}</span><span>${lab(78)}</span><span>${lab(105)}${km ? '°C' : '°F'}</span></div>`; }
     if (radar) h += (temps ? '<div class="wsep"></div>' : '') + `<h5>Radar</h5><div class="bar" aria-hidden="true">${this.bands.map(([c, z]) => `<span style="background:${c}" title="${z} dBZ"></span>`).join('')}</div>`
       + `<div class="ticks" aria-hidden="true"><span>5</span><span>20</span><span>35</span><span>50</span><span>65+ dBZ</span></div>`
-      + `<div class="words"><span>Very light</span><span>Light</span><span>Moderate</span><span>Heavy</span><span>Hail</span></div>`;
-    if (warns.length) h += `<h5${radar || temps ? ' class="wsep"' : ''}>Warnings in view</h5>` + warns.map(([ev, c]) => `<div class="wl"><i class="${/Watch/i.test(ev) ? 'dash' : ''}" style="border-color:${c}"></i>${esc(ev)}</div>`).join('');
+      + `<div class="words"><span>Very light</span><span>Light</span><span>Moderate</span><span>Heavy</span><span>Hail</span></div>`
+      + (!WX.snowOn() ? '' : WX.noTypes ? '<div class="small" style="margin-top:5px">Rain or snow isn\'t known right now, so it\'s all in rain colors.</div>' : `<h5 class="wsep">Where it's snowing</h5><div class="bar" aria-hidden="true">${this.snowBands.map(c => `<span style="background:${c}"></span>`).join('')}</div><div class="kw3"><span>Light</span><span>Moderate</span><span>Heavy</span></div>`);
+    if (depth) { const km = UNITS === 'km', d = v => km ? (v < 1 ? 1 : Math.round(v * 2.54)) : v;
+      h += `<h5${radar || temps ? ' class="wsep"' : ''}>Snow on the ground, ${km ? 'cm' : 'inches'}</h5><div class="bar" aria-hidden="true">${this.depth.map(([c]) => `<span style="background:${c}"></span>`).join('')}</div><div class="kw9">${this.depth.map(([, v], i) => `<span>${d(v)}${i === 8 ? '+' : ''}</span>`).join('')}</div>`; }
+    if (warns.length) h += `<h5${radar || depth || temps ? ' class="wsep"' : ''}>Warnings in view</h5>` + warns.map(([ev, c]) => `<div class="wl"><i class="${/Watch/i.test(ev) ? 'dash' : ''}" style="border-color:${c}"></i>${esc(ev)}</div>`).join('');
     this.ctl.getContainer().innerHTML = h;
   }
 };
@@ -8908,14 +8963,37 @@ $('#refList').addEventListener('click', async e => {
 $('#refAdd').onclick = () => { REF.pick = null; $('#refFile').click(); };
 $('#refFile').onchange = () => { const f = $('#refFile').files[0]; REF.file(f, REF.pick); $('#refFile').value = ''; };
 // Shared tags (3.9): aircraft and ship tags and tactical names from linked CommsUnits. Your own lists stay "My tags".
+// 3.59.0: objects sent by linked CommsUnits can be dragged on the map. It asks first; the station that sends it makes the move.
+const LNKOBJ = {
+  calls:new Map(), bases:new Map(),
+  async load(){
+    let r; try { r = await api('/api/objects?linked=1'); } catch(e){ return; }
+    const was = [...this.calls.keys()].join(); this.calls = new Map((r.linked || []).map(x => [x.call, x.name])); this.bases = new Map((r.linked || []).map(x => [x.call.split('-')[0], x.name]));
+    if (was !== [...this.calls.keys()].join()) Object.values(MAP.ents).forEach(e => { if (e.obj && MAP.marks[e.key]) MAP.draw(e); });
+  },
+  who(e){ const by = String(e.by || '').toUpperCase(); return by ? this.calls.get(by) || this.bases.get(by.split('-')[0]) || null : null; },
+  can(e){ return !!(e.obj && !e.dead && this.who(e) && !OBJ.byName(e.label) && !(typeof PLAY !== 'undefined' && PLAY.keys.has(e.key))); },
+  ask(e, m){
+    const back = () => { m._held = false; const x = e && MAP.ents[e.key]; if (x) m.setLatLng([x.lat, x.lon]); };
+    if (!e || !this.can(e)) { back(); return; }
+    const p = m.getLatLng().wrap(), who = this.who(e), km = distKm(e.lat, e.lon, p.lat, p.lng), f = {key:e.key, name:e.label, owner:e.by, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
+    const d = document.createElement('div'); d.className = 'pp'; let done = false;
+    d.innerHTML = `<div class="pp-h"><div class="pp-hd"><div class="pp-t">Move ${esc(e.label)} for ${esc(who)}?</div><div class="pp-s">${fmtDist(km)} ${compass(bearing(e.lat, e.lon, p.lat, p.lng))}. ${esc(who)} sends it from the new place, under its own call.</div></div></div><div class="pp-a"><a href="#" class="pp-b" role="button" data-y>Move it</a><a href="#" class="pp-b" role="button" data-n>Put it back</a></div>`;
+    const pop = L.popup({closeButton:false, offset:[0, -12], maxWidth:300}).setLatLng(p).setContent(d);
+    pop.on('remove', () => { if (!done) back(); });
+    d.querySelector('[data-n]').onclick = ev => { ev.preventDefault(); MAP.map.closePopup(pop); };
+    d.querySelector('[data-y]').onclick = async ev => { ev.preventDefault(); done = true; MAP.map.closePopup(pop); await OBJ.foreignChange('edit', f, {lat:p.lat, lon:p.lng, linkedOnly:true}); back(); };
+    setTimeout(() => { pop.openOn(MAP.map); d.querySelector('[data-y]').focus(); }, 0);   // after the drag's own click
+  }
+};
 const TAGS = {
   list:[], me:'', on:false,
-  async load(){ try { const r = await api('/api/tags'); this.list = r.shared || []; this.me = r.me; this.on = r.on; } catch(e){ return; } this.apply(); this.render(); },
+  async load(){ try { const r = await api('/api/tags'); this.list = r.shared || []; this.me = r.me; this.on = r.on; } catch(e){ return; } this.apply(); this.render(); try { const c = await api('/api/ais'); if (SHIPS.cfg) SHIPS.cfg.info = c.info; SHNAME.list(); } catch(e){} },
   others(kind){ return this.list.filter(x => x.kind === kind && x.owner !== this.me); },
   get(kind, key){ const e = this.list.find(x => x.kind === kind && x.key === String(key || '').toUpperCase()); return e ? e.value : null; },
   apply(){
     TACT.shared = {}; this.list.filter(x => x.kind === 'tac').forEach(x => { const [n, sy] = String(x.value || '').split(','); if (n) TACT.shared[x.key] = {name:n, sym:(sy || '').length === 2 ? sy : '', by:x.byName}; });
-    SHTAGS.shared = new Map(); this.list.filter(x => x.kind === 'sh').forEach(x => SHTAGS.shared.set(x.key, x.value));
+    SHTAGS.shared = new Map(); this.list.filter(x => x.kind === 'sh').forEach(x => SHTAGS.shared.set(x.key, x.value)); try { SHNAME.list(); } catch(e){}
     try { MAP.redrawAll && MAP.redrawAll(); } catch(e){}
   },
   when(t){ const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); },
@@ -9256,7 +9334,7 @@ const MAP = {
   note(t){ $('#mapNote').textContent = t || ISF.noteText(); },
   applyView(){
     $('#mapBox').classList.toggle('nolabels', !$('#mapNames').checked);
-    $('#mapBox').classList.toggle('dark', $('#mapDark').checked);
+    $('#mapBox').classList.toggle('dark', $('#mapDark').checked); try { if (WX.names) WX.applyNames(); } catch(e){}
     $('#mapBox').classList.toggle('aclights', $('#mapLights').checked);
     $('#mapBox').style.setProperty('--acb', +$('#mapAcLightBr').value/100); $('#mapBox').style.setProperty('--apb', +$('#mapApLightBr').value/100);
     $('#mapBox').classList.toggle('acnav', $('#mapAcNav').checked); $('#mapBox').classList.toggle('contrails', $('#mapContrails').checked); $('#mapBox').classList.toggle('shnav', $('#mapNavLights').checked);
@@ -9396,9 +9474,10 @@ const MAP = {
     let m = this.marks[e.key];
     if (!this.visible(e) || e.lat==null) { if (m) this.unmark(e.key); this.drawTrack(e); return; }
     const ic = this.icon(e);
-    if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:ic, riseOnHover:true}); { const k = e.key; m.on('mouseover', () => OVL.hover(k)); m.on('mouseout', () => OVL.leave()); } m._lamp = ic._lamp; if (e.aton) m.on('add', () => { const el = m.getElement(); if (el && m._lamp) LAMPS.add(el.querySelector('.lamp'), m._lamp, e.key); }); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => m.setPopupContent(this.popup(this.ents[e.key]))); }
+    if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:ic, riseOnHover:true, draggable:LNKOBJ.can(e)}); m.on('dragstart', () => { m._held = true; }); m.on('dragend', () => LNKOBJ.ask(this.ents[e.key], m)); { const k = e.key; m.on('mouseover', () => OVL.hover(k)); m.on('mouseout', () => OVL.leave()); } m._lamp = ic._lamp; if (e.aton) m.on('add', () => { const el = m.getElement(); if (el && m._lamp) LAMPS.add(el.querySelector('.lamp'), m._lamp, e.key); }); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => m.setPopupContent(this.popup(this.ents[e.key]))); }
     else {
-      m.setLatLng([e.lat,e.lon]); m._lamp = ic._lamp;
+      if (!m._held) m.setLatLng([e.lat,e.lon]); m._lamp = ic._lamp;
+      if (e.obj) { const can = LNKOBJ.can(e); if (!!m.options.draggable !== can) { m.options.draggable = can; if (m.dragging) can ? m.dragging.enable() : m.dragging.disable(); } }
       // Same picture as before (ignoring animation timing and generated ids): leave the icon alone so animations don't restart.
       const sig = ic.options.className + '|' + String(ic.options.html||'').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
       if (m._sig !== sig) { m.setIcon(ic); m._sig = sig; if (e.aton && m._lamp) { const el = m.getElement(); if (el) LAMPS.add(el.querySelector('.lamp'), m._lamp, e.key); } }   // 3.44.1: a redrawn aid keeps flashing
@@ -9450,9 +9529,9 @@ const MAP = {
         + row('Speed', e.sog!=null ? e.sog.toFixed(1)+' kn' : '') + row('Course', moving && e.cog!=null ? Math.round(e.cog)+'° '+compass(e.cog) : '')
         + row('Destination', e.dest ? esc(e.dest) : '') + row('Length', e.len ? e.len+' m' : '') + row('Distance', dist) + row('Callsign', e.call ? esc(e.call) : '') + row('MMSI', esc(e.mmsi));
       const stx = ACS.get('S:'+e.mmsi);
-      const rows2 = rows + row('To APRS', stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : '');
-      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), 'AIS type: ' + esc(shipTypeName(e)) + (c.role === 'cg' ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role ? [{law:'Law enforcement',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
-        rows2, LH.html(e), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + (!e.name || e.own ? btn(`data-shname="${esc(e.mmsi)}"`, e.own ? 'Rename' : 'Name this ship') : '') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
+      const rows2 = rows + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : '');
+      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), (e.mk ? 'Your type: ' : 'AIS type: ') + esc(shipTypeName(e)) + (c.role === 'cg' && !e.mk ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role ? [{law:'Law enforcement',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
+        rows2, LH.html(e), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + btn(`data-shname="${esc(e.mmsi)}"`, 'Name and type') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
     if (e.ac) {
       const c = acColor(e), al = acAirline(e), em = acEmerg(e), role = em ? (em.code ? em.code + ' ' : '') + em.text : {law:'Law enforcement', fire:'Firefighting', med:'Medical', mil:'Military', cg:'Coast Guard', hl:'Highlighted'}[e.role] || '', tx = ACS.get(e.hex);
@@ -9623,7 +9702,7 @@ $('#mapAddObj').onclick = () => {
   MAP.note(MAP.placing ? 'Click the map where the object goes. Click Add object again to cancel.' : '');
 };
 function saveMapPrefs(){ try { EMG.check(); } catch(e){}   // the emergency banner follows the Aircraft box
-  try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, aprs:$('#mapAprs').checked, acv:$('#mapAc').checked, drv:$('#mapDrones').checked, drp:$('#mapPilots').checked, shv:$('#mapShips').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value, acbr:+$('#mapAcLightBr').value, apbr:+$('#mapApLightBr').value})); } catch(e){} }
+  try { let old = {}; try { old = JSON.parse(localStorage.getItem('dws.map')||'{}'); } catch(e){} const v = $('#mapIsKm').value; localStorage.setItem('dws.map', JSON.stringify({zoomNew:$('#mapFollow').checked, center:$('#mapCenter').checked, src:$('#mapSrc').value, km: v==='custom' ? old.km : +v, names:$('#mapNames').checked, mylabel:$('#mapMyLabel').checked, dark:$('#mapDark').checked, lights:$('#mapLights').checked, navlights:$('#mapNavLights').checked, acnav:$('#mapAcNav').checked, ctr:$('#mapContrails').checked, nightl:$('#mapNightLights').checked, aprs:$('#mapAprs').checked, acv:$('#mapAc').checked, drv:$('#mapDrones').checked, drp:$('#mapPilots').checked, shv:$('#mapShips').checked, ctl:!!MAP.ctlHidden, cluster:$('#mapCluster').checked, stale:$('#mapStale').value, size:+$('#mapSize').value, scale:+$('#mapScale').value, fade:+$('#mapFade').value, me:$('#mapMe').checked, wx:$('#mapWx').checked, wxop:+$('#mapWxOp').value, wxsnow:$('#mapWxSnow').checked, snow:$('#mapSnow').checked, snowop:+$('#mapSnowOp').value, wxtop:$('#mapWxTop').checked, warn:$('#mapWxWarn').checked, ltg:$('#mapLtg').checked, ltgop:+$('#mapLtgOp').value, ltgnear:$('#mapLtgNear').checked, wxlab:$('#mapWxLab').checked, aton:$('#mapAton').checked, flash:$('#mapAtonFlash').checked, lbr:+$('#mapLightBr').value, acbr:+$('#mapAcLightBr').value, apbr:+$('#mapApLightBr').value})); } catch(e){} }
 function loadMapPrefs(){
   let p = {}; try { p = JSON.parse(localStorage.getItem('dws.map') || '{}'); } catch(e){}
   const mi = UNITS !== 'km', f = mi ? 1.609344 : 1;
@@ -9643,7 +9722,7 @@ function loadMapPrefs(){
   if (p.dark != null) $('#mapDark').checked = !!p.dark;
   if (p.mylabel != null) $('#mapMyLabel').checked = !!p.mylabel;
   if (p.fade != null) $('#mapFade').value = p.fade; if (p.me != null) $('#mapMe').checked = !!p.me; if (p.aprs != null && $('#mapAprs').checked !== !!p.aprs) { $('#mapAprs').checked = !!p.aprs; if (MAP.map) setTimeout(() => { MAP.redrawAll(); MAP.towerGroups(); }, 0); }   // objects drawn before the saved choice loaded
-  if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.ltg != null) $('#mapLtg').checked = !!p.ltg; if (p.ltgop != null) $('#mapLtgOp').value = p.ltgop; if (p.ltgnear != null) $('#mapLtgNear').checked = !!p.ltgnear; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
+  if (p.wx != null) $('#mapWx').checked = !!p.wx; if (p.wxop != null) $('#mapWxOp').value = p.wxop; if (p.wxsnow != null) $('#mapWxSnow').checked = !!p.wxsnow; if (p.snow != null) $('#mapSnow').checked = !!p.snow; if (p.snowop != null) $('#mapSnowOp').value = p.snowop; if (p.wxtop != null) $('#mapWxTop').checked = !!p.wxtop; if (p.warn != null) $('#mapWxWarn').checked = !!p.warn; if (p.ltg != null) $('#mapLtg').checked = !!p.ltg; if (p.ltgop != null) $('#mapLtgOp').value = p.ltgop; if (p.ltgnear != null) $('#mapLtgNear').checked = !!p.ltgnear; if (p.wxlab != null) $('#mapWxLab').checked = !!p.wxlab;
   if (p.drv != null) $('#mapDrones').checked = !!p.drv; if (p.drp != null) $('#mapPilots').checked = !!p.drp;
   if (p.acv != null) $('#mapAc').checked = !!p.acv; if (p.shv != null) $('#mapShips').checked = !!p.shv; if (p.aton != null) $('#mapAton').checked = !!p.aton; if (p.flash != null) $('#mapAtonFlash').checked = !!p.flash; if (p.lbr != null) $('#mapLightBr').value = p.lbr; if (p.acbr != null) $('#mapAcLightBr').value = p.acbr; if (p.apbr != null) $('#mapApLightBr').value = p.apbr;
   if (p.lights != null) $('#mapLights').checked = !!p.lights;
@@ -9848,6 +9927,9 @@ $('#mapMe').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
 $('#mapFade').addEventListener('input', () => { if (MAP.base) MAP.base.setOpacity(+$('#mapFade').value/100); saveMapPrefs(); });
 $('#mapWx').addEventListener('change', () => { saveMapPrefs(); WX.apply(); });
 $('#mapWxOp').addEventListener('input', () => { saveMapPrefs(); if (WX.live && !WX.playing) WX.live.setOpacity(+$('#mapWxOp').value/100); });
+$('#mapWxSnow').addEventListener('change', () => { saveMapPrefs(); WX.stop(); if (WX.live) WX.live.setUrl(WX.url('nexrad-n0q-900913')); WX.noTypes = false; WXKEY.update(); setTimeout(() => WX.info(true), 4000); });
+['#mapSnow', '#mapWxTop'].forEach(id => $(id).addEventListener('change', () => { saveMapPrefs(); WX.apply(); }));
+$('#mapSnowOp').addEventListener('input', () => { saveMapPrefs(); if (WX.snow) WX.snow.setOpacity(+$('#mapSnowOp').value/100); });
 $('#mapWxWarn').addEventListener('change', () => { saveMapPrefs(); WX.alerts(); });
 $('#mapWxLab').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
 $('#mapLtg').addEventListener('change', () => { saveMapPrefs(); WX.applyLtg(); });
@@ -10483,10 +10565,48 @@ $('#tactImport').onclick = () => $('#tactFile').click();
 $('#tactFile').onchange = async () => { const f = $('#tactFile').files[0]; $('#tactFile').value = ''; if (!f) return; const t = (await f.text()).split(/\r?\n/).filter(l => l.trim() && !/^\s*"?(call|callsign)/i.test(l)).map(l => l.replace(/"/g, '')).join('\n');
   $('#tactList').value = (TACT.text.trim() ? TACT.text.trim() + '\n' : '') + t; toast('Added. Check the list, then click Save.'); };
 setTimeout(() => TACT.load(), 1200);
-document.addEventListener('click', async ev => { const b = ev.target.closest('[data-shname]'); if (!b) return; ev.preventDefault();
-  const mm = b.dataset.shname, e = MAP.ents['sh:'+mm], n = prompt('Name for ship ' + mm + ' (leave empty to remove your name)', e && e.own ? e.name : '');
-  if (n == null) return;
-  try { const r = await api('/api/ais', {nameMmsi:mm, name:n}); if ($('#shNames')) $('#shNames').value = r.names; toast(n.trim() ? 'Named ' + n.trim().toUpperCase() + '.' : 'Name removed.'); MAP.map && MAP.map.closePopup(); } catch(x){ toast(x.message, true); } });
+// 3.59.0: a ship's name and type, yours or what it sends. Each fills in until AIS sends one, or always wins, as you choose.
+const SHNAME = {
+  cur:null,
+  typeOf(t){ return t == null || t <= 0 ? '' : shipTypeName({type:t}); },
+  ais(n, t){ return (n ? n : 'no name yet') + ', ' + (this.typeOf(t) ? this.typeOf(t).toLowerCase() : 'no type yet'); },
+  async open(mmsi){
+    let r; try { r = await api('/api/ais?mine=' + encodeURIComponent(mmsi)); } catch(x){ toast(x.message, true); return; }
+    this.cur = r;
+    $('#shnT').textContent = 'Name and type for ' + (r.aisName || r.name || 'ship ' + mmsi); $('#shnMmsi').textContent = 'MMSI ' + mmsi + (r.from ? '. Set by ' + r.from + '; what you save here replaces it.' : '');
+    $('#shnName').value = r.name || ''; $('#shnKind').innerHTML = '<option value="">No type of mine</option>' + Object.entries(SHIP_MINE).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); $('#shnKind').value = r.kind || '';
+    $('#shnNameAis').textContent = 'AIS says: ' + (r.aisName || 'nothing yet'); $('#shnKindAis').textContent = 'AIS says: ' + (this.typeOf(r.aisType) || 'nothing yet');
+    $(r.nameAlways ? '#shnNA' : '#shnNF').checked = true; $(r.kindAlways ? '#shnKA' : '#shnKF').checked = true;
+    $('#shnPriv').checked = !!r.private; $('#shnE').textContent = ''; $('#shnClear').disabled = !r.name && !r.kind;
+    this.hint(); $('#shnDlg').showModal(); setTimeout(() => $('#shnName').focus(), 30);
+  },
+  // What the map will show with what's in the window now.
+  hint(){
+    const r = this.cur, n = $('#shnName').value.trim().toUpperCase(), k = $('#shnKind').value; if (!r) return;
+    const name = n && ($('#shnNA').checked || !r.aisName) ? n : r.aisName, type = k && ($('#shnKA').checked || !(r.aisType > 0)) ? SHIP_MINE[k] : this.typeOf(r.aisType);
+    $('#shnHint').textContent = 'On the map: ' + (name || r.mmsi) + ', ' + (type || 'type not known') + '.';
+  },
+  async save(clear){
+    const body = clear ? {mineMmsi:this.cur.mmsi, name:'', kind:''} : {mineMmsi:this.cur.mmsi, name:$('#shnName').value, nameAlways:$('#shnNA').checked, kind:$('#shnKind').value, kindAlways:$('#shnKA').checked, private:$('#shnPriv').checked};
+    try { const r = await api('/api/ais', body); $('#shNames').value = r.names; if (SHIPS.cfg) SHIPS.cfg.info = r.info; this.list(); $('#shnDlg').close(); toast(clear || (!r.name && !r.kind) ? 'Using what the ship sends.' : 'Saved.'); MAP.map && MAP.map.closePopup(); }
+    catch(x){ $('#shnE').textContent = x.message; }
+  },
+  // The list on the Configuration page: yours, and linked stations' for ships you haven't set.
+  list(){
+    const el = $('#shInfoList'); if (!el) return; const rows = [], mine = new Set();
+    const add = (m, v, from) => { const f = v.split(','); rows.push([m, f[0] || '', f[1] === 'always', f[2] || '', f[3] === 'always', from]); };
+    String((SHIPS.cfg && SHIPS.cfg.info) || '').split('\n').forEach(l => { l = l.trim(); if (l[9] !== ',') return; const p = /[\s,]+private\s*$/i.test(l); mine.add(l.slice(0, 9)); add(l.slice(0, 9), l.slice(10).replace(/[\s,]+private\s*$/i, ''), p ? 'You (this station only)' : 'You'); });
+    TAGS.list.filter(x => x.kind === 'shi' && !mine.has(x.key)).forEach(x => add(x.key, String(x.value || ''), x.byName || 'A linked station'));
+    const how = a => ' <span class="muted">' + (a ? 'always' : 'until AIS sends it') + '</span>';
+    el.innerHTML = rows.length ? '<div class="tablewrap"><table class="tbl small"><thead><tr><th>MMSI</th><th>Name</th><th>Type</th><th>Set by</th><th></th></tr></thead><tbody>'
+      + rows.sort((a, b) => a[1].localeCompare(b[1])).map(r => `<tr><td class="mono">${esc(r[0])}</td><td>${r[1] ? esc(r[1]) + how(r[2]) : ''}</td><td>${r[3] ? esc(SHIP_MINE[r[3]] || r[3]) + how(r[4]) : ''}</td><td>${esc(r[5])}</td><td><button class="btn sm ghost" type="button" data-shname="${esc(r[0])}">Change</button></td></tr>`).join('') + '</tbody></table></div>'
+      : '<p class="hint" style="margin:4px 0 0">None yet. Click a ship on the map, then Name and type.</p>';
+  }
+};
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-shname]'); if (!b) return; ev.preventDefault(); SHNAME.open(b.dataset.shname); });
+$('#shnForm').addEventListener('submit', ev => { ev.preventDefault(); SHNAME.save(); });
+$('#shnForm').addEventListener('input', () => SHNAME.hint());
+$('#shnNo').onclick = () => $('#shnDlg').close(); $('#shnClear').onclick = () => SHNAME.save(true);
 $('#shRolesSave').onclick = async () => { try { const r = await api('/api/ais', {shRoles:$('#shRoles').value}); SHTAGS.set(r.roles); Object.values(MAP.ents).forEach(e => { if (e.ship) MAP.draw(e); }); toast('Ship tags saved.'); } catch(e){ toast(e.message, true); } };
 $('#acTypeLookup').onchange = async () => { try { await api('/api/acreg', {typeLookup:$('#acTypeLookup').checked}); toast($('#acTypeLookup').checked ? 'Aircraft types will be looked up online.' : 'Aircraft types won\'t be looked up online.'); } catch(e){ toast(e.message, true); } };
 $('#acRolesSave').onclick = async () => { try { await api('/api/acreg', {roles:$('#acRoles').value}); toast('Saved. Aircraft update within a few seconds.'); } catch(e){ toast(e.message, true); } };
@@ -10639,8 +10759,11 @@ $('#drSave').onclick = async () => { try { await DRONES.save(); toast('Saved.');
 /* ---- ships (AIS) */
 const WSF = ['CATHLAMET','CHELAN','CHETZEMOKA','CHIMACUM','ISSAQUAH','KALEETAN','KENNEWICK','KITSAP','KITTITAS','PUYALLUP','SALISH','SAMISH','SEALTH','SPOKANE','SUQUAMISH','TACOMA','TILLIKUM','TOKITAE','WALLA WALLA','WENATCHEE','YAKIMA'];
 const NAVSTAT = {0:'under way', 1:'at anchor', 2:'not under command', 3:'restricted in movement', 4:'constrained by draught', 5:'moored', 6:'aground', 7:'fishing', 8:'under way, sailing', 14:'emergency beacon (AIS-SART)'};
+// 3.59.0: your own type for a ship (e.mk), from its Name and type window: the map's icon for it, and what it's called.
+const SHIP_MINE = {tug:'Tug', fish:'Fishing', cargo:'Cargo', tanker:'Tanker', pass:'Passenger', wsfA:'Ferry', sail:'Sailing', pleasure:'Pleasure craft', hsc:'High-speed craft', pilot:'Pilot', dredge:'Dredger', sar:'Search and rescue', law:'Law enforcement', mil:'Military', cg:'Coast Guard cutter', cgIce:'Coast Guard icebreaker', cgBuoy:'Coast Guard buoy tender', hosp:'Hospital ship', other:'Other'};
 function shipTypeName(e){
   const t = e.type;
+  if (e.mk && SHIP_MINE[e.mk] && !(e.mk === 'wsfA' && (isWsf(e) || isKt(e)))) return SHIP_MINE[e.mk];
   if (isWsf(e)) return 'Washington State Ferry';
   if (isKt(e)) return 'Kitsap Transit fast ferry';
   if (t==null || t<0) return 'Vessel';
@@ -10652,8 +10775,9 @@ function shipTypeName(e){
 // The fleet by MMSI (WSDOT VesselWatch, December 2026).
 const WSF_MMSI = new Set(['366709770','366772750','367649320','366710820','367480010','368027230','367608860','366772780','366709780','366772760','366749710','366772990','367712660','366772960','366773070','366773040','367463060','366772980','366759130','366773090','367479990']);
 // Kitsap Transit fast ferries (3.24: their colors in labels, the List window and info windows, not only the icon)
-function isKt(e){ const kn = (e.name||'').toUpperCase().trim().replace(/^((M\/?V)\b[ .\/-]*)+/,'').trim(); return !!(KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn]); }
+function isKt(e){ if (e.mk && e.mk !== 'wsfA') return false; const kn = (e.name||'').toUpperCase().trim().replace(/^((M\/?V)\b[ .\/-]*)+/,'').trim(); return !!(KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn]); }
 function isWsf(e){
+  if (e.mk && e.mk !== 'wsfA') return false;   // you say it's something else
   if (WSF_MMSI.has(String(e.mmsi||'')) || SHTAGS.of(e) === 'wsf') return true;
   if (e.type!=null && e.type>0 && (e.type<60 || e.type>=70)) return false;
   let n = (e.name||'').toUpperCase().trim().replace(/\s+/g,' '); const tagged = /^WSF\b/.test(n);
@@ -10674,7 +10798,7 @@ function shipColor(e){
   return shipColorBase(e);
 }
 // Hospital ships (3.23): AIS type 58 (medical transport), or the Navy's USNS Mercy and Comfort by name or MMSI.
-function isHospShip(e){ return e.type === 58 || /^(USNS )?(MERCY|COMFORT)\b/.test((e.name||'').toUpperCase()) && (e.type === 35 || e.type === 58 || /^USNS/.test((e.name||'').toUpperCase())) || String(e.mmsi||'') === '367816000'; }
+function isHospShip(e){ if (e.mk) return e.mk === 'hosp'; return e.type === 58 || /^(USNS )?(MERCY|COMFORT)\b/.test((e.name||'').toUpperCase()) && (e.type === 35 || e.type === 58 || /^USNS/.test((e.name||'').toUpperCase())) || String(e.mmsi||'') === '367816000'; }
 function shipColorBase(e){
   const t = e.type, n = (e.name||'').toUpperCase(), dark = '#10161B';
   if (isHospShip(e)) return {role:'med', fill:'#F2F4F6', stroke:dark};
@@ -10712,6 +10836,7 @@ const CG_KIND_NAMES = {cg:'Cutter', cgIce:'Icebreaker', cgBuoy:'Buoy tender'};
 function cgName(e){ return (e.name||'').toUpperCase().trim().replace(/\s+/g,' ').replace(/^((USCGC?|CGC?|COAST ?GUARD)\b[ .\/-]*)+/,'').trim(); }
 // "USCG...", "COAST GUARD...", "CG 87342", a listed MMSI, or "CG STORIS" / "CGC STORIS" on a military or law enforcement ship (or one whose type isn't known yet).
 function isCg(e){
+  if (e.mk) return /^cg/.test(e.mk);
   const n = (e.name||'').toUpperCase().trim();
   if (CG_MMSI[String(e.mmsi||'')] || /^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return true;
   return /^CGC?\b[ .-]*[A-Z]/.test(n) && (e.type == null || e.type <= 0 || e.type === 35 || e.type === 55);
@@ -10721,10 +10846,12 @@ function cgKind(e, tag){ return tag === 'cgIce' || tag === 'cgBuoy' ? tag : CG_M
 Object.assign(SHIP_ICONS, KT_ICONS);
 const WSF_TWO = new Set(['ISSAQUAH','KITTITAS','KITSAP','CATHLAMET','CHELAN','SEALTH','KALEETAN','YAKIMA','TOKITAE','SAMISH','CHIMACUM','SUQUAMISH']);
 function shipKind(e, role){
+  if (e.mk && e.mk !== 'wsfA') return e.mk;
   if (isWsf(e)) { const n = (e.name||'').toUpperCase().replace(/^((WSF|M\/?V)\b[ .\/-]*)+/,'').trim(); return WSF_TWO.has(n) ? 'wsfB' : 'wsfA'; }
   const t = e.type, n = (e.name||'').toUpperCase();
   const kn = n.replace(/^((M\/?V)\b[ .\/-]*)+/,'').trim();
   if (KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn]) return KT_MMSI[String(e.mmsi||'')] || KT_FERRY[kn];
+  if (e.mk) return e.mk;
   if (role === 'cg' || role === 'cgIce' || role === 'cgBuoy' || isCg(e)) return cgKind(e, role);
   if (role === 'law' || t === 55) return 'law';
   if (role === 'sar' || t === 51) return 'sar';
@@ -10763,7 +10890,7 @@ const SHIPS = {
       const key = 'sh:'+a.mmsi;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ship:true, mmsi:a.mmsi, track:[]};
-      Object.assign(e, {label:a.name || a.call || a.mmsi, name:a.name, own:!!a.own, call:a.call, dest:a.dest, type:a.type, status:a.status, len:a.len || e.len, lat:a.lat, lon:a.lon, sog:a.sog, cog:a.cog, hdg:a.hdg, last:LH.of(ev, a)});
+      Object.assign(e, {label:a.name || a.call || a.mmsi, name:a.name, own:!!a.own, mk:a.mk || null, aisName:a.aisName || '', aisType:a.aisType, call:a.call, dest:a.dest, type:a.type, status:a.status, len:a.len || e.len, lat:a.lat, lon:a.lon, sog:a.sog, cog:a.cog, hdg:a.hdg, last:LH.of(ev, a)});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.03) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);
@@ -10778,7 +10905,7 @@ const SHIPS = {
   async load(){
     try { this.cfg = await api('/api/ais'); } catch(e){ return; }
     SHTAGS.set(this.cfg.roles); if (document.activeElement !== $('#shRoles')) $('#shRoles').value = this.cfg.roles || '';
-    if (document.activeElement !== $('#shNames')) $('#shNames').value = this.cfg.names || '';
+    if (document.activeElement !== $('#shNames')) $('#shNames').value = this.cfg.names || ''; SHNAME.list();
     $$('[name=shSrc]').forEach(r => r.checked = r.value === this.cfg.source);
     $('#shHost').value = this.cfg.host; $('#shPort').value = this.cfg.port; $('#shProto').value = this.cfg.proto;
     try { if (!localStorage.getItem('dws.shView')) { localStorage.setItem('dws.shView', '1'); if (!this.cfg.show && this.cfg.source && this.cfg.source !== 'off') { $('#mapShips').checked = false; saveMapPrefs(); this.save({aisShow:'true'}); } } } catch(e){}
@@ -11268,7 +11395,7 @@ const LOGV = {
     }).join('') : '<div class="muted">No changes yet.</div>';
   },
   onEntry(e){ if (!this.d) return this.load(); if (!(this.d.log || []).some(x => x.id === e.id)) this.d.log.unshift(e); this.render();
-    const en = MAP.ents['obj:' + e.name]; if (en && en.pending) { en.pending = null; MAP.draw(en); }
+    const en = MAP.ents['obj:' + e.name]; if (en && en.pending) { en.pending = null; const af = e.after; if (af && +af.lat && +af.lon && e.action === 'changed') { en.lat = +af.lat; en.lon = +af.lon; } MAP.draw(en); }   // 3.59.0: the station that sends it has moved it: show it there now
     if (e.ownerId === this.d.me && e.byId !== this.d.me) { toast(e.name + ' ' + this.verb(e.action) + ' by ' + (e.byName || e.byCall) + (e.changes ? ': ' + e.changes : '') + '.'); OBJ.load(); }
   }
 };
@@ -12209,7 +12336,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); DRONES.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){} setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  OBJ.load(); LNKOBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); DRONES.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){} setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   try { NIGHT.init(); } catch(e){}
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){}
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');

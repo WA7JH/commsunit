@@ -9,6 +9,9 @@
     <!-- 3.48.0: everything on the map sits in one group, which drifts slowly against burn-in (an offset of its own, so the arrows' moves don't add to it) -->
     <Group id="world">
     <Group id="tiles" />
+    <!-- 3.59.0: snow on the ground, then radar (Weather map on the menu) -->
+    <Group id="wxSnowLy" />
+    <Group id="wxRadarLy" />
     <Group id="shapes" />
     <Group id="marks" />
     <!-- lights that flash together share a layer, so one animation flashes them all however many are on the map -->
@@ -27,6 +30,7 @@
     <Rectangle id="wxbar" visible="false" translation="[0,984]" width="1920" height="48" color="0x141B21B4">
       <Label id="wxtext" translation="[32,8]" width="1856" height="32" color="0xFFFFFFFF" text="" />
     </Rectangle>
+    <Rectangle id="wxkey" visible="false" translation="[32,850]" width="430" height="76" color="0x141B21B4" />
     <Rectangle id="bottombar" translation="[0,1032]" width="1920" height="48" color="0x141B21C8">
       <Label id="help" translation="[32,8]" width="1300" height="32" color="0xC8D3DAFF" text="Arrows: move     Fast forward: zoom in     Rewind: zoom out     OK: home     Play/Pause or *: what to show" />
       <Label id="status" translation="[1300,8]" width="590" height="32" horizAlign="right" color="0xC8D3DAFF" text="" />
@@ -52,6 +56,7 @@
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="topbar.opacity" />
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="bottombar.opacity" />
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="wxbar.opacity" />
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="wxkey.opacity" />
     </Animation>
     <Timer id="lampTick" repeat="true" duration="0.05" />
     <Timer id="sndTick" repeat="true" duration="20" />
