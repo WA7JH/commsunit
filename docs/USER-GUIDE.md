@@ -105,7 +105,7 @@ By hand, or for versions before 3.14: download the new zip and unzip it over the
 
 ## 2. A quick tour of the window
 
-The left side bar has your pages at the top and the rest under **More** (3.60). To choose yours, open **More**, press **Choose your pages** and click the stars. A page you open from More stays in view while you're on it, and a dot on More means something is waiting on a page inside it.
+The left side bar has your pages at the top and the rest under **More** (3.60). To choose yours, open **More** and click the star next to a page: a filled star keeps it at the top, an empty one leaves it under More. A page you open from More stays in view while you're on it, and a dot on More means something is waiting on a page inside it.
 
 | Page | What it's for |
 |---|---|

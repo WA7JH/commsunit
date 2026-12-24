@@ -127,7 +127,10 @@ def main(browser, a, b):
     def _():
         ev("()=>go('station')"); assert pa.is_visible('[data-go=map]') and not pa.is_visible('[data-go=tt]')
         pa.click('#navMoreBtn'); assert pa.is_visible('[data-go=tt]')
-        pa.click('#navEdit'); pa.click('[data-navpin=tt]'); pa.click('#navEdit'); pa.click('#navMoreBtn'); assert pa.is_visible('[data-go=tt]') and not pa.is_visible('[data-go=cmd]')
+        assert pa.is_visible('[data-navpin=tt]') and pa.is_visible('[data-navpin=map]'), 'no stars with More open'
+        pa.click('[data-navpin=tt]'); pa.wait_for_timeout(100)
+        if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + '3.png', clip={'x': 0, 'y': 0, 'width': 420, 'height': 768})
+        pa.click('#navMoreBtn'); assert not pa.is_visible('[data-navpin=map]'), 'stars with More closed'; assert pa.is_visible('[data-go=tt]') and not pa.is_visible('[data-go=cmd]')
         ev("()=>go('cmd')"); assert pa.is_visible('[data-go=cmd]'), "the page you're on isn't in the menu"
         ev("()=>go('station')"); assert not pa.is_visible('[data-go=cmd]')
 

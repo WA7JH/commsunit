@@ -1016,6 +1016,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.62.3
+--------------------
+- Side menu: open More and every page has a star next to it. Click it to keep
+  that page at the top, click again to put it back under More. Before, you had
+  to press Choose your pages first; that button is gone.
+
 What's new in 3.62.2
 --------------------
 - Weather notices at your station: with more than one, the window ran off the

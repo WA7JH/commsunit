@@ -358,7 +358,6 @@ const NAVM = {
     this.order = $$('#navAll .nav').map(b => { const w = document.createElement('div'); w.className = 'navrow'; const p = document.createElement('button'); p.type = 'button'; p.className = 'navpin'; p.dataset.navpin = b.dataset.go; b.before(w); w.append(b, p); return w; });
     try { const v = JSON.parse(localStorage.getItem('dws.nav') || 'null'); if (v && Array.isArray(v.pins)) this.pins = v.pins; this.open = !!(v && v.open); } catch(e){ QUIET(e); }
     $('#navMoreBtn').onclick = () => { this.open = !this.open; this.save(); this.place(); };
-    $('#navEdit').onclick = () => { const on = $('.rail').classList.toggle('edit'); $('#navEdit').textContent = on ? 'Done' : 'Choose your pages'; $('#navEdit').setAttribute('aria-pressed', String(on)); };
     $('.rail').addEventListener('click', e => { const p = e.target.closest('[data-navpin]'); if (!p) return; const id = p.dataset.navpin; this.pins = this.now().includes(id) ? this.now().filter(x => x !== id) : this.now().concat(id); this.save(); this.place(); const b = $(`[data-navpin="${id}"]`); if (b) b.focus(); });
     this.place(); setInterval(() => this.dot(), 3000);
   },
@@ -368,7 +367,7 @@ const NAVM = {
     const pins = this.now(), cur = ($('section[data-page].on') || {dataset:{}}).dataset.page;
     this.order.forEach(w => { const id = w.querySelector('.nav').dataset.go, on = pins.includes(id), p = w.querySelector('.navpin'), t = w.querySelector('.nav span').textContent; $(on || (id === cur && !this.open) ? '#navMain' : '#navMore').appendChild(w);   // the page you're on always shows
       p.textContent = on ? '★' : '☆'; p.setAttribute('aria-pressed', String(on)); p.title = on ? 'Move ' + t + ' to More' : 'Keep ' + t + ' at the top'; p.setAttribute('aria-label', p.title); });
-    $('#navMore').hidden = !this.open; $('#navEdit').hidden = !this.open; if (!this.open && $('.rail').classList.contains('edit')) $('#navEdit').click();
+    $('#navMore').hidden = !this.open; $('.rail').classList.toggle('stars', this.open);   // 3.62.3: the stars show whenever More is open
     $('#navMoreBtn').setAttribute('aria-expanded', String(this.open)); this.dot();
   },
   // something waiting on a page that's folded away
