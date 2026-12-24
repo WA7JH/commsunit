@@ -201,7 +201,9 @@ def main(browser, a, b):
         except urllib.error.HTTPError as e: assert e.code == 403
         for w, h in ((1200, 800), (390, 780)):
             s = browser.new_context(viewport={'width': w, 'height': h}).new_page(); s.on('pageerror', lambda e: page_errors.append(f'shared map: {e}')); s.goto(f"{base}/?pin={sh['pin']}"); s.wait_for_timeout(3000)
-            s.click('#showBtn'); s.check('[data-opt=wxRadar]'); s.check('[data-opt=wxFlake]'); s.click('#showBtn'); s.wait_for_timeout(500); assert s.evaluate("()=>!!WXMAP.l.radar&&!document.getElementById('wxKey').hidden")
+            s.click('#showBtn'); s.check('[data-opt=wxRadar]'); s.check('[data-opt=wxFlake]'); s.click('#showBtn'); s.wait_for_timeout(500); assert s.evaluate("()=>!!WXMAP.l.radar&&!!WXMAP.l.names&&!document.getElementById('wxKey').hidden")
+            s.click('#showBtn'); s.uncheck('[data-opt=wxNames]'); assert s.evaluate('()=>!WXMAP.l.names&&!!WXMAP.l.radar'), 'town names stayed on'
+            s.reload(); s.wait_for_timeout(2500); assert s.evaluate('()=>!WXMAP.l.names&&!!WXMAP.l.radar'), 'town names came back after a reload'
             assert s.evaluate(f"()=>!!ents['ship:{SHIP}']"), 'no ship on the shared map'; s.context.close()
         d = urllib.request.urlopen(f"{base}/wxr/1/14/2690/5720.png?pin={sh['pin']}").read(); assert px(d)[2] > 200, 'the Roku picture'
 

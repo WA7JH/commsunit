@@ -618,7 +618,7 @@ The color key at the lower right folds away with **Hide**.
 
 **Marine:** Ships, Running lights, Buoys and lights, Light flashing, Light brightness. See [Ships](#9-ships-ferries-buoys-and-lights).
 
-**Weather:** Weather radar, Snow in its own colors, Radar strength, Play, Snow on the ground, Snow strength, Keep town names on top, Lightning, Lightning strength, Lightning distance, Warnings, Weather labels. See [Weather and lightning](#10-weather-and-lightning).
+**Weather:** Weather radar, Snow in its own colors, Radar strength, Play, Snow on the ground, Snow strength, Town names, Lightning, Lightning strength, Lightning distance, Warnings, Weather labels. See [Weather and lightning](#10-weather-and-lightning).
 
 **Map**
 
@@ -805,7 +805,7 @@ Map pieces you look at are saved and reused for at least 7 days, then checked wi
 What viewers get: stations and objects heard by radio, by internet and from linked stations, your own objects, drawings, aircraft, ships, and buoys and lights, refreshed every 5 seconds. Everything is drawn as on CommsUnit's own map, lights included: aircraft strobes, beacons, nav and landing lights, light bars on emergency vehicles, ships' running lights, and buoys flashing in their own patterns. **Show** chooses the dark map, labels, APRS stations, APRS objects, **From APRS-IS** (3.40: untick it to show only what was heard by radio, here or by a linked station), aircraft, ships, buoys and lights, drawings and **Animations** (off: lights shine steadily; a device set to reduce motion gets them steady too); each browser remembers its own choices. **Home** goes back to your station. Tap anything for its details. What they don't get: settings, messages, forms, passcodes, or any way to change something or transmit; the shared map answers nothing but the map.
 
 - **Show stations heard in the last** sets how long a station stays on the shared map (2 hours unless you change it).
-- **Weather map (3.59.1):** under **Show**, each viewer can turn on **Radar**, **Snow in its own colors** and **Snow on the ground**, with a strength for the radar and the snow. All are off at first, and a key at the lower left explains the colors.
+- **Weather map (3.59.1):** under **Show**, each viewer can turn on **Radar**, **Snow in its own colors** and **Snow on the ground**, with a strength for the radar and the snow. All are off at first. **Town names** keeps the map's names readable over them, and a key at the lower left explains the colors.
 - **New screens start with** sets what a browser or Roku shows the first time (dark map, labels, APRS stations, objects, From APRS-IS, aircraft, ships, buoys and lights, drawings, animations). Each screen then keeps its own choices.
 - **New PIN** shuts out every screen using the old one. **Port** is 8750 unless you change it.
 - Untick the box to stop sharing.
@@ -1157,7 +1157,7 @@ All weather controls are on the **Weather** tab of the map's **Layers** panel.
 
 It's an estimate from measurements and a model, so a single road or yard can differ. For driving over a pass, check the highway department.
 
-**Keep town names on top** (on at first) draws the map's names over the radar and snow so you can read them.
+**Town names** (on at first) draws the map's names over the radar and snow so you can read them. Off, only the fainter names in the map picture itself are left. The shared map has the same switch under **Show** (3.60.1).
 
 ### Warnings
 

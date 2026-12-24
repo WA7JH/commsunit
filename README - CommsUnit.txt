@@ -1016,6 +1016,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.60.1
+---------------------
+- Shared map: a Town names switch under Show, for the names drawn over the radar
+  and snow. On at first; each viewer chooses for their own screen.
+- Keep town names on top is now called Town names (Layers, Weather tab).
+
 What's new in 3.60.0
 ---------------------
 The map comes first:

@@ -61,6 +61,7 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
   <label>Radar strength <input type="range" min="20" max="100" step="5" data-opt="wxRadarOp"></label>
   <label title="Snow depth from NOAA, lower 48 states"><input type="checkbox" data-opt="wxSnow"> Snow on the ground</label>
   <label>Snow strength <input type="range" min="20" max="100" step="5" data-opt="wxSnowOp"></label>
+  <label title="Draws the map's names over the radar and snow, so they stay readable"><input type="checkbox" data-opt="wxNames"> Town names</label>
 </div>
 <div id="wxKey" hidden></div>
 <script src="/leaflet.js"></script>
@@ -122,6 +123,7 @@ function applyOpts(){
   box.classList.toggle('still', !anim() || reduced);
   LAMPS.reduced = !anim() || reduced;
   document.body.classList.toggle('hidelabels', !opts.labels);
+  if (opts.wxNames == null) opts.wxNames = true;   // on until this viewer turns it off
   document.querySelectorAll('#showMenu input').forEach(i => { const k = i.dataset.opt; if (i.type === 'range') i.value = opts[k] || 70; else i.checked = !!opts[k]; });
   WXMAP.apply();
 }
@@ -140,7 +142,7 @@ const WXMAP = {
     if (!map.getPane('wx')) { const p = map.createPane('wx'); p.style.zIndex = 250; p.style.pointerEvents = 'none'; }
     const v = Math.floor(Date.now() / 300e3), snow = this.layer('snow', opts.wxSnow ? '/wxg/{z}/{x}/{y}.png?v=' + Math.floor(v / 6) : null, 1, 9), radar = this.layer('radar', opts.wxRadar ? '/wxr/' + (opts.wxFlake ? 1 : 0) + '/{z}/{x}/{y}.png?v=' + v : null, 2, 11);
     if (snow) snow.setOpacity((opts.wxSnowOp || 70) / 100); if (radar) radar.setOpacity((opts.wxRadarOp || 70) / 100);
-    this.layer('names', snow || radar ? '/names/{z}/{x}/{y}.png' + (opts.dark ? '?dark=1' : '') : null, 3, 19);
+    this.layer('names', (snow || radar) && opts.wxNames !== false ? '/names/{z}/{x}/{y}.png' + (opts.dark ? '?dark=1' : '') : null, 3, 19);
     const bar = (t, c) => `<div>${t}<i>${c.split(' ').map(x => `<u style="background:#${x}"></u>`).join('')}</i></div>`, k = document.getElementById('wxKey');
     k.innerHTML = (radar ? bar('Rain: light to heavy', '5BA6CB 43D67E 0FBC15 0B840E FFE200 FFB600 F80000 B80000') + (opts.wxFlake ? bar('Snowing: light to heavy', 'E4F1FF CFE6FF 9FC8FF 6E9CFF 8A6CF0 C058E8') : '') : '')
       + (snow ? bar('On the ground: 0.4 inch to 5 feet', 'A9BFBF 65C1C5 63A9CD 5079CA 3C3CC3 5A1EC3 7D00B9') : '');
