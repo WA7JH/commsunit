@@ -177,7 +177,11 @@ function connectEvents(){
     if (ev.type === 'links'){ clearTimeout(LINK.t); LINK.t = setTimeout(() => { LINK.load(); LNKOBJ.load(); }, 300); return; }
     if (ev.type === 'linkPairCode'){ LINK.showCode(ev); return; }
     if (ev.type === 'linkPairDone'){ LINK.hideCode(); return; }
-    if (ev.type === 'conn'){ clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
+    if (ev.type === 'rlevel'){ RAD.onLevel(ev.radio); return; }
+    if (ev.type === 'rpkt'){ RAD.onPacket(ev); return; }
+    if (ev.type === 'devices'){ CONN.devices(); return; }
+    if (ev.type === 'conn' && 'ptt' in ev){ RAD.keyed(String(ev.key).split(':')[0], !!ev.ptt, ev.ts); return; }
+    if (ev.type === 'conn'){ RAD.soon(); clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
     if (ev.type === 'varaData'){ CONN.onData(ev); return; }
     if (ev.type === 'toast'){ toast(ev.text); return; }
     if (ev.type === 'bulletin' || ev.type === 'bulletinSent'){ clearTimeout(BLN.t); BLN.t = setTimeout(() => BLN.load(), 400); return; }
@@ -435,65 +439,90 @@ const TNC = { exitWaiters:[], txWatch:[], job:null, running:false, started:0, my
 const DEBUG = [['a','AGW client traffic'],['k','KISS serial clients'],['n','KISS network clients'],['o','PTT and DCD'],['i','IGate'],['g','GPS'],['t','Tracker beacon'],['m','Heard station list'],['f','Packet filtering'],['p','Packets as hex']];
 $('#optDebug').innerHTML = DEBUG.map(([k,n]) => `<label class="check small"><input type="checkbox" value="${k}"> ${esc(n)}</label>`).join('');
 
-// level meter
-const SEG = 50, SEG_MAX = 100;
-$('#segs').innerHTML = Array.from({length:SEG}, (_,i) => { const v=(i+.5)*SEG_MAX/SEG; return `<i class="${v>=30&&v<=70?'zone':''}${v>90?' hotzone':''}"></i>`; }).join('');
-let peak = 0, peakT = 0;
-
-/* ---- receive level: typical of recent packets, and optional automatic Windows recording level */
-const LVL = {
-  hist:[], since:[], busy:false, rec:null,
-  typical(){ if (this.hist.length < 4) return null; const a = this.hist.slice(-12).sort((x,y)=>x-y); return a[Math.floor(a.length/2)]; },
-  dev(){ const d = (TNC.devIn||[]).find(x => x.sel); return d ? d.name : ''; },
-  add(v){
-    this.hist.push(v); if (this.hist.length > 30) this.hist.shift();
-    this.since.push(v);
-    if ($('#mAuto').checked && this.since.length >= 8 && !this.busy) {
-      const a = this.since.slice().sort((x,y)=>x-y), med = a[Math.floor(a.length/2)];
-      this.since = [];
-      if (med > 65 || (med < 35 && med > 0)) {
-        let delta = Math.max(-6, Math.min(6, 20*Math.log10(50/med)));
-        delta = Math.round(delta*2)/2;
-        this.change(delta, 'auto', med);
-      }
-    }
+// 3.64.0: the radios on this station: one receive level for each, one color for each in Traffic and on the meters, and which one is
+// transmitting. The host measures and adjusts (RadioLevels in src/host/RadioFeed.cs), so it works with the window closed.
+const RAD = {
+  list:[], conns:[], aprsName:'APRS radio', aprsRadio:'', kiss:false, open:{}, sel:'all', t:null, loaded:false,
+  COLORS:['#C39BFF', '#F0B03C', '#FF8FB1', '#5AA9FF', '#45D0B0', '#E8894A'],
+  color(id){ return id === 'aprs' ? '#69BE28' : id === 'net' ? '#62C6D3' : this.COLORS[Math.max(0, this.conns.findIndex(c => c.id === id)) % this.COLORS.length]; },
+  name(id){ return id === 'aprs' ? this.aprsName : id === 'net' ? 'Internet and links' : (this.conns.find(c => c.id === id) || {}).name || 'A removed radio'; },
+  of(p){ return p.rad || (p.inet || p.lnk || p.dir === 'ig' ? 'net' : 'aprs'); },
+  many(){ return this.conns.some(c => c.packet); },
+  soon(){ clearTimeout(this.t); this.t = setTimeout(() => this.load(), 500); },
+  async load(){
+    const n = this.loadN = (this.loadN || 0) + 1; let r; try { r = await api('/api/radios'); } catch(e){ QUIET(e); return; } if (n !== this.loadN) return;
+    let old = null; try { old = localStorage.getItem('dws.autoLevel'); } catch(e){ QUIET(e); }
+    if (old != null) { try { localStorage.removeItem('dws.autoLevel'); } catch(e){ QUIET(e); } if (old === '0') { try { r = await api('/api/radios', {id:'aprs', auto:false}); } catch(e){ QUIET(e); } } }   // the choice made before 3.64
+    this.take(r);
   },
-  async change(delta, why, med){
-    const name = this.dev();
-    if (!name) { $('#mAutoNote').textContent = 'Start the TNC so CommsUnit knows which sound device is the radio.'; return; }
-    this.busy = true;
-    try {
-      const r = await api('/api/reclevel', {name, delta});
-      this.rec = r; this.show();
-      const moved = Math.abs(r.db - r.before) >= 0.25;
-      if (why === 'auto') {
-        if (moved) { $('#mAutoNote').textContent = `Packets were typically ${med}, so the recording level went ${r.db<r.before?'down':'up'} ${Math.abs(r.db-r.before).toFixed(1)} dB at ${fmtTime()}.`; this.hist = []; }
-        else $('#mAutoNote').textContent = r.db <= r.min+0.1 ? 'The Windows recording level is already at its lowest. Turn down the radio\'s audio output (or the volume knob) to bring packets down.' : 'The Windows recording level is already at its highest. Turn up the radio\'s audio output.';
-      } else { this.hist = []; $('#mAutoNote').textContent = moved ? '' : (r.db <= r.min+0.1 ? 'The Windows recording level is at its lowest.' : 'The Windows recording level is at its highest.'); }
-    } catch(e){ $('#mAutoNote').textContent = e.message; }
-    this.busy = false;
+  take(r){
+    const was = this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName;
+    this.list = r.radios || []; this.conns = r.conns || []; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.kiss = !!r.kiss;
+    if (this.sel !== 'all' && this.sel !== 'aprs' && this.sel !== 'net' && !this.conns.some(c => c.id === this.sel && c.packet)) this.sel = 'all';
+    this.render(); if (!this.loaded || was !== this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName) rerenderTraffic(); this.loaded = true;
   },
-  async read(){ const name = this.dev(); if (!name) return; try { this.rec = await api('/api/reclevel?name='+encodeURIComponent(name)); this.show(); } catch(e){ $('#mRec').textContent = ''; } },
-  show(){ const r = this.rec; $('#mRec').textContent = r ? 'Windows recording level '+r.percent+'%' : ''; }
+  onLevel(r){
+    const x = this.list.find(y => y.id === r.id); if (!x) { this.soon(); return; }
+    const note = x.note !== r.note; Object.assign(x, r); this.render(); if (note) this.soon();   // the Windows level moved: read it again
+  },
+  demo(level, who){ const x = this.list.find(y => y.id === 'aprs'); if (x) { x.level = level; x.typ = -1; x.who = who; this.render(); } },
+  verdict(r){
+    if (r.level < 0) { const c = this.conns.find(y => y.id === r.id); return c && !c.packet ? ['Opens when needed', ''] : ['Waiting for a packet', '']; }
+    if (r.typ < 0) return ['Listening…', ''];
+    return r.typ > 85 ? ['⚠ Too loud', 'bad'] : r.typ < 25 ? ['⚠ Too quiet', 'bad'] : ['Good', 'good'];
+  },
+  tip(r){
+    if (r.level < 0 || r.typ <= 85) return '';
+    const id = r.id === 'aprs' ? this.aprsRadio : (this.conns.find(c => c.id === r.id) || {}).radio, P = PROFILE(id), low = r.limit || (r.rec != null && r.rec <= 1);
+    if (!low && r.auto && id !== 'd878') return '';
+    return `<div class="rtip"><b>Turn ${P && P.type !== 'other' && id !== 'ht' && id !== 'mobile' ? 'the ' + esc(P.short) : 'the radio'}'s volume down${id === 'd878' ? ' to only 1 bar' : ''}.</b> ${low ? 'Windows is already at its lowest recording level.' : r.auto ? 'CommsUnit is lowering the Windows recording level too.' : ''}</div>`;
+  },
+  render(){
+    const box = $('#rxRows'); if (!box) return; $('#rxMeter').hidden = !this.list.length;
+    const at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : '';
+    box.innerHTML = this.list.map(r => {
+      const [v, k] = this.verdict(r), o = !!this.open[r.id], n = Math.min(40, Math.round(r.level / 2.5));
+      return `<div class="rrow${r.level < 0 ? ' idle' : ''}" data-rad="${esc(r.id)}" style="--c:${this.color(r.id)}"><button type="button" class="rh" id="rh_${esc(r.id)}" aria-expanded="${o}"><i class="dot"></i><span class="n">${esc(this.name(r.id))}</span><span class="q ${k}">${v}</span><span class="v">${r.level < 0 ? '--' : r.level}</span><span class="a" aria-hidden="true">${o ? '▾' : '▸'}</span></button>
+        <div class="segs" aria-hidden="true">${Array.from({length:40}, (_, i) => `<i class="${i >= 12 && i < 28 ? 'zone' : ''}${i < n ? ' lit' : ''}${i < n && i >= 34 ? ' hot' : ''}"></i>`).join('')}</div>${this.tip(r)}
+        ${o ? `<div class="rmore"><span class="small muted">${r.level < 0 ? (v === 'Opens when needed' ? 'VARA shows its own receive level while it\'s open.' : 'Nothing heard yet.') : 'Last packet from ' + esc(r.who) + (r.typ >= 0 ? '. Typical level ' + r.typ + '.' : '.')}</span>
+          ${r.dev ? `<label class="check small"><input type="checkbox" id="ra_${esc(r.id)}" data-nosave${r.auto ? ' checked' : ''}> Adjust the Windows recording level for me</label>
+          <div class="lv"><span class="small muted">${r.rec != null ? 'Windows recording level ' + r.rec + '%' : ''}</span><button type="button" class="btn sm" id="rd_${esc(r.id)}" title="Turn the Windows recording level down 3 dB" aria-label="${esc(this.name(r.id))}: recording level down">−</button><button type="button" class="btn sm" id="ru_${esc(r.id)}" title="Turn the Windows recording level up 3 dB" aria-label="${esc(this.name(r.id))}: recording level up">+</button></div>` : ''}
+          ${r.note ? `<span class="small muted">${esc(r.note)}</span>` : ''}</div>` : ''}</div>`; }).join('');
+    if (at && $('#' + CSS.escape(at))) $('#' + CSS.escape(at)).focus({preventScroll:true});
+  },
+  // ---- Traffic: All, each radio that hears packets, and what came over the internet
+  chips(){
+    const b = $('#trRadios'); if (!b) return; b.hidden = !this.many(); if (b.hidden) { this.sel = 'all'; return; }
+    const n = {}; TNC.packets.forEach(p => { const k = this.of(p); n[k] = (n[k] || 0) + 1; });
+    b.innerHTML = [['all', 'All', TNC.packets.length]].concat(['aprs'].concat(this.conns.filter(c => c.packet).map(c => c.id), 'net').map(id => [id, this.name(id), n[id] || 0])).map(([id, nm, k]) => `<button type="button" data-rsel="${esc(id)}" aria-pressed="${this.sel === id}"${id === 'all' ? '' : ` style="--c:${this.color(id)}"`}>${id === 'all' ? '' : '<i></i>'}${esc(nm)} <span>${k}</span></button>`).join('');
+  },
+  chipsSoon(){ if (!this.ct) this.ct = setTimeout(() => { this.ct = null; const f = document.activeElement && document.activeElement.dataset.rsel; this.chips(); if (f) { const x = $(`[data-rsel="${CSS.escape(f)}"]`); if (x) x.focus({preventScroll:true}); } }, 250); },
+  onPacket(ev){
+    const m = /^([^>]+)>([^:]+):([\s\S]*)$/.exec(ev.line || ''); if (!m) return;
+    const p = {rad:ev.conn, dir:ev.tx ? 'tx' : 'rx', ts:ev.ts || Date.now(), src:m[1].replace(/\*$/, ''), dst:m[2].split(',')[0], raw:ev.line, info:m[3], level:ev.level >= 0 ? ev.level : null, desc:[], warn:[], kind:''};
+    TNC.packets.unshift(p); if (TNC.packets.length > 1500) TNC.packets.pop(); if (!TNC.paused) prependPacket(p); this.chipsSoon();
+  },
+  // ---- which radio is transmitting: its TX chip is solid red
+  key:{}, kt:{},
+  keyed(id, on, ts){
+    if (ts && Date.now() - ts > 15000) return;   // an old event, replayed
+    clearTimeout(this.kt[id]); this.key[id] = on; if (on) this.kt[id] = setTimeout(() => this.keyed(id, false), 60000);
+    $$(`[data-txof="${CSS.escape(id)}"]`).forEach(e => { e.classList.toggle('key', on); e.title = on ? 'Transmitting now' : 'Can transmit'; });
+  },
+  pulse(id, ms, ts){ if (ts && Date.now() - ts > 15000) return; this.keyed(id, true); clearTimeout(this.kt[id]); this.kt[id] = setTimeout(() => this.keyed(id, false), ms); }
 };
-$('#mUp').onclick = () => LVL.change(3, 'manual');
-$('#mDown').onclick = () => LVL.change(-3, 'manual');
-$('#mAuto').onchange = () => { try { localStorage.setItem('dws.autoLevel', $('#mAuto').checked ? '1' : '0'); } catch(e){ QUIET(e); } LVL.since = []; $('#mAutoNote').textContent = $('#mAuto').checked ? 'After every 8 packets CommsUnit nudges the recording level toward 50 (at most 6 dB at a time).' : ''; };
-try { $('#mAuto').checked = localStorage.getItem('dws.autoLevel') === '1'; } catch(e){ QUIET(e); }
+$('#rxRows').addEventListener('click', async e => {
+  const b = e.target.closest('button'), id = b && b.closest('[data-rad]').dataset.rad; if (!b) return;
+  if (b.classList.contains('rh')) { RAD.open[id] = !RAD.open[id]; RAD.render(); return; }
+  try { RAD.take(await api('/api/radios', {id, delta:b.id.startsWith('rd_') ? -3 : 3})); } catch(x){ toast(x.message, true); }
+});
+$('#rxRows').addEventListener('change', async e => { const id = e.target.closest('[data-rad]').dataset.rad; try { RAD.take(await api('/api/radios', {id, auto:e.target.checked})); } catch(x){ toast(x.message, true); } });
+$('#trRadios').addEventListener('click', e => { const b = e.target.closest('[data-rsel]'); if (!b) return; RAD.sel = b.dataset.rsel; rerenderTraffic(); const x = $(`[data-rsel="${CSS.escape(RAD.sel)}"]`); if (x) x.focus({preventScroll:true}); });
 
-function setMeter(level, who){
-  const segs = $('#segs').children;
-  const n = Math.min(SEG, Math.round(level/SEG_MAX*SEG));
-  if (level >= peak || Date.now()-peakT > 4000){ peak = level; peakT = Date.now(); }
-  const pk = Math.min(SEG-1, Math.round(peak/SEG_MAX*SEG)-1);
-  for (let i=0;i<SEG;i++){ const s=segs[i]; s.classList.toggle('lit', i<n); s.classList.toggle('hot', i<n && s.classList.contains('hotzone')); s.classList.toggle('peak', i===pk && i>=n); }
-  $('#mVal').textContent = level;
-  $('#mWho').textContent = who;
-  if ($('#wLevel')) { $('#wLevel').textContent = level; $('#wLevelNote').textContent = level<30 ? 'Low: turn the radio volume or Windows recording level up' : level<=70 ? 'Good level' : 'Too high: turn it down'; $('#wLevel').style.color = level>=30&&level<=70 ? 'var(--green)' : 'var(--amber)'; }
-  const typ = LVL.typical();
-  if (typ == null) { $('#mVerdict').textContent = LVL.hist.length ? 'Listening…' : ''; $('#mVerdict').style.color = 'var(--ink2)'; return; }
-  $('#mVerdict').textContent = 'Typical '+typ+': ' + (typ<30 ? 'low, turn it up' : typ<=70 ? 'good' : typ<=100 ? 'a bit hot' : 'too loud, turn it down');
-  $('#mVerdict').style.color = typ>=30 && typ<=70 ? 'var(--green)' : typ>100 ? 'var(--red)' : 'var(--warn)';
+// The setup guide's own level
+function setMeter(level){
+  if (!$('#wLevel')) return;
+  $('#wLevel').textContent = level; $('#wLevelNote').textContent = level<30 ? 'Low: turn the radio volume or Windows recording level up' : level<=70 ? 'Good level' : 'Too high: turn it down'; $('#wLevel').style.color = level>=30&&level<=70 ? 'var(--green)' : 'var(--amber)';
 }
 
 function setRunning(on){
@@ -507,7 +536,8 @@ function setRunning(on){
   $('#chipTnc span').textContent = on ? 'TNC running' : 'TNC stopped'; $('#chipTnc').title = on ? 'Stop the TNC' : 'Start the TNC';
   $('#sendOff').style.display = on ? 'none' : '';
   $('#cfRestart').style.display = on && CF.savedSinceStart ? '' : 'none';
-  renderFacts();
+  renderFacts(); RAD.soon(); if (!on) RAD.keyed('aprs', false);
+  if (typeof CONN !== 'undefined' && $('#connPanel').offsetParent) CONN.render();
 }
 
 function renderFacts(){
@@ -650,6 +680,7 @@ const HDR = /^\[([^\]]+)\]\s+(?:\d\d:\d\d:\d\d\s+)?([A-Z0-9\-]+\*?)>([^:]+):(.*)
 let finishTimer = null;
 function tncLine(text, stream, ts){
   if (/^\s*(DCD|CON)\s+\d+\s*=\s*[01]\s*$/.test(text)) return;
+  { const k = /^\s*PTT\s+\d+\s*=\s*([01])\s*$/.exec(text); if (k) RAD.keyed('aprs', k[1] === '1', ts || Date.now()); }
   // In the pseudo console Windows adds a blank line between most lines, so blank lines can't mark
   // the end of a packet. Show at most one in a row, and let the timer or the next packet end it.
   if (text.trim()==='') { if (TNC.lastBlank) return; TNC.lastBlank = true; conLine('', 'l-dim'); return; }
@@ -663,7 +694,7 @@ function tncLine(text, stream, ts){
   if (/^Available audio output devices/i.test(text)) { TNC.devMode='out'; TNC.devOut=[]; return; }
   if (TNC.devMode && (m = /^\s*(\*?)\s*(\*?)\s*(\d+):\s+(.*?)\s*(\(channel[^)]*\))?\s*$/i.exec(text))) {
     (TNC.devMode==='in'?TNC.devIn:TNC.devOut).push({num:m[3], name:m[4].trim(), sel:!!(m[1]||m[2]), note:m[5]||''});
-    saveDevices(); clearTimeout(LVL.rt); LVL.rt = setTimeout(() => LVL.read(), 1500); return;
+    saveDevices(); RAD.soon(); return;
   }
   if (TNC.devMode && !/^\s*\*?\s*\*?\s*\d+:/.test(text)) TNC.devMode = null;
 
@@ -683,8 +714,7 @@ function tncLine(text, stream, ts){
   if ((m = /^(Digipeater\s+)?([A-Z0-9\-]+)\s+audio level = (\d+)\((\d+)\/(\d+)\)/i.exec(text))) {
     finishPacket();
     TNC.pendingLevel = {call:m[2], digi:!!m[1], level:+m[3]};
-    LVL.add(+m[3]);
-    setMeter(+m[3], (m[1]?'Last packet, repeated by ':'Last packet from ')+m[2]);
+    setMeter(+m[3]); if (typeof DEMO !== 'undefined' && DEMO.playing) RAD.demo(+m[3], m[2]);
     return;
   }
   if ((m = HDR.exec(text))) {
@@ -720,7 +750,7 @@ function finishPacket(){
   p.comment = p.desc.length>1 ? p.desc[p.desc.length-1] : '';
   p.ap = aprsParse(p.raw);
   if (p.ap && p.ap.lat!=null && p.lat==null) { p.lat = p.ap.lat; p.lon = p.ap.lon; }
-  if (p.dir==='tx') { TNC.tx++; TNC.lastTxAt = Date.now(); } else TNC.rx++;
+  if (p.dir==='tx') { TNC.tx++; TNC.lastTxAt = Date.now(); if (RAD.kiss) RAD.pulse('aprs', 1000, p.ts); } else TNC.rx++;
   TNC.packets.unshift(p); if (TNC.packets.length > 1500) TNC.packets.pop();
   if (p.dir!=='tx') {
     const h = TNC.heard[p.src] || (TNC.heard[p.src] = {call:p.src, count:0, first:p.ts});
@@ -745,6 +775,7 @@ setInterval(() => {
 }, 1000);
 
 function isTxPacket(ev){
+  RAD.pulse('is', 1500, ev.ts || Date.now());
   const c = ev.line.indexOf(':'), head = ev.line.slice(0, c), src = head.split('>')[0];
   const p = {dir:'tx', ts:ev.ts, src, raw:ev.line, info:ev.line.slice(c+1), desc:['', 'Sent to APRS-IS: '+(ev.what||'packet')], warn:[], kind:'', inet:true};
   p.ap = aprsParse(ev.line); if (p.ap && p.ap.lat!=null) { p.lat = p.ap.lat; p.lon = p.ap.lon; }
@@ -757,7 +788,7 @@ const LMSG = {seen:new Map(),
     const info = ap.info || '', to = info.slice(1, 10).trim().toUpperCase(), body = info.slice(11), k = ap.src.toUpperCase() + '>' + to + ':' + body;
     const now = Date.now(); for (const [x, t] of this.seen) if (now - t > 30 * 60e3) this.seen.delete(x);
     if (this.seen.has(k)) return; this.seen.set(k, now);
-    if (TNC.packets.some(q => q.info === info && q.src === ap.src && Math.abs((q.ts || 0) - (ts || now)) < 30 * 60e3)) return;   // already heard here
+    if (TNC.packets.some(q => !q.rad && q.info === info && q.src === ap.src && Math.abs((q.ts || 0) - (ts || now)) < 30 * 60e3)) return;   // already heard here
     const ack = /^(ack|rej)[A-Za-z0-9]{1,5}\s*$/i.exec(body), m = /^(.*?)\{([A-Za-z0-9]{1,5})(\}.*)?$/.exec(body);
     const pk = {dir:'rx', ts:ts || now, src:ap.src, raw:line, info, kind:ack ? 'Message ack' : 'Message', warn:[], lnk:isrc === 'is' ? 'APRS-IS' + (via ? ' through ' + via : '') : 'Heard by ' + (via || 'a linked station'),
       desc:['', ack ? (ack[1].toLowerCase() === 'ack' ? 'Ack' : 'Reject') + ' to ' + to : 'Message to ' + to + ': ' + (m ? m[1] : body).trim() + (m ? '  (number ' + m[2] + ')' : '')]};
@@ -766,17 +797,19 @@ const LMSG = {seen:new Map(),
   }
 };
 function pktHtml(p){
+  const rid = RAD.of(p), rtag = RAD.many() && rid !== 'net' ? `<span class="tag rad" style="--c:${RAD.color(rid)}">${esc(RAD.name(rid))}</span>` : '';
   const tag = p.lnk ? `<span class="tag ig" title="Not heard by this station's radio">${esc(p.lnk)}</span>` : p.inet ? '<span class="tag tx">Sent to APRS-IS</span>' : p.dir==='tx' ? '<span class="tag tx">Sent</span>' : p.dir==='ig' ? '<span class="tag ig">IGate</span>' : '';
   const dd = p.lat!=null && MY.lat!=null ? ` &nbsp;<span style="color:var(--ink)">${fmtDist(distKm(MY.lat,MY.lon,p.lat,p.lon))} ${compass(bearing(MY.lat,MY.lon,p.lat,p.lon))}</span>` : '';
   const mk = p.ap && p.ap.lat!=null ? (p.ap.obj ? 'obj:'+p.ap.obj : p.ap.src) : null;
   const pos = p.lat!=null ? `<div class="d">${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}  ${toGrid(p.lat,p.lon)}${dd}${mk && p.dir!=='tx' ? ` <button class="btn sm ghost" data-mapit="${esc(mk)}">Map it</button>` : ''}</div>` : '';
   const desc = p.desc.slice(1).filter(d => !/^[NS] \d+ [\d.]+, [EW]/.test(d)).map(d=>`<div class="d">${esc(d)}</div>`).join('');
-  return `<div class="h"><span class="call" data-call="${esc(p.src)}">${esc(p.src)}</span>${tag}<span class="kind">${esc(p.kind||'')}</span>
+  return `<div class="h"><span class="call" data-call="${esc(p.src)}">${esc(p.src)}</span>${rtag}${tag}<span class="kind">${esc(p.kind||'')}</span>
     ${p.level!=null?`<span class="lvl">level ${p.level}${p.heardVia?' via '+esc(p.heardVia):''}</span>`:''}<span class="t">${fmtTime(p.ts)}</span></div>
     ${pos}${desc}${p.warn.map(w=>`<div class="w">${esc(w)}</div>`).join('')}<div class="raw">${esc(p.raw)}</div>`;
 }
-function matchesFilter(p){ const f=TNC.filter; return !f || (p.raw+' '+p.desc.join(' ')).toLowerCase().includes(f); }
+function matchesFilter(p){ if (RAD.sel !== 'all' && RAD.of(p) !== RAD.sel) return false; const f=TNC.filter; return !f || (p.raw+' '+p.desc.join(' ')).toLowerCase().includes(f); }
 function prependPacket(p){
+  RAD.chipsSoon();
   if (!matchesFilter(p)) return;
   $('#trEmpty') && ($('#trEmpty').style.display='none');
   const d = document.createElement('div'); d.className = 'pkt '+(p.dir==='rx'?'':p.dir); d.innerHTML = pktHtml(p);
@@ -784,7 +817,8 @@ function prependPacket(p){
   while (list.children.length > 301) list.removeChild(list.lastChild);
 }
 function rerenderTraffic(){
-  const list = $('#trList'); list.innerHTML = '<div class="empty" id="trEmpty">'+(TNC.packets.length?'Nothing matches the filter.':'Start the TNC. Decoded packets appear here, newest at the top.')+'</div>';
+  RAD.chips();
+  const list = $('#trList'); list.innerHTML = '<div class="empty" id="trEmpty">'+(TNC.packets.length?(TNC.filter?'Nothing matches the filter.':'Nothing from this one yet.'):'Start the TNC. Decoded packets appear here, newest at the top.')+'</div>';
   TNC.packets.slice(0,300).reverse().forEach(prependPacket);
 }
 $('#trFilter').oninput = e => { TNC.filter = e.target.value.trim().toLowerCase(); rerenderTraffic(); };

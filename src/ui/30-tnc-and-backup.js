@@ -52,7 +52,7 @@ const KTNC = {
   cfg:null,
   async load(){ try { this.cfg = await api('/api/kisstnc'); } catch(e){ return; } this.show(); },
   // 3.34: a KISS TNC decodes in the radio, so there's no receive audio for CommsUnit to measure
-  meter(){ const m = $('#rxMeter'); if (m) m.hidden = !!(this.cfg && this.cfg.type === 'kiss'); },
+  meter(){ RAD.soon(); },
   show(){ this.meter();
     const c = this.cfg; if (!c) return;
     $$('[name=tncType]').forEach(r => r.checked = r.value === c.type);

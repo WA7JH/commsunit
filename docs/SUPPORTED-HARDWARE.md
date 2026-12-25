@@ -11,6 +11,8 @@ Anything not listed still works through **Other radio**, **Other handheld** or *
 | Radio | How it connects | CommsUnit can tune it | Tested |
 | --- | --- | --- | --- |
 | AnyTone AT-D578UV (Plus, Pro, III) | Digirig with the D578 CAT cable (recommended), Digirig, SignaLink, Mobilinkd TNC4, serial PTT cable | Yes, with the Digirig CAT cable (side A, VFO, analog FM) | Yes: tuning and push to talk |
+| AnyTone AT-D878UV | Digirig (recommended), Mobilinkd TNC4, SignaLink. Set the volume to **only 1 bar** and turn the **squelch off** | No | Yes: packet with a Digirig, and with a Mobilinkd TNC4 over USB, send and receive |
+| Baofeng UV-5R (pick **Other handheld**) | Digirig, Mobilinkd TNC4, SignaLink | No | Yes: with a Digirig, send and receive |
 | Kenwood TH-D75 | Built-in TNC over USB or Bluetooth (KISS), Digirig, Mobilinkd | Yes, over its other link (USB or Bluetooth) | Yes: KISS over USB (send and receive) and tuning over Bluetooth. Tuning over USB needs 3.46.2 |
 | Kenwood TH-D74 | As the TH-D75 | Yes | No |
 | BTECH UV-PRO | Built-in TNC over Bluetooth (KISS) | Not yet | Yes: KISS over Bluetooth, send and receive |
@@ -34,7 +36,7 @@ A radio CommsUnit can tune can be shared: one connection can carry Winlink and P
 | Digirig Mobile | Any connection | RTS on its COM port, or CAT with a CAT cable | Its CP210x COM port paired with its own sound card (they're in the same box) |
 | SignaLink USB | Any connection | The SignaLink keys on sound | Its USB Audio CODEC sound card |
 | A radio's own USB port | Any connection | CAT (CommsUnit also tunes) | The radio's sound card paired with its COM port |
-| Mobilinkd TNC4 | Winlink or Packet by packet, APRS | The TNC4 | Its Bluetooth name, or its USB port |
+| Mobilinkd TNC4 (tested over USB; Bluetooth not yet) | Winlink or Packet by packet, APRS | The TNC4 | Its Bluetooth name, or its USB port |
 | A radio's built-in TNC | Winlink or Packet by packet, APRS | The radio | The radio's Bluetooth name, or its USB port |
 | Other KISS TNC (TinyTrak, Kantronics, TNC-Pi…) | Winlink or Packet by packet, APRS | The TNC | Picked by hand |
 | AIOC, Masters Communications DRA, CM108 adapters | APRS only (Dire Wolf keys them) | The adapter's GPIO pin | Their sound card |

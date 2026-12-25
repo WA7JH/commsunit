@@ -189,7 +189,7 @@ namespace CommsUnit
                 Shape(c);
             }
             var clash = DeviceClash((System.Collections.IEnumerable)list); if (clash != null) throw new Exception(clash);
-            Settings.Set("connections", Program.Json.Serialize(list));
+            Settings.Set("connections", Program.Json.Serialize(list)); DeviceWatch.Saved();
             DataLinks.Reload();
         }
         // Finding VARA: the usual install folders, or a path you chose.
@@ -208,7 +208,7 @@ namespace CommsUnit
             var st = new Dictionary<string, object>();
             foreach (var l in DataLinks.All()) st[l.Key] = l.Status();
             return new Dictionary<string, object> { { "list", List() }, { "status", st }, { "aprsName", AprsName }, { "aprsRadio", Settings.Get("aprsRadio") ?? "" }, { "aprsIfc", Settings.Get("aprsIfc") ?? "" },
-                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "varaFmNow", List().Where(c => S(c, "id").Length > 0).GroupBy(c => S(c, "id")).ToDictionary(g => g.Key, g => (object)VaraCopy.FmNow(VaraCopy.Dir(g.Key, "fm"))) }, { "varaFmBase", FindVara("fm") == null ? "" : VaraCopy.GetFm(Path.GetDirectoryName(FindVara("fm"))) }, { "fake", Devices.Fake }, { "notice", Notice },
+                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "varaFmNow", List().Where(c => S(c, "id").Length > 0).GroupBy(c => S(c, "id")).ToDictionary(g => g.Key, g => (object)VaraCopy.FmNow(VaraCopy.Dir(g.Key, "fm"))) }, { "varaFmBase", FindVara("fm") == null ? "" : VaraCopy.GetFm(Path.GetDirectoryName(FindVara("fm"))) }, { "fake", Devices.Fake }, { "notice", Notice }, { "lost", DeviceWatch.Lost() },
                 { "dw", DataLinks.Copies().Select(d => Tuple.Create(d.ConnId, d.Status())).Concat(DataLinks.Tncs().Select(t => Tuple.Create(t.ConnId, t.Status()))).ToDictionary(x => x.Item1, x => (object)x.Item2) }, { "ports", new Dictionary<string, object> { { "base", Ports.Base }, { "vara", Ports.VaraBase }, { "std", Ports.Std }, { "aprsAgw", Agw.Port } } } };
         }
     }
@@ -481,8 +481,20 @@ namespace CommsUnit
         {
             if (!Ready) return false; if (raw == null) return true;
             lock (wgate) { if (io != null) { io.Write(raw, 0, raw.Length); io.Flush(); } else if (sp != null) sp.Write(raw, 0, raw.Length); else return false; }
+            Sent(raw);
             return true;
         }
+        // 3.64.0: a frame on its way out, for Traffic and the TX chip. The TNC keys the radio, so how long it's on the air is worked out.
+        int airing;
+        void Sent(byte[] raw)
+        {
+            if (raw.Length < 18 || raw[0] != 0xC0 || (raw[1] & 0x0F) != 0) return;
+            var ax = new MemoryStream(); for (int i = 2; i < raw.Length && raw[i] != 0xC0; i++) { if (raw[i] == 0xDB && i + 1 < raw.Length) { i++; ax.WriteByte(raw[i] == 0xDC ? (byte)0xC0 : (byte)0xDB); } else ax.WriteByte(raw[i]); }
+            var t = RadioLevels.Text(ax.ToArray()); if (t != null) RadioLevels.Packet(ConnId, true, t, -1);
+            Keyed(true); Interlocked.Increment(ref airing); int ms = 400 + (int)(raw.Length * 8 / 1.2);
+            ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(ms); if (Interlocked.Decrement(ref airing) == 0) Keyed(false); });
+        }
+        void Keyed(bool on) { Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", ConnId }, { "ptt", on }, { "ts", Jobs.Now() } }); }
         void Pub() { Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", ConnId } }); }
         void Run()
         {
@@ -529,14 +541,14 @@ namespace CommsUnit
                 for (int i = 0; i < n; i++)
                 {
                     byte b = buf[i];
-                    if (b == 0xC0) { if (inFrame && frame.Length > 1) { var f = frame.ToArray(); if ((f[0] & 0x0F) == 0) { var ax = new byte[f.Length - 1]; Array.Copy(f, 1, ax, 0, ax.Length); try { Server.Heard(ax); } catch (Exception qx) { Noticed.Note(qx); } } } frame.SetLength(0); inFrame = true; esc = false; continue; }
+                    if (b == 0xC0) { if (inFrame && frame.Length > 1) { var f = frame.ToArray(); if ((f[0] & 0x0F) == 0) { var ax = new byte[f.Length - 1]; Array.Copy(f, 1, ax, 0, ax.Length); try { var tx = RadioLevels.Text(ax); if (tx != null) RadioLevels.Packet(ConnId, false, tx, -1); Server.Heard(ax); } catch (Exception qx) { Noticed.Note(qx); } } } frame.SetLength(0); inFrame = true; esc = false; continue; }
                     if (!inFrame) continue;
                     if (esc) { frame.WriteByte(b == 0xDC ? (byte)0xC0 : b == 0xDD ? (byte)0xDB : b); esc = false; }
                     else if (b == 0xDB) esc = true; else frame.WriteByte(b);
                 }
             }
         }
-        void Close() { try { if (sp != null) sp.Close(); } catch (Exception qx) { Noticed.Note(qx); } sp = null; try { if (io != null) io.Close(); } catch (Exception qx) { Noticed.Note(qx); } io = null; }
+        void Close() { Serial.Drop(sp); sp = null; try { if (io != null) io.Close(); } catch (Exception qx) { Noticed.Note(qx); } io = null; }
         public void Stop() { stop = true; Close(); try { Server.Stop(); } catch (Exception qx) { Noticed.Note(qx); } if (th != null) th.Join(3000); }
         public Dictionary<string, object> Status() { return new Dictionary<string, object> { { "state", State }, { "detail", Detail }, { "agw", AgwPort }, { "ready", Ready }, { "index", Index }, { "tnc", true } }; }
     }
@@ -574,9 +586,10 @@ namespace CommsUnit
         void OnOut(string text)
         {
             if (text == null) return;
-            try { foreach (var ln in text.Split('\n')) WlSession.OnDw(ln, ConnId); } catch (Exception qx) { Noticed.Note(qx); }
+            try { foreach (var ln in text.Split('\n')) { WlSession.OnDw(ln, ConnId); RadioLevels.OnLine(ConnId, ln); } } catch (Exception qx) { Noticed.Note(qx); }
             if (!Ready && text.IndexOf("Ready to accept AGW client", StringComparison.Ordinal) >= 0) { Ready = true; State = "ready"; Detail = "Dire Wolf ready on port " + AgwPort; Pub(); var cid = ConnId; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.CopyReady(cid); } catch (Exception qx) { Noticed.Note(qx); } }); }
             var m = PttLine.Match(text);
+            if (m.Success && Ptt == null) Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", ConnId }, { "ptt", m.Groups[2].Value == "1" }, { "ts", Jobs.Now() } });
             if (m.Success && Ptt != null)
             {
                 bool on = m.Groups[2].Value == "1";
@@ -846,11 +859,22 @@ namespace CommsUnit
             if (test == "level")
             {
                 string dev = S(b, "adevIn"); if (dev.Length == 0) { r["ok"] = false; r["detail"] = "No sound card chosen."; return; }
-                int peak = Levels.Listen(dev, 3000); r["level"] = peak;
+                int peak = Levels.Listen(dev, 3000);
+                // 3.64.0: too loud: turn the Windows recording level down here, before anything is decoded
+                double down = 0; bool lowest = false; string idv = S(b, "id");
+                if (RadioLevels.Auto(idv.Length > 0 ? idv : "new"))
+                    for (int i = 0; i < 5 && peak > 80; i++)
+                    {
+                        var x = RecLevel.Change(dev, peak >= 98 ? -6 : Math.Max(-6, 20 * Math.Log10(60.0 / peak))); double by = Convert.ToDouble(x["before"], ci) - Convert.ToDouble(x["db"], ci);
+                        if (by < 0.25) { lowest = true; break; }
+                        down += by; Thread.Sleep(200); int p2 = Levels.Listen(dev, 1200); if (p2 < 0) break; peak = p2;
+                    }
+                r["level"] = peak;
                 if (peak < 0) { r["ok"] = false; r["detail"] = "Couldn't open " + dev + " (in use by another program, or unplugged)."; return; }
                 r["ok"] = true;
-                r["detail"] = peak < 2 ? "Nothing heard. Open the radio's squelch or tune to a busy frequency, then test again. If it stays silent, check the cable and the sound card's recording level." : peak > 90 ? "Very loud (" + peak + "%). Turn the radio's volume or the recording level down a little." : "Hearing the radio (" + peak + "% peak).";
-                if (peak < 2) r["warn"] = true;
+                r["detail"] = peak < 2 ? "Nothing heard. Open the radio's squelch or tune to a busy frequency, then test again. If it stays silent, check the cable and the sound card's recording level." : peak > 80 ? "Too loud (" + peak + "%). " + (lowest ? "Windows is already at its lowest recording level. " : "") + "Turn the radio's volume down" + (S(b, "radio") == "d878" ? " to only 1 bar" : "") + ", then test again."
+                    : "Hearing the radio (" + peak + "% peak)." + (down > 0 ? " It was too loud, so CommsUnit turned the Windows recording level down " + down.ToString("0.0", ci) + " dB." : "");
+                if (peak < 2 || peak > 80) r["warn"] = true;
                 return;
             }
             if (test == "kiss")
@@ -868,8 +892,10 @@ namespace CommsUnit
                         int n = 0; try { n = sp.Read(buf, 0, buf.Length); } catch (TimeoutException) { }
                         for (int i = 0; i < n; i++) if (buf[i] == 0xC0) { fend++; if (fend % 2 == 0) frames++; }
                     }
-                    r["ok"] = true; r["frames"] = frames;
-                    r["detail"] = com + " opened" + (frames > 0 ? " and " + frames + " packet" + (frames == 1 ? " came" : "s came") + " in from the TNC." : ". No packets in 10 seconds: fine on a quiet channel. Make sure the radio is in KISS mode.");
+                    r["ok"] = true; r["frames"] = frames; bool own = S(b, "ifc").StartsWith("mobilinkd") || S(b, "ifc") == "tnc-other";   // a TNC of its own, not one in a radio
+                    if (frames == 0) r["warn"] = true;
+                    r["detail"] = com + " opened" + (frames > 0 ? " and " + frames + " packet" + (frames == 1 ? " came" : "s came") + " in from the TNC."
+                        : ", but no packets in 10 seconds. That's normal on a quiet channel. " + (own ? "To hear some, put the radio on a busy frequency with its squelch off and its volume up a little, and check the cable." : "Make sure the radio is in KISS mode."));
                 }
                 return;
             }
@@ -948,7 +974,7 @@ namespace CommsUnit
                 }
                 catch (Exception ex) { return ex.Message; }
             }
-            public void Close() { try { if (sp != null) { sp.RtsEnable = sp.DtrEnable = false; sp.Close(); } } catch (Exception qx) { Noticed.Note(qx); } try { if (cat != null) cat.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
+            public void Close() { try { if (sp != null) sp.RtsEnable = sp.DtrEnable = false; } catch (Exception qx) { Noticed.Note(qx); } Serial.Drop(sp); sp = null; try { if (cat != null) cat.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
             public bool CanTune { get { return cat != null && cat.CanTune; } }
             public bool Tune(double mhz) { return cat != null && cat.Tune(mhz); }
             public string TuneError { get { return cat == null ? null : cat.TuneError; } }
@@ -964,7 +990,7 @@ namespace CommsUnit
                     holder = on ? who : null;
                     if (sp != null) { if (Method == "rts") sp.RtsEnable = on; else sp.DtrEnable = on; }
                     if (cat != null) cat.Key(on);
-                    Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", ConnId }, { "ptt", on } });
+                    Events.Publish(new Dictionary<string, object> { { "type", "conn" }, { "key", ConnId }, { "ptt", on }, { "ts", Jobs.Now() } });
                     return true;
                 }
             }
@@ -1000,7 +1026,7 @@ namespace CommsUnit
             var want = new Dictionary<string, string>(); foreach (var c in list) want[Connections.S(c, "id")] = FullSig(c, call);
             List<string> gone; lock (links) gone = sigs.Keys.Where(id => !want.ContainsKey(id) || want[id] != sigs[id]).ToList();
             foreach (var id in gone) StopConn(id);
-            foreach (var c in list) { string id = Connections.S(c, "id"); bool have; lock (links) have = sigs.ContainsKey(id); if (!have) StartConn(c, call, want[id]); }
+            foreach (var c in list) { string id = Connections.S(c, "id"); bool have; lock (links) have = sigs.ContainsKey(id); if (!have && !DeviceWatch.IsLost(id)) StartConn(c, call, want[id]); }
             lock (links) foreach (var c in list) { DwCopy d; TncConn tn; if (tncs.TryGetValue(Connections.S(c, "id"), out tn)) tn.Name = Connections.S(c, "name"); if (copies.TryGetValue(Connections.S(c, "id"), out d)) d.Name = Connections.S(c, "name"); foreach (var v in links.Values.Where(v => v.ConnId == Connections.S(c, "id"))) v.Name = Connections.S(c, "name"); }
             Agw.SetCopies(Copies(), Tncs());
         }
@@ -1754,7 +1780,7 @@ namespace CommsUnit
                             else
                             {
                                 cli.EndConnect(ar); cli.NoDelay = true; ns = cli.GetStream(); registered = ""; lastError = "";
-                                rd = new Thread(Reader) { IsBackground = true, Name = "agw" }; rd.Start(); main = fresh = true;
+                                var mine = cli; rd = new Thread(() => Reader(mine)) { IsBackground = true, Name = "agw" }; rd.Start(); main = fresh = true;
                             }
                         }
                         catch (Exception e) { cli = null; ns = null; lastError = "Couldn't reach Dire Wolf's AGW port: " + e.Message; }
@@ -1811,7 +1837,7 @@ namespace CommsUnit
                     b.cli = new TcpClient(); var ar = b.cli.BeginConnect("127.0.0.1", b.Port, null, null);
                     if (!ar.AsyncWaitHandle.WaitOne(3000) || !b.cli.Connected) { b.cli.Close(); b.cli = null; b.Err = "Dire Wolf's AGW port " + b.Port + " didn't answer."; return false; }
                     b.cli.EndConnect(ar); b.cli.NoDelay = true; b.ns = b.cli.GetStream(); b.Reg = ""; b.Err = "";
-                    var bb = b; new Thread(() => BackReader(bb)) { IsBackground = true, Name = "agw-" + b.Base }.Start();
+                    var bb = b; var mine = b.cli; new Thread(() => BackReader(bb, mine)) { IsBackground = true, Name = "agw-" + b.Base }.Start();
                 }
                 catch (Exception e) { b.cli = null; b.ns = null; b.Err = "Couldn't reach Dire Wolf's AGW port: " + e.Message; return false; }
             }
@@ -1820,14 +1846,16 @@ namespace CommsUnit
             if (!string.IsNullOrEmpty(me)) try { Write(b.Base, 'X', 0, me, "", null); b.Reg = me; } catch (Exception qx) { Noticed.Note(qx); }
             return true;
         }
-        static void BackReader(Back b)
+        // 3.64.0: a reader belongs to one link. A link that had already been replaced used to take the new one down with it, and the radio
+        // stayed "getting ready".
+        static void BackReader(Back b, TcpClient mine)
         {
             var h = new byte[36];
             try
             {
                 while (true)
                 {
-                    NetworkStream st; lock (b) st = b.ns; if (st == null) return;
+                    NetworkStream st; lock (b) st = b.cli == mine ? b.ns : null; if (st == null) return;
                     if (!ReadAll(st, h, 36)) break;
                     int len = BitConverter.ToInt32(h, 28); if (len < 0 || len > 65536) break;
                     var data = new byte[len]; if (len > 0 && !ReadAll(st, data, len)) break;
@@ -1835,6 +1863,7 @@ namespace CommsUnit
                 }
             }
             catch (Exception qx) { Noticed.Note(qx); }
+            lock (b) if (b.cli != mine) return;
             CloseBack(b, "*** Link to that connection's Dire Wolf closed");
             lock (radioPorts) radioPorts.RemoveAll(r => Convert.ToInt32(r["n"]) / 10 * 10 == b.Base);
             Push(null);
@@ -1846,14 +1875,14 @@ namespace CommsUnit
             Events.Publish(new Dictionary<string, object> { { "type", "agwLine" }, { "id", s.Id }, { "line", l } });
         }
         static void Push(Sess s) { Events.Publish(new Dictionary<string, object> { { "type", "agwState" }, { "state", State(false) } }); }
-        static void Reader()
+        static void Reader(TcpClient mine)
         {
             var h = new byte[36];
             try
             {
                 while (true)
                 {
-                    NetworkStream st; lock (gate) st = ns; if (st == null) return;
+                    NetworkStream st; lock (gate) st = cli == mine ? ns : null; if (st == null) return;
                     if (!ReadAll(st, h, 36)) break;
                     int len = BitConverter.ToInt32(h, 28); if (len < 0 || len > 65536) break;
                     var data = new byte[len]; if (len > 0 && !ReadAll(st, data, len)) break;
@@ -1861,7 +1890,7 @@ namespace CommsUnit
                 }
             }
             catch (Exception qx) { Noticed.Note(qx); }
-            lock (gate) { try { if (cli != null) cli.Close(); } catch (Exception qx) { Noticed.Note(qx); } cli = null; ns = null; registered = ""; }
+            lock (gate) { if (cli != mine) return; try { if (cli != null) cli.Close(); } catch (Exception qx) { Noticed.Note(qx); } cli = null; ns = null; registered = ""; }
             lock (radioPorts) radioPorts.RemoveAll(r => Convert.ToInt32(r["n"]) < 10);
             lock (sessions) foreach (var s in sessions.Values.ToList()) if (s.RadioPort < 10 && s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed (the TNC stopped?)"); }
             Push(null);
@@ -1968,8 +1997,10 @@ namespace CommsUnit
             if (lines) lock (sessions) d["lines"] = s.Lines.ToList();
             return d;
         }
+        static long version = Jobs.Now();   // 3.64.0: two updates at once could reach the window in the wrong order, and it kept the older one
         public static Dictionary<string, object> State(bool lines)
         {
+            long v = Interlocked.Increment(ref version);
             bool up; lock (gate) up = cli != null && ns != null;
             List<Dictionary<string, object>> ss; lock (sessions) ss = sessions.Values.OrderBy(x => x.Started).Select(x => SessInfo(x, lines)).ToList();
             List<Dictionary<string, object>> rp; lock (radioPorts) rp = radioPorts.ToList();
@@ -1982,7 +2013,7 @@ namespace CommsUnit
                 int ag; string why; bool rdy = DataLinks.PacketReady(id, out ag, out why);
                 rp.Add(new Dictionary<string, object> { { "n", bs >= 0 ? bs : --none }, { "name", Connections.S(c, "name") }, { "packet", true }, { "aprs", false }, { "off", rdy || why.Length == 0 ? "getting ready" : why } });
             }
-            return new Dictionary<string, object> { { "agwPort", Port }, { "linked", up }, { "tnc", Jobs.TncRunning }, { "call", Station.Call() ?? "" }, { "accept", Accept }, { "radioPorts", rp }, { "sessions", ss }, { "error", lastError } };
+            return new Dictionary<string, object> { { "v", v }, { "agwPort", Port }, { "linked", up }, { "tnc", Jobs.TncRunning }, { "call", Station.Call() ?? "" }, { "accept", Accept }, { "radioPorts", rp }, { "sessions", ss }, { "error", lastError } };
         }
     }
 }

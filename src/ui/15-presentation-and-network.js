@@ -176,7 +176,7 @@ const IFX_STEPS = {
   'cm108': ['Dire Wolf keys the radio with the adapter\'s GPIO pin (pin 3 unless you change it by hand).'],
   'scu17': ['Install Yaesu\'s SCU-17 driver first.', 'Push to talk uses the Standard COM port; the Enhanced one is for CAT.'],
   'mobilinkd-bt': ['Charge the TNC4 and turn it on.', 'Pair it with this computer: <b>Settings › Bluetooth &amp; devices › Add device</b> in Windows. It shows as <b>Mobilinkd TNC4</b>.', 'Connect it to the radio with the Mobilinkd cable for that radio. Leave the radio\'s squelch open.'],
-  'mobilinkd-usb': ['Connect the TNC4 to this computer with a USB-C data cable (not a charge-only one).', 'Connect it to the radio with the Mobilinkd cable for that radio. Leave the radio\'s squelch open.']
+  'mobilinkd-usb': ['Turn the TNC4 on, and connect it to this computer with a USB-C data cable (not a charge-only one).', 'Connect it to the radio with the Mobilinkd cable for that radio. Leave the radio\'s squelch open.']
 };
 const D7X_KISS = (n, via) => [
   `<b>Menu 983</b> (KISS interface): <b>${via === 'bt' ? 'Bluetooth' : 'USB'}</b>.`,
@@ -193,6 +193,10 @@ const PROFILES = [
       '<b>Menu › Settings › Radio Set › Ana Sq Level › An SQ OFF</b>. This keeps the squelch open, so the start of each packet isn\'t cut off.',
       '<b>Menu › Settings › Radio Set › Hand Type › Uart-Det</b> (the default). If there\'s no sound, also check <b>Mic Spk Set</b>: it should be on channel <b>A</b>. Menu numbers differ between firmware versions, so go by the names.', 'Use side <b>A</b> in <b>VFO mode</b>, on <b>analog FM</b>, <b>simplex</b> (no repeater shift).', 'Turn the radio\'s own APRS off on that side.'],
            '*':['Use an analog FM channel or VFO, and turn the radio\'s own APRS off on that side.']}},
+  {id:'d878', name:'AnyTone AT-D878UV', short:'878', type:'ht', vhf:true, ifaces:['digirig', 'mobilinkd-usb', 'mobilinkd-bt', 'signalink', 'vox'], rec:'digirig',
+    steps:{'*':['<b class="warnstep">Set the radio\'s volume to only 1 bar.</b> This radio is very loud into an interface.',
+      '<b class="warnstep">Turn the squelch off:</b> <b>Menu › Settings › Radio Set › AnaSqLevel › Off</b> (or 0). Menu names differ a little between firmware versions.',
+      'Use an <b>analog FM</b>, <b>simplex</b> channel or VFO, with no tone.', 'Turn <b>VOX</b> off, and turn the radio\'s own <b>APRS</b> off.', 'The cable is the two-pin kind made for Baofeng and Kenwood handhelds.']}},
   {id:'thd75', name:'Kenwood TH-D75', short:'TH-D75', type:'ht', vhf:true, bt:/TH-?D75/i, usbVid:'2166', usbName:/TH-?D75|JVC|KENWOOD/i, ifaces:['tnc-usb', 'tnc-bt', 'digirig', 'mobilinkd-bt'], rec:'tnc-usb', tune:'thd75',
     steps:{'tnc-usb':D7X_KISS('TH-D75', 'usb').concat(['Optional: turn on Bluetooth too (<b>Menu 930</b>) and pair the radio, so CommsUnit can tune it over Bluetooth while KISS uses the cable.']), 'tnc-bt':D7X_KISS('TH-D75', 'bt').concat(['Optional: connect the USB-C cable too, so CommsUnit can tune the radio over USB while KISS uses Bluetooth.'])},
     quirks:['Over Bluetooth the radio can miss the first command after a quiet spell; CommsUnit wakes it and tries again.']},

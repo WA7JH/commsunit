@@ -328,6 +328,16 @@ namespace CommsUnit
                     case "/sym0.png": ServeResource(s, "sym0.png", "image/png"); return;
                     case "/sym1.png": ServeResource(s, "sym1.png", "image/png"); return;
                     case "/sym2.png": ServeResource(s, "sym2.png", "image/png"); return;
+                    case "/api/radios":   // 3.64.0: each radio's receive level
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string id = Str(b, "id") ?? "";
+                                if (b.ContainsKey("auto")) RadioLevels.SetAuto(id, Bool(b, "auto"));
+                                if (b.ContainsKey("delta")) RadioLevels.ByHand(id, Convert.ToDouble(b["delta"], System.Globalization.CultureInfo.InvariantCulture));
+                            }
+                            SendJson(s, RadioLevels.Get()); return;
+                        }
                     case "/api/reclevel":
                         {
                             var b = r.Method == "POST" ? Body(r) : new Dictionary<string, object>();

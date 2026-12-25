@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.63.2.0")]
+[assembly: AssemblyVersion("3.64.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.63.2.0")]
+[assembly: AssemblyFileVersion("3.64.0.0")]
 
 namespace CommsUnit
 {
@@ -256,6 +256,7 @@ namespace CommsUnit
             }
             else Log.Write("Self-test OK");
 
+            DeviceWatch.Init();
             try { Connections.Migrate(); } catch (Exception ex) { Log.Write("Connections: couldn't move to the 3.32 layout: " + ex.Message); }
             // A serial KISS TNC that's been set up starts on its own, like Dire Wolf with a sound card.
             if (Background || Settings.Get("autoStart") == "true" || (KissTnc.Enabled && !string.IsNullOrEmpty(Settings.Get("kissCom")) && Settings.Get("kissAuto") != "false"))
@@ -1058,9 +1059,10 @@ namespace CommsUnit
                 }
             }
             catch (Exception qx) { Noticed.Note(qx); }
-            lock (units) units[id] = res;
+            if (res != null) lock (units) units[id] = res;   // 3.64.0: not a miss, or a device looked up while unplugged stayed unknown
             return res;
         }
+        public static void ForgetUnits() { lock (units) units.Clear(); }
         static void Vid(Dictionary<string, object> d, string id)
         {
             var u = System.Text.RegularExpressions.Regex.Match((id ?? "").ToUpperInvariant(), @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})");
@@ -1656,7 +1658,7 @@ namespace CommsUnit
         {
             if (job.Tool == "direwolf")
             {
-                DwLog(text); WinService.OnDwLine(text);
+                DwLog(text); WinService.OnDwLine(text); if (!job.IsCalibration && job.Kiss == null) RadioLevels.OnLine("aprs", text);
                 if (!job.IsCalibration)
                 {
                     var km = System.Text.RegularExpressions.Regex.Match(text, @"Ready to accept KISS TCP client.* on port (\d+)");

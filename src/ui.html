@@ -167,22 +167,26 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 
 .meter{background:var(--well);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px 12px}
 .meter[hidden]{display:none}
+.meter h2{margin:0 0 2px;font-size:17px}.meter>p{margin:0}
+.rrow{border-top:1px solid var(--line)}.rrow:first-child{border-top:0}.rrow.idle .segs{opacity:.45}
+.rh{display:grid;grid-template-columns:11px minmax(0,1fr) auto minmax(38px,auto) 14px;gap:10px;align-items:center;width:100%;background:none;border:0;padding:12px 0 8px;text-align:left;color:inherit;cursor:pointer;font:inherit}
+.rh .dot{width:11px;height:11px;border-radius:50%;background:var(--c)}.rh .n{font-weight:600;overflow-wrap:anywhere}.rh .q{font-size:12.5px;color:var(--muted)}.rh .q.good{color:var(--green)}.rh .q.bad{color:var(--warn);font-weight:600}.rh .v{font:600 26px/1 var(--display);text-align:right;font-variant-numeric:tabular-nums}.rh .a{color:var(--muted)}
+.rmore{display:grid;gap:8px;padding-bottom:14px}.rmore .lv{display:flex;gap:8px;align-items:center}.rmore .lv span{margin-right:auto}
+.rtip{border:1px solid var(--warn);border-radius:var(--r-sm,5px);padding:8px 12px;margin-bottom:12px;font-size:13.5px}.rtip b{color:var(--warn)}
+.trrad{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}.trrad[hidden]{display:none}
+.trrad button{display:inline-flex;align-items:center;gap:7px;background:var(--well);border:1px solid var(--line2);border-radius:999px;padding:4px 12px;font:600 12.5px var(--body);color:var(--muted);cursor:pointer}.trrad button i{width:9px;height:9px;border-radius:50%;background:var(--c)}.trrad button span{font-weight:400}.trrad [aria-pressed=true]{color:var(--ink);border-color:var(--accent)}
+.rxtx{display:inline-flex;gap:4px;min-width:62px}.rxtx span{font-size:10.5px;font-weight:700;line-height:1;padding:4px 6px;border-radius:5px;border:1px solid;letter-spacing:.03em}.rxtx .rx{color:#5BD98A;border-color:#2f7d50;background:rgba(91,217,138,.12)}.rxtx .tx{color:#FF8E80;border-color:#94443a;background:rgba(242,107,91,.13)}.rxtx .tx.key{background:#D83A2B;border-color:#FF8E80;color:#fff}
+.warnstep{color:var(--warn)}
+.cc-why{font-size:12.5px;color:var(--warn);margin-top:4px}.cc-why.info{color:var(--muted)}
 .wlfrow{display:flex;gap:2px}.wlfrow>button[data-wlbox]{flex:1;min-width:0}.wlfform{border-top:1px solid var(--line);padding:10px 12px;display:grid;gap:8px}
 .wlsesslog{padding:10px 18px 18px;font-size:13px}.wlsesslog .sl{padding:2px 0;overflow-wrap:anywhere}.wlsesslog .sl-err b{color:var(--red)}.wlsesslog .sl-rx b,.wlsesslog .sl-ok b{color:var(--green)}.wlsesslog.nopk .sl-tx,.wlsesslog.nopk .sl-rx,.wlsesslog.nopk .sl-dw,.wlsesslog.nopk .sl-vr{display:none}
 .howto{padding:12px 18px;border-bottom:1px solid var(--line);background:var(--well);max-height:48vh;overflow:auto}.howto h3{margin:0 0 6px;font-size:15px}.howto p{margin:6px 0}.howto .tbl{width:100%;border-collapse:collapse;margin:6px 0}.howto .tbl th,.howto .tbl td{text-align:left;vertical-align:top;padding:4px 8px;border-bottom:1px solid var(--line)}.howto[hidden]{display:none}
-.meter .head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
-.meter .val{font-family:var(--display);font-size:40px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;min-width:2.2ch}
-.meter .who{color:var(--muted);font-size:12.5px}
-.meter .verdict{margin-left:auto;font-size:12.5px;color:var(--muted)}
-.segs{display:grid;grid-template-columns:repeat(50,1fr);gap:2px;height:26px;position:relative}
+.segs{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;height:14px;margin-bottom:12px}
 .segs i{background:#24323b;border-radius:1.5px}
 .segs i.zone{background:#2a3a35}
 .segs i.lit{background:var(--amber)}
 .segs i.lit.zone{background:var(--green)}
 .segs i.lit.hot{background:var(--red)}
-.segs i.peak{background:var(--ink)}
-.scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint);margin-top:4px;font-variant-numeric:tabular-nums}
-.meter .legend{font-size:11.5px;color:var(--faint);margin-top:8px}
 
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
 .stat{background:var(--panel);padding:10px 14px}
@@ -205,6 +209,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .pkt .w{font-size:12px;color:#d9a35b;margin-top:2px}
 .tag{font-size:11px;border-radius:3px;padding:0 6px;background:var(--raised);color:var(--muted)}
 .tag.tx{background:rgba(242,107,91,.15);color:#ff9c8f}
+.tag.rad{background:none;border:1px solid var(--c);color:var(--c);border-radius:999px;font-weight:600}
 .tag.ig{background:rgba(98,198,211,.15);color:var(--cyan)}
 .empty{border:1px dashed var(--line2);border-radius:var(--r-md);padding:28px;text-align:center;color:var(--muted)}
 
@@ -658,7 +663,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .conn-h{margin:14px 0 6px;font-size:14px}
 .conn-filt{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.conn-filt .chip{cursor:pointer;font-size:12px;padding:2px 10px}.conn-filt .chip.on{color:var(--text);border-color:var(--amber);background:var(--panel)}
 .conn-card[hidden]{display:none}
-#connList .cc-top{cursor:pointer}.cc-roll{background:none;border:0;color:var(--muted);font-size:14px;line-height:1;padding:4px 6px 4px 0;cursor:pointer}.cc-sum{display:none;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}.conn-card.rolled .cc-sum{display:inline-flex}.conn-card.rolled>:not(.cc-top){display:none}.cc-sum .ok{color:var(--green)}.cc-sum .bad{color:var(--red)}
+#connList .cc-top,#feedList .cc-top{cursor:pointer}.cc-roll{background:none;border:0;color:var(--muted);font-size:14px;line-height:1;padding:4px 6px 4px 0;cursor:pointer}.cc-sum{display:none;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}.conn-card.rolled .cc-sum{display:inline-flex}.conn-card.rolled>:not(.cc-top){display:none}.cc-sum .ok{color:var(--green)}.cc-sum .bad{color:var(--red)}
 .conn-card .cc-sub{font-size:12px;color:var(--faint);margin-top:2px}
 .conn-card .cc-st{font-size:12.5px;margin-top:5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .conn-card .cc-st .ok{color:var(--green)}.conn-card .cc-st .bad{color:var(--red)}.conn-card .cc-st .tx{color:var(--red);font-weight:700}
@@ -1020,21 +1025,10 @@ section[data-page="map"].on{margin:-10px -12px 0}
         <span><b id="tncBtnLabel">Start TNC</b><span id="tncBtnSub">Uses direwolf.conf</span></span>
       </button>
 
-      <div class="meter" id="rxMeter" aria-live="polite">
-        <div class="head">
-          <span class="val" id="mVal">--</span>
-          <span><span class="small muted">Receive audio level</span><br><span class="who" id="mWho">Waiting for audio</span></span>
-          <span class="verdict" id="mVerdict"></span>
-        </div>
-        <div class="segs" id="segs"></div>
-        <div class="scale"><span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100+</span></div>
-        <div class="legend">Each packet lights the bar. The verdict goes by the typical level of recent packets, because some stations and digipeaters are always louder than others. Aim for most to land around 50.</div>
-        <div class="row small" style="margin-top:10px;gap:8px">
-          <label class="check small"><input type="checkbox" id="mAuto"> Adjust the Windows recording level for me</label>
-          <span style="margin-left:auto" class="muted" id="mRec"></span>
-          <span style="white-space:nowrap;display:inline-flex;gap:8px"><button class="btn sm" id="mDown" title="Turn the Windows recording level down 3 dB" aria-label="Recording level down">−</button><button class="btn sm" id="mUp" title="Turn the Windows recording level up 3 dB" aria-label="Recording level up">+</button></span>
-        </div>
-        <div class="small muted" id="mAutoNote" style="margin-top:4px"></div>
+      <div class="meter" id="rxMeter" hidden>
+        <h2>Receive audio level</h2>
+        <p class="small muted">One for each radio. Aim for about 50. Click a radio for its settings.</p>
+        <div id="rxRows"></div>
       </div>
 
       <div class="stats">
@@ -1099,6 +1093,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
           <button class="btn sm ghost" id="trClear">Clear</button>
         </span>
       </h2>
+      <div class="trrad" id="trRadios" role="group" aria-label="Show traffic from" hidden></div>
       <div class="list" id="trList"><div class="empty" id="trEmpty">Start the TNC. Decoded packets appear here, newest at the top.</div></div>
     </div>
   </div>
@@ -2795,7 +2790,11 @@ function connectEvents(){
     if (ev.type === 'links'){ clearTimeout(LINK.t); LINK.t = setTimeout(() => { LINK.load(); LNKOBJ.load(); }, 300); return; }
     if (ev.type === 'linkPairCode'){ LINK.showCode(ev); return; }
     if (ev.type === 'linkPairDone'){ LINK.hideCode(); return; }
-    if (ev.type === 'conn'){ clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
+    if (ev.type === 'rlevel'){ RAD.onLevel(ev.radio); return; }
+    if (ev.type === 'rpkt'){ RAD.onPacket(ev); return; }
+    if (ev.type === 'devices'){ CONN.devices(); return; }
+    if (ev.type === 'conn' && 'ptt' in ev){ RAD.keyed(String(ev.key).split(':')[0], !!ev.ptt, ev.ts); return; }
+    if (ev.type === 'conn'){ RAD.soon(); clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
     if (ev.type === 'varaData'){ CONN.onData(ev); return; }
     if (ev.type === 'toast'){ toast(ev.text); return; }
     if (ev.type === 'bulletin' || ev.type === 'bulletinSent'){ clearTimeout(BLN.t); BLN.t = setTimeout(() => BLN.load(), 400); return; }
@@ -3053,65 +3052,90 @@ const TNC = { exitWaiters:[], txWatch:[], job:null, running:false, started:0, my
 const DEBUG = [['a','AGW client traffic'],['k','KISS serial clients'],['n','KISS network clients'],['o','PTT and DCD'],['i','IGate'],['g','GPS'],['t','Tracker beacon'],['m','Heard station list'],['f','Packet filtering'],['p','Packets as hex']];
 $('#optDebug').innerHTML = DEBUG.map(([k,n]) => `<label class="check small"><input type="checkbox" value="${k}"> ${esc(n)}</label>`).join('');
 
-// level meter
-const SEG = 50, SEG_MAX = 100;
-$('#segs').innerHTML = Array.from({length:SEG}, (_,i) => { const v=(i+.5)*SEG_MAX/SEG; return `<i class="${v>=30&&v<=70?'zone':''}${v>90?' hotzone':''}"></i>`; }).join('');
-let peak = 0, peakT = 0;
-
-/* ---- receive level: typical of recent packets, and optional automatic Windows recording level */
-const LVL = {
-  hist:[], since:[], busy:false, rec:null,
-  typical(){ if (this.hist.length < 4) return null; const a = this.hist.slice(-12).sort((x,y)=>x-y); return a[Math.floor(a.length/2)]; },
-  dev(){ const d = (TNC.devIn||[]).find(x => x.sel); return d ? d.name : ''; },
-  add(v){
-    this.hist.push(v); if (this.hist.length > 30) this.hist.shift();
-    this.since.push(v);
-    if ($('#mAuto').checked && this.since.length >= 8 && !this.busy) {
-      const a = this.since.slice().sort((x,y)=>x-y), med = a[Math.floor(a.length/2)];
-      this.since = [];
-      if (med > 65 || (med < 35 && med > 0)) {
-        let delta = Math.max(-6, Math.min(6, 20*Math.log10(50/med)));
-        delta = Math.round(delta*2)/2;
-        this.change(delta, 'auto', med);
-      }
-    }
+// 3.64.0: the radios on this station: one receive level for each, one color for each in Traffic and on the meters, and which one is
+// transmitting. The host measures and adjusts (RadioLevels in src/host/RadioFeed.cs), so it works with the window closed.
+const RAD = {
+  list:[], conns:[], aprsName:'APRS radio', aprsRadio:'', kiss:false, open:{}, sel:'all', t:null, loaded:false,
+  COLORS:['#C39BFF', '#F0B03C', '#FF8FB1', '#5AA9FF', '#45D0B0', '#E8894A'],
+  color(id){ return id === 'aprs' ? '#69BE28' : id === 'net' ? '#62C6D3' : this.COLORS[Math.max(0, this.conns.findIndex(c => c.id === id)) % this.COLORS.length]; },
+  name(id){ return id === 'aprs' ? this.aprsName : id === 'net' ? 'Internet and links' : (this.conns.find(c => c.id === id) || {}).name || 'A removed radio'; },
+  of(p){ return p.rad || (p.inet || p.lnk || p.dir === 'ig' ? 'net' : 'aprs'); },
+  many(){ return this.conns.some(c => c.packet); },
+  soon(){ clearTimeout(this.t); this.t = setTimeout(() => this.load(), 500); },
+  async load(){
+    const n = this.loadN = (this.loadN || 0) + 1; let r; try { r = await api('/api/radios'); } catch(e){ QUIET(e); return; } if (n !== this.loadN) return;
+    let old = null; try { old = localStorage.getItem('dws.autoLevel'); } catch(e){ QUIET(e); }
+    if (old != null) { try { localStorage.removeItem('dws.autoLevel'); } catch(e){ QUIET(e); } if (old === '0') { try { r = await api('/api/radios', {id:'aprs', auto:false}); } catch(e){ QUIET(e); } } }   // the choice made before 3.64
+    this.take(r);
   },
-  async change(delta, why, med){
-    const name = this.dev();
-    if (!name) { $('#mAutoNote').textContent = 'Start the TNC so CommsUnit knows which sound device is the radio.'; return; }
-    this.busy = true;
-    try {
-      const r = await api('/api/reclevel', {name, delta});
-      this.rec = r; this.show();
-      const moved = Math.abs(r.db - r.before) >= 0.25;
-      if (why === 'auto') {
-        if (moved) { $('#mAutoNote').textContent = `Packets were typically ${med}, so the recording level went ${r.db<r.before?'down':'up'} ${Math.abs(r.db-r.before).toFixed(1)} dB at ${fmtTime()}.`; this.hist = []; }
-        else $('#mAutoNote').textContent = r.db <= r.min+0.1 ? 'The Windows recording level is already at its lowest. Turn down the radio\'s audio output (or the volume knob) to bring packets down.' : 'The Windows recording level is already at its highest. Turn up the radio\'s audio output.';
-      } else { this.hist = []; $('#mAutoNote').textContent = moved ? '' : (r.db <= r.min+0.1 ? 'The Windows recording level is at its lowest.' : 'The Windows recording level is at its highest.'); }
-    } catch(e){ $('#mAutoNote').textContent = e.message; }
-    this.busy = false;
+  take(r){
+    const was = this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName;
+    this.list = r.radios || []; this.conns = r.conns || []; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.kiss = !!r.kiss;
+    if (this.sel !== 'all' && this.sel !== 'aprs' && this.sel !== 'net' && !this.conns.some(c => c.id === this.sel && c.packet)) this.sel = 'all';
+    this.render(); if (!this.loaded || was !== this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName) rerenderTraffic(); this.loaded = true;
   },
-  async read(){ const name = this.dev(); if (!name) return; try { this.rec = await api('/api/reclevel?name='+encodeURIComponent(name)); this.show(); } catch(e){ $('#mRec').textContent = ''; } },
-  show(){ const r = this.rec; $('#mRec').textContent = r ? 'Windows recording level '+r.percent+'%' : ''; }
+  onLevel(r){
+    const x = this.list.find(y => y.id === r.id); if (!x) { this.soon(); return; }
+    const note = x.note !== r.note; Object.assign(x, r); this.render(); if (note) this.soon();   // the Windows level moved: read it again
+  },
+  demo(level, who){ const x = this.list.find(y => y.id === 'aprs'); if (x) { x.level = level; x.typ = -1; x.who = who; this.render(); } },
+  verdict(r){
+    if (r.level < 0) { const c = this.conns.find(y => y.id === r.id); return c && !c.packet ? ['Opens when needed', ''] : ['Waiting for a packet', '']; }
+    if (r.typ < 0) return ['Listening…', ''];
+    return r.typ > 85 ? ['⚠ Too loud', 'bad'] : r.typ < 25 ? ['⚠ Too quiet', 'bad'] : ['Good', 'good'];
+  },
+  tip(r){
+    if (r.level < 0 || r.typ <= 85) return '';
+    const id = r.id === 'aprs' ? this.aprsRadio : (this.conns.find(c => c.id === r.id) || {}).radio, P = PROFILE(id), low = r.limit || (r.rec != null && r.rec <= 1);
+    if (!low && r.auto && id !== 'd878') return '';
+    return `<div class="rtip"><b>Turn ${P && P.type !== 'other' && id !== 'ht' && id !== 'mobile' ? 'the ' + esc(P.short) : 'the radio'}'s volume down${id === 'd878' ? ' to only 1 bar' : ''}.</b> ${low ? 'Windows is already at its lowest recording level.' : r.auto ? 'CommsUnit is lowering the Windows recording level too.' : ''}</div>`;
+  },
+  render(){
+    const box = $('#rxRows'); if (!box) return; $('#rxMeter').hidden = !this.list.length;
+    const at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : '';
+    box.innerHTML = this.list.map(r => {
+      const [v, k] = this.verdict(r), o = !!this.open[r.id], n = Math.min(40, Math.round(r.level / 2.5));
+      return `<div class="rrow${r.level < 0 ? ' idle' : ''}" data-rad="${esc(r.id)}" style="--c:${this.color(r.id)}"><button type="button" class="rh" id="rh_${esc(r.id)}" aria-expanded="${o}"><i class="dot"></i><span class="n">${esc(this.name(r.id))}</span><span class="q ${k}">${v}</span><span class="v">${r.level < 0 ? '--' : r.level}</span><span class="a" aria-hidden="true">${o ? '▾' : '▸'}</span></button>
+        <div class="segs" aria-hidden="true">${Array.from({length:40}, (_, i) => `<i class="${i >= 12 && i < 28 ? 'zone' : ''}${i < n ? ' lit' : ''}${i < n && i >= 34 ? ' hot' : ''}"></i>`).join('')}</div>${this.tip(r)}
+        ${o ? `<div class="rmore"><span class="small muted">${r.level < 0 ? (v === 'Opens when needed' ? 'VARA shows its own receive level while it\'s open.' : 'Nothing heard yet.') : 'Last packet from ' + esc(r.who) + (r.typ >= 0 ? '. Typical level ' + r.typ + '.' : '.')}</span>
+          ${r.dev ? `<label class="check small"><input type="checkbox" id="ra_${esc(r.id)}" data-nosave${r.auto ? ' checked' : ''}> Adjust the Windows recording level for me</label>
+          <div class="lv"><span class="small muted">${r.rec != null ? 'Windows recording level ' + r.rec + '%' : ''}</span><button type="button" class="btn sm" id="rd_${esc(r.id)}" title="Turn the Windows recording level down 3 dB" aria-label="${esc(this.name(r.id))}: recording level down">−</button><button type="button" class="btn sm" id="ru_${esc(r.id)}" title="Turn the Windows recording level up 3 dB" aria-label="${esc(this.name(r.id))}: recording level up">+</button></div>` : ''}
+          ${r.note ? `<span class="small muted">${esc(r.note)}</span>` : ''}</div>` : ''}</div>`; }).join('');
+    if (at && $('#' + CSS.escape(at))) $('#' + CSS.escape(at)).focus({preventScroll:true});
+  },
+  // ---- Traffic: All, each radio that hears packets, and what came over the internet
+  chips(){
+    const b = $('#trRadios'); if (!b) return; b.hidden = !this.many(); if (b.hidden) { this.sel = 'all'; return; }
+    const n = {}; TNC.packets.forEach(p => { const k = this.of(p); n[k] = (n[k] || 0) + 1; });
+    b.innerHTML = [['all', 'All', TNC.packets.length]].concat(['aprs'].concat(this.conns.filter(c => c.packet).map(c => c.id), 'net').map(id => [id, this.name(id), n[id] || 0])).map(([id, nm, k]) => `<button type="button" data-rsel="${esc(id)}" aria-pressed="${this.sel === id}"${id === 'all' ? '' : ` style="--c:${this.color(id)}"`}>${id === 'all' ? '' : '<i></i>'}${esc(nm)} <span>${k}</span></button>`).join('');
+  },
+  chipsSoon(){ if (!this.ct) this.ct = setTimeout(() => { this.ct = null; const f = document.activeElement && document.activeElement.dataset.rsel; this.chips(); if (f) { const x = $(`[data-rsel="${CSS.escape(f)}"]`); if (x) x.focus({preventScroll:true}); } }, 250); },
+  onPacket(ev){
+    const m = /^([^>]+)>([^:]+):([\s\S]*)$/.exec(ev.line || ''); if (!m) return;
+    const p = {rad:ev.conn, dir:ev.tx ? 'tx' : 'rx', ts:ev.ts || Date.now(), src:m[1].replace(/\*$/, ''), dst:m[2].split(',')[0], raw:ev.line, info:m[3], level:ev.level >= 0 ? ev.level : null, desc:[], warn:[], kind:''};
+    TNC.packets.unshift(p); if (TNC.packets.length > 1500) TNC.packets.pop(); if (!TNC.paused) prependPacket(p); this.chipsSoon();
+  },
+  // ---- which radio is transmitting: its TX chip is solid red
+  key:{}, kt:{},
+  keyed(id, on, ts){
+    if (ts && Date.now() - ts > 15000) return;   // an old event, replayed
+    clearTimeout(this.kt[id]); this.key[id] = on; if (on) this.kt[id] = setTimeout(() => this.keyed(id, false), 60000);
+    $$(`[data-txof="${CSS.escape(id)}"]`).forEach(e => { e.classList.toggle('key', on); e.title = on ? 'Transmitting now' : 'Can transmit'; });
+  },
+  pulse(id, ms, ts){ if (ts && Date.now() - ts > 15000) return; this.keyed(id, true); clearTimeout(this.kt[id]); this.kt[id] = setTimeout(() => this.keyed(id, false), ms); }
 };
-$('#mUp').onclick = () => LVL.change(3, 'manual');
-$('#mDown').onclick = () => LVL.change(-3, 'manual');
-$('#mAuto').onchange = () => { try { localStorage.setItem('dws.autoLevel', $('#mAuto').checked ? '1' : '0'); } catch(e){ QUIET(e); } LVL.since = []; $('#mAutoNote').textContent = $('#mAuto').checked ? 'After every 8 packets CommsUnit nudges the recording level toward 50 (at most 6 dB at a time).' : ''; };
-try { $('#mAuto').checked = localStorage.getItem('dws.autoLevel') === '1'; } catch(e){ QUIET(e); }
+$('#rxRows').addEventListener('click', async e => {
+  const b = e.target.closest('button'), id = b && b.closest('[data-rad]').dataset.rad; if (!b) return;
+  if (b.classList.contains('rh')) { RAD.open[id] = !RAD.open[id]; RAD.render(); return; }
+  try { RAD.take(await api('/api/radios', {id, delta:b.id.startsWith('rd_') ? -3 : 3})); } catch(x){ toast(x.message, true); }
+});
+$('#rxRows').addEventListener('change', async e => { const id = e.target.closest('[data-rad]').dataset.rad; try { RAD.take(await api('/api/radios', {id, auto:e.target.checked})); } catch(x){ toast(x.message, true); } });
+$('#trRadios').addEventListener('click', e => { const b = e.target.closest('[data-rsel]'); if (!b) return; RAD.sel = b.dataset.rsel; rerenderTraffic(); const x = $(`[data-rsel="${CSS.escape(RAD.sel)}"]`); if (x) x.focus({preventScroll:true}); });
 
-function setMeter(level, who){
-  const segs = $('#segs').children;
-  const n = Math.min(SEG, Math.round(level/SEG_MAX*SEG));
-  if (level >= peak || Date.now()-peakT > 4000){ peak = level; peakT = Date.now(); }
-  const pk = Math.min(SEG-1, Math.round(peak/SEG_MAX*SEG)-1);
-  for (let i=0;i<SEG;i++){ const s=segs[i]; s.classList.toggle('lit', i<n); s.classList.toggle('hot', i<n && s.classList.contains('hotzone')); s.classList.toggle('peak', i===pk && i>=n); }
-  $('#mVal').textContent = level;
-  $('#mWho').textContent = who;
-  if ($('#wLevel')) { $('#wLevel').textContent = level; $('#wLevelNote').textContent = level<30 ? 'Low: turn the radio volume or Windows recording level up' : level<=70 ? 'Good level' : 'Too high: turn it down'; $('#wLevel').style.color = level>=30&&level<=70 ? 'var(--green)' : 'var(--amber)'; }
-  const typ = LVL.typical();
-  if (typ == null) { $('#mVerdict').textContent = LVL.hist.length ? 'Listening…' : ''; $('#mVerdict').style.color = 'var(--ink2)'; return; }
-  $('#mVerdict').textContent = 'Typical '+typ+': ' + (typ<30 ? 'low, turn it up' : typ<=70 ? 'good' : typ<=100 ? 'a bit hot' : 'too loud, turn it down');
-  $('#mVerdict').style.color = typ>=30 && typ<=70 ? 'var(--green)' : typ>100 ? 'var(--red)' : 'var(--warn)';
+// The setup guide's own level
+function setMeter(level){
+  if (!$('#wLevel')) return;
+  $('#wLevel').textContent = level; $('#wLevelNote').textContent = level<30 ? 'Low: turn the radio volume or Windows recording level up' : level<=70 ? 'Good level' : 'Too high: turn it down'; $('#wLevel').style.color = level>=30&&level<=70 ? 'var(--green)' : 'var(--amber)';
 }
 
 function setRunning(on){
@@ -3125,7 +3149,8 @@ function setRunning(on){
   $('#chipTnc span').textContent = on ? 'TNC running' : 'TNC stopped'; $('#chipTnc').title = on ? 'Stop the TNC' : 'Start the TNC';
   $('#sendOff').style.display = on ? 'none' : '';
   $('#cfRestart').style.display = on && CF.savedSinceStart ? '' : 'none';
-  renderFacts();
+  renderFacts(); RAD.soon(); if (!on) RAD.keyed('aprs', false);
+  if (typeof CONN !== 'undefined' && $('#connPanel').offsetParent) CONN.render();
 }
 
 function renderFacts(){
@@ -3268,6 +3293,7 @@ const HDR = /^\[([^\]]+)\]\s+(?:\d\d:\d\d:\d\d\s+)?([A-Z0-9\-]+\*?)>([^:]+):(.*)
 let finishTimer = null;
 function tncLine(text, stream, ts){
   if (/^\s*(DCD|CON)\s+\d+\s*=\s*[01]\s*$/.test(text)) return;
+  { const k = /^\s*PTT\s+\d+\s*=\s*([01])\s*$/.exec(text); if (k) RAD.keyed('aprs', k[1] === '1', ts || Date.now()); }
   // In the pseudo console Windows adds a blank line between most lines, so blank lines can't mark
   // the end of a packet. Show at most one in a row, and let the timer or the next packet end it.
   if (text.trim()==='') { if (TNC.lastBlank) return; TNC.lastBlank = true; conLine('', 'l-dim'); return; }
@@ -3281,7 +3307,7 @@ function tncLine(text, stream, ts){
   if (/^Available audio output devices/i.test(text)) { TNC.devMode='out'; TNC.devOut=[]; return; }
   if (TNC.devMode && (m = /^\s*(\*?)\s*(\*?)\s*(\d+):\s+(.*?)\s*(\(channel[^)]*\))?\s*$/i.exec(text))) {
     (TNC.devMode==='in'?TNC.devIn:TNC.devOut).push({num:m[3], name:m[4].trim(), sel:!!(m[1]||m[2]), note:m[5]||''});
-    saveDevices(); clearTimeout(LVL.rt); LVL.rt = setTimeout(() => LVL.read(), 1500); return;
+    saveDevices(); RAD.soon(); return;
   }
   if (TNC.devMode && !/^\s*\*?\s*\*?\s*\d+:/.test(text)) TNC.devMode = null;
 
@@ -3301,8 +3327,7 @@ function tncLine(text, stream, ts){
   if ((m = /^(Digipeater\s+)?([A-Z0-9\-]+)\s+audio level = (\d+)\((\d+)\/(\d+)\)/i.exec(text))) {
     finishPacket();
     TNC.pendingLevel = {call:m[2], digi:!!m[1], level:+m[3]};
-    LVL.add(+m[3]);
-    setMeter(+m[3], (m[1]?'Last packet, repeated by ':'Last packet from ')+m[2]);
+    setMeter(+m[3]); if (typeof DEMO !== 'undefined' && DEMO.playing) RAD.demo(+m[3], m[2]);
     return;
   }
   if ((m = HDR.exec(text))) {
@@ -3338,7 +3363,7 @@ function finishPacket(){
   p.comment = p.desc.length>1 ? p.desc[p.desc.length-1] : '';
   p.ap = aprsParse(p.raw);
   if (p.ap && p.ap.lat!=null && p.lat==null) { p.lat = p.ap.lat; p.lon = p.ap.lon; }
-  if (p.dir==='tx') { TNC.tx++; TNC.lastTxAt = Date.now(); } else TNC.rx++;
+  if (p.dir==='tx') { TNC.tx++; TNC.lastTxAt = Date.now(); if (RAD.kiss) RAD.pulse('aprs', 1000, p.ts); } else TNC.rx++;
   TNC.packets.unshift(p); if (TNC.packets.length > 1500) TNC.packets.pop();
   if (p.dir!=='tx') {
     const h = TNC.heard[p.src] || (TNC.heard[p.src] = {call:p.src, count:0, first:p.ts});
@@ -3363,6 +3388,7 @@ setInterval(() => {
 }, 1000);
 
 function isTxPacket(ev){
+  RAD.pulse('is', 1500, ev.ts || Date.now());
   const c = ev.line.indexOf(':'), head = ev.line.slice(0, c), src = head.split('>')[0];
   const p = {dir:'tx', ts:ev.ts, src, raw:ev.line, info:ev.line.slice(c+1), desc:['', 'Sent to APRS-IS: '+(ev.what||'packet')], warn:[], kind:'', inet:true};
   p.ap = aprsParse(ev.line); if (p.ap && p.ap.lat!=null) { p.lat = p.ap.lat; p.lon = p.ap.lon; }
@@ -3375,7 +3401,7 @@ const LMSG = {seen:new Map(),
     const info = ap.info || '', to = info.slice(1, 10).trim().toUpperCase(), body = info.slice(11), k = ap.src.toUpperCase() + '>' + to + ':' + body;
     const now = Date.now(); for (const [x, t] of this.seen) if (now - t > 30 * 60e3) this.seen.delete(x);
     if (this.seen.has(k)) return; this.seen.set(k, now);
-    if (TNC.packets.some(q => q.info === info && q.src === ap.src && Math.abs((q.ts || 0) - (ts || now)) < 30 * 60e3)) return;   // already heard here
+    if (TNC.packets.some(q => !q.rad && q.info === info && q.src === ap.src && Math.abs((q.ts || 0) - (ts || now)) < 30 * 60e3)) return;   // already heard here
     const ack = /^(ack|rej)[A-Za-z0-9]{1,5}\s*$/i.exec(body), m = /^(.*?)\{([A-Za-z0-9]{1,5})(\}.*)?$/.exec(body);
     const pk = {dir:'rx', ts:ts || now, src:ap.src, raw:line, info, kind:ack ? 'Message ack' : 'Message', warn:[], lnk:isrc === 'is' ? 'APRS-IS' + (via ? ' through ' + via : '') : 'Heard by ' + (via || 'a linked station'),
       desc:['', ack ? (ack[1].toLowerCase() === 'ack' ? 'Ack' : 'Reject') + ' to ' + to : 'Message to ' + to + ': ' + (m ? m[1] : body).trim() + (m ? '  (number ' + m[2] + ')' : '')]};
@@ -3384,17 +3410,19 @@ const LMSG = {seen:new Map(),
   }
 };
 function pktHtml(p){
+  const rid = RAD.of(p), rtag = RAD.many() && rid !== 'net' ? `<span class="tag rad" style="--c:${RAD.color(rid)}">${esc(RAD.name(rid))}</span>` : '';
   const tag = p.lnk ? `<span class="tag ig" title="Not heard by this station's radio">${esc(p.lnk)}</span>` : p.inet ? '<span class="tag tx">Sent to APRS-IS</span>' : p.dir==='tx' ? '<span class="tag tx">Sent</span>' : p.dir==='ig' ? '<span class="tag ig">IGate</span>' : '';
   const dd = p.lat!=null && MY.lat!=null ? ` &nbsp;<span style="color:var(--ink)">${fmtDist(distKm(MY.lat,MY.lon,p.lat,p.lon))} ${compass(bearing(MY.lat,MY.lon,p.lat,p.lon))}</span>` : '';
   const mk = p.ap && p.ap.lat!=null ? (p.ap.obj ? 'obj:'+p.ap.obj : p.ap.src) : null;
   const pos = p.lat!=null ? `<div class="d">${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}  ${toGrid(p.lat,p.lon)}${dd}${mk && p.dir!=='tx' ? ` <button class="btn sm ghost" data-mapit="${esc(mk)}">Map it</button>` : ''}</div>` : '';
   const desc = p.desc.slice(1).filter(d => !/^[NS] \d+ [\d.]+, [EW]/.test(d)).map(d=>`<div class="d">${esc(d)}</div>`).join('');
-  return `<div class="h"><span class="call" data-call="${esc(p.src)}">${esc(p.src)}</span>${tag}<span class="kind">${esc(p.kind||'')}</span>
+  return `<div class="h"><span class="call" data-call="${esc(p.src)}">${esc(p.src)}</span>${rtag}${tag}<span class="kind">${esc(p.kind||'')}</span>
     ${p.level!=null?`<span class="lvl">level ${p.level}${p.heardVia?' via '+esc(p.heardVia):''}</span>`:''}<span class="t">${fmtTime(p.ts)}</span></div>
     ${pos}${desc}${p.warn.map(w=>`<div class="w">${esc(w)}</div>`).join('')}<div class="raw">${esc(p.raw)}</div>`;
 }
-function matchesFilter(p){ const f=TNC.filter; return !f || (p.raw+' '+p.desc.join(' ')).toLowerCase().includes(f); }
+function matchesFilter(p){ if (RAD.sel !== 'all' && RAD.of(p) !== RAD.sel) return false; const f=TNC.filter; return !f || (p.raw+' '+p.desc.join(' ')).toLowerCase().includes(f); }
 function prependPacket(p){
+  RAD.chipsSoon();
   if (!matchesFilter(p)) return;
   $('#trEmpty') && ($('#trEmpty').style.display='none');
   const d = document.createElement('div'); d.className = 'pkt '+(p.dir==='rx'?'':p.dir); d.innerHTML = pktHtml(p);
@@ -3402,7 +3430,8 @@ function prependPacket(p){
   while (list.children.length > 301) list.removeChild(list.lastChild);
 }
 function rerenderTraffic(){
-  const list = $('#trList'); list.innerHTML = '<div class="empty" id="trEmpty">'+(TNC.packets.length?'Nothing matches the filter.':'Start the TNC. Decoded packets appear here, newest at the top.')+'</div>';
+  RAD.chips();
+  const list = $('#trList'); list.innerHTML = '<div class="empty" id="trEmpty">'+(TNC.packets.length?(TNC.filter?'Nothing matches the filter.':'Nothing from this one yet.'):'Start the TNC. Decoded packets appear here, newest at the top.')+'</div>';
   TNC.packets.slice(0,300).reverse().forEach(prependPacket);
 }
 $('#trFilter').oninput = e => { TNC.filter = e.target.value.trim().toLowerCase(); rerenderTraffic(); };
@@ -5845,7 +5874,7 @@ const IFX_STEPS = {
   'cm108': ['Dire Wolf keys the radio with the adapter\'s GPIO pin (pin 3 unless you change it by hand).'],
   'scu17': ['Install Yaesu\'s SCU-17 driver first.', 'Push to talk uses the Standard COM port; the Enhanced one is for CAT.'],
   'mobilinkd-bt': ['Charge the TNC4 and turn it on.', 'Pair it with this computer: <b>Settings › Bluetooth &amp; devices › Add device</b> in Windows. It shows as <b>Mobilinkd TNC4</b>.', 'Connect it to the radio with the Mobilinkd cable for that radio. Leave the radio\'s squelch open.'],
-  'mobilinkd-usb': ['Connect the TNC4 to this computer with a USB-C data cable (not a charge-only one).', 'Connect it to the radio with the Mobilinkd cable for that radio. Leave the radio\'s squelch open.']
+  'mobilinkd-usb': ['Turn the TNC4 on, and connect it to this computer with a USB-C data cable (not a charge-only one).', 'Connect it to the radio with the Mobilinkd cable for that radio. Leave the radio\'s squelch open.']
 };
 const D7X_KISS = (n, via) => [
   `<b>Menu 983</b> (KISS interface): <b>${via === 'bt' ? 'Bluetooth' : 'USB'}</b>.`,
@@ -5862,6 +5891,10 @@ const PROFILES = [
       '<b>Menu › Settings › Radio Set › Ana Sq Level › An SQ OFF</b>. This keeps the squelch open, so the start of each packet isn\'t cut off.',
       '<b>Menu › Settings › Radio Set › Hand Type › Uart-Det</b> (the default). If there\'s no sound, also check <b>Mic Spk Set</b>: it should be on channel <b>A</b>. Menu numbers differ between firmware versions, so go by the names.', 'Use side <b>A</b> in <b>VFO mode</b>, on <b>analog FM</b>, <b>simplex</b> (no repeater shift).', 'Turn the radio\'s own APRS off on that side.'],
            '*':['Use an analog FM channel or VFO, and turn the radio\'s own APRS off on that side.']}},
+  {id:'d878', name:'AnyTone AT-D878UV', short:'878', type:'ht', vhf:true, ifaces:['digirig', 'mobilinkd-usb', 'mobilinkd-bt', 'signalink', 'vox'], rec:'digirig',
+    steps:{'*':['<b class="warnstep">Set the radio\'s volume to only 1 bar.</b> This radio is very loud into an interface.',
+      '<b class="warnstep">Turn the squelch off:</b> <b>Menu › Settings › Radio Set › AnaSqLevel › Off</b> (or 0). Menu names differ a little between firmware versions.',
+      'Use an <b>analog FM</b>, <b>simplex</b> channel or VFO, with no tone.', 'Turn <b>VOX</b> off, and turn the radio\'s own <b>APRS</b> off.', 'The cable is the two-pin kind made for Baofeng and Kenwood handhelds.']}},
   {id:'thd75', name:'Kenwood TH-D75', short:'TH-D75', type:'ht', vhf:true, bt:/TH-?D75/i, usbVid:'2166', usbName:/TH-?D75|JVC|KENWOOD/i, ifaces:['tnc-usb', 'tnc-bt', 'digirig', 'mobilinkd-bt'], rec:'tnc-usb', tune:'thd75',
     steps:{'tnc-usb':D7X_KISS('TH-D75', 'usb').concat(['Optional: turn on Bluetooth too (<b>Menu 930</b>) and pair the radio, so CommsUnit can tune it over Bluetooth while KISS uses the cable.']), 'tnc-bt':D7X_KISS('TH-D75', 'bt').concat(['Optional: connect the USB-C cable too, so CommsUnit can tune the radio over USB while KISS uses Bluetooth.'])},
     quirks:['Over Bluetooth the radio can miss the first command after a quiet spell; CommsUnit wakes it and tries again.']},
@@ -5916,13 +5949,35 @@ const CONN = {
   fmOpts(v, now){ return `<option value=""${v ? '' : ' selected'}>As set in VARA${!v && now ? ' (' + now.toUpperCase() + ')' : ''}</option><option value="narrow"${v === 'narrow' ? ' selected' : ''}>NARROW</option><option value="wide"${v === 'wide' ? ' selected' : ''}>WIDE</option>`; },
   MODES:{packet:'Packet', varafm:'VARA FM', varahf:'VARA HF'},
   aprsName:'APRS radio',
-  async load(){ try { const r = await api('/api/connections'); this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; this.fmNow = r.varaFmNow || {}; this.fmBase = r.varaFmBase || ''; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.aprsIfc = r.aprsIfc || ''; this.notice = r.notice || ''; this.dw = r.dw || {}; this.ports = r.ports || {}; } catch(e){ return; } this.render(); try { await WLM.status(); this.render(); } catch(e){ QUIET(e); } },
+  async load(){ const n = this.loadN = (this.loadN || 0) + 1; try { const r = await api('/api/connections'); if (n !== this.loadN) return; this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; this.fmNow = r.varaFmNow || {}; this.fmBase = r.varaFmBase || ''; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.aprsIfc = r.aprsIfc || ''; this.notice = r.notice || ''; this.dw = r.dw || {}; this.ports = r.ports || {}; this.lost = r.lost || {}; } catch(e){ return; } this.render(); try { await WLM.status(); this.render(); } catch(e){ QUIET(e); } },
   async share(o){ try { await api('/api/winlink', Object.assign({action:'settings'}, o)); await WLM.status(); this.render(); } catch(e){ toast(e.message, true); this.render(); } },
   async refresh(){ if ($('#connPanel') && $('#connPanel').offsetParent) await this.load(); },
   FN:{aprs:'APRS', winlink:'Winlink', packet:'Packet', adsb:'ADS-B', ais:'AIS', rid:'Remote ID'},
   IFACE:{sound:'Radio sound modem', direct:'Direct to the radio', tnc:'TNC'},
   filt:'all',
   fns(c){ return (c.functions && c.functions.length) ? c.functions : []; },
+  // 3.64.0: RX and TX on every connection: green when it can receive, red when it can transmit too (solid while it does).
+  // A connection with a problem has neither. The opened card says why TX is missing.
+  lost:{},
+  noCall(){ return hamCall(MY.call) ? '' : 'Can\'t transmit: no valid callsign. Set it in Configuration, Station.'; },
+  rxtx(id, k){ return `<span class="rxtx">${k.rx ? '<span class="rx" title="Can receive">RX</span>' : ''}${k.rx && k.tx ? `<span class="tx${RAD.key[id] ? ' key' : ''}" data-txof="${esc(id)}" title="${RAD.key[id] ? 'Transmitting now' : 'Can transmit'}">TX</span>` : ''}</span>`; },
+  why(k){ return k.why ? `<div class="cc-why${k.info ? ' info' : ''}">${esc(k.why)}</div>` : ''; },
+  capAprs(){
+    if (!TNC.running) return {why:'Stopped: start the TNC to receive and transmit.', info:true};
+    const why = this.noCall(); return {rx:true, tx:!why, why};
+  },
+  cap(c){
+    const l = this.lost[c.id]; if (l) return {why:`${l.port} isn't there. Plug it in and this connection starts by itself.${l.hint ? ` The same kind of device just showed up on ${l.hint}: if that's the one, press Change and pick it.` : ''}`};
+    const m = c.modes || [], d = (this.dw || {})[c.id] || {}, bad = [m.includes('packet') ? d.state === 'error' : null].concat(['fm', 'hf'].map(k => m.includes('vara' + k) ? (this.status[c.id + ':' + k] || {}).state === 'error' : null)).filter(x => x != null);
+    if (!bad.length || bad.every(x => x)) return {why:'Not working right now, so it can\'t receive or transmit.'};
+    const why = this.noCall() || (c.iface === 'tnc' || (c.ptt && (c.adevOut || c.adevIn)) ? '' : 'Can\'t transmit: no push to talk is set. Press Change to set it.'); return {rx:true, tx:!why, why};
+  },
+  capIs(st, state){
+    if (state !== 'connected') return {why:'Not connected, so nothing is received or sent.', info:true};
+    const why = !st.tx ? 'Receives only: sending isn\'t set up.' : this.noCall() || (st.licBlock ? 'Can\'t send: ' + st.licBlock + '.' : ISTX.ready() ? '' : 'Can\'t send: APRS-IS needs the right passcode for your callsign.'); return {rx:true, tx:!why, why, info:!st.tx};
+  },
+  // A device was plugged in or unplugged: read the list again when it's needed next, or now if it's on screen.
+  devices(){ devLoaded = false; const w = this.wiz; if (w && w.step === 4 && !w.c.tncCom && !w.c.pttPort) { const b = $('[data-cwfind]'); if (b) b.click(); } },
   fnChips(fns, c){
     return fns.map(f => `<span class="chip fn-${f}">${this.FN[f] || f}${f === 'winlink' && c && (c.wlModes || c.modes || []).length ? ' <span class="muted">· ' + esc((c.wlModes || c.modes || []).map(m => this.MODES[m] || m).join(', ')) + '</span>' : ''}</span>`).join('');
   },
@@ -5953,9 +6008,9 @@ const CONN = {
         ${shared ? `<label class="small" style="display:inline-flex;gap:6px;align-items:center">Home frequency, APRS (MHz) <input data-sharefreq value="${esc(Number(sh.freq || 144.39).toFixed(3))}" style="width:100px"></label>` : ''}
         <div class="hint">${shared ? `APRS is the home function. For each Winlink session CommsUnit pauses APRS transmitting, tunes this radio to the gateway over CAT, then puts it back on the home frequency and turns APRS on again.${sh.vara ? ' For VARA FM, Dire Wolf stops so VARA can have the sound card, and APRS receive is paused too.' : ''} If the radio can't be put back, APRS stays off until it is.` : 'For a station with one radio: let Winlink sessions borrow this radio.'}${sh.tnc && !sh.can ? ' <b>Needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578).</b>' : ''}</div></div>`;
     else share = `<div class="cc-share hint" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">One function. To share this radio with Winlink, set up CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) so CommsUnit can tune it.</div>`;
-    const fns = ['aprs'].concat(shared ? ['winlink'] : []);
-    return `<div class="conn-card" data-conn="aprs" data-fn="${fns.join(' ')}"><div class="cc-top"><b>${esc(this.aprsName)}</b><div class="chips">${fns.map(f => `<span class="chip fn-${f}">${this.FN[f]}</span>`).join('')}${shared ? '<span class="chip shared" title="Winlink borrows this radio, then CommsUnit tunes it back">Shared radio</span>' : ''}</div></div>
-      <div class="cc-sub cc-lines">${this.aprsLines(kiss, sh)}</div><div class="cc-st">${st}</div>${share}
+    const fns = ['aprs'].concat(shared ? ['winlink'] : []), cap = this.capAprs();
+    return `<div class="conn-card" data-conn="aprs" data-fn="${fns.join(' ')}"><div class="cc-top">${this.rxtx('aprs', cap)}<b>${esc(this.aprsName)}</b><div class="chips">${fns.map(f => `<span class="chip fn-${f}">${this.FN[f]}</span>`).join('')}${shared ? '<span class="chip shared" title="Winlink borrows this radio, then CommsUnit tunes it back">Shared radio</span>' : ''}</div></div>
+      <div class="cc-sub cc-lines">${this.aprsLines(kiss, sh)}</div><div class="cc-st">${st}</div>${this.why(cap)}${share}
       <div class="cc-acts"><button class="btn sm ghost" type="button" data-aprsedit>Change</button><button class="btn sm ghost" type="button" data-aprsren>Rename</button>${!kiss ? '<button class="btn sm ghost" type="button" data-aprscal title="A steady tone for setting the radio\'s deviation, with the TNC stopped">Calibrate transmit level</button>' : ''}<button class="btn sm ghost" type="button" data-aprshand aria-pressed="${!!CFM.byHand}">${CFM.byHand ? 'Hide settings by hand' : 'Settings by hand'}</button></div></div>`;
   },
   aprsLines(kiss, sh){
@@ -5971,30 +6026,30 @@ const CONN = {
     const ifLine = c.iface === 'tnc' ? [(F ? F.name : 'KISS TNC') + ' on ' + (c.tncCom || '?'), c.ptt === 'cat' && c.pttPort ? 'tuning on ' + c.pttPort : ''].filter(Boolean).join(' · ')
       : [F ? F.name : this.IFACE[c.iface] || 'Radio sound modem', c.adevIn ? 'sound card ' + devLabel(DEV.inputs, c.adevIn) : 'no sound card', c.ptt === 'cat' ? 'PTT and tuning by CAT on ' + c.pttPort : c.ptt === 'vox' ? 'VOX' : c.ptt ? 'PTT ' + c.ptt.toUpperCase() + ' on ' + c.pttPort : ''].filter(Boolean).join(' · ');
     const sub = `<span class="ccl"><i>Radio</i>${esc(radioName(c.radio) || 'Not chosen')}${c.homeFreq ? ' · ' + esc(Number(c.homeFreq).toFixed(3)) + ' MHz' : ''}</span><span class="ccl"><i>Interface</i>${esc(ifLine)}</span><span class="ccl"><i>Functions</i>${esc(fns.map(f => this.FN[f] + (f === 'winlink' && (c.wlModes || []).length ? ' (' + c.wlModes.map(m => this.MODES[m] || m).join(', ') + ')' : '')).join(', ') || 'none')}${shared ? ' · shared radio, home: ' + esc(this.FN[c.homeFn || 'packet'] || '') : ''}</span>`;
-    const lines = [];
-    if ((c.modes || []).includes('packet')) { const d = (this.dw || {})[c.id] || {}; if (c.iface === 'tnc') lines.push(d.ready ? '<span class="ok">● KISS TNC on ' + esc(c.tncCom || '') + ' ready</span>' : d.state === 'error' ? `<span class="bad">● TNC: ${esc(d.detail || 'not connected')}</span>` : '<span>○ TNC: ' + esc(d.state || 'starting') + '</span>'); else lines.push(d.ready ? `<span class="ok">● Packet: ${c.baud || 1200} baud, its own Dire Wolf${(this.ports || {}).std === c.id ? ' (on the standard ports)' : ''}</span>` : d.state === 'error' ? `<span class="bad">● Packet: ${esc(d.detail || 'Dire Wolf stopped')}</span>` : `<span>○ Packet: Dire Wolf ${esc(d.state || 'starting')}</span>`); }
+    const lines = [], cap = this.cap(c);
+    if (this.lost[c.id]) lines.push(`<span class="bad">● Unplugged (${esc(this.lost[c.id].port)})</span>`);
+    else if ((c.modes || []).includes('packet')) { const d = (this.dw || {})[c.id] || {}; if (c.iface === 'tnc') lines.push(d.ready ? '<span class="ok">● KISS TNC on ' + esc(c.tncCom || '') + ' ready</span>' : d.state === 'error' ? `<span class="bad">● TNC: ${esc(d.detail || 'not connected')}</span>` : '<span>○ TNC: ' + esc(d.state || 'starting') + '</span>'); else lines.push(d.ready ? `<span class="ok">● Packet: ${c.baud || 1200} baud, its own Dire Wolf${(this.ports || {}).std === c.id ? ' (on the standard ports)' : ''}</span>` : d.state === 'error' ? `<span class="bad">● Packet: ${esc(d.detail || 'Dire Wolf stopped')}</span>` : `<span>○ Packet: Dire Wolf ${esc(d.state || 'starting')}</span>`); }
     for (const k of ['fm', 'hf']) {
-      if (!(c.modes || []).includes('vara' + k)) continue;
+      if (!(c.modes || []).includes('vara' + k) || this.lost[c.id]) continue;
       const v = this.status[c.id + ':' + k] || {}, nm = 'VARA ' + k.toUpperCase();
       if (v.state === 'session') lines.push(`<span class="ok">● ${esc(v.detail)}${v.since ? ', ' + Math.max(1, Math.round((Date.now() - v.since) / 60000)) + ' min' : ''}${v.bitrate ? ' · ' + esc(v.bitrate) : ''}${v.snr != null ? ' · S/N ' + v.snr + ' dB' : ''}</span>`);
       else if (v.state === 'ready') lines.push(`<span class="ok">● ${nm}: ${v.listening ? 'listening' : 'not answering (packet is busy)'}${v.busy ? ' · channel busy' : ''}</span>${v.detail && /free/.test(v.detail) ? `<span class="hint">${esc(v.detail)}</span>` : ''}`);
       else if (v.state === 'error') lines.push(`<span class="bad">● ${nm}: ${esc(v.error || 'not running')}</span>`);
       else if (v.state === 'idle') lines.push(`<span title="CommsUnit opens VARA for a Winlink session or a call, then closes it">○ ${nm}: opens when needed</span>`);
       else lines.push(`<span>○ ${nm}: ${esc(v.detail || v.state || 'stopped')}</span>`);
-      if (v.keyed) lines.push('<span class="tx">TX</span>');
     }
     const vk = (c.modes || []).filter(m => /^vara/.test(m)).map(m => m.slice(4));
     const call = vk.length ? `<input class="mono" id="connTo_${c.id}" placeholder="Call a station" style="width:150px">` + vk.map(k => { const v = this.status[c.id + ':' + k] || {}; return v.connected ? `<button class="btn sm" data-cdisc="${c.id}:${k}">Disconnect ${k.toUpperCase()}</button>` : `<button class="btn sm" data-ccall="${c.id}:${k}" title="A test: call a station by VARA">Call by VARA ${k.toUpperCase()}</button>`; }).join('') : '';
     const log = this.logs[c.id] ? `<pre class="out" style="max-height:120px;margin-top:6px">${esc(this.logs[c.id].slice(-2000))}</pre>` : '';
     const kept = c.kept && !tun && fns.length > 1 ? `<p class="hint" style="margin:6px 0 0">Kept from before 3.32: Winlink and Packet share this radio on one frequency. CommsUnit now shares a radio only when it can tune it, so if you change this connection, pick one.</p>` : '';
-    return `<div class="conn-card" data-conn="${c.id}" data-fn="${fns.join(' ')}"><div class="cc-top"><b>${esc(c.name || 'Data radio')}</b><div class="chips">${this.fnChips(fns, c)}${shared ? '<span class="chip shared" title="CommsUnit tunes this radio for each function">Shared radio</span>' : ''}</div></div>
-      <div class="cc-sub cc-lines">${sub}</div><div class="cc-st">${lines.join('')}</div>${kept}
+    return `<div class="conn-card" data-conn="${c.id}" data-fn="${fns.join(' ')}"><div class="cc-top">${this.rxtx(c.id, cap)}<b>${esc(c.name || 'Data radio')}</b><div class="chips">${this.fnChips(fns, c)}${shared ? '<span class="chip shared" title="CommsUnit tunes this radio for each function">Shared radio</span>' : ''}</div></div>
+      <div class="cc-sub cc-lines">${sub}</div><div class="cc-st">${lines.join('')}</div>${this.why(cap)}${kept}
       <div class="cc-acts"><button class="btn sm ghost" data-cedit="${c.id}">Change</button><button class="btn sm ghost" data-cdel="${c.id}">Remove</button>${c.iface !== 'tnc' && c.adevIn && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" type="button" data-ctone="${c.id}" title="A steady tone to set this radio's transmit level and check power, SWR and ALC">Transmit tone</button>` : ''}${c.iface !== 'tnc' && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" data-cmkaprs="${c.id}" title="Move APRS to this connection. The connection APRS is on now takes this one's place as a data connection.">Use for APRS</button>` : ''}${vk.map(k => this.vara[k] || c[k + 'Exe'] ? `<button class="btn sm ghost" data-cvara="${c.id}:${k}">Open VARA ${k.toUpperCase()}</button>` : '').join('')}${call}</div>${log}</div>`;
   },
   droneCard(){
     const c = typeof DRONES !== 'undefined' && DRONES.cfg; if (!c || !c.com) return '';
     const st = c.usbState === 'connected' ? `<span class="ok">● Listening on ${esc(c.com)}</span><span>${DRONES.heard('USB receiver')}</span>` : c.usbState === 'error' ? `<span class="bad">● ${esc(c.usbDetail)}</span>` : '<span>○ Connecting…</span>';
-    return `<div class="conn-card" data-conn="drone" data-fn="rid"><div class="cc-top"><b>Drone receiver</b><div class="chips"><span class="chip fn-rid">${this.FN.rid}</span><span class="chip lock">Receive only</span></div></div>
+    return `<div class="conn-card" data-conn="drone" data-fn="rid"><div class="cc-top">${this.rxtx('drone', {rx:c.usbState !== 'error'})}<b>Drone receiver</b><div class="chips"><span class="chip fn-rid">${this.FN.rid}</span><span class="chip lock">Receive only</span></div></div>
       <div class="cc-sub">Receiver on ${esc(c.com)}</div><div class="cc-st">${st}</div>
       <div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="radio:Drones (Remote ID)">Change</button></div></div>`;
   },
@@ -6002,18 +6057,18 @@ const CONN = {
     const a = typeof ADSB !== 'undefined' && ADSB.cfg && ADSB.cfg.on && ADSB.cfg.source === 'sdr', s = typeof SHIPS !== 'undefined' && SHIPS.cfg && SHIPS.cfg.source === 'sdr', ap = sdrRxOnly();
     if (!a && !s && !ap) return '';
     const fns = (ap ? ['aprs'] : []).concat(a ? ['adsb'] : []).concat(s ? ['ais'] : []);
-    return `<div class="conn-card" data-conn="sdr" data-fn="${fns.join(' ')}"><div class="cc-top"><b>SDR receivers</b><div class="chips">${fns.map(f => `<span class="chip fn-${f}">${this.FN[f]}</span>`).join('')}<span class="chip lock">Receive only</span></div></div>
+    return `<div class="conn-card" data-conn="sdr" data-fn="${fns.join(' ')}"><div class="cc-top">${this.rxtx('sdr', {rx:true})}<b>SDR receivers</b><div class="chips">${fns.map(f => `<span class="chip fn-${f}">${this.FN[f]}</span>`).join('')}<span class="chip lock">Receive only</span></div></div>
       <div class="cc-sub">SDR on this computer${ap ? ' · APRS on ' + esc(SDRUI.st.aprs.freq) + ' MHz' : ''}${a ? ' · aircraft on 1090 MHz' : ''}${s ? ' · ships on 161.975 and 162.025 MHz' : ''}</div>
       <div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="radio:${ap && !a && !s ? 'APRS from an SDR' : 'SDR receivers'}">Change</button></div></div>`;
   },
   feedCards(){
-    const out = [], card = (name, chip, sub, go, st) => `<div class="conn-card feed"><div class="cc-top"><b>${name}</b><div class="chips"><span class="chip">${chip}</span></div></div><div class="cc-sub">${sub}</div>${st ? `<div class="cc-st">${st}</div>` : ''}<div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="${go}">Change</button></div></div>`;
+    const out = [], card = (name, chip, sub, go, st, bad) => `<div class="conn-card feed" data-conn="feed:${name}"><div class="cc-top">${this.rxtx('', {rx:!bad})}<b>${name}</b><div class="chips"><span class="chip">${chip}</span></div></div><div class="cc-sub">${sub}</div>${st ? `<div class="cc-st">${st}</div>` : ''}<div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="${go}">Change</button></div></div>`;
     const is = this.isCard(); if (is) out.push(is);
     const ac = typeof ADSB !== 'undefined' && ADSB.cfg;
     if (ac && ((ac.on && ac.source !== 'sdr') || (ac.feeds || []).length)) { const n = (ac.on && ac.source !== 'sdr' ? 1 : 0) + (ac.feeds || []).length; out.push(card('Aircraft', 'ADS-B', (ac.on && ac.source !== 'sdr' ? 'From ' + esc(ac.host || 'the network') : '') + ((ac.feeds || []).length ? (ac.on && ac.source !== 'sdr' ? ' + ' : 'From ') + ac.feeds.length + ' feed' + (ac.feeds.length > 1 ? 's' : '') : '') + ' · ' + n + ' source' + (n > 1 ? 's' : ''), 'radio:Aircraft (ADS-B)')); }
     const sh = typeof SHIPS !== 'undefined' && SHIPS.cfg;
     if (sh && (sh.on || (sh.source && sh.source !== 'off')) && sh.source !== 'sdr') out.push(card('Ships', 'AIS', 'From ' + esc((sh.aisHost || 'the network') + (sh.aisPort ? ':' + sh.aisPort : '')), 'radio:Ships (AIS)'));
-    if (typeof DRONES !== 'undefined' && DRONES.cfg && DRONES.cfg.url) { const c = DRONES.cfg; out.push(card('Drones', 'Remote ID', 'From ' + esc(DRONES.listHost()), 'radio:Drones (Remote ID)', c.netState === 'error' ? `<span class="bad">● ${esc(c.netDetail)}</span>` : c.netState === 'connected' ? `<span class="ok">● Connected</span> <span>${DRONES.heard('Network list')}</span>` : '<span>○ Connecting…</span>')); }
+    if (typeof DRONES !== 'undefined' && DRONES.cfg && DRONES.cfg.url) { const c = DRONES.cfg; out.push(card('Drones', 'Remote ID', 'From ' + esc(DRONES.listHost()), 'radio:Drones (Remote ID)', c.netState === 'error' ? `<span class="bad">● ${esc(c.netDetail)}</span>` : c.netState === 'connected' ? `<span class="ok">● Connected</span> <span>${DRONES.heard('Network list')}</span>` : '<span>○ Connecting…</span>', c.netState === 'error')); }
     if ($('#wxsOn') && $('#wxsOn').checked) out.push(card('Weather', 'Tempest', 'Your Tempest, read over your own network', 'page:weather'));
     return out.join('');
   },
@@ -6028,9 +6083,9 @@ const CONN = {
     if (this.filt !== 'all' && !fns.has(this.filt)) this.filt = 'all';
     $('#connFilt').hidden = fns.size < 2;
     $('#connFilt').innerHTML = ['all'].concat(['aprs', 'winlink', 'packet', 'adsb', 'ais', 'rid'].filter(f => fns.has(f))).map(f => `<button type="button" class="chip${this.filt === f ? ' on' : ''}" data-cfilt="${f}" aria-pressed="${this.filt === f}">${f === 'all' ? 'All' : this.FN[f]}</button>`).join('');
-    this.rollCards();
     $$('#connList .conn-card').forEach(x => { x.hidden = this.filt !== 'all' && !(x.dataset.fn || '').split(' ').includes(this.filt); });
     $('#feedList').innerHTML = feeds || (lk ? '' : '<p class="hint" style="margin:2px 0 0">No feeds or links yet. APRS-IS, aircraft, ship and drone feeds, linked CommsUnits and the weather station show here.</p>');
+    this.rollCards();
     this.portBox();
     this.addMenu();
     if (CFM.ready) CFM.status();
@@ -6039,11 +6094,11 @@ const CONN = {
   // problem opens by itself.
   cardOpen:{}, cardBad:{},
   rollCards(){
-    $$('#connList .conn-card').forEach(x => {
+    $$('#connList .conn-card, #feedList .conn-card').forEach(x => {
       const id = x.dataset.conn, st = x.querySelector('.cc-st'), bad = !!(st && st.querySelector('.bad')); if (!id) return;
       if (bad && !this.cardBad[id]) delete this.cardOpen[id]; this.cardBad[id] = bad;
       const open = id in this.cardOpen ? this.cardOpen[id] : bad, top = x.querySelector('.cc-top'), nm = top.querySelector('b').textContent;
-      const rl = x.querySelector('.ccl'), lead = rl ? rl.textContent.replace(/^Radio/, '') : '', s0 = st && (st.querySelector('.bad') || st.querySelector('span'));
+      const rl = x.querySelector('.ccl'), s0 = st && (st.querySelector('.bad') || st.querySelector('span')), lead = rl ? rl.textContent.replace(/^Radio/, '') : !s0 && x.querySelector('.cc-sub') ? x.querySelector('.cc-sub').textContent : '';
       x.classList.toggle('rolled', !open);
       top.insertAdjacentHTML('afterbegin', `<button type="button" class="cc-roll" data-ccroll="${esc(id)}" aria-expanded="${open}" aria-label="${open ? 'Roll up' : 'Open'} ${esc(nm)}" title="${open ? 'Roll up' : 'Show details'}">${open ? '▾' : '▸'}</button>`);
       top.querySelector('b').insertAdjacentHTML('afterend', `<span class="cc-sum">${esc(lead)}${s0 ? `<span class="${s0.className}">${esc(s0.textContent)}</span>` : ''}</span>`);
@@ -6084,9 +6139,10 @@ const CONN = {
     if (st.tx) send = st.licBlock ? `<span class="bad">● Sending blocked: ${esc(st.licBlock)}</span>` : ISTX.ready() ? '<span class="ok">● Sending: logged in and verified</span>' : state === 'connected' ? '<span class="bad">● Sending: APRS-IS didn\'t accept the passcode</span>' : '';
     const lic = st.tx && st.lic && !st.licBlock ? `<span class="hint">${esc(st.lic)}${/US license/.test(st.lic) ? ' (callook.info, from FCC records)' : ''}</span>` : '';
     const kmSel = !st.tx ? `<label class="small">Area <select class="sm" data-iskm style="width:auto">${[...$('#mapIsKm').options].filter(o => o.value !== 'custom').map(o => `<option value="${o.value}"${+o.value === km ? ' selected' : ''}>${esc(o.textContent)}</option>`).join('')}${km && ![...$('#mapIsKm').options].some(o => +o.value === km) ? `<option value="${km}" selected>${esc(kmTxt)}</option>` : ''}</select></label>` : '';
-    return `<div class="conn-card"><div class="cc-top"><b>Internet (APRS-IS)</b><div class="chips"><span class="chip">${st.tx ? 'Send and receive' : 'Receive only'}</span></div></div>
+    const cap = this.capIs(st, state);
+    return `<div class="conn-card" data-conn="feed:is"><div class="cc-top">${this.rxtx('is', cap)}<b>Internet (APRS-IS)</b><div class="chips"><span class="chip">${st.tx ? 'Send and receive' : 'Receive only'}</span></div></div>
       <div class="cc-sub">${st.tx ? 'Shows APRS traffic around you, and sends your position, objects and messages over the internet' : 'Shows APRS traffic around you on the map. No license needed: nothing is sent.'}</div>
-      <div class="cc-st">${listen}${send}${lic}</div>
+      <div class="cc-st">${listen}${send}${lic}</div>${this.why(cap)}
       <div class="cc-acts">${kmSel}${st.tx ? '<button class="btn sm ghost" type="button" data-isopen>Change</button>' : hamCall(MY.call) ? '<button class="btn sm ghost" type="button" data-isopen>Add sending</button>' : ''}<button class="btn sm ghost" type="button" data-isrm>Remove</button></div></div>`;
   },
   addMenu(){
@@ -6216,6 +6272,8 @@ const CONN = {
       let cand = F.tnc === 'bt' ? ports.filter(p => p.bt && !p.btIn && (want ? want.test(p.btName || p.desc || '') : true))
         : ports.filter(p => !p.bt && (F.mobilinkd ? /mobilinkd/i.test(p.desc || '') : (P && P.usbVid && String(p.usb || '').startsWith(P.usbVid)) || (P && P.usbName && P.usbName.test(p.desc || ''))));
       cand = cand.filter(p => free(p.port));
+      // 3.64.0: Windows can call the TNC4 just "USB Serial Device". One free port like that is most likely it
+      if (!cand.length && F.mobilinkd && F.tnc === 'usb') { const g = ports.filter(p => !p.bt && /USB Serial Device/i.test(p.desc || '') && !String(p.usb || '').startsWith('303A') && free(p.port)); if (g.length === 1) { r.tncCom = g[0].port; r.msgs.push({ok:null, t:'Found ' + g[0].desc + '. Windows doesn\'t give its name, so check that it\'s the TNC4: unplug it, and this port should go.'}); return r; } }
       if (cand.length) { r.tncCom = cand[0].port; r.msgs.push({ok:true, t:'Found ' + cand[0].desc + (cand.length > 1 ? ' (and ' + (cand.length - 1) + ' more like it: check it\'s the right one)' : '') + '.'}); }
       else r.msgs.push({ok:false, t:F.tnc === 'bt' ? 'No paired ' + (F.mobilinkd ? 'Mobilinkd' : P ? P.short : 'radio') + ' Bluetooth port found. Pair it in Windows (Settings › Bluetooth & devices), turn it on, then press Look again.' : 'No USB port for the ' + (F.mobilinkd ? 'Mobilinkd' : P ? P.short : 'radio') + ' found. Plug it in (after installing its driver, if it needs one), then press Look again.'});
       if (P && P.tune && !F.mobilinkd) {   // the other link tunes the radio
@@ -6311,7 +6369,7 @@ const CONN = {
     if (c.iface === 'tnc') return ['kiss'].concat(c.ptt === 'cat' && c.pttPort ? ['cat'] : []);
     return ['level'].concat(c.ptt === 'cat' ? ['cat'] : []).concat(['rts', 'dtr', 'cat'].includes(c.ptt) ? ['ptt'] : []).concat(['rts', 'dtr', 'cat', 'vox'].includes(c.ptt) && (c.adevOut || c.adevIn) ? ['tone'] : []);
   },
-  TESTS:{level:['Receive audio', 'Listens to the sound card for 3 seconds. Open the squelch or tune to a busy frequency first.'], cat:['Read the frequency', 'Asks the radio which frequency it\'s on, over CAT.'], ptt:['Push to talk', 'Keys the radio for one second.'], kiss:['TNC port', 'Opens the TNC\'s COM port and listens for packets for 10 seconds.']},
+  TESTS:{level:['Receive audio', 'Listens to the sound card for 3 seconds. Open the squelch or tune to a busy frequency first. If it\'s too loud, CommsUnit turns the Windows recording level down.'], cat:['Read the frequency', 'Asks the radio which frequency it\'s on, over CAT.'], ptt:['Push to talk', 'Keys the radio for one second.'], kiss:['TNC port', 'Opens the TNC\'s COM port and listens for packets for 10 seconds.']},
   testHtml(c){
     const w = this.wiz, list = this.testsFor(c);
     let h = `<div class="small" style="margin:0 0 6px"><b>Quick tests</b> <span class="muted">(optional, but they catch most setup problems)</span></div>${this.wiz.editing ? '<p class="hint" style="margin:0 0 6px">This connection pauses for each test, then starts again.</p>' : ''}`;
@@ -6366,7 +6424,7 @@ const CONN = {
     w.tests[k] = {running:true}; this.wizRender();
     try { w.tests[k] = await api('/api/conntest', Object.assign({test:k, id:w.editing ? c.id : ''}, c)); }
     catch(e){ w.tests[k] = {ok:false, detail:e.message}; }
-    if (this.wiz === w) this.wizRender();
+    if (this.wiz === w) this.wizRender(); RAD.soon();
   },
   // ---- step 6: name, Winlink modes, packet speed, sharing, VARA
   finalHtml(c, P, F){
@@ -6619,7 +6677,7 @@ $('#connAdd').onchange = async () => {
 };
 $('#connPanel').addEventListener('click', async e => {
   if (e.target.id === 'portSave') { try { const r = await api('/api/connections', {stdPorts:$('#stdPorts').value, privPortBase:$('#privBase').value.trim()}); CONN.ports = r.ports || {}; CONN.dw = r.dw || {}; toast('Ports saved.'); } catch(x){ toast(x.message, true); } CONN.render(); return; }
-  const top = e.target.closest('#connList .cc-top'); if (top) { const card = top.closest('.conn-card'), id = card.dataset.conn; if (id) { CONN.cardOpen[id] = card.classList.contains('rolled'); CONN.render(); const b = $$('#connList .cc-roll').find(x => x.dataset.ccroll === id); if (b) b.focus(); return; } }
+  const top = e.target.closest('#connList .cc-top, #feedList .cc-top'); if (top) { const card = top.closest('.conn-card'), id = card.dataset.conn; if (id) { CONN.cardOpen[id] = card.classList.contains('rolled'); CONN.render(); const b = $$('#connPanel .cc-roll').find(x => x.dataset.ccroll === id); if (b) b.focus(); return; } }
   const f = e.target.closest('[data-cfilt]'); if (f) { CONN.filt = f.dataset.cfilt; CONN.render(); return; }
   const g = e.target.closest('[data-feedgo]'); if (g) { const [where, what] = g.dataset.feedgo.split(':'); if (where === 'page') go(what); else { CFM.show(where); CFM.openSection(what); } return; }
   if (e.target.closest('[data-cnotice]')) { try { await api('/api/connections', {action:'dismiss'}); } catch(x){ QUIET(x); } CONN.notice = ''; CONN.render(); }
@@ -8245,8 +8303,9 @@ setInterval(() => { try { HL.paint(); } catch(e){ QUIET(e); } }, 1500);
 // Packet terminal: connected-mode AX.25 through Dire Wolf's AGW port.
 const PT = {
   st:null, cur:null, lines:{}, hist:[], hi:-1,
-  async load(){ try { const r = await api('/api/agw'); this.st = r; (r.sessions || []).forEach(s => { this.lines[s.id] = s.lines || []; }); if (!this.cur && r.sessions && r.sessions.length) this.cur = r.sessions[r.sessions.length - 1].id; this.render(); } catch(e){ QUIET(e); } },
-  onState(st){ const had = new Set(((this.st || {}).sessions || []).map(s => s.id)); this.st = st; (st.sessions || []).forEach(s => { if (!this.lines[s.id]) this.lines[s.id] = []; if (!had.has(s.id) && s.incoming) { this.cur = s.id; toast(s.remote + ' connected to you on the packet terminal.'); } }); if (this.cur && !(st.sessions || []).some(s => s.id === this.cur)) this.cur = st.sessions && st.sessions.length ? st.sessions[st.sessions.length - 1].id : null; this.render(); },
+  async load(){ try { const r = await api('/api/agw'); if (!this.st || !(r.v < this.st.v)) this.st = r; (r.sessions || []).forEach(s => { this.lines[s.id] = s.lines || []; }); if (!this.cur && r.sessions && r.sessions.length) this.cur = r.sessions[r.sessions.length - 1].id; this.render(); } catch(e){ QUIET(e); } },
+  onState(st){ if (this.st && st.v < this.st.v) return;   // made before the one on screen
+    const had = new Set(((this.st || {}).sessions || []).map(s => s.id)); this.st = st; (st.sessions || []).forEach(s => { if (!this.lines[s.id]) this.lines[s.id] = []; if (!had.has(s.id) && s.incoming) { this.cur = s.id; toast(s.remote + ' connected to you on the packet terminal.'); } }); if (this.cur && !(st.sessions || []).some(s => s.id === this.cur)) this.cur = st.sessions && st.sessions.length ? st.sessions[st.sessions.length - 1].id : null; this.render(); },
   onLine(id, l){ const a = this.lines[id] || (this.lines[id] = []); if (a.some(x => x.n === l.n)) return; a.push(l); if (a.length > 4000) a.splice(0, 500); if (id === this.cur) this.addLine(l); else { const t = document.querySelector(`#ptTabs [data-id="${id}"]`); if (t) t.classList.add('new'); } this.badge(); },
   sess(id){ return ((this.st || {}).sessions || []).find(s => s.id === id); },
   badge(){ const n = ((this.st || {}).sessions || []).filter(s => s.state === 'connected').length; const b = $('#ptBadge'); if (b) { b.textContent = n || ''; b.style.display = n ? '' : 'none'; } },
@@ -12087,7 +12146,7 @@ const KTNC = {
   cfg:null,
   async load(){ try { this.cfg = await api('/api/kisstnc'); } catch(e){ return; } this.show(); },
   // 3.34: a KISS TNC decodes in the radio, so there's no receive audio for CommsUnit to measure
-  meter(){ const m = $('#rxMeter'); if (m) m.hidden = !!(this.cfg && this.cfg.type === 'kiss'); },
+  meter(){ RAD.soon(); },
   show(){ this.meter();
     const c = this.cfg; if (!c) return;
     $$('[name=tncType]').forEach(r => r.checked = r.value === c.type);

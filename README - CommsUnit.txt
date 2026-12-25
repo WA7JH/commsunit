@@ -157,10 +157,11 @@ OBJECTS
   more as removed so other maps drop it (do this with the TNC running).
 
 RECEIVE LEVEL
-- The meter's verdict goes by the typical level of recent packets.
-- "Adjust the Windows recording level for me" nudges the recording level of
-  the radio's sound device toward 50 after every 8 packets, at most 6 dB at a
-  time. The - and + buttons change it by 3 dB.
+- One meter for each radio (3.64). The verdict goes by the typical level of the
+  stations heard lately. Click a radio for its settings.
+- "Adjust the Windows recording level for me" moves the recording level of that
+  radio's sound device toward 50 when it's well off, also with the window
+  closed. The - and + buttons change it by 3 dB and turn the adjusting off.
 
 AIRCRAFT (ADS-B)
 - Tick Aircraft above the map. Set the receiver on the Configuration page: address
@@ -1015,6 +1016,32 @@ What's new in 2.5.0
     30 minutes, as third-party packets.
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
+
+What's new in 3.64.0
+--------------------
+- Every connection shows a green RX when it can receive, and a red TX when it can
+  transmit too, APRS-IS included. TX is solid red while it's transmitting. Open a
+  connection to see why one is missing.
+- A Digirig, radio or TNC that's unplugged says so, and starts again by itself
+  when you plug it back in. Before, CommsUnit had to be restarted.
+- Station page: a receive audio level for each radio, and Traffic for all of
+  them in one list, each packet marked with its radio. Buttons show one radio, or
+  the internet. Before, only the APRS radio's packets showed.
+- CommsUnit adjusts the Windows recording level for every sound card radio, also
+  with the window closed. This is now on unless you turned it off: click a radio
+  under Receive audio level to change it. It moves less, and less often, than
+  before, and one loud station no longer sways it. Setting a level by hand turns
+  it off for that radio.
+- The Receive audio test turns the level down when it's too loud.
+- New radio: AnyTone AT-D878UV, with its setup steps. Set its volume to only 1
+  bar, and turn its squelch off.
+- Tested on real radios: the AT-D878UV and Baofeng UV-5R with a Digirig, and the
+  Mobilinkd TNC4 over USB.
+- Mobilinkd TNC4: found over USB when Windows calls it only "USB Serial Device",
+  and its test no longer talks about KISS mode.
+- Feeds and links roll up and open like the radios.
+- Packet terminal: a radio no longer stays "not ready" now and then although it
+  works.
 
 What's new in 3.63.2
 --------------------

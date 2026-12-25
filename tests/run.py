@@ -434,6 +434,72 @@ def main(browser, a, b):
             ev(pick); pa.wait_for_timeout(500); assert ev('()=>CONN.wiz.step') == 3 and ev(seen), 'step 3 is out of sight'
         ev("()=>CONN.close()"); ev("()=>go('station')")
 
+    @check('each radio: RX and TX chips, its own traffic, unplugged and back')
+    def _():
+        call = lambda c, last=False: bytes(ord(x) << 1 for x in c.split('-')[0].ljust(6)) + bytes([0x60 | int((c + '-0').split('-')[1]) << 1 | last])
+        srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(5); tnc, got = [], []
+        def serve():
+            while True:
+                try: s = srv.accept()[0]
+                except OSError: return
+                tnc.append(s); threading.Thread(target=lambda s=s: [got.append(x) for x in iter(lambda: s.recv(4096), b'')], daemon=True).start()
+        threading.Thread(target=serve, daemon=True).start()
+        base = {'radio': 'd878', 'baud': '1200', 'functions': ['packet'], 'modes': ['packet']}
+        c = Copy('r', 'W7TST-1'); copies.append(c)
+        c.api('/api/connections', {'list': [{**base, 'id': 'tn', 'name': 'TNC4', 'iface': 'tnc', 'ifc': 'mobilinkd-usb', 'tncCom': f'tcp:127.0.0.1:{srv.getsockname()[1]}', 'tncBaud': '9600'},
+            {**base, 'id': 'dg', 'name': '878', 'iface': 'sound', 'ifc': 'digirig', 'ptt': 'rts', 'pttPort': 'COM3', 'adevIn': 'Microphone (2- USB PnP Sound De', 'adevOut': 'Speakers (2- USB PnP Sound Devi', 'functions': ['winlink'], 'wlModes': ['varafm'], 'modes': ['varafm']}]})
+        c.api('/api/ais', {'aisSource': 'remote', 'aisShow': 'true', 'aisHost': '127.0.0.1', 'aisPort': fakes.ais, 'aisProto': 'tcp'})
+        pc = c.page(browser); pe = lambda s, arg=None: ev(s, arg, pc); wait(lambda: tnc, 'the TNC was not opened')
+        pe("()=>{go('setup');CFM.show('radio')}"); chips = lambda i: pe("i=>{const x=$(`.conn-card[data-conn='${i}']`);return x&&[...x.querySelectorAll('.rxtx span')].map(e=>e.textContent+(e.classList.contains('key')?'!':'')).join()}", i)
+        wait(lambda: chips('tn') == 'RX,TX', 'the TNC has no RX and TX'); assert chips('dg') == 'RX,TX', chips('dg'); assert chips('feed:Ships') == 'RX', chips('feed:Ships')
+        # feeds roll up like the radios
+        sh = lambda: pe("()=>$(`.conn-card[data-conn='feed:Ships']`).classList.contains('rolled')"); assert sh(); pc.click("[data-conn='feed:Ships'] .cc-roll"); assert not sh(); pc.click("[data-conn='feed:Ships'] .cc-roll"); assert sh()
+        if os.environ.get('SHOT'): pe("()=>$('#connPanel').scrollIntoView()"); pc.screenshot(path=os.environ['SHOT'] + 'conn.png')
+        # no valid callsign: RX only, and the card says why
+        pe("()=>{window.__c=MY.call;MY.call='';CONN.render()}"); assert chips('tn') == 'RX' and 'no valid callsign' in pe("()=>$(`[data-conn='tn'] .cc-why`).textContent"); pe('()=>{MY.call=__c;CONN.render()}')
+        # what the TNC hears shows in Traffic under its own name, and not as a station heard by APRS
+        tnc[-1].sendall(b'\xc0\x00' + call('W7TST-9')[:6] + bytes([0xE0 | 9 << 1]) + call('W7ABC-1', True) + b'\x3f\xc0')
+        c.api('/api/agw', {'action': 'open'}); pe("()=>go('packet')"); wait(lambda: pc.is_enabled('#ptGo') and 'TNC4' in pc.inner_text('#ptGo'), 'the TNC is not offered', 30); pc.fill('#ptCall', 'W7TST-8'); pc.click('#ptGo')
+        pe("()=>{go('setup');CFM.show('radio')}"); wait(lambda: 'TX!' in (chips('tn') or ''), 'TX did not light while sending', 15); pe("()=>go('station')")
+        rows = lambda: pe("()=>$$('#trList .pkt').map(e=>[e.querySelector('.tag.rad').textContent,e.classList.contains('tx'),e.querySelector('.raw').textContent])")
+        wait(lambda: ['TNC4', False, 'W7ABC-1>W7TST-9:(SABM cmd, p=1)'] in rows() and ['TNC4', True, 'W7TST-1>W7TST-8:(SABM cmd, p=1)'] in rows(), 'not in Traffic'); assert not pe("()=>!!TNC.heard['W7ABC-1']")
+        wait(lambda: pe("()=>$$('#trRadios button').length") == 4, 'no radio buttons'); pc.click('[data-rsel=aprs]'); assert not rows(); pc.click('[data-rsel=tn]'); assert len(rows()) >= 2
+        # unplugged, and back
+        un = os.path.join(c.dir, 'fake-unplugged.txt')
+        with open(un, 'w') as f: f.write('COM3\n')
+        pe("()=>{go('setup');CFM.show('radio')}"); wait(lambda: 'dg' in c.api('/api/connections')['lost'], 'the unplugged cable was not noticed', 30); wait(lambda: chips('dg') == '', 'still RX and TX with its cable out', 30); assert 'Unplugged' in pc.inner_text("[data-conn='dg']") and chips('tn').startswith('RX,TX')
+        if os.environ.get('SHOT'): pc.screenshot(path=os.environ['SHOT'] + 'lost.png')
+        os.remove(un); wait(lambda: chips('dg') == 'RX,TX', 'it did not come back by itself', 30)
+        # the level by hand turns the automatic adjusting off
+        pe("()=>go('station')"); rad = lambda: {x['id']: x for x in c.api('/api/radios')['radios']}; was = rad()['dg']; assert was['auto'] and 'tn' not in rad()
+        pc.click('#rh_dg'); pc.click('#rd_dg'); wait(lambda: rad()['dg']['rec'] < was['rec'] and not rad()['dg']['auto'], 'the level did not move'); pc.check('#ra_dg'); wait(lambda: rad()['dg']['auto'], 'not automatic again')
+        srv.close(); pc.context.close(); c.proc.terminate(); c.proc.wait()     # its packet port is the next copy's too
+
+    @check('the 878 has its own setup steps')
+    def _():
+        t = ev("()=>CONN.stepsFor(PROFILE('d878'),'mobilinkd-usb').concat(CONN.stepsFor(PROFILE('d878'),'digirig')).join(' ')"); assert t.count('only 1 bar') == 2 and t.count('squelch off') == 2, t
+        r = ev("()=>{const d=DEV;DEV={inputs:[],outputs:[],ports:[{port:'COM9',desc:'USB Serial Device (COM9)',usb:'0483:5740'}]};const r=CONN.find({id:'',iface:'tnc'},PROFILE('d878'),IFX['mobilinkd-usb']);DEV=d;return r.tncCom}"); assert r == 'COM9', r
+
+    if os.name != 'nt':
+        @check('receive levels: each radio adjusts itself, and does not chase one loud station')
+        def _():
+            c = Copy('l', 'W7TST-1', conf='ADEVICE "USB One"\nCHANNEL 0\nMODEM 1200')
+            try:
+                dw, feed = os.path.join(c.dir, 'tools', 'direwolf'), os.path.join(c.dir, 'feed'); os.remove(dw); open(feed, 'w').close()
+                with open(dw, 'w') as f: f.write(f'#!/bin/sh\nP=$(sed -n "s/^AGWPORT //p" "$(echo "$@" | sed "s/.*-c //;s/ .*//")")\necho "Ready to accept AGW client application 0 on port ${{P:-8000}}"\nexec tail -f {feed}\n')
+                os.chmod(dw, 0o755)
+                c.api('/api/connections', {'list': [{'id': 'ht1', 'name': 'Handheld', 'radio': 'd878', 'iface': 'sound', 'ptt': 'vox', 'adevIn': 'USB Two', 'adevOut': 'x', 'baud': '1200', 'functions': ['packet'], 'modes': ['packet']}]})
+                rad = lambda: next(x for x in c.api('/api/radios')['radios'] if x['id'] == 'ht1'); time.sleep(2)
+                def hear(*lv):
+                    with open(feed, 'a') as f: f.write(''.join(f'{s} audio level = {n}(20/20)   |||\n[0] {s}>APRS:>hi\n' for s, n in lv))
+                rec = rad()['rec']; mix = [('W7AA', 48), ('W7BB', 55), ('W7CC', 150), ('W7CC', 150), ('W7CC', 150), ('W7DD', 52), ('W7CC', 150), ('W7EE', 45), ('W7CC', 150), ('W7AA', 50)]
+                hear(*mix[:4], mix[5], *mix[6:]); wait(lambda: rad()['level'] == 50, 'no level'); time.sleep(1); assert rad()['rec'] == rec, 'one loud station moved it'
+                hear(('W7AA', 160), ('W7BB', 155), ('W7CC', 170)); wait(lambda: rad()['rec'] < rec, 'far too loud, and nothing happened'); assert 'went down' in rad()['note'], rad()
+                pc = c.page(browser); wait(lambda: ev("()=>$$('#trList .tag.rad').length>5", None, pc), 'its packets are not in Traffic'); assert ev("()=>$$('#rxRows .rrow').length", None, pc) == 2
+                hear(*[(s, 95) for s in ('W7AA', 'W7BB', 'W7CC', 'W7DD')]); wait(lambda: ev("()=>/only 1 bar/.test($('#rxRows').textContent)", None, pc), 'no word about the volume')
+                if os.environ.get('SHOT'): pc.click('#rh_ht1'); pc.screenshot(path=os.environ['SHOT'] + 'station.png')
+            finally: c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
     # Needs the real Dire Wolf (apt install direwolf), so the release build on Windows leaves it out
     if os.name != 'nt' and shutil.which('direwolf'):
         @check('packet terminal: a call lasts, on the radio that was picked')
@@ -454,9 +520,10 @@ def main(browser, a, b):
                 state = lambda: {x['remote']: x for x in c.api('/api/agw')['sessions']}
                 for accept in (False, True):
                     c.api('/api/agw', {'action': 'accept', 'on': str(accept)}); call = f'W7TST-{8 + accept}'
-                    pc.fill('#ptCall', call); pc.click('#ptGo'); pc.wait_for_timeout(5000); x = state()[call]
+                    wait(lambda: pc.inner_text('#ptGo').startswith('Connect'), 'the button is still Stop'); pc.fill('#ptCall', call); pc.click('#ptGo'); pc.wait_for_timeout(5000); x = state()[call]
                     assert x['state'] == 'connecting' and x['port'] >= 10, f'accept {accept}: {x["state"]} on port {x["port"]}: {[l["text"] for l in x["lines"]]}'
                     assert pc.inner_text('#ptGo') == 'Stop'; pc.click('#ptGo'); wait(lambda: state()[call]['state'] == 'closed', 'Stop did nothing', 60)
+                wait(lambda: pc.inner_text('#ptGo').startswith('Connect'), 'the button is still Stop')
                 pc.fill('#ptCall', 'W7TST-7'); pc.click('#ptGo'); wait(lambda: state().get('W7TST-7', {}).get('state') == 'connecting', 'no call')
                 c.api('/api/stop', {'job': c.api('/api/jobs')[0]['job']}); pc.wait_for_timeout(2500); assert state()['W7TST-7']['state'] == 'connecting', 'stopping the APRS radio ended a call on the other one'
             finally: c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])

@@ -19,6 +19,13 @@ namespace CommsUnit
 {
     static class Serial
     {
+        // 3.64.0: closes a port that may be gone. After an unplug .NET can throw here, or later when it tidies up its stream by itself.
+        public static void Drop(System.IO.Ports.SerialPort sp)
+        {
+            if (sp == null) return;
+            try { if (sp.IsOpen) GC.SuppressFinalize(sp.BaseStream); } catch (Exception qx) { Noticed.Note(qx); }
+            try { sp.Close(); } catch (Exception qx) { Noticed.Note(qx); }
+        }
         // Opens a port with DTR and RTS on, as USB radios and TNCs expect. A port that can't set them is opened without.
         public static System.IO.Ports.SerialPort OpenReady(string port, int baud, int writeMs)
         {
@@ -521,7 +528,7 @@ namespace CommsUnit
             [PreserveSig] int QueryHardwareSupport(out uint mask);
             [PreserveSig] int GetVolumeRange(out float min, out float max, out float inc);
         }
-        static double fakeDb = 6; static int fakeOut = 40;
+        static readonly Dictionary<string, double> fakeDb = new Dictionary<string, double>(); static int fakeOut = 40;
         // 3.46.3: the Windows playback level of a sound card, 0 to 100: what every program transmitting on it goes through.
         // percent below 0 just reads it.
         public static int Out(string name, int percent)
@@ -549,8 +556,8 @@ namespace CommsUnit
         {
             if (Devices.Fake)
             {
-                double before = fakeDb; fakeDb = Math.Max(-10, Math.Min(30, fakeDb + delta));
-                return Result("Microphone (" + name + ")", before, fakeDb, -10, 30, (float)((fakeDb + 10) / 40));
+                double before; if (!fakeDb.TryGetValue(name, out before)) before = 6; double after = fakeDb[name] = Math.Max(-10, Math.Min(30, before + delta));
+                return Result("Microphone (" + name + ")", before, after, -10, 30, (float)((after + 10) / 40));
             }
             IAudioEndpointVolume vol = null; string full;
             Devices.WithCaptureDevice(name, (dev, fn) =>

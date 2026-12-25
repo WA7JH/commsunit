@@ -85,21 +85,10 @@
         <span><b id="tncBtnLabel">Start TNC</b><span id="tncBtnSub">Uses direwolf.conf</span></span>
       </button>
 
-      <div class="meter" id="rxMeter" aria-live="polite">
-        <div class="head">
-          <span class="val" id="mVal">--</span>
-          <span><span class="small muted">Receive audio level</span><br><span class="who" id="mWho">Waiting for audio</span></span>
-          <span class="verdict" id="mVerdict"></span>
-        </div>
-        <div class="segs" id="segs"></div>
-        <div class="scale"><span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100+</span></div>
-        <div class="legend">Each packet lights the bar. The verdict goes by the typical level of recent packets, because some stations and digipeaters are always louder than others. Aim for most to land around 50.</div>
-        <div class="row small" style="margin-top:10px;gap:8px">
-          <label class="check small"><input type="checkbox" id="mAuto"> Adjust the Windows recording level for me</label>
-          <span style="margin-left:auto" class="muted" id="mRec"></span>
-          <span style="white-space:nowrap;display:inline-flex;gap:8px"><button class="btn sm" id="mDown" title="Turn the Windows recording level down 3 dB" aria-label="Recording level down">−</button><button class="btn sm" id="mUp" title="Turn the Windows recording level up 3 dB" aria-label="Recording level up">+</button></span>
-        </div>
-        <div class="small muted" id="mAutoNote" style="margin-top:4px"></div>
+      <div class="meter" id="rxMeter" hidden>
+        <h2>Receive audio level</h2>
+        <p class="small muted">One for each radio. Aim for about 50. Click a radio for its settings.</p>
+        <div id="rxRows"></div>
       </div>
 
       <div class="stats">
@@ -164,6 +153,7 @@
           <button class="btn sm ghost" id="trClear">Clear</button>
         </span>
       </h2>
+      <div class="trrad" id="trRadios" role="group" aria-label="Show traffic from" hidden></div>
       <div class="list" id="trList"><div class="empty" id="trEmpty">Start the TNC. Decoded packets appear here, newest at the top.</div></div>
     </div>
   </div>
