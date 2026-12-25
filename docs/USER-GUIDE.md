@@ -384,6 +384,25 @@ This is on by default. When another station sends `?APRSP`, `?APRST`/`?PING?`, `
 
 Under **Connections**, in **Feeds and links** (3.48; before, a menu entry of their own). These sections set where aircraft and ships come from, CommsUnit's own tags, ship names and automatic sending to APRS. See [Aircraft](#8-aircraft), [Ships](#9-ships-ferries-buoys-and-lights) and [SDR receivers](#11-sdr-receivers-on-this-computer).
 
+### A second APRS radio (3.66)
+
+For search and rescue, an exercise or an event on its own frequency. The main APRS radio keeps working as before.
+
+1. **Configuration › Connections › Add a connection**, and tick **APRS on another frequency**.
+2. Pick the radio and how it connects, as for any connection. A TNC or a sound card interface both work.
+3. At the last step, type the **APRS frequency**, and set the radio itself to it. If it isn't the standard APRS frequency where you are (144.390 MHz in North America), CommsUnit says so: press **Use the standard** or **I want to pick my own**.
+
+- **Its own map:** a tab at the top of the map, such as **SAR tracking · 144.990**. Aircraft, ships and weather show on every tab. To see its stations on the main map too, tick it in **Layers › APRS › Other APRS radios on the main map**. Its stations have a ring in that radio's color, the same color as in Traffic.
+- **Never sent to APRS-IS.** Only a radio on the standard frequency is passed on, and its stations go on the main map.
+- **Replies and objects** go out on the radio the station was heard on. While you're on that radio's map, **Add object** picks it for you; **Send by** in the object's window changes it.
+- **Callsign on this radio:** the station's, or the same call with another SSID.
+- **Send my position here too:** the station's own position beacon goes out on this radio as well. On at first.
+- **Digipeat on this radio:** off at first. It repeats only what this radio hears, on its own frequency.
+- **Linked CommsUnits** get the same map, even without a radio on that frequency. They can look, but not send there. Messages aren't shared. Every CommsUnit needs 3.66.
+- **With Winlink:** if CommsUnit can tune the radio, Winlink can borrow it. APRS waits until the radio is back on its frequency. If the radio can't be tuned back, APRS on it stays paused, and the log says so.
+
+Not included yet: these stations aren't in History playback, on the shared map or on the Roku. Groups you host don't answer on this radio.
+
 ### GPS (3.65)
 
 A USB GPS receiver gives CommsUnit your position and the exact time, with no internet needed. **Add a connection › GPS receiver**, pick its COM port and press **Save**. CommsUnit finds the speed by itself. The first fix can take a few minutes, with a clear view of the sky.

@@ -631,8 +631,8 @@ const CLOCK = {
 const MAPEDGE = {
   fit(){
     const box = $('#mapBox'), f = $('#mapFav'), c = $('#mapClock'); if (!box || !f || !box.offsetWidth || !MAP.map) return;
-    const w = box.clientWidth, base = c && c.offsetHeight ? c.offsetTop + c.offsetHeight + 8 : 12, pb = $('#mapBox .playbar'), b = $('#mapBox .wxbadge'), k = $('#mapBox .wxkey'), o = box.getBoundingClientRect();
-    box.style.setProperty('--mbar', base + 'px'); const top = pb && pb.offsetHeight ? base + pb.offsetHeight + 8 : base;
+    const w = box.clientWidth, base0 = c && c.offsetHeight ? c.offsetTop + c.offsetHeight + 8 : 12, tb = $('#mapTabs'), base = tb && tb.offsetHeight ? base0 + tb.offsetHeight + 8 : base0, pb = $('#mapBox .playbar'), b = $('#mapBox .wxbadge'), k = $('#mapBox .wxkey'), o = box.getBoundingClientRect();
+    box.style.setProperty('--mtabs', base0 + 'px'); box.style.setProperty('--mbar', base + 'px'); const top = pb && pb.offsetHeight ? base + pb.offsetHeight + 8 : base;
     if (b) { const kr = k && k.getBoundingClientRect(), br = b.getBoundingClientRect(), mb = kr && br.right + 8 > kr.left ? Math.round(o.bottom - kr.top) + 8 + 'px' : ''; if (b.style.marginBottom !== mb) b.style.marginBottom = mb; }   // a narrow map: the weather button goes above the color key
     const l = b ? b.getBoundingClientRect().right - o.left + 10 : 10, r = k ? o.right - k.getBoundingClientRect().left + 10 : 10, room = w - 2 * Math.max(l, r), need = [...f.children].reduce((n, x) => n + x.offsetWidth + 6, -6);
     const up = room < Math.min(need, 330), over = Math.max(b ? o.bottom - b.getBoundingClientRect().top : 0, k ? o.bottom - k.getBoundingClientRect().top : 0) + 8;

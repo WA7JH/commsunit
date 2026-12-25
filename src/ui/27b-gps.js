@@ -57,7 +57,7 @@ const GPSF = {
     const s = $('#gpsCom'); if (s === document.activeElement) return; const cur = this.d.cfg.com, like = p => /GPS|GNSS|u-?blox/i.test(p.desc || '') || /^1546:/.test(p.usb || '');
     const l = DEV.ports.filter(p => p.present !== false && !p.bt).sort((a, b) => like(b) - like(a)), was = s.dataset.touched ? s.value : cur;
     s.innerHTML = '<option value="">Pick its COM port</option>' + l.map(p => `<option value="${esc(p.port)}">${esc(p.desc || p.port)}${like(p) ? ' (looks like a GPS)' : ''}</option>`).join('') + (cur && !l.some(p => p.port === cur) ? `<option value="${esc(cur)}">${esc(cur)}${this.d.state === 'lost' ? ' (not connected now)' : ''}</option>` : '');
-    s.value = was || (l[0] && like(l[0]) ? l[0].port : ''); if (!s.dataset.touched) $('#gpsBaud').value = String(d0(this.d.cfg.baud));
+    s.value = was || (l[0] && like(l[0]) ? l[0].port : ''); if (!s.dataset.touched) $('#gpsBaud').value = String(this.d.cfg.baud || 0);
   },
   render(){
     const d = this.d; if (!d || !$('#gpsPanel')) return; const on = this.on(), shared = this.peersWith(), c = d.clock, own = on && d.state === 'ok';
@@ -93,7 +93,6 @@ const GPSF = {
   },
   add(){ CFM.show('radio'); CFM.openSection('GPS'); this.load().then(() => { this.render(); $('#gpsCom').focus(); }); }
 };
-const d0 = v => v || 0;
 $('#gpsCom').addEventListener('change', e => { e.target.dataset.touched = '1'; }); $('#gpsBaud').addEventListener('change', () => { $('#gpsCom').dataset.touched = '1'; });
 $('#gpsSave').onclick = async () => { const com = $('#gpsCom').value; if (!com) { toast('Pick the GPS\'s COM port first.', true); return; } if (await GPSF.set({com, baud:$('#gpsBaud').value})) { delete $('#gpsCom').dataset.touched; toast('GPS saved. The first fix can take a few minutes.'); GPSF.loop(); } };
 $('#gpsRemove').onclick = async () => { if (!await ASK.yes('Remove the GPS? The station goes back to the place set under Station. Your recorded tracks stay.')) return; if (await GPSF.set({com:''})) { delete $('#gpsCom').dataset.touched; try { readStation(CF.text || ''); } catch(e){ QUIET(e); } toast('GPS removed.'); } };

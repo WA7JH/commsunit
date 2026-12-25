@@ -73,7 +73,7 @@ const MAP = {
   towerGroups(){
     if (!this.map) return;
     if (!this.tgLayer) { this.tgLayer = L.layerGroup().addTo(this.map); this.map.on('zoomend', () => this.towerGroups()); }
-    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && ($('#mapAprs').checked || e.key === this.focusKey) && (!this.focusKey || e.key === this.focusKey));   // Focus, and the APRS objects switch shows only the focused station: no tower groups
+    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && ($('#mapAprs').checked || e.key === this.focusKey) && !e.layer && !ARAD.view && (!this.focusKey || e.key === this.focusKey));   // Focus, and the APRS objects switch shows only the focused station: no tower groups
     const pts = towers.map(e => ({e, p:this.map.project([e.lat, e.lon], z)})), groups = [], used = new Set();
     pts.forEach(a => { if (used.has(a.e.key)) return; const g = [a]; used.add(a.e.key); pts.forEach(b => { if (!used.has(b.e.key) && a.p.distanceTo(b.p) < px) { g.push(b); used.add(b.e.key); } }); groups.push(g); });
     const want = new Set();
@@ -162,6 +162,7 @@ const MAP = {
     if (e && d.ts && e.last && d.ts < e.last) { e[from] = true; if (from === 'rf') { e.heard = e.heard || {}; e.heard[d.via || ''] = Math.max(e.heard[d.via || ''] || 0, d.ts); } return; }
     const isNew = !e;
     if (!e) e = this.ents[key] = {key, label:d.label, track:[], rf:false, is:false};
+    if (d.layer) e.layer = d.layer;   // 3.66.0: heard by a radio on another frequency, on its own map
     e[from] = true; if (from === 'is') e.isVia = d.isVia || '';
     if (from === 'rf') { e.heard = e.heard || {}; e.heard[d.via || ''] = d.ts || Date.now(); }   // '' = this station's radio; otherwise the linked station that heard it
     Object.assign(e, {label:d.label, lat:d.lat, lon:d.lon, symT:d.symT||e.symT, symC:d.symC||e.symC, comment:d.comment!=null?d.comment:e.comment,
@@ -199,6 +200,8 @@ const MAP = {
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
     if (e.drone) return $('#mapDrones').checked;
+    if (!e.ac && !e.ship && !e.aton && this.focusKey !== e.key && !ARAD.shows(e.layer || '')) return false;   // 3.66.0: another radio's map
+    if (e.layer) return this.focusKey === e.key || !(MY.call && e.label === MY.call && !$('#mapMe').checked);
     if (!e.obj && !e.ac && !e.ship && !e.aton && !$('#mapMe').checked && this.focusKey !== e.key && MY.call && e.label === MY.call) return false;   // 3.63.0: My station off hides your own beacon coming back too
     if (!e.ac && !e.ship && !e.aton && this.focusKey !== e.key && !$('#mapAprs').checked) return false;   // all of APRS turned off on the map
     if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
@@ -272,6 +275,9 @@ const MAP = {
   },
   // The picture for a symbol: painted vehicles, aircraft and repeater towers where we have them, else the APRS symbol.
   // Used for everything on the map, including our own objects.
+  // 3.66.0: a ring in its radio's color around a station from another APRS radio (its label's underline has the same color)
+  layRing(l, z){ return l ? `<span class="layring" style="--c:${ARAD.color(l)};width:${z + 10}px;height:${z + 10}px"></span>` : ''; },
+  layLab(l, h){ return l ? h.replace('class="lab" style="', `class="lab" style="margin-left:6px;border-bottom:2px solid ${ARAD.color(l)};`) : h; },
   symPic(e, z){
     const vk = VEH_SYM[symKey(e)], vv = vk && VEH[vk], apf = APAC_SYM[symKey(e)];
     return vv ? vehSvg(e, vv, z) : apf ? apAcSvg(e, apf, z) : symKey(e) === '/r' ? towerSvg(e, z) : customSym(e, z) || symHtml(symOf(e)[0], symOf(e)[1], z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
@@ -322,7 +328,7 @@ const MAP = {
     const btn = (attr, text) => `<a href="#" class="pp-b" ${attr}>${text}</a>`;
     const common = btn(`data-follow="${esc(e.key)}"`, this.follow===e.key?'Stop following':'Follow') + btn(`data-focus="${esc(e.key)}"`, this.focusKey===e.key?'Show all':'Focus')
       + btn(`data-track="${esc(e.key)}" role="button" aria-pressed="${this.tracked.has(e.key)}"`, this.tracked.has(e.key)?'Hide track':'Show track')
-      + btn(`data-hist="${esc(e.key)}" title="Play back where it went and what changed"`, PLAY.keys.has(e.key) ? 'In playback' : 'History')
+      + (e.layer ? '' : btn(`data-hist="${esc(e.key)}" title="Play back where it went and what changed"`, PLAY.keys.has(e.key) ? 'In playback' : 'History'))
       + (e.ac || e.ship || e.drone ? '' : btn(`data-hlk="${esc(e.key)}" title="Yellow rings on this map and every linked map"`, HL.has(e.key) ? 'Remove highlight' : 'Highlight'));
     const card = (icon, title, sub, badge, rows, muted, actions) =>
       `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
@@ -368,8 +374,8 @@ const MAP = {
     const hb = e.heard ? Object.keys(e.heard).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))).map(k => k === '' ? 'this station' : k) : [];
     const isTxt = e.isVia ? 'APRS-IS (through ' + esc(e.isVia) + ')' : 'APRS-IS';
     const src = hb.length && (hb.length > 1 || hb[0] !== 'this station') ? 'Heard by ' + esc(hb.join(', ')) + (e.is ? ', and ' + isTxt : '') : e.rf && e.is ? 'Radio and ' + isTxt : e.rf ? 'Heard on the radio' : 'From ' + isTxt;
-    const call = e.obj ? e.by : e.label;
-    const rows = row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
+    const call = e.obj ? e.by : e.label, lconn = e.layer ? ARAD.conn(e.layer) : '', fixed = e.layer && !lconn;   // fixed: only a linked station has a radio on that frequency
+    const rows = (e.layer ? row('APRS radio', `<i class="laydot" style="--c:${ARAD.color(e.layer)}"></i> ${esc(ARAD.name(e.layer))}, ${esc(e.layer)} MHz`) : '') + row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
       + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '') + row('Drawing', e.area || e.ml ? esc(DRAW.describe(e)) : '') + row('Pending', e.pending ? '<span class="bad">' + esc(e.pending) + ' sent to its station, not on the air yet</span>' : '');
     const sub = e.obj ? (e.dead ? 'Removed object' : e.kind || 'Object') : e.kind ? esc(e.kind) : '';
     const vk2 = VEH_SYM[symKey(e)], apf2 = APAC_SYM[symKey(e)], pic = apf2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible"><path d="${AC_SHAPES[apf2].d}" fill="#F0B03C" stroke="#10161B" stroke-width="1"/></svg>` : vk2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${VEH[vk2].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${TOWER.body}</svg>` : symHtml(e.symT||'/', e.symC||'/', 26);
@@ -381,7 +387,7 @@ const MAP = {
       common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name')).replace('<div class="pp-h">', '<div class="pp-h">').replace(/(<\/div><\/div>)(<dl class="pp-g">|<div class="pp-m">)/, '$1' + wxTiles(e) + '$2');
     return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
       (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + LH.html(e, src),
-      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !OBJ.byName(e.label) && !isMyCall(e.by) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
+      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && !fixed && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !fixed && !OBJ.byName(e.label) && !isMyCall(e.by) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call && !fixed ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
   },
   setFollow(key){
     if (key !== this.follow && !this.ents[key]) return;
@@ -413,16 +419,16 @@ const MAP = {
   drawObjs(){
     if (!this.map) return;
     const shown = this.objs.filter(o => !this.onlyQ || String(o.name + ' ' + (o.comment || '')).toUpperCase().includes(this.onlyQ));
-    try { DRAW.syncOwn(shown.filter(o => !(typeof PLAY !== 'undefined' && PLAY.keys.has('obj:' + o.name)) && ($('#mapAprs').checked || this.focusKey === 'obj:' + o.name))); } catch(x){ console.error(x); }
+    try { DRAW.syncOwn(shown.filter(o => !(typeof PLAY !== 'undefined' && PLAY.keys.has('obj:' + o.name)) && (this.focusKey ? this.focusKey === 'obj:' + o.name : ARAD.shows(ARAD.viaLayer(o.via)) && (ARAD.viaLayer(o.via) || $('#mapAprs').checked)))); } catch(x){ console.error(x); }
     const names = new Set(shown.map(o => o.name));
     Object.keys(this.objMarks).forEach(n => { if (!names.has(n)) { this.objMarks[n].remove(); delete this.objMarks[n]; } });
     shown.forEach(o => {
-      const z = this.sz();
+      const z = this.sz(), lay = ARAD.viaLayer(o.via);
       const oe = {key:'mine:' + o.name, name:o.name, label:o.name, lat:+o.lat, lon:+o.lon, symT:o.sym[0], symC:o.sym[1], obj:true, rf:true, comment:o.comment || ''};
       const vk = VEH_SYM[symKey(oe)], apf = APAC_SYM[symKey(oe)];
-      const icon = L.divIcon({className:'aprs obj mine' + (vk && VEH[vk] ? ' veh' : '') + (apf ? ' apac' : ''), html:this.symPic(oe, z)+this.lab(esc(o.name), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+      const icon = L.divIcon({className:'aprs obj mine' + (vk && VEH[vk] ? ' veh' : '') + (apf ? ' apac' : ''), html:this.layRing(lay, z)+this.symPic(oe, z)+this.layLab(lay, this.lab(esc(o.name), z)), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
       const sig = icon.options.className + '|' + String(icon.options.html||'').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
-      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !$('#mapAprs').checked) || (typeof PLAY !== 'undefined' && PLAY.keys.has('obj:'+o.name));   // Focus, APRS turned off, or being played back
+      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !(ARAD.shows(lay) && (lay || $('#mapAprs').checked))) || (typeof PLAY !== 'undefined' && PLAY.keys.has('obj:'+o.name));   // Focus, APRS turned off, or being played back
       let m = this.objMarks[o.name];
       if (hidden) { if (m) { m.remove(); delete this.objMarks[o.name]; } return; }
       if (!m) {
@@ -432,7 +438,7 @@ const MAP = {
         m._sig = sig;
       } else { m.setLatLng([o.lat,o.lon]); if (m._sig !== sig) { m.setIcon(icon); m._sig = sig; } }   // same picture: leave it, so lights keep flashing
       // our own copy hides the one heard back from the air
-      const heard = this.marks['obj:'+o.name]; if (heard) heard.setOpacity(0);
+      const heard = this.marks['obj:'+o.name + (lay ? '@' + lay : '')]; if (heard) heard.setOpacity(0);
     });
   },
   fit(){
@@ -441,7 +447,7 @@ const MAP = {
     if (pts.length) this.map.fitBounds(L.latLngBounds(pts).pad(0.15), {maxZoom:12});
   },
   // An object we stopped sending (kill sent): remove it from our own map too.
-  killed(name){ const e = this.ents['obj:' + String(name||'').trim()]; if (!e) return; e.dead = true; const m = this.marks[e.key]; if (m && m.isPopupOpen && m.isPopupOpen()) this.map.closePopup(); this.draw(e); },
+  killed(name, layer){ const e = this.ents['obj:' + String(name||'').trim() + (layer ? '@' + layer : '')]; if (!e) return; e.dead = true; const m = this.marks[e.key]; if (m && m.isPopupOpen && m.isPopupOpen()) this.map.closePopup(); this.draw(e); },
   // A station heard on the radio that hasn't sent a position: put it near the first digipeater that heard it
   // (one with a known position), until it reports. Also finds "stealth" digipeaters that never beacon.
   locate(p){
@@ -457,10 +463,11 @@ const MAP = {
   },
   // From a packet heard on the radio (after finishPacket) or a line from APRS-IS.
   feed(ap, from, extra){
-    if (ap && ap.wx && ap.lat==null && !ap.obj && this.ents[ap.src]) { this.ents[ap.src].wx = ap.wx; this.draw(this.ents[ap.src]); return; }
+    const at = extra && extra.layer ? '@' + extra.layer : '';   // 3.66.0: another radio's stations are kept apart
+    if (ap && ap.wx && ap.lat==null && !ap.obj && this.ents[ap.src + at]) { this.ents[ap.src + at].wx = ap.wx; this.draw(this.ents[ap.src + at]); return; }
     if (!ap || ap.lat==null) return;
-    if (ap.obj) { if (!this.ents['obj:'+ap.obj] && !ap.kill && ap.src !== MY.call) QRUNOTE.object(ap.obj); this.upd('obj:'+ap.obj, Object.assign({label:ap.obj, obj:true, by:ap.src, kill:ap.kill, kind:ap.item?'Item':'Object'}, ap, extra), from); }
-    else this.upd(ap.src, Object.assign({label:ap.src}, ap, extra), from);
+    if (ap.obj) { if (!at && !this.ents['obj:'+ap.obj] && !ap.kill && ap.src !== MY.call) QRUNOTE.object(ap.obj); this.upd('obj:'+ap.obj + at, Object.assign({label:ap.obj, obj:true, by:ap.src, kill:ap.kill, kind:ap.item?'Item':'Object'}, ap, extra), from); }
+    else this.upd(ap.src + at, Object.assign({label:ap.src}, ap, extra), from);
   },
   onPacket(p){
     if (p.dir!=='tx' && p.ap && p.ap.wx && p.ap.lat==null) { this.feed(p.ap, 'rf'); return; }
@@ -484,8 +491,8 @@ document.addEventListener('click', async ev => { const k = ev.target.closest('[d
     if (OBJ.byName(name)) { await api('/api/objects', {delete:name}); OBJ.load(); }
     else { const s = ACS.list.find(x => x.name === name);
       if (s) await ACS.stop(s.hex);
-      else await api('/api/objects', {killName:name, lat:e.lat, lon:e.lon, sym:(e.symT||'/') + (e.symC||'/'), from:e.by, via:e.rf && e.is ? 'both' : e.is ? 'is' : 'rf'}); }
-    MAP.killed(name); MAP.map.closePopup(); toast('Kill sent for ' + name + '.');
+      else await api('/api/objects', {killName:name, lat:e.lat, lon:e.lon, sym:(e.symT||'/') + (e.symC||'/'), from:e.by, via:e.layer ? 'c:' + ARAD.conn(e.layer) : e.rf && e.is ? 'both' : e.is ? 'is' : 'rf'}); }
+    MAP.killed(name, e.layer); MAP.map.closePopup(); toast('Kill sent for ' + name + '.');
   } catch(x){ toast(x.message, true); } });
 document.addEventListener('click', async ev => {
   const ed = ev.target.closest('[data-fedit]'), rm = ev.target.closest('[data-fremove]'); if (!ed && !rm) return; ev.preventDefault();
@@ -493,7 +500,7 @@ document.addEventListener('click', async ev => {
   if (ed) { OBJ.openForeign(e); return; }
   const note = await ASK.text('Remove ' + e.label + ' from every map? A last update marked CLEARED goes out, then the kill.\n\nNote for the log (optional), for example "Road cleared":', '');
   if (note === null) return;
-  OBJ.foreignChange('remove', {key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''}, {note});
+  OBJ.foreignChange('remove', {via:e.layer ? 'c:' + ARAD.conn(e.layer) : undefined, layer:e.layer, key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''}, {note});
 });
 document.addEventListener('click', ev => { const a = ev.target.closest('[data-tgopen]'); if (!a) return; ev.preventDefault();
   const e = MAP.ents[a.dataset.tgopen]; if (!e) return; MAP.map.closePopup();
@@ -524,7 +531,7 @@ const LAYERS = {
     const body = document.createElement('div'); body.className = 'lybody'; body.id = 'lyBody'; body.setAttribute('role', 'tabpanel'); secs.forEach(x => body.appendChild(x));
     const hint = document.createElement('p'); hint.className = 'lyhint'; hint.textContent = '★ keeps a switch at the bottom of the map.'; body.appendChild(hint);
     p.innerHTML = ''; p.append(head, bar, body);
-    body.querySelectorAll('label.check > input[type=checkbox]').forEach(i => { const l = i.parentNode, w = document.createElement('div'); w.className = 'lyrow' + (i.dataset.of ? ' sub' : ''); l.before(w); w.appendChild(l);
+    body.querySelectorAll('label.check > input[type=checkbox][id]').forEach(i => { const l = i.parentNode, w = document.createElement('div'); w.className = 'lyrow' + (i.dataset.of ? ' sub' : ''); l.before(w); w.appendChild(l);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lystar'; b.dataset.star = i.id; w.appendChild(b); });
     box.appendChild(p); box.appendChild($('#mapNote')); const f = document.createElement('div'); f.id = 'mapFav'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', 'Favorite layers'); box.appendChild(f);
     [p, f].forEach(x => { L.DomEvent.disableClickPropagation(x); L.DomEvent.disableScrollPropagation(x); });
@@ -628,7 +635,7 @@ async function mapIt(key){
   go('map'); await MAP.show();
   const hh = TNC.heard[key];
   if (!MAP.ents[key] && hh && hh.lat!=null) MAP.upd(key, {label:key, lat:hh.lat, lon:hh.lon, comment:hh.comment, kind:hh.kind, ts:hh.last}, 'rf');
-  { const x = MAP.ents[key]; const off = (!$('#mapAprs').checked && !(x && (x.ac || x.ship || x.aton || x.drone))) ; if (off && MAP.focusKey !== key) MAP.setFocus(key); }   // turned off on the map: focus shows just this one
+  { const x = MAP.ents[key]; if (x && !x.layer && !x.ac && !x.ship && !x.aton && !x.drone && ARAD.view) ARAD.set(''); const off = (!$('#mapAprs').checked && !(x && (x.ac || x.ship || x.aton || x.drone))) ; if (off && MAP.focusKey !== key) MAP.setFocus(key); }   // turned off on the map: focus shows just this one
   const e = MAP.ents[key], own = key.startsWith('obj:') && MAP.objMarks[key.slice(4)];
   if (e && !MAP.visible(e)) { $('#mapSrc').value = 'both'; saveMapPrefs(); $('#mapIsKm').style.display=''; ISF.apply(); MAP.redrawAll(); }
   const m = own || MAP.marks[key];

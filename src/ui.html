@@ -654,6 +654,17 @@ section[data-page="map"].on{margin:-10px -12px 0}
 #mapBox .marker-cluster-medium{background:rgba(105,190,40,.35)}
 #mapBox .marker-cluster-large{background:rgba(229,72,77,.35)}
 .aprs.stale{opacity:.45}
+/* 3.66.0: more APRS radios */
+.layring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;border:2.5px solid var(--c);box-shadow:0 0 0 1px rgba(14,26,43,.65),inset 0 0 0 1px rgba(14,26,43,.45);pointer-events:none}
+.laydot{display:inline-block;width:10px;height:10px;border-radius:50%;border:2.5px solid var(--c);vertical-align:-1px;margin-right:2px}
+#mapTabs{position:absolute;left:50%;top:var(--mtabs,12px);transform:translateX(-50%);z-index:890;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 230px);padding:4px;background:rgba(14,26,43,.92);border:1px solid var(--line);border-radius:10px}
+#mapTabs[hidden]{display:none}
+#mapTabs button{display:flex;align-items:center;gap:7px;border:1px solid transparent;background:none;color:#D5DEE3;font:600 13px var(--display);padding:5px 11px;border-radius:7px;cursor:pointer}
+#mapTabs button i{width:10px;height:10px;border-radius:50%;border:2.5px solid var(--c)}
+#mapTabs button:hover{background:rgba(255,255,255,.08)}
+#mapTabs button[aria-pressed="true"]{background:var(--c);color:#0E1B22}
+#mapTabs button[aria-pressed="true"] i{border-color:#0E1B22}
+.mapsec-lays{display:grid;gap:6px;margin:8px 0;padding-top:8px;border-top:1px solid var(--line)}.mapsec-lays[hidden]{display:none}
 .cfg-addbar{display:flex;justify-content:flex-end;margin:0 0 10px}.cfg-addbar select{width:auto;min-width:220px;font-weight:600}
 .panel.cfg-rolled{padding-top:12px;padding-bottom:12px}
 .panel.cfg-rolled > :not(h2):not(.cfg-sum){display:none !important}
@@ -1178,7 +1189,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
       <div id="convList"></div>
     </div>
     <div class="thread">
-      <div class="head"><b id="thrCall">No conversation selected</b><span class="small muted" id="thrInfo"></span><span style="margin-left:auto;display:flex;gap:8px;align-items:center"><select id="thrVia" class="sm" style="width:auto;padding:3px 24px 3px 8px;font-size:12.5px" aria-label="Send by"><option value="rf">Send by radio</option><option value="is">Send by internet</option><option value="both">Send by both</option></select><button class="btn sm ghost" id="thrDelete" style="display:none">Delete conversation</button></span></div>
+      <div class="head"><b id="thrCall">No conversation selected</b><span class="small muted" id="thrInfo"></span><span style="margin-left:auto;display:flex;gap:8px;align-items:center"><select id="thrVia" data-rad-text="Send by " class="sm" style="width:auto;padding:3px 24px 3px 8px;font-size:12.5px" aria-label="Send by"><option value="rf">Send by radio</option><option value="is">Send by internet</option><option value="both">Send by both</option></select><button class="btn sm ghost" id="thrDelete" style="display:none">Delete conversation</button></span></div>
       <div class="bubbles" id="bubbles"><div class="empty">Messages sent to your callsign show up here. CommsUnit acknowledges them for you while it's open.</div></div>
       <div class="cmdbar" id="thrCmds" hidden></div>
       <div class="thrform" id="thrForm" hidden><div id="thrFormHost"></div><div class="row end" style="gap:8px;margin-top:8px"><button class="btn sm ghost" id="thrFormCancel" type="button">Cancel</button><button class="btn sm primary" id="thrFormSend" type="button">Send</button></div></div>
@@ -1206,6 +1217,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
       <label class="check small" title="Headlights and markers on vehicles, porch lights and lit windows, from 30 minutes before sunset to 30 minutes after sunrise where each one is"><input type="checkbox" id="mapNightLights" checked> Night lights</label>
       <label class="small" title="How bright the lights on APRS symbols are: aircraft strobes, repeater towers, emergency vehicles and night lights">Light brightness <input type="range" id="mapApLightBr" min="15" max="100" step="5" value="70" aria-label="APRS light brightness"></label>
       <label class="small" title="Stations and objects fade at half this time and are removed after it">Remove after <select id="mapStale" class="sm" style="width:auto;padding:3px 24px 3px 6px;font-size:12.5px"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="0">Never</option></select></label>
+      <div id="mapLays" class="mapsec-lays" hidden></div>
       <span class="mapsec-btns"><button class="btn sm" id="mapClearTracks" disabled title="Turn off every track you've turned on">Clear all tracks</button> <button class="btn sm primary" id="mapAddObj" style="display:none">Add object</button></span>
     </div>
     <div class="mapstack">
@@ -2486,7 +2498,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
         <div class="field"><label class="l" for="oLat">Latitude</label><input id="oLat" class="mono"></div>
         <div class="field"><label class="l" for="oLon">Longitude</label><input id="oLon" class="mono"></div>
         <div class="field"><label class="l" for="oEvery">Repeat</label><select id="oEvery"><option value="10">Every 10 minutes</option><option value="20">Every 20 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="0">Only when I save it</option></select></div>
-        <div class="field"><label class="l" for="oVia">Send by</label><select id="oVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
+        <div class="field"><label class="l" for="oVia">Send by</label><select id="oVia"><option value="rf">Radio (the main APRS radio)</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
         <div class="field"><label class="l" for="oPath">Path</label><input id="oPath" class="mono" placeholder="WIDE2-1"><span class="hint">WIDE2-1 reaches nearby digipeaters. Leave it empty to send direct only.</span></div>
       </div>
       <div class="state" id="objState" style="margin-top:10px"></div>
@@ -2838,6 +2850,7 @@ function connectEvents(){
     if (ev.type === 'linkPairDone'){ LINK.hideCode(); return; }
     if (ev.type === 'rlevel'){ RAD.onLevel(ev.radio); return; }
     if (ev.type === 'rpkt'){ RAD.onPacket(ev); return; }
+    if (ev.type === 'aprs2'){ ARAD.onPacket(ev); return; }
     if (ev.type === 'devices'){ CONN.devices(); return; }
     if (ev.type === 'conn' && 'ptt' in ev){ RAD.keyed(String(ev.key).split(':')[0], !!ev.ptt, ev.ts); return; }
     if (ev.type === 'conn'){ RAD.soon(); clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
@@ -3115,7 +3128,7 @@ const RAD = {
     this.take(r);
   },
   take(r){
-    const was = this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName;
+    const was = this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName; ARAD.soon();
     this.list = r.radios || []; this.conns = r.conns || []; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.kiss = !!r.kiss;
     if (this.sel !== 'all' && this.sel !== 'aprs' && this.sel !== 'net' && !this.conns.some(c => c.id === this.sel && c.packet)) this.sel = 'all';
     this.render(); if (!this.loaded || was !== this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName) rerenderTraffic(); this.loaded = true;
@@ -4759,8 +4772,8 @@ const CLOCK = {
 const MAPEDGE = {
   fit(){
     const box = $('#mapBox'), f = $('#mapFav'), c = $('#mapClock'); if (!box || !f || !box.offsetWidth || !MAP.map) return;
-    const w = box.clientWidth, base = c && c.offsetHeight ? c.offsetTop + c.offsetHeight + 8 : 12, pb = $('#mapBox .playbar'), b = $('#mapBox .wxbadge'), k = $('#mapBox .wxkey'), o = box.getBoundingClientRect();
-    box.style.setProperty('--mbar', base + 'px'); const top = pb && pb.offsetHeight ? base + pb.offsetHeight + 8 : base;
+    const w = box.clientWidth, base0 = c && c.offsetHeight ? c.offsetTop + c.offsetHeight + 8 : 12, tb = $('#mapTabs'), base = tb && tb.offsetHeight ? base0 + tb.offsetHeight + 8 : base0, pb = $('#mapBox .playbar'), b = $('#mapBox .wxbadge'), k = $('#mapBox .wxkey'), o = box.getBoundingClientRect();
+    box.style.setProperty('--mtabs', base0 + 'px'); box.style.setProperty('--mbar', base + 'px'); const top = pb && pb.offsetHeight ? base + pb.offsetHeight + 8 : base;
     if (b) { const kr = k && k.getBoundingClientRect(), br = b.getBoundingClientRect(), mb = kr && br.right + 8 > kr.left ? Math.round(o.bottom - kr.top) + 8 + 'px' : ''; if (b.style.marginBottom !== mb) b.style.marginBottom = mb; }   // a narrow map: the weather button goes above the color key
     const l = b ? b.getBoundingClientRect().right - o.left + 10 : 10, r = k ? o.right - k.getBoundingClientRect().left + 10 : 10, room = w - 2 * Math.max(l, r), need = [...f.children].reduce((n, x) => n + x.offsetWidth + 6, -6);
     const up = room < Math.min(need, 330), over = Math.max(b ? o.bottom - b.getBoundingClientRect().top : 0, k ? o.bottom - k.getBoundingClientRect().top : 0) + 8;
@@ -4893,8 +4906,8 @@ const MSG = {
     if (DEMO.playing) return;   // presentation mode: replayed messages aren't added to your conversations
     const info = p.info || ''; if (info[0] !== ':' || info[10] !== ':') return;
     const to = info.slice(1,10).trim().toUpperCase(), body = info.slice(11), from = p.src.toUpperCase();
-    if (!MY.call || to !== MY.call || p.dir==='tx' || from === MY.call) return;
-    if (!/^(ack|rej)/i.test(body) && GRP.isReply(from)) return;   // a member answering a group relay: CommsUnit handles it as group traffic
+    if (!MY.call || to !== (p.radCall || MY.call) || p.dir==='tx' || from === MY.call || from === p.radCall) return;
+    if (!p.rad && !/^(ack|rej)/i.test(body) && GRP.isReply(from)) return;   // a member answering a group relay: CommsUnit handles it as group traffic
     const isQuery = /^\?(APRSP|APRST|PING\??|APRS\?|VER|APRSV|ABOUT)\b/i.test(body) && GRP.st.autoAnswer;
     const c = this.conv(from);
     let m;
@@ -4910,7 +4923,8 @@ const MSG = {
       const k = from+'|'+no;
       if (!this.lastAck[k] || Date.now()-this.lastAck[k] > 10000) {
         this.lastAck[k] = Date.now(); const ack = `:${from.padEnd(9,' ')}:ack${no}`;
-        if (p.route) api('/api/links', {action:'msgVia', vid:p.route.vid, route:p.route.kind, to:from, info:ack}).then(r => { if (r && !r.ok) console.warn('Ack through ' + p.route.name + ': ' + r.error); }).catch(()=>{});   // back the way it came
+        if (p.rad) api('/api/aprsradios', {conn:p.rad, info:ack}).catch(()=>{});   // on the radio it came in on
+        else if (p.route) api('/api/links', {action:'msgVia', vid:p.route.vid, route:p.route.kind, to:from, info:ack}).then(r => { if (r && !r.ok) console.warn('Ack through ' + p.route.name + ': ' + r.error); }).catch(()=>{});   // back the way it came
         else if (p.viaIs) api('/api/istx', {src:MY.call, send:ack, what:'ack to '+from}).catch(()=>{});
         else sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${ack}`).catch(()=>{});
       }
@@ -4931,21 +4945,24 @@ const MSG = {
     c.items.push(isQuery ? {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs, note:'Answered automatically'} : {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs});
     if (isQuery) { if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1; this.save(); this.badge(); this.render(); return; }
     if (p.route) c.route = p.route; else c.route = null;   // replies go back the way the last message came
+    // 3.66.0: replies go out on the radio the station was last heard on
+    if (p.rad) c.via = 'c:' + p.rad; else if (/^c:/.test(c.via || '')) c.via = p.viaIs && ISTX.ready() ? 'is' : p.viaIs ? c.via : p.route ? '' : 'rf';
     if (p.viaIs && !p.route && !c.via && ISTX.ready()) c.via = 'is';   // reply the way it came
     if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1;
     if (fresh && from === 'WLNK-1') WL.onIncoming(c, text);
     this.save(); this.badge(); try { this.render(); } catch(e){ console.error(e); }
     if (fresh) toast('Message from '+from+': '+text);
   },
-  via(to){ const c = this.convs[to]; if (c && c.via) return c.via; const lastIn = c && [...c.items].reverse().find(x => x.dir==='in'); return lastIn && lastIn.viaIs && ISTX.ready() ? 'is' : 'rf'; },
+  isNet(v){ return v === 'is' || v === 'both'; },
+  via(to){ const c = this.convs[to]; if (c && c.via) return c.via; if (!c || !c.items.some(x => x.dir === 'in')) { const v = ARAD.viaFor(to); if (v) return v; } const lastIn = c && [...c.items].reverse().find(x => x.dir==='in'); return lastIn && lastIn.viaIs && ISTX.ready() ? 'is' : 'rf'; },
   st_txOn(){ return !!(ISTX.st && ISTX.st.tx); },
   async send(to, text){
     to = to.toUpperCase().trim(); text = text.replace(/[|~{]/g,'').slice(0,67);
     if (!MY.call) { toast('Set your callsign in Configuration first.', true); return; }
     const via = this.via(to);
     if (via === 'rf' && !TNC.running) { toast('Start the TNC first, or choose Send by internet.', true); return; }
-    const queueForNet = via !== 'rf' && !NET.online && this.st_txOn();   // set up for the internet, but it's down: queue it
-    if (via !== 'rf' && !ISTX.ready() && !queueForNet) { toast('Turn on Transmit to APRS-IS in Configuration first.', true); if (via === 'is') return; }
+    const queueForNet = this.isNet(via) && !NET.online && this.st_txOn();   // set up for the internet, but it's down: queue it
+    if (this.isNet(via) && !ISTX.ready() && !queueForNet) { toast('Turn on Transmit to APRS-IS in Configuration first.', true); if (via === 'is') return; }
     const no = String(this.nextNo++ % 1000 || this.nextNo++);
     const it = {dir:'out', text, no, ts:Date.now(), status:'sending', tries:0, last:0};
     if (to === 'QRU') QRUNOTE.asked();
@@ -4988,8 +5005,9 @@ const MSG = {
       try { const r = await api('/api/links', {action:'msgVia', vid:c0.route.vid, route:c0.route.kind, to, info}); if (r.ok) { it.note = 'Sent through ' + (c0.route.kind === 'is' ? 'the services host (APRS-IS)' : c0.route.name); this.save(); this.render(); return; } err = r.error; } catch(e){ err = e.message; }
       c0.route = null;   // that route is gone: fall back to this station's own radio, then APRS-IS
     }
-    if (via !== 'is' && TNC.running) { try { await sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${info}`); sent++; } catch(e){ err = e.message; } }
-    if (via !== 'rf') { try { await api('/api/istx', {src:MY.call, send:info, what:'message to '+to}); sent++; } catch(e){ err = e.message; } }
+    if (/^c:/.test(via)) { try { await api('/api/aprsradios', {conn:via.slice(2), info}); sent++; } catch(e){ err = e.message; } }
+    else if (via !== 'is' && TNC.running) { try { await sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${info}`); sent++; } catch(e){ err = e.message; } }
+    if (this.isNet(via)) { try { await api('/api/istx', {src:MY.call, send:info, what:'message to '+to}); sent++; } catch(e){ err = e.message; } }
     if (!sent) { it.status = 'fail'; it.note = err || 'Nothing to send it with'; }
     this.save(); this.render();
   },
@@ -5006,7 +5024,7 @@ const MSG = {
   },
   render(){
     if (!$('section[data-page="messages"]').classList.contains('on')) return;
-    $('#msgOff').style.display = TNC.running || ISTX.ready() ? 'none' : '';
+    $('#msgOff').style.display = TNC.running || ISTX.ready() || ARAD.radios.length ? 'none' : '';
     const list = Object.values(this.convs).filter(c => c.items.length || (c.call.startsWith('ans:') && GROUPS.mine()[c.call.slice(4)])).sort((a,b) => (b.items.at(-1)?.ts||0) - (a.items.at(-1)?.ts||0));
     const noLast = {text:'No messages yet', dir:''};
     $('#convList').innerHTML = GRP.convItems() + (list.map(c => { const last = c.items.at(-1) || noLast; const isG = c.call.startsWith('ans:'); return `<button class="conv${c.call===this.cur?' on':''}" data-conv="${esc(c.call)}"><b>${esc(isG ? c.call.slice(4) : c.call)}${isG ? ` <span class="tag">group · ${esc((GROUPS.mine()[c.call.slice(4)]||{}).server||'left')}</span>` : ''}${c.unread?`<i class="badge">${c.unread}</i>`:''}</b>${SVC_NAMES[c.call]?`<span class="svcname">${esc(SVC_NAMES[c.call])}</span>`:''}<span>${last.dir==='out'?'You: ':last.from?esc(last.from)+': ':''}${esc(last.text)}</span></button>`; }).join('') || '<p class="hint" style="padding:14px">No messages yet. Services (above) can text a phone, look up a callsign, get airport weather and more.</p>');
@@ -5014,7 +5032,7 @@ const MSG = {
     if (this.cur && this.cur.startsWith('grp:')) { GRP.renderThread(this.cur.slice(4)); return; }
     const c = this.cur && this.convs[this.cur];
     $('#thrText').disabled = $('#thrSend').disabled = !c;
-    $('#thrVia').style.display = c ? '' : 'none'; if (c) $('#thrVia').value = this.via(c.call);
+    $('#thrVia').style.display = c ? '' : 'none'; if (c) ARAD.options($('#thrVia'), this.via(c.call));
     $('#thrDelete').style.display = c ? '' : 'none';
     if (!c) { CMD.render(null); $('#thrCall').textContent = 'No conversation selected'; $('#thrInfo').textContent = MY.call ? 'Your callsign: '+MY.call : 'Set your callsign in Configuration'; return; }
     c.unread = 0; this.badge(); this.save();
@@ -5033,7 +5051,7 @@ $('#msgNew').onclick = () => { const c = $('#msgNewTo').value.trim().toUpperCase
 $('#msgNewTo').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); $('#msgNew').click(); } };
 const thrSend = () => { const t = $('#thrText').value.trim(); if (!t || !MSG.cur) return; if (MSG.cur.startsWith('grp:')) GRP.post(MSG.cur.slice(4), t); else if (MSG.cur.startsWith('ans:')) MSG.sendGroup(MSG.cur.slice(4), t); else MSG.send(MSG.cur, t); $('#thrText').value=''; };
 $('#thrSend').onclick = thrSend; $('#thrText').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); thrSend(); } };
-$('#thrVia').onchange = () => { if (!MSG.cur) return; MSG.conv(MSG.cur).via = $('#thrVia').value; MSG.save(); if ($('#thrVia').value !== 'rf' && !ISTX.ready()) toast('Turn on Transmit to APRS-IS in Configuration to send by internet.', true); };
+$('#thrVia').onchange = () => { if (!MSG.cur) return; MSG.conv(MSG.cur).via = $('#thrVia').value; MSG.save(); if (MSG.isNet($('#thrVia').value) && !ISTX.ready()) toast('Turn on Transmit to APRS-IS in Configuration to send by internet.', true); };
 $('#thrDelete').onclick = () => { if (MSG.cur && MSG.cur.startsWith('grp:')) { GRP.manage(MSG.cur.slice(4)); return; } if (!MSG.cur) return; const who = MSG.cur, was = MSG.convs[who]; delete MSG.convs[who]; MSG.cur = null; MSG.save(); MSG.render(); toastUndo('Deleted the conversation with ' + who + '.', () => { MSG.convs[who] = was; MSG.cur = who; MSG.save(); MSG.render(); }); };
 
 /* ================================================ APRS SERVICES */
@@ -6071,10 +6089,10 @@ const CONN = {
     const F = IFX[c.ifc || this.guessIfc(c)];
     const ifLine = c.iface === 'tnc' ? [(F ? F.name : 'KISS TNC') + ' on ' + (c.tncCom || '?'), c.ptt === 'cat' && c.pttPort ? 'tuning on ' + c.pttPort : ''].filter(Boolean).join(' · ')
       : [F ? F.name : this.IFACE[c.iface] || 'Radio sound modem', c.adevIn ? 'sound card ' + devLabel(DEV.inputs, c.adevIn) : 'no sound card', c.ptt === 'cat' ? 'PTT and tuning by CAT on ' + c.pttPort : c.ptt === 'vox' ? 'VOX' : c.ptt ? 'PTT ' + c.ptt.toUpperCase() + ' on ' + c.pttPort : ''].filter(Boolean).join(' · ');
-    const sub = `<span class="ccl"><i>Radio</i>${esc(radioName(c.radio) || 'Not chosen')}${c.homeFreq ? ' · ' + esc(Number(c.homeFreq).toFixed(3)) + ' MHz' : ''}</span><span class="ccl"><i>Interface</i>${esc(ifLine)}</span><span class="ccl"><i>Functions</i>${esc(fns.map(f => this.FN[f] + (f === 'winlink' && (c.wlModes || []).length ? ' (' + c.wlModes.map(m => this.MODES[m] || m).join(', ') + ')' : '')).join(', ') || 'none')}${shared ? ' · shared radio, home: ' + esc(this.FN[c.homeFn || 'packet'] || '') : ''}</span>`;
+    const sub = `<span class="ccl"><i>Radio</i>${esc(radioName(c.radio) || 'Not chosen')}${c.aprsFreq || c.homeFreq ? ' · ' + esc(Number(c.aprsFreq || c.homeFreq).toFixed(3)) + ' MHz' : ''}</span><span class="ccl"><i>Interface</i>${esc(ifLine)}</span><span class="ccl"><i>Functions</i>${esc(fns.map(f => this.FN[f] + (f === 'aprs' && ARAD.viaLayer('c:' + c.id) ? ' (its own map, never sent to APRS-IS)' : f === 'winlink' && (c.wlModes || []).length ? ' (' + c.wlModes.map(m => this.MODES[m] || m).join(', ') + ')' : '')).join(', ') || 'none')}${shared ? ' · shared radio, home: ' + esc(this.FN[c.homeFn || 'packet'] || '') : ''}</span>`;
     const lines = [], cap = this.cap(c);
     if (this.lost[c.id]) lines.push(`<span class="bad">● Unplugged (${esc(this.lost[c.id].port)})</span>`);
-    else if ((c.modes || []).includes('packet')) { const d = (this.dw || {})[c.id] || {}; if (c.iface === 'tnc') lines.push(d.ready ? '<span class="ok">● KISS TNC on ' + esc(c.tncCom || '') + ' ready</span>' : d.state === 'error' ? `<span class="bad">● TNC: ${esc(d.detail || 'not connected')}</span>` : '<span>○ TNC: ' + esc(d.state || 'starting') + '</span>'); else lines.push(d.ready ? `<span class="ok">● Packet: ${c.baud || 1200} baud, its own Dire Wolf${(this.ports || {}).std === c.id ? ' (on the standard ports)' : ''}</span>` : d.state === 'error' ? `<span class="bad">● Packet: ${esc(d.detail || 'Dire Wolf stopped')}</span>` : `<span>○ Packet: Dire Wolf ${esc(d.state || 'starting')}</span>`); }
+    else if ((c.modes || []).includes('packet')) { const d = (this.dw || {})[c.id] || {}; if (c.iface === 'tnc') lines.push(d.ready ? '<span class="ok">● KISS TNC on ' + esc(c.tncCom || '') + ' ready</span>' : d.state === 'error' ? `<span class="bad">● TNC: ${esc(d.detail || 'not connected')}</span>` : '<span>○ TNC: ' + esc(d.state || 'starting') + '</span>'); else lines.push(d.ready ? `<span class="ok">● ${fns.includes('aprs') ? 'APRS' : 'Packet'}: ${c.baud || 1200} baud, its own Dire Wolf${(this.ports || {}).std === c.id ? ' (on the standard ports)' : ''}</span>` : d.state === 'error' ? `<span class="bad">● ${fns.includes('aprs') ? 'APRS' : 'Packet'}: ${esc(d.detail || 'Dire Wolf stopped')}</span>` : `<span>○ ${fns.includes('aprs') ? 'APRS' : 'Packet'}: Dire Wolf ${esc(d.state || 'starting')}</span>`); }
     for (const k of ['fm', 'hf']) {
       if (!(c.modes || []).includes('vara' + k) || this.lost[c.id]) continue;
       const v = this.status[c.id + ':' + k] || {}, nm = 'VARA ' + k.toUpperCase();
@@ -6090,7 +6108,7 @@ const CONN = {
     const kept = c.kept && !tun && fns.length > 1 ? `<p class="hint" style="margin:6px 0 0">Kept from before 3.32: Winlink and Packet share this radio on one frequency. CommsUnit now shares a radio only when it can tune it, so if you change this connection, pick one.</p>` : '';
     return `<div class="conn-card" data-conn="${c.id}" data-fn="${fns.join(' ')}"><div class="cc-top">${this.rxtx(c.id, cap)}<b>${esc(c.name || 'Data radio')}</b><div class="chips">${this.fnChips(fns, c)}${shared ? '<span class="chip shared" title="CommsUnit tunes this radio for each function">Shared radio</span>' : ''}</div></div>
       <div class="cc-sub cc-lines">${sub}</div><div class="cc-st">${lines.join('')}</div>${this.why(cap)}${kept}
-      <div class="cc-acts"><button class="btn sm ghost" data-cedit="${c.id}">Change</button><button class="btn sm ghost" data-cdel="${c.id}">Remove</button>${c.iface !== 'tnc' && c.adevIn && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" type="button" data-ctone="${c.id}" title="A steady tone to set this radio's transmit level and check power, SWR and ALC">Transmit tone</button>` : ''}${c.iface !== 'tnc' && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" data-cmkaprs="${c.id}" title="Move APRS to this connection. The connection APRS is on now takes this one's place as a data connection.">Use for APRS</button>` : ''}${vk.map(k => this.vara[k] || c[k + 'Exe'] ? `<button class="btn sm ghost" data-cvara="${c.id}:${k}">Open VARA ${k.toUpperCase()}</button>` : '').join('')}${call}</div>${log}</div>`;
+      <div class="cc-acts"><button class="btn sm ghost" data-cedit="${c.id}">Change</button><button class="btn sm ghost" data-cdel="${c.id}">Remove</button>${c.iface !== 'tnc' && c.adevIn && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" type="button" data-ctone="${c.id}" title="A steady tone to set this radio's transmit level and check power, SWR and ALC">Transmit tone</button>` : ''}${c.iface !== 'tnc' && !fns.includes('aprs') && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" data-cmkaprs="${c.id}" title="Move APRS to this connection. The connection APRS is on now takes this one's place as a data connection.">Use for APRS</button>` : ''}${vk.map(k => this.vara[k] || c[k + 'Exe'] ? `<button class="btn sm ghost" data-cvara="${c.id}:${k}">Open VARA ${k.toUpperCase()}</button>` : '').join('')}${call}</div>${log}</div>`;
   },
   droneCard(){
     const c = typeof DRONES !== 'undefined' && DRONES.cfg; if (!c || !c.com) return '';
@@ -6256,10 +6274,11 @@ const CONN = {
         <label class="check"><input type="checkbox" checked disabled> APRS <span class="muted">: positions, messages, objects and bulletins</span></label>
         <p class="hint" style="margin-top:8px">If CommsUnit can tune this radio, Winlink can borrow it between APRS: tick that on the card after saving.</p>`;
     } else if (step === 1) {
-      h += `<div class="small" style="margin:0 0 6px"><b>What is this connection for?</b> <span class="muted">(tick one; both only for a radio CommsUnit can tune)</span></div>
+      h += `<div class="small" style="margin:0 0 6px"><b>What is this connection for?</b> <span class="muted">(tick one; Winlink can share only a radio CommsUnit can tune)</span></div>
+        <label class="check"><input type="checkbox" name="cwFn" value="aprs"${c.functions.includes('aprs') ? ' checked' : ''}> APRS on another frequency <span class="muted">: a second APRS radio with its own map, for search and rescue or an event</span></label>
         <label class="check"><input type="checkbox" name="cwFn" value="winlink"${c.functions.includes('winlink') ? ' checked' : ''}> Winlink <span class="muted">: mail through gateways and peer-to-peer, by packet or VARA</span></label>
         <label class="check"><input type="checkbox" name="cwFn" value="packet"${c.functions.includes('packet') ? ' checked' : ''}> Packet <span class="muted">: the packet terminal, BBSes and nodes</span></label>
-        <p class="hint" style="margin-top:8px">APRS has its own card: ${esc(this.aprsName)}. Aircraft, ships and SDR receivers are set up here too, under Feeds and links.</p>`;
+        <p class="hint" style="margin-top:8px">The main APRS radio has its own card: ${esc(this.aprsName)}. Aircraft, ships and SDR receivers are set up here too, under Feeds and links.</p>`;
     } else if (step === 2) {
       const q = (w.rq || '').toLowerCase(), groups = [['ht', 'Handhelds'], ['mobile', 'Mobiles'], ['hf', 'HF and all-band'], ['base', 'VHF/UHF base'], ['other', 'Not listed']];
       const tag = p => [p.ifaces.some(i => IFX[i].iface === 'tnc' && !IFX[i].mobilinkd) ? 'built-in TNC' : '', p.ifaces.includes('usb') ? 'USB sound and CAT' : '', p.cat || p.tune ? 'CommsUnit can tune it' : ''].filter(Boolean).join(' · ');
@@ -6297,7 +6316,7 @@ const CONN = {
   // 3.46.2: Save lights up for a new connection, and for one where anything changed at any step
   wizChanged(){
     const w = this.wiz; if (!w.editing) return true; if (!w.start) return false;
-    const pick = c => JSON.stringify([c.iface === 'tnc' ? '' : (c.wlModes || []).slice().sort().join()].concat(['name', 'radio', 'ifc', 'iface', 'functions', 'tncCom', 'tncBaud', 'ptt', 'pttPort', 'catProto', 'catBaud', 'civ', 'adevIn', 'adevOut', 'baud', 'homeFn', 'homeFreq', 'txDelay', 'txTail', 'fmPort', 'hfPort', 'fmExe', 'hfExe', 'fmSystem', 'varaKeep'].map(k => c[k] == null ? '' : Array.isArray(c[k]) ? c[k].slice().sort() : String(c[k]))));
+    const pick = c => JSON.stringify([c.iface === 'tnc' ? '' : (c.wlModes || []).slice().sort().join()].concat(['name', 'radio', 'ifc', 'iface', 'functions', 'aprsFreq', 'aprsSsid', 'aprsBeacon', 'aprsDigi', 'tncCom', 'tncBaud', 'ptt', 'pttPort', 'catProto', 'catBaud', 'civ', 'adevIn', 'adevOut', 'baud', 'homeFn', 'homeFreq', 'txDelay', 'txTail', 'fmPort', 'hfPort', 'fmExe', 'hfExe', 'fmSystem', 'varaKeep'].map(k => c[k] == null ? '' : Array.isArray(c[k]) ? c[k].slice().sort() : String(c[k]))));
     return pick(w.c) !== pick(w.start);
   },
   // ---- step 4: find the devices in Windows
@@ -6490,18 +6509,20 @@ const CONN = {
       c.wlModes = (c.wlModes || []).filter(m => modes.includes(m)); if (!c.wlModes.length) c.wlModes = [P && P.type === 'hf' && modes.includes('varahf') ? 'varahf' : modes.includes('varafm') ? 'varafm' : modes.includes('varahf') ? 'varahf' : 'packet'];
       h += `<div class="small" style="margin:10px 0 4px"><b>How Winlink goes out on this radio</b></div><div class="row" style="gap:14px;flex-wrap:wrap">${modes.map(k => `<label class="check"><input type="checkbox" data-cmode="${k}" ${c.wlModes.includes(k) ? 'checked' : ''}${c.iface === 'tnc' ? ' disabled' : ''}> ${this.MODES[k]}</label>`).join('')}</div>`;
     }
-    if (c.functions.includes('packet') || (c.wlModes || []).includes('packet')) {
+    if (c.functions.includes('aprs')) h += this.aprsHtml(c);
+    if (c.functions.includes('aprs') || c.functions.includes('packet') || (c.wlModes || []).includes('packet')) {
       if (c.iface === 'tnc') h += `<p class="hint" style="margin-top:8px">The packet speed is set on the ${F && F.mobilinkd ? 'TNC4 (with Mobilinkd\'s app)' : 'radio'}.</p>`;
       else h += `<div class="fields roomy" style="margin-top:10px"><div class="field"><label class="l" for="cwBaud">Packet speed</label><select id="cwBaud">${['300', '1200', '9600'].map(b => `<option ${String(c.baud || 1200) === b ? 'selected' : ''}>${b}</option>`).join('')}</select><span class="hint">300 for HF, 1200 for VHF/UHF FM, 9600 needs a 9600-ready radio.</span></div></div>`;
       h += this.txFields(c);
     }
-    if (tun && c.functions.length > 1) h += `<div class="conn-vara" style="margin-top:10px"><b>Shared radio</b>
+    if (tun && c.functions.length > 1 && c.functions.includes('aprs')) h += `<p class="hint" style="margin-top:10px">Winlink borrows this radio: APRS pauses, CommsUnit tunes it to the gateway, then back to the APRS frequency when the session is over.</p>`;
+    else if (tun && c.functions.length > 1) h += `<div class="conn-vara" style="margin-top:10px"><b>Shared radio</b>
         <div class="fields roomy" style="margin-top:6px"><div class="field"><label class="l" for="cwHomeFn">Home function</label><select id="cwHomeFn">${c.functions.map(f => `<option value="${f}" ${(c.homeFn || 'packet') === f ? 'selected' : ''}>${this.FN[f]}</option>`).join('')}</select></div>
         <div class="field"><label class="l" for="cwHomeFreq">Home frequency (MHz)</label><input id="cwHomeFreq" class="mono" value="${esc(c.homeFreq || '')}" placeholder="145.050"></div></div>
         <p class="hint" style="margin:6px 0 0">The radio sits on the home frequency. When Winlink borrows it, CommsUnit tunes it to the gateway, then back again when the session is over.</p></div>`;
     const fn = c.functions.map(f => this.FN[f] + (f === 'winlink' ? ' (' + (c.wlModes || []).map(m => this.MODES[m]).join(', ') + ')' : '')).join(' and ');
     h += `<p style="margin:12px 0 8px">${esc(c.name || 'This connection')}: ${esc(radioName(c.radio) || 'a radio')}, ${esc(F ? F.name.replace(/^The radio's /, 'its ') : '')}, for ${esc(fn)}.</p>`;
-    if ((c.modes || []).includes('packet') && c.iface !== 'tnc') h += `<p class="small muted">Packet runs in this connection's own Dire Wolf, which CommsUnit starts and keeps running.</p>`;
+    if ((c.modes || []).includes('packet') && c.iface !== 'tnc') h += `<p class="small muted">${c.functions.includes('aprs') ? 'APRS' : 'Packet'} runs in this connection's own Dire Wolf, which CommsUnit starts and keeps running.</p>`;
     if (c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' && c.functions.includes('winlink')) h += `<p class="small muted">For each Winlink session CommsUnit puts the radio in its data mode (USB-D or FM-D) and on the gateway's frequency, then puts both back the way they were.</p>`;
     if ((c.modes || []).some(m => /^vara/.test(m))) h += `<label class="check" style="margin:8px 0"><input type="checkbox" id="cwKeep"${c.varaKeep ? ' checked' : ''}> Keep VARA running so other stations can call me</label><p class="hint" style="margin:0 0 8px">Off: CommsUnit opens VARA for a Winlink session or a call and closes it after. While it's closed, nobody can reach this radio by VARA.</p>`;
     for (const k of ['fm', 'hf']) {
@@ -6515,6 +6536,24 @@ const CONN = {
         <div class="row" style="margin-top:6px;gap:6px">${st.exe ? `<button class="btn sm" type="button" data-cwopen="${k}">Open this connection's ${nm}</button>` : this.vara[k] ? '' : `<button class="btn sm" type="button" data-cwcheck>Check again</button>`}</div></div>`;
     }
     return h;
+  },
+  // 3.66.0: a second APRS radio: its frequency, callsign, beacon and digipeating
+  aprsStd(c){ const s = ARAD.std, f = +c.aprsFreq; return s ? Math.abs(f - +s) < 0.0006 : false; },
+  aprsWarn(c){
+    const f = +c.aprsFreq, s = ARAD.std; if (!(f > 1 && f < 3000)) return '';
+    if (this.aprsStd(c)) return `<p class="hint">That's the standard APRS frequency here, so its stations go on the main map, and the IGate passes them on when it's turned on.</p>`;
+    const own = c.aprsOwn === f.toFixed(3);
+    if (!s) return '<p class="hint">Set your position under Station and CommsUnit can tell which APRS frequency is standard where you are. Until then this one gets its own map and nothing from it goes to APRS-IS.</p>';
+    return `<div class="note warn" style="margin:8px 0"><b>${f.toFixed(3)} MHz isn't the standard APRS frequency here (${esc(s)}).</b><p style="margin:4px 0 8px">On another frequency, CommsUnit keeps its stations on their own map and never sends them to APRS-IS. Replies and objects still go out on this connection.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-cwstd>Use the standard, ${esc(s)}</button>${own ? '<span class="ok">✓ Using my own frequency</span>' : '<button type="button" class="btn sm primary" data-cwown>I want to pick my own</button>'}</div></div>`;
+  },
+  aprsHtml(c){
+    const base = (MY.call || '').split('-')[0], mine = (MY.call || '').split('-')[1] || '0', dg = c.aprsDigi || '';
+    if (c.aprsBeacon == null) c.aprsBeacon = true;
+    return `<div class="fields roomy" style="margin-top:10px"><div class="field"><label class="l" for="cwAprsFreq">APRS frequency (MHz)</label><input id="cwAprsFreq" class="mono" inputmode="decimal" value="${esc(c.aprsFreq || '')}" placeholder="144.990"><span class="hint">Set the radio itself to this frequency too.</span></div>
+      <div class="field"><label class="l" for="cwAprsSsid">Callsign on this radio</label><select id="cwAprsSsid"><option value="">${esc(MY.call || 'The station\'s')} (the station's)</option>${Array.from({length:16}, (_, i) => String(i)).filter(i => i !== mine).map(i => `<option value="${i}"${String(c.aprsSsid || '') === i ? ' selected' : ''}>${esc(base || 'CALL')}${i === '0' ? '' : '-' + i}</option>`).join('')}</select></div></div>
+      <div id="cwAprsWarn">${this.aprsWarn(c)}</div>
+      <label class="check" style="margin:8px 0"><input type="checkbox" id="cwAprsBcn"${c.aprsBeacon ? ' checked' : ''}> Send my position here too <span class="muted">: the station's own position beacon, when it's on</span></label>
+      <div class="fields roomy"><div class="field"><label class="l" for="cwAprsDigi">Digipeat on this radio</label><select id="cwAprsDigi"><option value="">No</option><option value="fill"${dg === 'fill' ? ' selected' : ''}>Fill-in: WIDE1-1 only</option><option value="wide"${dg === 'wide' ? ' selected' : ''}>Wide: WIDE1 and WIDE2</option></select><span class="hint">Repeats what this radio hears, on its own frequency. Nothing crosses to another radio.</span></div></div>`;
   },
   nameField(c, hint){ return `<div class="fields roomy"><div class="field"><label class="l" for="cwName">Connection name</label><input id="cwName" value="${esc(c.name || '')}" maxlength="40">${hint ? `<span class="hint">${hint}</span>` : ''}</div></div>`; },
   suggestName(c, P){
@@ -6550,6 +6589,7 @@ const CONN = {
       if ($('#cwFm')) { if ($('#cwFm').value) c.fmSystem = $('#cwFm').value; else delete c.fmSystem; }
       if ($('#cwKeep')) { if ($('#cwKeep').checked) c.varaKeep = true; else delete c.varaKeep; }
       if ($('#cwBaud')) c.baud = v('#cwBaud');
+      if ($('#cwAprsFreq')) { c.aprsFreq = v('#cwAprsFreq').replace(',', '.'); c.aprsSsid = v('#cwAprsSsid'); c.aprsBeacon = $('#cwAprsBcn').checked; c.aprsDigi = v('#cwAprsDigi'); }
       if ($('#cwTxd')) { c.txDelay = v('#cwTxd'); c.txTail = v('#cwTxt'); }
       if ($('#cwHomeFn')) c.homeFn = v('#cwHomeFn');
       if ($('#cwHomeFreq')) c.homeFreq = v('#cwHomeFreq');
@@ -6558,12 +6598,13 @@ const CONN = {
     if (c.functions.slice().sort().join(',') !== w.fns0) delete c.kept;
     if (c.iface === 'tnc') c.wlModes = ['packet'];
     const wl = c.functions.includes('winlink') ? (c.wlModes || []) : [];
-    c.modes = (c.functions.includes('packet') || wl.includes('packet') ? ['packet'] : []).concat(wl.filter(m => m !== 'packet'));
+    c.modes = (c.functions.includes('packet') || c.functions.includes('aprs') || wl.includes('packet') ? ['packet'] : []).concat(wl.filter(m => m !== 'packet'));
     if (!(this.tunable(c) && c.functions.length > 1)) { delete c.homeFn; }
   },
   check(){
     const w = this.wiz, c = w.c, P = PROFILE(c.radio);
-    if (w.step === 1 && !w.aprs && !c.functions.length) return 'Pick what this connection is for: Winlink or Packet.';
+    if (w.step === 1 && !w.aprs && !c.functions.length) return 'Pick what this connection is for: APRS, Winlink or Packet.';
+    if (w.step === 1 && !w.aprs && c.functions.includes('aprs') && c.functions.includes('packet')) return 'APRS and Packet each need the radio to stay on their own frequency, so pick one of them.';
     if (w.step === 2 && !P) return 'Pick the radio (or Other radio at the bottom).';
     if (w.step === 3) {
       if (!IFX[c.ifc] || !this.ifcList(P).includes(c.ifc)) return 'Pick how the radio connects.';
@@ -6581,6 +6622,10 @@ const CONN = {
       for (const [k, n] of [['txDelay', 'TX delay'], ['txTail', 'TX tail']]) if (c[k] && !(+c[k] >= 0 && +c[k] <= 2550)) return n + ' is in milliseconds, from 0 to 2550.';
       if ((!w.aprs && key(c.name) === key(this.aprsName)) || this.list.some(x => x.id !== c.id && key(x.name) === key(c.name))) return 'Another connection is already called ' + c.name.trim() + '.';
       if (c.functions.includes('winlink') && !(c.wlModes || []).length) return 'Tick how Winlink goes out on this radio: packet, VARA FM or VARA HF.';
+      if (!w.aprs && c.functions.includes('aprs')) {
+        const f = +c.aprsFreq; if (!(f > 1 && f < 3000)) return 'Type the APRS frequency in MHz, for example 144.990.';
+        if (ARAD.std && !this.aprsStd(c) && c.aprsOwn !== f.toFixed(3)) return f.toFixed(3) + ' isn\'t the standard APRS frequency here. Press Use the standard, or I want to pick my own.';
+      }
       if (c.homeFreq && !(+c.homeFreq > 1 && +c.homeFreq < 3000)) return 'Type the home frequency in MHz, for example 145.050.';
     }
     return null;
@@ -6675,7 +6720,7 @@ const CONN = {
   }
 };
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-aprstnc],[data-isopen],[data-isrm],[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck],[data-cwradio],[data-cwfind],[data-cwtest],[data-cwtone],[data-ctone],[data-cwheard]');
+  const t = e.target.closest('[data-aprstnc],[data-isopen],[data-isrm],[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck],[data-cwradio],[data-cwfind],[data-cwtest],[data-cwtone],[data-cwstd],[data-cwown],[data-ctone],[data-cwheard]');
   if (!t || !t.closest('#connPanel')) return;
   const W = CONN.wiz;
   if (t.dataset.aprstnc) { const r = $$('[name=tncType]').find(x => x.value === t.dataset.aprstnc); if (r) { r.checked = true; r.dispatchEvent(new Event('change', {bubbles:true})); } CONN.close(); CFM.openSection(t.dataset.aprstnc === 'kiss' ? 'TNC' : 'Radio and interface'); return; }
@@ -6689,6 +6734,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.cwradio) { CONN.collect(); const P = PROFILE(t.dataset.cwradio); W.c.radio = t.dataset.cwradio; if (!P.ifaces.includes(W.c.ifc)) { W.c.ifc = P.rec; W.c.iface = IFX[P.rec].iface; } W.found = null; W.tests = {}; if (!W.editing) { W.c.name = ''; W.c.wlModes = []; } W.step = 3; CONN.wizRender(); return; }
   if (t.hasAttribute('data-cwfind')) { CONN.collect(); await loadDevices(); W.found = CONN.find(W.c, PROFILE(W.c.radio), IFX[W.c.ifc]); CONN.applyFind(W.c, PROFILE(W.c.radio), IFX[W.c.ifc], W.found, true); CONN.wizRender(); return; }
   if (t.hasAttribute('data-cwtone')) { CONN.toneToggle(); return; }
+  if (t.hasAttribute('data-cwstd') || t.hasAttribute('data-cwown')) { CONN.collect(); if (t.hasAttribute('data-cwstd')) { W.c.aprsFreq = ARAD.std; delete W.c.aprsOwn; } else W.c.aprsOwn = (+W.c.aprsFreq).toFixed(3); CONN.wizRender(); $('#cwAprsFreq').focus({preventScroll:true}); return; }
   if (t.dataset.ctone) { if (!devLoaded) await loadDevices(); if (t.dataset.ctone === 'aprs') CONN.openAprs(); else CONN.open(CONN.list.find(c => c.id === t.dataset.ctone)); if (CONN.wiz) { CONN.wiz.step = 5; CONN.wizRender(); const el = $('#cwTone'); if (el) el.scrollIntoView({block:'center'}); } return; }
   if (t.dataset.cwtest) { CONN.collect(); await CONN.runTest(t.dataset.cwtest); return; }
   if (t.dataset.cwheard) { const r = W.tests.ptt; if (r) { r.heard = t.dataset.cwheard === '1'; if (!r.heard) { r.ok = false; r.detail = 'The radio didn\'t transmit.'; } } CONN.wizRender(); return; }
@@ -6701,6 +6747,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.cdisc) { try { await api('/api/connections', {action:'disconnect', key:t.dataset.cdisc}); } catch(err){ toast(err.message, true); } return; }
 });
 document.addEventListener('change', e => { if (!CONN.wiz) return; if (e.target.id === 'cwTncCom') { const was = CONN.wiz.c.tncCom; CONN.collect(); CONN.kissPicked(was); CONN.wizRender(); return; } if (e.target.id === 'cwPtt' || e.target.id === 'cwCat' || e.target.name === 'cwIfc' || e.target.name === 'cwFn' || e.target.id === 'cwTune' || e.target.dataset.cmode) { CONN.collect(); CONN.wizRender(); } });
+document.addEventListener('input', e => { if (e.target.id === 'cwAprsFreq' && CONN.wiz) { CONN.wiz.c.aprsFreq = e.target.value.trim().replace(',', '.'); $('#cwAprsWarn').innerHTML = CONN.aprsWarn(CONN.wiz.c); } });
 document.addEventListener('input', e => { if (e.target.id === 'cwLevel' && CONN.wiz) CONN.toneLevel(+e.target.value); });
 document.addEventListener('change', e => { if (CONN.wiz && (e.target.id === 'cwPttOk' || e.target.hasAttribute('data-cwtxok'))) { CONN.wiz.pttOk = e.target.checked; $$('#cwPttOk,[data-cwtxok]').forEach(x => x.checked = e.target.checked); } });
 document.addEventListener('input', e => { if (e.target.id === 'cwRq' && CONN.wiz) { CONN.wiz.rq = e.target.value; const at = e.target.selectionStart; CONN.wizRender(); const q = $('#cwRq'); if (q) { q.focus(); q.setSelectionRange(at, at); } } });
@@ -9407,11 +9454,11 @@ const LNKOBJ = {
     if (was !== [...this.calls.keys()].join()) Object.values(MAP.ents).forEach(e => { if (e.obj && MAP.marks[e.key]) MAP.draw(e); });
   },
   who(e){ const by = String(e.by || '').toUpperCase(); return by ? this.calls.get(by) || this.bases.get(by.split('-')[0]) || null : null; },
-  can(e){ return !!(e.obj && !e.dead && this.who(e) && !OBJ.byName(e.label) && !(typeof PLAY !== 'undefined' && PLAY.keys.has(e.key))); },
+  can(e){ return !!(e.obj && !e.dead && !(e.layer && !ARAD.conn(e.layer)) && this.who(e) && !OBJ.byName(e.label) && !(typeof PLAY !== 'undefined' && PLAY.keys.has(e.key))); },
   ask(e, m){
     const back = () => { m._held = false; const x = e && MAP.ents[e.key]; if (x) m.setLatLng([x.lat, x.lon]); };
     if (!e || !this.can(e)) { back(); return; }
-    const p = m.getLatLng().wrap(), who = this.who(e), km = distKm(e.lat, e.lon, p.lat, p.lng), f = {key:e.key, name:e.label, owner:e.by, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
+    const p = m.getLatLng().wrap(), who = this.who(e), km = distKm(e.lat, e.lon, p.lat, p.lng), f = {via:e.layer ? 'c:' + ARAD.conn(e.layer) : undefined, key:e.key, name:e.label, owner:e.by, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
     const d = document.createElement('div'); d.className = 'pp'; let done = false;
     d.innerHTML = `<div class="pp-h"><div class="pp-hd"><div class="pp-t">Move ${esc(e.label)} for ${esc(who)}?</div><div class="pp-s">${fmtDist(km)} ${compass(bearing(e.lat, e.lon, p.lat, p.lng))}. ${esc(who)} sends it from the new place, under its own call.</div></div></div><div class="pp-a"><a href="#" class="pp-b" role="button" data-y>Move it</a><a href="#" class="pp-b" role="button" data-n>Put it back</a></div>`;
     const pop = L.popup({closeButton:false, offset:[0, -12], maxWidth:300}).setLatLng(p).setContent(d);
@@ -9732,7 +9779,7 @@ const MAP = {
   towerGroups(){
     if (!this.map) return;
     if (!this.tgLayer) { this.tgLayer = L.layerGroup().addTo(this.map); this.map.on('zoomend', () => this.towerGroups()); }
-    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && ($('#mapAprs').checked || e.key === this.focusKey) && (!this.focusKey || e.key === this.focusKey));   // Focus, and the APRS objects switch shows only the focused station: no tower groups
+    const z = this.map.getZoom(), px = Math.max(16, this.sz()), towers = Object.values(this.ents).filter(e => symKey(e) === '/r' && e.lat != null && !e.dead && !e.stale && !(e.obj && this.directOf(e)) && ($('#mapAprs').checked || e.key === this.focusKey) && !e.layer && !ARAD.view && (!this.focusKey || e.key === this.focusKey));   // Focus, and the APRS objects switch shows only the focused station: no tower groups
     const pts = towers.map(e => ({e, p:this.map.project([e.lat, e.lon], z)})), groups = [], used = new Set();
     pts.forEach(a => { if (used.has(a.e.key)) return; const g = [a]; used.add(a.e.key); pts.forEach(b => { if (!used.has(b.e.key) && a.p.distanceTo(b.p) < px) { g.push(b); used.add(b.e.key); } }); groups.push(g); });
     const want = new Set();
@@ -9821,6 +9868,7 @@ const MAP = {
     if (e && d.ts && e.last && d.ts < e.last) { e[from] = true; if (from === 'rf') { e.heard = e.heard || {}; e.heard[d.via || ''] = Math.max(e.heard[d.via || ''] || 0, d.ts); } return; }
     const isNew = !e;
     if (!e) e = this.ents[key] = {key, label:d.label, track:[], rf:false, is:false};
+    if (d.layer) e.layer = d.layer;   // 3.66.0: heard by a radio on another frequency, on its own map
     e[from] = true; if (from === 'is') e.isVia = d.isVia || '';
     if (from === 'rf') { e.heard = e.heard || {}; e.heard[d.via || ''] = d.ts || Date.now(); }   // '' = this station's radio; otherwise the linked station that heard it
     Object.assign(e, {label:d.label, lat:d.lat, lon:d.lon, symT:d.symT||e.symT, symC:d.symC||e.symC, comment:d.comment!=null?d.comment:e.comment,
@@ -9858,6 +9906,8 @@ const MAP = {
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
     if (e.drone) return $('#mapDrones').checked;
+    if (!e.ac && !e.ship && !e.aton && this.focusKey !== e.key && !ARAD.shows(e.layer || '')) return false;   // 3.66.0: another radio's map
+    if (e.layer) return this.focusKey === e.key || !(MY.call && e.label === MY.call && !$('#mapMe').checked);
     if (!e.obj && !e.ac && !e.ship && !e.aton && !$('#mapMe').checked && this.focusKey !== e.key && MY.call && e.label === MY.call) return false;   // 3.63.0: My station off hides your own beacon coming back too
     if (!e.ac && !e.ship && !e.aton && this.focusKey !== e.key && !$('#mapAprs').checked) return false;   // all of APRS turned off on the map
     if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
@@ -9931,6 +9981,9 @@ const MAP = {
   },
   // The picture for a symbol: painted vehicles, aircraft and repeater towers where we have them, else the APRS symbol.
   // Used for everything on the map, including our own objects.
+  // 3.66.0: a ring in its radio's color around a station from another APRS radio (its label's underline has the same color)
+  layRing(l, z){ return l ? `<span class="layring" style="--c:${ARAD.color(l)};width:${z + 10}px;height:${z + 10}px"></span>` : ''; },
+  layLab(l, h){ return l ? h.replace('class="lab" style="', `class="lab" style="margin-left:6px;border-bottom:2px solid ${ARAD.color(l)};`) : h; },
   symPic(e, z){
     const vk = VEH_SYM[symKey(e)], vv = vk && VEH[vk], apf = APAC_SYM[symKey(e)];
     return vv ? vehSvg(e, vv, z) : apf ? apAcSvg(e, apf, z) : symKey(e) === '/r' ? towerSvg(e, z) : customSym(e, z) || symHtml(symOf(e)[0], symOf(e)[1], z).replace(/<\/span>$/, bldGlow(e, z) + '</span>');
@@ -9981,7 +10034,7 @@ const MAP = {
     const btn = (attr, text) => `<a href="#" class="pp-b" ${attr}>${text}</a>`;
     const common = btn(`data-follow="${esc(e.key)}"`, this.follow===e.key?'Stop following':'Follow') + btn(`data-focus="${esc(e.key)}"`, this.focusKey===e.key?'Show all':'Focus')
       + btn(`data-track="${esc(e.key)}" role="button" aria-pressed="${this.tracked.has(e.key)}"`, this.tracked.has(e.key)?'Hide track':'Show track')
-      + btn(`data-hist="${esc(e.key)}" title="Play back where it went and what changed"`, PLAY.keys.has(e.key) ? 'In playback' : 'History')
+      + (e.layer ? '' : btn(`data-hist="${esc(e.key)}" title="Play back where it went and what changed"`, PLAY.keys.has(e.key) ? 'In playback' : 'History'))
       + (e.ac || e.ship || e.drone ? '' : btn(`data-hlk="${esc(e.key)}" title="Yellow rings on this map and every linked map"`, HL.has(e.key) ? 'Remove highlight' : 'Highlight'));
     const card = (icon, title, sub, badge, rows, muted, actions) =>
       `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
@@ -10027,8 +10080,8 @@ const MAP = {
     const hb = e.heard ? Object.keys(e.heard).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))).map(k => k === '' ? 'this station' : k) : [];
     const isTxt = e.isVia ? 'APRS-IS (through ' + esc(e.isVia) + ')' : 'APRS-IS';
     const src = hb.length && (hb.length > 1 || hb[0] !== 'this station') ? 'Heard by ' + esc(hb.join(', ')) + (e.is ? ', and ' + isTxt : '') : e.rf && e.is ? 'Radio and ' + isTxt : e.rf ? 'Heard on the radio' : 'From ' + isTxt;
-    const call = e.obj ? e.by : e.label;
-    const rows = row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
+    const call = e.obj ? e.by : e.label, lconn = e.layer ? ARAD.conn(e.layer) : '', fixed = e.layer && !lconn;   // fixed: only a linked station has a radio on that frequency
+    const rows = (e.layer ? row('APRS radio', `<i class="laydot" style="--c:${ARAD.color(e.layer)}"></i> ${esc(ARAD.name(e.layer))}, ${esc(e.layer)} MHz`) : '') + row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
       + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '') + row('Drawing', e.area || e.ml ? esc(DRAW.describe(e)) : '') + row('Pending', e.pending ? '<span class="bad">' + esc(e.pending) + ' sent to its station, not on the air yet</span>' : '');
     const sub = e.obj ? (e.dead ? 'Removed object' : e.kind || 'Object') : e.kind ? esc(e.kind) : '';
     const vk2 = VEH_SYM[symKey(e)], apf2 = APAC_SYM[symKey(e)], pic = apf2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible"><path d="${AC_SHAPES[apf2].d}" fill="#F0B03C" stroke="#10161B" stroke-width="1"/></svg>` : vk2 ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${VEH[vk2].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="30" height="30" style="overflow:visible">${TOWER.body}</svg>` : symHtml(e.symT||'/', e.symC||'/', 26);
@@ -10040,7 +10093,7 @@ const MAP = {
       common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name')).replace('<div class="pp-h">', '<div class="pp-h">').replace(/(<\/div><\/div>)(<dl class="pp-g">|<div class="pp-m">)/, '$1' + wxTiles(e) + '$2');
     return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
       (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + LH.html(e, src),
-      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !OBJ.byName(e.label) && !isMyCall(e.by) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
+      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && !fixed && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !fixed && !OBJ.byName(e.label) && !isMyCall(e.by) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call && !fixed ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
   },
   setFollow(key){
     if (key !== this.follow && !this.ents[key]) return;
@@ -10072,16 +10125,16 @@ const MAP = {
   drawObjs(){
     if (!this.map) return;
     const shown = this.objs.filter(o => !this.onlyQ || String(o.name + ' ' + (o.comment || '')).toUpperCase().includes(this.onlyQ));
-    try { DRAW.syncOwn(shown.filter(o => !(typeof PLAY !== 'undefined' && PLAY.keys.has('obj:' + o.name)) && ($('#mapAprs').checked || this.focusKey === 'obj:' + o.name))); } catch(x){ console.error(x); }
+    try { DRAW.syncOwn(shown.filter(o => !(typeof PLAY !== 'undefined' && PLAY.keys.has('obj:' + o.name)) && (this.focusKey ? this.focusKey === 'obj:' + o.name : ARAD.shows(ARAD.viaLayer(o.via)) && (ARAD.viaLayer(o.via) || $('#mapAprs').checked)))); } catch(x){ console.error(x); }
     const names = new Set(shown.map(o => o.name));
     Object.keys(this.objMarks).forEach(n => { if (!names.has(n)) { this.objMarks[n].remove(); delete this.objMarks[n]; } });
     shown.forEach(o => {
-      const z = this.sz();
+      const z = this.sz(), lay = ARAD.viaLayer(o.via);
       const oe = {key:'mine:' + o.name, name:o.name, label:o.name, lat:+o.lat, lon:+o.lon, symT:o.sym[0], symC:o.sym[1], obj:true, rf:true, comment:o.comment || ''};
       const vk = VEH_SYM[symKey(oe)], apf = APAC_SYM[symKey(oe)];
-      const icon = L.divIcon({className:'aprs obj mine' + (vk && VEH[vk] ? ' veh' : '') + (apf ? ' apac' : ''), html:this.symPic(oe, z)+this.lab(esc(o.name), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
+      const icon = L.divIcon({className:'aprs obj mine' + (vk && VEH[vk] ? ' veh' : '') + (apf ? ' apac' : ''), html:this.layRing(lay, z)+this.symPic(oe, z)+this.layLab(lay, this.lab(esc(o.name), z)), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
       const sig = icon.options.className + '|' + String(icon.options.html||'').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
-      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !$('#mapAprs').checked) || (typeof PLAY !== 'undefined' && PLAY.keys.has('obj:'+o.name));   // Focus, APRS turned off, or being played back
+      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !(ARAD.shows(lay) && (lay || $('#mapAprs').checked))) || (typeof PLAY !== 'undefined' && PLAY.keys.has('obj:'+o.name));   // Focus, APRS turned off, or being played back
       let m = this.objMarks[o.name];
       if (hidden) { if (m) { m.remove(); delete this.objMarks[o.name]; } return; }
       if (!m) {
@@ -10091,7 +10144,7 @@ const MAP = {
         m._sig = sig;
       } else { m.setLatLng([o.lat,o.lon]); if (m._sig !== sig) { m.setIcon(icon); m._sig = sig; } }   // same picture: leave it, so lights keep flashing
       // our own copy hides the one heard back from the air
-      const heard = this.marks['obj:'+o.name]; if (heard) heard.setOpacity(0);
+      const heard = this.marks['obj:'+o.name + (lay ? '@' + lay : '')]; if (heard) heard.setOpacity(0);
     });
   },
   fit(){
@@ -10100,7 +10153,7 @@ const MAP = {
     if (pts.length) this.map.fitBounds(L.latLngBounds(pts).pad(0.15), {maxZoom:12});
   },
   // An object we stopped sending (kill sent): remove it from our own map too.
-  killed(name){ const e = this.ents['obj:' + String(name||'').trim()]; if (!e) return; e.dead = true; const m = this.marks[e.key]; if (m && m.isPopupOpen && m.isPopupOpen()) this.map.closePopup(); this.draw(e); },
+  killed(name, layer){ const e = this.ents['obj:' + String(name||'').trim() + (layer ? '@' + layer : '')]; if (!e) return; e.dead = true; const m = this.marks[e.key]; if (m && m.isPopupOpen && m.isPopupOpen()) this.map.closePopup(); this.draw(e); },
   // A station heard on the radio that hasn't sent a position: put it near the first digipeater that heard it
   // (one with a known position), until it reports. Also finds "stealth" digipeaters that never beacon.
   locate(p){
@@ -10116,10 +10169,11 @@ const MAP = {
   },
   // From a packet heard on the radio (after finishPacket) or a line from APRS-IS.
   feed(ap, from, extra){
-    if (ap && ap.wx && ap.lat==null && !ap.obj && this.ents[ap.src]) { this.ents[ap.src].wx = ap.wx; this.draw(this.ents[ap.src]); return; }
+    const at = extra && extra.layer ? '@' + extra.layer : '';   // 3.66.0: another radio's stations are kept apart
+    if (ap && ap.wx && ap.lat==null && !ap.obj && this.ents[ap.src + at]) { this.ents[ap.src + at].wx = ap.wx; this.draw(this.ents[ap.src + at]); return; }
     if (!ap || ap.lat==null) return;
-    if (ap.obj) { if (!this.ents['obj:'+ap.obj] && !ap.kill && ap.src !== MY.call) QRUNOTE.object(ap.obj); this.upd('obj:'+ap.obj, Object.assign({label:ap.obj, obj:true, by:ap.src, kill:ap.kill, kind:ap.item?'Item':'Object'}, ap, extra), from); }
-    else this.upd(ap.src, Object.assign({label:ap.src}, ap, extra), from);
+    if (ap.obj) { if (!at && !this.ents['obj:'+ap.obj] && !ap.kill && ap.src !== MY.call) QRUNOTE.object(ap.obj); this.upd('obj:'+ap.obj + at, Object.assign({label:ap.obj, obj:true, by:ap.src, kill:ap.kill, kind:ap.item?'Item':'Object'}, ap, extra), from); }
+    else this.upd(ap.src + at, Object.assign({label:ap.src}, ap, extra), from);
   },
   onPacket(p){
     if (p.dir!=='tx' && p.ap && p.ap.wx && p.ap.lat==null) { this.feed(p.ap, 'rf'); return; }
@@ -10143,8 +10197,8 @@ document.addEventListener('click', async ev => { const k = ev.target.closest('[d
     if (OBJ.byName(name)) { await api('/api/objects', {delete:name}); OBJ.load(); }
     else { const s = ACS.list.find(x => x.name === name);
       if (s) await ACS.stop(s.hex);
-      else await api('/api/objects', {killName:name, lat:e.lat, lon:e.lon, sym:(e.symT||'/') + (e.symC||'/'), from:e.by, via:e.rf && e.is ? 'both' : e.is ? 'is' : 'rf'}); }
-    MAP.killed(name); MAP.map.closePopup(); toast('Kill sent for ' + name + '.');
+      else await api('/api/objects', {killName:name, lat:e.lat, lon:e.lon, sym:(e.symT||'/') + (e.symC||'/'), from:e.by, via:e.layer ? 'c:' + ARAD.conn(e.layer) : e.rf && e.is ? 'both' : e.is ? 'is' : 'rf'}); }
+    MAP.killed(name, e.layer); MAP.map.closePopup(); toast('Kill sent for ' + name + '.');
   } catch(x){ toast(x.message, true); } });
 document.addEventListener('click', async ev => {
   const ed = ev.target.closest('[data-fedit]'), rm = ev.target.closest('[data-fremove]'); if (!ed && !rm) return; ev.preventDefault();
@@ -10152,7 +10206,7 @@ document.addEventListener('click', async ev => {
   if (ed) { OBJ.openForeign(e); return; }
   const note = await ASK.text('Remove ' + e.label + ' from every map? A last update marked CLEARED goes out, then the kill.\n\nNote for the log (optional), for example "Road cleared":', '');
   if (note === null) return;
-  OBJ.foreignChange('remove', {key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''}, {note});
+  OBJ.foreignChange('remove', {via:e.layer ? 'c:' + ARAD.conn(e.layer) : undefined, layer:e.layer, key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''}, {note});
 });
 document.addEventListener('click', ev => { const a = ev.target.closest('[data-tgopen]'); if (!a) return; ev.preventDefault();
   const e = MAP.ents[a.dataset.tgopen]; if (!e) return; MAP.map.closePopup();
@@ -10183,7 +10237,7 @@ const LAYERS = {
     const body = document.createElement('div'); body.className = 'lybody'; body.id = 'lyBody'; body.setAttribute('role', 'tabpanel'); secs.forEach(x => body.appendChild(x));
     const hint = document.createElement('p'); hint.className = 'lyhint'; hint.textContent = '★ keeps a switch at the bottom of the map.'; body.appendChild(hint);
     p.innerHTML = ''; p.append(head, bar, body);
-    body.querySelectorAll('label.check > input[type=checkbox]').forEach(i => { const l = i.parentNode, w = document.createElement('div'); w.className = 'lyrow' + (i.dataset.of ? ' sub' : ''); l.before(w); w.appendChild(l);
+    body.querySelectorAll('label.check > input[type=checkbox][id]').forEach(i => { const l = i.parentNode, w = document.createElement('div'); w.className = 'lyrow' + (i.dataset.of ? ' sub' : ''); l.before(w); w.appendChild(l);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lystar'; b.dataset.star = i.id; w.appendChild(b); });
     box.appendChild(p); box.appendChild($('#mapNote')); const f = document.createElement('div'); f.id = 'mapFav'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', 'Favorite layers'); box.appendChild(f);
     [p, f].forEach(x => { L.DomEvent.disableClickPropagation(x); L.DomEvent.disableScrollPropagation(x); });
@@ -10287,7 +10341,7 @@ async function mapIt(key){
   go('map'); await MAP.show();
   const hh = TNC.heard[key];
   if (!MAP.ents[key] && hh && hh.lat!=null) MAP.upd(key, {label:key, lat:hh.lat, lon:hh.lon, comment:hh.comment, kind:hh.kind, ts:hh.last}, 'rf');
-  { const x = MAP.ents[key]; const off = (!$('#mapAprs').checked && !(x && (x.ac || x.ship || x.aton || x.drone))) ; if (off && MAP.focusKey !== key) MAP.setFocus(key); }   // turned off on the map: focus shows just this one
+  { const x = MAP.ents[key]; if (x && !x.layer && !x.ac && !x.ship && !x.aton && !x.drone && ARAD.view) ARAD.set(''); const off = (!$('#mapAprs').checked && !(x && (x.ac || x.ship || x.aton || x.drone))) ; if (off && MAP.focusKey !== key) MAP.setFocus(key); }   // turned off on the map: focus shows just this one
   const e = MAP.ents[key], own = key.startsWith('obj:') && MAP.objMarks[key.slice(4)];
   if (e && !MAP.visible(e)) { $('#mapSrc').value = 'both'; saveMapPrefs(); $('#mapIsKm').style.display=''; ISF.apply(); MAP.redrawAll(); }
   const m = own || MAP.marks[key];
@@ -11557,7 +11611,7 @@ const GPSF = {
     const s = $('#gpsCom'); if (s === document.activeElement) return; const cur = this.d.cfg.com, like = p => /GPS|GNSS|u-?blox/i.test(p.desc || '') || /^1546:/.test(p.usb || '');
     const l = DEV.ports.filter(p => p.present !== false && !p.bt).sort((a, b) => like(b) - like(a)), was = s.dataset.touched ? s.value : cur;
     s.innerHTML = '<option value="">Pick its COM port</option>' + l.map(p => `<option value="${esc(p.port)}">${esc(p.desc || p.port)}${like(p) ? ' (looks like a GPS)' : ''}</option>`).join('') + (cur && !l.some(p => p.port === cur) ? `<option value="${esc(cur)}">${esc(cur)}${this.d.state === 'lost' ? ' (not connected now)' : ''}</option>` : '');
-    s.value = was || (l[0] && like(l[0]) ? l[0].port : ''); if (!s.dataset.touched) $('#gpsBaud').value = String(d0(this.d.cfg.baud));
+    s.value = was || (l[0] && like(l[0]) ? l[0].port : ''); if (!s.dataset.touched) $('#gpsBaud').value = String(this.d.cfg.baud || 0);
   },
   render(){
     const d = this.d; if (!d || !$('#gpsPanel')) return; const on = this.on(), shared = this.peersWith(), c = d.clock, own = on && d.state === 'ok';
@@ -11593,7 +11647,6 @@ const GPSF = {
   },
   add(){ CFM.show('radio'); CFM.openSection('GPS'); this.load().then(() => { this.render(); $('#gpsCom').focus(); }); }
 };
-const d0 = v => v || 0;
 $('#gpsCom').addEventListener('change', e => { e.target.dataset.touched = '1'; }); $('#gpsBaud').addEventListener('change', () => { $('#gpsCom').dataset.touched = '1'; });
 $('#gpsSave').onclick = async () => { const com = $('#gpsCom').value; if (!com) { toast('Pick the GPS\'s COM port first.', true); return; } if (await GPSF.set({com, baud:$('#gpsBaud').value})) { delete $('#gpsCom').dataset.touched; toast('GPS saved. The first fix can take a few minutes.'); GPSF.loop(); } };
 $('#gpsRemove').onclick = async () => { if (!await ASK.yes('Remove the GPS? The station goes back to the place set under Station. Your recorded tracks stay.')) return; if (await GPSF.set({com:''})) { delete $('#gpsCom').dataset.touched; try { readStation(CF.text || ''); } catch(e){ QUIET(e); } toast('GPS removed.'); } };
@@ -11614,6 +11667,77 @@ $('#gpsGpx').onclick = async () => {
 };
 setTimeout(() => { GPSF.load().then(() => { try { if ($('#connPanel').offsetParent) CONN.render(); } catch(e){ QUIET(e); } GPSF.loop(); }); }, 1800);
 
+/* ================================================ MORE APRS RADIOS (3.66.0) */
+// A second APRS radio on another frequency (a search and rescue channel, say) has its own map: a tab over the map, or laid
+// over the main one. Its stations have a ring in the radio's color. They're kept apart by adding "@<frequency>" to their key.
+const ARAD = {
+  std:'', radios:[], layers:[], view:'', over:new Set(), t:null,
+  PAL:['#FF8FB1', '#F0B03C', '#5AA9FF', '#E8894A'],
+  layer(l){ return this.layers.find(x => x.id === l); },
+  conn(l){ const x = this.layer(l); return x && x.conn ? x.conn : ''; },   // this station's own radio on that frequency ('' when only a linked one hears it)
+  radio(id){ return this.radios.find(r => r.id === id); },
+  name(l){ const x = this.layer(l); return x && x.name || l + ' MHz'; },
+  color(l){ const c = this.conn(l); return c ? RAD.color(c) : this.PAL[Math.round(parseFloat(l) * 1000 / 5) % this.PAL.length]; },
+  viaLayer(via){ const r = /^c:/.test(via || '') && this.radio(via.slice(2)); return r ? r.layer : ''; },   // the map an object sent that way belongs on
+  viaName(via){ const r = this.radio(String(via).slice(2)); return r ? r.name : 'a removed radio'; },
+  shows(l){ return this.view ? l === this.view : !l || this.over.has(l); },
+  // Send by choices: the main radio, the internet, and every other APRS radio
+  options(sel, val){
+    const extra = this.radios.map(r => ['c:' + r.id, sel.dataset.radText ? sel.dataset.radText + r.name : r.name + ' (' + r.mhz + ')']);
+    if (/^c:/.test(val || '') && !extra.some(x => x[0] === val)) extra.push([val, 'A removed radio']);
+    sel.querySelectorAll('option[value^="c:"]').forEach(o => o.remove());
+    extra.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+    if (val != null) sel.value = val;
+  },
+  // Which radio to use for a station that's only been heard on a second one
+  viaFor(call){
+    if (MAP.ents[call]) return ''; let best = null;
+    this.layers.forEach(x => { const e = x.conn && MAP.ents[call + '@' + x.id]; if (e && (!best || e.last > best.e.last)) best = {e, x}; });
+    return best ? 'c:' + best.x.conn : '';
+  },
+  soon(){ clearTimeout(this.t); this.t = setTimeout(() => this.load(), 400); },
+  async load(){
+    let r; try { r = await api('/api/aprsradios'); } catch(e){ QUIET(e); return; }
+    const was = JSON.stringify([this.layers, this.radios.map(x => x.id + x.name + x.layer)]);
+    this.std = r.std || ''; this.radios = r.radios || []; this.layers = r.layers || [];
+    if (!this.loaded) { this.loaded = true; try { const p = JSON.parse(localStorage.getItem('dws.lay') || '{}'); this.over = new Set(p.over || []); this.view = p.view || ''; } catch(e){ QUIET(e); } }
+    if (this.view && !this.layer(this.view)) this.view = '';
+    (r.recent || []).forEach(ev => this.onPacket(ev, true));
+    if (was !== JSON.stringify([this.layers, this.radios.map(x => x.id + x.name + x.layer)])) {
+      // a frequency that was changed or removed takes its stations with it
+      Object.values(MAP.ents).forEach(e => { if (e.layer && !this.layer(e.layer)) { MAP.unmark(e.key); const l = MAP.lines[e.key]; if (l) { l.remove(); delete MAP.lines[e.key]; } delete MAP.ents[e.key]; if (MAP.follow === e.key) MAP.setFollow(e.key); } });
+      this.render(); if (MAP.map) { MAP.redrawAll(); MAP.towerGroups(); }
+    }
+  },
+  save(){ try { localStorage.setItem('dws.lay', JSON.stringify({view:this.view, over:[...this.over]})); } catch(e){ QUIET(e); } },
+  onPacket(ev, old){
+    const ap = aprsParse(ev.line); if (!ap) return;
+    if (ap.info && ap.info[0] === ':' && ap.info[10] === ':') { if (ev.conn && !old) try { MSG.onPacket({info:ap.info, src:ap.src, ts:ev.ts || Date.now(), dir:'rx', rad:ev.conn, radCall:ev.call}); } catch(e){ console.error(e); } return; }
+    if (ev.layer && !this.layer(ev.layer)) { this.soon(); return; }   // a linked station's new radio: its map first
+    MAP.feed(ap, 'rf', {ts:ev.ts || Date.now(), via:ev.via || (ev.layer ? '' : undefined), layer:ev.layer || undefined});
+  },
+  set(v){
+    this.view = this.layer(v) ? v : ''; this.save(); this.render(); if (!MAP.map) return;
+    if (MAP.focusKey) MAP.setFocus(MAP.focusKey);   // a focus belongs to the map it was set on
+    MAP.map.closePopup(); MAP.redrawAll(); MAP.towerGroups(); if (Object.keys(MAP.marks).length) MAP.fit();
+  },
+  render(){
+    const box = $('#mapBox'); let t = $('#mapTabs');
+    if (!t && MAP.map) { t = document.createElement('div'); t.id = 'mapTabs'; t.setAttribute('role', 'group'); t.setAttribute('aria-label', 'Which APRS map'); box.appendChild(t); L.DomEvent.disableClickPropagation(t);
+      t.addEventListener('click', e => { const b = e.target.closest('[data-lay]'); if (b) { this.set(b.dataset.lay); const n = t.querySelector('[aria-pressed="true"]'); if (n) n.focus({preventScroll:true}); } }); }
+    if (t) {
+      const h = !this.layers.length ? '' : [['', 'Main' + (this.std ? ' · ' + this.std : ''), RAD.color('aprs')]].concat(this.layers.map(x => [x.id, x.name + ' · ' + x.id, this.color(x.id)]))
+        .map(([id, n, c]) => `<button type="button" data-lay="${esc(id)}" aria-pressed="${this.view === id}" style="--c:${c}"><i></i>${esc(n)}</button>`).join('');
+      t.hidden = !h; if (t._h !== h) t.innerHTML = t._h = h;
+    }
+    const m = $('#mapLays'); if (m) { m.hidden = !this.layers.length; m.innerHTML = !this.layers.length ? '' : '<b class="small">Other APRS radios on the main map</b>' + this.layers.map(x => `<label class="check small" title="Lays its stations over the main map. Its own map is the tab at the top."><input type="checkbox" data-over="${esc(x.id)}"${this.over.has(x.id) ? ' checked' : ''}> <i class="laydot" style="--c:${this.color(x.id)}"></i> ${esc(x.name)} (${esc(x.id)})</label>`).join(''); }
+    try { MAPEDGE.fit(); } catch(e){ QUIET(e); }
+  }
+};
+$('#mapLays').addEventListener('change', e => { const l = e.target.dataset.over; if (!l) return; if (e.target.checked) ARAD.over.add(l); else ARAD.over.delete(l); ARAD.save(); MAP.redrawAll(); MAP.towerGroups(); });
+// The ring goes on here, not in MAP.icon, because other projects copy that one.
+{ const i0 = MAP.icon; MAP.icon = function(e){ const ic = i0.call(this, e), o = ic.options; if (e.layer) { o.className += ' lay'; o.html = this.layRing(e.layer, o.iconSize[0]) + this.layLab(e.layer, o.html); } return ic; }; }
+{ const s0 = MAP.show; MAP.show = async function(){ await s0.call(this); ARAD.render(); }; }
 const SDRUI = {
   st:null,
   async load(){ try { this.st = await api('/api/sdr'); } catch(e){ return; } this.renderList(); this.renderAll(); this.renderBox('adsb'); this.renderBox('ais'); this.renderAprs(); try { CFM.roll(); CFM.status(); CONN.render(); } catch(e){ QUIET(e); } },
@@ -11946,13 +12070,13 @@ const OBJ = {
   },
   byName(n){ return MAP.objs.find(o => o.name===n); },
   async foreignChange(op, f, o){
-    const body = Object.assign({foreign:op, target:f.name, owner:f.owner, oldLat:f.lat, oldLon:f.lon, oldSym:f.sym, oldComment:f.comment, lat:f.lat, lon:f.lon, sym:f.sym, comment:f.comment, from:MY.call || ''}, o || {}, {name:f.name});
+    const body = Object.assign({foreign:op, target:f.name, owner:f.owner, oldLat:f.lat, oldLon:f.lon, oldSym:f.sym, oldComment:f.comment, lat:f.lat, lon:f.lon, sym:f.sym, comment:f.comment, from:MY.call || ''}, f.via ? {via:f.via} : {}, o || {}, {name:f.name});
     try {
       const r = await api('/api/objects', body); MAP.objs = r.objects || MAP.objs; this.render(); MAP.drawObjs(); this.close();
       const e = MAP.ents[f.key];
       if (r.routed) { if (e) { e.pending = op === 'remove' ? 'removal' : 'update'; MAP.draw(e); } toast((op === 'remove' ? 'Removal' : 'Change') + ' for ' + f.name + ' sent to ' + r.routed + ', which sends it under its own call.'); }
       else toast(op === 'remove' ? 'Removed ' + f.name + ': a kill is going out under your call.' : 'Took ' + f.name + ' over: it now goes out under your call with your change.');
-      if (op === 'remove' && e && !r.routed) MAP.killed(f.name);
+      if (op === 'remove' && e && !r.routed) MAP.killed(f.name, f.layer);
       LOGV.load();
     } catch(x){ $('#objState').className = 'state bad'; $('#objState').textContent = x.message; toast(x.message, true); }
   },
@@ -11960,7 +12084,7 @@ const OBJ = {
   async load(){ try { const r = await api('/api/objects'); MAP.objs = r.objects||[]; this.render(); MAP.drawObjs(); LOGV.load(); } catch(e){ QUIET(e); } },
   render(){
     const l = MAP.objs;
-    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symHtml(o.sym[0], o.sym[1])}<span class="nm">${esc(o.name)}</span><span class="meta">${o.paused === '1' ? '<span class="bad">' + (o.takenBy ? 'Taken over by ' + esc(o.takenBy) + ', not being sent' : 'Not being sent') + '</span> · ' : ''}${o.taken ? '<span class="muted">taken over from ' + esc(o.taken) + '</span> · ' : ''}${esc(o.comment||'')}${o.comment?' · ':''}${o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${LH.sent(o)}</span><button class="btn sm" data-osend="${esc(o.name)}" title="Send this object now instead of waiting for its schedule">Send now</button><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
+    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symHtml(o.sym[0], o.sym[1])}<span class="nm">${esc(o.name)}</span><span class="meta">${o.paused === '1' ? '<span class="bad">' + (o.takenBy ? 'Taken over by ' + esc(o.takenBy) + ', not being sent' : 'Not being sent') + '</span> · ' : ''}${o.taken ? '<span class="muted">taken over from ' + esc(o.taken) + '</span> · ' : ''}${esc(o.comment||'')}${o.comment?' · ':''}${/^c:/.test(o.via||'')?esc(ARAD.viaName(o.via))+' · ':o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${LH.sent(o)}</span><button class="btn sm" data-osend="${esc(o.name)}" title="Send this object now instead of waiting for its schedule">Send now</button><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
       : '<div class="empty">No objects yet. Press Add object, then click the map.</div>';
     $$('[data-oedit]').forEach(b => b.onclick = () => this.open(this.byName(b.dataset.oedit)));
     $$('[data-osend]').forEach(b => b.onclick = () => this.sendNow(b.dataset.osend));
@@ -11969,12 +12093,12 @@ const OBJ = {
   // In the editor: when this object last went out, kept current while it's open.
   sentLine(){
     const o = this.cur && !this.foreign && this.byName(this.cur.name);
-    $('#objSent').innerHTML = o ? LH.sent(o, 'By ' + ({is:'internet', both:'radio and internet'}[o.via] || 'radio') + (+o.every ? ', every ' + o.every + ' min' : ', only when you save it')) : '';
+    $('#objSent').innerHTML = o ? LH.sent(o, 'By ' + (/^c:/.test(o.via || '') ? esc(ARAD.viaName(o.via)) : {is:'internet', both:'radio and internet'}[o.via] || 'radio') + (+o.every ? ', every ' + o.every + ' min' : ', only when you save it')) : '';
   },
   // Edit another station's object (heard on the map): the change goes to its owner if linked, else this station takes it over.
   openForeign(e){
-    this.open({name:e.label, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || '', every:10, path:'WIDE2-1', via:e.is && !e.rf ? 'is' : 'rf'});
-    this.foreign = {key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
+    this.open({name:e.label, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || '', every:10, path:'WIDE2-1', via:e.layer ? 'c:' + ARAD.conn(e.layer) : e.is && !e.rf ? 'is' : 'rf'});
+    this.foreign = {layer:e.layer, key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
     $('#objTitle').textContent = 'Edit ' + e.label + ' (from ' + (e.by || 'another station') + ')';
     $('#oName').disabled = true; $('#objDelete').style.display = 'none'; $('#objSendNow').style.display = 'none';
     $('#objWhere').textContent = 'Your change goes to the station that sends it if it\'s linked; otherwise this station takes the object over and sends it as ' + (MY.call || 'your call') + '.';
@@ -11989,7 +12113,7 @@ const OBJ = {
       if (a) { const code = o.comment.slice(0, o.comment.length - (o.comment.slice(o.comment.indexOf(a.rest)).length || 0)); this.drawCode = {prefix:/^\d\d\d[\/1]\d\d\d(\{\d+\})?/.exec(o.comment)[0], suffix:'', what:DRAW.describe({area:a.area})}; $('#oComment').value = a.rest; }
       else if (m) { this.drawCode = {prefix:'', suffix:o.comment.slice(o.comment.lastIndexOf(' }') >= 0 ? o.comment.lastIndexOf(' }') : o.comment.lastIndexOf('}')), what:DRAW.describe({ml:m.ml})}; $('#oComment').value = m.rest; } }
     $('#oLat').value = (o ? o.lat : lat).toFixed(5); $('#oLon').value = (o ? o.lon : lon).toFixed(5);
-    $('#oEvery').value = o ? String(o.every) : '10'; $('#oPath').value = o ? o.path : 'WIDE2-1'; $('#oVia').value = o && o.via ? o.via : 'rf';
+    $('#oEvery').value = o ? String(o.every) : '10'; $('#oPath').value = o ? o.path : 'WIDE2-1'; ARAD.options($('#oVia'), o && o.via ? o.via : ARAD.view && ARAD.conn(ARAD.view) ? 'c:' + ARAD.conn(ARAD.view) : 'rf');   // on another radio's map: that radio
     $('#oSymFind').value = '';
     this.setSym(o ? o.sym : '/o'); this.sentLine();
     $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none'; this.hlBtn();
@@ -13018,7 +13142,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); LNKOBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); DRONES.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){ QUIET(e); } setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  OBJ.load(); LNKOBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); DRONES.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); ARAD.load(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){ QUIET(e); } setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   try { NIGHT.init(); } catch(e){ QUIET(e); }
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){ QUIET(e); }
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');

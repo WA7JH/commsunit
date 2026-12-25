@@ -630,7 +630,7 @@ namespace CommsUnit
                                     string kn = (Str(b, "killName") ?? "").Trim(), sym = Str(b, "sym") ?? "//", via = Str(b, "via") ?? "rf";
                                     if (kn.Length == 0 || kn.Length > 9 || sym.Length != 2) throw new Exception("That object can't be killed from here.");
                                     if (!System.Text.RegularExpressions.Regex.IsMatch((Str(b, "from") ?? "").ToUpperInvariant(), @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("That object wasn't sent by a callsign CommsUnit can send as.");
-                                    KillQueue.Add(new Dictionary<string, object> { { "name", kn }, { "lat", Convert.ToDouble(b["lat"]) }, { "lon", Convert.ToDouble(b["lon"]) }, { "sym", sym }, { "from", Str(b, "from") ?? "" }, { "path", "WIDE2-1" }, { "via", via == "is" || via == "both" ? via : "rf" }, { "comment", "" } });
+                                    KillQueue.Add(new Dictionary<string, object> { { "name", kn }, { "lat", Convert.ToDouble(b["lat"]) }, { "lon", Convert.ToDouble(b["lon"]) }, { "sym", sym }, { "from", Str(b, "from") ?? "" }, { "path", "WIDE2-1" }, { "via", via == "is" || via == "both" || AprsRadios.IsVia(via) ? via : "rf" }, { "comment", "" } });
                                 }
                                 else if (b.ContainsKey("delete") && Links.ObjectsGoToNc)
                                 {
@@ -662,8 +662,8 @@ namespace CommsUnit
                                     res["objects"] = ObjectBeacons.List(); res["tnc"] = Jobs.TncRunning && ObjectBeacons.KissPort > 0;
                                     SendJson(s, res); return;
                                 }
-                                else if (Links.ObjectsGoToNc) { var rq = Links.RequestObject(b, false); SendJson(s, new Dictionary<string, object> { { "requested", rq }, { "objects", ObjectBeacons.List() } }); return; }
-                                else if (Links.NcPublishes) { Links.Publish(b, null, false); SendJson(s, new Dictionary<string, object> { { "published", true }, { "objects", ObjectBeacons.List() }, { "tnc", Jobs.TncRunning && ObjectBeacons.KissPort > 0 } }); return; }
+                                else if (Links.ObjectsGoToNc && !AprsRadios.IsVia(Str(b, "via"))) { var rq = Links.RequestObject(b, false); SendJson(s, new Dictionary<string, object> { { "requested", rq }, { "objects", ObjectBeacons.List() } }); return; }
+                                else if (Links.NcPublishes && !AprsRadios.IsVia(Str(b, "via"))) { Links.Publish(b, null, false); SendJson(s, new Dictionary<string, object> { { "published", true }, { "objects", ObjectBeacons.List() }, { "tnc", Jobs.TncRunning && ObjectBeacons.KissPort > 0 } }); return; }
                                 else
                                 {
                                     string on0 = (Str(b, "oldName") ?? "").Trim(); var bef = ObjectBeacons.Get(on0.Length > 0 ? on0 : (Str(b, "name") ?? "").Trim());
@@ -949,6 +949,19 @@ namespace CommsUnit
                     case "/api/adapters": SendJson(s, Adapters.List()); return;
                     case "/api/settings": AppSettings(r, s); return;
                     case "/api/geocode": Geocode(r, s); return;
+                    case "/api/aprsradios":   // 3.66.0: more APRS radios, their maps, and sending on one
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string via = "c:" + (Str(b, "conn") ?? ""), info = Str(b, "info") ?? "";
+                                if (info.Length == 0) throw new Exception("There's nothing to send.");
+                                if (!AprsRadios.Known(via)) throw new Exception("That radio isn't set up any more.");
+                                if (!AprsRadios.Ready(via)) throw new Exception("That radio isn't ready. See its card on Configuration > Connections.");
+                                if (!AprsRadios.Send(via, Station.Call(), MsgHost.Path, info)) throw new Exception("It couldn't be sent.");
+                                SendJson(s, new Dictionary<string, object> { { "ok", true } }); return;
+                            }
+                            SendJson(s, AprsRadios.Get()); return;
+                        }
                     case "/api/gpsfeed":   // 3.65.0
                         {
                             if (r.Method == "POST")

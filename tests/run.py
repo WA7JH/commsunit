@@ -460,6 +460,78 @@ def main(browser, a, b):
         os.remove(nmea); wait(lambda: g()['state'] == 'lost', 'unplugged was not noticed', 20)
         a.api('/api/gpsfeed', {'com': '', 'share': True, 'clock': 'warn'}); assert a.api('/api/stationpos') == home, 'the station did not go back'
 
+    @check('a second APRS radio: its own map, kept off APRS-IS, replies and objects on that radio, shared with a linked copy')
+    def _():
+        srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(5); tnc, got = [], bytearray()
+        def serve():
+            while True:
+                try: s = srv.accept()[0]
+                except OSError: return
+                tnc.append(s); threading.Thread(target=lambda s=s: [got.extend(x) for x in iter(lambda: s.recv(4096), b'')], daemon=True).start()
+        threading.Thread(target=serve, daemon=True).start()
+        def ax(line):
+            head, info = line.split(':', 1); src, rest = head.split('>'); via = rest.split(','); calls = [via[0], src] + via[1:]; o = b''
+            for i, k in enumerate(calls):
+                used = k.endswith('*'); base, _, ss = k.rstrip('*').partition('-'); o += bytes(ord(x) << 1 for x in base.ljust(6)) + bytes([0x60 | int(ss or 0) << 1 | (i == len(calls) - 1) | (0x80 if used or i == 0 else 0)])
+            return o + b'\x03\xf0' + info.encode()
+        def heard(line): tnc[-1].sendall(b'\xc0\x00' + ax(line) + b'\xc0')
+        def sent():     # every frame that went to the TNC, as text
+            out = []
+            for f in bytes(got).split(b'\xc0'):
+                if len(f) < 17 or f[0] & 15: continue
+                f = f[1:]; k = 0; calls = []
+                while True:
+                    c = ''.join(chr(x >> 1) for x in f[k:k + 6]).strip(); ss = f[k + 6] >> 1 & 15; calls.append(c + (f'-{ss}' if ss else '') + ('*' if k > 7 and f[k + 6] & 0x80 else '')); k += 7
+                    if f[k - 1] & 1: break
+                out.append(calls[1] + '>' + ','.join([calls[0]] + calls[2:]) + ':' + f[k + 2:].decode('latin1'))
+            return out
+        conn = {'id': 'sar', 'name': 'SAR tracking', 'radio': 'd878', 'iface': 'tnc', 'ifc': 'mobilinkd-usb', 'tncCom': f'tcp:127.0.0.1:{srv.getsockname()[1]}', 'tncBaud': '9600', 'functions': ['aprs'], 'aprsFreq': '144.99', 'aprsSsid': '7', 'aprsBeacon': True, 'aprsDigi': 'fill'}
+        def refused(**k):
+            try: a.api('/api/connections', {'list': [{**conn, **k}]})
+            except urllib.error.HTTPError as e: return e.read().decode()
+            raise AssertionError(f'{k} was saved')
+        assert 'its own frequency' in refused(functions=['aprs', 'packet']) and '144.990' in refused(aprsFreq='')
+        cf = os.path.join(a.dir, 'tools', 'direwolf.conf'); conf0 = open(cf).read()
+        with open(cf, 'a') as f: f.write('PBEACON delay=0:01 every=30 symbol=/- lat=47.6500 long=-122.7000 comment="Test station" via=WIDE1-1\n')
+        a.api('/api/digi', {'igOn': 'true'}); a.api('/api/connections', {'list': [conn]}); wait(lambda: tnc, 'the TNC was not opened')
+        r = wait(lambda: (lambda x: x if x['radios'] and x['radios'][0]['ready'] else None)(a.api('/api/aprsradios')), 'the radio is not ready'); assert r['std'] == '144.390' and r['layers'] == [{'id': '144.990', 'name': 'SAR tracking', 'conn': 'sar'}] and r['radios'][0]['call'] == 'W7TST-7', r
+        ev("()=>{ARAD.load();go('map')}"); wait(lambda: ev("()=>$$('#mapTabs button').length") == 2, 'no map tabs'); t = ev("()=>$$('#mapTabs button').map(b=>b.textContent).join('|')"); assert t == 'Main · 144.390|SAR tracking · 144.990', t
+        # what it hears is on its own map only, with a ring; the same call on the main map is another station
+        heard('W7SAR-1>APRS,WIDE1-1:!4740.00N/12240.00W[Team 1'); heard('W7SAR-1>APRS:;CMDPOST  *251200z4741.00N/12241.00WoCommand post')
+        seen = lambda k, p=None: ev("k=>!!(MAP.marks[k]&&MAP.visible(MAP.ents[k]))", k, p)
+        wait(lambda: ev("()=>!!MAP.ents['W7SAR-1@144.990']&&!!MAP.ents['obj:CMDPOST@144.990']"), 'not on the map'); assert not seen('W7SAR-1@144.990') and not ev("()=>!!MAP.ents['W7SAR-1']"), 'on the main map'
+        pa.click('#mapTabs [data-lay="144.990"]'); wait(lambda: seen('W7SAR-1@144.990') and seen('obj:CMDPOST@144.990'), 'not on its own map')
+        assert ev("()=>Object.values(MAP.ents).filter(e=>!e.layer&&!e.ac&&!e.ship&&!e.aton&&!e.drone&&MAP.marks[e.key]).length") == 0, 'main stations on the SAR map'; assert ev("()=>$$('#mapBox .layring').length") >= 1
+        pop = ev("()=>MAP.popup(MAP.ents['W7SAR-1@144.990'])"); assert 'SAR tracking' in pop and 'Message' in pop and 'data-hist' not in pop
+        if os.environ.get('SHOT'): pa.wait_for_timeout(1500); pa.screenshot(path=os.environ['SHOT'] + 'sar.png')
+        ev("()=>ARAD.set('')"); assert not seen('W7SAR-1@144.990'); ev("()=>{setCtlHidden(false);LAYERS.show('APRS')}"); pa.check('#mapLays input'); assert seen('W7SAR-1@144.990'), 'not laid over the main map'
+        if os.environ.get('SHOT'): pa.wait_for_timeout(700); ev("()=>{setCtlHidden(true);MAP.map.setView([47.673,-122.675],13,{animate:false})}"); pa.wait_for_timeout(900); pa.screenshot(path=os.environ['SHOT'] + 'sarover.png')
+        ev("()=>setCtlHidden(true)")
+        # digipeated on its own radio, once, and nothing went to the internet
+        wait(lambda: any(x.startswith('W7SAR-1>APRS,W7TST-7*,WIDE1*:') or x.startswith('W7SAR-1>APRS,W7TST-7,WIDE1*:') for x in sent()), f'not digipeated: {sent()}'); assert not a.api('/api/digi')['igDetail'], 'it went to the IGate'
+        # a message is acknowledged, and answered, on the radio it came in on, with that radio's callsign
+        heard('W7SAR-1>APRS::W7TST-7  :At the trailhead{12'); wait(lambda: 'W7TST-7>APDW18,WIDE1-1,WIDE2-1::W7SAR-1  :ack12' in sent(), f'no ack: {sent()}')
+        ev("()=>MSG.send('W7SAR-1','Copy')"); wait(lambda: any(re.match(r'W7TST-7>APDW18,WIDE1-1,WIDE2-1::W7SAR-1  :Copy\{', x) for x in sent()), 'the reply is not on that radio'); assert ev("()=>MSG.via('W7SAR-1')") == 'c:sar'
+        heard('W7SAR-1>APRS::W7TST-7  :?VER{13'); wait(lambda: any('::W7SAR-1  :CommsUnit' in x for x in sent()), 'a query got no answer')
+        wait(lambda: any(x.startswith('W7TST-7>APDW18,WIDE1-1:!4739.00N/12242.00W-') for x in sent()), 'the position beacon did not go out there', 45)
+        # an object placed on that map goes out there, and so does its removal
+        ev("()=>{ARAD.set('144.990');OBJ.open(null,47.68,-122.70)}"); assert pa.input_value('#oVia') == 'c:sar'; pa.fill('#oName', 'LZ1'); pa.click('#objSave')
+        wait(lambda: any(';LZ1      *' in x for x in sent()), 'the object did not go out'); ev("()=>ARAD.set('')"); wait(lambda: ev("()=>!!MAP.objMarks.LZ1"), 'not over the main map'); ev("()=>{ARAD.over.clear();MAP.redrawAll()}"); assert not ev("()=>!!MAP.objMarks.LZ1"), 'on the main map'
+        a.api('/api/objects', {'delete': 'LZ1'}); wait(lambda: any(';LZ1      _' in x for x in sent()), 'the kill did not go out')
+        # the linked copy gets the same map, without a radio of its own on that frequency
+        pm = b.page(browser); ev("()=>go('map')", p=pm); wait(lambda: ev("()=>$$('#mapTabs button').length", p=pm) == 2, 'the linked copy has no tab', 40); ev("()=>ARAD.set('144.990')", p=pm); wait(lambda: seen('W7SAR-1@144.990', pm), 'the linked copy does not show it')
+        pop = ev("()=>MAP.popup(MAP.ents['W7SAR-1@144.990'])", p=pm); assert 'data-msgto' not in pop and 'Field 1' in pop, pop; assert not ev("()=>!!MAP.ents['W7SAR-1']", p=pm); assert 'At the trailhead' not in json.dumps(b.api('/api/aprsradios')); pm.context.close()
+        # setting it up: another frequency needs a choice
+        ev("()=>{go('setup');CFM.show('radio');CONN.load()}"); wait(lambda: ev("()=>CONN.list.some(c=>c.id==='sar')"), 'not in the list')
+        if os.environ.get('SHOT'): pa.wait_for_timeout(500); pa.locator("[data-conn='sar']").screenshot(path=os.environ['SHOT'] + 'sarcard.png')
+        ev("()=>CONN.open(CONN.list.find(c=>c.id==='sar'))"); ev("()=>{CONN.wiz.step=6;CONN.wizRender()}"); assert 'isn\'t the standard APRS frequency here (144.390)' in pa.inner_text('#cwAprsWarn') and 'pick my own' in ev('()=>CONN.check()')
+        if os.environ.get('SHOT'): pa.locator('#connWiz').screenshot(path=os.environ['SHOT'] + 'saredit.png')
+        pa.click('[data-cwown]'); assert ev('()=>CONN.check()') is None; pa.fill('#cwAprsFreq', '144.96'); assert ev('()=>(CONN.collect(),CONN.check())'); pa.click('[data-cwstd]'); assert pa.input_value('#cwAprsFreq') == '144.390' and ev('()=>CONN.check()') is None; ev('()=>CONN.close()')
+        # on the standard frequency its stations belong on the main map
+        a.api('/api/connections', {'list': [{**conn, 'aprsFreq': '144.390'}]}); ev('()=>ARAD.load()'); wait(lambda: ev("()=>$('#mapTabs').hidden&&!Object.values(MAP.ents).some(e=>e.layer)"), 'the old map is still there')
+        wait(lambda: a.api('/api/aprsradios')['radios'][0]['ready'], 'not ready'); heard('W7SAR-2>APRS:!4740.00N/12240.00W[Team 2'); wait(lambda: ev("()=>!!MAP.ents['W7SAR-2']"), 'not on the main map'); wait(lambda: a.api('/api/digi')['igDetail'], 'on the standard frequency the IGate gets it')
+        a.api('/api/digi', {'igOn': 'false'}); a.api('/api/connections', {'list': []}); srv.close(); ev("()=>go('station')")
+
     @check('setting up a connection: each step starts at its top')
     def _():
         ev("()=>go('setup')"); pa.wait_for_timeout(600); ev("()=>{CFM.show('radio');CONN.open()}"); pa.wait_for_timeout(300)
@@ -562,6 +634,19 @@ def main(browser, a, b):
                 wait(lambda: pc.inner_text('#ptGo').startswith('Connect'), 'the button is still Stop')
                 pc.fill('#ptCall', 'W7TST-7'); pc.click('#ptGo'); wait(lambda: state().get('W7TST-7', {}).get('state') == 'connecting', 'no call')
                 c.api('/api/stop', {'job': c.api('/api/jobs')[0]['job']}); pc.wait_for_timeout(2500); assert state()['W7TST-7']['state'] == 'connecting', 'stopping the APRS radio ended a call on the other one'
+            finally: c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
+    if os.name != 'nt' and shutil.which('direwolf'):
+        @check('a second APRS radio on a sound card sends through its own Dire Wolf')
+        def _():
+            c = Copy('q', 'W7TST-1')
+            try:
+                dw = os.path.join(c.dir, 'tools', 'direwolf'); os.remove(dw)
+                with open(dw, 'w') as f: f.write(f'#!/bin/sh\nexec stdbuf -oL {shutil.which("direwolf")} "$@"\n')
+                os.chmod(dw, 0o755); pc = c.page(browser)
+                c.api('/api/connections', {'list': [{'id': 'sar', 'name': 'SAR', 'radio': 'other', 'iface': 'sound', 'ptt': 'vox', 'adevIn': 'x', 'adevOut': 'x', 'baud': '1200', 'functions': ['aprs'], 'aprsFreq': '144.990', 'aprsSsid': '5'}]})
+                wait(lambda: c.api('/api/aprsradios')['radios'][0]['ready'], 'never ready', 40)
+                c.api('/api/aprsradios', {'conn': 'sar', 'info': '>Testing'}); wait(lambda: ev("()=>TNC.packets.some(p=>p.rad==='sar'&&p.dir==='tx'&&p.raw==='W7TST-5>APDW18,WIDE1-1,WIDE2-1:>Testing')", None, pc), 'it was not transmitted', 30)
             finally: c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
 
     @check('no errors in any window')

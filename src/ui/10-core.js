@@ -179,6 +179,7 @@ function connectEvents(){
     if (ev.type === 'linkPairDone'){ LINK.hideCode(); return; }
     if (ev.type === 'rlevel'){ RAD.onLevel(ev.radio); return; }
     if (ev.type === 'rpkt'){ RAD.onPacket(ev); return; }
+    if (ev.type === 'aprs2'){ ARAD.onPacket(ev); return; }
     if (ev.type === 'devices'){ CONN.devices(); return; }
     if (ev.type === 'conn' && 'ptt' in ev){ RAD.keyed(String(ev.key).split(':')[0], !!ev.ptt, ev.ts); return; }
     if (ev.type === 'conn'){ RAD.soon(); clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
@@ -456,7 +457,7 @@ const RAD = {
     this.take(r);
   },
   take(r){
-    const was = this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName;
+    const was = this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName; ARAD.soon();
     this.list = r.radios || []; this.conns = r.conns || []; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.kiss = !!r.kiss;
     if (this.sel !== 'all' && this.sel !== 'aprs' && this.sel !== 'net' && !this.conns.some(c => c.id === this.sel && c.packet)) this.sel = 'all';
     this.render(); if (!this.loaded || was !== this.conns.map(c => c.id + c.name + c.packet).join() + this.aprsName) rerenderTraffic(); this.loaded = true;

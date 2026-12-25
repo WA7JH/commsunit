@@ -183,12 +183,12 @@ namespace CommsUnit
             {
                 if (Demo.Playing) return;
                 bool kiss = KissTnc.Current != null;
-                if (!kiss && !Jobs.TncRunning) { lock (next) next.Clear(); return; }
+                bool main = kiss || Jobs.TncRunning; if (!main && !AprsRadios.Beaconing) { lock (next) next.Clear(); return; }
                 string text = ""; try { var cp = Jobs.TncConfPath(); if (File.Exists(cp)) text = File.ReadAllText(cp); } catch (Exception qx) { Noticed.Note(qx); }
                 var lines = text.Replace("\r\n", "\n").Split('\n'); bool tracker;
                 var list = Taken(lines, out tracker); current = list;
                 // a Dire Wolf started before 3.29 (or from a config CommsUnit couldn't make a copy of) still sends its own
-                if (!kiss && !Jobs.RunsBeaconsHere) return;
+                if (main && !kiss && !Jobs.RunsBeaconsHere) return;
                 var gm = lines.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"^\s*GPSNMEA\s+(\S+)(?:\s+(\d+))?", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).FirstOrDefault(m => m.Success);
                 gpsPort = tracker && gm != null ? gm.Groups[1].Value : null; gpsBaud = gm != null && gm.Groups[2].Success ? int.Parse(gm.Groups[2].Value) : 4800;
                 var sm = lines.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"^\s*SMARTBEACON(?:ING)?\s+(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).FirstOrDefault(m => m.Success);
@@ -229,6 +229,9 @@ namespace CommsUnit
         {
             string call = Station.Call(); if (string.IsNullOrEmpty(call) || call == "N0CALL") return;
             string v; bool ig = b.Kv.TryGetValue("sendto", out v) && v.ToUpperInvariant() == "IG";
+            // 3.66.0: your position goes out on every APRS radio ticked for it (once, when it goes both by radio and to the internet)
+            Func<B, bool> pos = x => x.Kind == "PBEACON" || x.Kind == "TBEACON"; Func<B, bool> net = x => { string w; return x.Kv.TryGetValue("sendto", out w) && w.ToUpperInvariant() == "IG"; };
+            if (pos(b) && (!ig || !current.Any(x => pos(x) && !net(x)))) AprsRadios.Beacon(b.Kv.TryGetValue("via", out v) ? v.ToUpperInvariant() : "WIDE1-1,WIDE2-1", info);
             if (ig) { var e = AprsIs.Send(call, info, "beacon"); Detail = e ?? ""; return; }
             if (RadioShare.Quiet) { Detail = "Paused: Winlink is using the APRS radio"; return; }
             if (ObjectBeacons.SendPacket(call, b.Kv.TryGetValue("via", out v) ? v.ToUpperInvariant() : "", info)) Detail = "";
@@ -319,6 +322,8 @@ namespace CommsUnit
         static readonly System.Text.RegularExpressions.Regex IsHdr = new System.Text.RegularExpressions.Regex(@"^([A-Z0-9\-]+)>([^:]+):(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         public static void OnRf(string line) { try { var m = Hdr.Match(line.Trim()); if (m.Success) Handle(m.Groups[2].Value, m.Groups[3].Value, Unescape(m.Groups[4].Value), "rf"); } catch (Exception ex) { Log.Write("Message handling: " + ex.Message); } }
+        public static void OnRadio(string via, string line) { var m = Hdr.Match(line.Trim()); if (m.Success) Handle(m.Groups[2].Value, m.Groups[3].Value, Unescape(m.Groups[4].Value), via); }
+        static bool CanSend(string via) { return AprsRadios.IsVia(via) ? AprsRadios.Ready(via) : via == "rf" ? RfReady : IsReady; }
         public static void OnIs(string line) { try { if (line.StartsWith("#")) return; var m = IsHdr.Match(line.Trim()); if (m.Success) Handle(m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, "is"); } catch (Exception ex) { Log.Write("Message handling: " + ex.Message); } }
         static string Unescape(string s) { return System.Text.RegularExpressions.Regex.Replace(s, @"<0x([0-9a-fA-F]{2})>", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString()).TrimEnd('\r', '\n'); }
 
@@ -333,8 +338,8 @@ namespace CommsUnit
                 return;
             }
             if (info.Length < 11 || info[0] != ':' || info[10] != ':') return;
-            { string to0 = info.Substring(1, 9).Trim().ToUpperInvariant(); if (to0.StartsWith("BLN")) { Bulletins.Heard(src, to0, info.Substring(11), via); return; } }
-            string me = Station.Call(); if (me == null) return;
+            { string to0 = info.Substring(1, 9).Trim().ToUpperInvariant(); if (to0.StartsWith("BLN")) { Bulletins.Heard(src, to0, info.Substring(11), AprsRadios.IsVia(via) ? "rf" : via); return; } }
+            string me = AprsRadios.IsVia(via) ? AprsRadios.CallFor(via) : Station.Call(); if (string.IsNullOrEmpty(me)) return;
             if (src == me) return;
             string to = info.Substring(1, 9).Trim().ToUpperInvariant(), body = info.Substring(11);
             var am = System.Text.RegularExpressions.Regex.Match(body, @"^(ack|rej)([A-Za-z0-9]{1,5})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -346,6 +351,7 @@ namespace CommsUnit
             string grp = Groups.Find(to);
             bool memberReply = grp == null && to == me && !query && Groups.MemberReplyGroup(src) != null;
             if (memberReply) grp = Groups.MemberReplyGroup(src);
+            if (grp != null && AprsRadios.IsVia(via)) return;   // groups go to members on other frequencies and the internet: not from a radio that's kept apart
             if (!query && grp == null) return;
 
             // Acknowledge each copy (at most every 10 s), but act only once per message.
@@ -366,7 +372,7 @@ namespace CommsUnit
         static readonly Dictionary<string, DateTime> answered = new Dictionary<string, DateTime>();
         static void Answer(string me, string src, string dstPath, string text, string via)
         {
-            if (via == "rf" ? !RfReady : !IsReady) return;
+            if (!CanSend(via)) return;
             string q = text.ToUpperInvariant().Split(' ')[0];
             if (q == "?PING" || q == "?PING?") q = "?APRST"; if (q == "?APRSV" || q == "?ABOUT") q = "?VER";
             lock (gate) { DateTime t; string k = src + q; if (answered.TryGetValue(k, out t) && (DateTime.UtcNow - t).TotalMinutes < 5) { Log.Write("Query " + q + " from " + src + " ignored: answered less than 5 minutes ago"); return; } answered[k] = DateTime.UtcNow; }
@@ -378,15 +384,15 @@ namespace CommsUnit
                 else
                 {
                     string info = "=" + ObjectBeacons.Position(pos) + Convert.ToString(pos["comment"]);
-                    if (via == "rf") ObjectBeacons.SendPacket(me, Path, info); else AprsIs.Send(me, info, "position (answering " + src + ")");
+                    if (AprsRadios.IsVia(via)) AprsRadios.Send(via, me, Path, info); else if (via == "rf") ObjectBeacons.SendPacket(me, Path, info); else AprsIs.Send(me, info, "position (answering " + src + ")");
                 }
             }
             else if (q == "?APRST") reply = src + ">" + dstPath;
             else if (q == "?APRS?") reply = "?APRSP ?APRST ?PING? ?VER";
             else if (q == "?VER") reply = "CommsUnit " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " with Dire Wolf";
             if (reply != null) SendNow(me, src, reply.Length > 67 ? reply.Substring(0, 67) : reply, via, false);
-            Log.Write("Answered " + q + " from " + src + " by " + (via == "rf" ? "radio" : "internet"));
-            Events.Publish(new Dictionary<string, object> { { "type", "autoAnswer" }, { "from", src }, { "q", q }, { "via", via }, { "ts", Jobs.Now() } });
+            Log.Write("Answered " + q + " from " + src + " by " + (via == "is" ? "internet" : "radio"));
+            Events.Publish(new Dictionary<string, object> { { "type", "autoAnswer" }, { "from", src }, { "q", q }, { "via", via == "is" ? "is" : "rf" }, { "ts", Jobs.Now() } });
         }
 
         // ---- sending
@@ -401,7 +407,7 @@ namespace CommsUnit
                 if (rfTimes.Count >= 20 && !isAck) return false;   // radio: at most 20 of our messages a minute
                 rfTimes.Enqueue(DateTime.UtcNow);
             }
-            return ObjectBeacons.SendPacket(from, Path, info);
+            return AprsRadios.IsVia(via) ? AprsRadios.Send(via, from, Path, info) : ObjectBeacons.SendPacket(from, Path, info);
         }
 
         // Messages that want an acknowledgement: resent after 30, 60 and 120 s, one transmission per second at most.
@@ -950,7 +956,7 @@ namespace CommsUnit
             {
                 var l = Load();
                 l.RemoveAll(x => S(x, "name") == S(rec, "name"));
-                foreach (var ch in via == "both" ? new[] { "rf", "is" } : new[] { via == "is" ? "is" : "rf" })
+                foreach (var ch in via == "both" ? new[] { "rf", "is" } : new[] { via == "is" || AprsRadios.IsVia(via) ? via : "rf" })
                 {
                     var e = new Dictionary<string, object>(rec); e["via"] = ch; e["step"] = 0; e["due"] = now; e["queued"] = now;
                     l.Add(e);
@@ -977,7 +983,7 @@ namespace CommsUnit
                     int before = l.Count;
                     l.RemoveAll(x => now - L(x, "queued") > 3L * 24 * 3600 * 1000);   // give up after 3 days
                     if (l.Count != before) Save(l);
-                    due = l.Where(x => L(x, "due") <= now && (S(x, "via") == "is" ? inet : rf)).ToList();
+                    due = l.Where(x => L(x, "due") <= now && (S(x, "via") == "is" ? inet : AprsRadios.IsVia(S(x, "via")) ? AprsRadios.Ready(S(x, "via")) : rf)).ToList();
                 }
                 foreach (var e in due)
                 {
@@ -1100,7 +1106,10 @@ namespace CommsUnit
             var rec = new Dictionary<string, object> {
                 { "name", name }, { "lat", Math.Round(lat, 5) }, { "lon", Math.Round(lon, 5) }, { "sym", sym }, { "comment", comment },
                 { "path", path }, { "every", every }, { "from", from }, { "last", Jobs.Now() }, { "step", 0 },   // being sent now; the timer mustn't send it again
-                { "via", S(o, "via") == "is" || S(o, "via") == "both" ? S(o, "via") : "rf" } };
+                { "via", S(o, "via") == "is" || S(o, "via") == "both" || AprsRadios.IsVia(S(o, "via")) ? S(o, "via") : "rf" } };
+            // 3.66.0: an object on a second APRS radio stays on it when a linked station edits it (that station doesn't know this one's radios)
+            if (S(o, "routed") == "1") { var ex = List().FirstOrDefault(x => S(x, "name") == (old.Length > 0 ? old : name)); if (ex != null && AprsRadios.IsVia(S(ex, "via"))) rec["via"] = S(ex, "via"); }
+            if (AprsRadios.IsVia(S(rec, "via")) && !AprsRadios.Known(S(rec, "via"))) throw new Exception("The radio this object goes out on isn't set up any more. Pick another under Send by.");
             if (S(o, "nc") == "1") rec["nc"] = "1";   // sent for Net Control
             if (S(o, "taken").Length > 0) rec["taken"] = S(o, "taken");   // taken over from another station's object
             Dictionary<string, object> killed = null;
@@ -1177,13 +1186,13 @@ namespace CommsUnit
         static void Tick()
         {
             bool rf = Jobs.TncRunning && KissPort != 0 && !RadioShare.Quiet, inet = (AprsIs.Verified && AprsIs.TxEnabled) || Links.CanRelayIs;
-            if (!rf && !inet) return;
+            if (!rf && !inet && !AprsRadios.Any) return;
             List<Dictionary<string, object>> due;
             long now = Jobs.Now();
             // Decay: after a change the object goes out again after 2, 4, 8, 16 minutes..., settling at its own rate.
             Func<Dictionary<string, object>, double> gap = o => Math.Min(D(o, "every"), Math.Pow(2, Math.Max(1, Math.Min(5, D(o, "step")))));
             lock (gate) due = List().Where(o => S(o, "paused") != "1" && D(o, "every") > 0 && now - (long)D(o, "last") >= gap(o) * 60000 - 15000)
-                .Where(o => S(o, "via") == "is" ? inet : S(o, "via") == "both" ? (rf || inet) : rf).ToList();
+                .Where(o => AprsRadios.IsVia(S(o, "via")) ? AprsRadios.Ready(S(o, "via")) : S(o, "via") == "is" ? inet : S(o, "via") == "both" ? (rf || inet) : rf).ToList();
             foreach (var o in due) Send(o, false);
         }
 
@@ -1218,12 +1227,12 @@ namespace CommsUnit
             Dictionary<string, object> o; lock (gate) o = List().FirstOrDefault(x => S(x, "name") == name);
             if (o == null) throw new Exception("There's no object named " + name + ".");
             lock (sentNow) { DateTime t; if (sentNow.TryGetValue(name, out t) && (DateTime.UtcNow - t).TotalSeconds < 30) return name + " was sent " + (int)(DateTime.UtcNow - t).TotalSeconds + " seconds ago; it can go again in " + (30 - (int)(DateTime.UtcNow - t).TotalSeconds) + " seconds."; sentNow[name] = DateTime.UtcNow; }
-            if (Links.ObjectsGoToNc && S(o, "nc") != "1") { Links.RequestObject(o, false); return "Asked Net Control to send " + name + "."; }
+            if (Links.ObjectsGoToNc && S(o, "nc") != "1" && !AprsRadios.IsVia(S(o, "via"))) { Links.RequestObject(o, false); return "Asked Net Control to send " + name + "."; }
             string via = S(o, "via");
             bool ok = Send(o, false);
             string how = via == "is" ? "to APRS-IS" : via == "both" ? "by radio and APRS-IS" : "by radio";
             if (ok) return "Sent " + name + " " + how + ".";
-            return "Couldn't send " + name + " now: " + (via != "is" && !(Jobs.TncRunning && KissPort != 0) ? "the TNC isn't running" : "APRS-IS isn't available") + ". It goes out as soon as it can.";
+            return "Couldn't send " + name + " now: " + (AprsRadios.IsVia(via) ? "that radio isn't ready" : via != "is" && !(Jobs.TncRunning && KissPort != 0) ? "the TNC isn't running" : "APRS-IS isn't available") + ". It goes out as soon as it can.";
         }
         public static string SendAllNow()
         {
@@ -1245,7 +1254,7 @@ namespace CommsUnit
             string info = Info(o, kill);
             bool toIs = via == "is" || via == "both", toRf = via != "is";
             bool isOk = false;
-            History.Aprs((from ?? "N0CALL") + ">APDW18:" + info, Jobs.Now());   // your own objects are in the playback history too
+            if (!AprsRadios.IsVia(via)) History.Aprs((from ?? "N0CALL") + ">APDW18:" + info, Jobs.Now());   // your own objects are in the playback history too
             if (toIs)
             {
                 var err = AprsIs.Send(from, info, (kill ? "removed object " : "object ") + S(o, "name"));
@@ -1257,6 +1266,13 @@ namespace CommsUnit
                 else if (!isOk && !kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { KeepSent(x, false); x["last"] = 0L; SaveList(l); } }
                 if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", isOk }, { "kill", kill }, { "ts", Jobs.Now() } });
                 return isOk;
+            }
+            if (AprsRadios.IsVia(via))   // 3.66.0: on a second APRS radio
+            {
+                bool sent = AprsRadios.Send(via, from, path, info);
+                if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { if (sent) { x["last"] = x["sentAt"] = Jobs.Now(); x["step"] = D(x, "step") + 1; } else { KeepSent(x, false); x["last"] = 0L; } SaveList(l); } }
+                if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", sent }, { "kill", kill }, { "ts", Jobs.Now() } });
+                return sent;
             }
             string text = from + ">APDW18" + (path.Length > 0 ? "," + path : "") + ":" + info;
             if (!Jobs.TncRunning || KissPort == 0 || RadioShare.Quiet)

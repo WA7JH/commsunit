@@ -120,7 +120,7 @@ namespace CommsUnit
                 if (dev.Length > 0) try { o["rec"] = RecLevel.Change(dev, 0)["percent"]; } catch (Exception qx) { Noticed.Note(qx); }
                 res.Add(o);
             }
-            return new Dictionary<string, object> { { "radios", res }, { "conns", Connections.List().Where(c => Connections.S(c, "id").Length > 0).Select(c => (object)new Dictionary<string, object> { { "id", Connections.S(c, "id") }, { "name", Connections.S(c, "name") }, { "radio", Connections.S(c, "radio") }, { "packet", Connections.Has(c, "packet") } }).ToList() }, { "aprsName", Connections.AprsName }, { "aprsRadio", Settings.Get("aprsRadio") ?? "" }, { "kiss", KissTnc.Enabled } };
+            return new Dictionary<string, object> { { "radios", res }, { "conns", Connections.List().Where(c => Connections.S(c, "id").Length > 0).Select(c => (object)new Dictionary<string, object> { { "id", Connections.S(c, "id") }, { "name", Connections.S(c, "name") }, { "radio", Connections.S(c, "radio") }, { "packet", Connections.Has(c, "packet") }, { "aprs", AprsRadios.Is(c) } }).ToList() }, { "aprsName", Connections.AprsName }, { "aprsRadio", Settings.Get("aprsRadio") ?? "" }, { "kiss", KissTnc.Enabled } };
         }
 
         // ---- a line from a Dire Wolf: the APRS radio's (levels only; the window reads the rest) or a connection's own
@@ -139,7 +139,7 @@ namespace CommsUnit
             string tag = m.Groups[1].Value; int lev = -1; bool tx = Regex.IsMatch(tag, "[LHR>]"); lock (pending) { if (!tx && pending.TryGetValue(id, out lev)) pending.Remove(id); else lev = -1; }
             Packet(id, tx, m.Groups[2].Value, lev);
         }
-        public static void Packet(string id, bool tx, string line, int level) { Events.Publish(new Dictionary<string, object> { { "type", "rpkt" }, { "conn", id }, { "tx", tx }, { "line", line }, { "level", level }, { "ts", Jobs.Now() } }); }
+        public static void Packet(string id, bool tx, string line, int level) { if (!tx) try { AprsRadios.OnPacket(id, line); } catch (Exception qx) { Noticed.Note(qx); } Events.Publish(new Dictionary<string, object> { { "type", "rpkt" }, { "conn", id }, { "tx", tx }, { "line", line }, { "level", level }, { "ts", Jobs.Now() } }); }
 
         // An AX.25 frame as text, with the control frames named the way Dire Wolf names them.
         public static string Text(byte[] f)

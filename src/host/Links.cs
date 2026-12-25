@@ -422,7 +422,7 @@ namespace CommsUnit
         static string ActWhat(string kind, string what)
         {
             if (!string.IsNullOrEmpty(what) && (kind == "isRel" || kind == "objReq" || kind == "objPub")) return what;
-            switch (kind) { case "aprs": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
+            switch (kind) { case "aprs": case "aprs2": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Net Control"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
         }
         static void HostAct(bool sent, string kind, string what, string from)
         {
@@ -487,6 +487,12 @@ namespace CommsUnit
             string pkt = m.Groups[2].Value.TrimEnd(); int c = pkt.IndexOf(':'); string info = c >= 0 ? pkt.Substring(c + 1) : "";
             bool msg = info.StartsWith(":");
             Originate("aprs", msg ? "msgs" : "map", pkt, null, msg ? "m:" + MyId + ":" + Jobs.Now().ToString("x") + ":" + Interlocked.Increment(ref seqN).ToString("x") : KeyFor(MyId, "aprs", pkt));
+        }
+        // 3.66.0: a packet from a second APRS radio on another frequency. A kind of its own, so older versions don't put it on their main map or gate it.
+        public static void ShareLayer(string line, string layer, string name, string subject)
+        {
+            int c = line.IndexOf(':'); if (!on || c < 0 || (c + 1 < line.Length && line[c + 1] == ':')) return;   // messages stay on their own frequency
+            Originate("aprs2", "map", line, new Dictionary<string, object> { { "layer", layer }, { "name", name } }, "a2:" + MyId + ":" + layer + ":" + subject);
         }
         public static void OnSbs(string line) { if (on && !Relaying) Originate("sbs", "map", line, null, null); }
         public static void OnAis(string line) { if (on && !Relaying) Originate("ais", "map", line, null, null); }
@@ -591,6 +597,7 @@ namespace CommsUnit
                     { var hm = RfLine.Match(l); History.Aprs(hm.Success ? hm.Groups[2].Value.TrimEnd() : l, L(msg, "ts")); }
                     Events.Publish(new Dictionary<string, object> { { "type", "link" }, { "line", l }, { "ts", L(msg, "ts") }, { "via", J(msg, "on") ?? "" }, { "vid", origin }, { "hops", msg["h"] } }, true);
                     return;
+                case "aprs2": { var ad = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (ad != null) AprsRadios.FromLink(J(ad, "layer"), J(ad, "name"), l, L(msg, "ts"), J(msg, "on")); return; }
                 case "is":
                     if (string.IsNullOrEmpty(l)) return;
                     History.Aprs(l, L(msg, "ts"));
@@ -1655,7 +1662,7 @@ namespace CommsUnit
                     foreach (var k in new[] { "lat", "lon", "sym", "comment", "every", "via", "path" }) if (obj.ContainsKey(k) && obj[k] != null) n[k] = obj[k];
                     n["name"] = name; n["oldName"] = name; if (string.IsNullOrEmpty(S2(n, "from"))) n["from"] = Station.Call() ?? "";
                     n.Remove("paused");
-                    var rec = ObjectBeacons.Save(n);
+                    n["routed"] = "1"; var rec = ObjectBeacons.Save(n);
                     ObjLog.Add(op == "restore" ? "restored" : "changed", name, mine, rec, fn, fc, origin, S2(rec, "from"), MyId, note);
                 }
                 Log.Write("Object " + name + ": " + (op == "remove" ? "removed" : op == "restore" ? "restored" : "changed") + " at the request of " + fn);

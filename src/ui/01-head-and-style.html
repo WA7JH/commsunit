@@ -654,6 +654,17 @@ section[data-page="map"].on{margin:-10px -12px 0}
 #mapBox .marker-cluster-medium{background:rgba(105,190,40,.35)}
 #mapBox .marker-cluster-large{background:rgba(229,72,77,.35)}
 .aprs.stale{opacity:.45}
+/* 3.66.0: more APRS radios */
+.layring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;border:2.5px solid var(--c);box-shadow:0 0 0 1px rgba(14,26,43,.65),inset 0 0 0 1px rgba(14,26,43,.45);pointer-events:none}
+.laydot{display:inline-block;width:10px;height:10px;border-radius:50%;border:2.5px solid var(--c);vertical-align:-1px;margin-right:2px}
+#mapTabs{position:absolute;left:50%;top:var(--mtabs,12px);transform:translateX(-50%);z-index:890;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 230px);padding:4px;background:rgba(14,26,43,.92);border:1px solid var(--line);border-radius:10px}
+#mapTabs[hidden]{display:none}
+#mapTabs button{display:flex;align-items:center;gap:7px;border:1px solid transparent;background:none;color:#D5DEE3;font:600 13px var(--display);padding:5px 11px;border-radius:7px;cursor:pointer}
+#mapTabs button i{width:10px;height:10px;border-radius:50%;border:2.5px solid var(--c)}
+#mapTabs button:hover{background:rgba(255,255,255,.08)}
+#mapTabs button[aria-pressed="true"]{background:var(--c);color:#0E1B22}
+#mapTabs button[aria-pressed="true"] i{border-color:#0E1B22}
+.mapsec-lays{display:grid;gap:6px;margin:8px 0;padding-top:8px;border-top:1px solid var(--line)}.mapsec-lays[hidden]{display:none}
 .cfg-addbar{display:flex;justify-content:flex-end;margin:0 0 10px}.cfg-addbar select{width:auto;min-width:220px;font-weight:600}
 .panel.cfg-rolled{padding-top:12px;padding-bottom:12px}
 .panel.cfg-rolled > :not(h2):not(.cfg-sum){display:none !important}

@@ -37,7 +37,7 @@ namespace CommsUnit
         }
         // 3.32: a connection = a radio + an interface + its functions. Older data connections only listed modes
         // (packet, varafm, varahf); their functions come from those, keeping everything they did before.
-        public static readonly string[] Functions = { "winlink", "packet" };
+        public static readonly string[] Functions = { "aprs", "winlink", "packet" };   // 3.66.0: APRS here is a radio besides the main APRS one
         static List<string> Strs(object v)
         {
             var l = new List<string>(); if (v == null) return l;
@@ -176,15 +176,16 @@ namespace CommsUnit
                 if (n.Length == 0) throw new Exception("Every connection needs a name.");
                 if (!seen.Add(NameKey(n))) throw new Exception("Two connections can't both be called " + n + ".");
                 var fns = Strs(c.ContainsKey("functions") ? c["functions"] : null).Where(f => Functions.Contains(f)).Distinct().ToList();
-                if (fns.Count == 0) throw new Exception("Pick what " + n + " is for: Winlink or Packet.");
+                if (fns.Count == 0) throw new Exception("Pick what " + n + " is for: APRS, Winlink or Packet.");
                 bool isTnc = S(c, "iface") == "tnc";
                 if (isTnc && S(c, "tncCom").Length == 0) throw new Exception("Pick the COM port of " + n + "'s TNC.");
                 if (isTnc) { if (S(c, "ptt") != "cat" || S(c, "pttPort").Length == 0) { c["ptt"] = ""; c["pttPort"] = ""; } else c["catProto"] = "thd75"; c["adevIn"] = ""; c["adevOut"] = ""; }   // 3.39: a TH-D74/D75 TNC can have a tuning port
                 bool tunable = S(c, "ptt") == "cat", kept = c.ContainsKey("kept") && Convert.ToString(c["kept"]) == "True";
+                AprsRadios.Tidy(c, fns, n);
                 if (fns.Count > 1 && !tunable && !kept) throw new Exception(n + " can only have one function: CommsUnit can share a radio only when it can tune it (CAT push to talk).");
                 c["functions"] = fns.ToArray();
                 var modes = Strs(c.ContainsKey("modes") ? c["modes"] : null);
-                if (fns.Contains("packet") && !modes.Contains("packet")) modes.Insert(0, "packet");
+                if ((fns.Contains("packet") || fns.Contains("aprs")) && !modes.Contains("packet")) modes.Insert(0, "packet");
                 if (!fns.Contains("winlink")) modes.RemoveAll(m => m.StartsWith("vara"));
                 var wlm = c.ContainsKey("wlModes") ? Strs(c["wlModes"]) : modes.ToList();
                 wlm = fns.Contains("winlink") ? wlm.Where(m => m == "packet" || (m.StartsWith("vara") && !isTnc)).Distinct().ToList() : new List<string>();
@@ -196,7 +197,7 @@ namespace CommsUnit
                 Shape(c);
             }
             var clash = DeviceClash((System.Collections.IEnumerable)list); if (clash != null) throw new Exception(clash);
-            Settings.Set("connections", Program.Json.Serialize(list)); DeviceWatch.Saved();
+            Settings.Set("connections", Program.Json.Serialize(list)); DeviceWatch.Saved(); if (!WlMail.Busy) WlSession.Free(WlSession.HeldBy, true);
             DataLinks.Reload();
         }
         // Finding VARA: the usual install folders, or a path you chose.
@@ -484,7 +485,7 @@ namespace CommsUnit
             Server = new AgwServer { Tx = Send, Desc = () => Name + " (KISS TNC on " + Com + ")" };
             stop = false; th = new Thread(Run) { IsBackground = true, Name = "tnc-" + ConnId }; th.Start();
         }
-        bool Send(byte[] raw)
+        public bool Send(byte[] raw)
         {
             if (!Ready) return false; if (raw == null) return true;
             lock (wgate) { if (io != null) { io.Write(raw, 0, raw.Length); io.Flush(); } else if (sp != null) sp.Write(raw, 0, raw.Length); else return false; }

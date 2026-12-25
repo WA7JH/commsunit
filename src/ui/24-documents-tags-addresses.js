@@ -43,11 +43,11 @@ const LNKOBJ = {
     if (was !== [...this.calls.keys()].join()) Object.values(MAP.ents).forEach(e => { if (e.obj && MAP.marks[e.key]) MAP.draw(e); });
   },
   who(e){ const by = String(e.by || '').toUpperCase(); return by ? this.calls.get(by) || this.bases.get(by.split('-')[0]) || null : null; },
-  can(e){ return !!(e.obj && !e.dead && this.who(e) && !OBJ.byName(e.label) && !(typeof PLAY !== 'undefined' && PLAY.keys.has(e.key))); },
+  can(e){ return !!(e.obj && !e.dead && !(e.layer && !ARAD.conn(e.layer)) && this.who(e) && !OBJ.byName(e.label) && !(typeof PLAY !== 'undefined' && PLAY.keys.has(e.key))); },
   ask(e, m){
     const back = () => { m._held = false; const x = e && MAP.ents[e.key]; if (x) m.setLatLng([x.lat, x.lon]); };
     if (!e || !this.can(e)) { back(); return; }
-    const p = m.getLatLng().wrap(), who = this.who(e), km = distKm(e.lat, e.lon, p.lat, p.lng), f = {key:e.key, name:e.label, owner:e.by, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
+    const p = m.getLatLng().wrap(), who = this.who(e), km = distKm(e.lat, e.lon, p.lat, p.lng), f = {via:e.layer ? 'c:' + ARAD.conn(e.layer) : undefined, key:e.key, name:e.label, owner:e.by, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
     const d = document.createElement('div'); d.className = 'pp'; let done = false;
     d.innerHTML = `<div class="pp-h"><div class="pp-hd"><div class="pp-t">Move ${esc(e.label)} for ${esc(who)}?</div><div class="pp-s">${fmtDist(km)} ${compass(bearing(e.lat, e.lon, p.lat, p.lng))}. ${esc(who)} sends it from the new place, under its own call.</div></div></div><div class="pp-a"><a href="#" class="pp-b" role="button" data-y>Move it</a><a href="#" class="pp-b" role="button" data-n>Put it back</a></div>`;
     const pop = L.popup({closeButton:false, offset:[0, -12], maxWidth:300}).setLatLng(p).setContent(d);

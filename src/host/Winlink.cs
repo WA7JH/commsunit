@@ -1270,8 +1270,10 @@ namespace CommsUnit
                 // 3.32: a shared radio goes back to its home frequency after Winlink borrowed it
                 try { WlSession.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
                 if (wasMode != null) try { var e = tunedOwn.Cat.Restore(wasMode); if (e != null) { Log.Write("Winlink: " + e); WlSession.Add("err", "After the session " + e); } } catch (Exception qx) { Noticed.Note(qx); }
-                if (tunedOwn != null && homeMhz > 0) try { if (!tunedOwn.Tune(homeMhz)) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch (Exception qx) { Noticed.Note(qx); }
+                bool back = true;
+                if (tunedOwn != null && homeMhz > 0) try { back = tunedOwn.Tune(homeMhz); if (!back) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch (Exception qx) { Noticed.Note(qx); }
                 ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2000); try { StartListener(); } catch (Exception qx) { Noticed.Note(qx); } });
+                try { WlSession.Free(Str(path, "conn"), back); } catch (Exception qx) { Noticed.Note(qx); }
                 busy = false; stopAsked = false; Changed("session");
             }
         }
@@ -1293,8 +1295,14 @@ namespace CommsUnit
         public static long GwHeard { get { return LastHeard(gwCall); } }
         static readonly System.Text.RegularExpressions.Regex Frame = new System.Text.RegularExpressions.Regex(@"^\[(\d)([.\d]*|L)\]\s+([A-Z0-9]+(?:-\d+)?)>([A-Z0-9]+(?:-\d+)?)");
         public static List<Dictionary<string, object>> Lines() { lock (lines) return lines.ToList(); }
-        public static void Start(string gw, string me, string kind, string src, VaraLink vara) { mode = kind ?? ""; srcId = src ?? ""; vlink = vara; sending = false; lock (lines) lines.Clear(); gwCall = (gw ?? "").ToUpperInvariant(); myCall = (me ?? "").ToUpperInvariant(); watching = true; dcd = 0; VaraReset(); }
+        public static void Start(string gw, string me, string kind, string src, VaraLink vara) { mode = kind ?? ""; srcId = src ?? ""; held = srcId; vlink = vara; sending = false; lock (lines) lines.Clear(); gwCall = (gw ?? "").ToUpperInvariant(); myCall = (me ?? "").ToUpperInvariant(); watching = true; dcd = 0; VaraReset(); }
         public static void Stop() { watching = false; }
+        // 3.66.0: the radio a session has borrowed, from before it's tuned away until it's tuned back. APRS on it waits. A radio that
+        // couldn't be tuned back stays held, so APRS never goes out on a gateway's frequency; saving the connection frees it.
+        static volatile string held = "";
+        public static string HeldBy { get { return held; } }
+        public static bool On(string conn) { return !string.IsNullOrEmpty(conn) && held == conn; }
+        public static void Free(string conn, bool back) { if (held != conn) return; if (back) held = ""; else Log.Write("The radio couldn't be put back on its APRS frequency, so APRS on it is paused. Tune it by hand, then press Change and Save on its card."); }
         // 3.47.1: what VARA reports during a session, so a stalled one can be explained afterwards. Each transmission is
         // a detail line ("Show every packet"); the summary always shows.
         static readonly object vg = new object();

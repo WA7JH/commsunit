@@ -1017,6 +1017,21 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.66.0
+--------------------
+- A second APRS radio, on another frequency, for search and rescue or an event:
+  Configuration, Connections, Add a connection, "APRS on another frequency". Type
+  its frequency, and CommsUnit warns you if it isn't the standard one here.
+- It gets its own map: a tab at the top of the map. To see both at once, tick it in
+  Layers under APRS. Its stations have a ring in that radio's color.
+- What a radio on another frequency hears is never sent to APRS-IS.
+- Replies, acknowledgements and objects go out on the radio the station was heard
+  on. An object can be sent on any APRS radio, under Send by.
+- That radio can have its own SSID, send your position too, and digipeat on its own
+  frequency.
+- Linked CommsUnits get the same map, even without a radio on that frequency. Both
+  need 3.66.0. Messages aren't shared, only stations and objects.
+
 What's new in 3.65.0
 --------------------
 - GPS: plug a USB GPS receiver into this computer and add it under Configuration,

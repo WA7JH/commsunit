@@ -33,13 +33,13 @@ const OBJ = {
   },
   byName(n){ return MAP.objs.find(o => o.name===n); },
   async foreignChange(op, f, o){
-    const body = Object.assign({foreign:op, target:f.name, owner:f.owner, oldLat:f.lat, oldLon:f.lon, oldSym:f.sym, oldComment:f.comment, lat:f.lat, lon:f.lon, sym:f.sym, comment:f.comment, from:MY.call || ''}, o || {}, {name:f.name});
+    const body = Object.assign({foreign:op, target:f.name, owner:f.owner, oldLat:f.lat, oldLon:f.lon, oldSym:f.sym, oldComment:f.comment, lat:f.lat, lon:f.lon, sym:f.sym, comment:f.comment, from:MY.call || ''}, f.via ? {via:f.via} : {}, o || {}, {name:f.name});
     try {
       const r = await api('/api/objects', body); MAP.objs = r.objects || MAP.objs; this.render(); MAP.drawObjs(); this.close();
       const e = MAP.ents[f.key];
       if (r.routed) { if (e) { e.pending = op === 'remove' ? 'removal' : 'update'; MAP.draw(e); } toast((op === 'remove' ? 'Removal' : 'Change') + ' for ' + f.name + ' sent to ' + r.routed + ', which sends it under its own call.'); }
       else toast(op === 'remove' ? 'Removed ' + f.name + ': a kill is going out under your call.' : 'Took ' + f.name + ' over: it now goes out under your call with your change.');
-      if (op === 'remove' && e && !r.routed) MAP.killed(f.name);
+      if (op === 'remove' && e && !r.routed) MAP.killed(f.name, f.layer);
       LOGV.load();
     } catch(x){ $('#objState').className = 'state bad'; $('#objState').textContent = x.message; toast(x.message, true); }
   },
@@ -47,7 +47,7 @@ const OBJ = {
   async load(){ try { const r = await api('/api/objects'); MAP.objs = r.objects||[]; this.render(); MAP.drawObjs(); LOGV.load(); } catch(e){ QUIET(e); } },
   render(){
     const l = MAP.objs;
-    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symHtml(o.sym[0], o.sym[1])}<span class="nm">${esc(o.name)}</span><span class="meta">${o.paused === '1' ? '<span class="bad">' + (o.takenBy ? 'Taken over by ' + esc(o.takenBy) + ', not being sent' : 'Not being sent') + '</span> · ' : ''}${o.taken ? '<span class="muted">taken over from ' + esc(o.taken) + '</span> · ' : ''}${esc(o.comment||'')}${o.comment?' · ':''}${o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${LH.sent(o)}</span><button class="btn sm" data-osend="${esc(o.name)}" title="Send this object now instead of waiting for its schedule">Send now</button><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
+    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symHtml(o.sym[0], o.sym[1])}<span class="nm">${esc(o.name)}</span><span class="meta">${o.paused === '1' ? '<span class="bad">' + (o.takenBy ? 'Taken over by ' + esc(o.takenBy) + ', not being sent' : 'Not being sent') + '</span> · ' : ''}${o.taken ? '<span class="muted">taken over from ' + esc(o.taken) + '</span> · ' : ''}${esc(o.comment||'')}${o.comment?' · ':''}${/^c:/.test(o.via||'')?esc(ARAD.viaName(o.via))+' · ':o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${LH.sent(o)}</span><button class="btn sm" data-osend="${esc(o.name)}" title="Send this object now instead of waiting for its schedule">Send now</button><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
       : '<div class="empty">No objects yet. Press Add object, then click the map.</div>';
     $$('[data-oedit]').forEach(b => b.onclick = () => this.open(this.byName(b.dataset.oedit)));
     $$('[data-osend]').forEach(b => b.onclick = () => this.sendNow(b.dataset.osend));
@@ -56,12 +56,12 @@ const OBJ = {
   // In the editor: when this object last went out, kept current while it's open.
   sentLine(){
     const o = this.cur && !this.foreign && this.byName(this.cur.name);
-    $('#objSent').innerHTML = o ? LH.sent(o, 'By ' + ({is:'internet', both:'radio and internet'}[o.via] || 'radio') + (+o.every ? ', every ' + o.every + ' min' : ', only when you save it')) : '';
+    $('#objSent').innerHTML = o ? LH.sent(o, 'By ' + (/^c:/.test(o.via || '') ? esc(ARAD.viaName(o.via)) : {is:'internet', both:'radio and internet'}[o.via] || 'radio') + (+o.every ? ', every ' + o.every + ' min' : ', only when you save it')) : '';
   },
   // Edit another station's object (heard on the map): the change goes to its owner if linked, else this station takes it over.
   openForeign(e){
-    this.open({name:e.label, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || '', every:10, path:'WIDE2-1', via:e.is && !e.rf ? 'is' : 'rf'});
-    this.foreign = {key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
+    this.open({name:e.label, lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || '', every:10, path:'WIDE2-1', via:e.layer ? 'c:' + ARAD.conn(e.layer) : e.is && !e.rf ? 'is' : 'rf'});
+    this.foreign = {layer:e.layer, key:e.key, name:e.label, owner:e.by || '', lat:e.lat, lon:e.lon, sym:(e.symT || '/') + (e.symC || 'r'), comment:e.comment || ''};
     $('#objTitle').textContent = 'Edit ' + e.label + ' (from ' + (e.by || 'another station') + ')';
     $('#oName').disabled = true; $('#objDelete').style.display = 'none'; $('#objSendNow').style.display = 'none';
     $('#objWhere').textContent = 'Your change goes to the station that sends it if it\'s linked; otherwise this station takes the object over and sends it as ' + (MY.call || 'your call') + '.';
@@ -76,7 +76,7 @@ const OBJ = {
       if (a) { const code = o.comment.slice(0, o.comment.length - (o.comment.slice(o.comment.indexOf(a.rest)).length || 0)); this.drawCode = {prefix:/^\d\d\d[\/1]\d\d\d(\{\d+\})?/.exec(o.comment)[0], suffix:'', what:DRAW.describe({area:a.area})}; $('#oComment').value = a.rest; }
       else if (m) { this.drawCode = {prefix:'', suffix:o.comment.slice(o.comment.lastIndexOf(' }') >= 0 ? o.comment.lastIndexOf(' }') : o.comment.lastIndexOf('}')), what:DRAW.describe({ml:m.ml})}; $('#oComment').value = m.rest; } }
     $('#oLat').value = (o ? o.lat : lat).toFixed(5); $('#oLon').value = (o ? o.lon : lon).toFixed(5);
-    $('#oEvery').value = o ? String(o.every) : '10'; $('#oPath').value = o ? o.path : 'WIDE2-1'; $('#oVia').value = o && o.via ? o.via : 'rf';
+    $('#oEvery').value = o ? String(o.every) : '10'; $('#oPath').value = o ? o.path : 'WIDE2-1'; ARAD.options($('#oVia'), o && o.via ? o.via : ARAD.view && ARAD.conn(ARAD.view) ? 'c:' + ARAD.conn(ARAD.view) : 'rf');   // on another radio's map: that radio
     $('#oSymFind').value = '';
     this.setSym(o ? o.sym : '/o'); this.sentLine();
     $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none'; this.hlBtn();

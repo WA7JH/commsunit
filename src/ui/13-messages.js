@@ -9,8 +9,8 @@ const MSG = {
     if (DEMO.playing) return;   // presentation mode: replayed messages aren't added to your conversations
     const info = p.info || ''; if (info[0] !== ':' || info[10] !== ':') return;
     const to = info.slice(1,10).trim().toUpperCase(), body = info.slice(11), from = p.src.toUpperCase();
-    if (!MY.call || to !== MY.call || p.dir==='tx' || from === MY.call) return;
-    if (!/^(ack|rej)/i.test(body) && GRP.isReply(from)) return;   // a member answering a group relay: CommsUnit handles it as group traffic
+    if (!MY.call || to !== (p.radCall || MY.call) || p.dir==='tx' || from === MY.call || from === p.radCall) return;
+    if (!p.rad && !/^(ack|rej)/i.test(body) && GRP.isReply(from)) return;   // a member answering a group relay: CommsUnit handles it as group traffic
     const isQuery = /^\?(APRSP|APRST|PING\??|APRS\?|VER|APRSV|ABOUT)\b/i.test(body) && GRP.st.autoAnswer;
     const c = this.conv(from);
     let m;
@@ -26,7 +26,8 @@ const MSG = {
       const k = from+'|'+no;
       if (!this.lastAck[k] || Date.now()-this.lastAck[k] > 10000) {
         this.lastAck[k] = Date.now(); const ack = `:${from.padEnd(9,' ')}:ack${no}`;
-        if (p.route) api('/api/links', {action:'msgVia', vid:p.route.vid, route:p.route.kind, to:from, info:ack}).then(r => { if (r && !r.ok) console.warn('Ack through ' + p.route.name + ': ' + r.error); }).catch(()=>{});   // back the way it came
+        if (p.rad) api('/api/aprsradios', {conn:p.rad, info:ack}).catch(()=>{});   // on the radio it came in on
+        else if (p.route) api('/api/links', {action:'msgVia', vid:p.route.vid, route:p.route.kind, to:from, info:ack}).then(r => { if (r && !r.ok) console.warn('Ack through ' + p.route.name + ': ' + r.error); }).catch(()=>{});   // back the way it came
         else if (p.viaIs) api('/api/istx', {src:MY.call, send:ack, what:'ack to '+from}).catch(()=>{});
         else sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${ack}`).catch(()=>{});
       }
@@ -47,21 +48,24 @@ const MSG = {
     c.items.push(isQuery ? {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs, note:'Answered automatically'} : {dir:'in', text, no, ts:p.ts, viaIs:!!p.viaIs});
     if (isQuery) { if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1; this.save(); this.badge(); this.render(); return; }
     if (p.route) c.route = p.route; else c.route = null;   // replies go back the way the last message came
+    // 3.66.0: replies go out on the radio the station was last heard on
+    if (p.rad) c.via = 'c:' + p.rad; else if (/^c:/.test(c.via || '')) c.via = p.viaIs && ISTX.ready() ? 'is' : p.viaIs ? c.via : p.route ? '' : 'rf';
     if (p.viaIs && !p.route && !c.via && ISTX.ready()) c.via = 'is';   // reply the way it came
     if (!(this.cur===from && $('section[data-page="messages"]').classList.contains('on'))) c.unread = (c.unread||0)+1;
     if (fresh && from === 'WLNK-1') WL.onIncoming(c, text);
     this.save(); this.badge(); try { this.render(); } catch(e){ console.error(e); }
     if (fresh) toast('Message from '+from+': '+text);
   },
-  via(to){ const c = this.convs[to]; if (c && c.via) return c.via; const lastIn = c && [...c.items].reverse().find(x => x.dir==='in'); return lastIn && lastIn.viaIs && ISTX.ready() ? 'is' : 'rf'; },
+  isNet(v){ return v === 'is' || v === 'both'; },
+  via(to){ const c = this.convs[to]; if (c && c.via) return c.via; if (!c || !c.items.some(x => x.dir === 'in')) { const v = ARAD.viaFor(to); if (v) return v; } const lastIn = c && [...c.items].reverse().find(x => x.dir==='in'); return lastIn && lastIn.viaIs && ISTX.ready() ? 'is' : 'rf'; },
   st_txOn(){ return !!(ISTX.st && ISTX.st.tx); },
   async send(to, text){
     to = to.toUpperCase().trim(); text = text.replace(/[|~{]/g,'').slice(0,67);
     if (!MY.call) { toast('Set your callsign in Configuration first.', true); return; }
     const via = this.via(to);
     if (via === 'rf' && !TNC.running) { toast('Start the TNC first, or choose Send by internet.', true); return; }
-    const queueForNet = via !== 'rf' && !NET.online && this.st_txOn();   // set up for the internet, but it's down: queue it
-    if (via !== 'rf' && !ISTX.ready() && !queueForNet) { toast('Turn on Transmit to APRS-IS in Configuration first.', true); if (via === 'is') return; }
+    const queueForNet = this.isNet(via) && !NET.online && this.st_txOn();   // set up for the internet, but it's down: queue it
+    if (this.isNet(via) && !ISTX.ready() && !queueForNet) { toast('Turn on Transmit to APRS-IS in Configuration first.', true); if (via === 'is') return; }
     const no = String(this.nextNo++ % 1000 || this.nextNo++);
     const it = {dir:'out', text, no, ts:Date.now(), status:'sending', tries:0, last:0};
     if (to === 'QRU') QRUNOTE.asked();
@@ -104,8 +108,9 @@ const MSG = {
       try { const r = await api('/api/links', {action:'msgVia', vid:c0.route.vid, route:c0.route.kind, to, info}); if (r.ok) { it.note = 'Sent through ' + (c0.route.kind === 'is' ? 'the services host (APRS-IS)' : c0.route.name); this.save(); this.render(); return; } err = r.error; } catch(e){ err = e.message; }
       c0.route = null;   // that route is gone: fall back to this station's own radio, then APRS-IS
     }
-    if (via !== 'is' && TNC.running) { try { await sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${info}`); sent++; } catch(e){ err = e.message; } }
-    if (via !== 'rf') { try { await api('/api/istx', {src:MY.call, send:info, what:'message to '+to}); sent++; } catch(e){ err = e.message; } }
+    if (/^c:/.test(via)) { try { await api('/api/aprsradios', {conn:via.slice(2), info}); sent++; } catch(e){ err = e.message; } }
+    else if (via !== 'is' && TNC.running) { try { await sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${info}`); sent++; } catch(e){ err = e.message; } }
+    if (this.isNet(via)) { try { await api('/api/istx', {src:MY.call, send:info, what:'message to '+to}); sent++; } catch(e){ err = e.message; } }
     if (!sent) { it.status = 'fail'; it.note = err || 'Nothing to send it with'; }
     this.save(); this.render();
   },
@@ -122,7 +127,7 @@ const MSG = {
   },
   render(){
     if (!$('section[data-page="messages"]').classList.contains('on')) return;
-    $('#msgOff').style.display = TNC.running || ISTX.ready() ? 'none' : '';
+    $('#msgOff').style.display = TNC.running || ISTX.ready() || ARAD.radios.length ? 'none' : '';
     const list = Object.values(this.convs).filter(c => c.items.length || (c.call.startsWith('ans:') && GROUPS.mine()[c.call.slice(4)])).sort((a,b) => (b.items.at(-1)?.ts||0) - (a.items.at(-1)?.ts||0));
     const noLast = {text:'No messages yet', dir:''};
     $('#convList').innerHTML = GRP.convItems() + (list.map(c => { const last = c.items.at(-1) || noLast; const isG = c.call.startsWith('ans:'); return `<button class="conv${c.call===this.cur?' on':''}" data-conv="${esc(c.call)}"><b>${esc(isG ? c.call.slice(4) : c.call)}${isG ? ` <span class="tag">group · ${esc((GROUPS.mine()[c.call.slice(4)]||{}).server||'left')}</span>` : ''}${c.unread?`<i class="badge">${c.unread}</i>`:''}</b>${SVC_NAMES[c.call]?`<span class="svcname">${esc(SVC_NAMES[c.call])}</span>`:''}<span>${last.dir==='out'?'You: ':last.from?esc(last.from)+': ':''}${esc(last.text)}</span></button>`; }).join('') || '<p class="hint" style="padding:14px">No messages yet. Services (above) can text a phone, look up a callsign, get airport weather and more.</p>');
@@ -130,7 +135,7 @@ const MSG = {
     if (this.cur && this.cur.startsWith('grp:')) { GRP.renderThread(this.cur.slice(4)); return; }
     const c = this.cur && this.convs[this.cur];
     $('#thrText').disabled = $('#thrSend').disabled = !c;
-    $('#thrVia').style.display = c ? '' : 'none'; if (c) $('#thrVia').value = this.via(c.call);
+    $('#thrVia').style.display = c ? '' : 'none'; if (c) ARAD.options($('#thrVia'), this.via(c.call));
     $('#thrDelete').style.display = c ? '' : 'none';
     if (!c) { CMD.render(null); $('#thrCall').textContent = 'No conversation selected'; $('#thrInfo').textContent = MY.call ? 'Your callsign: '+MY.call : 'Set your callsign in Configuration'; return; }
     c.unread = 0; this.badge(); this.save();
@@ -149,7 +154,7 @@ $('#msgNew').onclick = () => { const c = $('#msgNewTo').value.trim().toUpperCase
 $('#msgNewTo').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); $('#msgNew').click(); } };
 const thrSend = () => { const t = $('#thrText').value.trim(); if (!t || !MSG.cur) return; if (MSG.cur.startsWith('grp:')) GRP.post(MSG.cur.slice(4), t); else if (MSG.cur.startsWith('ans:')) MSG.sendGroup(MSG.cur.slice(4), t); else MSG.send(MSG.cur, t); $('#thrText').value=''; };
 $('#thrSend').onclick = thrSend; $('#thrText').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); thrSend(); } };
-$('#thrVia').onchange = () => { if (!MSG.cur) return; MSG.conv(MSG.cur).via = $('#thrVia').value; MSG.save(); if ($('#thrVia').value !== 'rf' && !ISTX.ready()) toast('Turn on Transmit to APRS-IS in Configuration to send by internet.', true); };
+$('#thrVia').onchange = () => { if (!MSG.cur) return; MSG.conv(MSG.cur).via = $('#thrVia').value; MSG.save(); if (MSG.isNet($('#thrVia').value) && !ISTX.ready()) toast('Turn on Transmit to APRS-IS in Configuration to send by internet.', true); };
 $('#thrDelete').onclick = () => { if (MSG.cur && MSG.cur.startsWith('grp:')) { GRP.manage(MSG.cur.slice(4)); return; } if (!MSG.cur) return; const who = MSG.cur, was = MSG.convs[who]; delete MSG.convs[who]; MSG.cur = null; MSG.save(); MSG.render(); toastUndo('Deleted the conversation with ' + who + '.', () => { MSG.convs[who] = was; MSG.cur = who; MSG.save(); MSG.render(); }); };
 
 /* ================================================ APRS SERVICES */

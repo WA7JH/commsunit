@@ -27,13 +27,15 @@ namespace CommsUnit
         {
             try { var p = Path.Combine(Program.ToolDir ?? "", "direwolf.conf"); return File.Exists(p) && File.ReadAllLines(p).Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*DIGIPEAT\s", System.Text.RegularExpressions.RegexOptions.IgnoreCase)); } catch { return false; }
         }
-        public static void OnRf(string text)
+        public static void OnRf(string text) { Run(text, Mode, (Station.Call() ?? "").ToUpperInvariant(), "", f => ObjectBeacons.SendFrame(f, "a digipeated packet")); }
+        // conn: a second APRS radio, which repeats only what it heard itself, on its own frequency ("" is the main one)
+        public static void Run(string text, string mode, string me, string conn, Func<byte[], bool> send)
         {
-            string mode = Mode; if (mode == "") return;
+            if (string.IsNullOrEmpty(mode)) return;
             var p = RfPkt.Parse(text); if (p == null) return;
-            string me = (Station.Call() ?? "").ToUpperInvariant(); if (me.Length == 0 || me == "N0CALL") return;
+            if (me.Length == 0 || me == "N0CALL") return;
             if (p.Src == me) return;
-            if (DireWolfDigiOn()) { Detail = "Dire Wolf's own digipeater is still on in direwolf.conf, so CommsUnit isn't repeating"; return; }
+            if (conn == "" && DireWolfDigiOn()) { Detail = "Dire Wolf's own digipeater is still on in direwolf.conf, so CommsUnit isn't repeating"; return; }
             int next = p.Used + 1; if (next >= p.Path.Count) return;
             string hop = p.Path[next];
             var aliases = (Settings.Get("digiAliases") ?? "").ToUpperInvariant().Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -51,13 +53,13 @@ namespace CommsUnit
                 if (left - 1 > 0) { p.Path[next + 1] = "WIDE" + n + "-" + (left - 1); p.Used = next; }
                 else { p.Path[next + 1] = "WIDE" + n; p.Used = next + 1; }
             }
-            string key = p.Src + ">" + p.Dst + ":" + p.Info; long now = Jobs.Now();
+            string key = conn + "|" + p.Src + ">" + p.Dst + ":" + p.Info; long now = Jobs.Now();
             lock (seen)
             {
                 long t; if (seen.TryGetValue(key, out t) && now - t < 30000) return;
                 seen[key] = now; if (seen.Count > 500) foreach (var k in seen.Where(x => now - x.Value > 30000).Select(x => x.Key).ToList()) seen.Remove(k);
             }
-            if (ObjectBeacons.SendFrame(p.Frame(), "a digipeated packet")) { Count++; LastAt = now; Detail = ""; Log.Write("Digipeated " + p.Src + ">" + p.Dst + "," + p.PathText(true)); Events.Publish(new Dictionary<string, object> { { "type", "digi" }, { "src", p.Src }, { "path", p.PathText(true) } }); }
+            if (send(p.Frame())) { Count++; LastAt = now; Detail = ""; Log.Write("Digipeated " + p.Src + ">" + p.Dst + "," + p.PathText(true)); Events.Publish(new Dictionary<string, object> { { "type", "digi" }, { "src", p.Src }, { "path", p.PathText(true) } }); }
         }
     }
 
