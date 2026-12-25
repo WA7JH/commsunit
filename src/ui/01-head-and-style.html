@@ -556,6 +556,14 @@ section[data-page="map"].ctlhidden .mapctl{display:none !important}
 .wxkey .kh{float:right;background:none;border:0;color:#A9B6BF;cursor:pointer;font:500 11.5px var(--body);padding:0 0 0 8px}.wxkey.min{width:auto;padding:4px 8px}
 section[data-page="map"].on{margin:-10px -12px 0}
 @media (max-width:760px){#mapFav{left:112px;right:100px;max-height:66px;overflow:hidden}}
+/* 3.63.0: every button on the map looks like Layers and Draw */
+#mapBox .leaflet-left .leaflet-bar,#pickMap .leaflet-left .leaflet-bar{border:1px solid var(--line2);border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.35);background:var(--raised);background-clip:border-box;overflow:hidden}
+#mapBox .leaflet-left .leaflet-bar a,#pickMap .leaflet-left .leaflet-bar a{box-sizing:border-box;height:27px;line-height:27px;background-color:var(--raised);color:var(--ink);border-bottom-color:var(--line2);border-radius:0}
+#mapBox .leaflet-left .leaflet-bar a.leaflet-disabled,#pickMap .leaflet-left .leaflet-bar a.leaflet-disabled{color:var(--muted);opacity:.55}
+#mapBox .leaflet-left .leaflet-bar a:hover,#pickMap .leaflet-left .leaflet-bar a:hover,.mapctl-btn:not(.primary):hover{background-color:var(--line2);color:var(--ink)}
+#mapToolsBtn i{display:inline-block;margin-left:4px;border:4px solid transparent;border-left:6px solid var(--accent);border-right:0}
+#mapToolsBtn[aria-expanded="true"] i{border:4px solid transparent;border-top:6px solid var(--accent);border-bottom:0}
+#mapTools:not([hidden]){display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:6px;width:max-content}#mapTools .mapctl-btn{text-align:left}
 .mapctl-btn.primary{background:var(--accent);color:#10161B;border-color:var(--accent)}
 .mapctl-btn{background:var(--raised);color:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:5px 10px;font:600 12.5px var(--display);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 #mapBox{--pp-bg:#FFFFFF;--pp-ink:#18222A;--pp-mute:#6A7780;--pp-line:#E5EAED;--pp-btn:#F0F3F5;--pp-btnh:#E2E8EC;--pp-acc:#0B6E99}

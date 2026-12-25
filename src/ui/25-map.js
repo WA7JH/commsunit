@@ -14,6 +14,25 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open], .overlay.show, .overlay[style*="flex"]')) return;   // Esc closes the dialog first
   FULLWIN.set(false);
 });
+// 3.63.0: Geofences, List, Weather and Address roll up into one Tools button on the left of the map.
+const MAPTOOLS = {
+  btn:null, box:null,
+  add(id, text, title, run){
+    if (!this.btn) {
+      const c = L.control({position:'topleft'});
+      c.onAdd = () => {
+        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations and address search" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
+        L.DomEvent.disableClickPropagation(d); this.btn = d.firstChild; this.box = d.lastChild; this.btn.onclick = () => this.show(this.box.hidden);
+        d.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.box.hidden) { e.stopPropagation(); this.show(false); this.btn.focus(); } });
+        return d;
+      };
+      c.addTo(MAP.map); MAP.map.on('click', () => this.show(false));
+    }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mapctl-btn'; b.id = id; b.textContent = text; b.title = title;
+    b.onclick = () => { this.show(false); run(); }; this.box.appendChild(b);
+  },
+  show(on){ this.box.hidden = !on; this.btn.setAttribute('aria-expanded', String(on)); }
+};
 // 3.62.1: the wheel zooms one level at a time. Leaflet goes by how far the wheel says it scrolled, so one notch could jump three levels or more.
 // The first movement zooms at once; the rest of that notch is ignored, and a wheel that keeps turning gets a level about every quarter second.
 // The same function is in src/share.html: change them together.

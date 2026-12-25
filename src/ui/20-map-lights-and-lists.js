@@ -291,9 +291,7 @@ const MLIST = {
     new ResizeObserver(() => { clearTimeout(this.rt); this.rt = setTimeout(() => this.save(), 300); }).observe(el);
     window.addEventListener('resize', () => { if (!el.hidden) this.place(el.offsetLeft, el.offsetTop); });
     // A List button on the map itself, so it's reachable with the controls hidden or in full screen
-    const ctl = L.control({position:'topleft'});
-    ctl.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" title="Show or hide the list" aria-label="Show or hide the list" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">List</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); this.show(el.hidden); }; return d; };
-    ctl.addTo(MAP.map);
+    MAPTOOLS.add('mapListCtl', 'List', 'Show or hide the list', () => this.show(el.hidden));
     setInterval(() => { if (!el.hidden) this.render(); }, 2000);
     this.show(!!p.show, true);
   },
@@ -607,9 +605,7 @@ const WXLIST = {
     });
     body.addEventListener('keydown', ev => { const r = ev.target.closest('tbody tr[data-k]'); if (r && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); MLIST.go(r.dataset.k); } });
     new ResizeObserver(() => { clearTimeout(this.rt); this.rt = setTimeout(() => this.save(), 300); }).observe(el);
-    const ctl = L.control({position:'topleft'});
-    ctl.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" id="mapWxCtl" title="Show or hide the weather stations" aria-label="Show or hide the weather stations" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">Weather</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); this.show(el.hidden); }; return d; };
-    ctl.addTo(MAP.map);
+    MAPTOOLS.add('mapWxCtl', 'Weather', 'Show or hide the weather stations', () => this.show(el.hidden));
     setInterval(() => { if (!el.hidden) this.render(); }, 3000);
     this.show(!!p.show, true);
   },

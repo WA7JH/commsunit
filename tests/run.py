@@ -300,6 +300,23 @@ def main(browser, a, b):
         line = wait(lambda: [l for l in got if '>APDW18' in l], 'no beacon')[0]
         assert line.startswith('VE7TST-4>') and '4737.56N/12237.18WO' in line and line.endswith('NEW'), line
 
+    @check('map buttons: one look, and Tools holds four of them')
+    def _():
+        ev("()=>go('map')"); pa.wait_for_selector('#mapAddrCtl', state='attached'); pa.wait_for_timeout(500)
+        assert not pa.is_visible('#mapGeoCtl'), 'Tools starts open'
+        look = "s=>{const e=document.querySelector(s),c=getComputedStyle(e);return [c.backgroundColor,c.color,c.borderTopColor,c.fontFamily,c.fontSize,c.fontWeight,c.borderRadius,Math.round(e.getBoundingClientRect().height)].join('|')}"
+        want = ev(look, '#mapDrawBtn'); assert ev(look, '#mapToolsBtn') == want, (ev(look, '#mapToolsBtn'), want)
+        pa.click('#mapToolsBtn'); assert ev("()=>[...document.querySelectorAll('#mapTools button')].map(b=>b.textContent)") == ['Geofences', 'List', 'Weather', 'Address']
+        assert ev(look, '#mapAddrCtl') == want
+        if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + '5.png')
+        for b in ('#mapListCtl', '#mapAddrCtl'):
+            if not pa.is_visible(b): pa.click('#mapToolsBtn')
+            pa.click(b); assert not pa.is_visible(b), 'Tools stayed open'
+        pa.click('#mapToolsBtn'); pa.click('#mapGeoCtl'); assert pa.is_visible('#geoDlg'); pa.keyboard.press('Escape'); ev("()=>document.querySelector('#geoDlg').classList.remove('show')")
+        pa.click('#mapToolsBtn'); ev("()=>MAP.map.fire('click',{latlng:MAP.map.getCenter()})"); assert not pa.is_visible('#mapGeoCtl'), 'a click on the map left Tools open'
+        ev("()=>{ADDR.show(false);MLIST.show(false)}")
+        if os.environ.get('SHOT'): pa.wait_for_timeout(300); pa.screenshot(path=os.environ['SHOT'] + '4.png')
+
     @check('weather notices: all of them can be read')
     def _():
         ev("""()=>{go('map');MY.lat=47.6;MY.lon=-122.6;const n=(event,k)=>({event,headline:event+' issued by NWS Seattle WA',desc:('* WHAT...Flooding of low-lying areas is expected.\\n').repeat(18),instr:'Do not drive through water. '.repeat(8),area:'Eastern Kitsap County',expires:Date.now()+k*36e5});

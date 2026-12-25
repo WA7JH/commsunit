@@ -637,7 +637,9 @@ The color key at the lower right folds away with **Hide**.
 
 ### Finding things, and showing only what you searched for
 
-The **List** button on the map opens a window listing stations, objects, aircraft and ships. Type in its box to find a callsign, object name, tail number, ship name or MMSI; click a result to go to it. Tick **Show only matches on the map** to hide everything that doesn't match the search, for example every unit except the ones you're tracking. Untick it, or clear the search, to show everything again.
+**Tools**, on the left of the map, holds **Geofences**, **List**, **Weather** and **Address** (3.63). Click it to open them; picking one, or clicking the map, rolls them up again.
+
+**Tools > List** opens a window listing stations, objects, aircraft and ships. Type in its box to find a callsign, object name, tail number, ship name or MMSI; click a result to go to it. Tick **Show only matches on the map** to hide everything that doesn't match the search, for example every unit except the ones you're tracking. Untick it, or clear the search, to show everything again.
 
 ### Highlighting, on every linked map
 
@@ -650,7 +652,7 @@ The **List** button on the map opens a window listing stations, objects, aircraf
 
 ### Weather stations window
 
-The **Weather** button next to **List** opens a table of every weather station on the map: distance, temperature (its dot uses the same colors as the weather station icons), wind and direction, gust, humidity, pressure, rain in the last hour, 24 hours and since midnight, and when and how it was last heard (Radio, APRS-IS or the linked station that heard it).
+**Tools > Weather** opens a table of every weather station on the map: distance, temperature (its dot uses the same colors as the weather station icons), wind and direction, gust, humidity, pressure, rain in the last hour, 24 hours and since midnight, and when and how it was last heard (Radio, APRS-IS or the linked station that heard it).
 
 - Click a column to sort; distance is the default. Type in the box to find a station or place.
 - **Units** switches between °F, mph and inches and °C, km/h and mm.
@@ -676,7 +678,7 @@ Drawing works on the full screen map too. While you draw, clicks on stations and
 
 ### Finding an address
 
-**Address** on the map (top left, under Weather) finds a street address and marks it, even with no internet.
+**Tools > Address** on the map finds a street address and marks it, even with no internet.
 
 - **Type** a number and street, in any order, with or without the city: `6962 Treemont Ln NE`, `treemont 6962`. "Avenue" finds AVE, "northeast" finds NE, and directions (N, NE, SW…) are ignored when the address file doesn't have them. Results come as you type.
 - **Click a result** (or press Enter for the first one) to zoom there and mark it. The marker's window has **Place an object here**, which opens a new object at that spot with the address as its comment, and **Clear**.
@@ -692,9 +694,9 @@ The addresses come from **Configuration, Address search**:
 
 ### Geofences
 
-**Geofences** (on the map, under the full window button) alert you when something you watch enters a zone, leaves it, or stays in it longer than a set time. CommsUnit checks aircraft, ships and drones every 2 seconds and stations and objects every 10, also with no window open and when it runs as a Windows service.
+**Geofences** (on the map, under **Tools**) alert you when something you watch enters a zone, leaves it, or stays in it longer than a set time. CommsUnit checks aircraft, ships and drones every 2 seconds and stations and objects every 10, also with no window open and when it runs as a Windows service.
 
-1. Click **Geofences**, then **New geofence**, and give it a name.
+1. Click **Tools > Geofences**, then **New geofence**, and give it a name.
 2. Choose the zone:
    - **A circle:** click **Pick the center on the map**, click the map, and set the radius.
    - **An area I draw:** click **Draw it on the map**, click the corners, then **Finish** (**Undo** takes back a corner).

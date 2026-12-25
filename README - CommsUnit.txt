@@ -1016,6 +1016,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.63.0
+--------------------
+- Less on the map: Geofences, List, Weather and Address roll up into one Tools
+  button. Click it to open them; pick one, or click the map, and it rolls up.
+- Every button on the map has the same look as Layers and Draw, zoom and full
+  screen included.
+
 What's new in 3.62.4
 --------------------
 - Changing your callsign or location under Station now changes it everywhere.

@@ -556,6 +556,14 @@ section[data-page="map"].ctlhidden .mapctl{display:none !important}
 .wxkey .kh{float:right;background:none;border:0;color:#A9B6BF;cursor:pointer;font:500 11.5px var(--body);padding:0 0 0 8px}.wxkey.min{width:auto;padding:4px 8px}
 section[data-page="map"].on{margin:-10px -12px 0}
 @media (max-width:760px){#mapFav{left:112px;right:100px;max-height:66px;overflow:hidden}}
+/* 3.63.0: every button on the map looks like Layers and Draw */
+#mapBox .leaflet-left .leaflet-bar,#pickMap .leaflet-left .leaflet-bar{border:1px solid var(--line2);border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.35);background:var(--raised);background-clip:border-box;overflow:hidden}
+#mapBox .leaflet-left .leaflet-bar a,#pickMap .leaflet-left .leaflet-bar a{box-sizing:border-box;height:27px;line-height:27px;background-color:var(--raised);color:var(--ink);border-bottom-color:var(--line2);border-radius:0}
+#mapBox .leaflet-left .leaflet-bar a.leaflet-disabled,#pickMap .leaflet-left .leaflet-bar a.leaflet-disabled{color:var(--muted);opacity:.55}
+#mapBox .leaflet-left .leaflet-bar a:hover,#pickMap .leaflet-left .leaflet-bar a:hover,.mapctl-btn:not(.primary):hover{background-color:var(--line2);color:var(--ink)}
+#mapToolsBtn i{display:inline-block;margin-left:4px;border:4px solid transparent;border-left:6px solid var(--accent);border-right:0}
+#mapToolsBtn[aria-expanded="true"] i{border:4px solid transparent;border-top:6px solid var(--accent);border-bottom:0}
+#mapTools:not([hidden]){display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:6px;width:max-content}#mapTools .mapctl-btn{text-align:left}
 .mapctl-btn.primary{background:var(--accent);color:#10161B;border-color:var(--accent)}
 .mapctl-btn{background:var(--raised);color:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:5px 10px;font:600 12.5px var(--display);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 #mapBox{--pp-bg:#FFFFFF;--pp-ink:#18222A;--pp-mute:#6A7780;--pp-line:#E5EAED;--pp-btn:#F0F3F5;--pp-btnh:#E2E8EC;--pp-acc:#0B6E99}
@@ -7150,9 +7158,7 @@ const GEO = {
   st:{fences:[], log:[], inside:[]}, cur:null, layer:null, pick:null,
   async load(){ try { this.st = await api('/api/geofences'); } catch(e){ return; } this.draw(); if ($('#geoDlg').classList.contains('show') && !this.cur) this.list(); },
   ctl(){
-    const c = L.control({position:'topleft'});
-    c.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" id="mapGeoCtl" title="Geofences: alerts when something enters or leaves a zone" aria-label="Geofences" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">Geofences</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); GEO.open(); }; return d; };
-    c.addTo(MAP.map); this.load();
+    MAPTOOLS.add('mapGeoCtl', 'Geofences', 'Geofences: alerts when something enters or leaves a zone', () => GEO.open()); this.load();
   },
   unit(){ return UNITS === 'km' ? 1000 : 1609.344; },
   // the zones on the map, dashed
@@ -7760,9 +7766,7 @@ const MLIST = {
     new ResizeObserver(() => { clearTimeout(this.rt); this.rt = setTimeout(() => this.save(), 300); }).observe(el);
     window.addEventListener('resize', () => { if (!el.hidden) this.place(el.offsetLeft, el.offsetTop); });
     // A List button on the map itself, so it's reachable with the controls hidden or in full screen
-    const ctl = L.control({position:'topleft'});
-    ctl.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" title="Show or hide the list" aria-label="Show or hide the list" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">List</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); this.show(el.hidden); }; return d; };
-    ctl.addTo(MAP.map);
+    MAPTOOLS.add('mapListCtl', 'List', 'Show or hide the list', () => this.show(el.hidden));
     setInterval(() => { if (!el.hidden) this.render(); }, 2000);
     this.show(!!p.show, true);
   },
@@ -8076,9 +8080,7 @@ const WXLIST = {
     });
     body.addEventListener('keydown', ev => { const r = ev.target.closest('tbody tr[data-k]'); if (r && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); MLIST.go(r.dataset.k); } });
     new ResizeObserver(() => { clearTimeout(this.rt); this.rt = setTimeout(() => this.save(), 300); }).observe(el);
-    const ctl = L.control({position:'topleft'});
-    ctl.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" id="mapWxCtl" title="Show or hide the weather stations" aria-label="Show or hide the weather stations" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">Weather</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); this.show(el.hidden); }; return d; };
-    ctl.addTo(MAP.map);
+    MAPTOOLS.add('mapWxCtl', 'Weather', 'Show or hide the weather stations', () => this.show(el.hidden));
     setInterval(() => { if (!el.hidden) this.render(); }, 3000);
     this.show(!!p.show, true);
   },
@@ -9320,9 +9322,7 @@ const ADDR = {
     el.querySelector('.ax').onclick = () => this.show(false);
     el.querySelector('.ao').onclick = () => this.online();
     el.querySelector('.ac').onclick = () => this.clear();
-    const ctl = L.control({position:'topleft'});
-    ctl.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" id="mapAddrCtl" title="Find an address" aria-label="Find an address" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">Address</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); this.show(el.hidden); }; return d; };
-    ctl.addTo(MAP.map);
+    MAPTOOLS.add('mapAddrCtl', 'Address', 'Find an address', () => this.show(el.hidden));
   },
   show(on){ if (!this.el) this.init(); if (!this.el) return; this.el.hidden = !on; if (on) { const q = this.el.querySelector('.aq'); q.focus(); q.select(); this.status(); } },
   async status(){ try { this.st = await api('/api/addr'); } catch(e){ return; } if (!this.el.querySelector('.aq').value) this.note(this.st.total > 0 ? this.st.total.toLocaleString() + ' addresses saved on this computer. Type a number and street.' : this.st.total < 0 ? 'Loading the saved addresses…' : 'No addresses saved yet: add some in Configuration, Address search. Until then, Search online works when there\'s internet.'); },
@@ -9516,6 +9516,25 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open], .overlay.show, .overlay[style*="flex"]')) return;   // Esc closes the dialog first
   FULLWIN.set(false);
 });
+// 3.63.0: Geofences, List, Weather and Address roll up into one Tools button on the left of the map.
+const MAPTOOLS = {
+  btn:null, box:null,
+  add(id, text, title, run){
+    if (!this.btn) {
+      const c = L.control({position:'topleft'});
+      c.onAdd = () => {
+        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations and address search" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
+        L.DomEvent.disableClickPropagation(d); this.btn = d.firstChild; this.box = d.lastChild; this.btn.onclick = () => this.show(this.box.hidden);
+        d.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.box.hidden) { e.stopPropagation(); this.show(false); this.btn.focus(); } });
+        return d;
+      };
+      c.addTo(MAP.map); MAP.map.on('click', () => this.show(false));
+    }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mapctl-btn'; b.id = id; b.textContent = text; b.title = title;
+    b.onclick = () => { this.show(false); run(); }; this.box.appendChild(b);
+  },
+  show(on){ this.box.hidden = !on; this.btn.setAttribute('aria-expanded', String(on)); }
+};
 // 3.62.1: the wheel zooms one level at a time. Leaflet goes by how far the wheel says it scrolled, so one notch could jump three levels or more.
 // The first movement zooms at once; the rest of that notch is ignored, and a wheel that keeps turning gets a level about every quarter second.
 // The same function is in src/share.html: change them together.

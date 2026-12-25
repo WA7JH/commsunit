@@ -46,9 +46,7 @@ const GEO = {
   st:{fences:[], log:[], inside:[]}, cur:null, layer:null, pick:null,
   async load(){ try { this.st = await api('/api/geofences'); } catch(e){ return; } this.draw(); if ($('#geoDlg').classList.contains('show') && !this.cur) this.list(); },
   ctl(){
-    const c = L.control({position:'topleft'});
-    c.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar'); d.innerHTML = '<a href="#" role="button" id="mapGeoCtl" title="Geofences: alerts when something enters or leaves a zone" aria-label="Geofences" style="width:auto;padding:0 8px;font:600 12px/30px var(--body)">Geofences</a>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = ev => { ev.preventDefault(); GEO.open(); }; return d; };
-    c.addTo(MAP.map); this.load();
+    MAPTOOLS.add('mapGeoCtl', 'Geofences', 'Geofences: alerts when something enters or leaves a zone', () => GEO.open()); this.load();
   },
   unit(){ return UNITS === 'km' ? 1000 : 1609.344; },
   // the zones on the map, dashed
