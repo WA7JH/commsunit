@@ -524,7 +524,7 @@ function holdUi(){
 }
 function holdSay(t, cls){ [$('#txTestState'), $('#wTxState')].forEach(el => { el.innerHTML = t; el.style.color = cls==='bad' ? 'var(--red)' : cls==='ok' ? 'var(--green)' : cls==='tx' ? 'var(--red)' : ''; }); }
 async function holdLaunch(){
-  HOLD.segStart = Date.now(); HOLD.error = false;
+  HOLD.segStart = performance.now(); HOLD.error = false;
   const id = await start('direwolf', ['-t','0','-c', CF.file, '-x'+HOLD.mode]);
   HOLD.job = id;
   listen(id, 'direwolf', {
@@ -532,9 +532,9 @@ async function holdLaunch(){
     exit: code => {
       if (HOLD.job !== id) return;
       HOLD.job = null;
-      const ranFor = Date.now() - HOLD.segStart;
+      const ranFor = performance.now() - HOLD.segStart;
       // Dire Wolf's tone runs about a minute and then ends normally: start another so the radio stays keyed.
-      if (HOLD.active && !HOLD.stopping && !HOLD.error && code === 0 && ranFor >= 5000 && Date.now() - HOLD.started < HOLD_MAX) { holdLaunch(); return; }
+      if (HOLD.active && !HOLD.stopping && !HOLD.error && code === 0 && ranFor >= 5000 && performance.now() - HOLD.started < HOLD_MAX) { holdLaunch(); return; }
       const failed = HOLD.active && !HOLD.stopping && (HOLD.error || code !== 0 || ranFor < 5000);
       holdFinish(failed ? 'Dire Wolf stopped transmitting right away. ' + esc(HOLD.lastErr ? 'It said: "' + HOLD.lastErr.trim() + '"' : (jobs[id]?.lines || []).filter(l => l.trim()).slice(-1).join(' ')) : null);
     }
@@ -542,9 +542,9 @@ async function holdLaunch(){
 }
 async function holdFinish(problem){
   clearInterval(HOLD.timer); HOLD.active = false; HOLD.stopping = false; holdUi();
-  const secs = Math.round((Date.now() - HOLD.started)/1000);
+  const secs = Math.round((performance.now() - HOLD.started)/1000);
   if (problem) holdSay(problem, 'bad');
-  else holdSay('Stopped after ' + secs + ' s. ' + (Date.now() - HOLD.started >= HOLD_MAX ? 'The 5-minute safety limit was reached. ' : '') + 'If the radio didn\'t key up, check push to talk and the settings on the radio.', 'ok');
+  else holdSay('Stopped after ' + secs + ' s. ' + (performance.now() - HOLD.started >= HOLD_MAX ? 'The 5-minute safety limit was reached. ' : '') + 'If the radio didn\'t key up, check push to talk and the settings on the radio.', 'ok');
   if (HOLD.wasRunning) { HOLD.wasRunning = false; await startTnc(); }
 }
 async function holdToggle(modeSel){
@@ -557,12 +557,12 @@ async function holdToggle(modeSel){
   if (!CF.loaded) await CF.load();
   if (CF.text !== CF.saved) { try { await api('/api/write', {path:CF.file, text:CF.text, backup:true}); CF.saved = CF.text; cfDirty(); readStation(CF.text); } catch(e){ holdSay(esc(e.message), 'bad'); return; } }
   if (!getDirective(CF.text, 'PTT') && !getCatTag(CF.text) && !await ASK.yes('This configuration has no push to talk line, so only VOX can key the radio. Transmit anyway?')) return;
-  HOLD.mode = modeSel.value; HOLD.active = true; HOLD.stopping = false; HOLD.started = Date.now(); HOLD.lastErr = null; holdUi();
+  HOLD.mode = modeSel.value; HOLD.active = true; HOLD.stopping = false; HOLD.started = performance.now(); HOLD.lastErr = null; holdUi();
   HOLD.wasRunning = TNC.running;
   if (TNC.running) { holdSay('Pausing the TNC…'); await stopTnc(); await new Promise(r => setTimeout(r, 300)); }
   try { await holdLaunch(); } catch(e){ holdFinish(esc(e.message)); return; }
   HOLD.timer = setInterval(() => {
-    const ms = Date.now() - HOLD.started, left = HOLD_MAX - ms;
+    const ms = performance.now() - HOLD.started, left = HOLD_MAX - ms;
     if (left <= 0 && !HOLD.stopping) { HOLD.stopping = true; if (HOLD.job) api('/api/stop', {job:HOLD.job}).catch(()=>{}); return; }
     const t = Math.floor(ms/60000) + ':' + String(Math.floor(ms/1000)%60).padStart(2,'0');
     if (!HOLD.stopping) holdSay('<b>Transmitting ' + t + '</b>' + (HOLD.mode==='a' ? ' with test tones' : ', push to talk only') + '. Press <b>Stop transmitting</b> to unkey.', 'tx');

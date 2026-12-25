@@ -270,8 +270,8 @@ namespace CommsUnit
             {
                 try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
                 Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x0F, 0xFD });
-                var buf = new List<byte>(); var until = DateTime.UtcNow.AddMilliseconds(600);
-                while (DateTime.UtcNow < until)
+                var buf = new List<byte>(); var until = Mono.Utc.AddMilliseconds(600);
+                while (Mono.Utc < until)
                 {
                     int n = 0; try { n = sp.BytesToRead; } catch (Exception qx) { Noticed.Note(qx); }
                     if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); for (int i = 0; i < got; i++) buf.Add(tmp[i]); }
@@ -449,8 +449,8 @@ namespace CommsUnit
                     if (Protocol == "icom")
                     {
                         Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x03, 0xFD });
-                        var buf = new List<byte>(); var until = DateTime.UtcNow.AddMilliseconds(1000);
-                        while (DateTime.UtcNow < until)
+                        var buf = new List<byte>(); var until = Mono.Utc.AddMilliseconds(1000);
+                        while (Mono.Utc < until)
                         {
                             int n = sp.BytesToRead; if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); buf.AddRange(tmp.Take(got)); }
                             for (int i = 0; i + 10 < buf.Count; i++)
@@ -465,8 +465,8 @@ namespace CommsUnit
                         TuneError = "no answer from CI-V address " + Civ.ToString("X2") + " at " + Baud + " baud."; return 0;
                     }
                     Write(Encoding.ASCII.GetBytes("FA;"));
-                    var sb = new StringBuilder(); var end = DateTime.UtcNow.AddMilliseconds(1000);
-                    while (DateTime.UtcNow < end)
+                    var sb = new StringBuilder(); var end = Mono.Utc.AddMilliseconds(1000);
+                    while (Mono.Utc < end)
                     {
                         int n = sp.BytesToRead; if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); sb.Append(Encoding.ASCII.GetString(tmp, 0, got)); }
                         var m = System.Text.RegularExpressions.Regex.Match(sb.ToString(), @"FA(\d{8,11});");

@@ -82,6 +82,7 @@ namespace CommsUnit
             ThreadPool.QueueUserWorkItem(_ => Tick());
         }
         public static void Remove(string to) { lock (gate) { var l = Mine(); l.RemoveAll(x => S(x, "to") == to); SaveMine(l); } }
+        static long wall;
         static void Tick()
         {
             try
@@ -89,12 +90,13 @@ namespace CommsUnit
                 if (Demo.Playing) return;
                 List<Dictionary<string, object>> l; lock (gate) l = Mine();
                 long now = Jobs.Now(); bool ch = false; string me = Station.Call(); if (me == null) return;
+                long back = Mono.WentBack(ref wall); if (back > 0) { foreach (var b in l) b["until"] = L(b, "until") - back; ch = true; }
                 foreach (var b in l.ToList())
                 {
                     if (now > L(b, "until")) { l.Remove(b); ch = true; continue; }
                     // first few sends closer together, then on the schedule
                     int n = (int)L(b, "sent"); long gap = n == 0 ? 0 : n < 3 ? 5 * 60000L : L(b, "every") * 60000L;
-                    if (now - L(b, "last") < gap) continue;
+                    if (Mono.Since(L(b, "last")) < gap) continue;
                     string info = ":" + S(b, "to").PadRight(9) + ":" + S(b, "text"), via = S(b, "via"); bool ok = false;
                     if (via != "is" && ObjectBeacons.SendPacket(me, MsgHost.Path, info)) ok = true;
                     if (via != "rf" && AprsIs.Send(me, info, "bulletin " + S(b, "to")) == null) ok = true;
@@ -194,7 +196,7 @@ namespace CommsUnit
                 var sm = lines.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"^\s*SMARTBEACON(?:ING)?\s+(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).FirstOrDefault(m => m.Success);
                 smart = sm != null ? sm.Groups[1].Value.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries) : null;
                 if (gpsPort != null && !GpsFeed.Owns(gpsPort)) GpsReader.Want(gpsPort, gpsBaud); else GpsReader.Want(null, 0);
-                var now = DateTime.UtcNow;
+                var now = Mono.Utc;
                 foreach (var b in list)
                 {
                     string v; DateTime t;
@@ -355,14 +357,14 @@ namespace CommsUnit
             if (!query && grp == null) return;
 
             // Acknowledge each copy (at most every 10 s), but act only once per message.
-            if (no.Length > 0) { string k = src + "|" + to + "|" + no; bool send; lock (gate) { DateTime t; send = !acked.TryGetValue(k, out t) || (DateTime.UtcNow - t).TotalSeconds > 10; if (send) acked[k] = DateTime.UtcNow; } if (send) SendNow(me, src, "ack" + no, via, true); }
+            if (no.Length > 0) { string k = src + "|" + to + "|" + no; bool send; lock (gate) { DateTime t; send = !acked.TryGetValue(k, out t) || (Mono.Utc - t).TotalSeconds > 10; if (send) acked[k] = Mono.Utc; } if (send) SendNow(me, src, "ack" + no, via, true); }
             string key = src + "|" + to + "|" + (no.Length > 0 ? no : text);
             lock (gate)
             {
-                DateTime t; if (seen.TryGetValue(key, out t) && (DateTime.UtcNow - t).TotalMinutes < 30) return;
-                seen[key] = DateTime.UtcNow;
-                foreach (var k in seen.Where(x => (DateTime.UtcNow - x.Value).TotalMinutes > 60).Select(x => x.Key).ToList()) seen.Remove(k);
-                foreach (var k in acked.Where(x => (DateTime.UtcNow - x.Value).TotalMinutes > 60).Select(x => x.Key).ToList()) acked.Remove(k);
+                DateTime t; if (seen.TryGetValue(key, out t) && (Mono.Utc - t).TotalMinutes < 30) return;
+                seen[key] = Mono.Utc;
+                foreach (var k in seen.Where(x => (Mono.Utc - x.Value).TotalMinutes > 60).Select(x => x.Key).ToList()) seen.Remove(k);
+                foreach (var k in acked.Where(x => (Mono.Utc - x.Value).TotalMinutes > 60).Select(x => x.Key).ToList()) acked.Remove(k);
             }
             if (query) Answer(me, src, dstPath, text, via);
             else Groups.Incoming(grp, src, text, via, memberReply);
@@ -375,7 +377,7 @@ namespace CommsUnit
             if (!CanSend(via)) return;
             string q = text.ToUpperInvariant().Split(' ')[0];
             if (q == "?PING" || q == "?PING?") q = "?APRST"; if (q == "?APRSV" || q == "?ABOUT") q = "?VER";
-            lock (gate) { DateTime t; string k = src + q; if (answered.TryGetValue(k, out t) && (DateTime.UtcNow - t).TotalMinutes < 5) { Log.Write("Query " + q + " from " + src + " ignored: answered less than 5 minutes ago"); return; } answered[k] = DateTime.UtcNow; }
+            lock (gate) { DateTime t; string k = src + q; if (answered.TryGetValue(k, out t) && (Mono.Utc - t).TotalMinutes < 5) { Log.Write("Query " + q + " from " + src + " ignored: answered less than 5 minutes ago"); return; } answered[k] = Mono.Utc; }
             string reply = null;
             if (q == "?APRSP")
             {
@@ -403,9 +405,9 @@ namespace CommsUnit
             if (via == "is") return AprsIs.Send(from, info, (isAck ? "ack to " : "message to ") + to) == null;
             lock (rfTimes)
             {
-                while (rfTimes.Count > 0 && (DateTime.UtcNow - rfTimes.Peek()).TotalSeconds > 60) rfTimes.Dequeue();
+                while (rfTimes.Count > 0 && (Mono.Utc - rfTimes.Peek()).TotalSeconds > 60) rfTimes.Dequeue();
                 if (rfTimes.Count >= 20 && !isAck) return false;   // radio: at most 20 of our messages a minute
-                rfTimes.Enqueue(DateTime.UtcNow);
+                rfTimes.Enqueue(Mono.Utc);
             }
             return AprsRadios.IsVia(via) ? AprsRadios.Send(via, from, Path, info) : ObjectBeacons.SendPacket(from, Path, info);
         }
@@ -413,7 +415,7 @@ namespace CommsUnit
         // Messages that want an acknowledgement: resent after 30, 60 and 120 s, one transmission per second at most.
         public static class Outbox
         {
-            class Item { public string From, To, Text, No, Via; public int Tries; public DateTime Next, Added = DateTime.UtcNow; }
+            class Item { public string From, To, Text, No, Via; public int Tries; public DateTime Next, Added = Mono.Utc; }
             static readonly List<Item> items = new List<Item>();
             static int seq = new Random().Next(0, 1296);
             static readonly int[] Waits = { 30, 60, 120 };
@@ -424,7 +426,7 @@ namespace CommsUnit
                     if (items.Count > 400) { Log.Write("Group outbox full; message to " + to + " dropped"); return; }
                     seq = (seq + 1) % 1296;
                     string no = "G" + B36(seq);
-                    items.Add(new Item { From = from, To = to, Text = text.Length > 67 ? text.Substring(0, 67) : text, No = no, Via = via, Next = DateTime.UtcNow });
+                    items.Add(new Item { From = from, To = to, Text = text.Length > 67 ? text.Substring(0, 67) : text, No = no, Via = via, Next = Mono.Utc });
                 }
             }
             static string B36(int v) { const string d = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"; return "" + d[v / 36 % 36] + d[v % 36]; }
@@ -436,14 +438,14 @@ namespace CommsUnit
                 Item it;
                 lock (items)
                 {
-                    int stale = items.RemoveAll(x => (DateTime.UtcNow - x.Added).TotalMinutes > 30);   // e.g. waiting for a radio that never came back
+                    int stale = items.RemoveAll(x => (Mono.Utc - x.Added).TotalMinutes > 30);   // e.g. waiting for a radio that never came back
                     if (stale > 0) Log.Write("Dropped " + stale + " group message(s) that couldn't be sent within 30 minutes");
-                    it = items.Where(x => x.Next <= DateTime.UtcNow && (x.Via == "rf" ? RfReady : IsReady)).OrderBy(x => x.Next).FirstOrDefault();
+                    it = items.Where(x => x.Next <= Mono.Utc && (x.Via == "rf" ? RfReady : IsReady)).OrderBy(x => x.Next).FirstOrDefault();
                     if (it == null) return;
                     if (it.Tries >= 4) { items.Remove(it); Log.Write("Message to " + it.To + " not acknowledged after 4 tries: " + it.Text); return; }
-                    it.Tries++; it.Next = DateTime.UtcNow.AddSeconds(Waits[Math.Min(it.Tries - 1, 2)]);
+                    it.Tries++; it.Next = Mono.Utc.AddSeconds(Waits[Math.Min(it.Tries - 1, 2)]);
                 }
-                if (!SendNow(it.From, it.To, it.Text + "{" + it.No, it.Via, false)) lock (items) { it.Tries--; it.Next = DateTime.UtcNow.AddSeconds(5); }
+                if (!SendNow(it.From, it.To, it.Text + "{" + it.No, it.Via, false)) lock (items) { it.Tries--; it.Next = Mono.Utc.AddSeconds(5); }
             }
         }
 
@@ -511,7 +513,7 @@ namespace CommsUnit
             lock (gate)
             {
                 Tuple<string, DateTime> t;
-                if (!lastRelay.TryGetValue(call, out t) || (DateTime.UtcNow - t.Item2).TotalMinutes > 30) return null;
+                if (!lastRelay.TryGetValue(call, out t) || (Mono.Utc - t.Item2).TotalMinutes > 30) return null;
                 if (Find(t.Item1) == null) return null;
                 var m = Mem(); Dictionary<string, Dictionary<string, object>> g;
                 return m.TryGetValue(t.Item1, out g) && g.ContainsKey(call) ? t.Item1 : null;
@@ -576,9 +578,9 @@ namespace CommsUnit
                 SaveMem(m);
                 // Flood guard: at most 6 posts per member in 10 minutes.
                 string fk = grp + "|" + src; Queue<DateTime> q; if (!posts.TryGetValue(fk, out q)) posts[fk] = q = new Queue<DateTime>();
-                while (q.Count > 0 && (DateTime.UtcNow - q.Peek()).TotalMinutes > 10) q.Dequeue();
-                if (q.Count >= 6) { if (q.Count == 6) Reply(g, src, via, "Slow down: " + grp + " takes 6 messages per 10 minutes."); q.Enqueue(DateTime.UtcNow); AddLog(grp, src, t + "  (held back: too many)", "sys"); Changed(); return; }
-                q.Enqueue(DateTime.UtcNow);
+                while (q.Count > 0 && (Mono.Utc - q.Peek()).TotalMinutes > 10) q.Dequeue();
+                if (q.Count >= 6) { if (q.Count == 6) Reply(g, src, via, "Slow down: " + grp + " takes 6 messages per 10 minutes."); q.Enqueue(Mono.Utc); AddLog(grp, src, t + "  (held back: too many)", "sys"); Changed(); return; }
+                q.Enqueue(Mono.Utc);
                 Relay(g, grp, src, t, mem);
             }
         }
@@ -601,7 +603,7 @@ namespace CommsUnit
             foreach (var kv in mem.Where(x => x.Key != src))
             {
                 MsgHost.Outbox.Add(me, kv.Key, line, ChanFor(g, S(kv.Value, "via")));
-                lastRelay[kv.Key] = Tuple.Create(grp, DateTime.UtcNow); n++;
+                lastRelay[kv.Key] = Tuple.Create(grp, Mono.Utc); n++;
             }
             AddLog(grp, src, text, src == me ? "me" : "in");
             Log.Write("Group " + grp + ": " + src + " → " + n + " member(s): " + text);
@@ -669,7 +671,7 @@ namespace CommsUnit
         static DateTime lastExpire;
         public static void Expire()
         {
-            if ((DateTime.UtcNow - lastExpire).TotalSeconds < 60) return; lastExpire = DateTime.UtcNow;
+            if ((Mono.Utc - lastExpire).TotalSeconds < 60) return; lastExpire = Mono.Utc;
             bool ch = false;
             lock (gate)
             {
@@ -691,7 +693,7 @@ namespace CommsUnit
                 var m = Mem(); var l = Log2();
                 return new Dictionary<string, object> { { "groups", Cfg() }, { "members", m },
                     { "log", Cfg().ToDictionary(g => S(g, "name"), g => { List<Dictionary<string, object>> x; return l.TryGetValue(S(g, "name"), out x) ? (object)x.Skip(Math.Max(0, x.Count - 150)).ToList() : new List<object>(); }) },
-                    { "replyWindow", lastRelay.Where(x => (DateTime.UtcNow - x.Value.Item2).TotalMinutes < 30).Select(x => x.Key).ToList() },
+                    { "replyWindow", lastRelay.Where(x => (Mono.Utc - x.Value.Item2).TotalMinutes < 30).Select(x => x.Key).ToList() },
                     { "autoAnswer", MsgHost.AutoAnswer }, { "me", Station.Call() }, { "outbox", MsgHost.Outbox.Count } };
             }
         }
@@ -896,7 +898,7 @@ namespace CommsUnit
                         bool isShip = S(e, "hex").StartsWith("S:");
                         string why = a == null || a.Age > (isShip ? 600 : 180) ? (isShip ? "not heard for 10 minutes" : "no position for 3 minutes") : isAuto && ((isShip && !shipOn) || (!isShip && !autoOn) || !AutoRole(a, aShips, aWsf)) ? "no longer tagged" : null;
                         if (why != null) { l.Remove(e); toKill.Add(Tuple.Create(e, why)); changed = true; continue; }
-                        double every = L(e, "every"), since = Jobs.Now() - L(e, "last");
+                        double every = L(e, "every"), since = Mono.Since(L(e, "last"));
                         // Parked aircraft and ships at anchor slow down: 2, 4, 8, 16 then 30 minutes (or your rate if slower).
                         if (Parked(a)) every = Math.Min(30, Math.Max(every, Math.Pow(2, Math.Max(1, Math.Min(5, L(e, "still") + 1)))));
                         bool timer = since >= every * 60000 - 5000, smart = since >= 60000 && Changed(e, a);
@@ -983,7 +985,7 @@ namespace CommsUnit
                     int before = l.Count;
                     l.RemoveAll(x => now - L(x, "queued") > 3L * 24 * 3600 * 1000);   // give up after 3 days
                     if (l.Count != before) Save(l);
-                    due = l.Where(x => L(x, "due") <= now && (S(x, "via") == "is" ? inet : AprsRadios.IsVia(S(x, "via")) ? AprsRadios.Ready(S(x, "via")) : rf)).ToList();
+                    due = l.Where(x => (L(x, "due") <= now || L(x, "due") > now + Steps[Steps.Length - 1] * 1000L + 1500) && (S(x, "via") == "is" ? inet : AprsRadios.IsVia(S(x, "via")) ? AprsRadios.Ready(S(x, "via")) : rf)).ToList();
                 }
                 foreach (var e in due)
                 {
@@ -1183,14 +1185,23 @@ namespace CommsUnit
 
         public static void TncReady() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); Tick(); }); }
 
+        static long wall;
         static void Tick()
         {
             bool rf = Jobs.TncRunning && KissPort != 0 && !RadioShare.Quiet, inet = (AprsIs.Verified && AprsIs.TxEnabled) || Links.CanRelayIs;
             if (!rf && !inet && !AprsRadios.Any) return;
             List<Dictionary<string, object>> due;
-            long now = Jobs.Now();
+            long now = Jobs.Now(), back = Mono.WentBack(ref wall);
             // Decay: after a change the object goes out again after 2, 4, 8, 16 minutes..., settling at its own rate.
             Func<Dictionary<string, object>, double> gap = o => Math.Min(D(o, "every"), Math.Pow(2, Math.Max(1, Math.Min(5, D(o, "step")))));
+            lock (gate)
+            {
+                // The clock was set back: the waits stay as long as they were. One far ahead even so was saved before a change made while
+                // CommsUnit was closed (a minute apart is normal for several sent in turn): it's due.
+                var l = List(); bool ch = false; long far = now + 60000L * (l.Count + 2);
+                foreach (var o in l) { long t = (long)D(o, "last"), u = t > 0 ? t - back : t; if (u > far) u = 1; if (u != t) { o["last"] = u; ch = true; } }
+                if (ch) SaveList(l);
+            }
             lock (gate) due = List().Where(o => S(o, "paused") != "1" && D(o, "every") > 0 && now - (long)D(o, "last") >= gap(o) * 60000 - 15000)
                 .Where(o => AprsRadios.IsVia(S(o, "via")) ? AprsRadios.Ready(S(o, "via")) : S(o, "via") == "is" ? inet : S(o, "via") == "both" ? (rf || inet) : rf).ToList();
             foreach (var o in due) Send(o, false);
@@ -1226,7 +1237,7 @@ namespace CommsUnit
         {
             Dictionary<string, object> o; lock (gate) o = List().FirstOrDefault(x => S(x, "name") == name);
             if (o == null) throw new Exception("There's no object named " + name + ".");
-            lock (sentNow) { DateTime t; if (sentNow.TryGetValue(name, out t) && (DateTime.UtcNow - t).TotalSeconds < 30) return name + " was sent " + (int)(DateTime.UtcNow - t).TotalSeconds + " seconds ago; it can go again in " + (30 - (int)(DateTime.UtcNow - t).TotalSeconds) + " seconds."; sentNow[name] = DateTime.UtcNow; }
+            lock (sentNow) { DateTime t; if (sentNow.TryGetValue(name, out t) && (Mono.Utc - t).TotalSeconds < 30) return name + " was sent " + (int)(Mono.Utc - t).TotalSeconds + " seconds ago; it can go again in " + (30 - (int)(Mono.Utc - t).TotalSeconds) + " seconds."; sentNow[name] = Mono.Utc; }
             if (Links.ObjectsGoToNc && S(o, "nc") != "1" && !AprsRadios.IsVia(S(o, "via"))) { Links.RequestObject(o, false); return "Asked Net Control to send " + name + "."; }
             string via = S(o, "via");
             bool ok = Send(o, false);
@@ -1367,8 +1378,8 @@ namespace CommsUnit
             if (every <= 0 || !AprsIs.TxEnabled || !AprsIs.Verified || Beacons.PositionToInternet) return;
             long last; long.TryParse(S(c, "last"), out last);
             var live = GpsFeed.Follow && GpsFeed.Smart ? GpsFeed.Where() : null;
-            if (live != null) { if (!GpsFeed.BeaconDue("is", live, DateTime.UtcNow)) return; }
-            else if (Jobs.Now() - last < every * 60000L - 30000) return;
+            if (live != null) { if (!GpsFeed.BeaconDue("is", live, Mono.Utc)) return; }
+            else if (Mono.Since(last) < every * 60000L - 30000) return;
             var err = SendNow(); if (err != null) Log.Write("APRS-IS beacon: " + err);
         }
     }
@@ -1469,7 +1480,7 @@ namespace CommsUnit
         public string State = "idle", Detail = "", LicenseNote = "", LicenseBlock = "";
         DateTime lastLic = DateTime.MinValue, lastTry = DateTime.MinValue;
         readonly Dictionary<string, DateTime> recent = new Dictionary<string, DateTime>();
-        public DateTime LastUse = DateTime.UtcNow;
+        public DateTime LastUse = Mono.Utc;
         public IsLogin(string call, string pass) { Call = License.Base(call); this.pass = (pass ?? "").Trim(); }
         public string Pass { get { return pass; } }
         public void SetPass(string p) { lock (gate) { if (p != pass) { pass = p ?? ""; CloseLocked(); } } }
@@ -1481,16 +1492,16 @@ namespace CommsUnit
             if (Call.Length == 0) return "no callsign";
             if (pass.Length == 0) return "APRS-IS needs " + Call + "'s passcode";
             if (pass != AprsIs.Passcode(Call).ToString()) return "the passcode for " + Call + " isn't right";
-            if (lastLic == DateTime.MinValue || (DateTime.UtcNow - lastLic).TotalHours >= 12)
+            if (lastLic == DateTime.MinValue || (Mono.Utc - lastLic).TotalHours >= 12)
             {
-                string note; var why = License.Check(Call, out note); lastLic = DateTime.UtcNow;
+                string note; var why = License.Check(Call, out note); lastLic = Mono.Utc;
                 LicenseNote = note; LicenseBlock = why ?? "";
                 if (why != null) { State = "blocked"; Detail = why; }
             }
             if (LicenseBlock.Length > 0) return "sending as " + Call + " is blocked: " + LicenseBlock;
             if (client != null && client.Connected && verified) return null;
-            if ((DateTime.UtcNow - lastTry).TotalSeconds < 20) return Detail.Length > 0 && State == "error" ? Detail : "connecting to APRS-IS as " + Call;
-            lastTry = DateTime.UtcNow;
+            if ((Mono.Utc - lastTry).TotalSeconds < 20) return Detail.Length > 0 && State == "error" ? Detail : "connecting to APRS-IS as " + Call;
+            lastTry = Mono.Utc;
             if (Net.OfflineMode) { State = "error"; Detail = "working offline"; return Detail; }
             try
             {
@@ -1522,9 +1533,9 @@ namespace CommsUnit
             string line = src + ">APDW18,TCPIP*:" + info;
             lock (gate)
             {
-                LastUse = DateTime.UtcNow;
+                LastUse = Mono.Utc;
                 var e = Ensure(); if (e != null) return e;
-                var now = DateTime.UtcNow; DateTime last;
+                var now = Mono.Utc; DateTime last;
                 if (recent.TryGetValue(line, out last) && (now - last).TotalSeconds < 20) return null;
                 try { var b = Encoding.UTF8.GetBytes(line + "\r\n"); stream.Write(b, 0, b.Length); stream.Flush(); }
                 catch (Exception ex) { CloseLocked(); return "couldn't send as " + Call + ": " + ex.Message; }
@@ -1586,7 +1597,7 @@ namespace CommsUnit
             IsLogin l;
             lock (logins)
             {
-                foreach (var k in logins.Where(x => (DateTime.UtcNow - x.Value.LastUse).TotalHours > 2).Select(x => x.Key).ToList()) { logins[k].Close(); logins.Remove(k); }
+                foreach (var k in logins.Where(x => (Mono.Utc - x.Value.LastUse).TotalHours > 2).Select(x => x.Key).ToList()) { logins[k].Close(); logins.Remove(k); }
                 if (!logins.TryGetValue(call, out l)) logins[call] = l = new IsLogin(call, pass); else l.SetPass(pass);
             }
             return l.Send(src, info, what + " for " + fromName);
@@ -1652,7 +1663,7 @@ namespace CommsUnit
             string line = src + ">APDW18,TCPIP*:" + info;
             lock (sendGate)
             {
-                var now = DateTime.UtcNow;
+                var now = Mono.Utc;
                 DateTime last;
                 if (recent.TryGetValue(line, out last) && (now - last).TotalSeconds < 20) return null;   // same packet just went out
                 while (sentTimes.Count > 0 && (now - sentTimes.Peek()).TotalSeconds > 60) sentTimes.Dequeue();

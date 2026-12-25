@@ -49,8 +49,8 @@ namespace CommsUnit
             try
             {
                 wType.GetMethod("TryStart", new[] { typeof(bool), typeof(TimeSpan) }).Invoke(watcher, new object[] { false, TimeSpan.FromSeconds(10) });
-                var deadline = DateTime.UtcNow.AddSeconds(20);
-                while (DateTime.UtcNow < deadline)
+                var deadline = Mono.Utc.AddSeconds(20);
+                while (Mono.Utc < deadline)
                 {
                     string perm = Convert.ToString(wType.GetProperty("Permission").GetValue(watcher, null));
                     string status = Convert.ToString(wType.GetProperty("Status").GetValue(watcher, null));
@@ -92,13 +92,13 @@ namespace CommsUnit
                     catch (UnauthorizedAccessException) { throw new Exception(port + " is in use by another program. If the TNC is reading this GPS, stop the TNC first, or close other GPS software."); }
                     catch (IOException ex) { throw new Exception("Couldn't open " + port + ": " + ex.Message); }
                     try { sp.DtrEnable = true; } catch (Exception qx) { Noticed.Note(qx); }
-                    var deadline = DateTime.UtcNow.AddSeconds(b == bauds[0] && bauds.Length > 1 ? 3 : (bauds.Length > 1 ? 2.5 : 8));
-                    while (DateTime.UtcNow < deadline)
+                    var deadline = Mono.Utc.AddSeconds(b == bauds[0] && bauds.Length > 1 ? 3 : (bauds.Length > 1 ? 2.5 : 8));
+                    while (Mono.Utc < deadline)
                     {
                         string line;
                         try { line = sp.ReadLine().Trim(); } catch (TimeoutException) { continue; }
                         if (!line.StartsWith("$") || line.Length < 10 || !ChecksumOk(line)) continue;
-                        if (!sawNmea) { sawNmea = true; deadline = DateTime.UtcNow.AddSeconds(8); }   // found the right speed: wait for a fix
+                        if (!sawNmea) { sawNmea = true; deadline = Mono.Utc.AddSeconds(8); }   // found the right speed: wait for a fix
                         var fix = Parse(line, ref sats);
                         if (fix != null) { fix["source"] = "GPS on " + port; fix["baud"] = b; return fix; }
                     }
@@ -218,7 +218,7 @@ namespace CommsUnit
         static DateTime fixAt;
         public static void Want(string port, int b)
         {
-            if (port == Port && b == baud) { if (Fix != null && (DateTime.UtcNow - fixAt).TotalMinutes > 2) Fix = null; return; }
+            if (port == Port && b == baud) { if (Fix != null && (Mono.Utc - fixAt).TotalMinutes > 2) Fix = null; return; }
             stop = true; if (th != null) th.Join(3000); Port = port; baud = b; Fix = null; Error = null;
             if (port == null) return;
             stop = false; th = new Thread(Run) { IsBackground = true, Name = "gps" }; th.Start();
@@ -232,7 +232,7 @@ namespace CommsUnit
                 {
                     if (Devices.Fake && port.StartsWith("file:"))
                     {
-                        foreach (var l in File.ReadAllLines(port.Substring(5))) { if (stop) return; var f = Gps.Parse(l.Trim(), ref sats); if (f != null && f.ContainsKey("spd")) { Fix = f; fixAt = DateTime.UtcNow; } Thread.Sleep(200); }
+                        foreach (var l in File.ReadAllLines(port.Substring(5))) { if (stop) return; var f = Gps.Parse(l.Trim(), ref sats); if (f != null && f.ContainsKey("spd")) { Fix = f; fixAt = Mono.Utc; } Thread.Sleep(200); }
                         Thread.Sleep(1000); continue;
                     }
                     using (var sp = new System.IO.Ports.SerialPort(port, baud) { ReadTimeout = 2000, NewLine = "\n" })
@@ -242,7 +242,7 @@ namespace CommsUnit
                         {
                             string l; try { l = sp.ReadLine().Trim(); } catch (TimeoutException) { continue; }
                             if (!l.StartsWith("$") || !Gps.ChecksumOk(l)) continue;
-                            var f = Gps.Parse(l, ref sats); if (f != null && f.ContainsKey("spd")) { Fix = f; fixAt = DateTime.UtcNow; }
+                            var f = Gps.Parse(l, ref sats); if (f != null && f.ContainsKey("spd")) { Fix = f; fixAt = Mono.Utc; }
                         }
                     }
                 }
@@ -387,10 +387,10 @@ namespace CommsUnit
         }
         static List<Dictionary<string, object>> OaList()
         {
-            lock (gate) if (oaList != null && (DateTime.UtcNow - oaListAt).TotalHours < 12) return oaList;
+            lock (gate) if (oaList != null && (Mono.Utc - oaListAt).TotalHours < 12) return oaList;
             var a = Program.Json.DeserializeObject(Encoding.UTF8.GetString(Get(OaBase + "/api/data?layer=addresses", false, 60000))) as object[];
             var l = (a ?? new object[0]).OfType<Dictionary<string, object>>().Where(x => (S(x, "source") ?? "").StartsWith("us/") && S(x, "layer") == "addresses").ToList();
-            lock (gate) { oaList = l; oaListAt = DateTime.UtcNow; }
+            lock (gate) { oaList = l; oaListAt = Mono.Utc; }
             return l;
         }
         static double[] BboxOf(string map)
@@ -498,7 +498,7 @@ namespace CommsUnit
         static void AutoUpdate()
         {
             if (Net.OfflineMode || string.IsNullOrEmpty(Settings.Get("oaToken"))) return;
-            long last; long.TryParse(Settings.Get("addrChecked") ?? "0", out last); if (Jobs.Now() - last < 30L * 86400000) return;
+            long last; long.TryParse(Settings.Get("addrChecked") ?? "0", out last); if (Mono.Since(last) < 30L * 86400000) return;
             var mine = Sources().Where(x => S(x, "kind") == "oa").ToList(); if (mine.Count == 0) return;
             List<Dictionary<string, object>> list; try { list = OaList(); } catch { return; }
             Settings.Set("addrChecked", Jobs.Now().ToString());
@@ -527,13 +527,13 @@ namespace CommsUnit
             byte[] data;
             lock (nomGate)
             {
-                var wait = 1100 - (DateTime.UtcNow - nomLast).TotalMilliseconds; if (wait > 0) Thread.Sleep((int)wait);
+                var wait = 1100 - (Mono.Utc - nomLast).TotalMilliseconds; if (wait > 0) Thread.Sleep((int)wait);
                 try
                 {
                     if (!Net.Online && Links.CanRelayNet) data = Links.NetGet(url, "application/json");
                     else { try { data = Get(url, false, 15000); } catch { if (!Links.CanRelayNet) throw; data = Links.NetGet(url, "application/json"); } }
                 }
-                finally { nomLast = DateTime.UtcNow; }
+                finally { nomLast = Mono.Utc; }
             }
             var arr = Program.Json.DeserializeObject(Encoding.UTF8.GetString(data)) as object[] ?? new object[0];
             var res = arr.OfType<Dictionary<string, object>>().Select(x =>

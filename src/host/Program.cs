@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.66.1.0")]
+[assembly: AssemblyVersion("3.66.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.66.1.0")]
+[assembly: AssemblyFileVersion("3.66.2.0")]
 
 namespace CommsUnit
 {
@@ -50,10 +50,10 @@ namespace CommsUnit
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
         static int sseClients = 0;
-        static DateTime lastClientSeen = DateTime.UtcNow;
+        static DateTime lastClientSeen = Mono.Utc;
         static bool everConnected = false;
-        public static void ClientConnected() { Interlocked.Increment(ref sseClients); everConnected = true; lastClientSeen = DateTime.UtcNow; }
-        public static void ClientDisconnected() { Interlocked.Decrement(ref sseClients); lastClientSeen = DateTime.UtcNow; }
+        public static void ClientConnected() { Interlocked.Increment(ref sseClients); everConnected = true; lastClientSeen = Mono.Utc; }
+        public static void ClientDisconnected() { Interlocked.Decrement(ref sseClients); lastClientSeen = Mono.Utc; }
 
         public static bool ServiceMode, StartMinimized, TrayOnly; public static string ToolDirArg, MyUrl;
         // 3.24: an unattended station (a server nobody watches): nothing waits on a click; choices are made for it and logged
@@ -63,6 +63,7 @@ namespace CommsUnit
         [STAThread]
         static int Main(string[] args)
         {
+            long steady = Mono.Ms;   // starts it, before anything looks at the time
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             AppDataDir = Path.Combine(local, "CommsUnit");
             // 3.44: run from a go-kit (portable.txt next to the exe): settings, mail and maps live in the kit's data folder
@@ -298,7 +299,7 @@ namespace CommsUnit
         public static bool WindowsOpen { get { return sseClients > 0; } }
         public static bool WindowClosed
         {
-            get { return everConnected && sseClients <= 0 && (DateTime.UtcNow - lastClientSeen).TotalSeconds > 8; }
+            get { return everConnected && sseClients <= 0 && (Mono.Utc - lastClientSeen).TotalSeconds > 8; }
         }
         public static bool ShouldExit()
         {
@@ -746,8 +747,8 @@ namespace CommsUnit
             }
             if (num < 0) foreach (Dictionary<string, object> d in devs) if (Convert.ToString(d["name"]).StartsWith(name.Length > 31 ? name.Substring(0, 31) : name)) { num = Convert.ToInt32(d["num"]); break; }
             if (num < 0) return -1;
-            int best = -1; var until = DateTime.UtcNow.AddMilliseconds(ms);
-            while (DateTime.UtcNow < until) { string err; int p = Peak(num, out err); if (p < 0 && best < 0) return -1; best = Math.Max(best, p); }
+            int best = -1; var until = Mono.Utc.AddMilliseconds(ms);
+            while (Mono.Utc < until) { string err; int p = Peak(num, out err); if (p < 0 && best < 0) return -1; best = Math.Max(best, p); }
             return best;
         }
 
@@ -776,8 +777,8 @@ namespace CommsUnit
                 if (waveInPrepareHeader(h, hdr, (uint)hdrSize) != 0) { error = "couldn't prepare"; return -1; }
                 waveInAddBuffer(h, hdr, (uint)hdrSize);
                 waveInStart(h);
-                var until = DateTime.UtcNow.AddMilliseconds(1200);
-                while ((Marshal.ReadInt32(hdr, flagsOff) & 1) == 0 && DateTime.UtcNow < until) Thread.Sleep(20);   // WHDR_DONE
+                var until = Mono.Utc.AddMilliseconds(1200);
+                while ((Marshal.ReadInt32(hdr, flagsOff) & 1) == 0 && Mono.Utc < until) Thread.Sleep(20);   // WHDR_DONE
                 waveInReset(h);
                 int got = Math.Min(Marshal.ReadInt32(hdr, recOff), bytes);
                 var buf = new byte[got];
@@ -1352,8 +1353,8 @@ namespace CommsUnit
         }
         public static void MinimizeNew(HashSet<IntPtr> before, int ms)
         {
-            var until = DateTime.UtcNow.AddMilliseconds(ms);
-            while (DateTime.UtcNow < until)
+            var until = Mono.Utc.AddMilliseconds(ms);
+            while (Mono.Utc < until)
             {
                 Thread.Sleep(250);
                 var now = Windows(); now.ExceptWith(before);
@@ -1652,7 +1653,7 @@ namespace CommsUnit
             return job;
         }
 
-        public static long Now() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; }
+        public static long Now() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + Mono.FakeSkew; }
         public static long Epoch(DateTime utc) { return (long)(utc - new DateTime(1970, 1, 1)).TotalMilliseconds; }
 
         static void Line(Job job, string stream, string text)

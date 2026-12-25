@@ -922,7 +922,7 @@ namespace CommsUnit
                 St(f, "connecting", f.Url);
                 while (Alive(g))
                 {
-                    var t0 = DateTime.UtcNow;
+                    var t0 = Mono.Utc;
                     try
                     {
                         string text;
@@ -964,7 +964,7 @@ namespace CommsUnit
                         St(f, "error", msg);
                     }
                     int wait = fails == 0 ? 1000 : Math.Min(1000 * fails, 15000);
-                    int spent = (int)(DateTime.UtcNow - t0).TotalMilliseconds;
+                    int spent = (int)(Mono.Utc - t0).TotalMilliseconds;
                     for (int i = 0; i < Math.Max(wait - spent, 100) / 100 && Alive(g); i++) Thread.Sleep(100);
                 }
             }
@@ -1120,14 +1120,14 @@ namespace CommsUnit
                         c.EndConnect(ar); c.ReceiveTimeout = 120000; Net.KeepAlive(c);
                         var rd = new StreamReader(c.GetStream(), Encoding.ASCII);
                         St(f, "connected", f.Host + ":" + f.Port); Log.Write("ADS-B: connected to " + f.Host + ":" + f.Port + " (" + f.Type + ")");
-                        wait = 3; string line; var tick = DateTime.UtcNow; var seen = new HashSet<string>();
+                        wait = 3; string line; var tick = Mono.Utc; var seen = new HashSet<string>();
                         while (Alive(g) && (line = rd.ReadLine()) != null)
                         {
                             Messages++;
                             try { if (f.Type == "raw") Raw(line, band); else Sbs(line, band); } catch (Exception qx) { Noticed.Note(qx); }
                             f.LastOk = DateTime.UtcNow;
                             if (f.Type == "sbs") { var p = line.Split(','); if (p.Length > 4) seen.Add(p[4]); }
-                            if ((DateTime.UtcNow - tick).TotalSeconds >= 5) { f.Count = seen.Count; seen.Clear(); tick = DateTime.UtcNow; }
+                            if ((Mono.Utc - tick).TotalSeconds >= 5) { f.Count = seen.Count; seen.Clear(); tick = Mono.Utc; }
                         }
                         if (Alive(g)) throw new Exception("the feeder closed the connection");
                     }

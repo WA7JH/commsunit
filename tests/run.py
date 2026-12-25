@@ -310,12 +310,24 @@ def main(browser, a, b):
         old = {'every': 30, 'mode': '30', 'call': 'VE7TST-2', 'lat': 47.5, 'lon': -122.7, 'sym': '/z', 'comment': 'OLD'}     # saved before the station changed
         c = Copy('c', 'VE7TST-4', {'isBeacon': json.dumps(old), 'isTx': 'true', 'isPass': '12345', 'aprsis': 'true', 'aprsisServer': f'127.0.0.1:{srv.getsockname()[1]}', 'aprsisFilter': 'VE7TST-4|47.626|-122.62|50', 'wxOn': 'true'},
                  'PBEACON delay=1 every=20 symbol="/O" lat=47.62597 long=-122.61966 comment="NEW" via=WIDE1-1')
-        copies.append(c); near = lambda p: abs(float(p['lat']) - 47.62597) < 1e-4 and abs(float(p['lon']) + 122.61966) < 1e-4
+        copies.append(c); c.got = got; near = lambda p: abs(float(p['lat']) - 47.62597) < 1e-4 and abs(float(p['lon']) + 122.61966) < 1e-4
         assert near(c.api('/api/stationpos')), c.api('/api/stationpos')
         w = c.api('/api/weather'); assert near(w['pos']), w['pos']
         wait(lambda: c.api('/api/istx')['verified'], 'the pretend APRS-IS did not log in', 30); c.api('/api/istx', {'beaconNow': True})
         line = wait(lambda: [l for l in got if '>APDW18' in l], 'no beacon')[0]
         assert line.startswith('VE7TST-4>') and '4737.56N/12237.18WO' in line and line.endswith('NEW'), line
+
+    @check('the clock set back an hour: a transmit tone still stops, and an object still goes out')
+    def _():
+        c = copies[-1]; skew = lambda ms: c.api('/api/gpsfeed', {'action': 'fakeSkew', 'ms': ms}); n = lambda: len([l for l in c.got if ';CLKTST   *' in l])
+        try:
+            c.api('/api/objects', {'name': 'CLKTST', 'oldName': '', 'lat': 47.6, 'lon': -122.6, 'sym': '/h', 'comment': 'x', 'every': 1, 'path': '', 'via': 'is', 'from': 'VE7TST-4'})
+            wait(lambda: n() == 1, 'the object did not go out at all', 45); assert c.api('/api/tone', {'action': 'start', 'id': '', 'adevOut': 'x', 'ptt': 'vox'})['on']; time.sleep(3)
+            skew(-3600000); t = c.api('/api/tone', {'action': 'state'}); assert t['on'] and t['left'] <= 10, t
+            time.sleep(10); t = c.api('/api/tone', {'action': 'state'}); assert not t['on'], f'the tone is still on: {t}'
+            time.sleep(23); assert n() == 1, 'it went out early'; skew(-3600000 + 110000)     # its timer has looked once by now; two minutes after the first time, it's due again
+            wait(lambda: n() >= 2, 'the object stopped going out', 45)
+        finally: c.api('/api/objects', {'delete': 'CLKTST'}); skew(0)
 
     @check('map buttons: one look, and Tools holds four of them')
     def _():

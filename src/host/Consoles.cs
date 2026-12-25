@@ -205,7 +205,7 @@ namespace CommsUnit
         }
 
         public bool HasExited { get { return exited; } }
-        public bool WaitForExit(int ms) { var end = DateTime.Now.AddMilliseconds(ms); while (!exited && DateTime.Now < end) Thread.Sleep(50); return exited; }
+        public bool WaitForExit(int ms) { var end = Mono.Utc.AddMilliseconds(ms); while (!exited && Mono.Utc < end) Thread.Sleep(50); return exited; }
         public void Write(string text) { lock (inGate) { var b = Encoding.UTF8.GetBytes(text); input.Write(b, 0, b.Length); input.Flush(); } }
         public void CtrlC() { try { Write("\x03"); } catch (Exception qx) { Noticed.Note(qx); } }
         public void Kill() { if (!exited) TerminateProcess(hProcess, 1); }
@@ -280,7 +280,7 @@ namespace CommsUnit
             if (!Open) throw new Exception("Not connected.");
             if (escRun) return; escRun = true;
             Add("\r\n[Sending Esc for 10 seconds: power-cycle the TinyTrak4 now]\r\n");
-            new Thread(() => { try { var t0 = DateTime.UtcNow; while ((DateTime.UtcNow - t0).TotalSeconds < 10 && Open) { try { Write(new byte[] { 27 }); } catch { break; } Thread.Sleep(300); } } finally { escRun = false; } }) { IsBackground = true }.Start();
+            new Thread(() => { try { var t0 = Mono.Utc; while ((Mono.Utc - t0).TotalSeconds < 10 && Open) { try { Write(new byte[] { 27 }); } catch { break; } Thread.Sleep(300); } } finally { escRun = false; } }) { IsBackground = true }.Start();
         }
         static void Resume() { if (resumeTnc) { resumeTnc = false; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Jobs.StartTnc(); Log.Write("Serial terminal: started the KISS TNC again"); } catch (Exception qx) { Noticed.Note(qx); } }); } }
         public static void Disconnect()

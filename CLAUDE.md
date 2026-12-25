@@ -46,4 +46,5 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 - Build with `build.ps1` on Windows or `./build.sh` on Linux (needs `mono-devel`).
 - A push to `main` with a new version number publishes a release automatically.
 - Release notes come from the "What's new in <version>" section of `README - CommsUnit.txt`.
+- Measure waits, limits and "how long ago" with `Mono` (`src/host/Mono.cs`; `performance.now()` in the page), never with the PC's clock, which can be set back. Transmit limits above all. For times that are saved, use `Mono.Since` or `Mono.WentBack`.
 - Use US spelling ("color", not "colour").

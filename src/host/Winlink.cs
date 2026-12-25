@@ -52,7 +52,7 @@ namespace CommsUnit
             if (!m.Success) throw new Exception("That isn't a Winlink login challenge.");
             lock (gate)
             {
-                if (challenge == lastChallenge && (DateTime.UtcNow - lastAt).TotalSeconds < 90) return new Dictionary<string, object> { { "dup", true } };
+                if (challenge == lastChallenge && (Mono.Utc - lastAt).TotalSeconds < 90) return new Dictionary<string, object> { { "dup", true } };
                 string pw = Password(); if (pw == null) return new Dictionary<string, object> { { "noPassword", true } };
                 var chars = new List<char>();
                 for (int i = 1; i <= 3; i++) { int pos = m.Groups[i].Value[0] - '0'; if (pos > pw.Length) throw new Exception("Winlink asked for character " + pos + ", but the stored password has " + pw.Length + ". Check it in Configuration."); chars.Add(pw[pos - 1]); }
@@ -63,7 +63,7 @@ namespace CommsUnit
                     for (int i = 0; i < 3; i++) chars.Add(pool[b[i] % pool.Length]);
                     for (int i = chars.Count - 1; i > 0; i--) { int j = b[4 + i] % (i + 1); var t = chars[i]; chars[i] = chars[j]; chars[j] = t; }   // any order
                 }
-                lastChallenge = challenge; lastAt = DateTime.UtcNow;
+                lastChallenge = challenge; lastAt = Mono.Utc;
                 Log.Write("Winlink: answered a login challenge");
                 return new Dictionary<string, object> { { "response", new string(chars.ToArray()) } };
             }
@@ -262,8 +262,8 @@ namespace CommsUnit
         const int ClaimMinutes = 10;
         static void Prune()
         {
-            foreach (var k in claims.Where(x => (DateTime.UtcNow - x.Value.Last).TotalMinutes > ClaimMinutes).Select(x => x.Key).ToList()) { Log.Write("Winlink: " + claims[k].Name + "'s reply claim lapsed (" + ClaimMinutes + " quiet minutes)"); claims.Remove(k); }
-            foreach (var r in readers.Values) foreach (var k in r.Where(x => (DateTime.UtcNow - x.Value.Last).TotalSeconds > 75).Select(x => x.Key).ToList()) r.Remove(k);
+            foreach (var k in claims.Where(x => (Mono.Utc - x.Value.Last).TotalMinutes > ClaimMinutes).Select(x => x.Key).ToList()) { Log.Write("Winlink: " + claims[k].Name + "'s reply claim lapsed (" + ClaimMinutes + " quiet minutes)"); claims.Remove(k); }
+            foreach (var r in readers.Values) foreach (var k in r.Where(x => (Mono.Utc - x.Value.Last).TotalSeconds > 75).Select(x => x.Key).ToList()) r.Remove(k);
             foreach (var k in readers.Where(x => x.Value.Count == 0).Select(x => x.Key).ToList()) readers.Remove(k);
         }
         public static Dictionary<string, object> Presence()
@@ -1008,7 +1008,7 @@ namespace CommsUnit
         static int attempt; static long nextTry; static List<Dictionary<string, object>> asking;
         // 3.49.0: the timer ("Connect every" on the Winlink page). waitFrom restarts the wait when the interval or the way is
         // changed, so picking 15 minutes means in 15 minutes, not right away.
-        static long waitFrom; static readonly long upSince = Jobs.Now();
+        static long waitFrom; static long upSince = Jobs.Now(), wall;
         static long NextCheck()
         {
             if (AutoMin <= 0) return 0;
@@ -1088,6 +1088,8 @@ namespace CommsUnit
         {
             try
             {
+                long back = Mono.WentBack(ref wall);   // the clock was set back: the waits stay as long as they were
+                if (back > 0) { if (nextTry > 0) nextTry -= back; if (waitFrom > 0) waitFrom -= back; if (lastRun > 0) lastRun -= back; upSince -= back; Changed("session"); }
                 if (AutoMin <= 0 || !Holder || busy || !File.Exists(PatExe) || !Winlink.HasPassword || Call.Length == 0) return;
                 bool retry = !ViaRadio && Count("out") > 0 && nextTry > 0 && Jobs.Now() >= nextTry;
                 bool check = Jobs.Now() >= NextCheck();
@@ -1232,13 +1234,13 @@ namespace CommsUnit
                     int limit = kind == "telnet" || kind == "po" ? 240000 : 1200000;   // radio sessions are slow: up to 20 minutes
                     // 3.46.3: a packet call that connected and then heard nothing from the gateway for two minutes is over:
                     // end it, instead of holding the radio (and APRS) for up to 20 minutes.
-                    long until = Jobs.Now() + limit, linkUp = 0; int quietMs = Devices.Fake && Settings.Get("wlQuietMs") != null ? int.Parse(Settings.Get("wlQuietMs")) : 120000;
+                    long until = Mono.Ms + limit, linkUp = 0; int quietMs = Devices.Fake && Settings.Get("wlQuietMs") != null ? int.Parse(Settings.Get("wlQuietMs")) : 120000;
                     while (!p.WaitForExit(1000))
                     {
-                        if (Jobs.Now() > until) { cut = true; try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("The Winlink session took more than " + limit / 60000 + " minutes and was stopped."); }
+                        if (Mono.Ms > until) { cut = true; try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("The Winlink session took more than " + limit / 60000 + " minutes and was stopped."); }
                         if (kind != "packet") continue;
-                        if (linkUp == 0) { lock (ol) if (sb.ToString().IndexOf("Connected to", StringComparison.OrdinalIgnoreCase) >= 0) linkUp = Jobs.Now(); continue; }
-                        if (Jobs.Now() - Math.Max(linkUp, WlSession.GwHeard) > quietMs) { cut = true; try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("Connected to " + gw + ", but nothing was heard from it for " + (quietMs >= 60000 ? quietMs / 60000 + " minutes" : quietMs / 1000 + " seconds") + ", so the call was ended. Anything not sent is still in the Outbox."); }
+                        if (linkUp == 0) { lock (ol) if (sb.ToString().IndexOf("Connected to", StringComparison.OrdinalIgnoreCase) >= 0) linkUp = Mono.Ms; continue; }
+                        if (Mono.Ms - Math.Max(linkUp, WlSession.GwHeard) > quietMs) { cut = true; try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("Connected to " + gw + ", but nothing was heard from it for " + (quietMs >= 60000 ? quietMs / 60000 + " minutes" : quietMs / 1000 + " seconds") + ", so the call was ended. Anything not sent is still in the Outbox."); }
                     }
                     p.WaitForExit(); lock (ol) output = sb.ToString(); lock (patGate) patNow = null;
                     if (p.ExitCode != 0) CheckStop();
@@ -1314,8 +1316,8 @@ namespace CommsUnit
             string line = null;
             lock (vg)
             {
-                if (on) { if (keyed) { vTx++; vOn = Jobs.Now(); } else { vRefused++; line = "VARA asked to transmit, but the radio wasn't keyed: something else is using it."; } }
-                else if (vOn > 0) { long d = Jobs.Now() - vOn; vOn = 0; vTotal += d; if (d > vLongest) vLongest = d; line = "Transmitted for " + Sec(d) + (vRate.Length > 0 ? " at " + vRate : "") + (vBuf > 0 ? ", " + vBuf + " bytes waiting" : ""); }
+                if (on) { if (keyed) { vTx++; vOn = Mono.Ms; } else { vRefused++; line = "VARA asked to transmit, but the radio wasn't keyed: something else is using it."; } }
+                else if (vOn > 0) { long d = Mono.Ms - vOn; vOn = 0; vTotal += d; if (d > vLongest) vLongest = d; line = "Transmitted for " + Sec(d) + (vRate.Length > 0 ? " at " + vRate : "") + (vBuf > 0 ? ", " + vBuf + " bytes waiting" : ""); }
             }
             if (line != null) Add(on ? "me" : "vr", line);
         }
@@ -1365,7 +1367,7 @@ namespace CommsUnit
             Events.Publish(new Dictionary<string, object> { { "type", "wlsess" }, { "line", l } });
         }
         public static long LastHeard(string call) { long t; lock (heard) return heard.TryGetValue(call ?? "", out t) ? t : 0; }
-        public static void Note(string from) { lock (heard) heard[from] = Jobs.Now(); }   // 3.46.3: a station heard on a KISS TNC
+        public static void Note(string from) { lock (heard) heard[from] = Mono.Ms; }   // 3.46.3: a station heard on a KISS TNC
         // A packet's contents for the log: compressed mail is unreadable, so just say how much of it there was.
         static string Show(string s)
         {
@@ -1384,7 +1386,7 @@ namespace CommsUnit
             if (m.Success)
             {
                 string from = m.Groups[3].Value, to = m.Groups[4].Value; bool sent = m.Groups[2].Value == "L";
-                if (!sent) lock (heard) heard[from] = Jobs.Now();
+                if (!sent) lock (heard) heard[from] = Mono.Ms;
                 if (watching && gwCall.Length > 0 && (from == gwCall || to == gwCall)) Add(sent ? "tx" : "rx", Show(tx.Substring(tx.IndexOf(']') + 1).Trim()));
                 else if (watching && gwCall.Length > 0 && !sent && from.StartsWith(gwCall.Split('-')[0])) Add("rx", Show(tx.Substring(tx.IndexOf(']') + 1).Trim()));
                 return;
@@ -1399,12 +1401,12 @@ namespace CommsUnit
             // 3.46.3: only this session's own radio counts (a Dire Wolf on the APRS radio used to count too). VARA says when its
             // channel is busy; a hardware TNC can't tell.
             var v = vlink; bool tnc = mode == "packet" && (srcId == "aprs" ? KissTnc.Enabled : DataLinks.TncOf(srcId) != null);
-            if (tnc || (v == null && mode != "packet")) { if (mode == "packet") { long h0 = LastHeard(gw); Add("me", h0 > 0 ? gw + " was last heard " + Ago(Jobs.Now() - h0) + " ago." : gw + " hasn't been heard by this station today."); } return; }
+            if (tnc || (v == null && mode != "packet")) { if (mode == "packet") { long h0 = LastHeard(gw); Add("me", h0 > 0 ? gw + " was last heard " + Ago(Mono.Ms - h0) + " ago." : gw + " hasn't been heard by this station today."); } return; }
             int before = dcd, vb = 0; bool was = false; Add("me", "Checking the channel for " + seconds + " seconds…");
             for (int i = 0; i < seconds * 10; i++) { if (quit()) return; if (v != null) { if (v.Busy && !was) vb++; was = v.Busy; } Thread.Sleep(100); }
             int busy = v != null ? vb : dcd - before; long lh = LastHeard(gw);
             if (v != null) { Add("me", busy == 0 ? "The channel is quiet." : mode == "varahf" ? "Signal or noise on the channel. Listen before you call." : "Signal on the channel while listening; it may be busy."); return; }
-            string heardTxt = lh > 0 ? gw + " was last decoded " + Ago(Jobs.Now() - lh) + " ago." : gw + " hasn't been decoded by this station today.";
+            string heardTxt = lh > 0 ? gw + " was last decoded " + Ago(Mono.Ms - lh) + " ago." : gw + " hasn't been decoded by this station today.";
             Add("me", (busy == 0 ? "The channel is quiet. " : "Signal on the channel " + busy + " time" + (busy == 1 ? "" : "s") + " while listening; it may be busy. ") + heardTxt);
         }
         static string Ago(long ms) { long m = ms / 60000; return m < 1 ? "less than a minute" : m < 120 ? m + " minute" + (m == 1 ? "" : "s") : (m / 60) + " hours"; }

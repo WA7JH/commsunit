@@ -79,8 +79,8 @@ namespace CommsUnit
                     // Far too loud: don't wait. Otherwise only after a good number of packets, at most every 10 minutes, and only half
                     // of the way, so the level doesn't swing with whoever happens to be on the air.
                     var last3 = r.Heard.Skip(Math.Max(0, r.Heard.Count - 3)).ToList();
-                    if (r.Since >= 3 && last3.All(h => h.Value > 110) && now - r.ChangedAt > 15000) { delta = -6; typ = last3.Min(h => h.Value); }
-                    else if (r.Since >= 8 && typ >= 0 && (typ > 75 || (typ < 30 && typ > 0)) && now - r.ChangedAt > 600000) delta = Math.Max(-4, Math.Min(4, 10 * Math.Log10(50.0 / typ)));
+                    if (r.Since >= 3 && last3.All(h => h.Value > 110) && Mono.Ms - r.ChangedAt > 15000) { delta = -6; typ = last3.Min(h => h.Value); }
+                    else if (r.Since >= 8 && typ >= 0 && (typ > 75 || (typ < 30 && typ > 0)) && Mono.Ms - r.ChangedAt > 600000) delta = Math.Max(-4, Math.Min(4, 10 * Math.Log10(50.0 / typ)));
                     if (delta != 0) { delta = Math.Round(delta * 2) / 2; if (Math.Abs(delta) < 1) delta = Math.Sign(delta); r.Busy = true; }
                 }
             }
@@ -95,7 +95,7 @@ namespace CommsUnit
                 var x = RecLevel.Change(dev, delta); double was = Convert.ToDouble(x["before"]), db = Convert.ToDouble(x["db"]); bool moved = Math.Abs(db - was) >= 0.25;
                 lock (all)
                 {
-                    var r = Of(id); r.ChangedAt = Jobs.Now(); r.Since = 0;
+                    var r = Of(id); r.ChangedAt = Mono.Ms; r.Since = 0;
                     if (moved) { r.Heard.Clear(); r.Limit = false; r.Note = "Packets were typically " + typ + ", so the Windows recording level went " + (db < was ? "down" : "up") + " " + Math.Abs(db - was).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " dB."; }
                     else { r.Limit = true; r.Note = delta < 0 ? "Windows is already at its lowest recording level." : "Windows is already at its highest recording level. Turn the radio's volume up a little."; }
                 }
@@ -229,7 +229,7 @@ namespace CommsUnit
             try
             {
                 if (Jobs.ShuttingDown) return;
-                var now = Now(); var list = Connections.List().Where(c => Connections.S(c, "id").Length > 0).ToList(); if (Jobs.TncRunning) aprsUp = DateTime.UtcNow;
+                var now = Now(); var list = Connections.List().Where(c => Connections.S(c, "id").Length > 0).ToList(); if (Jobs.TncRunning) aprsUp = Mono.Utc;
                 if (had == null)
                 {
                     had = now; Kinds();
@@ -245,7 +245,7 @@ namespace CommsUnit
                 foreach (var p in gone)
                 {
                     foreach (var c in list.Where(x => PortsOf(x).Contains(p, StringComparer.OrdinalIgnoreCase))) Gone(c, p, "was unplugged");
-                    if (string.Equals(AprsPort(), p, StringComparison.OrdinalIgnoreCase) && (DateTime.UtcNow - aprsUp).TotalSeconds < 30) { aprsLost = true; Log.Write("The APRS radio's " + p + " was unplugged"); }
+                    if (string.Equals(AprsPort(), p, StringComparison.OrdinalIgnoreCase) && (Mono.Utc - aprsUp).TotalSeconds < 30) { aprsLost = true; Log.Write("The APRS radio's " + p + " was unplugged"); }
                 }
                 if (back.Count > 0)
                 {

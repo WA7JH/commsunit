@@ -1577,7 +1577,7 @@ namespace CommsUnit
             if (Interlocked.Exchange(ref checking, 1) == 1) return;
             try
             {
-                long now = Jobs.Now(); if (started == 0) started = now;
+                long now = Mono.Ms; if (started == 0) started = now;
                 lock (gate) foreach (var k in spots.Where(x => now - x.Value.Seen > (Moves(x.Key) ? Forget : ForgetAprs)).Select(x => x.Key).ToList()) spots.Remove(k);
                 var fences = List().Where(f => S(f, "off") != "True").ToList(); if (fences.Count == 0) return;
                 bool slow = now - slowAt >= 9500; if (slow) slowAt = now;
@@ -1703,7 +1703,7 @@ namespace CommsUnit
         }
         public static void Sample(string key, long ms, int everyMs, Dictionary<string, object> d)
         {
-            lock (gate) { long t; if (lastAt.TryGetValue(key, out t) && ms - t < everyMs) return; lastAt[key] = ms; }
+            lock (gate) { long t; if (lastAt.TryGetValue(key, out t) && ms >= t && ms - t < everyMs) return; lastAt[key] = ms; }
             Put(ms, key, "j " + Program.Json.Serialize(d));
         }
         static string FileFor(DateTime utcDay) { return Path.Combine(Dir, utcDay.ToString("yyyy-MM-dd") + ".tsv"); }

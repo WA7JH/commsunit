@@ -37,7 +37,7 @@ namespace CommsUnit
         static double posLat = double.NaN, posLon = double.NaN;   // the station's place: held still while parked, so it doesn't wander
         static readonly Dictionary<string, List<Sat>> sky = new Dictionary<string, List<Sat>>(), skyNew = new Dictionary<string, List<Sat>>(); static HashSet<string> used = new HashSet<string>(), usedNew = new HashSet<string>();
         static readonly List<double> offs = new List<double>(); static int good;
-        static bool HasFix { get { return valid && (DateTime.UtcNow - fixAt).TotalSeconds < 10; } }
+        static bool HasFix { get { return valid && (Mono.Utc - fixAt).TotalSeconds < 10; } }
 
         static Timer timer;
         public static void Init() { LoadTrack(); LoadLast(); Apply(); timer = new Timer(_ => Tick(), null, 2000, 1000); }
@@ -73,13 +73,13 @@ namespace CommsUnit
                     }
                     if (!Present(port)) { Set("lost", port + " isn't there"); for (int i = 0; i < 20 && g == gen; i++) Thread.Sleep(100); continue; }
                     int b = all[at % all.Length]; sp = new System.IO.Ports.SerialPort(port, b) { ReadTimeout = 1500, NewLine = "\n" }; sp.Open(); try { sp.DtrEnable = true; } catch (Exception qx) { Noticed.Note(qx); }
-                    bool any = false; var until = DateTime.UtcNow.AddSeconds(3); DateTime last = DateTime.MinValue, epoch = DateTime.MinValue;
+                    bool any = false; var until = Mono.Utc.AddSeconds(3); DateTime last = DateTime.MinValue, epoch = DateTime.MinValue;
                     while (g == gen)
                     {
-                        string l; try { l = sp.ReadLine().Trim(); } catch (TimeoutException) { if (!any && DateTime.UtcNow > until) break; if (any && (DateTime.UtcNow - heardAt).TotalSeconds > 8) { Set("quiet", "nothing from the receiver"); break; } continue; }
+                        string l; try { l = sp.ReadLine().Trim(); } catch (TimeoutException) { if (!any && Mono.Utc > until) break; if (any && (Mono.Utc - heardAt).TotalSeconds > 8) { Set("quiet", "nothing from the receiver"); break; } continue; }
                         var now = DateTime.UtcNow; if ((now - last).TotalMilliseconds > 150) epoch = now; last = now;   // the first sentence of each second tells the time best
                         if (l.StartsWith("$") && l.Length > 9 && l.IndexOf('*') > 0 && Gps.ChecksumOk(l)) { if (!any) { any = true; baud = b; told = false; Log.Write("GPS on " + port + " at " + b + " baud"); } Line(l, epoch); }
-                        else if (!any && now > until) break;
+                        else if (!any && Mono.Utc > until) break;
                     }
                     if (!any) { at++; if (at >= all.Length && !told) { told = true; Set("quiet", "no GPS data. Check that this is the GPS's port"); Log.Write("GPS on " + port + ": no GPS data at " + string.Join(", ", all) + " baud"); } }
                 }
@@ -106,14 +106,14 @@ namespace CommsUnit
             Set("ok", ""); var f = line.Split('*')[0].Split(','); if (f[0].Length < 6) return; string talker = f[0].Substring(1, 2), type = f[0].Substring(3);
             lock (gate)
             {
-                heardAt = DateTime.UtcNow; double la, lo;
+                heardAt = Mono.Utc; double la, lo;
                 if (type == "RMC" && f.Length > 9)
                 {
                     bool was = valid; valid = f[2] == "A" && Co(f[3], f[4], out la) && Co(f[5], f[6], out lo); Co(f[3], f[4], out la); Co(f[5], f[6], out lo);
                     DateTime t = DateTime.MinValue; bool timed = f[1].Length >= 6 && f[9].Length == 6 && DateTime.TryParseExact(f[9] + f[1].Substring(0, 6), "ddMMyyHHmmss", Inv, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out t);
                     if (timed) { double fr = D("0" + (f[1].Length > 6 ? f[1].Substring(6) : "")); if (!double.IsNaN(fr)) t = t.AddSeconds(fr); utc = t; }
                     if (!valid) { good = 0; offs.Clear(); return; }
-                    lat = la; lon = lo; spd = double.IsNaN(D(f[7])) ? 0 : D(f[7]); if (!double.IsNaN(D(f[8]))) crs = D(f[8]); fixAt = DateTime.UtcNow; good++;
+                    lat = la; lon = lo; spd = double.IsNaN(D(f[7])) ? 0 : D(f[7]); if (!double.IsNaN(D(f[8]))) crs = D(f[8]); fixAt = Mono.Utc; good++;
                     // Sentences always come a little late, never early, so the sample that makes the PC look slowest is the closest.
                     if (timed && good > 3) { offs.Add((t - at).TotalMilliseconds); if (offs.Count > 40) offs.RemoveAt(0); }
                     double moved = double.IsNaN(posLat) ? 1e9 : Airports.Km(posLat, posLon, lat, lon) * 1000, room = Math.Max(15, (double.IsNaN(hdop) ? 2 : hdop) * 10);
@@ -123,7 +123,7 @@ namespace CommsUnit
                 else if (type == "GGA" && f.Length > 9) { int n; int.TryParse(f[7], out n); inUse = f[6] == "0" ? 0 : n; double h = D(f[8]); if (!double.IsNaN(h)) hdop = h; double a = D(f[9]); if (f[6] != "0" && !double.IsNaN(a)) alt = a; }
                 else if (type == "GSA" && f.Length > 17)
                 {
-                    int m; int.TryParse(f[2], out m); mode = m; string id = f.Length > 18 && f[18].Length > 0 ? f[18] : null; bool first = (DateTime.UtcNow - gsaAt).TotalMilliseconds > 300; gsaAt = DateTime.UtcNow; if (first) usedNew = new HashSet<string>();
+                    int m; int.TryParse(f[2], out m); mode = m; string id = f.Length > 18 && f[18].Length > 0 ? f[18] : null; bool first = (Mono.Utc - gsaAt).TotalMilliseconds > 300; gsaAt = Mono.Utc; if (first) usedNew = new HashSet<string>();
                     for (int i = 3; i <= 14; i++) { int p; if (int.TryParse(f[i], out p) && p > 0) usedNew.Add(Sys(talker, p, id) + p); } used = usedNew;
                 }
                 else if (type == "GSV" && f.Length > 3)
@@ -180,7 +180,7 @@ namespace CommsUnit
         {
             if (!Tracks || Demo.Playing) return; if (DateTime.Now.ToString("yyyy-MM-dd", Inv) != trackDay) LoadTrack();
             var q = track.Count > 0 ? track[track.Count - 1] : null; double m = q == null ? 1e9 : Airports.Km(q.La, q.Lo, posLat, posLon) * 1000, turn = q == null ? 0 : Math.Abs(q.Cr - crs) % 360; if (turn > 180) turn = 360 - turn;
-            if (q != null && !(m >= 50 || (m >= 10 && turn > 20) || (m >= 10 && (DateTime.UtcNow - q.T).TotalSeconds > 60))) return;
+            if (q != null && !(m >= 50 || (m >= 10 && turn > 20) || (m >= 10 && Math.Abs((DateTime.UtcNow - q.T).TotalSeconds) > 60))) return;
             var p = new Pt { T = DateTime.UtcNow, La = posLat, Lo = posLon, Al = alt, Sp = spd, Cr = crs }; Put(p);
             try { Directory.CreateDirectory(TrackDir); File.AppendAllText(DayFile(trackDay), string.Join(",", p.T.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv), p.La.ToString("0.000000", Inv), p.Lo.ToString("0.000000", Inv), double.IsNaN(p.Al) ? "" : p.Al.ToString("0.0", Inv), p.Sp.ToString("0.0", Inv)) + "\r\n"); } catch (Exception qx) { Noticed.Note(qx); }
         }
@@ -203,12 +203,12 @@ namespace CommsUnit
         static double Off(out string src)
         {
             double o = OwnOff; src = "this GPS"; if (!double.IsNaN(o)) return o;
-            if ((DateTime.UtcNow - peerAt).TotalSeconds < 200) { src = peerName; return peerOff; }
+            if ((Mono.Utc - peerAt).TotalSeconds < 200) { src = peerName; return peerOff; }
             src = ""; return double.NaN;
         }
         // What a linked CommsUnit asks for: this computer's time, corrected by the GPS. Not without a good fix.
         public static bool Time(out double ms) { ms = 0; double o = OwnOff; if (!ShareTime || double.IsNaN(o) || Math.Abs(o) > 86400000.0) return false; ms = (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + o; return true; }
-        public static void PeerTime(string name, double off) { lock (gate) { peerOff = off; peerAt = DateTime.UtcNow; peerName = name; } }
+        public static void PeerTime(string name, double off) { lock (gate) { peerOff = off; peerAt = Mono.Utc; peerName = name; } }
 
         [StructLayout(LayoutKind.Sequential)] struct SYSTEMTIME { public ushort Y, M, W, D, H, Mi, S, Ms; }
         [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetSystemTime(ref SYSTEMTIME t);
@@ -220,7 +220,7 @@ namespace CommsUnit
         }
         // CommsUnit.exe --shift-clock <ms>: run once with administrator rights when the user presses Set the clock now
         public static int ShiftArg(string v) { double ms; int e; return double.TryParse(v, NumberStyles.Float, Inv, out ms) && Math.Abs(ms) < 86400000.0 && Shift(ms, out e) ? 0 : 1; }
-        static void AfterSet(double ms, string src) { lock (gate) { offs.Clear(); peerAt = DateTime.MinValue; asked = DateTime.MinValue; lastSet = DateTime.UtcNow; } clockNote = ""; needAdmin = false; lastSrc = src; Log.Write("Clock: moved " + (ms / 1000).ToString("+0.00;-0.00", Inv) + " s, from " + src); }
+        static void AfterSet(double ms, string src) { lock (gate) { offs.Clear(); peerAt = DateTime.MinValue; asked = DateTime.MinValue; lastSet = Mono.Utc; } clockNote = ""; needAdmin = false; lastSrc = src; Log.Write("Clock: moved " + (ms / 1000).ToString("+0.00;-0.00", Inv) + " s, from " + src); }
         public static void SetNow()
         {
             string src; double o = Off(out src); if (double.IsNaN(o)) throw new Exception("There's no GPS time to go by right now."); if (Math.Abs(o) > 86400000.0) throw new Exception("The GPS gives a date more than a day away from this computer's. Check the date first: some older receivers send a wrong one.");
@@ -237,7 +237,7 @@ namespace CommsUnit
         {
             string src; double o = Off(out src); if (double.IsNaN(o)) return;
             if (Math.Abs(o) > 86400000.0) { clockNote = "The GPS gives a date more than a day away, so the clock is left alone. Some older receivers send a wrong date."; return; } clockNote = "";
-            lock (gate) if (!SetClock || needAdmin || Math.Abs(o) < 500 || (src == "this GPS" && offs.Count < 20) || (DateTime.UtcNow - lastSet).TotalSeconds < 60) return;
+            lock (gate) if (!SetClock || needAdmin || Math.Abs(o) < 500 || (src == "this GPS" && offs.Count < 20) || (Mono.Utc - lastSet).TotalSeconds < 60) return;
             int err; if (Shift(o, out err)) AfterSet(o, src); else { needAdmin = true; Log.Write("Clock: Windows didn't allow the change (error " + err + "); it needs administrator rights"); }
         }
 
@@ -249,8 +249,8 @@ namespace CommsUnit
             {
                 ticks++; ClockTick(); bool fix; double la, lo; lock (gate) { fix = HasFix; la = posLat; lo = posLon; if (!fix && state == "ok") { good = 0; } }
                 // linked CommsUnits hear about a move within 10 seconds, and at once when the fix comes or goes
-                if (On && Share && Links.Linked && (fix != sentFix && (DateTime.UtcNow - sentAt).TotalSeconds > 3 || fix && (DateTime.UtcNow - sentAt).TotalSeconds >= 10 && (double.IsNaN(sentLat) || Airports.Km(sentLat, sentLon, la, lo) > .03))) { sentFix = fix; sentLat = la; sentLon = lo; sentAt = DateTime.UtcNow; ThreadPool.QueueUserWorkItem(_ => Links.StatusNow()); }
-                if (double.IsNaN(OwnOff) && (DateTime.UtcNow - asked).TotalSeconds > (double.IsNaN(peerOff) || (DateTime.UtcNow - peerAt).TotalSeconds > 200 ? 10 : 60)) { asked = DateTime.UtcNow; Links.AskTime(); }
+                if (On && Share && Links.Linked && (fix != sentFix && (Mono.Utc - sentAt).TotalSeconds > 3 || fix && (Mono.Utc - sentAt).TotalSeconds >= 10 && (double.IsNaN(sentLat) || Airports.Km(sentLat, sentLon, la, lo) > .03))) { sentFix = fix; sentLat = la; sentLon = lo; sentAt = Mono.Utc; ThreadPool.QueueUserWorkItem(_ => Links.StatusNow()); }
+                if (double.IsNaN(OwnOff) && (Mono.Utc - asked).TotalSeconds > (double.IsNaN(peerOff) || (Mono.Utc - peerAt).TotalSeconds > 200 ? 10 : 60)) { asked = Mono.Utc; Links.AskTime(); }
                 if (ticks % 60 == 0 && fix) try { File.WriteAllText(LastPath, la.ToString("0.000000", Inv) + " " + lo.ToString("0.000000", Inv)); } catch (Exception qx) { Noticed.Note(qx); }
             }
             catch (Exception ex) { Log.Write("GPS: " + ex.Message); }
@@ -273,7 +273,7 @@ namespace CommsUnit
                 return new Dictionary<string, object> {
                     { "cfg", new Dictionary<string, object> { { "com", Com }, { "baud", BaudSet }, { "follow", Flag("gpsFollow", true) }, { "smart", Smart }, { "track", Tracks }, { "clock", SetClock ? "set" : "warn" }, { "share", Share }, { "shareTime", Flag("gpsShareTime", true) }, { "posFrom", PosFrom } } },
                     { "state", state }, { "detail", detail }, { "baud", baud }, { "fix", f }, { "mode", mode }, { "inUse", inUse }, { "lat", N(posLat, 6) }, { "lon", N(posLon, 6) }, { "alt", f ? N(alt, 1) : null }, { "spd", f ? (object)(spd >= 2 ? Math.Round(spd, 1) : 0.0) : null }, { "crs", Math.Round(crs) }, { "acc", f && !double.IsNaN(hdop) ? (object)Math.Round(hdop * 5) : null },
-                    { "utc", state == "ok" && utc > DateTime.MinValue && (DateTime.UtcNow - heardAt).TotalSeconds < 5 ? utc.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv) : null },
+                    { "utc", state == "ok" && utc > DateTime.MinValue && (Mono.Utc - heardAt).TotalSeconds < 5 ? utc.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv) : null },
                     { "sats", sats.Values.OrderBy(s => s.Sys == "G" ? 0 : s.Sys == "R" ? 1 : s.Sys == "E" ? 2 : 3).ThenBy(s => s.Prn).Select(s => (object)new Dictionary<string, object> { { "s", s.Sys }, { "n", s.Prn }, { "el", s.El }, { "az", s.Az }, { "db", s.Snr }, { "use", used.Contains(s.Sys + s.Prn) } }).ToList() },
                     { "clock", new Dictionary<string, object> { { "off", double.IsNaN(o) ? null : (object)Math.Round(o) }, { "src", src }, { "admin", needAdmin }, { "note", clockNote }, { "set", lastSet > DateTime.MinValue ? (object)Jobs.Epoch(lastSet) : null }, { "setFrom", lastSrc } } },
                     { "track", new Dictionary<string, object> { { "km", Math.Round(trackKm, 2) }, { "pts", track.Count } } }, { "peers", Links.GpsPeers() } };

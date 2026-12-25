@@ -24,7 +24,7 @@ const MSG = {
     const fresh = Date.now() - p.ts < 60000;
     if (no && fresh && !isQuery) {   // acknowledge every fresh copy, at most every 10 seconds (queries: CommsUnit acknowledges)
       const k = from+'|'+no;
-      if (!this.lastAck[k] || Date.now()-this.lastAck[k] > 10000) {
+      if (!this.lastAck[k] || Math.abs(Date.now()-this.lastAck[k]) > 10000) {
         this.lastAck[k] = Date.now(); const ack = `:${from.padEnd(9,' ')}:ack${no}`;
         if (p.rad) api('/api/aprsradios', {conn:p.rad, info:ack}).catch(()=>{});   // on the radio it came in on
         else if (p.route) api('/api/links', {action:'msgVia', vid:p.route.vid, route:p.route.kind, to:from, info:ack}).then(r => { if (r && !r.ok) console.warn('Ack through ' + p.route.name + ': ' + r.error); }).catch(()=>{});   // back the way it came
@@ -84,13 +84,13 @@ const MSG = {
     const wl = to === 'WLNK-1', run = {texts, stop:false}; if (wl) WL.chain = run;
     try {
       for (let i = 0; i < texts.length; i++) {
-        if (wl) { const until = Date.now() + 3*60e3; while (WL.hold && !run.stop && Date.now() < until) await new Promise(r => setTimeout(r, 500)); if (run.stop) return; }
+        if (wl) { const until = performance.now() + 3*60e3; while (WL.hold && !run.stop && performance.now() < until) await new Promise(r => setTimeout(r, 500)); if (run.stop) return; }
         await this.send(to, texts[i]); const it = this.conv(to).items.at(-1);
-        const end = Date.now() + 6*60e3;
-        while (it.status !== 'ok' && it.status !== 'fail' && Date.now() < end) await new Promise(r => setTimeout(r, 1000));
+        const end = performance.now() + 6*60e3;
+        while (it.status !== 'ok' && it.status !== 'fail' && performance.now() < end) await new Promise(r => setTimeout(r, 1000));
         if (it.status !== 'ok') { toast('Stopped: part of the message to '+to+' wasn\'t delivered.', true); return; }
         // WLNK-1 may answer the first line with a login challenge: give it a moment before the next line, so a line of the message is never taken as the login answer
-        if (wl && i === 0 && texts.length > 1) { const until = Date.now() + 6000; while (!WL.hold && !run.stop && Date.now() < until) await new Promise(r => setTimeout(r, 250)); }
+        if (wl && i === 0 && texts.length > 1) { const until = performance.now() + 6000; while (!WL.hold && !run.stop && performance.now() < until) await new Promise(r => setTimeout(r, 250)); }
         if (run.stop) return;
       }
     } finally { if (wl && WL.chain === run) WL.chain = null; }
@@ -118,8 +118,8 @@ const MSG = {
     const waits = [30e3, 60e3, 120e3];
     Object.values(this.convs).forEach(c => c.items.forEach(it => {
       if (it.dir!=='out' || it.status==='ok' || it.status==='fail') return;
-      if (it.status === 'wait') { if (Date.now() - it.waitSince > 30*60e3) { it.status = 'fail'; it.note = 'The internet didn\'t come back within 30 minutes'; this.save(); this.render(); return; } if (NET.online || TNC.running) { it.status = 'retry'; it.note = ''; this.transmit(c.call, it); } return; }
-      if (Date.now()-it.last < waits[Math.min(Math.max(it.tries,1)-1, 2)]) return;
+      if (it.status === 'wait') { if (Math.abs(Date.now() - it.waitSince) > 30*60e3) { it.status = 'fail'; it.note = 'The internet didn\'t come back within 30 minutes'; this.save(); this.render(); return; } if (NET.online || TNC.running) { it.status = 'retry'; it.note = ''; this.transmit(c.call, it); } return; }
+      if (Date.now() >= it.last && Date.now()-it.last < waits[Math.min(Math.max(it.tries,1)-1, 2)]) return;
       const v = this.via(c.call);
       if (it.tries >= 4 || (v === 'rf' && !TNC.running)) { it.status = 'fail'; it.note = it.tries >= 4 ? 'No acknowledgement after 4 tries' : 'TNC stopped'; this.save(); this.render(); return; }
       it.status = 'retry'; this.transmit(c.call, it);
@@ -313,7 +313,7 @@ const SVC = {
   // ANSRVR memberships lapse after 12 hours: renew the ones you joined here every 11 hours.
   ansTrack(act, g){ const j = GROUPS.mine(); if (act==='J' || act==='CQ') j[g] = {server:'ANSRVR', last:Date.now()}; if (act==='U') delete j[g]; GROUPS.saveMine(j); },
   ansRenew(){ const j = GROUPS.mine();
-    Object.entries(j).forEach(([g, x]) => { if (Date.now() - x.last > 11*3600e3 && (TNC.running || ISTX.ready())) { x.last = Date.now(); GROUPS.saveMine(j); GROUPS.ask(x.server, 'J '+g); } }); }
+    Object.entries(j).forEach(([g, x]) => { if (Math.abs(Date.now() - x.last) > 11*3600e3 && (TNC.running || ISTX.ready())) { x.last = Date.now(); GROUPS.saveMine(j); GROUPS.ask(x.server, 'J '+g); } }); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-svc]'); if (b) { e.preventDefault(); SVC.pick(b.dataset.svc); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-ask]'); if (b) { e.preventDefault(); MAP.map && MAP.map.closePopup(); SVC.open('ask', {call:b.dataset.ask}); } });
@@ -410,7 +410,7 @@ const WL = {
       if (r.noPassword) { toast('WLNK-1 asks for your Winlink password. Save it in Configuration > Winlink and CommsUnit answers from then on.', true); return; }
       const got = new Promise(res => { this.waiter = res; setTimeout(() => { if (this.waiter === res) { this.waiter = null; res(null); } }, 45000); });
       await MSG.send('WLNK-1', r.response); const it = c.items.at(-1); if (it) { it.login = true; MSG.save(); MSG.render(); }
-      const end = Date.now() + 4*60e3; while (it && it.status !== 'ok' && it.status !== 'fail' && Date.now() < end) await new Promise(res => setTimeout(res, 1000));
+      const end = performance.now() + 4*60e3; while (it && it.status !== 'ok' && it.status !== 'fail' && performance.now() < end) await new Promise(res => setTimeout(res, 1000));
       if (!it || it.status !== 'ok') { this.note('the login answer to WLNK-1 was not delivered'); return; }
       const reply = await got;
       if (reply && /invalid/i.test(reply)) { toast('WLNK-1 didn\'t accept the login. Check your Winlink password in Configuration > Winlink.', true); this.interrupted = null; return; }

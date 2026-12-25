@@ -100,7 +100,7 @@ const WX = {
     const st = Math.floor(Date.now()/300e3);
     if (st !== this.stamp) { this.stamp = st; if (this.live && !this.playing) this.live.setUrl(this.url('nexrad-n0q-900913')); this.info(); }
     else this.info(true);
-    if (Date.now() - (this.alertsAt||0) > 300e3) this.alerts();
+    if (Math.abs(Date.now() - (this.alertsAt||0)) > 300e3) this.alerts();
   },
   async info(quiet){
     try { const r = await api('/api/wx/radar'); this.valid = r.valid ? new Date(r.valid) : null; this.offline = !r.online; const nt = this.on() && this.snowOn() && !r.types; if (nt !== this.noTypes) { this.noTypes = nt; WXKEY.update(); if (!nt && this.live && !this.playing) this.live.setUrl(this.url('nexrad-n0q-900913')); } } catch(e){ QUIET(e); }

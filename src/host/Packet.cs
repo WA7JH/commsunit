@@ -237,11 +237,11 @@ namespace CommsUnit
         // Opens VARA if it isn't running and waits until it answers. quit: the operator pressed Stop.
         public void Open(Func<bool> quit)
         {
-            LastUse = Jobs.Now(); if (Ready) return;
+            LastUse = Mono.Ms; if (Ready) return;
             for (int i = 0; i < 40 && closing != 0; i++) Thread.Sleep(250);   // one just closing: let it finish
             State = "starting"; LastError = ""; Start();
             for (int i = 0; i < 80 && !Ready && State != "error"; i++) { if (quit != null && quit()) { Release(); return; } Thread.Sleep(500); }
-            LastUse = Jobs.Now();
+            LastUse = Mono.Ms;
             if (!Ready) { var why = LastError.Length > 0 ? LastError : "no answer on port " + Port; Release(); throw new Exception("VARA " + Kind.ToUpper() + " on " + Name + " didn't open: " + why); }
         }
         // Closes a VARA that's only open when needed. One that was already open (you opened it) is left alone.
@@ -346,9 +346,9 @@ namespace CommsUnit
                     Keyed = on && (Ptt == null || Ptt.Key(this, true)); if (!on && Ptt != null) Ptt.Key(this, false);
                     if (proxying) try { WlSession.VaraPtt(on, !on || Keyed); } catch (Exception qx) { Noticed.Note(qx); }
                     break;
-                case "CONNECTED": Connected = true; LastUse = Jobs.Now(); Peer = w.Length > 1 ? w[1] : ""; Since = Jobs.Now(); BytesIn = BytesOut = 0; if (w.Length > 3) Peer = w[1] == Call ? w[2] : w[1];
+                case "CONNECTED": Connected = true; LastUse = Mono.Ms; Peer = w.Length > 1 ? w[1] : ""; Since = Jobs.Now(); BytesIn = BytesOut = 0; if (w.Length > 3) Peer = w[1] == Call ? w[2] : w[1];
                     DataLinks.SessionStarted(this); Set("session", "In a VARA " + Kind.ToUpper() + " session with " + Peer); break;
-                case "DISCONNECTED": Connected = false; LastUse = Jobs.Now(); DataLinks.SessionEnded(this); Set("ready", "Listening"); Peer = ""; break;
+                case "DISCONNECTED": Connected = false; LastUse = Mono.Ms; DataLinks.SessionEnded(this); Set("ready", "Listening"); Peer = ""; break;
                 case "BUSY": Busy = w.Length > 1 && w[1].ToUpperInvariant() == "ON"; Changed(); break;
                 case "SN": double sn; if (w.Length > 1 && double.TryParse(w[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sn)) { Snr = sn; Changed(); if (proxying) WlSession.VaraSn(sn); } break;
                 case "BITRATE": { var bm = System.Text.RegularExpressions.Regex.Match(l, @"\((\d+)\)\s*(\d+)"); Bitrate = bm.Success ? bm.Groups[2].Value + " bps (level " + bm.Groups[1].Value + ")" : string.Join(" ", w.Skip(1)); Changed(); if (proxying) WlSession.VaraRate(Bitrate); break; }
@@ -403,7 +403,7 @@ namespace CommsUnit
         public void EndProxy()
         {
             if (!proxying && pxCmdL == null) return;
-            proxying = false; LastUse = Jobs.Now();
+            proxying = false; LastUse = Mono.Ms;
             try { if (pxCmd != null) pxCmd.Close(); } catch (Exception qx) { Noticed.Note(qx); } try { if (pxData != null) pxData.Close(); } catch (Exception qx) { Noticed.Note(qx); }
             try { if (pxCmdL != null) pxCmdL.Stop(); } catch (Exception qx) { Noticed.Note(qx); } try { if (pxDataL != null) pxDataL.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
             pxCmd = pxData = null; pxCmdL = pxDataL = null;
@@ -603,7 +603,7 @@ namespace CommsUnit
                 bool on = m.Groups[2].Value == "1";
                 if (Ptt.Key("dw", on) && on)
                 {
-                    Ptt.PacketUntil = Jobs.Now() + 60000;
+                    Ptt.PacketUntil = Mono.Ms + 60000;
                     foreach (var v in DataLinks.All().Where(x => x.ConnId == ConnId && x.Listening && !x.Connected)) v.Listen(false);
                 }
             }
@@ -618,7 +618,7 @@ namespace CommsUnit
                 string exe = Program.ToolPath(Program.ToolDir, "direwolf");
                 if (!File.Exists(exe)) { State = "error"; Detail = "Dire Wolf isn't installed."; Pub(); return; }
                 string args = "-t 0 -a 0 -do -c \"" + ConfPath + "\"";
-                long started = Jobs.Now(); Ready = false; State = "starting"; Pub();
+                long started = Mono.Ms; Ready = false; State = "starting"; Pub();
                 var done = new ManualResetEvent(false);
                 try
                 {
@@ -637,7 +637,7 @@ namespace CommsUnit
                 done.WaitOne();
                 Ready = false; if (Ptt != null) try { Ptt.Key("dw", false); } catch (Exception qx) { Noticed.Note(qx); }
                 if (stop) break;
-                fails = Jobs.Now() - started < 30000 ? fails + 1 : 0;
+                fails = Mono.Ms - started < 30000 ? fails + 1 : 0;
                 State = "error"; if (Detail.Length == 0 || Detail.StartsWith("Dire Wolf ready")) Detail = "Dire Wolf stopped"; Pub();
                 Log.Write("Dire Wolf for " + Name + " stopped" + (fails > 0 ? " (" + Detail + ")" : "") + "; starting it again");
                 for (int i = 0; i < Math.Min(60, 5 * (fails + 1)) * 10 && !stop; i++) Thread.Sleep(100);
@@ -772,7 +772,7 @@ namespace CommsUnit
             else if (act == "stop") toneStop = true;
             else if (act == "level") { int v; if (int.TryParse(S(b, "level"), out v) && S(b, "dev").Length > 0) { int now = RecLevel.Out(S(b, "dev"), Math.Max(0, Math.Min(100, v))); return new Dictionary<string, object> { { "level", now } }; } }
             else if (act == "read") return new Dictionary<string, object> { { "level", RecLevel.Out(S(b, "dev"), -1) } };
-            lock (tone) { var o = new Dictionary<string, object>(tone); if (ToneOn && toneAt > 0) o["left"] = Math.Max(0, (int)((toneAt + ToneMs - Jobs.Now()) / 1000.0 + 0.9)); return o; }
+            lock (tone) { var o = new Dictionary<string, object>(tone); if (ToneOn && toneAt > 0) o["left"] = Math.Max(0, (int)((toneAt + ToneMs - Mono.Ms) / 1000.0 + 0.9)); return o; }
         }
         static void Put(string k, object v) { lock (tone) tone[k] = v; }
         static void ToneStart(Dictionary<string, object> b)
@@ -800,8 +800,8 @@ namespace CommsUnit
                     o.Key("tone", true); Thread.Sleep(150);
                     using (new TonePlayer(dev, 1500))
                     {
-                        toneAt = Jobs.Now(); int high = 0;
-                        while (!toneStop && Jobs.Now() - toneAt < ToneMs)
+                        toneAt = Mono.Ms; int high = 0;
+                        while (!toneStop && Mono.Ms - toneAt < ToneMs)
                         {
                             Thread.Sleep(200); var m = o.Cat == null ? null : o.Cat.Meters(); if (m == null) continue;
                             lock (tone) foreach (var kv in m) if (kv.Value != null) tone[kv.Key] = kv.Value;
@@ -893,9 +893,9 @@ namespace CommsUnit
                 using (var sp = Serial.OpenReady(com, baud, 2000))   // 3.46.2: opened like the real connection, or a USB radio sends nothing
                 {
                     sp.ReadTimeout = 200;
-                    int frames = 0, fend = 0; var until = DateTime.UtcNow.AddSeconds(Math.Max(3, Math.Min(30, Convert.ToInt32(S(b, "secs") == "" ? "10" : S(b, "secs")))));
+                    int frames = 0, fend = 0; var until = Mono.Utc.AddSeconds(Math.Max(3, Math.Min(30, Convert.ToInt32(S(b, "secs") == "" ? "10" : S(b, "secs")))));
                     var buf = new byte[512];
-                    while (DateTime.UtcNow < until)
+                    while (Mono.Utc < until)
                     {
                         int n = 0; try { n = sp.Read(buf, 0, buf.Length); } catch (TimeoutException) { }
                         for (int i = 0; i < n; i++) if (buf[i] == 0xC0) { fend++; if (fend % 2 == 0) frames++; }
@@ -1122,7 +1122,7 @@ namespace CommsUnit
             if (o.Key("dw", on) && on)
             {
                 // Packet is talking on this radio: VARA stops answering until it has been quiet a minute.
-                o.PacketUntil = Jobs.Now() + 60000;
+                o.PacketUntil = Mono.Ms + 60000;
                 foreach (var v in All().Where(x => x.ConnId == o.ConnId && x.Listening && !x.Connected)) v.Listen(false);
             }
         }
@@ -1138,7 +1138,7 @@ namespace CommsUnit
         public static void Init() { tick = new Timer(_ => { try { Tick(); } catch (Exception qx) { Noticed.Note(qx); } }, null, 5000, 5000); try { Reload(); } catch (Exception ex) { Log.Write("Connections: " + ex.Message); } }
         static void Tick()
         {
-            long now = Jobs.Now(); List<PttOwner> os; lock (links) os = owners.ToList();
+            long now = Mono.Ms; List<PttOwner> os; lock (links) os = owners.ToList();
             foreach (var v in All().Where(x => x.OnDemand && x.Ready && !x.InUse && now - x.LastUse > 60000)) v.Release();   // after a station call
             foreach (var o in os)
                 if (o.PacketUntil > 0 && now > o.PacketUntil)
@@ -1421,7 +1421,7 @@ namespace CommsUnit
         // ---- from the AGWPE client
         public void Connect()
         {
-            lock (Gate) { State = "connecting"; retries = 0; vs = vr = va = 0; sent.Clear(); queue.Clear(); U(true, 0x3F); t1Due = DateTime.UtcNow.AddMilliseconds(T1ms); }
+            lock (Gate) { State = "connecting"; retries = 0; vs = vr = va = 0; sent.Clear(); queue.Clear(); U(true, 0x3F); t1Due = Mono.Utc.AddMilliseconds(T1ms); }
             Log.Write("AX.25: connecting to " + Peer + (Via.Length > 0 ? " via " + string.Join(",", Via) : "") + " on the KISS TNC");
         }
         public void Send(byte[] data)
@@ -1441,7 +1441,7 @@ namespace CommsUnit
                 // round of retries. Asking again while a sign-off waits for its answer gives up on the answer.
                 if (State == "connecting") { U(true, 0x53); Down("the call was stopped"); return; }
                 if (State == "closing") { Down("disconnected"); return; }
-                State = "closing"; retries = 0; queue.Clear(); U(true, 0x53); t1Due = DateTime.UtcNow.AddMilliseconds(T1ms);
+                State = "closing"; retries = 0; queue.Clear(); U(true, 0x53); t1Due = Mono.Utc.AddMilliseconds(T1ms);
             }
         }
         void Pump()
@@ -1452,7 +1452,7 @@ namespace CommsUnit
                 var info = queue.Dequeue(); sent[vs] = info;
                 Tx(Frame(true, (byte)((vr << 5) | (vs << 1)), info, true)); ackDue = DateTime.MaxValue;
                 vs = (vs + 1) & 7;
-                if (t1Due == DateTime.MaxValue) t1Due = DateTime.UtcNow.AddMilliseconds(T1ms);
+                if (t1Due == DateTime.MaxValue) t1Due = Mono.Utc.AddMilliseconds(T1ms);
             }
         }
         void Down(string why)
@@ -1466,13 +1466,13 @@ namespace CommsUnit
             // everything before N(R) has been heard
             bool any = false;
             while (va != nr && sent.ContainsKey(va)) { sent.Remove(va); va = (va + 1) & 7; any = true; }
-            if (any) { retries = 0; t1Due = sent.Count > 0 ? DateTime.UtcNow.AddMilliseconds(T1ms) : DateTime.MaxValue; }
+            if (any) { retries = 0; t1Due = sent.Count > 0 ? Mono.Utc.AddMilliseconds(T1ms) : DateTime.MaxValue; }
         }
         void Resend(int from)
         {
             int n = from; var keys = new List<int>(); while (n != vs) { if (sent.ContainsKey(n)) keys.Add(n); n = (n + 1) & 7; }
             foreach (var k in keys) Tx(Frame(true, (byte)((vr << 5) | (k << 1)), sent[k], true));
-            t1Due = DateTime.UtcNow.AddMilliseconds(T1ms);
+            t1Due = Mono.Utc.AddMilliseconds(T1ms);
         }
 
         // ---- from the radio: a frame between Peer and Me
@@ -1490,7 +1490,7 @@ namespace CommsUnit
                         int at = ctlAt + 2; var info = new byte[Math.Max(0, f.Length - at)]; Array.Copy(f, at, info, 0, info.Length);
                         vr = (vr + 1) & 7; rejSent = false;
                         if (info.Length > 0) Up("D", info);
-                        if (pf) S(false, 0x01, true); else if (ackDue == DateTime.MaxValue) ackDue = DateTime.UtcNow.AddMilliseconds(1200);
+                        if (pf) S(false, 0x01, true); else if (ackDue == DateTime.MaxValue) ackDue = Mono.Utc.AddMilliseconds(1200);
                     }
                     else
                     {
@@ -1507,7 +1507,7 @@ namespace CommsUnit
                     int type = ctl & 0x0F, nr = (ctl >> 5) & 7;
                     Acked(nr);
                     if (type == 0x05) remoteBusy = true; else remoteBusy = false;
-                    if (type == 0x09 && !(lastRej == nr && (DateTime.UtcNow - lastRejAt).TotalMilliseconds < T1ms / 2)) { lastRej = nr; lastRejAt = DateTime.UtcNow; Resend(va); }   // REJ: go back to the first frame not heard (once per gap)
+                    if (type == 0x09 && !(lastRej == nr && (Mono.Utc - lastRejAt).TotalMilliseconds < T1ms / 2)) { lastRej = nr; lastRejAt = Mono.Utc; Resend(va); }   // REJ: go back to the first frame not heard (once per gap)
                     if (command && pf) S(false, 0x01, true);
                     else if (!command && pf && sent.Count > 0 && type != 0x09) Resend(va);
                     Pump(); return;
@@ -1536,7 +1536,7 @@ namespace CommsUnit
         {
             lock (Gate)
             {
-                var now = DateTime.UtcNow;
+                var now = Mono.Utc;
                 if (ackDue <= now && State == "up") S(false, 0x01, false);
                 if (t1Due > now) return;
                 if (++retries > (State == "closing" ? 3 : N2)) { Down("retry limit reached: " + (State == "connecting" ? "no answer" : "the link dropped")); return; }

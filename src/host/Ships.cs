@@ -552,6 +552,7 @@ namespace CommsUnit
             {
                 foreach (var s in ships.Values.ToList())
                 {
+                    if (s.Seen > DateTime.UtcNow.AddSeconds(1)) s.Seen = DateTime.UtcNow;   // the clock was set back
                     if ((DateTime.UtcNow - s.Seen).TotalMinutes > 20) { ships.Remove(s.Mmsi); gone.Add(s.Mmsi); continue; }
                     if (!s.Dirty || double.IsNaN(s.Lat)) continue;
                     s.Dirty = false;
@@ -568,6 +569,7 @@ namespace CommsUnit
                 SaveKnown();
                 foreach (var a in atons.Values.ToList())
                 {
+                    if (a.Seen > DateTime.UtcNow.AddSeconds(1)) a.Seen = DateTime.UtcNow;
                     if ((DateTime.UtcNow - a.Seen).TotalMinutes > 60) { atons.Remove(a.Mmsi); ag.Add(a.Mmsi); continue; }
                     if (!a.Dirty || double.IsNaN(a.Lat)) continue;
                     if (!a.LlTried) match.Add(a);

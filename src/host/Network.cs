@@ -89,7 +89,7 @@ namespace CommsUnit
         static void Probe()
         {
             if (OfflineMode || Demo.Playing) return;
-            if ((DateTime.UtcNow - LastAnyOk()).TotalSeconds < 120) return;
+            if (Math.Abs((DateTime.UtcNow - LastAnyOk()).TotalSeconds) < 120) return;
             if (Interlocked.Exchange(ref probing, 1) == 1) return;
             try
             {
@@ -122,8 +122,8 @@ namespace CommsUnit
         static DateTime tileStatAt; static string tileStat = "";
         static string TileStat()
         {
-            if ((DateTime.UtcNow - tileStatAt).TotalSeconds < 60) return tileStat;
-            tileStatAt = DateTime.UtcNow;
+            if ((Mono.Utc - tileStatAt).TotalSeconds < 60) return tileStat;
+            tileStatAt = Mono.Utc;
             try { var d = new DirectoryInfo(Path.Combine(Program.AppDataDir, "tiles")); if (!d.Exists) return tileStat = "none yet"; var f = d.GetFiles("*.png", SearchOption.AllDirectories); tileStat = f.Length.ToString("N0") + " saved, " + (f.Sum(x => x.Length) / 1048576.0).ToString("0.#") + " MB"; }
             catch { tileStat = ""; }
             return tileStat;
@@ -139,9 +139,9 @@ namespace CommsUnit
                 Links.NetViaHost ? "Map tiles, radar, lightning and warnings come through it: " + Links.NetRelayCount + " items, " + (Links.NetRelayBytes / 1048576.0).ToString("0.0") + " MB" : Links.NetRelayErr.Length > 0 ? Links.NetRelayErr : "Used when this station has no internet", ""));
             rows.Add(Row("tiles", "Map tiles (OpenStreetMap)", Svc2("tiles", true), "", TileStat()));
             rows.Add(Row("radar", "Weather radar (NWS, through Iowa Environmental Mesonet)", Svc2("radar", Weather.RadarUsed), Weather.RadarUsed ? "" : "Weather is off on the map", Weather.RadarSaved()));
-            bool ltgUsed = (DateTime.UtcNow - Weather.LtgAt).TotalMinutes < 30;
+            bool ltgUsed = (Mono.Utc - Weather.LtgAt).TotalMinutes < 30;
             rows.Add(Row("lightning", "Lightning (NOAA nowCOAST)", Svc2("lightning", ltgUsed), ltgUsed ? "" : "Lightning is off on the map", ""));
-            bool snUsed = (DateTime.UtcNow - Weather.SnowAt).TotalMinutes < 30;
+            bool snUsed = (Mono.Utc - Weather.SnowAt).TotalMinutes < 30;
             rows.Add(Row("snowtype", "Rain or snow, for the radar's colors (NOAA MRMS)", Svc2("snowtype", Weather.TypeUsed), Weather.TypeUsed ? "" : "Snow colors aren't in use", ""));
             rows.Add(Row("snow", "Snow on the ground (NOAA NOHRSC)", Svc2("snow", snUsed), snUsed ? "" : "Snow on the ground is off on the map", ""));
             rows.Add(Row("alerts", "Weather warnings (National Weather Service)", Svc2("alerts", Weather.AlertsUsed), Weather.AlertsUsed ? "" : "Warnings are off on the map", Weather.AlertsSaved()));

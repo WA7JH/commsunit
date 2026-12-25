@@ -92,7 +92,7 @@ namespace CommsUnit
         {
             bool want = Enabled;
             if (want == on) return;
-            on = want; onSince = Jobs.Now(); if (want) ThreadPool.QueueUserWorkItem(_ => MeasureLatency());   // ready before the first election
+            on = want; onSince = Mono.Ms; if (want) ThreadPool.QueueUserWorkItem(_ => MeasureLatency());   // ready before the first election
             if (want)
             {
                 try { listener = new TcpListener(IPAddress.Any, MyPort); listener.Start(); new Thread(Accept) { IsBackground = true, Name = "link-accept" }.Start(); }
@@ -120,15 +120,15 @@ namespace CommsUnit
                 if (p.Sess != null) { p.Sess.Ping(); continue; }
                 if (string.CompareOrdinal(MyId, p.Id) < 0 && !string.IsNullOrEmpty(p.Addr)) { var pp = p; ThreadPool.QueueUserWorkItem(_ => Dial(pp)); }   // one side dials
             }
-            lock (gate) foreach (var k in found.Where(f => Jobs.Now() - f.Value.Seen > 60000).Select(f => f.Key).ToList()) found.Remove(k);
+            lock (gate) foreach (var k in found.Where(f => Mono.Ms - f.Value.Seen > 60000).Select(f => f.Key).ToList()) found.Remove(k);
             // your Tempest, as an APRS weather report, once a minute; latency to the internet, once a minute
             if (++ticks % 4 == 0)
             {
                 try { var pk = Tempest.On ? Tempest.Packet() : null; if (pk != null && Tempest.WxCall().Length > 0) Originate("wx", "wx", Tempest.WxCall() + ">APDW18,TCPIP*:" + pk, null, "w:" + MyId); } catch (Exception qx) { Noticed.Note(qx); }
                 ThreadPool.QueueUserWorkItem(_ => MeasureLatency());
             }
-            if (Jobs.Now() - lastStatus > 28000) SendStatus();
-            if ((HostSelf || HostChosen == MyId) && (Jobs.Now() - hostCheckedAt > 55000)) { try { CheckHost(); } catch (Exception ex) { Log.Write("Services host check: " + ex.Message); } }
+            if (Mono.Ms - lastStatus > 28000) SendStatus();
+            if ((HostSelf || HostChosen == MyId) && (Mono.Ms - hostCheckedAt > 55000)) { try { CheckHost(); } catch (Exception ex) { Log.Write("Services host check: " + ex.Message); } }
             Elect(); ElectNc();
             Expire(); SaveStore();
         }
@@ -179,7 +179,7 @@ namespace CommsUnit
                     lock (gate)
                     {
                         isNew = !found.ContainsKey(id);
-                        found[id] = new Found { Id = id, Call = Convert.ToString(d["call"]), Name = Convert.ToString(d["name"]), Addr = ep.Address.ToString(), Port = port > 0 ? port : 7373, Seen = Jobs.Now() };
+                        found[id] = new Found { Id = id, Call = Convert.ToString(d["call"]), Name = Convert.ToString(d["name"]), Addr = ep.Address.ToString(), Port = port > 0 ? port : 7373, Seen = Mono.Ms };
                         Peer p; if (peers.TryGetValue(id, out p) && p.Network == "lan" && p.Addr != ep.Address.ToString()) { p.Addr = ep.Address.ToString(); p.Port = found[id].Port; }   // its LAN address changed
                     }
                     if (isNew) Changed();
@@ -385,8 +385,8 @@ namespace CommsUnit
                 var msg = Program.Json.DeserializeObject(Encoding.UTF8.GetString(body)) as Dictionary<string, object>; if (msg == null) return;
                 Receive(p, msg, this);
             }
-            public void Ping() { if (closed) return; pingAt = Jobs.Now(); Send(new Dictionary<string, object> { { "t", "ping" }, { "at", pingAt } }); }
-            public void Pong(long at) { p.Rtt = Jobs.Now() - at; Changed(); }
+            public void Ping() { if (closed) return; pingAt = Mono.Ms; Send(new Dictionary<string, object> { { "t", "ping" }, { "at", pingAt } }); }
+            public void Pong(long at) { p.Rtt = Mono.Ms - at; Changed(); }
             public bool Closed { get { return closed; } }
         }
 
@@ -434,7 +434,7 @@ namespace CommsUnit
             {
                 actTimes.Enqueue(now); while (actTimes.Count > 0 && (now - actTimes.Peek()).TotalMinutes > 10) actTimes.Dequeue();
                 actLastAt = now; actLastWhat = ActWhat(kind, what); actLastFrom = from ?? "";
-                pub = (now - actPublished).TotalMilliseconds >= 900; if (pub) actPublished = now;
+                pub = (Mono.Utc - actPublished).TotalMilliseconds >= 900; if (pub) actPublished = Mono.Utc;
             }
             if (pub) Events.Publish(new Dictionary<string, object> { { "type", "hostAct" }, { "dir", sent ? "out" : "in" } });
         }
@@ -538,7 +538,7 @@ namespace CommsUnit
         static void SendStatus()
         {
             try { AprsIs.RefreshLinkFilter(); } catch (Exception qx) { Noticed.Note(qx); }
-            if (!on) return; lastStatus = Jobs.Now();
+            if (!on) return; lastStatus = Mono.Ms;
             var pos = Station.Pos(GpsFeed.Share); List<string> links;   // not the live place when this GPS isn't shared
              lock (gate) links = peers.Values.Where(x => x.Sess != null).Select(x => x.Id).ToList();
             var kt = KissTnc.Current;
@@ -691,7 +691,7 @@ namespace CommsUnit
             lock (stations) foreach (var st in stations.Values) { if (!Fresh(st, 90000)) continue; fresh++; if (!reach.ContainsKey(J(st, "id"))) missing++; }
             add("Reaches every station", fresh > 0 && missing == 0, fresh == 0 ? "no linked CommsUnits heard from" : missing == 0 ? "all " + fresh + " linked CommsUnit" + (fresh == 1 ? "" : "s") : missing + " of " + fresh + " can't be reached");
             add("Location", Station.Pos() != null, Station.Pos() != null ? "set" : "set the station's location (APRS-IS sends the traffic around it)");
-            hostChecks = cs; hostOk = cs.All(c => (bool)c["ok"]); hostCheckedAt = Jobs.Now();
+            hostChecks = cs; hostOk = cs.All(c => (bool)c["ok"]); hostCheckedAt = Mono.Ms;
             hostCheck = hostOk ? "" : string.Join("; ", cs.Where(c => !(bool)c["ok"]).Select(c => c["what"] + ": " + c["detail"]));
         }
         // The station chosen to host, if any: Net Control's pick, else a volunteer (the best-placed one if several).
@@ -737,7 +737,7 @@ namespace CommsUnit
                 long now = Jobs.Now();
                 bool anyLink; lock (gate) anyLink = peers.Values.Any(x => x.Sess != null);
                 if (!on || !anyLink) { GatewayId = null; GwAlone = false; if (iAmGw) StepDown(null, "no linked stations"); return; }
-                if (now - onSince < 45000) return;                                // let every station's status arrive first
+                if (Mono.Ms - onSince < 45000) return;                                // let every station's status arrive first
                 var g = Graph(); var reach = Bfs(g, MyId); var cands = new List<Cand>();
                 Func<string, int> hopSum = id => Bfs(g, id).Values.Sum();
                 if (latency >= 0 && Station.Pos() != null && !GwDeclined) cands.Add(new Cand { Id = MyId, Lat = latency, HopSum = hopSum(MyId), Claims = iAmGw });
@@ -765,7 +765,7 @@ namespace CommsUnit
                 if (iAmGw && cur == MyId && ranked.Count > 0 && ranked[0].Id != MyId && cur != chosen)
                 {
                     var me = ranked.First(c => c.Id == MyId); var best = ranked[0];
-                    if (best.Lat < me.Lat * 0.8 || best.HopSum < me.HopSum) { if (betterSince == 0) betterSince = now; else if (now - betterSince > 300000) { cur = best.Id; betterSince = 0; } }
+                    if (best.Lat < me.Lat * 0.8 || best.HopSum < me.HopSum) { if (betterSince == 0) betterSince = Mono.Ms; else if (Mono.Ms - betterSince > 300000) { cur = best.Id; betterSince = 0; } }
                     else betterSince = 0;
                 }
                 else betterSince = 0;
@@ -843,7 +843,7 @@ namespace CommsUnit
             if (!on) return;
             lock (ncGate)
             {
-                long now = Jobs.Now(); if (now - onSince < 45000) return;      // let every station's status arrive first
+                long now = Jobs.Now(); if (Mono.Ms - onSince < 45000) return;      // let every station's status arrive first
                 var g = Graph(); var reach = Bfs(g, MyId);
                 List<Dictionary<string, object>> all; lock (stations) all = stations.Values.ToList();
                 // who holds Net Control: the newest term, then the earliest claim, then station ID
@@ -1169,7 +1169,7 @@ namespace CommsUnit
         static readonly SemaphoreSlim netAsk = new SemaphoreSlim(8), netServe = new SemaphoreSlim(6);
         public static DateTime NetRelayOkAt = DateTime.MinValue; public static string NetRelayHost = ""; public static int NetRelayCount; public static long NetRelayBytes; public static string NetRelayErr = "";
         public static bool CanRelayNet { get { string gw = GatewayId; return on && !string.IsNullOrEmpty(gw) && gw != MyId && Hops().ContainsKey(gw); } }
-        public static bool NetViaHost { get { return (DateTime.UtcNow - NetRelayOkAt).TotalMinutes < 3; } }
+        public static bool NetViaHost { get { return (Mono.Utc - NetRelayOkAt).TotalMinutes < 3; } }
         static bool NetAllowed(string url)
         {
             Uri u; if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) return false;
@@ -1189,7 +1189,7 @@ namespace CommsUnit
                 HostAct(true, "netReq", null, null);
                 if (!w.Ev.Wait(25000)) { NetRelayErr = "the services host didn't answer"; throw new Exception(NetRelayErr); }
                 if (!string.IsNullOrEmpty(w.Err)) { NetRelayErr = w.Err; throw new Exception("services host: " + w.Err); }
-                bool first = !NetViaHost; NetRelayOkAt = DateTime.UtcNow; NetRelayHost = NameOf(gw); NetRelayErr = ""; Interlocked.Increment(ref NetRelayCount); Interlocked.Add(ref NetRelayBytes, w.Data.Length);
+                bool first = !NetViaHost; NetRelayOkAt = Mono.Utc; NetRelayHost = NameOf(gw); NetRelayErr = ""; Interlocked.Increment(ref NetRelayCount); Interlocked.Add(ref NetRelayBytes, w.Data.Length);
                 if (first) { Log.Write("Internet data now comes through the services host (" + NetRelayHost + ")"); Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", Net.Online }, { "viaHost", NetRelayHost }, { "ts", Jobs.Now() } }); }
                 return w.Data;
             }
@@ -1397,7 +1397,7 @@ namespace CommsUnit
         static DateTime fileAskAt = DateTime.MinValue;
         static void AskFiles()
         {
-            if (!CanRelayNet || (DateTime.UtcNow - fileAskAt).TotalMinutes < 10) return; fileAskAt = DateTime.UtcNow;
+            if (!CanRelayNet || (Mono.Utc - fileAskAt).TotalMinutes < 10) return; fileAskAt = Mono.Utc;
             foreach (var name in new[] { "faa", "lightlist" })
             {
                 var x = XferOf(name); if (x != null && x.State == "copying") continue;
@@ -1506,7 +1506,7 @@ namespace CommsUnit
                         if (b == null) throw new Exception("the host has a newer copy now; starting over later");
                         fs.Write(b, 0, b.Length); fs.Flush(); x.Next++;
                         File.WriteAllText(meta, Program.Json.Serialize(new Dictionary<string, object> { { "ts", x.Ts }, { "sha", x.Sha }, { "next", x.Next } }));
-                        if ((DateTime.UtcNow - lastPub).TotalSeconds > 2) { lastPub = DateTime.UtcNow; Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", Net.Online } }); }
+                        if ((Mono.Utc - lastPub).TotalSeconds > 2) { lastPub = Mono.Utc; Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", Net.Online } }); }
                         Thread.Sleep(150);   // leave room on the links for everything else
                     }
                 }
@@ -1521,7 +1521,7 @@ namespace CommsUnit
                 x.State = "done"; x.Done = DateTime.UtcNow;
                 Log.Write("Copied the " + WhatOf(x.Name) + " from " + x.From + " (" + (x.Size / 1048576.0).ToString("0.0") + " MB over the links)");
             }
-            catch (Exception ex) { x.State = "stopped: " + ex.Message; Log.Write("Copying the " + WhatOf(x.Name) + " from " + x.From + " stopped: " + ex.Message); fileAskAt = DateTime.UtcNow.AddMinutes(-8); }
+            catch (Exception ex) { x.State = "stopped: " + ex.Message; Log.Write("Copying the " + WhatOf(x.Name) + " from " + x.From + " stopped: " + ex.Message); fileAskAt = Mono.Utc.AddMinutes(-8); }
             Events.Publish(new Dictionary<string, object> { { "type", "net" }, { "online", Net.Online } });
         }
         // ---- APRS messages across linked stations: the addressed station sends its ack (and replies) back the way the
@@ -1678,7 +1678,7 @@ namespace CommsUnit
             HostResult(err.Length == 0 ? null : err);
             if (err.Length == 0) { Log.Write("APRS-IS: " + host + " sent " + what); Events.Publish(new Dictionary<string, object> { { "type", "isRelay" }, { "what", what }, { "host", host }, { "ok", true } }); return; }
             Log.Write("APRS-IS: " + host + " couldn't send " + what + ": " + err);
-            lock (relayErrShown) { DateTime t; if (relayErrShown.TryGetValue(err, out t) && (DateTime.UtcNow - t).TotalMinutes < 10) return; relayErrShown[err] = DateTime.UtcNow; }
+            lock (relayErrShown) { DateTime t; if (relayErrShown.TryGetValue(err, out t) && (Mono.Utc - t).TotalMinutes < 10) return; relayErrShown[err] = Mono.Utc; }
             Events.Publish(new Dictionary<string, object> { { "type", "isRelay" }, { "what", what }, { "host", host }, { "ok", false }, { "err", err } });
         }
 
@@ -1841,7 +1841,7 @@ namespace CommsUnit
                 { "hostAct", HostActState() }, { "linkedCount", Hops().Keys.Count(x => x != MyId) },
                 { "gwDecline", GwDeclined }, { "gwAlone", GwAlone },
                 { "hostSelf", HostSelf }, { "hostChosen", HostChosen == null ? null : new Dictionary<string, object> { { "id", HostChosen }, { "name", NameOf(HostChosen) }, { "me", HostChosen == MyId }, { "by", HostChosenBy }, { "ok", HostPasses(HostChosen) } } },
-                { "hostChecks", hostChecks }, { "hostCheckedAt", hostCheckedAt }, { "hostPick", Settings.Get("hostPick") ?? "" },
+                { "hostChecks", hostChecks }, { "hostCheckedAt", hostCheckedAt == 0 ? 0 : Mono.Wall(hostCheckedAt) }, { "hostPick", Settings.Get("hostPick") ?? "" },
                 { "nc", NcId == null ? null : new Dictionary<string, object> { { "id", NcId }, { "name", NameOf(NcId) }, { "me", NcId == MyId }, { "term", ncTerm } } },
                 { "backup", BkId == null ? null : new Dictionary<string, object> { { "id", BkId }, { "name", NameOf(BkId) }, { "me", BkId == MyId } } },
                 { "ncRequest", pendingReq == null ? null : NameOf(pendingReq) }, { "ncRequested", myReqTo != null && myReqTo == NcId },
@@ -1861,6 +1861,6 @@ namespace CommsUnit
         }
         public static void Unpair(string id) { Peer p; lock (gate) { peers.TryGetValue(id ?? "", out p); peers.Remove(id ?? ""); } if (p != null && p.Sess != null) p.Sess.Close("unpaired"); SavePeers(); Changed(); }
         static long lastChanged;
-        public static void Changed() { long n = Jobs.Now(); if (n - lastChanged < 200) return; lastChanged = n; Events.Publish(new Dictionary<string, object> { { "type", "links" } }); }
+        public static void Changed() { long n = Mono.Ms; if (n - lastChanged < 200) return; lastChanged = n; Events.Publish(new Dictionary<string, object> { { "type", "links" } }); }
     }
 }

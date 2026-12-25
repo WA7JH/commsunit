@@ -41,7 +41,7 @@ namespace CommsUnit
     {
         static readonly List<Dictionary<string, object>> jobs = new List<Dictionary<string, object>>();
         static long lastPoll;
-        public static bool TrayAlive { get { return Jobs.Now() - Interlocked.Read(ref lastPoll) < 20000; } }
+        public static bool TrayAlive { get { return Mono.Ms - Interlocked.Read(ref lastPoll) < 20000; } }
         public static bool Add(string kind, string target)
         {
             if (!TrayAlive) return false;
@@ -50,7 +50,7 @@ namespace CommsUnit
         }
         public static List<object> Take()
         {
-            Interlocked.Exchange(ref lastPoll, Jobs.Now());
+            Interlocked.Exchange(ref lastPoll, Mono.Ms);
             lock (jobs) { var l = jobs.Where(j => Jobs.Now() - Convert.ToInt64(j["ts"]) < 60000).Cast<object>().ToList(); jobs.Clear(); return l; }
         }
         // 3.59.1: Browse on a service. The service has no desktop, so the tray icon shows the window there and sends the answer back.
@@ -184,14 +184,14 @@ namespace CommsUnit
             }
             System.Windows.Forms.Cursor.Hide();
             var start = System.Windows.Forms.Cursor.Position; var li = new LastInput { cb = 8 }; GetLastInputInfo(ref li); uint last = li.t;
-            var began = DateTime.UtcNow; var rnd = new Random();
+            var began = Mono.Utc; var rnd = new Random();
             var timer = new System.Windows.Forms.Timer { Interval = 150 };
             Action end = () => { timer.Stop(); foreach (var f in forms) try { f.Close(); } catch (Exception qx) { Noticed.Note(qx); } System.Windows.Forms.Application.ExitThread(); };
             int tick = 0;
             timer.Tick += (s, e) =>
             {
                 tick++;
-                if ((DateTime.UtcNow - began).TotalMilliseconds < 1500) { var l0 = new LastInput { cb = 8 }; GetLastInputInfo(ref l0); last = l0.t; start = System.Windows.Forms.Cursor.Position; return; }
+                if ((Mono.Utc - began).TotalMilliseconds < 1500) { var l0 = new LastInput { cb = 8 }; GetLastInputInfo(ref l0); last = l0.t; start = System.Windows.Forms.Cursor.Position; return; }
                 var p = System.Windows.Forms.Cursor.Position; var l = new LastInput { cb = 8 }; GetLastInputInfo(ref l);
                 double moved = Math.Sqrt(Math.Pow(p.X - start.X, 2) + Math.Pow(p.Y - start.Y, 2));
                 if (moved > 12 || (l.t != last && moved < 1)) { end(); return; }   // a real move, or a key or click (a nudge of the mouse alone doesn't count)

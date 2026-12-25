@@ -1017,6 +1017,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.66.2
+--------------------
+- Transmit test limits hold when this computer's clock is set back. Before, a
+  transmit tone could stay on far past its 10 seconds.
+- Setting the clock back no longer holds up beacons, objects, bulletins, weather
+  reports, message retries, Winlink's timed connections, weather notices, the
+  digipeater or the IGate.
+
 What's new in 3.66.1
 --------------------
 - Old aircraft no longer stay on the map as if they were live. When a receiver's

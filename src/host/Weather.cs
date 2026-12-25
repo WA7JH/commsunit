@@ -238,7 +238,7 @@ namespace CommsUnit
                 if (!On || Demo.Playing) return;
                 string via = Cfg("wxVia", "off"); if (via == "off") return;
                 double every = Math.Max(5, Num("wxEvery", 10));
-                if (Jobs.Now() - lastSent < every * 60000 - 15000) return;
+                if (Mono.Since(lastSent) < every * 60000 - 15000) return;
                 var e = SendNow(); if (e != null && Jobs.Now() - lastSent > every * 60000 * 3) Log.Write("Weather report not sent: " + e);
             }
             catch (Exception ex) { Log.Write("Tempest: " + ex.Message); }
@@ -251,8 +251,8 @@ namespace CommsUnit
         static string Dir { get { return Path.Combine(Program.AppDataDir, "weather"); } }
         static readonly System.Text.RegularExpressions.Regex Rx = new System.Text.RegularExpressions.Regex(@"^/wxs?/(nexrad-n0q-900913(?:-m(?:05|10|15|20|25|30|35|40|45|50)m)?)/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$");
         public static DateTime RadarAt, AlertsAt; public static bool RadarUsedFlag, AlertsUsedFlag;
-        public static bool RadarUsed { get { return RadarUsedFlag || (DateTime.UtcNow - RadarAt).TotalMinutes < 30; } }
-        public static bool AlertsUsed { get { return AlertsUsedFlag || (DateTime.UtcNow - AlertsAt).TotalMinutes < 30; } }
+        public static bool RadarUsed { get { return RadarUsedFlag || (Mono.Utc - RadarAt).TotalMinutes < 30; } }
+        public static bool AlertsUsed { get { return AlertsUsedFlag || (Mono.Utc - AlertsAt).TotalMinutes < 30; } }
         static string Base { get { var v = Settings.Get("wxRadarBase"); return string.IsNullOrEmpty(v) ? "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/" : v; } }
         static string NwsBase { get { var v = Settings.Get("wxNwsBase"); return string.IsNullOrEmpty(v) ? "https://api.weather.gov" : v.TrimEnd('/'); } }
         static string Ua { get { return "CommsUnit/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " (github.com/WA7JH/commsunit)"; } }
@@ -278,7 +278,7 @@ namespace CommsUnit
         {
             var m = Rx.Match(path);
             if (!m.Success || int.Parse(m.Groups[2].Value) > 12) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
-            RadarAt = DateTime.UtcNow;
+            RadarAt = Mono.Utc;
             string layer = m.Groups[1].Value;
             var rec = Demo.RadarTile(layer, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value);
             if (rec != null) { if (rec.Length == 0) HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not in the recording")); else HttpServer.Send(s, 200, "image/png", rec); return; }
@@ -293,7 +293,7 @@ namespace CommsUnit
         static byte[] RadarGet(string layer, int z, int x, int y)
         {
             string file = Path.Combine(Dir, "radar", layer, z.ToString(), x.ToString(), y + ".png");
-            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) return File.ReadAllBytes(file); } catch (Exception qx) { Noticed.Note(qx); }
+            try { if (File.Exists(file) && Mono.FileMinutes(file) < 4 && Mono.Utc > forceUntil) return File.ReadAllBytes(file); } catch (Exception qx) { Noticed.Note(qx); }
             try
             {
                 var data = Http(Base + layer + "/" + z + "/" + x + "/" + y + ".png", null);
@@ -382,7 +382,7 @@ namespace CommsUnit
             // The one for now (ago 0), or for the radar picture that many minutes back (the Play loop).
             public static PrecipType For(int ago)
             {
-                Asked = DateTime.UtcNow; string k = "latest", file = "MRMS_PrecipFlag.latest.grib2.gz";
+                Asked = Mono.Utc; string k = "latest", file = "MRMS_PrecipFlag.latest.grib2.gz";
                 if (ago > 0)
                 {
                     DateTime t; if (!DateTime.TryParse(radarValid ?? "", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out t)) return null;
@@ -391,16 +391,16 @@ namespace CommsUnit
                 lock (gate)
                 {
                     PrecipType p; lock (have) p = have.FirstOrDefault(x => x.key == k);
-                    if (p != null && (ago > 0 || (DateTime.UtcNow - p.Got).TotalSeconds < 115)) { p.Used = DateTime.UtcNow; return ago > 0 || p.Fresh ? p : null; }
-                    DateTime f; if (!failed.TryGetValue(k, out f) || (DateTime.UtcNow - f).TotalSeconds > 60)
+                    if (p != null && (ago > 0 || (Mono.Utc - p.Got).TotalSeconds < 115)) { p.Used = Mono.Utc; return ago > 0 || p.Fresh ? p : null; }
+                    DateTime f; if (!failed.TryGetValue(k, out f) || (Mono.Utc - f).TotalSeconds > 60)
                         try
                         {
-                            var np = Read(Http(Src + file, null)); np.key = k; np.Got = np.Used = DateTime.UtcNow; Net.Ok("snowtype"); failed.Remove(k);
-                            lock (have) { have.RemoveAll(x => x.key == k || (x.key != "latest" && (DateTime.UtcNow - x.Used).TotalMinutes > 5)); have.Add(np); }
+                            var np = Read(Http(Src + file, null)); np.key = k; np.Got = np.Used = Mono.Utc; Net.Ok("snowtype"); failed.Remove(k);
+                            lock (have) { have.RemoveAll(x => x.key == k || (x.key != "latest" && (Mono.Utc - x.Used).TotalMinutes > 5)); have.Add(np); }
                             if (ago == 0 && !np.Fresh) { Net.Fail("snowtype", "NOAA's newest file is from " + np.Valid.ToString("HH:mm") + " UTC"); return null; }
                             return np;
                         }
-                        catch (Exception ex) { if (failed.Count > 50) failed.Clear(); failed[k] = DateTime.UtcNow; Net.Fail("snowtype", ex.Message); }
+                        catch (Exception ex) { if (failed.Count > 50) failed.Clear(); failed[k] = Mono.Utc; Net.Fail("snowtype", ex.Message); }
                     return p != null && p.Fresh ? p : null;   // old news about what's falling is worse than none
                 }
             }
@@ -452,7 +452,7 @@ namespace CommsUnit
         static byte[] SnowGet(int z, int x, int y)
         {
             string file = Path.Combine(Dir, "snow", z.ToString(), x.ToString(), y + ".png");
-            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 60 && DateTime.UtcNow > forceUntil) return File.ReadAllBytes(file); } catch (Exception qx) { Noticed.Note(qx); }
+            try { if (File.Exists(file) && Mono.FileMinutes(file) < 60 && Mono.Utc > forceUntil) return File.ReadAllBytes(file); } catch (Exception qx) { Noticed.Note(qx); }
             try
             {
                 double n = Math.Pow(2, z), w = 40075016.68557849 / n, o = 20037508.342789244, minx = -o + x * w, maxy = o - y * w;
@@ -468,7 +468,7 @@ namespace CommsUnit
         public static void SnowTile(string path, Stream s)
         {
             var m = SnowRx.Match(path); if (!m.Success || int.Parse(m.Groups[1].Value) > 10) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
-            SnowAt = DateTime.UtcNow; HttpServer.Send(s, 200, "image/png", SnowGet(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value)));
+            SnowAt = Mono.Utc; HttpServer.Send(s, 200, "image/png", SnowGet(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value)));
         }
         // For the Roku, which can't stretch a tile itself: /wxr/0 (radar), /wxr/1 (radar with snow colors) and /wxg (snow on the
         // ground) at any zoom; past the sources' own detail, a piece of the bigger tile is enlarged.
@@ -479,8 +479,8 @@ namespace CommsUnit
             int x = int.Parse(m.Groups[3].Value), y = int.Parse(m.Groups[4].Value), max = m.Groups[1].Value == "wxg" ? 9 : 11, dz = Math.Max(0, z - max); byte[] png;
             try
             {
-                if (m.Groups[1].Value == "wxg") { SnowAt = DateTime.UtcNow; png = SnowGet(z - dz, x >> dz, y >> dz); }
-                else { RadarAt = DateTime.UtcNow; png = m.Groups[1].Value == "wxr/1" ? SnowRadar("nexrad-n0q-900913", z - dz, x >> dz, y >> dz) : RadarGet("nexrad-n0q-900913", z - dz, x >> dz, y >> dz); }
+                if (m.Groups[1].Value == "wxg") { SnowAt = Mono.Utc; png = SnowGet(z - dz, x >> dz, y >> dz); }
+                else { RadarAt = Mono.Utc; png = m.Groups[1].Value == "wxr/1" ? SnowRadar("nexrad-n0q-900913", z - dz, x >> dz, y >> dz) : RadarGet("nexrad-n0q-900913", z - dz, x >> dz, y >> dz); }
                 if (dz > 0 && png != EmptyPng)
                     using (var ms = new MemoryStream(png)) using (var src = new System.Drawing.Bitmap(ms)) using (var bm = new System.Drawing.Bitmap(256, 256, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
                     {
@@ -547,7 +547,7 @@ namespace CommsUnit
             catch (Exception qx) { Noticed.Note(qx); }
             HttpServer.Send(s, 200, "image/png", png, "Cache-Control: max-age=3600\r\n");
         }
-        public static bool TypeUsed { get { return (DateTime.UtcNow - PrecipType.Asked).TotalMinutes < 30; } }
+        public static bool TypeUsed { get { return (Mono.Utc - PrecipType.Asked).TotalMinutes < 30; } }
         public static object TypeValid() { var p = PrecipType.Newest(); return p == null || !p.Fresh ? null : (object)Jobs.Epoch(p.Valid); }
 
         // ---- Lightning: NOAA nowCOAST's 15-minute lightning strike density (about an 8 km grid, the Americas and Pacific),
@@ -560,14 +560,14 @@ namespace CommsUnit
         static string LtgLayer()
         {
             var fixedName = Settings.Get("wxLtgLayer"); if (!string.IsNullOrEmpty(fixedName)) return fixedName;
-            if (ltgLayer != null && (DateTime.UtcNow - ltgLayerAt).TotalHours < 24) return ltgLayer;
+            if (ltgLayer != null && (Mono.Utc - ltgLayerAt).TotalHours < 24) return ltgLayer;
             try
             {
                 var xml = Encoding.UTF8.GetString(Http(LtgBase + "?service=WMS&version=1.1.1&request=GetCapabilities", "application/xml"));
                 var names = System.Text.RegularExpressions.Regex.Matches(xml, @"<Name>([^<]+)</Name>").Cast<System.Text.RegularExpressions.Match>().Select(x => x.Groups[1].Value.Trim()).ToList();
                 var pick = names.FirstOrDefault(n => n.IndexOf("lightning", StringComparison.OrdinalIgnoreCase) >= 0 && n.IndexOf("density", StringComparison.OrdinalIgnoreCase) >= 0)
                     ?? names.FirstOrDefault(n => n.IndexOf("lightning", StringComparison.OrdinalIgnoreCase) >= 0 && n.Contains("_"));
-                if (pick != null) { ltgLayer = pick; ltgLayerAt = DateTime.UtcNow; return pick; }
+                if (pick != null) { ltgLayer = pick; ltgLayerAt = Mono.Utc; return pick; }
             }
             catch (Exception qx) { Noticed.Note(qx); }
             return ltgLayer ?? "ldn_lightning_strike_density";
@@ -578,10 +578,10 @@ namespace CommsUnit
             var m = LtgRx.Match(path);
             int z = m.Success ? int.Parse(m.Groups[1].Value) : 99;
             if (z > 10) { HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("no such tile")); return; }
-            LtgAt = DateTime.UtcNow;
+            LtgAt = Mono.Utc;
             int x = int.Parse(m.Groups[2].Value), y = int.Parse(m.Groups[3].Value);
             string file = Path.Combine(Dir, "lightning", z.ToString(), x.ToString(), y + ".png");
-            try { if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; } } catch (Exception qx) { Noticed.Note(qx); }
+            try { if (File.Exists(file) && Mono.FileMinutes(file) < 4 && Mono.Utc > forceUntil) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; } } catch (Exception qx) { Noticed.Note(qx); }
             try
             {
                 // the tile's corners in Web Mercator metres
@@ -600,7 +600,7 @@ namespace CommsUnit
             {
                 Net.Fail("lightning", ex.Message);
                 // Saved lightning shows while offline only while it's under 30 minutes old, so old strikes don't look current.
-                if (File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 30) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; }
+                if (File.Exists(file) && Mono.FileMinutes(file) < 30) { HttpServer.Send(s, 200, "image/png", File.ReadAllBytes(file)); return; }
                 HttpServer.Send(s, 200, "image/png", EmptyPng);
             }
         }
@@ -616,7 +616,7 @@ namespace CommsUnit
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             string key = string.Join(",", new[] { s, w, n, e }.Select(v => v.ToString("0.00", inv)));
             LtgView v0;
-            lock (ltgViews) { if (ltgViews.TryGetValue(key, out v0) && (DateTime.UtcNow - v0.At).TotalMinutes < 4 && DateTime.UtcNow > forceUntil) return v0; }
+            lock (ltgViews) { if (ltgViews.TryGetValue(key, out v0) && (Mono.Utc - v0.At).TotalMinutes < 4 && Mono.Utc > forceUntil) return v0; }
             double minx = w * 20037508.342789244 / 180, maxx = e * 20037508.342789244 / 180, miny = Y3857(s), maxy = Y3857(n);
             int W = 512, H = Math.Max(64, Math.Min(768, (int)Math.Round(512 * (maxy - miny) / Math.Max(1, maxx - minx))));
             string url = LtgBase + "?service=WMS&version=1.1.1&request=GetMap&layers=" + Uri.EscapeDataString(LtgLayer()) + "&styles=&srs=EPSG:3857&bbox="
@@ -626,7 +626,7 @@ namespace CommsUnit
                 var data = Http(url, "image/png");
                 if (data.Length < 8 || data[0] != 0x89) throw new Exception("not a picture");
                 Net.Ok("lightning");
-                var v = new LtgView { At = DateTime.UtcNow, W = W, H = H };
+                var v = new LtgView { At = Mono.Utc, W = W, H = H };
                 using (var ms = new MemoryStream(data)) using (var bmp = new System.Drawing.Bitmap(ms))
                     for (int y = 0; y < bmp.Height; y += 2) for (int x = 0; x < bmp.Width; x += 2)
                     {
@@ -640,13 +640,13 @@ namespace CommsUnit
             catch (Exception ex)
             {
                 Net.Fail("lightning", ex.Message);
-                lock (ltgViews) { if (ltgViews.TryGetValue(key, out v0) && (DateTime.UtcNow - v0.At).TotalMinutes < 30) return v0; }
+                lock (ltgViews) { if (ltgViews.TryGetValue(key, out v0) && (Mono.Utc - v0.At).TotalMinutes < 30) return v0; }
                 return null;
             }
         }
         public static Dictionary<string, object> LightningSpots(double s, double w, double n, double e, double lat, double lon)
         {
-            LtgAt = DateTime.UtcNow;
+            LtgAt = Mono.Utc;
             var res = new Dictionary<string, object>();
             var spots = new List<object>();
             if (!double.IsNaN(s) && n > s && e > w && n - s < 40 && e - w < 60)
@@ -706,22 +706,22 @@ namespace CommsUnit
         }
         // The Refresh button: fetch radar and warnings again now instead of waiting.
         static DateTime forceUntil = DateTime.MinValue;
-        public static void ForceRefresh() { radarValidAt = DateTime.MinValue; forceUntil = DateTime.UtcNow.AddSeconds(90); lock (ag) alertsFetched = DateTime.MinValue; ThreadPool.QueueUserWorkItem(_ => { try { RadarInfo(); Refresh(); } catch (Exception qx) { Noticed.Note(qx); } }); }
+        public static void ForceRefresh() { radarValidAt = DateTime.MinValue; forceUntil = Mono.Utc.AddSeconds(90); lock (ag) alertsFetched = DateTime.MinValue; ThreadPool.QueueUserWorkItem(_ => { try { RadarInfo(); Refresh(); } catch (Exception qx) { Noticed.Note(qx); } }); }
         // When the current radar picture was made (from IEM's metadata), saved for offline.
         static DateTime radarValidAt; static string radarValid;
         public static Dictionary<string, object> RadarInfo()
         {
             RadarUsedFlag = true;
             var demo = Demo.RadarValid(); if (demo != null) return new Dictionary<string, object> { { "valid", demo }, { "online", true }, { "recorded", true } };
-            if ((DateTime.UtcNow - radarValidAt).TotalMinutes >= 2 || radarValid == null)
+            if ((Mono.Utc - radarValidAt).TotalMinutes >= 2 || radarValid == null)
             {
                 try
                 {
                     var j = Encoding.UTF8.GetString(Http(Settings.Get("wxRadarMeta") ?? "https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json", "application/json"));
                     var d = Program.Json.DeserializeObject(j) as Dictionary<string, object>; var meta = d != null && d.ContainsKey("meta") ? d["meta"] as Dictionary<string, object> : null;
-                    if (meta != null && meta.ContainsKey("valid")) { radarValid = Convert.ToString(meta["valid"]); radarValidAt = DateTime.UtcNow; Net.Ok("radar"); try { Directory.CreateDirectory(Dir); File.WriteAllText(Path.Combine(Dir, "radar-valid.txt"), radarValid); } catch (Exception qx) { Noticed.Note(qx); } }
+                    if (meta != null && meta.ContainsKey("valid")) { radarValid = Convert.ToString(meta["valid"]); radarValidAt = Mono.Utc; Net.Ok("radar"); try { Directory.CreateDirectory(Dir); File.WriteAllText(Path.Combine(Dir, "radar-valid.txt"), radarValid); } catch (Exception qx) { Noticed.Note(qx); } }
                 }
-                catch (Exception ex) { Net.Fail("radar", ex.Message); radarValidAt = DateTime.UtcNow.AddMinutes(-1); try { if (radarValid == null && File.Exists(Path.Combine(Dir, "radar-valid.txt"))) radarValid = File.ReadAllText(Path.Combine(Dir, "radar-valid.txt")).Trim(); } catch (Exception qx) { Noticed.Note(qx); } }
+                catch (Exception ex) { Net.Fail("radar", ex.Message); radarValidAt = Mono.Utc.AddMinutes(-1); try { if (radarValid == null && File.Exists(Path.Combine(Dir, "radar-valid.txt"))) radarValid = File.ReadAllText(Path.Combine(Dir, "radar-valid.txt")).Trim(); } catch (Exception qx) { Noticed.Note(qx); } }
             }
             return new Dictionary<string, object> { { "valid", radarValid }, { "online", Net.Online }, { "types", TypeValid() } };
         }
@@ -746,17 +746,17 @@ namespace CommsUnit
         {
             lock (ag)
             {
-                if (alerts != null && (DateTime.UtcNow - alertsFetched).TotalMinutes < 5) return;
-                if (alerts == null) try { if (File.Exists(AlertFile)) { alerts = Parse(File.ReadAllText(AlertFile)); alertsFetched = File.GetLastWriteTimeUtc(AlertFile); if ((DateTime.UtcNow - alertsFetched).TotalMinutes < 5) return; } } catch (Exception qx) { Noticed.Note(qx); }
+                if (alerts != null && (Mono.Utc - alertsFetched).TotalMinutes < 5) return;
+                if (alerts == null) try { if (File.Exists(AlertFile)) { alerts = Parse(File.ReadAllText(AlertFile)); alertsFetched = Mono.Utc.AddMinutes(-Math.Min(1e6, Mono.FileMinutes(AlertFile))); if ((Mono.Utc - alertsFetched).TotalMinutes < 5) return; } } catch (Exception qx) { Noticed.Note(qx); }
             }
             try
             {
                 var text = Encoding.UTF8.GetString(Http(NwsBase + "/alerts/active?status=actual", "application/geo+json"));
                 var list = Parse(text); Net.Ok("alerts");
-                lock (ag) { alerts = list; alertsFetched = DateTime.UtcNow; }
+                lock (ag) { alerts = list; alertsFetched = Mono.Utc; }
                 try { Directory.CreateDirectory(Dir); File.WriteAllText(AlertFile, text); } catch (Exception qx) { Noticed.Note(qx); }
             }
-            catch (Exception ex) { Net.Fail("alerts", ex.Message); lock (ag) { alertsFetched = DateTime.UtcNow.AddMinutes(-4); if (alerts == null) alerts = new List<Dictionary<string, object>>(); } }
+            catch (Exception ex) { Net.Fail("alerts", ex.Message); lock (ag) { alertsFetched = Mono.Utc.AddMinutes(-4); if (alerts == null) alerts = new List<Dictionary<string, object>>(); } }
         }
         static List<Dictionary<string, object>> Parse(string text)
         {
@@ -779,7 +779,7 @@ namespace CommsUnit
         }
         public static Dictionary<string, object> Alerts(double s0, double w0, double n0, double e0, double? lat, double? lon)
         {
-            AlertsUsedFlag = true; AlertsAt = DateTime.UtcNow;
+            AlertsUsedFlag = true; AlertsAt = Mono.Utc;
             Refresh();
             List<Dictionary<string, object>> all; DateTime at; lock (ag) { all = alerts ?? new List<Dictionary<string, object>>(); at = alertsFetched; }
             var inView = new List<object>();
@@ -797,13 +797,13 @@ namespace CommsUnit
         static List<object> AtPoint(double lat, double lon)
         {
             string key = lat.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "," + lon.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-            if (key == atPtKey && (DateTime.UtcNow - atPtAt).TotalMinutes < 5) return atPt.Cast<Dictionary<string, object>>().Where(x => { DateTime t; return !DateTime.TryParse(S(x, "expires"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out t) || t > DateTime.UtcNow; }).Cast<object>().ToList();
+            if (key == atPtKey && (Mono.Utc - atPtAt).TotalMinutes < 5) return atPt.Cast<Dictionary<string, object>>().Where(x => { DateTime t; return !DateTime.TryParse(S(x, "expires"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out t) || t > DateTime.UtcNow; }).Cast<object>().ToList();
             try
             {
                 var list = Parse(Encoding.UTF8.GetString(Http(NwsBase + "/alerts/active?status=actual&point=" + key, "application/geo+json")));
-                atPt = list.Where(Live).Select(f => { var x = Slim(f); x.Remove("geometry"); return (object)x; }).ToList(); atPtAt = DateTime.UtcNow; atPtKey = key; Net.Ok("alerts");
+                atPt = list.Where(Live).Select(f => { var x = Slim(f); x.Remove("geometry"); return (object)x; }).ToList(); atPtAt = Mono.Utc; atPtKey = key; Net.Ok("alerts");
             }
-            catch (Exception ex) { Net.Fail("alerts", ex.Message); atPtAt = DateTime.UtcNow.AddMinutes(-4); }
+            catch (Exception ex) { Net.Fail("alerts", ex.Message); atPtAt = Mono.Utc.AddMinutes(-4); }
             return atPt;
         }
     }

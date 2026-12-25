@@ -357,7 +357,7 @@ namespace CommsUnit
             try
             {
                 long last; long.TryParse(Settings.Get("updLast") ?? "0", out last);
-                if (AutoCheck && Jobs.Now() - last > 55L * 60000) Check(false);   // 3.29: hourly
+                if (AutoCheck && Mono.Since(last) > 55L * 60000) Check(false);   // 3.29: hourly
                 if (AutoInstall && Available != null && !busy) { Log.Write("Updates: installing " + Available + " automatically"); Install(); }
             }
             catch (Exception ex) { Log.Write("Updates: " + ex.Message); }

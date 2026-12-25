@@ -53,13 +53,13 @@ namespace CommsUnit
                 if (left - 1 > 0) { p.Path[next + 1] = "WIDE" + n + "-" + (left - 1); p.Used = next; }
                 else { p.Path[next + 1] = "WIDE" + n; p.Used = next + 1; }
             }
-            string key = conn + "|" + p.Src + ">" + p.Dst + ":" + p.Info; long now = Jobs.Now();
+            string key = conn + "|" + p.Src + ">" + p.Dst + ":" + p.Info; long now = Mono.Ms;
             lock (seen)
             {
                 long t; if (seen.TryGetValue(key, out t) && now - t < 30000) return;
                 seen[key] = now; if (seen.Count > 500) foreach (var k in seen.Where(x => now - x.Value > 30000).Select(x => x.Key).ToList()) seen.Remove(k);
             }
-            if (send(p.Frame())) { Count++; LastAt = now; Detail = ""; Log.Write("Digipeated " + p.Src + ">" + p.Dst + "," + p.PathText(true)); Events.Publish(new Dictionary<string, object> { { "type", "digi" }, { "src", p.Src }, { "path", p.PathText(true) } }); }
+            if (send(p.Frame())) { Count++; LastAt = Jobs.Now(); Detail = ""; Log.Write("Digipeated " + p.Src + ">" + p.Dst + "," + p.PathText(true)); Events.Publish(new Dictionary<string, object> { { "type", "digi" }, { "src", p.Src }, { "path", p.PathText(true) } }); }
         }
     }
 
@@ -78,7 +78,7 @@ namespace CommsUnit
         public static void OnRf(string text)
         {
             var p = RfPkt.Parse(text); if (p == null) return;
-            long now = Jobs.Now();
+            long now = Mono.Ms;
             lock (heardRf) heardRf[p.Src] = now;
             if (!On) return;
             if (DireWolfIgateOn()) { Detail = "Dire Wolf's own IGate is still on in direwolf.conf, so CommsUnit isn't gating"; return; }
@@ -96,7 +96,7 @@ namespace CommsUnit
             int gt = line.IndexOf('>'), colon = line.IndexOf(':'); if (gt <= 0 || colon < gt) return;
             string src = line.Substring(0, gt).ToUpperInvariant(), info = line.Substring(colon + 1);
             if (info.Length < 11 || info[0] != ':' || info[10] != ':') return;
-            string to = info.Substring(1, 9).Trim().ToUpperInvariant(); long now = Jobs.Now();
+            string to = info.Substring(1, 9).Trim().ToUpperInvariant(); long now = Mono.Ms;
             string me = (Station.Call() ?? "").ToUpperInvariant();
             if (to == me || src == me || to.StartsWith("BLN") || to.StartsWith("NWS")) return;
             lock (heardRf)
@@ -304,8 +304,8 @@ namespace CommsUnit
         }
         static string ReadText(System.IO.Ports.SerialPort sp, int ms)
         {
-            var sb = new StringBuilder(); var t0 = DateTime.UtcNow; var buf = new byte[512];
-            while ((DateTime.UtcNow - t0).TotalMilliseconds < ms)
+            var sb = new StringBuilder(); var t0 = Mono.Utc; var buf = new byte[512];
+            while ((Mono.Utc - t0).TotalMilliseconds < ms)
             {
                 try { int n = sp.Read(buf, 0, buf.Length); for (int i = 0; i < n; i++) sb.Append((char)buf[i]); } catch (TimeoutException) { } catch { break; }
             }
@@ -356,10 +356,10 @@ namespace CommsUnit
                     Set("mode", "ok"); Set("modeDetail", "No text reply, which is what a TNC in KISS mode does.");
                 }
                 Set("step", "listen"); listening = true;
-                var t0 = DateTime.UtcNow; var frame = new MemoryStream(); bool inFrame = false, esc = false; var buf = new byte[512];
-                while ((DateTime.UtcNow - t0).TotalSeconds < listenSec)
+                var t0 = Mono.Utc; var frame = new MemoryStream(); bool inFrame = false, esc = false; var buf = new byte[512];
+                while ((Mono.Utc - t0).TotalSeconds < listenSec)
                 {
-                    Set("left", listenSec - (int)(DateTime.UtcNow - t0).TotalSeconds);
+                    Set("left", listenSec - (int)(Mono.Utc - t0).TotalSeconds);
                     if (sp == null) { Thread.Sleep(250); continue; }
                     int n = 0; try { n = sp.Read(buf, 0, buf.Length); } catch (TimeoutException) { continue; }
                     for (int i = 0; i < n; i++)
@@ -624,9 +624,9 @@ namespace CommsUnit
                     kv[a.Groups[1].Value] = a.Groups[2].Value.Trim('"');
                 string v; if (kv.TryGetValue("sendto", out v) && v.ToUpperInvariant().StartsWith("IG")) return;   // that beacon goes to the internet only
                 double every = 10; if (kv.TryGetValue("every", out v)) every = Mins(v, 10);
-                if (DateTime.UtcNow < nextBeacon) return;
-                if (nextBeacon == DateTime.MinValue) { nextBeacon = DateTime.UtcNow.AddMinutes(kv.TryGetValue("delay", out v) ? Mins(v, 1) : 1); return; }
-                nextBeacon = DateTime.UtcNow.AddMinutes(Math.Max(1, every));
+                if (Mono.Utc < nextBeacon) return;
+                if (nextBeacon == DateTime.MinValue) { nextBeacon = Mono.Utc.AddMinutes(kv.TryGetValue("delay", out v) ? Mins(v, 1) : 1); return; }
+                nextBeacon = Mono.Utc.AddMinutes(Math.Max(1, every));
                 var inv = System.Globalization.CultureInfo.InvariantCulture; double lat, lon;
                 if (!kv.TryGetValue("lat", out v) || !double.TryParse(v, System.Globalization.NumberStyles.Float, inv, out lat)) return;
                 if (!kv.TryGetValue("long", out v) || !double.TryParse(v, System.Globalization.NumberStyles.Float, inv, out lon)) return;

@@ -225,9 +225,9 @@ namespace CommsUnit
             lock (gate)
             {
                 var k = keeps[which]; if (!k.Want) return;
-                if ((DateTime.UtcNow - k.Started).TotalMinutes >= 5) k.Fails = 0;   // it ran well before this
+                if ((Mono.Utc - k.Started).TotalMinutes >= 5) k.Fails = 0;   // it ran well before this
                 wait = Waits[Math.Min(k.Fails, Waits.Length - 1)]; k.Fails++; tell = k.Why != why || k.Fails <= 1;
-                k.Why = why; k.Next = DateTime.UtcNow.AddSeconds(wait); k.Started = DateTime.UtcNow;
+                k.Why = why; k.Next = Mono.Utc.AddSeconds(wait); k.Started = Mono.Utc;
             }
             if (tell) Log.Write("SDR: " + which + " decoder: " + why + "; trying again in " + wait + " seconds, then less often");
             Changed();
@@ -238,10 +238,10 @@ namespace CommsUnit
             if (Interlocked.Exchange(ref keeping, 1) == 1) return;
             try
             {
-                bool look = (DateTime.UtcNow - lookAt).TotalSeconds >= 30; if (look) lookAt = DateTime.UtcNow;
+                bool look = (Mono.Utc - lookAt).TotalSeconds >= 30; if (look) lookAt = Mono.Utc;
                 foreach (var w in new[] { "adsb", "ais" })
                 {
-                    bool due; lock (gate) { var k = keeps[w]; due = k.Want && DateTime.UtcNow >= k.Next; if (due) k.Next = DateTime.MaxValue; }
+                    bool due; lock (gate) { var k = keeps[w]; due = k.Want && Mono.Utc >= k.Next; if (due) k.Next = DateTime.MaxValue; }
                     if (due) { try { Launch(w); } catch (Exception ex) { Later(w, ex.Message); } continue; }
                     // A decoder can hang on after its SDR is pulled out. Twice in a row, so one bad look doesn't count.
                     if (!look || !Running(w)) continue;
@@ -257,7 +257,7 @@ namespace CommsUnit
         public static void Start(string which)
         {
             if (!keeps.ContainsKey(which ?? "")) throw new Exception("unknown decoder");
-            lock (gate) { keeps[which] = new Keep { Want = true, Started = DateTime.UtcNow }; if (keeper == null) keeper = new Timer(_ => KeepGoing(), null, 1000, 1000); }
+            lock (gate) { keeps[which] = new Keep { Want = true, Started = Mono.Utc }; if (keeper == null) keeper = new Timer(_ => KeepGoing(), null, 1000, 1000); }
             try { Launch(which); }
             catch (Exception ex) { if (ex is SdrGone) Later(which, ex.Message); else lock (gate) keeps[which].Want = false; throw; }
         }
@@ -287,7 +287,7 @@ namespace CommsUnit
                 bool mine; lock (gate) { Process cur; mine = procs.TryGetValue(which, out cur) && cur == p; if (mine) procs.Remove(which); }
                 if (mine) Later(which, "it stopped by itself (exit code " + code + ")"); else Changed();   // not mine: it was stopped here
             };
-            lock (gate) { procs[which] = p; tails[which] = q; keeps[which].Started = DateTime.UtcNow; keeps[which].Why = ""; keeps[which].Absent = 0; }
+            lock (gate) { procs[which] = p; tails[which] = q; keeps[which].Started = Mono.Utc; keeps[which].Why = ""; keeps[which].Absent = 0; }
             try { p.Start(); } catch { lock (gate) procs.Remove(which); throw; }
             p.BeginOutputReadLine(); p.BeginErrorReadLine();
             if (!Wanted(which)) End(which);   // stopped while it was starting
@@ -557,7 +557,7 @@ namespace CommsUnit
                         if (sp == null && tc == null) Open();
                         // Every other time without the restart, for a board already put in its loader by hand.
                         if (tryN % 2 == 0) ToLoader();
-                        for (int i = 0; i < 5; i++) { byte[] d; if (Ask(0x08, hello, 0, 150, out d) != null) { Thread.Sleep(50); while (Packet(DateTime.UtcNow.AddMilliseconds(50)) != null) { } return; } }
+                        for (int i = 0; i < 5; i++) { byte[] d; if (Ask(0x08, hello, 0, 150, out d) != null) { Thread.Sleep(50); while (Packet(Mono.Utc.AddMilliseconds(50)) != null) { } return; } }
                     }
                     catch (UnauthorizedAccessException) { if (tryN == 0) throw; Dispose(); Thread.Sleep(700); }
                     catch (Exception) { if (tryN == 5) throw; Dispose(); Thread.Sleep(700); }   // the port can go away for a moment when the board restarts
@@ -597,7 +597,7 @@ namespace CommsUnit
                 foreach (var x in head.Concat(BitConverter.GetBytes(sum)).Concat(data)) { if (x == 0xC0) { o.Add(0xDB); o.Add(0xDC); } else if (x == 0xDB) { o.Add(0xDB); o.Add(0xDD); } else o.Add(x); }
                 o.Add(0xC0); var raw = o.ToArray();
                 if (sp != null) sp.Write(raw, 0, raw.Length); else tc.GetStream().Write(raw, 0, raw.Length);
-                var end = DateTime.UtcNow.AddMilliseconds(ms);
+                var end = Mono.Utc.AddMilliseconds(ms);
                 for (; ; )
                 {
                     var p = Packet(end); d = new byte[0]; if (p == null) return null;
@@ -623,7 +623,7 @@ namespace CommsUnit
                     next = have = 0;
                     if (sp != null) { try { have = sp.Read(buf, 0, buf.Length); } catch (TimeoutException) { } }
                     else if (tc.Client.Poll(20000, SelectMode.SelectRead)) { have = tc.GetStream().Read(buf, 0, buf.Length); if (have == 0) throw new Exception("unplugged"); }
-                    if (have == 0 && DateTime.UtcNow > end) return -1;
+                    if (have == 0 && Mono.Utc > end) return -1;
                 }
                 return buf[next++];
             }
@@ -725,17 +725,17 @@ namespace CommsUnit
                 {
                     using (var port = new UsbPort(com))
                     {
-                        DateTime good = DateTime.UtcNow; var line = new StringBuilder(); var buf = new byte[4096];
+                        DateTime good = Mono.Utc; var line = new StringBuilder(); var buf = new byte[4096];
                         while (g == gen)
                         {
                             int n = port.Read(buf);
                             for (int i = 0; i < n; i++)
                             {
                                 if (buf[i] != 10) { if (line.Length < 8192) line.Append((char)buf[i]); continue; }
-                                if (Line(line.ToString().Trim())) { good = UsbLast = DateTime.UtcNow; told = ""; SetUsb("connected", com); }
+                                if (Line(line.ToString().Trim())) { good = Mono.Utc; UsbLast = DateTime.UtcNow; told = ""; SetUsb("connected", com); }
                                 line.Length = 0;
                             }
-                            if ((DateTime.UtcNow - good).TotalSeconds > 20) SetUsb("error", com + " is open, but no Remote ID data comes from it. Is it the right port, and does the board have its Remote ID program?");
+                            if ((Mono.Utc - good).TotalSeconds > 20) SetUsb("error", com + " is open, but no Remote ID data comes from it. Is it the right port, and does the board have its Remote ID program?");
                         }
                     }
                 }

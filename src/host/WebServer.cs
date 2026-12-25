@@ -971,6 +971,7 @@ namespace CommsUnit
                                 else if (act == "gpx") { SendJson(s, new Dictionary<string, object> { { "text", GpsFeed.Gpx() } }); return; }
                                 else if (act == "newTrack") GpsFeed.NewTrack();
                                 else if (act == "fakeSlow") GpsFeed.FakeSlow(Convert.ToDouble(b["ms"]));
+                                else if (act == "fakeSkew" && Devices.Fake) Mono.FakeSkew = Convert.ToInt64(b["ms"]);
                                 else
                                 {
                                     foreach (var k in new[] { "follow", "smart", "track", "share", "shareTime" }) if (b.ContainsKey(k)) Settings.Set("gps" + char.ToUpperInvariant(k[0]) + k.Substring(1), Bool(b, k) ? "true" : "false");
