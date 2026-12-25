@@ -488,6 +488,8 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 - **Outbox:** goes out with the next session. **Send/receive** runs one now.
 - **Sent** and **Archive**.
 
+**Deleting a message:** open it and press **Delete** (3.63.1). It goes to the Archive; from the Inbox or your own folders, **Undo** puts it back. To remove it for good, open it in the **Archive** and press **Delete** there. A message still in the Outbox has **Withdraw** instead: it isn't sent, and goes to the Archive. Deleting removes only this station's copy.
+
 **Writing:** **New message**, or **Reply**, **Reply all** or **Forward** on a message. Addresses can be callsigns, tactical addresses or email addresses, separated by commas. Replies show under the message they answer.
 
 **The page (3.46.3):** on the left, **New message**, then a box with **Send/receive by**, what's waiting to go, and one green button; below it the folders. The right side shows one thing at a time: a folder's messages, a message, a new message, the gateway list or the session.

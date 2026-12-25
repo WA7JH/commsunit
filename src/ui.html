@@ -8973,7 +8973,7 @@ var WLM = {
     if (m.box === 'review' || m.box === 'out') h += `<button class="btn sm" data-wla="archive">Withdraw</button>`;
     else if (!mineF) h += `<span class="small muted">Filed by ${esc(m.filedBy)}: only they can take it out.</span>`;
     else {
-      if (m.box !== 'archive') h += `<button class="btn sm" data-wla="archive">Archive</button>`; else h += `<button class="btn sm ghost" data-wla="delete">Delete</button>`;
+      if (m.box !== 'archive') h += `<button class="btn sm" data-wla="archive">Archive</button><button class="btn sm ghost" data-wla="trash" title="Takes it out of here. It stays in the Archive until you delete it there.">Delete</button>`; else h += `<button class="btn sm ghost" data-wla="delete">Delete</button>`;
       const to = (inF || m.box === 'archive' ? [{id:'in', name:'Inbox'}] : []).concat((this.folders || []).filter(f => f.id !== m.box));
       h += `<span class="wlmv"><button class="btn sm" type="button" data-wlmv aria-expanded="${!!this.mvOpen}">Move to folder ▾</button>${this.mvOpen ? `<div class="wlmenu">${to.map(f => `<button type="button" data-wlto="${esc(f.id)}">${esc(f.name)}${f.share && f.share !== 'none' ? ' <span class="muted">(shared)</span>' : ''}</button>`).join('')}<div class="nf"><label class="small muted" for="wlmvNew">New folder</label><input id="wlmvNew" maxlength="40" placeholder="Folder name"><button class="btn sm primary" type="button" data-wlmvnew>Create and move</button></div></div>` : ''}</span>`;
     }
@@ -8981,12 +8981,12 @@ var WLM = {
     el.innerHTML = h;
   },
   // 3.46.3: move a message, and offer to undo it
-  async moveTo(to){
-    const m = this.cur, from = m.box; this.mvOpen = false;
+  async moveTo(to, said){
+    const m = this.cur, from = m.box, text = said || 'Moved to ' + this.boxName(to) + '.'; this.mvOpen = false;
     const go = async (a, b) => a === b ? null : /^f-/.test(b) ? this.call('fileTo', {box:a, mid:m.mid, folder:b}) : /^f-/.test(a) ? this.call('unfile', {mid:m.mid, folder:a, to:b}) : b === 'archive' ? this.call('archive', {box:a, mid:m.mid}) : this.call('toInbox', {mid:m.mid});
     try {
       await go(from, to); const back = from === 'in' || from === 'archive' || /^f-/.test(from);
-      await this.showList(); if (back) { this.undo = {text:'Moved to ' + this.boxName(to) + '.', run: () => go(to, from)}; this.renderList(); } else toast('Moved to ' + this.boxName(to) + '.');
+      await this.showList(); if (back) { this.undo = {text, run: () => go(to, from)}; this.renderList(); } else toast(text);
     } catch(e){ toast(e.message, true); this.renderActs(); }
   },
   async act(a){
@@ -9005,6 +9005,7 @@ var WLM = {
       if (a === 'approve'){ await this.call('approve', {mid: m.mid, from: ($('#wlApFrom') || {}).value}); toast('Approved: it goes out with the next session.'); }
       if (a === 'decline'){ const why = await ASK.text('Why is it declined? The sending station sees this note.', ''); if (why === null) return; await this.call('decline', {mid: m.mid, why}); }
       if (a === 'archive' && m.box !== 'review' && m.box !== 'out') { await this.moveTo('archive'); return; }
+      if (a === 'trash') { await this.moveTo('archive', 'Deleted. It stays in the Archive until you delete it there.'); return; }
       if (a === 'archive' || a === 'delete'){ if (a === 'delete' && !await ASK.yes('Delete this message for good?')) return; await this.call(a, {box: m.box, mid: m.mid}); }
       await this.showList();
     } catch(e){ toast(e.message, true); }

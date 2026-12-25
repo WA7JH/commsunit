@@ -351,6 +351,26 @@ def main(browser, a, b):
         ev("()=>go('setup')"); wait(lambda: ev('()=>CF.loaded'), 'no configuration'); ev("()=>{CF.text+='\\n# test';cfDirty()}"); pa.wait_for_timeout(300); assert c('#cfSave') == 'rgb(176, 38, 255)', c('#cfSave')
         ev("()=>{CF.text=CF.saved;cfDirty()}"); pa.wait_for_timeout(300); assert c('#cfSave') != 'rgb(176, 38, 255)'
 
+    @check('Winlink: Delete on a message, Undo, and delete for good')
+    def _():
+        box = lambda b: os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', b)
+        def put(b, mid):
+            os.makedirs(box(b), exist_ok=True)
+            with open(os.path.join(box(b), mid + '.b2f'), 'wb') as f: f.write(f'Mid: {mid}\r\nBody: 5\r\nDate: 2026/12/24 18:00\r\nFrom: K7ABC\r\nTo: W7TST\r\nSubject: Test {mid}\r\n\r\nHello\r\n'.encode())
+        at = lambda b, mid: os.path.exists(os.path.join(box(b), mid + '.b2f'))
+        put('in', 'TESTMSG00001'); put('sent', 'TESTMSG00002')
+        def show(b, mid):
+            ev("b=>{go('winlink');return WLM.showList(b)}", b); pa.click(f'[data-wlmid={mid}]'); pa.wait_for_selector('#wlActs button')
+        show('in', 'TESTMSG00001')
+        if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + 'wl1.png')
+        pa.click('#wlActs [data-wla=trash]'); pa.wait_for_selector('[data-wlundo]')
+        if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + 'wl2.png')
+        assert at('archive', 'TESTMSG00001') and not at('in', 'TESTMSG00001'), 'not in the Archive'
+        pa.click('[data-wlundo]'); wait(lambda: at('in', 'TESTMSG00001') and not at('archive', 'TESTMSG00001'), 'Undo did not put it back')
+        show('sent', 'TESTMSG00002'); pa.click('#wlActs [data-wla=trash]'); wait(lambda: at('archive', 'TESTMSG00002') and not at('sent', 'TESTMSG00002'), 'a sent message stayed')
+        show('archive', 'TESTMSG00002'); assert not pa.query_selector('#wlActs [data-wla=trash]')
+        ev("()=>{window.__yes=ASK.yes;ASK.yes=async()=>true}"); pa.click('#wlActs [data-wla=delete]'); wait(lambda: not at('archive', 'TESTMSG00002'), 'not deleted for good'); ev("()=>{ASK.yes=window.__yes}")
+
     @check('weather notices come in full')
     def _():
         r = wait(lambda: (lambda x: x if x['atStation'] else None)(a.api('/api/wx/alerts?s=47&w=-123&n=48&e=-122&lat=47.6&lon=-122.6')), 'no notice', 30)['atStation'][0]

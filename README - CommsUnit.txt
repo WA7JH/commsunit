@@ -1016,6 +1016,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.63.1
+--------------------
+- Winlink messages have a Delete button next to Archive. Before, Delete only
+  showed once a message was in the Archive. A deleted message goes to the
+  Archive, with Undo for the Inbox and your own folders; delete it there to
+  remove it for good.
+
 What's new in 3.63.0
 --------------------
 - Less on the map: Geofences, List, Weather and Address roll up into one Tools
