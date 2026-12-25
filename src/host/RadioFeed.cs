@@ -212,7 +212,7 @@ namespace CommsUnit
             if (ptt == "cat" || (Connections.S(c, "iface") != "tnc" && (ptt == "rts" || ptt == "dtr"))) l.Add(Connections.S(c, "pttPort"));
             return l.Where(p => p.StartsWith("COM", StringComparison.OrdinalIgnoreCase)).ToList();
         }
-        static string AprsPort()
+        public static string AprsPort()
         {
             if (KissTnc.Enabled) return KissTnc.Com;
             try

@@ -125,6 +125,7 @@ const CONN = {
     const sh = typeof SHIPS !== 'undefined' && SHIPS.cfg;
     if (sh && (sh.on || (sh.source && sh.source !== 'off')) && sh.source !== 'sdr') out.push(card('Ships', 'AIS', 'From ' + esc((sh.aisHost || 'the network') + (sh.aisPort ? ':' + sh.aisPort : '')), 'radio:Ships (AIS)'));
     if (typeof DRONES !== 'undefined' && DRONES.cfg && DRONES.cfg.url) { const c = DRONES.cfg; out.push(card('Drones', 'Remote ID', 'From ' + esc(DRONES.listHost()), 'radio:Drones (Remote ID)', c.netState === 'error' ? `<span class="bad">● ${esc(c.netDetail)}</span>` : c.netState === 'connected' ? `<span class="ok">● Connected</span> <span>${DRONES.heard('Network list')}</span>` : '<span>○ Connecting…</span>', c.netState === 'error')); }
+    if (typeof GPSF !== 'undefined') out.push(GPSF.card(card));
     if ($('#wxsOn') && $('#wxsOn').checked) out.push(card('Weather', 'Tempest', 'Your Tempest, read over your own network', 'page:weather'));
     return out.join('');
   },
@@ -725,6 +726,7 @@ $('#connAdd').onchange = async () => {
   if (v === 'ais') { CFM.show('radio'); CFM.openSection('Ships (AIS)'); return; }
   if (v === 'drones' || v === 'dronesusb') { CFM.show('radio'); CFM.openSection('Drones (Remote ID)'); DRONES.add(v === 'drones' ? 'list' : 'usb'); return; }
   if (v === 'wx') { go('weather'); return; }
+  if (v === 'gps') { GPSF.add(); return; }
   if (v === 'data') { if (!devLoaded) await loadDevices(); CONN.open(null); return; }
   if (v === 'aprs') { CFM.opened.add('APRS'); CFM.roll(); if (!devLoaded) await loadDevices(); CONN.render(); CONN.openAprs(); return; }
   if (v === 'isrx') { await CONN.isAdd(false); return; }

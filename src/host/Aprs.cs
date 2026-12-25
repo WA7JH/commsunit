@@ -193,16 +193,19 @@ namespace CommsUnit
                 gpsPort = tracker && gm != null ? gm.Groups[1].Value : null; gpsBaud = gm != null && gm.Groups[2].Success ? int.Parse(gm.Groups[2].Value) : 4800;
                 var sm = lines.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"^\s*SMARTBEACON(?:ING)?\s+(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).FirstOrDefault(m => m.Success);
                 smart = sm != null ? sm.Groups[1].Value.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries) : null;
-                if (gpsPort != null) GpsReader.Want(gpsPort, gpsBaud); else GpsReader.Want(null, 0);
+                if (gpsPort != null && !GpsFeed.Owns(gpsPort)) GpsReader.Want(gpsPort, gpsBaud); else GpsReader.Want(null, 0);
                 var now = DateTime.UtcNow;
                 foreach (var b in list)
                 {
                     string v; DateTime t;
                     lock (next) { if (!next.TryGetValue(b.Text, out t)) { next[b.Text] = now.AddMinutes(Mins(b.Kv.TryGetValue("delay", out v) ? v : null, 1)); continue; } }
                     if (b.Kind == "TBEACON") { TrackerTick(b, now); continue; }
+                    // 3.65.0: with a GPS feed the position beacon goes out from where you are, more often on the move
+                    var live = b.Kind == "PBEACON" ? GpsFeed.Where() : null;
+                    if (live != null && GpsFeed.Smart && GpsFeed.Follow) { if (GpsFeed.BeaconDue(b.Text, live, now)) Send(b, InfoFor(b, live)); continue; }
                     if (now < t) continue;
                     lock (next) next[b.Text] = now.AddMinutes(Math.Max(0.5, Mins(b.Kv.TryGetValue("every", out v) ? v : null, 10)));
-                    Send(b, InfoFor(b, null));
+                    Send(b, InfoFor(b, live));
                 }
                 lock (next) foreach (var k in next.Keys.Where(k => !list.Any(b => b.Text == k)).ToList()) next.Remove(k);
             }
@@ -234,7 +237,7 @@ namespace CommsUnit
         static DateTime lastTrack = DateTime.MinValue; static double lastCrs = -1;
         static void TrackerTick(B b, DateTime now)
         {
-            var fix = GpsReader.Fix; if (fix == null) { Detail = GpsReader.Error ?? "Waiting for a GPS fix"; return; }
+            var fix = GpsFeed.Owns(gpsPort) ? GpsFeed.Where() : GpsReader.Fix; if (fix == null) { Detail = GpsReader.Error ?? "Waiting for a GPS fix"; return; }
             double mph = fix.ContainsKey("spd") ? Convert.ToDouble(fix["spd"]) * 1.15078 : 0, crs = fix.ContainsKey("crs") ? Convert.ToDouble(fix["crs"]) : -1;
             double gapMin; string v; bool turn = false;
             if (smart != null && smart.Length >= 7)
@@ -272,8 +275,10 @@ namespace CommsUnit
         }
         // Position as an object record for ObjectBeacons.Position, or null if none is set. It comes from the Station settings, in the
         // order the page reads them. The copy kept with the internet beacon is only a last resort: it's as old as its last save (3.62.4).
-        public static Dictionary<string, object> Pos()
+        // 3.65.0: a GPS feed moves the station; live: false gives the fixed place in the settings.
+        public static Dictionary<string, object> Pos(bool live = true)
         {
+            var gps = live ? GpsFeed.Where() : null;
             var c = IsBeacon.Cfg(); double lat = 0, lon = 0; var inv = System.Globalization.CultureInfo.InvariantCulture; var f = System.Globalization.NumberStyles.Float;
             string sym = S(c, "sym"), comment = S(c, "comment"), conf = Conf(), v; bool got = false;
             var pb = System.Text.RegularExpressions.Regex.Match(conf, @"^[ \t]*PBEACON[ \t]+(.*)$", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -290,7 +295,8 @@ namespace CommsUnit
                 var m = System.Text.RegularExpressions.Regex.Match(kept != null ? "# CommsUnit location: " + kept : conf, @"^# (?:CommsUnit|Dire Wolf Studio) location: (\S+) (\S+)", System.Text.RegularExpressions.RegexOptions.Multiline);
                 got = m.Success && double.TryParse(m.Groups[1].Value, f, inv, out lat) && double.TryParse(m.Groups[2].Value, f, inv, out lon);
             }
-            if (!got && !(double.TryParse(S(c, "lat"), f, inv, out lat) && double.TryParse(S(c, "lon"), f, inv, out lon))) return null;
+            if (!got && !(double.TryParse(S(c, "lat"), f, inv, out lat) && double.TryParse(S(c, "lon"), f, inv, out lon)) && gps == null) return null;
+            if (gps != null) { lat = Convert.ToDouble(gps["lat"]); lon = Convert.ToDouble(gps["lon"]); }
             if (sym.Length != 2) sym = "/-";
             return new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", sym }, { "comment", comment.Length > 43 ? comment.Substring(0, 43) : comment } };
         }
@@ -1321,7 +1327,7 @@ namespace CommsUnit
     static class IsBeacon
     {
         static Timer timer;
-        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 60000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); Geofences.Init(); WlMail.Init(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(5000); Saver.Refresh(); try { WinService.FixLinks(); } catch (Exception ex) { Log.Write("Shortcuts: couldn't check them: " + ex.Message); } }); }
+        public static void Init() { timer = new Timer(_ => Tick(), null, 60000, 30000); KissTnc.InitBeacon(); Backup.Init(); Bulletins.Init(); Tempest.Init(); Startup.Migrate(); DataLinks.Init(); Links.Init(); Updater.Init(); MapShare.Init(); Geofences.Init(); WlMail.Init(); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(5000); Saver.Refresh(); try { WinService.FixLinks(); } catch (Exception ex) { Log.Write("Shortcuts: couldn't check them: " + ex.Message); } }); }
         public static Dictionary<string, object> Cfg()
         {
             try { var j = Settings.Get("isBeacon"); return string.IsNullOrEmpty(j) ? new Dictionary<string, object>() : Program.Json.Deserialize<Dictionary<string, object>>(j); }
@@ -1344,7 +1350,9 @@ namespace CommsUnit
             int every; int.TryParse(S(c, "every"), out every);
             if (every <= 0 || !AprsIs.TxEnabled || !AprsIs.Verified || Beacons.PositionToInternet) return;
             long last; long.TryParse(S(c, "last"), out last);
-            if (Jobs.Now() - last < every * 60000L - 30000) return;
+            var live = GpsFeed.Follow && GpsFeed.Smart ? GpsFeed.Where() : null;
+            if (live != null) { if (!GpsFeed.BeaconDue("is", live, DateTime.UtcNow)) return; }
+            else if (Jobs.Now() - last < every * 60000L - 30000) return;
             var err = SendNow(); if (err != null) Log.Write("APRS-IS beacon: " + err);
         }
     }

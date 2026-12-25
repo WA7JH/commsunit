@@ -949,7 +949,31 @@ namespace CommsUnit
                     case "/api/adapters": SendJson(s, Adapters.List()); return;
                     case "/api/settings": AppSettings(r, s); return;
                     case "/api/geocode": Geocode(r, s); return;
-                    case "/api/gps": { int bd = 0; if (r.Q.ContainsKey("baud")) int.TryParse(r.Q["baud"], out bd); SendJson(s, Gps.Read(r.Q.ContainsKey("source") ? r.Q["source"] : "windows", bd)); return; }
+                    case "/api/gpsfeed":   // 3.65.0
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string act = Str(b, "action");
+                                if (act == "setClock") GpsFeed.SetNow();
+                                else if (act == "gpx") { SendJson(s, new Dictionary<string, object> { { "text", GpsFeed.Gpx() } }); return; }
+                                else if (act == "newTrack") GpsFeed.NewTrack();
+                                else if (act == "fakeSlow") GpsFeed.FakeSlow(Convert.ToDouble(b["ms"]));
+                                else
+                                {
+                                    foreach (var k in new[] { "follow", "smart", "track", "share", "shareTime" }) if (b.ContainsKey(k)) Settings.Set("gps" + char.ToUpperInvariant(k[0]) + k.Substring(1), Bool(b, k) ? "true" : "false");
+                                    if (b.ContainsKey("clock")) Settings.Set("gpsClock", Str(b, "clock") == "set" ? "set" : "warn");
+                                    if (b.ContainsKey("posFrom")) Settings.Set("gpsPosFrom", Str(b, "posFrom") ?? "");
+                                    if (b.ContainsKey("com")) { string c = (Str(b, "com") ?? "").Trim(), who = c.Length > 0 ? Connections.PortUser(c) : null; if (who != null) throw new Exception(c + " belongs to " + who + ". Pick the GPS's own port."); Settings.Set("gpsCom", c); Settings.Set("gpsBaud", Str(b, "baud") ?? "0"); GpsFeed.Apply(); }
+                                    if (b.ContainsKey("share") || b.ContainsKey("shareTime") || b.ContainsKey("clock") || b.ContainsKey("com")) ThreadPool.QueueUserWorkItem(_ => { try { Links.StatusNow(); } catch (Exception qx) { Noticed.Note(qx); } });
+                                }
+                            }
+                            SendJson(s, GpsFeed.Get()); return;
+                        }
+                    case "/api/gps": if (r.Q.ContainsKey("source") && GpsFeed.Owns(r.Q["source"]))
+                        {
+                            var g = GpsFeed.Get(); if (!(g["fix"] is bool && (bool)g["fix"])) throw new Exception("The GPS feed on " + r.Q["source"] + " has no fix right now."); SendJson(s, new Dictionary<string, object> { { "lat", g["lat"] }, { "lon", g["lon"] }, { "alt", g["alt"] }, { "sats", g["inUse"] }, { "source", "GPS on " + r.Q["source"] } }); return;
+                        }
+                        { int bd = 0; if (r.Q.ContainsKey("baud")) int.TryParse(r.Q["baud"], out bd); SendJson(s, Gps.Read(r.Q.ContainsKey("source") ? r.Q["source"] : "windows", bd)); return; }
                     case "/leaflet.js": ServeResource(s, "leaflet.js", "text/javascript; charset=utf-8"); return;
                     case "/leaflet.css": ServeResource(s, "leaflet.css", "text/css; charset=utf-8"); return;
                     case "/icon.png": ServeResource(s, "icon.png", "image/png"); return;

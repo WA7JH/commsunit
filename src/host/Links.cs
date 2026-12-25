@@ -494,11 +494,47 @@ namespace CommsUnit
         public static void TestRf(string text) { if (!Devices.Fake) return; var m = RfLine.Match(text); if (m.Success) RfCache.Add(m.Groups[2].Value.TrimEnd(), Jobs.Now()); OnRf(text); }
 
         // ---- station status
+        public static bool Linked { get { if (!on) return false; lock (gate) return peers.Values.Any(x => x.Sess != null); } }
+        public static void StatusNow() { SendStatus(); }
+        static Dictionary<string, object> GpsField(Dictionary<string, object> st) { return st != null && st.ContainsKey("gps") ? st["gps"] as Dictionary<string, object> : null; }
+        // A linked station's shared GPS, while it's fresh.
+        public static Dictionary<string, object> GpsOf(string id)
+        {
+            lock (stations) { Dictionary<string, object> s; if (!stations.TryGetValue(id, out s)) return null; var g = GpsField(s); return g != null && J(g, "has") == "True" && g.ContainsKey("lat") && g["lat"] != null && Jobs.Now() - L(s, "heard") < 150000 ? g : null; }
+        }
+        public static List<object> GpsPeers()
+        {
+            var hops = on ? Hops() : new Dictionary<string, int>(); var res = new List<object>();
+            lock (stations) foreach (var s in stations.Values.Where(x => J(x, "id") != MyId && hops.ContainsKey(J(x, "id"))).OrderBy(x => J(x, "name")))
+                res.Add(new Dictionary<string, object> { { "id", J(s, "id") }, { "name", J(s, "name") }, { "call", J(s, "call") }, { "age", Jobs.Now() - L(s, "heard") }, { "gps", GpsField(s) } });
+            return res;
+        }
+        class TimeTry { public double Rtt, Off; } static readonly Dictionary<string, List<TimeTry>> tries = new Dictionary<string, List<TimeTry>>();
+        static double NowMs { get { return (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; } }
+        // Asks a directly linked CommsUnit with a GPS for the time, eight times, and keeps the answer with the shortest trip.
+        public static void AskTime()
+        {
+            if (!on) return; Peer p = null; List<Peer> ps; lock (gate) ps = peers.Values.Where(x => x.Sess != null).OrderBy(x => x.Rtt < 0 ? 9999 : x.Rtt).ToList();
+            foreach (var x in ps) { var g = GpsOf(x.Id); if (g != null && J(g, "time") == "True") { p = x; break; } } if (p == null) return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                lock (tries) tries[p.Id] = new List<TimeTry>();
+                for (int i = 0; i < 8; i++) { var s = p.Sess; if (s == null) return; s.Send(new Dictionary<string, object> { { "t", "timeQ" }, { "a", NowMs } }); Thread.Sleep(200); }
+                Thread.Sleep(1200); TimeTry best; lock (tries) { best = tries[p.Id].OrderBy(x => x.Rtt).FirstOrDefault(); tries.Remove(p.Id); }
+                if (best != null && best.Rtt < 2000) GpsFeed.PeerTime(p.Name, best.Off);
+            });
+        }
+        static void OnTime(Peer p, Dictionary<string, object> m)
+        {
+            double t4 = NowMs, a = Convert.ToDouble(m["a"]), b = Convert.ToDouble(m["b"]), c = Convert.ToDouble(m["c"]);
+            lock (tries) { List<TimeTry> l; if (tries.TryGetValue(p.Id, out l)) l.Add(new TimeTry { Rtt = (t4 - a) - (c - b), Off = ((b - a) + (c - t4)) / 2 }); }
+        }
         static void SendStatus()
         {
             try { AprsIs.RefreshLinkFilter(); } catch (Exception qx) { Noticed.Note(qx); }
             if (!on) return; lastStatus = Jobs.Now();
-            var pos = Station.Pos(); List<string> links; lock (gate) links = peers.Values.Where(x => x.Sess != null).Select(x => x.Id).ToList();
+            var pos = Station.Pos(GpsFeed.Share); List<string> links;   // not the live place when this GPS isn't shared
+             lock (gate) links = peers.Values.Where(x => x.Sess != null).Select(x => x.Id).ToList();
             var kt = KissTnc.Current;
             var d = new Dictionary<string, object> {
                 { "call", Station.Call() ?? "" }, { "name", MyName }, { "ver", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) },
@@ -509,7 +545,7 @@ namespace CommsUnit
                 { "gw", IsGateway }, { "gwDecline", GwDeclined },
                 { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" || Program.Unattended },
                 { "objCall", IsNc ? (Settings.Get("ncObjCall") ?? "") : "" }, { "myObjCall", ObjectCall() ?? "" },
-                { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" } };
+                { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" }, { "gps", GpsFeed.ForLinks() } };
             Originate("status", "status", null, d, "s:" + MyId);
         }
         static Dictionary<string, object> Status(Dictionary<string, object> env, Dictionary<string, object> d, string via, int hops)
@@ -525,6 +561,10 @@ namespace CommsUnit
             {
                 case "ping": s.Send(new Dictionary<string, object> { { "t", "pong" }, { "at", msg.ContainsKey("at") ? msg["at"] : 0 } }); return;
                 case "pong": long at; if (long.TryParse(J(msg, "at"), out at)) s.Pong(at); return;
+                // 3.65.0: the time from a GPS on this station, asked for the way NTP does: when it was asked, when it arrived here,
+                // when the answer left. The one asking takes the network's delay out. Older CommsUnits ignore the question.
+                case "timeQ": { double t2, t3; bool ok = GpsFeed.Time(out t2); if (ok) { GpsFeed.Time(out t3); s.Send(new Dictionary<string, object> { { "t", "timeR" }, { "a", msg["a"] }, { "b", t2 }, { "c", t3 } }); } return; }
+                case "timeR": OnTime(p, msg); return;
                 case "item": break;
                 default: return;
             }

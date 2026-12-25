@@ -128,11 +128,18 @@ namespace CommsUnit
             var same = names.Where(x => string.Equals(x, want, StringComparison.OrdinalIgnoreCase)).ToList(); if (same.Count > 0) return same[0];
             var part = names.Where(x => x.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0).Distinct().ToList(); return part.Count == 1 ? part[0] : "";
         }
+        // The connection a COM port belongs to, or null (3.65.0: for the GPS).
+        public static string PortUser(string port)
+        {
+            foreach (var c in List()) foreach (var k in new[] { "tncCom", "pttPort" }) if (string.Equals(S(c, k), port, StringComparison.OrdinalIgnoreCase) && (k == "tncCom" ? S(c, "iface") == "tnc" : S(c, "ptt") != "vox")) return S(c, "name");
+            return string.Equals(DeviceWatch.AprsPort(), port, StringComparison.OrdinalIgnoreCase) ? AprsName : null;
+        }
         public static string DeviceClash(System.Collections.IEnumerable list)
         {
             var cards = new Dictionary<string, string>(); var ports = new Dictionary<string, string>();
             var aprsDev = Dev(AprsDevice()); if (aprsDev.Length > 0 && aprsDev != "udp:7355") cards[aprsDev] = AprsName;
             if (KissTnc.Enabled && !KissTnc.Com.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase)) ports[Dev(KissTnc.Com)] = AprsName;
+            if (GpsFeed.On) ports[Dev(GpsFeed.Com)] = "the GPS";
             foreach (var c in list.OfType<Dictionary<string, object>>())
             {
                 string nm = S(c, "name"), a = Dev(S(c, "adevIn")), p = S(c, "iface") == "tnc" ? Dev(S(c, "tncCom")) : S(c, "ptt") == "vox" ? "" : Dev(S(c, "pttPort")); string other;

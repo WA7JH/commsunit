@@ -3,7 +3,7 @@ const CFM = {
     {id:'station', name:'Station', h:['Station','Client ports','Backup and restore','Go-kit','Map pack','Windows service','Share the map','Updates']},
     // 3.48.0: Connections holds radios, feeds and links (APRS-IS, aircraft, ships, SDR receivers) and ports for other
     // programs; Other CommsUnits has its own entry. The old Aircraft and ships entry is gone (its sections moved here).
-    {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','Aircraft (ADS-B)','Ships (AIS)','Drones (Remote ID)','SDR receivers','APRS from an SDR','Ports for other programs','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
+    {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','Aircraft (ADS-B)','Ships (AIS)','Drones (Remote ID)','GPS','SDR receivers','APRS from an SDR','Ports for other programs','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
     {id:'link', name:'Other CommsUnits', h:['Other CommsUnits']},
     {id:'aprs', name:'APRS', h:['Beacon','Answering queries','Tactical names','Digipeater','Internet gateway']},
     {id:'wl', name:'Winlink', h:['Winlink']},
@@ -84,6 +84,7 @@ const CFM = {
       'Aircraft (ADS-B)':{opt:true, set:!!adsbOn, sum:() => ADSB.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (ADSB.cfg.host || 'the network') + ((ADSB.cfg.feeds || []).length ? ' + ' + ADSB.cfg.feeds.length + ' more' : ''), add:'Aircraft (ADS-B)'},
       'Ships (AIS)':{opt:true, set:!!aisOn, sum:() => SHIPS.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From the network', add:'Ships (AIS)'},
       'Drones (Remote ID)':{opt:true, set:typeof DRONES !== 'undefined' && !!(DRONES.cfg && DRONES.cfg.on), sum:() => DRONES.sources(), add:'Drones (Remote ID)'},
+      'GPS':{opt:true, set:typeof GPSF !== 'undefined' && GPSF.on(), sum:() => GPSF.status()[1].replace(/^. /, ''), add:'GPS receiver'},
       'APRS from an SDR':{opt:true, set:rx, sum:() => { const a = SDRUI.st.aprs; return 'Receive only · SDR ' + (a.index + 1) + ' on ' + a.freq + ' MHz' + (a.running ? ' · listening' : ''); }, add:'APRS, receive only, from an SDR'},
       'SDR receivers on this computer':{opt:true, set:!!((ADSB.cfg && ADSB.cfg.source === 'sdr') || (SHIPS.cfg && SHIPS.cfg.source === 'sdr')), sum:() => 'Feeding ' + [ADSB.cfg && ADSB.cfg.source === 'sdr' ? 'aircraft' : '', SHIPS.cfg && SHIPS.cfg.source === 'sdr' ? 'ships' : ''].filter(Boolean).join(' and '), add:'SDR receivers on this computer'}
     };

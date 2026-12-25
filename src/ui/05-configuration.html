@@ -158,14 +158,14 @@
     </div>
 
     <div class="panel" id="connPanel">
-      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option><option value="dronesusb">Drone receiver (Remote ID, ESP32-S3)</option><option value="aprssdr">APRS, receive only, from an SDR (no license needed)</option></optgroup><optgroup label="A feed or link over the network"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="drones">Drones feed (Remote ID)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option></optgroup></select></span></h2>
+      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option><option value="dronesusb">Drone receiver (Remote ID, ESP32-S3)</option><option value="aprssdr">APRS, receive only, from an SDR (no license needed)</option></optgroup><optgroup label="A feed or link"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="drones">Drones feed (Remote ID)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option><option value="gps">GPS receiver (position and time)</option></optgroup></select></span></h2>
       <p class="muted small" id="connIntro" style="margin:-4px 0 10px">A connection is a radio, how it connects (a radio sound modem, a TNC, or direct to the radio) and what it's for: APRS, Winlink or Packet; ADS-B or AIS for an SDR; Remote ID for a drone receiver. A radio CommsUnit can tune can share functions; any other radio has one.</p>
       <div id="connNotice" class="note" hidden style="margin-bottom:10px"></div>
       <h3 class="conn-h">Radios</h3>
       <div id="connFilt" class="chips conn-filt" role="group" aria-label="Show connections for" hidden></div>
       <div id="connList" class="conn-list"></div>
       <div id="connWiz" class="conn-wiz" hidden></div>
-      <h3 class="conn-h">Feeds and links <span class="muted small" style="font-weight:400">: data that arrives over a network</span></h3>
+      <h3 class="conn-h">Feeds and links <span class="muted small" style="font-weight:400">: data that comes in from the network, or from a GPS on this computer</span></h3>
       <div id="feedList" class="conn-list"></div>
     </div>
   <div class="panel" id="isTxPanel">
@@ -282,6 +282,42 @@
       <div class="field"><label class="l" for="shsPath">Path</label><input id="shsPath" class="mono" value="WIDE2-1"></div>
     </div>
     <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="shsSave">Save</button></div>
+  </div>
+  <div class="panel" id="gpsPanel">
+    <h2>GPS</h2>
+    <p class="hint" id="gpsSrc" style="margin-top:-4px"></p>
+    <div class="note warn" id="gpsNote" hidden></div>
+    <div class="fields" id="gpsPick" style="grid-template-columns:2fr 1fr auto auto;align-items:end">
+      <div class="field"><label class="l" for="gpsCom">GPS receiver on this computer</label><select id="gpsCom"></select></div>
+      <div class="field"><label class="l" for="gpsBaud">Speed</label><select id="gpsBaud"><option value="0">Find it</option><option>4800</option><option>9600</option><option>38400</option><option>115200</option></select></div>
+      <button class="btn primary save" type="button" id="gpsSave">Save</button><button class="btn ghost" type="button" id="gpsRemove">Remove</button>
+    </div>
+    <div class="gpsg" id="gpsLive">
+      <div class="gstack">
+        <div class="gb"><h3>Sky view</h3><svg class="gsky" id="gpsSky" viewBox="0 0 320 320" role="group" aria-label="Satellites overhead, north at the top"></svg>
+          <div class="gleg" id="gpsLeg"></div><div class="ginfo" id="gpsInfo" aria-live="polite"></div></div>
+        <div class="gb"><h3>Signal strength</h3><div class="gbars" id="gpsBars"></div></div>
+      </div>
+      <div class="gstack">
+        <div class="gkv" id="gpsKv"></div>
+        <div class="gb"><h3>What to do with it</h3>
+          <label class="gsw"><input type="checkbox" data-gps="follow" data-nosave><span><b>Follow me on the map</b><span class="hint">The station moves with the GPS. The grid square for Winlink and HF moves too.</span></span></label>
+          <label class="gsw"><input type="checkbox" data-gps="smart" data-nosave><span><b>Smart beaconing</b><span class="hint" id="gpsBcn"></span></span></label>
+          <label class="gsw"><input type="checkbox" data-gps="track" data-nosave><span><b>Record my track</b><span class="hint" id="gpsTrk"></span></span></label>
+          <div class="row" style="gap:8px;margin-top:6px"><button class="btn sm" type="button" id="gpsGpx">Save my track (GPX file)</button><button class="btn sm ghost" type="button" id="gpsNew">Start a new track</button></div></div>
+      </div>
+    </div>
+    <div class="gpsg" id="gpsBoth">
+      <div class="gb" id="gpsClockBox"><h3>This PC's clock</h3><p class="hint" id="gpsClk" style="margin:0 0 4px"></p>
+        <label class="gsw"><input type="radio" name="gpsClock" value="set" data-nosave><span><b id="gpsSetT">Set it from the GPS</b><span class="hint" id="gpsClkSet"></span></span></label>
+        <label class="gsw"><input type="radio" name="gpsClock" value="warn" data-nosave><span><b>Only warn me when it's off</b><span class="hint">By more than 1 second. For a PC that gets good time from the internet.</span></span></label>
+        <button class="btn sm" type="button" id="gpsSetNow" style="margin-top:6px">Set the clock now</button></div>
+      <div class="gb"><h3>Share with my CommsUnits</h3>
+        <div id="gpsShareBox"><label class="gsw"><input type="checkbox" data-gps="share" data-nosave><span><b>Share this GPS with linked CommsUnits</b><span class="hint" id="gpsShS"></span></span></label>
+        <label class="gsw"><input type="checkbox" data-gps="shareTime" data-nosave><span><b>Share the time too</b><span class="hint">They can set their clocks from your GPS. The network's delay is measured and taken out.</span></span></label></div>
+        <div id="gpsPeers"></div>
+        <div class="field" id="gpsFromBox" style="margin-top:10px"><label class="l" for="gpsFrom">Use a linked CommsUnit's position for this station</label><select id="gpsFrom" data-nosave></select><span class="hint">Only when both are at the same place.</span></div></div>
+    </div>
   </div>
   <div class="panel" id="dronePanel">
     <h2>Drones (Remote ID)</h2>

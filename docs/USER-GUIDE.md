@@ -384,6 +384,20 @@ This is on by default. When another station sends `?APRSP`, `?APRST`/`?PING?`, `
 
 Under **Connections**, in **Feeds and links** (3.48; before, a menu entry of their own). These sections set where aircraft and ships come from, CommsUnit's own tags, ship names and automatic sending to APRS. See [Aircraft](#8-aircraft), [Ships](#9-ships-ferries-buoys-and-lights) and [SDR receivers](#11-sdr-receivers-on-this-computer).
 
+### GPS (3.65)
+
+A USB GPS receiver gives CommsUnit your position and the exact time, with no internet needed. **Add a connection › GPS receiver**, pick its COM port and press **Save**. CommsUnit finds the speed by itself. The first fix can take a few minutes, with a clear view of the sky.
+
+- **Sky view:** every satellite the receiver sees, with north at the top. The middle is straight up and the edge is the horizon. Filled ones are in use. Click one for its height, direction and signal.
+- **Follow me on the map:** the station moves with the GPS, everywhere CommsUnit uses its position: the map, beacons, distances, and the grid square for Winlink and HF. Parked, it holds still instead of wandering. If the fix is lost, the last good place stays. While you drive, the map moves to keep you in view, unless you've just dragged it.
+- **Smart beaconing:** your position beacon goes out by speed (every 1½ minutes at 60 mph, up to 10 minutes when slow), at each turn, and every 30 minutes when parked. It uses the position beacon under **APRS**, by radio or internet, so that has to be on. Off, the beacon keeps its usual schedule, still from where you are.
+- **Record my track:** off at first. **Save my track** writes a GPX file, which nearly every mapping program can open. Tracks stay on this computer for 30 days.
+- **This PC's clock:** **Only warn me when it's off** (the default) tells you when it's more than a second off. **Set it from the GPS** corrects it when it's more than half a second off. Windows needs administrator rights for that: CommsUnit has them when it runs as a Windows service; otherwise press **Set the clock now** and Windows asks you. A USB GPS is usually good to a few tenths of a second.
+- **Share with my CommsUnits:** linked CommsUnits see where you are, live, on their map. With **Share the time too**, one without a GPS can set its clock from yours; the network's delay is measured and taken out. The time comes from a CommsUnit you're linked with directly. Nothing goes out without a good fix. Sharing is on at first, and only with CommsUnits you've linked.
+- **On a CommsUnit without a GPS,** the same window shows the shared one: choose whether to set the clock from it, and whether to use its position too, when both are at the same place.
+
+The older way for a mobile station, a GPS under **Beacon** in the APRS settings, still works. Use one or the other for the same receiver.
+
 ---
 
 ## 4. The Station page

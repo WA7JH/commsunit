@@ -1017,6 +1017,25 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.65.0
+--------------------
+- GPS: plug a USB GPS receiver into this computer and add it under Configuration,
+  Connections, Add a connection, GPS receiver. Its window shows a live sky view of
+  the satellites, their signals, your position, grid square, speed and direction.
+- Follow me on the map: the station moves with the GPS, and so does the grid square
+  for Winlink and HF. Parked, it holds still.
+- Smart beaconing: your position beacon goes out more often on the move and at each
+  turn, and every 30 minutes when parked.
+- Record my track, and save it as a GPX file for other mapping programs. Off at
+  first. Tracks stay on this computer.
+- The exact time, with no internet: CommsUnit warns when this computer's clock is
+  off by more than a second. It can set the clock too, if you choose that. Windows
+  needs administrator rights for it, which CommsUnit has as a Windows service.
+- Linked CommsUnits see each other's live position on the map, and one without a
+  GPS can set its clock from another's. One at the same place can use its position
+  too. Sharing is on at first, with linked CommsUnits only; turn it off in the GPS
+  window.
+
 What's new in 3.64.0
 --------------------
 - Every connection shows a green RX when it can receive, and a red TX when it can

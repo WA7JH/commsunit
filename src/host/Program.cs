@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.64.0.0")]
+[assembly: AssemblyVersion("3.65.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.64.0.0")]
+[assembly: AssemblyFileVersion("3.65.0.0")]
 
 namespace CommsUnit
 {
@@ -68,6 +68,7 @@ namespace CommsUnit
             // 3.44: run from a go-kit (portable.txt next to the exe): settings, mail and maps live in the kit's data folder
             Portable = File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "portable.txt"));
             if (Portable) AppDataDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
+            if (args.Length == 2 && args[0] == "--shift-clock") return GpsFeed.ShiftArg(args[1]);   // Set the clock now, with the administrator rights Windows just asked for
             if (args.Length == 6 && args[0] == "--check-map") return MapPack.Check(args);   // the release build tests map packs with this
             for (int i = 0; i < args.Length; i++)
             {
@@ -256,7 +257,7 @@ namespace CommsUnit
             }
             else Log.Write("Self-test OK");
 
-            DeviceWatch.Init();
+            DeviceWatch.Init(); GpsFeed.Init();
             try { Connections.Migrate(); } catch (Exception ex) { Log.Write("Connections: couldn't move to the 3.32 layout: " + ex.Message); }
             // A serial KISS TNC that's been set up starts on its own, like Dire Wolf with a sound card.
             if (Background || Settings.Get("autoStart") == "true" || (KissTnc.Enabled && !string.IsNullOrEmpty(Settings.Get("kissCom")) && Settings.Get("kissAuto") != "false"))
@@ -398,7 +399,7 @@ namespace CommsUnit
     static class ProblemReport
     {
         static readonly System.Text.RegularExpressions.Regex Secret = new System.Text.RegularExpressions.Regex("pass|pin|token|secret|licen|^wlMps$|key", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        static readonly string[] Plain = { "acTypeLookup", "adsb", "adsbMode", "adsbSource", "aisProto", "aisShow", "aisSource", "aisWebOn", "autoAnswer", "autoRestart", "autoStart", "clock", "clockUtc", "digiMode", "droneSource", "historyDays", "igOn", "igTx",
+        static readonly string[] Plain = { "acTypeLookup", "adsb", "adsbMode", "adsbSource", "aisProto", "aisShow", "aisSource", "aisWebOn", "autoAnswer", "autoRestart", "autoStart", "clock", "clockUtc", "digiMode", "droneSource", "gpsClock", "gpsCom", "gpsFollow", "gpsShare", "gpsSmart", "gpsTrack", "historyDays", "igOn", "igTx",
             "isRxConn", "isTx", "keepRunning", "kissBaud", "linkOn", "mapPackMode", "offlineMode", "purpose", "shareOn", "sharePort", "stdPorts", "svcTray", "tncType", "unattended", "units", "updAuto", "wlAprsShare", "wlArdop", "wlAuto", "wlVia", "wxOn" };
         static string Scrub(string t)
         {

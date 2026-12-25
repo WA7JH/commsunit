@@ -424,6 +424,42 @@ def main(browser, a, b):
         pb.wait_for_selector('.leaflet-popup [data-y]'); assert 'Move SHELTER 1 for Field 1?' in pb.inner_text('.leaflet-popup-content'); pb.click('.leaflet-popup [data-y]')
         wait(lambda: abs(a.api('/api/objects')['objects'][0]['lat'] - 47.6) > .001, 'the owner did not move it')
 
+    @check('GPS: sky, place, clock, track, and sharing with a linked copy')
+    def _():
+        nmea = os.path.join(work, 'gps.txt')
+        def put(lat, lon, spd=0.0, crs=0.0, fix=True):
+            d = lambda v, w: f'{int(abs(v)):0{w}d}{(abs(v) % 1) * 60:07.4f}'
+            with open(nmea + '.new', 'w') as f: f.write('\n'.join([f"$GNRMC,{{T}},{'A' if fix else 'V'},{d(lat, 2)},N,{d(lon, 3)},W,{spd},{crs},{{D}},,,A*00", f"$GNGGA,{{T}},{d(lat, 2)},N,{d(lon, 3)},W,{1 if fix else 0},07,0.9,64.5,M,-18.0,M,,*00",
+                '$GNGSA,A,3,05,12,18,25,,,,,,,,,1.5,0.9,1.2,1*00', '$GNGSA,A,3,66,76,82,,,,,,,,,,1.5,0.9,1.2,2*00', '$GPGSV,2,1,05,05,71,040,46,12,55,128,44,18,34,300,39,25,62,235,45,1*00', '$GPGSV,2,2,05,31,14,190,,1*00', '$GLGSV,1,1,03,66,48,330,40,76,27,150,34,82,11,265,19,1*00', '']))
+            os.replace(nmea + '.new', nmea)
+        put(47.6512, -122.6987); g = lambda c=a: c.api('/api/gpsfeed'); home = a.api('/api/stationpos')
+        a.api('/api/gpsfeed', {'com': 'file:' + nmea, 'baud': '0', 'track': True}); wait(lambda: g()['fix'], 'no fix'); x = g()
+        assert abs(x['lat'] - 47.6512) < 1e-4 and abs(x['lon'] + 122.6987) < 1e-4 and x['mode'] == 3 and x['inUse'] == 7, x
+        assert {(s['s'], s['n']) for s in x['sats'] if s['use']} == {('G', 5), ('G', 12), ('G', 18), ('G', 25), ('R', 66), ('R', 76), ('R', 82)} and len(x['sats']) == 8, x['sats']
+        p = a.api('/api/stationpos'); assert abs(p['lat'] - 47.6512) < 1e-4, ('the station did not move', p); wait(lambda: abs((ev('()=>MY.lat') or 0) - 47.6512) < 1e-4, 'the window did not follow')
+        ev("()=>{go('setup');CFM.show('radio');CONN.load();CFM.openSection('GPS')}"); wait(lambda: ev("()=>$$('#gpsSky .sat').length") == 8, 'no satellites drawn'); assert ev("()=>$('#gpsPanel').scrollWidth<=$('#gpsPanel').clientWidth+1"), 'too wide'
+        ev("()=>$('[data-sat=G12]').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); assert 'GPS 12: 55° above the horizon, toward the SE. Signal 44 dB, in use.' == pa.inner_text('#gpsInfo'), pa.inner_text('#gpsInfo')
+        wait(lambda: '7 satellites in use' in (ev("()=>($(`[data-conn='feed:GPS']`)||{}).textContent") or ''), 'no card')
+        if os.environ.get('SHOT'): pa.set_viewport_size({'width': 1366, 'height': 1700}); pa.wait_for_timeout(500); pa.locator('#gpsPanel').screenshot(path=os.environ['SHOT'] + 'gps.png'); pa.set_viewport_size({'width': 1366, 'height': 768})
+        # parked, the place holds still; on the move it follows, and the track grows
+        put(47.65121, -122.69871); time.sleep(2.5); assert g()['lat'] == x['lat'], 'it wanders while parked'
+        for i in range(1, 4): put(47.6512 + i * .001, -122.6987, 25.0, 1.0); time.sleep(1.3)
+        t = g(); assert abs(t['lat'] - 47.6542) < 1e-4 and t['track']['pts'] >= 3 and .2 < t['track']['km'] < .5, t['track']; gpx = a.api('/api/gpsfeed', {'action': 'gpx'})['text']; assert gpx.count('<trkpt') == g()['track']['pts'] and '<ele>64.5</ele>' in gpx
+        # the linked copy sees it live, and gets the time from it
+        gb = lambda: next((q['gps'] for q in g(b)['peers'] if q['name'] == 'Field 1'), None) or {}
+        wait(lambda: gb().get('fix') and abs(gb()['lat'] - 47.6542) < 1e-3, 'the linked copy does not see it', 40)
+        pm = b.page(browser); ev("()=>go('map')", p=pm); wait(lambda: ev("()=>{if(!MAP.map)return false;MAP.map.setView([47.6542,-122.6987],13);return [...document.querySelectorAll('#mapBox .commsunit')].some(e=>/Field 1/.test(e.textContent))}", p=pm), 'the moving copy is not on the map', 40)
+        if os.environ.get('SHOT'): pm.wait_for_timeout(800); pm.screenshot(path=os.environ['SHOT'] + 'gpsmap.png')
+        pm.context.close(); wait(lambda: g(b)['clock']['off'] is not None and g(b)['clock']['src'], 'no shared time', 40); assert abs(g(b)['clock']['off']) < 400, g(b)['clock']
+        a.api('/api/gpsfeed', {'action': 'fakeSlow', 'ms': 2400}); wait(lambda: 2000 < (g()['clock']['off'] or 0) < 2500, 'a slow clock was not noticed', 30); wait(lambda: 2000 < (g(b)['clock']['off'] or 0) < 2600, 'the shared time did not carry it', 90)
+        a.api('/api/gpsfeed', {'clock': 'set'}); wait(lambda: g()['clock']['set'] and g()['clock']['off'] is not None and abs(g()['clock']['off']) < 400, 'the clock was not set', 60)
+        # no fix: no time goes out, and the last good place stays
+        put(47.1, -122.1, fix=False); wait(lambda: not g()['fix'], 'still a fix', 20); assert abs(a.api('/api/stationpos')['lat'] - 47.6542) < 1e-3; wait(lambda: not gb().get('time'), 'time still offered', 40)
+        # not shared: the linked copy has only the fixed place
+        a.api('/api/gpsfeed', {'share': False}); wait(lambda: not gb().get('has') and 'lat' not in gb(), 'still shared', 40)
+        os.remove(nmea); wait(lambda: g()['state'] == 'lost', 'unplugged was not noticed', 20)
+        a.api('/api/gpsfeed', {'com': '', 'share': True, 'clock': 'warn'}); assert a.api('/api/stationpos') == home, 'the station did not go back'
+
     @check('setting up a connection: each step starts at its top')
     def _():
         ev("()=>go('setup')"); pa.wait_for_timeout(600); ev("()=>{CFM.show('radio');CONN.open()}"); pa.wait_for_timeout(300)
