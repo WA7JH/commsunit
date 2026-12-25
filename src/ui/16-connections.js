@@ -916,7 +916,7 @@ const OREQ = {
     Object.keys(this.marks).forEach(k => { if (!pend.some(r => r.id === k)) { this.marks[k].remove(); delete this.marks[k]; } });
     pend.forEach(r => {
       if (this.marks[r.id]) return; const o = r.obj || {}, z = MAP.sz();
-      const icon = L.divIcon({className:'aprs oreq', html:`<div style="outline:3px solid #69BE28;outline-offset:2px;border-radius:50%;animation:oreqpulse 1.4s infinite">${symHtml((o.sym || '/r')[0], (o.sym || '/r')[1], z)}</div>`, iconSize:[z, z], iconAnchor:[z/2, z/2], popupAnchor:[0, -z/2]});
+      const icon = L.divIcon({className:'aprs oreq', html:`<div style="outline:3px solid #69BE28;outline-offset:2px;border-radius:50%;animation:oreqpulse 1.4s infinite">${symArt((o.sym || '/r')[0], (o.sym || '/r')[1], z)}</div>`, iconSize:[z, z], iconAnchor:[z/2, z/2], popupAnchor:[0, -z/2]});
       const m = L.marker([+o.lat, +o.lon], {icon, zIndexOffset:2000}).addTo(MAP.map);
       m.bindPopup(`<div class="pp"><div class="pp-t">${esc(r.fromName)} asks to ${r.kill ? 'remove' : 'publish'} <b>${esc(r.name)}</b></div><div class="pp-m">${esc(o.comment || '')}</div><input class="mono" data-oreqnote="${esc(r.id)}" placeholder="Note if you deny (what to change)" style="width:100%;margin:6px 0"><div class="pp-a"><a href="#" class="pp-b" data-oreqok="${esc(r.id)}">Approve</a><a href="#" class="pp-b" data-oreqno="${esc(r.id)}">Deny</a></div></div>`);
       this.marks[r.id] = m;

@@ -430,6 +430,15 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .bub.me small.bad{color:var(--red)}
 .thread .compose{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
 .sym{display:inline-block;position:relative;vertical-align:middle;flex:none}
+/* 3.67.0: our own APRS symbols: windows light up at night, and the campfire flickers */
+.sym .apw{fill:#F3E6C4}
+.sym.apnight .apw{fill:#FFD66B;filter:drop-shadow(0 0 calc(1.6px*var(--lf,1)) #FFC870)}
+.sym .apfire{transform-box:fill-box;transform-origin:50% 100%}
+.sym .apfire{animation:ac-camp .9s ease-in-out infinite}
+.sym .apglow{animation:ac-campglow .9s ease-in-out infinite}
+@keyframes ac-camp{0%,100%{transform:none}25%{transform:scale(.9,1.12) skewX(-4deg)}50%{transform:scale(1.06,.9)}75%{transform:scale(.94,1.08) skewX(5deg)}}
+@keyframes ac-campglow{50%{opacity:.18}}
+@media (prefers-reduced-motion: reduce){.sym .apfire,.sym .apglow{animation:none}}
 .mapbar{flex-wrap:wrap;gap:10px}
 .mapbar select.sm{width:auto;padding:4px 28px 4px 8px;font-size:13px;height:auto}
 .leaflet-div-icon.aprs{background:none;border:0}
@@ -709,6 +718,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .conn-vara ol{margin:6px 0 0 18px;padding:0;font-size:12.5px;color:var(--muted);line-height:1.6}
 .wxa{color:#111820}
 #mapBox.dark .wxa{color:#fff}
+:is(.symboth,.osymgrid,.symbtn,.objrow,.mlico,.ovl-i) .wxa{color:#fff}
 .pp-h{display:flex;gap:10px;align-items:center;padding-right:18px}
 .pp-i{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;background:var(--pp-btn)}
 .pp-hd{min-width:0}
@@ -743,8 +753,9 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .ackey .only{font-size:11.5px;color:var(--faint);text-decoration:none;margin-left:2px}
 .ackey .only:hover{color:var(--ink)}
 .ackey .only.on{color:var(--accent)}
-.osymgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:4px;max-height:220px;overflow:auto;padding:6px;background:var(--well);border:1px solid var(--line);border-radius:var(--r-sm)}
-.osymgrid button{background:none;border:1px solid transparent;border-radius:6px;padding:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;min-width:0}
+.symboth{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}.symboth>div{display:flex;align-items:center;gap:12px;background:var(--well);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 12px;font-size:13px;min-height:58px}.symboth>div>:first-child{flex:none}
+.osymgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:4px;max-height:220px;overflow:auto;padding:6px;background:var(--well);border:1px solid var(--line);border-radius:var(--r-sm)}
+.osymgrid button{gap:9px;background:none;border:1px solid transparent;border-radius:6px;padding:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;min-width:0}
 .osymgrid button:hover{border-color:var(--line2);background:var(--raised)}
 .osymgrid button.on{border-color:var(--accent);background:var(--raised)}
 .osymgrid .none{grid-column:1/-1;color:var(--ink2);font-size:13px;padding:8px}

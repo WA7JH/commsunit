@@ -47,7 +47,7 @@ const OBJ = {
   async load(){ try { const r = await api('/api/objects'); MAP.objs = r.objects||[]; this.render(); MAP.drawObjs(); LOGV.load(); } catch(e){ QUIET(e); } },
   render(){
     const l = MAP.objs;
-    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symHtml(o.sym[0], o.sym[1])}<span class="nm">${esc(o.name)}</span><span class="meta">${o.paused === '1' ? '<span class="bad">' + (o.takenBy ? 'Taken over by ' + esc(o.takenBy) + ', not being sent' : 'Not being sent') + '</span> · ' : ''}${o.taken ? '<span class="muted">taken over from ' + esc(o.taken) + '</span> · ' : ''}${esc(o.comment||'')}${o.comment?' · ':''}${/^c:/.test(o.via||'')?esc(ARAD.viaName(o.via))+' · ':o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${LH.sent(o)}</span><button class="btn sm" data-osend="${esc(o.name)}" title="Send this object now instead of waiting for its schedule">Send now</button><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
+    $('#objList').innerHTML = l.length ? l.map(o => `<div class="objrow">${symArt(o.sym[0], o.sym[1], 24)}<span class="nm">${esc(o.name)}</span><span class="meta">${o.paused === '1' ? '<span class="bad">' + (o.takenBy ? 'Taken over by ' + esc(o.takenBy) + ', not being sent' : 'Not being sent') + '</span> · ' : ''}${o.taken ? '<span class="muted">taken over from ' + esc(o.taken) + '</span> · ' : ''}${esc(o.comment||'')}${o.comment?' · ':''}${/^c:/.test(o.via||'')?esc(ARAD.viaName(o.via))+' · ':o.via==='is'?'internet · ':o.via==='both'?'radio and internet · ':''}${o.every?'every '+o.every+' min':'sent only when saved'}${LH.sent(o)}</span><button class="btn sm" data-osend="${esc(o.name)}" title="Send this object now instead of waiting for its schedule">Send now</button><button class="btn sm" data-oedit="${esc(o.name)}">Edit</button><button class="btn sm ghost" data-mapit="obj:${esc(o.name)}">Map it</button></div>`).join('')
       : '<div class="empty">No objects yet. Press Add object, then click the map.</div>';
     $$('[data-oedit]').forEach(b => b.onclick = () => this.open(this.byName(b.dataset.oedit)));
     $$('[data-osend]').forEach(b => b.onclick = () => this.sendNow(b.dataset.osend));
@@ -94,7 +94,7 @@ const OBJ = {
     if (!fromCode) $('#oSymOther').value = code;
     const alt = code[0] !== '/';
     if (!fromOverlay) $('#oOvl').value = alt && code[0] !== BSL ? code[0] : '';
-    $('#oSymPrev').innerHTML = code.length===2 ? symHtml(code[0], code[1], 32) : '';
+    symBoth('#oSymPrev', code);
     $('#oSymName').textContent = code.length===2 ? symName(code[0], code[1]) : '';
     if (!$('#oSymFind').value) symTab(alt ? BSL : '/');
     ovlState();
@@ -146,7 +146,7 @@ function renderSymGrid(){
   const items = [];
   tabs.forEach(t => Object.entries(SYMNAMES[t]).forEach(([c, n]) => { if (!q || n.toLowerCase().includes(q)) items.push([t, c, n]); }));
   const isOn = (t, c) => cur[1]===c && (t==='/' ? cur[0]==='/' : cur[0]!=='/');
-  $('#oSymGrid').innerHTML = items.length ? items.map(([t,c,n]) => `<button type="button" data-sym="${esc(t+c)}" title="${esc(n)}  (${esc(t+c)})" class="${isOn(t,c)?'on':''}">${symHtml(t, c, 24)}</button>`).join('') : '<div class="none">No symbols match.</div>';
+  $('#oSymGrid').innerHTML = items.length ? items.map(([t,c,n]) => `<button type="button" data-sym="${esc(t+c)}" title="${esc(n)}  (${esc(t+c)})" class="${isOn(t,c)?'on':''}">${symPair(t, c)}</button>`).join('') : '<div class="none">No symbols match.</div>';
 }
 $('#oSymGrid').onclick = e => { const b = e.target.closest('[data-sym]'); if (!b) return; const ov = $('#oOvl').value.trim().toUpperCase(), code = b.dataset.sym; OBJ.setSym(code[0]===BSL && /^[0-9A-Z]$/.test(ov) ? ov+code[1] : code); };
 $('#oSymFind').oninput = renderSymGrid;

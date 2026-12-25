@@ -228,7 +228,7 @@ const OVL = {
     if (e.ac) return '<span class="ovl-i">✈</span>';
     if (e.drone) return `<span class="ovl-i">${droneSvg(16, e)}</span>`;
     if (e.ship) return '<span class="ovl-i">⛴</span>';
-    try { return '<span class="ovl-i">' + symHtml(e.symT || '/', e.symC || '/', 16) + '</span>'; } catch(x){ return '<span class="ovl-i">•</span>'; }
+    try { return '<span class="ovl-i">' + symStill(e, 16) + '</span>'; } catch(x){ return '<span class="ovl-i">•</span>'; }
   },
   kind(e){
     if (e.ac) return 'Aircraft' + (e.alt != null ? ', ' + fmtAlt(e.alt) : '');
@@ -334,11 +334,10 @@ const MLIST = {
         sh.push({k:e.key, name, find:[e.name, e.mmsi, e.call, e.label, t && t.text].join(' '), meta:e.sog == null ? '' : e.sog < 0.5 ? 'at anchor' : (Math.round(e.sog*10)/10) + ' kn', sub:e.name ? String(e.mmsi||'') : '', sw:c, ico:`<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${(SHIP_ICONS[shipKind(e, SHTAGS.of(e) || c.role)] || SHIP_ICONS.other).b}</svg>`, ferry:isWsf(e), tag:t, rank:t ? t.rank : 9});
       } else if (e.obj) {
         const hlo = HL.has(e.key) ? {cls:'hl', text:'Highlighted', rank:0.5} : null;
-        ob.push({k:e.key, name:e.label, tag:hlo, rank:hlo ? 0.5 : 9, find:this.findOf(e), meta:e.last ? this.ago(e.last) : '', sub:e.by ? 'by ' + e.by : '', ico:symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : null});
+        ob.push({k:e.key, name:e.label, tag:hlo, rank:hlo ? 0.5 : 9, find:this.findOf(e), meta:e.last ? this.ago(e.last) : '', sub:e.by ? 'by ' + e.by : '', ico:symStill(e, 18)});
       } else {
-        const vk3 = VEH_SYM[symKey(e)];
         const hls = HL.has(e.key) ? {cls:'hl', text:'Highlighted', rank:0.5} : null;
-        st.push({k:e.key, name:TACT.label(e), tag:hls, rank:hls ? 0.5 : 9, ico:vk3 ? `<svg viewBox="0 0 24 24" width="18" height="18" style="overflow:visible">${VEH[vk3].b}</svg>` : symKey(e) === '/r' ? `<svg viewBox="0 0 24 24" width="18" height="18">${TOWER.body}</svg>` : symHtml(symOf(e)[0], symOf(e)[1], 18), find:e.label + ' ' + TACT.label(e), meta:this.ago(e.last) + ' · ' + (e.rf && e.is ? 'radio + internet' : e.rf ? 'radio' : 'internet'), sub:''});
+        st.push({k:e.key, name:TACT.label(e), tag:hls, rank:hls ? 0.5 : 9, ico:symStill(e, 18), find:e.label + ' ' + TACT.label(e), meta:this.ago(e.last) + ' · ' + (e.rf && e.is ? 'radio + internet' : e.rf ? 'radio' : 'internet'), sub:''});
       }
     });
     // Tagged aircraft and ships first (emergencies at the very top), then by name.

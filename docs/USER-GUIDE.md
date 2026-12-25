@@ -788,7 +788,7 @@ Click anything on the map to open its window. Depending on what it is, you'll fi
 - **Flash lights:** turns a vehicle's light bar on or off by hand.
 - **Name and type:** your own name and type for a ship. See [Ships](#9-ships-ferries-buoys-and-lights).
 
-Station and object windows show CommsUnit's drawing and the APRS symbol with its name and code, for example "APRS symbol: Police (/P)".
+Station and object windows show CommsUnit's drawing and the standard APRS symbol with its name and code, for example "APRS symbol: Police (/P)".
 
 ### Time rings
 
@@ -889,7 +889,15 @@ On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms 
 
 ### Symbols and drawings
 
-Stations and objects use the full APRS symbol set (the aprs.fi set by OH7LZB). Some are drawn as pictures:
+Stations and objects use the full APRS symbol set. Nearly all of it is drawn in CommsUnit's own style (3.67), to read well at map size on the dark and light maps. The standard picture (the aprs.fi set by OH7LZB) stays for logos and emblems, such as the Red Cross, and on the Roku. What goes out on the air is the same symbol code as always, so other programs show their own picture for it.
+
+- **Both pictures:** a station's or object's window shows CommsUnit's drawing, and under the name the standard symbol with its name and code. When you choose a symbol (the setup guide, Station, Beacon and Add object), each box shows CommsUnit's drawing on the left and the standard one on the right.
+- **Buildings** (house, hospital, fire station, school and others): their windows light up at night. **Light brightness** under APRS sets the glow.
+- **ATVs, snowmobiles, canoes and boats** turn to the direction they're going, like the vehicles.
+- **Overlays:** a letter or number shows inside circles, squares, triangles and diamonds, and in the lower right corner of the others.
+- **Wreck or obstruction (`\x`)** is drawn as a road closed sign.
+
+These do more:
 
 - **Vehicles,** drawn from above and turned to the direction they're going. Parked, they keep their last heading. This covers the car, police car, ambulance, fire truck, jeep, pickup, SUV, van, bus, RV, semi, work vehicle, tractor, motorcycle, bicycle and train.
 - **Aircraft symbols** (helicopter, small and large aircraft, glider, balloon), drawn like the map's aircraft and turned to their course.

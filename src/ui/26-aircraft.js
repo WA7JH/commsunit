@@ -456,7 +456,7 @@ function customSym(e, z){
   if (k === '/#' || k === '\\#') return digiSvg(e, z);
   if ((k === '/_' || k === '\\_') ) return wxStationSvg(e, z);
   if (k === '/o') return eocSvg(e, z);
-  return null;
+  return aprsIcon(e, z);
 }
 // Porch light on houses, lit windows on other buildings, at night.
 const PORCH = {'/-':[15.0, 15.9], '\\-':[14.5, 17.6], '/y':[15.5, 15.9]};
@@ -472,7 +472,7 @@ function bldGlow(e, z){
 }
 setInterval(() => { try { MAP.towerGroups(); } catch(e){ QUIET(e); } }, 30000);
 // Lights change at dusk and dawn without a new packet: check once a minute.
-setInterval(() => { if (!MAP.map) return; Object.values(MAP.ents).forEach(e => { const k = symKey(e); if (!(VEH_SYM[k] || BLD_HOUSE.has(k) || BLD_OTHER.has(k) || k === '/r')) return; const n = (k === '/r' || NIGHT_ON()) && isNight(e.lat, e.lon); if (n !== !!e._nl) MAP.draw(e); }); }, 60000);
+setInterval(() => { if (!MAP.map) return; Object.values(MAP.ents).forEach(e => { const k = symKey(e); if (!(VEH_SYM[k] || BLD_HOUSE.has(k) || BLD_OTHER.has(k) || APRS_LIT.has(k) || k === '/r')) return; const n = (k === '/r' || NIGHT_ON()) && isNight(e.lat, e.lon); if (n !== !!e._nl) MAP.draw(e); }); }, 60000);
 
 // Where the wing landing lights sit (y, at the wing roots) for each silhouette.
 // Contrails: jets only, at 26,000 ft and up. A line starts a short gap behind each engine; the lines draw together
@@ -711,7 +711,7 @@ const SD = {tab:'/', code:'/-', resolve:null,
     const c = this.code, alt = c[0] !== '/';
     if (!fromCode) $('#sdCode').value = c;
     if (!fromOvl) $('#sdOvl').value = alt && c[0] !== BSL ? c[0] : '';
-    $('#sdPrev').innerHTML = c.length===2 ? symHtml(c[0], c[1], 32) : '';
+    symBoth('#sdPrev', c);
     $('#sdName').textContent = c.length===2 ? symName(c[0], c[1]) : '';
     if (!$('#sdFind').value) this.setTab(alt ? BSL : '/'); else this.setTab(this.tab);
     this.grid();
@@ -720,7 +720,7 @@ const SD = {tab:'/', code:'/-', resolve:null,
     const q = $('#sdFind').value.trim().toLowerCase(), cur = this.code, items = [];
     (q ? ['/', BSL] : [this.tab]).forEach(t => Object.entries(SYMNAMES[t]).forEach(([c, n]) => { if (!q || n.toLowerCase().includes(q)) items.push([t, c, n]); }));
     const on = (t, c) => cur[1]===c && (t==='/' ? cur[0]==='/' : cur[0]!=='/');
-    $('#sdGrid').innerHTML = items.length ? items.map(([t,c,n]) => `<button type="button" data-sd="${esc(t+c)}" title="${esc(n)}  (${esc(t+c)})" class="${on(t,c)?'on':''}">${symHtml(t, c, 24)}</button>`).join('') : '<div class="none">No symbols match.</div>';
+    $('#sdGrid').innerHTML = items.length ? items.map(([t,c,n]) => `<button type="button" data-sd="${esc(t+c)}" title="${esc(n)}  (${esc(t+c)})" class="${on(t,c)?'on':''}">${symPair(t, c)}</button>`).join('') : '<div class="none">No symbols match.</div>';
   }
 };
 $('#sdGrid').onclick = e => { const b = e.target.closest('[data-sd]'); if (!b) return; const ov = $('#sdOvl').value.trim().toUpperCase(), c = b.dataset.sd; SD.code = c[0]===BSL && /^[0-9A-Z]$/.test(ov) ? ov+c[1] : c; SD.show(); };
@@ -737,7 +737,7 @@ function symButton(sel){
   sel.style.display = 'none';
   const b = document.createElement('button'); b.type = 'button'; b.className = 'btn symbtn'; b.style.cssText = 'justify-content:flex-start;gap:8px;width:100%';
   sel.after(b);
-  const paint = () => { const v = sel.value || '/-'; b.innerHTML = symHtml(v[0], v[1], 20) + `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(symName(v[0], v[1]))}</span>`; b.dataset.v = v; };
+  const paint = () => { const v = sel.value || '/-'; b.innerHTML = symArt(v[0], v[1], 22) + symHtml(v[0], v[1], 18) + `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(symName(v[0], v[1]))}</span>`; b.dataset.v = v; };
   b.onclick = async () => {
     const v = await SD.open(sel.value);
     if (!v) return;

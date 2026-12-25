@@ -329,6 +329,28 @@ def main(browser, a, b):
             wait(lambda: n() >= 2, 'the object stopped going out', 45)
         finally: c.api('/api/objects', {'delete': 'CLKTST'}); skew(0)
 
+    @check('APRS symbols: our drawings, with the standard one on the card and in setup')
+    def _():
+        ev("()=>go('map')"); pa.wait_for_timeout(300)
+        std = ev("()=>['/',BSL].flatMap(t=>Object.keys(SYMNAMES[t]).filter(c=>!/<svg/.test(symArt(t,c,24))).map(c=>t+c))")
+        assert sorted(std) == sorted(['/+', '/,', '/M', '/Z', '/x', '\\,', '\\K', '\\l']), std
+        card = "(s,x)=>{const d=document.createElement('div');d.innerHTML=MAP.popup({key:'t',label:'T',obj:true,by:'W7TST-1',lat:47.6,lon:-122.6,symT:s[0],symC:s[1],last:Date.now(),track:[],rf:true});return [!!d.querySelector('.pp-i svg'),d.querySelector('.pp-sym .sym').style.background.includes('sym'+(s[0]==='/'?0:1)+'.png'),d.querySelector('.pp-sym').textContent.trim()]}"
+        for s, t in (('/z', 'Shelter (/z)'), ('/#', 'Digipeater (/#)'), ('/_', 'Weather station (/_)'), ('/o', 'Emergency operations center (/o)'), ('E0', 'Circle (\\0, overlay E)'), ('/P', 'Police (/P)')):
+            assert ev(card, s) == [True, True, 'APRS symbol: ' + t], (s, ev(card, s))
+        pic = "e=>customSym(Object.assign({key:'t',label:'T',lat:47.6,lon:-122.6},e),24)"
+        assert 'rotate(90 ' in ev(pic, {'symT': '/', 'symC': 'V', 'speed': 20, 'course': 90}), 'an ATV does not turn to its course'
+        assert 'rotate(' not in ev(pic, {'symT': '/', 'symC': 'z', 'speed': 20, 'course': 90}), 'a shelter turns'
+        assert '>7</text>' in ev(pic, {'symT': '7', 'symC': 's'}), 'a boat lost its overlay'
+        assert '><<' not in ev(pic, {'symT': '<', 'symC': '0'}), 'the overlay character is not escaped'
+        lit = ev("()=>{const f=window.isNight,o=[];for(const n of [true,false]){window.isNight=()=>n;o.push(customSym({key:'t',label:'T',lat:47.6,lon:-122.6,symT:'/',symC:'h'},24).includes('apnight'))}window.isNight=f;return o}")
+        assert lit == [True, False], lit
+        for find, grid, name in (("()=>{SD.open('/z')}", '#sdGrid', '#sdName'), ("()=>{OBJ.open(null,47.6,-122.6);OBJ.setSym('/z')}", '#oSymGrid', '#oSymName')):
+            ev(find); pa.wait_for_timeout(300); prev = grid.replace('Grid', 'Prev')
+            assert ev("s=>[...document.querySelectorAll(s+'>div')].map(d=>d.textContent)", prev) == ['On your CommsUnit map', 'Standard APRS symbol']
+            assert ev("s=>[...document.querySelectorAll(s+' button')].every(b=>b.children.length===2)", grid), 'a box without both pictures'
+            pa.click(grid + ' button[title^="Hospital"]'); assert 'Hospital' in pa.inner_text(name)
+            ev("()=>{SD.close(null);OBJ.close()}")
+
     @check('map buttons: one look, and Tools holds four of them')
     def _():
         ev("()=>go('map')"); pa.wait_for_selector('#mapAddrCtl', state='attached'); pa.wait_for_timeout(500)

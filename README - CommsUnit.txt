@@ -1017,6 +1017,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.67.0
+--------------------
+- New APRS icons: 126 more symbols are drawn in CommsUnit's own style, to match the
+  vehicles, repeater tower, digipeater, weather station and EOC. Some had no real
+  picture before, such as power plant, wreck and Wi-Fi node.
+- A station's or object's window still shows the standard APRS symbol with its name
+  and code. The larger picture is now CommsUnit's for every symbol, digipeaters,
+  weather stations and the EOC included.
+- Choosing a symbol (the setup guide, Station, Beacon and Add object) shows both
+  pictures: CommsUnit's and the standard one.
+- Building windows light up at night, and a campground has a flickering fire. ATVs,
+  snowmobiles, canoes and boats turn to the direction they're going.
+- Nothing changes on the air: other programs get the same symbol as before.
+- Logos and emblems, such as the Red Cross, keep the standard picture. So does the
+  Roku map.
+
 What's new in 3.66.2
 --------------------
 - Transmit test limits hold when this computer's clock is set back. Before, a
