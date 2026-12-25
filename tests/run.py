@@ -263,6 +263,20 @@ def main(browser, a, b):
         ev("()=>go('map')"); ev("()=>{for(const i of ['#mapSnow','#mapDark'])if(!$(i).checked)$(i).click()}"); pa.wait_for_timeout(300); pa.reload(); pa.wait_for_timeout(3500)
         assert ev("()=>[$('#mapSnow').checked,$('#mapDark').checked,LAYERS.fav.includes('mapSnow'),NAVM.now().includes('tt'),$('section[data-page].on').dataset.page,CLOCK.list.map(c=>c.n).join()]") == [True, True, True, True, 'map', 'Tokyo,FEMA <b>']
 
+    @check('aircraft.json: a clock set back, and a decoder that stops')
+    def _():
+        plane = lambda lat, seen: {'hex': 'a22222', 'flight': 'TEST2', 'lat': lat, 'lon': -122.5, 'alt_baro': 9000, 'gs': 200, 'track': 90, 'seen': seen, 'seen_pos': seen}
+        on = lambda: ev("()=>{const e=MAP.ents['ac:A22222'];return e?e.lat:null}"); st = lambda: a.api('/api/adsb')['feeds'][0]
+        ev("()=>go('map')"); fakes.planes = [plane(47.71, -3600)]     # stamped an hour ahead, as after the clock is set back
+        src = {'on': True, 'source': 'remote', 'host': '127.0.0.1', 'port': fakes.sbs, 'mode': 'sbs'}
+        a.api('/api/adsb', {**src, 'feeds': [{'id': 'j1', 'type': 'json', 'url': f'http://127.0.0.1:{fakes.web}/aircraft.json', 'on': True}]})
+        wait(lambda: on() == 47.71, 'no aircraft from aircraft.json'); fakes.planes = [plane(47.75, .2)]; wait(lambda: on() == 47.75, 'it stood still after the clock was set back')
+        ev("()=>{const n=Date.now();MAP.upd('TESTCB',{label:'TESTCB',lat:47.1,lon:-122.1,ts:n+3600e3},'rf');MAP.upd('TESTCB',{label:'TESTCB',lat:47.2,lon:-122.1,ts:n},'rf')}"); assert ev("()=>MAP.ents.TESTCB.lat") == 47.2, 'an APRS station stood still'
+        ev("()=>ADSB.drop('TESTCB')"); assert st()['state'] == 'connected', st()
+        fakes.frozen = time.time(); t = time.time(); wait(lambda: st()['state'] == 'stale', 'a stopped list was not noticed', 45); assert time.time() - t > 25, 'too soon'
+        wait(lambda: on() is None, 'old aircraft stayed on the map', 50); assert ev("()=>!!MAP.ents['ac:A11111']"), 'the aircraft from the other source went too'
+        fakes.frozen = None; wait(lambda: st()['state'] == 'connected' and on() == 47.75, 'it did not come back'); a.api('/api/adsb', {**src, 'on': False, 'feeds': []})
+
     @check('the shared map: PIN, items and weather')
     def _():
         sh = a.api('/api/share', {'action': 'set', 'on': True, 'port': free()}); base = f"http://127.0.0.1:{sh['port']}"
@@ -273,7 +287,10 @@ def main(browser, a, b):
             s.click('#showBtn'); s.check('[data-opt=wxRadar]'); s.check('[data-opt=wxFlake]'); s.click('#showBtn'); s.wait_for_timeout(500); assert s.evaluate("()=>!!WXMAP.l.radar&&!!WXMAP.l.names&&!document.getElementById('wxKey').hidden")
             s.click('#showBtn'); s.uncheck('[data-opt=wxNames]'); assert s.evaluate('()=>!WXMAP.l.names&&!!WXMAP.l.radar'), 'town names stayed on'
             s.reload(); s.wait_for_timeout(2500); assert s.evaluate('()=>!WXMAP.l.names&&!!WXMAP.l.radar'), 'town names came back after a reload'
-            assert s.evaluate(f"()=>!!ents['ship:{SHIP}']"), 'no ship on the shared map'; wheel_check(s, 'map'); s.context.close()
+            assert s.evaluate(f"()=>!!ents['ship:{SHIP}']"), 'no ship on the shared map'; wheel_check(s, 'map')
+            z = s.evaluate("()=>[...document.querySelectorAll('.leaflet-control-zoom a')].map(e=>getComputedStyle(e).backgroundColor)"); assert z == ['rgb(14, 26, 43)'] * 2, f'zoom buttons: {z}'
+            if os.environ.get('SHOT'): s.mouse.move(5, h - 5); s.screenshot(path=f"{os.environ['SHOT']}share{w}.png")
+            s.context.close()
         d = urllib.request.urlopen(f"{base}/wxr/1/14/2690/5720.png?pin={sh['pin']}").read(); assert px(d)[2] > 200, 'the Roku picture'
 
     @check('a new callsign and place under Station reach the internet beacon and the weather station')

@@ -750,7 +750,8 @@ namespace CommsUnit
         // One aircraft.json (dump1090-fa, dump978-fa / skyaware978, readsb, tar1090). band 1 = 978 MHz UAT.
         // Returns how many aircraft with a recent position it held.
         public static int Json(string text, int band) { return Json(text, band, "json" + band); }
-        public static int Json(string text, int band, string src)
+        // late: how many seconds ago the source last made a new list. Its aircraft are that much older than they say.
+        public static int Json(string text, int band, string src, double late = 0)
         {
             var root = Program.Json.DeserializeObject(text) as Dictionary<string, object>;
             if (root == null) throw new Exception("not an aircraft.json file");
@@ -760,13 +761,14 @@ namespace CommsUnit
             Func<Dictionary<string, object>, string, double> num = (d, k) => { object v; if (d.TryGetValue(k, out v) && v != null && !(v is string)) { try { return Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); } catch (Exception qx) { Noticed.Note(qx); } } return double.NaN; };
             lock (gate)
             {
+                ClockBack(now);
                 foreach (var o in list)
                 {
                     var d = o as Dictionary<string, object>; if (d == null) continue;
                     object hv; if (!d.TryGetValue("hex", out hv) || hv == null) continue;
                     string hex = hv.ToString().Trim().ToUpperInvariant();
                     if (hex.Length < 6 || hex.Length > 7) continue;
-                    double seen = num(d, "seen"); if (double.IsNaN(seen)) seen = 0;
+                    double seen = num(d, "seen"); if (double.IsNaN(seen)) seen = 0; seen += late;
                     if (seen > 60) continue;
                     object tv; string type = d.TryGetValue("type", out tv) && tv != null ? tv.ToString() : "";
                     if (type == "uat") band = 1;
@@ -789,7 +791,7 @@ namespace CommsUnit
                     object dv; if (d.TryGetValue("desc", out dv) && dv != null) { var t = dv.ToString().Trim(); if (t.Length > 0 && t != a.TypeDesc) a.TypeDesc = t; }
                     object catv; if (d.TryGetValue("category", out catv) && catv != null) { var cat = catv.ToString().Trim().ToUpperInvariant(); if (System.Text.RegularExpressions.Regex.IsMatch(cat, @"^[A-D][1-7]$") && cat != a.Cat) { a.Cat = cat; a.Dirty = true; } }
                     // Callsign, altitude, speed and track come from one source at a time: keep the one already in use unless it has gone quiet.
-                    if (a.FieldSrc != src && (now - a.FieldTime).TotalSeconds < 5) { PosOnly(a, d, num, now, seen, ref count); continue; }
+                    if (a.FieldSrc != src && (now - a.FieldTime).TotalSeconds < 5) { PosOnly(a, d, num, now, seen, late, ref count); continue; }
                     a.FieldSrc = src; a.FieldTime = heardAt;
                     if (!urgent) { if (System.Text.RegularExpressions.Regex.IsMatch(jsq, @"^[0-7]{4}$") && jsq != a.Squawk) { a.Squawk = jsq; a.Dirty = true; } if (jem != null && jem != a.Emerg) { a.Emerg = jem; a.Dirty = true; } }
                     object fv; if (d.TryGetValue("flight", out fv) && fv != null) { var c = fv.ToString().Trim(); if (c.Length > 0 && c != a.Call) { a.Call = c; a.Dirty = true; } }
@@ -806,17 +808,29 @@ namespace CommsUnit
                     if (!double.IsNaN(gs) && (int)Math.Round(gs) != a.Speed) { a.Speed = (int)Math.Round(gs); a.Dirty = true; }
                     double trk = num(d, "track"); if (double.IsNaN(trk)) trk = num(d, "true_heading");
                     if (!double.IsNaN(trk) && (int)Math.Round(trk) % 360 != a.Track) { a.Track = (int)Math.Round(trk) % 360; a.Dirty = true; }
-                    PosOnly(a, d, num, now, seen, ref count);
+                    PosOnly(a, d, num, now, seen, late, ref count);
                 }
             }
             return count;
         }
+        // 3.66.1: when this computer's clock is set back, what was heard before then is stamped in the future: newer positions
+        // would lose to it, and the aircraft would stand still until the clock caught up. Call with the gate held.
+        static void ClockBack(DateTime now)
+        {
+            var lim = now.AddSeconds(1);
+            foreach (var a in planes.Values)
+            {
+                if (a.Seen > lim) { a.Seen = now; a.Dirty = true; } if (a.PosTime > lim) a.PosTime = now; if (a.SentSeen > lim) a.SentSeen = now;
+                if (a.FieldTime > lim) a.FieldTime = now; if (a.DirectTime > lim) a.DirectTime = now; if (a.GroundTime > lim) a.GroundTime = now; if (a.VRateTime > lim) a.VRateTime = now;
+                for (int i = 0; i < 2; i++) { if (a.BandTime[i] > lim) a.BandTime[i] = now; if (a.CprTime[i] > lim) a.CprTime[i] = DateTime.MinValue; }
+            }
+        }
         // The freshest position wins, whichever source it came from.
-        static void PosOnly(Aircraft a, Dictionary<string, object> d, Func<Dictionary<string, object>, string, double> num, DateTime now, double seen, ref int count)
+        static void PosOnly(Aircraft a, Dictionary<string, object> d, Func<Dictionary<string, object>, string, double> num, DateTime now, double seen, double late, ref int count)
         {
             double la = num(d, "lat"), ln = num(d, "lon");
             if (double.IsNaN(la) || double.IsNaN(ln) || (la == 0 && ln == 0)) return;
-            double sp = num(d, "seen_pos"); if (double.IsNaN(sp)) sp = seen;
+            double sp = num(d, "seen_pos"); if (double.IsNaN(sp)) sp = seen; else sp += late;
             if (sp > 60) return;
             var posAt = now.AddSeconds(-sp);
             if (posAt > a.PosTime) { if (la != a.Lat || ln != a.Lon) a.Dirty = true; a.Lat = la; a.Lon = ln; a.PosTime = posAt; }
@@ -904,6 +918,7 @@ namespace CommsUnit
             static void PollLoop(Feed f, int g)
             {
                 int band = f.Uat ? 1 : 0, fails = 0;
+                string mark = null; var since = System.Diagnostics.Stopwatch.StartNew();   // the last new list, and how long ago it came (not by the clock, which can be set)
                 St(f, "connecting", f.Url);
                 while (Alive(g))
                 {
@@ -921,10 +936,23 @@ namespace CommsUnit
                             using (var rs = (HttpWebResponse)rq.GetResponse()) using (var rd = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) text = rd.ReadToEnd();
                         }
                         if (!Alive(g)) break;
-                        int n = Adsb.Json(text, band, "json:" + f.Id);
-                        f.Count = n; f.LastOk = DateTime.UtcNow; fails = 0;
+                        // 3.66.1: a decoder that has stopped leaves its last list behind, and it's read again and again. Its aircraft
+                        // must not look newly heard. Each list says when it was made ("now"); without that, any change will do.
+                        var mm = System.Text.RegularExpressions.Regex.Match(text, "\"now\"\\s*:\\s*([0-9.]+)"); string mk = mm.Success ? mm.Groups[1].Value : text;
+                        if (mk != mark || (!mm.Success && System.Text.RegularExpressions.Regex.IsMatch(text, "\"aircraft\"\\s*:\\s*\\[\\s*\\]"))) { mark = mk; since.Restart(); }
+                        double late = since.Elapsed.TotalSeconds; fails = 0;
+                        if (late > 30)
+                        {
+                            f.Count = 0; if (f.State != "stale") Log.Write("ADS-B: " + f.Url + " answers, but its list hasn't changed for 30 seconds. Its decoder may have stopped.");
+                            St(f, "stale", "It answers, but its aircraft list isn't being updated. The decoder there may have stopped.");
+                        }
+                        else
+                        {
+                        int n = Adsb.Json(text, band, "json:" + f.Id, late < 2.5 ? 0 : late);
+                        f.Count = n; f.LastOk = DateTime.UtcNow;
                         if (f.State != "connected") Log.Write("ADS-B: reading " + f.Url);
                         St(f, "connected", f.Url);
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -1262,6 +1290,7 @@ namespace CommsUnit
             var list = new List<object>(); var gone = new List<object>();
             lock (gate)
             {
+                ClockBack(DateTime.UtcNow);
                 foreach (var a in planes.Values.ToList())
                 {
                     if ((DateTime.UtcNow - a.Seen).TotalSeconds > 60) { planes.Remove(a.Hex); gone.Add(a.Hex); continue; }

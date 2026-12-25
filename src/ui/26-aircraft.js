@@ -40,9 +40,9 @@ const ADSB = {
   feedStatus(list){
     (list||[]).forEach(f => {
       const el = document.querySelector(`[data-feedst="${CSS.escape(f.id)}"]`); if (!el) return;
-      el.className = 'state' + (f.state==='connected' ? ' ok' : f.state==='error' ? ' bad' : '');
+      el.className = 'state' + (f.state==='connected' ? ' ok' : f.state==='error' || f.state==='stale' ? ' bad' : '');
       el.textContent = f.state==='connected' ? `Receiving: ${f.count} aircraft with positions${f.uat ? ' on 978 MHz' : ''}.`
-        : f.state==='connecting' ? 'Connecting…' : f.state==='error' ? 'Can\'t read it: '+f.detail+'. Trying again.' : 'Off. Tick Aircraft on the Map page to start.';
+        : f.state==='connecting' ? 'Connecting…' : f.state==='stale' ? f.detail : f.state==='error' ? 'Can\'t read it: '+f.detail+'. Trying again.' : 'Off. Tick Aircraft on the Map page to start.';
       if (f.state === 'error' && f.type === 'json' && /\b404\b/.test(f.detail || '')) this.offerFix(f);
     });
   },

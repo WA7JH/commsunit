@@ -984,6 +984,7 @@ Set this under **Configuration > Connections** (3.48: the **Aircraft (ADS-B)**, 
 - **More aircraft sources:** up to 8 more, used at the same time as the main one.
   - **Add a source** starts from your main receiver's address and looks for an aircraft list there: the usual `aircraft.json` places (skyaware978, dump978-fa, tar1090, readsb), then dump978-fa's JSON port 30979. What it finds is filled in; if nothing is found, the address is started for you to finish.
   - Add an `aircraft.json` address from dump1090-fa, dump978-fa/skyaware978, readsb or tar1090.
+  - **If its decoder stops (3.66.1),** the last list often stays behind. CommsUnit notices after 30 seconds without a new one, says so beside the source, and takes its aircraft off the map within about a minute of when they were last heard.
   - **978 decoded JSON (dump978-fa, usually port 30979)** reads dump978-fa directly, so skyaware978 isn't needed.
   - If an address answers "404 Not Found" (often a typo in the path), CommsUnit looks on the same receiver and offers the right address with **Use this**.
   - Tick **978 MHz UAT** for a UAT receiver; those aircraft get a small UAT tag.

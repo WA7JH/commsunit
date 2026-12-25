@@ -1066,6 +1066,7 @@ namespace CommsUnit
                     else if (s.Value.Key == null) Name(s.Key, s.Value, now);   // it has waited long enough for an ID
                 foreach (var d in list.Values.ToList())
                 {
+                    if (d.PosTime > now.AddSeconds(1)) d.PosTime = now; if (d.Seen > now.AddSeconds(1)) d.Seen = now;   // the clock was set back
                     double age = (now - d.PosTime).TotalSeconds;
                     if (age > GoneSec) { Drop(d.Id); continue; }
                     if (age > LostSec != d.Lost) { d.Lost = !d.Lost; d.Dirty = true; }

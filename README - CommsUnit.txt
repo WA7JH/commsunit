@@ -1017,6 +1017,15 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.66.1
+--------------------
+- Old aircraft no longer stay on the map as if they were live. When a receiver's
+  aircraft.json stops being updated, its aircraft go within about a minute, and
+  the source says its decoder may have stopped.
+- Setting this computer's clock back no longer makes aircraft, drones and APRS
+  stations stand still on the map until the clock catches up.
+- The shared map's zoom buttons match its other buttons.
+
 What's new in 3.66.0
 --------------------
 - A second APRS radio, on another frequency, for search and rescue or an event:

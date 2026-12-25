@@ -159,7 +159,8 @@ const MAP = {
   regroupSoon(){ clearTimeout(this.tgT); this.tgT = setTimeout(() => this.towerGroups(), 300); },
   upd(key, d, from){
     let e = this.ents[key];
-    if (e && d.ts && e.last && d.ts < e.last) { e[from] = true; if (from === 'rf') { e.heard = e.heard || {}; e.heard[d.via || ''] = Math.max(e.heard[d.via || ''] || 0, d.ts); } return; }
+    if (e && d.ts && e.last && d.ts < e.last && e.last < Date.now() + 2000) {   // later than now: the clock was set back since
+      e[from] = true; if (from === 'rf') { e.heard = e.heard || {}; e.heard[d.via || ''] = Math.max(e.heard[d.via || ''] || 0, d.ts); } return; }
     const isNew = !e;
     if (!e) e = this.ents[key] = {key, label:d.label, track:[], rf:false, is:false};
     if (d.layer) e.layer = d.layer;   // 3.66.0: heard by a radio on another frequency, on its own map

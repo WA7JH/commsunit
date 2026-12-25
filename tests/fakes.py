@@ -54,6 +54,7 @@ class Fakes:
         self.static = None      # (name, type) the ship sends, once a test sets it
         self.stale = 0          # minutes to backdate NOAA's precipitation type
         self.asked = []
+        self.planes, self.frozen = [], None     # aircraft.json: its aircraft, and once a test sets it, the time its list stopped at
         self.grib = self._grib()
         self.sbs, self.ais = self._lines(self._sbs), self._lines(self._ais)
         srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), self._handler()); self.web = srv.server_address[1]
@@ -114,6 +115,7 @@ class Fakes:
                     c = RAMP[20]; return self.out(200, png(Image.new('RGBA', (256, 256), tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,))))
                 if p.startswith('/tile/'):
                     im = Image.new('RGB', (256, 256), (242, 239, 233)); im.paste((40, 40, 40), (100, 100, 140, 103)); return self.out(200, png(im))
+                if p.startswith('/aircraft.json'): return self.out(200, json.dumps({'now': me.frozen or time.time(), 'aircraft': me.planes}).encode(), 'application/json')
                 if p.startswith('/type/'): return self.out(200, me._grib() if me.stale else me.grib, 'application/x-gzip')
                 if p.startswith('/snow'): return self.out(200, png(Image.new('RGBA', (256, 256), (99, 169, 205, 255))))
                 if p.startswith('/nws'):        # one notice over the station, longer than CommsUnit used to show
