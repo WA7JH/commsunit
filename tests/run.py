@@ -333,6 +333,19 @@ def main(browser, a, b):
         ev("()=>FULLWIN.set(false)"); ev("()=>$('#mapBox').requestFullscreen()"); pa.wait_for_timeout(700); pa.click('#mapClock'); assert pa.is_visible('#clockMenu') and ev("()=>$('#mapBox').contains($('#clockMenu'))"), 'the menu is behind the full screen'
         ev('()=>document.exitFullscreen()'); pa.wait_for_timeout(700); assert not pa.is_visible('#clockMenu') and not pa.is_visible('#mapClock')
 
+    @check('the color key is a switch like the others')
+    def _():
+        ev("()=>{go('map');MESH.onLine('W7WX>APRS:_12241200c180s005g010t045r000p000P000h80b10150',Date.now(),'','rf','');const i=$('#mapWx');if(!i.checked)i.click();const d=$('#mapDark');window.__dark=d.checked;if(d.checked)d.click();localStorage.setItem('dws.key','0');WXKEY.update()}"); pa.wait_for_timeout(600)
+        look = lambda s: ev("s=>{const e=$(s),c=getComputedStyle(e),d=getComputedStyle(e,'::before'),r=e.getBoundingClientRect();return [c.color,c.borderColor,c.backgroundColor,c.font,c.padding,c.borderRadius,d.backgroundColor,d.borderColor,d.width,Math.round(r.height),Math.round(r.bottom)]}", s)
+        fav = lambda on: look(f'#mapFav [aria-pressed={on}]')
+        where = "()=>{const r=$('.wxkey .kh').getBoundingClientRect();return [Math.round(r.right),Math.round(r.bottom)]}"; at = ev(where)
+        assert not pa.is_visible('.wxkey .kbox') and look('.wxkey .kh') == fav('false'), (look('.wxkey .kh'), fav('false'))
+        pa.click('.wxkey .kh'); pa.wait_for_timeout(300); assert pa.is_visible('.wxkey .kbox') and look('.wxkey .kh') == fav('true') and ev(where) == at, (look('.wxkey .kh'), fav('true'))
+        if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + 'key2.png')
+        pa.click('.wxkey .kh'); assert not pa.is_visible('.wxkey .kbox')
+        ev("()=>{if(window.__dark)$('#mapDark').click()}")
+        if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + 'key1.png')
+
     @check('My station off hides your own beacon too')
     def _():
         ev("()=>{go('map');MESH.onLine('W7TST-1>APDW18:!4736.00N/12236.00W-Test',Date.now(),'','rf','');MESH.onLine('W7TST-9>APDW18:!4737.00N/12236.00W-Other',Date.now(),'','rf','')}"); pa.wait_for_timeout(500)
@@ -410,6 +423,43 @@ def main(browser, a, b):
         pb.mouse.move(*q); pb.mouse.down(); pb.mouse.move(q[0] + 40, q[1] + 30, steps=5); pb.mouse.move(q[0] + 90, q[1] + 60, steps=5); pb.mouse.up()
         pb.wait_for_selector('.leaflet-popup [data-y]'); assert 'Move SHELTER 1 for Field 1?' in pb.inner_text('.leaflet-popup-content'); pb.click('.leaflet-popup [data-y]')
         wait(lambda: abs(a.api('/api/objects')['objects'][0]['lat'] - 47.6) > .001, 'the owner did not move it')
+
+    @check('setting up a connection: each step starts at its top')
+    def _():
+        ev("()=>go('setup')"); pa.wait_for_timeout(600); ev("()=>{CFM.show('radio');CONN.open()}"); pa.wait_for_timeout(300)
+        seen = "()=>{const s=$('#scroller').getBoundingClientRect(),r=$('.conn-steps').getBoundingClientRect();return r.top>=s.top-1&&r.bottom<=s.bottom+1}"
+        ev("()=>{$('[name=cwFn][value=packet]').click();$('[data-cwnext]').click()}"); pa.wait_for_timeout(400); assert ev('()=>CONN.wiz.step') == 2
+        for pick in ("()=>$$('[data-cwradio]').pop().click()", "()=>$('[data-cwnext]').click()"):     # a radio picked, then Next
+            ev("()=>{CONN.wiz.step=2;CONN.wiz.c.radio='other';CONN.wizRender();$('[data-cwnext]').scrollIntoView({block:'end'})}"); pa.wait_for_timeout(200); assert not ev(seen), 'the list of radios is too short to test with'
+            ev(pick); pa.wait_for_timeout(500); assert ev('()=>CONN.wiz.step') == 3 and ev(seen), 'step 3 is out of sight'
+        ev("()=>CONN.close()"); ev("()=>go('station')")
+
+    # Needs the real Dire Wolf (apt install direwolf), so the release build on Windows leaves it out
+    if os.name != 'nt' and shutil.which('direwolf'):
+        @check('packet terminal: a call lasts, on the radio that was picked')
+        def _():
+            c = Copy('p', 'W7TST-1', conf='ADEVICE UDP:7355 null\nCHANNEL 0\nMODEM 1200')
+            try:
+                dw = os.path.join(c.dir, 'tools', 'direwolf'); os.remove(dw)
+                with open(dw, 'w') as f: f.write(f'#!/bin/sh\nexec stdbuf -oL {shutil.which("direwolf")} "$@"\n')
+                os.chmod(dw, 0o755)
+                pc = c.page(browser); pe = lambda s, arg=None: ev(s, arg, pc)
+                c.api('/api/connections', {'list': [{'id': 'ht1', 'name': 'Handheld', 'radio': 'other', 'iface': 'sound', 'ptt': 'vox', 'adevIn': 'x', 'adevOut': 'x', 'baud': '1200', 'functions': ['packet'], 'modes': ['packet']}]})
+                pe("()=>go('packet')"); wait(lambda: 'Handheld' in pc.inner_text('#ptGo'), 'the button does not name the radio')
+                wait(lambda: pc.is_enabled('#ptGo'), 'the packet radio never got ready', 30)
+                for j in c.api('/api/jobs'): c.api('/api/stop', {'job': j['job']})
+                wait(lambda: 'APRS radio (APRS) (not ready)' in pc.inner_text('#ptPort'), 'a radio that is not ready is not listed'); assert pc.is_visible('#ptPort')
+                c.api('/api/run', {'tool': 'direwolf', 'args': ['-t', '0', '-c', os.path.join(c.dir, 'tools', 'direwolf.conf')]})
+                wait(lambda: '(not ready)' not in pc.inner_text('#ptPort'), 'the APRS radio never got ready', 30); assert 'Handheld' in pc.inner_text('#ptGo'), 'it moved to the APRS radio'
+                state = lambda: {x['remote']: x for x in c.api('/api/agw')['sessions']}
+                for accept in (False, True):
+                    c.api('/api/agw', {'action': 'accept', 'on': str(accept)}); call = f'W7TST-{8 + accept}'
+                    pc.fill('#ptCall', call); pc.click('#ptGo'); pc.wait_for_timeout(5000); x = state()[call]
+                    assert x['state'] == 'connecting' and x['port'] >= 10, f'accept {accept}: {x["state"]} on port {x["port"]}: {[l["text"] for l in x["lines"]]}'
+                    assert pc.inner_text('#ptGo') == 'Stop'; pc.click('#ptGo'); wait(lambda: state()[call]['state'] == 'closed', 'Stop did nothing', 60)
+                pc.fill('#ptCall', 'W7TST-7'); pc.click('#ptGo'); wait(lambda: state().get('W7TST-7', {}).get('state') == 'connecting', 'no call')
+                c.api('/api/stop', {'job': c.api('/api/jobs')[0]['job']}); pc.wait_for_timeout(2500); assert state()['W7TST-7']['state'] == 'connecting', 'stopping the APRS radio ended a call on the other one'
+            finally: c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
 
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors

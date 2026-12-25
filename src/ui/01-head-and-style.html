@@ -564,14 +564,14 @@ section[data-page="map"].ctlhidden .mapctl{display:none !important}
 .lystar{background:none;border:0;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:3px 6px;border-radius:6px}.lystar[aria-pressed="true"]{color:var(--accent)}.lystar:hover{background:var(--raised)}
 .lyhint{color:var(--muted);font-size:12.5px;margin:10px 0 0}
 #mapFav{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);z-index:1100;display:flex;flex-wrap:wrap-reverse;justify-content:center;gap:6px;pointer-events:none}
-#mapFav button{pointer-events:auto;display:flex;align-items:center;gap:6px;background:rgba(16,22,27,.88);color:#B9C6CF;border:1px solid #344652;border-radius:999px;padding:5px 11px;font:600 12.5px/1.2 var(--body);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-#mapFav button::before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid #7C8B96;box-sizing:border-box}
+#mapFav button,.wxkey .kh{pointer-events:auto;display:flex;align-items:center;gap:6px;background:rgba(16,22,27,.88);color:#B9C6CF;border:1px solid #344652;border-radius:999px;padding:5px 11px;font:600 12.5px/1.2 var(--body);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#mapFav button::before,.wxkey .kh::before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid #7C8B96;box-sizing:border-box}
 #mapFav button[aria-pressed="mixed"]{color:#fff;border-color:var(--accent)}#mapFav button[aria-pressed="mixed"]::before{border-color:var(--accent);background:linear-gradient(var(--accent),var(--accent)) center/100% 3px no-repeat}
-#mapFav button[aria-pressed="true"]{color:#fff;border-color:var(--accent)}#mapFav button[aria-pressed="true"]::before{background:var(--accent);border-color:var(--accent)}
+#mapFav button[aria-pressed="true"],.wxkey .kh[aria-pressed="true"]{color:#fff;border-color:var(--accent)}#mapFav button[aria-pressed="true"]::before,.wxkey .kh[aria-pressed="true"]::before{background:var(--accent);border-color:var(--accent)}
 #mapBox #mapNote{position:absolute;left:50%;bottom:var(--mbot,34px);transform:translateX(-50%);z-index:1050;margin:0 !important;max-width:70%;background:rgba(16,22,27,.92);color:#E4ECF0;border:1px solid #344652;border-radius:10px;padding:7px 13px;font:500 13px/1.35 var(--body);pointer-events:none}#mapBox #mapNote:empty{display:none}
 #mapBox.placing::after{content:'+';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:900;font:300 34px/1 var(--body);color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
-.wxkey .kh{float:right;background:none;border:0;color:#A9B6BF;cursor:pointer;font:500 11.5px var(--body);padding:0 0 0 8px}#mapBox .wxkey{margin-bottom:6px}#mapBox .wxkey.min{width:auto;padding:0;background:none;box-shadow:none}#mapBox .wxbadge{margin-bottom:24px}
-.wxkey.min .kh{float:none;display:block;color:#fff;background:rgba(16,22,27,.88);border:1px solid var(--accent);border-radius:999px;padding:5px 12px;font:600 12.5px/1.2 var(--body);box-shadow:0 1px 4px rgba(0,0,0,.3)}
+/* 3.63.2: the color key's button is a switch like the favorites, and stays put under the key */
+.wxkey .kh{margin:6px 0 0 auto}.wxkey.min .kh{margin-top:0}#mapBox .wxkey{margin-bottom:6px}#mapBox .wxkey.min{width:auto}#mapBox .wxbadge{margin-bottom:24px}
 section[data-page="map"].on{margin:-10px -12px 0}
 /* 3.63.0: every button on the map looks like Layers and Draw */
 #mapBox .leaflet-left .leaflet-bar,#pickMap .leaflet-left .leaflet-bar{border:1px solid var(--line2);border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.35);background:var(--raised);background-clip:border-box;overflow:hidden}
@@ -727,7 +727,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .objrow .nm{font-weight:600;min-width:90px}
 .objrow .meta{flex:1;color:var(--ink2);font-size:13px}
 /* Weather color key */
-.wxkey{background:rgba(20,28,34,.88);color:#E8EEF2;border-radius:8px;padding:8px 10px;font:12px/1.35 var(--body);box-shadow:0 2px 10px rgba(0,0,0,.35);width:290px}
+.wxkey{color:#E8EEF2;font:12px/1.35 var(--body);width:290px}.wxkey .kbox{background:rgba(20,28,34,.88);border-radius:8px;padding:8px 10px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .wxkey h5{margin:0 0 5px;font:600 12px/1.2 var(--body)}
 .wxkey .bar{display:flex;height:10px;border-radius:3px;overflow:hidden}
 .wxkey .bar span{flex:1}

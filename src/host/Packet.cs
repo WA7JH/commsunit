@@ -830,7 +830,7 @@ namespace CommsUnit
                 if (paused) ThreadPool.QueueUserWorkItem(_ => { try { DataLinks.Reload(); } catch (Exception qx) { Noticed.Note(qx); } });
                 if (aprsPaused) ThreadPool.QueueUserWorkItem(_ => { try { AprsResume(); } catch (Exception qx) { Noticed.Note(qx); } });
             }
-            Log.Write("Connection test (" + test + (id.Length > 0 ? ", " + id : "") + "): " + (Convert.ToBoolean(r.ContainsKey("ok") ? r["ok"] : false) ? "passed" : "didn't pass") + ". " + S(r, "detail"));
+            Log.Write("Connection test (" + test + (id.Length > 0 ? ", " + id : "") + "): " + (!Convert.ToBoolean(r.ContainsKey("ok") ? r["ok"] : false) ? "didn't pass" : r.ContainsKey("warn") ? "needs a look" : "passed") + ". " + S(r, "detail"));
             return r;
         }
         static bool AprsPause()   // the APRS TNC (Dire Wolf or the KISS TNC) runs as one job
@@ -849,7 +849,7 @@ namespace CommsUnit
                 int peak = Levels.Listen(dev, 3000); r["level"] = peak;
                 if (peak < 0) { r["ok"] = false; r["detail"] = "Couldn't open " + dev + " (in use by another program, or unplugged)."; return; }
                 r["ok"] = true;
-                r["detail"] = peak < 2 ? "Silent. Open the radio's squelch or tune to a busy frequency, then test again. If it stays silent, check the cable and the sound card's recording level." : peak > 90 ? "Very loud (" + peak + "%). Turn the radio's volume or the recording level down a little." : "Hearing the radio (" + peak + "% peak).";
+                r["detail"] = peak < 2 ? "Nothing heard. Open the radio's squelch or tune to a busy frequency, then test again. If it stays silent, check the cable and the sound card's recording level." : peak > 90 ? "Very loud (" + peak + "%). Turn the radio's volume or the recording level down a little." : "Hearing the radio (" + peak + "% peak).";
                 if (peak < 2) r["warn"] = true;
                 return;
             }
@@ -1544,7 +1544,7 @@ namespace CommsUnit
             Stop();
             try { lst = new TcpListener(IPAddress.Loopback, wanted); lst.Start(); Port = wanted; }
             catch (Exception ex) { Log.Write("AGWPE for " + Desc() + " couldn't use port " + wanted + ": " + ex.Message); lst = null; return; }
-            if (IsMain) { Agw.Port = Port; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { Agw.Reset(); if (Agw.Accept) Agw.SetAccept(true); } catch (Exception qx) { Noticed.Note(qx); } }); }
+            if (IsMain) { Agw.Port = Port; Agw.MainStarted(); }
             new Thread(Accept) { IsBackground = true, Name = "agw-kiss" }.Start();
             tick = new Timer(_ => { Ax25Link[] ls; lock (links) ls = links.ToArray(); foreach (var l in ls) try { l.Tick(); } catch (Exception qx) { Noticed.Note(qx); } }, null, 200, 200);
             Log.Write("Packet over " + Desc() + ": AGWPE on port " + Port + " (Winlink and the packet terminal use it)");
@@ -1726,7 +1726,17 @@ namespace CommsUnit
             data = data ?? new byte[0]; var h = Hdr(port, kind, pid, from, to, data.Length);
             lock (gate) { if (ns == null) throw new IOException("not connected to Dire Wolf's AGW port"); ns.Write(h, 0, 36); if (data.Length > 0) ns.Write(data, 0, data.Length); ns.Flush(); }
         }
-        static bool Ensure()
+        // 3.63.2: the APRS radio's TNC has started. The old link is dropped at once, and made again after a moment if it's wanted.
+        public static void MainStarted()
+        {
+            Reset();
+            ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); try { if (Accept) SetAccept(true); else if (wanted) Link(); } catch (Exception qx) { Noticed.Note(qx); } });
+        }
+        // 3.63.2: the packet terminal is open, so link to every radio: the page then lists them before a call. This doesn't
+        // register the callsign with the APRS radio's Dire Wolf; a call or Let stations connect to me does.
+        static volatile bool wanted;
+        public static void Link() { wanted = true; Ensure(false); Push(null); }
+        static bool Ensure(bool register = true)
         {
             bool fresh = false, main = false;
             lock (gate)
@@ -1750,7 +1760,7 @@ namespace CommsUnit
                         catch (Exception e) { cli = null; ns = null; lastError = "Couldn't reach Dire Wolf's AGW port: " + e.Message; }
                 }
             }
-            if (fresh) { try { Write(0, 'G', 0, "", "", null); } catch (Exception qx) { Noticed.Note(qx); } Register(); }
+            if (fresh) { try { Write(0, 'G', 0, "", "", null); } catch (Exception qx) { Noticed.Note(qx); } if (register) Register(); }
             bool backs = EnsureBacks();   // 3.33: the connections' own Dire Wolfs, outside the main lock
             if (!main && backs) lastError = "";
             return main || backs;
@@ -1761,7 +1771,7 @@ namespace CommsUnit
             string me = Station.Call(); if (string.IsNullOrEmpty(me) || registered == me) return;
             try { if (ns != null) { if (registered.Length > 0) Write(0, 'x', 0, registered, "", null); Write(0, 'X', 0, me, "", null); registered = me; } } catch (Exception qx) { Noticed.Note(qx); }
         }
-        public static void Reset() { lock (gate) { try { if (cli != null) cli.Close(); } catch (Exception qx) { Noticed.Note(qx); } cli = null; ns = null; registered = ""; } lock (sessions) foreach (var s in sessions.Values) if (s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed"); } Push(null); }
+        public static void Reset() { lock (gate) { try { if (cli != null) cli.Close(); } catch (Exception qx) { Noticed.Note(qx); } cli = null; ns = null; registered = ""; } lock (radioPorts) radioPorts.RemoveAll(r => Convert.ToInt32(r["n"]) < 10); lock (sessions) foreach (var s in sessions.Values) if (s.RadioPort < 10 && s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed"); } Push(null); }
         static string Key(int port, string remote, string local) { return port + ":" + remote + ":" + local; }
         // 3.33: each connection with packet has its own Dire Wolf. The terminal reaches copy k as ports 10k to 10k+9.
         class Back { public int Base, Port; public string ConnId, Err = "", Reg = ""; public TcpClient cli; public NetworkStream ns; }
@@ -1781,6 +1791,7 @@ namespace CommsUnit
             }
             foreach (var b in drop) CloseBack(b, "*** That connection's Dire Wolf stopped");
             lock (radioPorts) radioPorts.RemoveAll(r => { int n = Convert.ToInt32(r["n"]); return n >= 10 && !Backs().Any(b => b.Base == n / 10 * 10); });
+            Push(null);
         }
         public static void CopyReady(string connId) { var b = Backs().FirstOrDefault(x => x.ConnId == connId); if (b == null) return; CloseBack(b, null); EnsureBack(b); if (Accept) try { SetAccept(true); } catch (Exception qx) { Noticed.Note(qx); } }
         static void CloseBack(Back b, string why)
@@ -1825,6 +1836,7 @@ namespace CommsUnit
             }
             catch (Exception qx) { Noticed.Note(qx); }
             CloseBack(b, "*** Link to that connection's Dire Wolf closed");
+            lock (radioPorts) radioPorts.RemoveAll(r => Convert.ToInt32(r["n"]) / 10 * 10 == b.Base);
             Push(null);
         }
         static void Line(Sess s, string dir, string text)
@@ -1850,7 +1862,8 @@ namespace CommsUnit
             }
             catch (Exception qx) { Noticed.Note(qx); }
             lock (gate) { try { if (cli != null) cli.Close(); } catch (Exception qx) { Noticed.Note(qx); } cli = null; ns = null; registered = ""; }
-            lock (sessions) foreach (var s in sessions.Values.ToList()) if (s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed (the TNC stopped?)"); }
+            lock (radioPorts) radioPorts.RemoveAll(r => Convert.ToInt32(r["n"]) < 10);
+            lock (sessions) foreach (var s in sessions.Values.ToList()) if (s.RadioPort < 10 && s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed (the TNC stopped?)"); }
             Push(null);
         }
         static bool ReadAll(NetworkStream st, byte[] b, int n) { int got = 0; while (got < n) { int r = st.Read(b, got, n - got); if (r <= 0) return false; got += r; } return true; }
@@ -1899,6 +1912,7 @@ namespace CommsUnit
         public static Dictionary<string, object> Connect(string to, string via, int port)
         {
             to = (to ?? "").Trim().ToUpperInvariant(); var digis = (via ?? "").ToUpperInvariant().Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (port < 0) return Err("That radio isn't ready yet.");
             if (!callRe.IsMatch(to)) return Err("Type the call to connect to, for example W7XYZ-1.");
             if (digis.Count > 7 || digis.Any(d => !callRe.IsMatch(d))) return Err("Via: up to 7 calls, separated by commas or spaces.");
             string me = Station.Call(); if (string.IsNullOrEmpty(me)) return Err("Set your callsign in Configuration first.");
@@ -1959,6 +1973,15 @@ namespace CommsUnit
             bool up; lock (gate) up = cli != null && ns != null;
             List<Dictionary<string, object>> ss; lock (sessions) ss = sessions.Values.OrderBy(x => x.Started).Select(x => SessInfo(x, lines)).ToList();
             List<Dictionary<string, object>> rp; lock (radioPorts) rp = radioPorts.ToList();
+            // 3.63.2: radios that are set up but not linked are listed too, with the reason
+            if (!rp.Any(r => Convert.ToInt32(r["n"]) < 10)) rp.Add(new Dictionary<string, object> { { "n", 0 }, { "name", Connections.AprsName }, { "packet", false }, { "aprs", true }, { "off", Jobs.TncRunning ? "getting ready" : "start the TNC on the Station page" } });
+            int none = 0;
+            foreach (var c in Connections.List().Where(x => Connections.HasFn(x, "packet")))
+            {
+                string id = Connections.S(c, "id"); int bs = PortFor(id); if (bs >= 0 && rp.Any(r => Convert.ToInt32(r["n"]) / 10 * 10 == bs && !r.ContainsKey("off"))) continue;
+                int ag; string why; bool rdy = DataLinks.PacketReady(id, out ag, out why);
+                rp.Add(new Dictionary<string, object> { { "n", bs >= 0 ? bs : --none }, { "name", Connections.S(c, "name") }, { "packet", true }, { "aprs", false }, { "off", rdy || why.Length == 0 ? "getting ready" : why } });
+            }
             return new Dictionary<string, object> { { "agwPort", Port }, { "linked", up }, { "tnc", Jobs.TncRunning }, { "call", Station.Call() ?? "" }, { "accept", Accept }, { "radioPorts", rp }, { "sessions", ss }, { "error", lastError } };
         }
     }

@@ -564,14 +564,14 @@ section[data-page="map"].ctlhidden .mapctl{display:none !important}
 .lystar{background:none;border:0;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:3px 6px;border-radius:6px}.lystar[aria-pressed="true"]{color:var(--accent)}.lystar:hover{background:var(--raised)}
 .lyhint{color:var(--muted);font-size:12.5px;margin:10px 0 0}
 #mapFav{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);z-index:1100;display:flex;flex-wrap:wrap-reverse;justify-content:center;gap:6px;pointer-events:none}
-#mapFav button{pointer-events:auto;display:flex;align-items:center;gap:6px;background:rgba(16,22,27,.88);color:#B9C6CF;border:1px solid #344652;border-radius:999px;padding:5px 11px;font:600 12.5px/1.2 var(--body);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-#mapFav button::before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid #7C8B96;box-sizing:border-box}
+#mapFav button,.wxkey .kh{pointer-events:auto;display:flex;align-items:center;gap:6px;background:rgba(16,22,27,.88);color:#B9C6CF;border:1px solid #344652;border-radius:999px;padding:5px 11px;font:600 12.5px/1.2 var(--body);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#mapFav button::before,.wxkey .kh::before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid #7C8B96;box-sizing:border-box}
 #mapFav button[aria-pressed="mixed"]{color:#fff;border-color:var(--accent)}#mapFav button[aria-pressed="mixed"]::before{border-color:var(--accent);background:linear-gradient(var(--accent),var(--accent)) center/100% 3px no-repeat}
-#mapFav button[aria-pressed="true"]{color:#fff;border-color:var(--accent)}#mapFav button[aria-pressed="true"]::before{background:var(--accent);border-color:var(--accent)}
+#mapFav button[aria-pressed="true"],.wxkey .kh[aria-pressed="true"]{color:#fff;border-color:var(--accent)}#mapFav button[aria-pressed="true"]::before,.wxkey .kh[aria-pressed="true"]::before{background:var(--accent);border-color:var(--accent)}
 #mapBox #mapNote{position:absolute;left:50%;bottom:var(--mbot,34px);transform:translateX(-50%);z-index:1050;margin:0 !important;max-width:70%;background:rgba(16,22,27,.92);color:#E4ECF0;border:1px solid #344652;border-radius:10px;padding:7px 13px;font:500 13px/1.35 var(--body);pointer-events:none}#mapBox #mapNote:empty{display:none}
 #mapBox.placing::after{content:'+';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:900;font:300 34px/1 var(--body);color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
-.wxkey .kh{float:right;background:none;border:0;color:#A9B6BF;cursor:pointer;font:500 11.5px var(--body);padding:0 0 0 8px}#mapBox .wxkey{margin-bottom:6px}#mapBox .wxkey.min{width:auto;padding:0;background:none;box-shadow:none}#mapBox .wxbadge{margin-bottom:24px}
-.wxkey.min .kh{float:none;display:block;color:#fff;background:rgba(16,22,27,.88);border:1px solid var(--accent);border-radius:999px;padding:5px 12px;font:600 12.5px/1.2 var(--body);box-shadow:0 1px 4px rgba(0,0,0,.3)}
+/* 3.63.2: the color key's button is a switch like the favorites, and stays put under the key */
+.wxkey .kh{margin:6px 0 0 auto}.wxkey.min .kh{margin-top:0}#mapBox .wxkey{margin-bottom:6px}#mapBox .wxkey.min{width:auto}#mapBox .wxbadge{margin-bottom:24px}
 section[data-page="map"].on{margin:-10px -12px 0}
 /* 3.63.0: every button on the map looks like Layers and Draw */
 #mapBox .leaflet-left .leaflet-bar,#pickMap .leaflet-left .leaflet-bar{border:1px solid var(--line2);border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.35);background:var(--raised);background-clip:border-box;overflow:hidden}
@@ -727,7 +727,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .objrow .nm{font-weight:600;min-width:90px}
 .objrow .meta{flex:1;color:var(--ink2);font-size:13px}
 /* Weather color key */
-.wxkey{background:rgba(20,28,34,.88);color:#E8EEF2;border-radius:8px;padding:8px 10px;font:12px/1.35 var(--body);box-shadow:0 2px 10px rgba(0,0,0,.35);width:290px}
+.wxkey{color:#E8EEF2;font:12px/1.35 var(--body);width:290px}.wxkey .kbox{background:rgba(20,28,34,.88);border-radius:8px;padding:8px 10px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .wxkey h5{margin:0 0 5px;font:600 12px/1.2 var(--body)}
 .wxkey .bar{display:flex;height:10px;border-radius:3px;overflow:hidden}
 .wxkey .bar span{flex:1}
@@ -2959,6 +2959,7 @@ function go(page, sure){
   if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); GOKIT.load(); PACK.load(); }
   if (page==='gpx') gxRefresh();
   if (page==='net') NET.load();
+  if (page==='packet') api('/api/agw', {action:'open'}).then(() => PT.load(), QUIET);   // links to the radios, so the page can list them
   if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);
   if (page==='heard') renderHeard();
   if (page==='chat') CHAT.open(CHAT.cur);
@@ -6183,6 +6184,12 @@ const CONN = {
     const last = step === this.STEPS.length, untested = step === 5 && !Object.values(w.tests).some(t => t && t.ok != null);
     h += `<div class="row" style="margin-top:14px;gap:8px">${step > 1 ? '<button class="btn" type="button" data-cwback>Back</button>' : ''}${!last ? `<button class="btn primary" type="button" data-cwnext>${untested ? 'Skip the tests' : 'Next'}</button>` : `<button class="btn primary save${this.wizChanged() ? ' dirty' : ''}" type="button" data-cwsave>${w.editing ? 'Save' : 'Add this connection'}</button>${w.editing && this.wizChanged() ? '<span class="unsaved">Unsaved changes</span>' : ''}`}<button class="btn ghost" type="button" data-cwcancel>Cancel</button></div>`;
     $('#connWiz').innerHTML = h;
+    if (w.shown && w.shown !== step) this.toSteps(); w.shown = step;
+  },
+  // 3.63.2: a new step starts at its top. The steps differ a lot in length, so the page used to stay below a short one.
+  toSteps(){
+    const e = $('#connWiz'), s = $('#scroller').getBoundingClientRect(), y = e.getBoundingClientRect().top;
+    if (y < s.top || y > s.top + s.height / 2) $('#scroller').scrollTop += y - s.top - 12;
   },
   // 3.46.2: Save lights up for a new connection, and for one where anything changed at any step
   wizChanged(){
@@ -7713,8 +7720,9 @@ const WXKEY = {
       h += `<h5${radar || temps ? ' class="wsep"' : ''}>Snow on the ground, ${km ? 'cm' : 'inches'}</h5><div class="bar" aria-hidden="true">${this.depth.map(([c]) => `<span style="background:${c}"></span>`).join('')}</div><div class="kw9">${this.depth.map(([, v], i) => `<span>${d(v)}${i === 8 ? '+' : ''}</span>`).join('')}</div>`; }
     if (warns.length) h += `<h5${radar || depth || temps ? ' class="wsep"' : ''}>Warnings in view</h5>` + warns.map(([ev, c]) => `<div class="wl"><i class="${/Watch/i.test(ev) ? 'dash' : ''}" style="border-color:${c}"></i>${esc(ev)}</div>`).join('');
     let min = false; try { min = localStorage.getItem('dws.key') === '0'; } catch(e){ QUIET(e); } const kc = this.ctl.getContainer(); kc.classList.toggle('min', min);
-    kc.innerHTML = min ? '<button class="kh" type="button" style="padding:0">Color key</button>' : '<button class="kh" type="button" title="Fold this away">Hide</button>' + h;
-    kc.querySelector('.kh').onclick = () => { try { localStorage.setItem('dws.key', min ? '1' : '0'); } catch(e){ QUIET(e); } this.update(); };
+    const had = kc.contains(document.activeElement);
+    kc.innerHTML = (min ? '' : `<div class="kbox">${h}</div>`) + `<button class="kh" type="button" aria-pressed="${!min}" title="Show or hide what the colors mean">Color key</button>`; if (had) kc.querySelector('.kh').focus();
+    kc.querySelector('.kh').onclick = () => { try { localStorage.setItem('dws.key', min ? '1' : '0'); } catch(e){ QUIET(e); } this.update(); MAPEDGE.fit(); };
   }
 };
 
@@ -8247,10 +8255,12 @@ const PT = {
     const st = this.st || {}, ss = st.sessions || [];
     $('#ptMe').textContent = st.call || 'your call'; $('#ptAccept').checked = !!st.accept;
     // 3.32: each radio port shows as its connection's name; connections for Packet come first
-    const ports = (st.radioPorts || []).slice().sort((a, b) => (b.packet ? 1 : 0) - (a.packet ? 1 : 0) || a.n - b.n); $('#ptPortF').style.display = ports.length > 1 ? '' : 'none';
-    const sig = ports.map(p => p.n + p.name).join('|');
-    if (ports.length && this.portSig !== sig) { this.portSig = sig; const v = $('#ptPort').value; $('#ptPort').innerHTML = ports.map(p => `<option value="${p.n}">${esc(p.name || 'Radio ' + (p.n + 1))}${p.packet ? '' : p.aprs ? ' (APRS)' : ''}</option>`).join(''); $('#ptPort').value = ports.some(p => String(p.n) === v) ? v : String(ports[0].n); }
-    const note = !st.tnc ? 'Start the TNC on the Station page first: the terminal uses Dire Wolf\'s AGW port' + (st.agwPort ? ' (' + st.agwPort + ').' : '.') : st.error && !st.linked ? st.error : '';
+    // 3.63.2: always shown, so it's clear which radio a call uses; one that isn't ready says why
+    const ports = (st.radioPorts || []).slice().sort((a, b) => (b.packet ? 1 : 0) - (a.packet ? 1 : 0) || a.n - b.n);
+    const sig = ports.map(p => p.n + p.name + (p.off ? '-' : '')).join('|');
+    if (ports.length && this.portSig !== sig) { this.portSig = sig; const v = $('#ptPort').value; $('#ptPort').innerHTML = ports.map(p => `<option value="${p.n}">${esc(p.name || 'Radio ' + (p.n + 1))}${p.packet ? '' : p.aprs ? ' (APRS)' : ''}${p.off ? ' (not ready)' : ''}</option>`).join(''); $('#ptPort').value = this.picked && ports.some(p => String(p.n) === v) ? v : String(ports[0].n); }
+    const port = ports.find(p => String(p.n) === $('#ptPort').value);
+    const note = port && port.off ? port.name + ' isn\'t ready: ' + port.off.replace(/\.?$/, '.') : '';
     $('#ptNote').hidden = !note; $('#ptNote').textContent = note;
     const lbl = {connecting:'connecting', connected:'connected', disconnecting:'disconnecting', closed:'closed'};
     $('#ptTabs').innerHTML = ss.map(s => `<button type="button" role="tab" class="pttab ${s.state}${s.id === this.cur ? ' on' : ''}" data-id="${s.id}" aria-selected="${s.id === this.cur}"><i></i><span class="mono">${esc(s.remote)}</span><small>${s.incoming ? 'called you · ' : ''}${lbl[s.state] || s.state}</small>${s.state === 'closed' ? `<b class="x" data-forget="${s.id}" title="Close this tab" aria-label="Close tab">×</b>` : ''}</button>`).join('') || '<span class="small muted">No sessions yet.</span>';
@@ -8259,11 +8269,11 @@ const PT = {
     ['#ptIn', '#ptSend'].forEach(x => $(x).disabled = !live); document.querySelectorAll('.ptcmd').forEach(b => b.disabled = !live);
     $('#ptBye').disabled = !(s && (s.state === 'connected' || s.state === 'connecting')); $('#ptSave').disabled = !s;
     // 3.46.2: while a call goes out, Connect is a red Stop, whichever connection is picked; otherwise it names the radio it uses
-    const go = $('#ptGo'), calling = this.calling(), was = go.classList.contains('stop'), pn = ports.length > 1 ? ((ports.find(p => String(p.n) === $('#ptPort').value) || {}).name || '') : '';
+    const go = $('#ptGo'), calling = this.calling(), was = go.classList.contains('stop'), pn = (port || {}).name || '';
     if (!!calling !== was) go.dataset.since = Date.now();
     go.classList.toggle('stop', !!calling); go.classList.toggle('primary', !calling);
     go.textContent = calling ? 'Stop' : pn ? 'Connect on ' + (pn.length > 26 ? pn.slice(0, 25) + '…' : pn) : 'Connect';
-    go.title = calling ? 'Stop calling ' + calling.remote : pn ? 'Connect on ' + pn : '';
+    go.disabled = !calling && !!(port && port.off); go.title = calling ? 'Stop calling ' + calling.remote : pn ? 'Connect on ' + pn : '';
     this.badge();
   },
   calling(){ const ss = ((this.st || {}).sessions || []).filter(s => !s.incoming && (s.state === 'connecting' || s.state === 'disconnecting')); return ss.find(s => s.id === this.cur) || ss[0] || null; },
@@ -8276,6 +8286,7 @@ const PT = {
     if (this.calling()) { toast('A call is still going out. Press Stop first.', true); return; }
     const call = $('#ptCall').value.trim().toUpperCase(), via = $('#ptVia').value.trim().toUpperCase();
     if (!call) { $('#ptCall').focus(); return; }
+    if ($('#ptGo').disabled) { toast($('#ptNote').textContent, true); return; }
     try { const r = await api('/api/agw', {action:'connect', call, via, port:$('#ptPort').value || '0'}); this.cur = r.id; this.onState(r.state);
       try { const rec = JSON.parse(localStorage.getItem('dws.ptRecent') || '[]').filter(x => x.call !== call); rec.unshift({call, via}); localStorage.setItem('dws.ptRecent', JSON.stringify(rec.slice(0, 6))); } catch(e){ QUIET(e); }
       this.recent(); $('#ptIn').focus(); }
@@ -8290,7 +8301,7 @@ const PT = {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'})); a.download = 'packet-' + s.remote + '-' + new Date(s.started).toISOString().slice(0, 16).replace(/[:T-]/g, '') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); }
 };
 $('#ptGo').onclick = () => PT.go();
-$('#ptPort').addEventListener('change', () => PT.render());
+$('#ptPort').addEventListener('change', () => { PT.picked = true; PT.render(); });
 ['#ptCall', '#ptVia'].forEach(x => $(x).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); PT.connect(); } }));
 $('#ptIn').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); const t = $('#ptIn').value; $('#ptIn').value = ''; PT.send(t); }

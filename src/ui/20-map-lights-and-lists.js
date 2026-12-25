@@ -201,8 +201,9 @@ const WXKEY = {
       h += `<h5${radar || temps ? ' class="wsep"' : ''}>Snow on the ground, ${km ? 'cm' : 'inches'}</h5><div class="bar" aria-hidden="true">${this.depth.map(([c]) => `<span style="background:${c}"></span>`).join('')}</div><div class="kw9">${this.depth.map(([, v], i) => `<span>${d(v)}${i === 8 ? '+' : ''}</span>`).join('')}</div>`; }
     if (warns.length) h += `<h5${radar || depth || temps ? ' class="wsep"' : ''}>Warnings in view</h5>` + warns.map(([ev, c]) => `<div class="wl"><i class="${/Watch/i.test(ev) ? 'dash' : ''}" style="border-color:${c}"></i>${esc(ev)}</div>`).join('');
     let min = false; try { min = localStorage.getItem('dws.key') === '0'; } catch(e){ QUIET(e); } const kc = this.ctl.getContainer(); kc.classList.toggle('min', min);
-    kc.innerHTML = min ? '<button class="kh" type="button" style="padding:0">Color key</button>' : '<button class="kh" type="button" title="Fold this away">Hide</button>' + h;
-    kc.querySelector('.kh').onclick = () => { try { localStorage.setItem('dws.key', min ? '1' : '0'); } catch(e){ QUIET(e); } this.update(); };
+    const had = kc.contains(document.activeElement);
+    kc.innerHTML = (min ? '' : `<div class="kbox">${h}</div>`) + `<button class="kh" type="button" aria-pressed="${!min}" title="Show or hide what the colors mean">Color key</button>`; if (had) kc.querySelector('.kh').focus();
+    kc.querySelector('.kh').onclick = () => { try { localStorage.setItem('dws.key', min ? '1' : '0'); } catch(e){ QUIET(e); } this.update(); MAPEDGE.fit(); };
   }
 };
 

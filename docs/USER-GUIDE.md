@@ -470,7 +470,7 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 ![The shared Winlink mailbox at Net Control, with Owner and Reading chips](images/winlink-inbox.jpg)
 
-**Operate > Winlink** is a Winlink mailbox. **Pat**, the free Winlink client by LA5NTA, does the Winlink sessions; CommsUnit downloads it, sets it up and runs it for you.
+**Winlink**, in the side menu, is a Winlink mailbox. **Pat**, the free Winlink client by LA5NTA, does the Winlink sessions; CommsUnit downloads it, sets it up and runs it for you.
 
 **Setting up:** **Configuration > Winlink** (the **Settings** button on the Winlink page goes there):
 
@@ -596,7 +596,7 @@ The map shows everything CommsUnit hears, on OpenStreetMap.
 
 The map fills the window (3.60). **Layers**, at its top right, opens a panel over it with five tabs: **APRS, Aircraft, Marine, Weather** and **Map**. The **star** beside a switch keeps that switch at the bottom of the map. **Close**, Esc or **L** puts the panel away. Every choice is remembered.
 
-The color key at the lower right folds away with **Hide**, and **Color key** brings it back.
+**Color key**, at the lower right, is a switch like the ones along the bottom: click it to show or hide what the colors mean (3.63.2).
 
 **APRS**
 
@@ -1354,9 +1354,9 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 
 ### Packet terminal
 
-**Operate > Packet terminal** connects to BBSes, nodes and other stations in connected-mode packet (AX.25), through Dire Wolf's AGW port. Start the TNC first.
+**Packet terminal**, in the side menu under **More**, connects to BBSes, nodes and other stations in connected-mode packet (AX.25), through Dire Wolf's AGW port. Start the TNC first.
 
-- **Connect:** type the station (for example `W7XYZ-1`) and, if needed, the digipeaters or nodes to go **Via**, then **Connect**. With more than one radio, choose the **Connection** first.
+- **Connect:** type the station (for example `W7XYZ-1`) and, if needed, the digipeaters or nodes to go **Via**, then **Connect**. **Connection** lists your radios, those for Packet first, and the button names the one it will use (3.63.2). One that isn't ready says why.
 - **Stop:** while a call is going out, **Connect** turns into a red **Stop** (3.46.2), whichever connection is picked. It sends one short sign-off and stops calling. Once you're connected, use **Disconnect**.
 - **Sessions:** each connection gets a tab: green while connected, amber while connecting. You can have several at once. Type and press Enter to send; the up and down arrows bring back what you typed. **Common commands** sends `?`, `L`, `N` or `B` with one click.
 - **Let stations connect to me:** tick it to accept incoming connections to your callsign; each one opens its own tab. Unticked, incoming connections are turned away.
@@ -1365,7 +1365,7 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 
 ### ICS forms
 
-**Operate > ICS forms** fills in ICS forms and sends them to linked CommsUnits. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 217A and 309. **Send to** (3.34) lists linked CommsUnits and **Winlink: to callsigns or addresses**, which shows a To box and puts the form in the Winlink outbox, with the form attached for CommsUnit stations:
+**ICS forms**, in the side menu, fills in ICS forms and sends them to linked CommsUnits. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 217A and 309. **Send to** (3.34) lists linked CommsUnits and **Winlink: to callsigns or addresses**, which shows a To box and puts the form in the Winlink outbox, with the form attached for CommsUnit stations:
 
 - **Incident Action Plan:** 201 Incident Briefing, 202 Incident Objectives, 203 Organization Assignment List, 204 Assignment List, 205 Incident Radio Communications Plan, 205A Communications List, 217A Communications Resource Availability Worksheet (3.32), 206 Medical Plan, 207 Incident Organization Chart, 208 Safety Message/Plan, 215 Operational Planning Worksheet and 215A Incident Action Plan Safety Analysis.
 - **Status and resources:** 209 Incident Status Summary, 210 Resource Status Change, 211 Incident Check-In List, 213 General Message, 213 RR Resource Request Message, 214 Activity Log and 218 Support Vehicle/Equipment Inventory.
@@ -1385,7 +1385,7 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 
 ### Reference documents
 
-**Operate > Reference** keeps field guides on this computer for use without internet.
+**Reference**, in the side menu under **More**, keeps field guides on this computer for use without internet.
 
 - **NIFOG** and **AUXFOG:** **Download** saves them from CISA while you have internet; **Open** shows them afterward, offline. If CISA has a newer version than the one listed, download it from [cisa.gov/safecom/field-operations-guides](https://www.cisa.gov/safecom/field-operations-guides) and use **Use my copy**.
 - **Add a document** saves any PDF: a state or county FOG, the TICP, a net plan, a repeater list.

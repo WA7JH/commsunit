@@ -461,6 +461,7 @@ namespace CommsUnit
                                 else if (a == "send") res = Agw.Send(Str(b, "id"), Str(b, "text"));
                                 else if (a == "disconnect") res = Agw.Disconnect(Str(b, "id"));
                                 else if (a == "forget") res = Agw.Forget(Str(b, "id"));
+                                else if (a == "open") { ThreadPool.QueueUserWorkItem(_ => { try { Agw.Link(); } catch (Exception qx) { Noticed.Note(qx); } }); res = new Dictionary<string, object> { { "ok", true } }; }
                                 else if (a == "accept") res = Agw.SetAccept(Str(b, "on") == "True" || Str(b, "on") == "true");
                                 else if (a == "testPort") { Agw.Port = rp; Agw.Reset(); res = new Dictionary<string, object> { { "ok", true } }; }
                                 else res = new Dictionary<string, object> { { "error", "Unknown action" } };

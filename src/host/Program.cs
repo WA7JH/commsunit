@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.63.1.0")]
+[assembly: AssemblyVersion("3.63.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.63.1.0")]
+[assembly: AssemblyFileVersion("3.63.2.0")]
 
 namespace CommsUnit
 {
@@ -1363,6 +1363,7 @@ namespace CommsUnit
     class Job
     {
         public bool IsCalibration;
+        public bool AgwUp;              // its AGW port has been announced once: this Dire Wolf is running
         public bool StopRequested;      // we asked it to stop, so an exit isn't a crash
         public bool AutoRestarted;
         public List<string> Args;
@@ -1661,7 +1662,8 @@ namespace CommsUnit
                     var km = System.Text.RegularExpressions.Regex.Match(text, @"Ready to accept KISS TCP client.* on port (\d+)");
                     if (km.Success) { ObjectBeacons.KissPort = int.Parse(km.Groups[1].Value); ObjectBeacons.TncReady(); }
                     var am = System.Text.RegularExpressions.Regex.Match(text, @"Ready to accept AGW client.* on port (\d+)");
-                    if (am.Success) { Agw.Port = int.Parse(am.Groups[1].Value); ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(500); Agw.Reset(); if (Agw.Accept) Agw.SetAccept(true); }); }
+                    // 3.63.2: Dire Wolf says this again each time a program attaches, CommsUnit too. Only the first one means it started.
+                    if (am.Success && !job.AgwUp) { job.AgwUp = true; Agw.Port = int.Parse(am.Groups[1].Value); Agw.MainStarted(); }
                 }
                 if (text.Trim().Length > 0) lock (job.Tail) { job.Tail.Enqueue(text); while (job.Tail.Count > 20) job.Tail.Dequeue(); }
                 if (!job.IsCalibration && text.Length > 0 && text[0] == '[') { var t = text; ThreadPool.QueueUserWorkItem(_ => MsgHost.OnRf(t)); Links.OnRf(t); ThreadPool.QueueUserWorkItem(_ => { try { Digi.OnRf(t); } catch (Exception ex) { Log.Write("Digipeater: " + ex.Message); } try { Igate.OnRf(t); } catch (Exception ex) { Log.Write("IGate: " + ex.Message); } }); var rm = System.Text.RegularExpressions.Regex.Match(text, @"^\[\d+(\.\d+)?\]\s+(\S+>\S+?:.*)$"); if (rm.Success) { LastRx = DateTime.UtcNow; RfCache.Add(rm.Groups[2].Value.TrimEnd(), Now()); } }

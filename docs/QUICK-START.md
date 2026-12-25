@@ -171,7 +171,7 @@ A **Backup Net Control** is chosen automatically. If Net Control can't be reache
 
 ## 4. Send Winlink email
 
-**Operate > Winlink** is a Winlink mailbox. Pat, the free Winlink client by LA5NTA, runs the sessions; CommsUnit downloads it, sets it up and runs it. It works over the internet and by radio: packet, VARA FM and VARA HF.
+**Winlink**, in the side menu, is a Winlink mailbox. Pat, the free Winlink client by LA5NTA, runs the sessions; CommsUnit downloads it, sets it up and runs it. It works over the internet and by radio: packet, VARA FM and VARA HF.
 
 ### Set it up once
 

@@ -1016,6 +1016,24 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.63.2
+--------------------
+- Packet terminal: calls no longer end with "Link to Dire Wolf closed" about
+  half a second after they start. CommsUnit took its own link to Dire Wolf for a
+  restart, and hung up.
+- Packet terminal: Connection always shows, and lists every radio you have set
+  up. The button names the radio it will use. Before, the list could be missing,
+  and a call could go out on the APRS radio without saying so. A radio that isn't
+  ready says why.
+- Stopping or restarting the APRS radio's TNC no longer ends packet calls on your
+  other radios.
+- The map's Color key button looks and works like the other switches along the
+  bottom, green when the key is showing. It stays in place; the key opens above.
+- Setting up a connection: each step starts at its top. After the long list of
+  radios, the next step was out of sight above the window.
+- The log no longer says a receive audio test passed when nothing was heard.
+- The guides no longer mention the old Operate menu.
+
 What's new in 3.63.1
 --------------------
 - Winlink messages have a Delete button next to Archive. Before, Delete only

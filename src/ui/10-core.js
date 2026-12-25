@@ -341,6 +341,7 @@ function go(page, sure){
   if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); GOKIT.load(); PACK.load(); }
   if (page==='gpx') gxRefresh();
   if (page==='net') NET.load();
+  if (page==='packet') api('/api/agw', {action:'open'}).then(() => PT.load(), QUIET);   // links to the radios, so the page can list them
   if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);
   if (page==='heard') renderHeard();
   if (page==='chat') CHAT.open(CHAT.cur);

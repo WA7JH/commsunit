@@ -273,6 +273,12 @@ const CONN = {
     const last = step === this.STEPS.length, untested = step === 5 && !Object.values(w.tests).some(t => t && t.ok != null);
     h += `<div class="row" style="margin-top:14px;gap:8px">${step > 1 ? '<button class="btn" type="button" data-cwback>Back</button>' : ''}${!last ? `<button class="btn primary" type="button" data-cwnext>${untested ? 'Skip the tests' : 'Next'}</button>` : `<button class="btn primary save${this.wizChanged() ? ' dirty' : ''}" type="button" data-cwsave>${w.editing ? 'Save' : 'Add this connection'}</button>${w.editing && this.wizChanged() ? '<span class="unsaved">Unsaved changes</span>' : ''}`}<button class="btn ghost" type="button" data-cwcancel>Cancel</button></div>`;
     $('#connWiz').innerHTML = h;
+    if (w.shown && w.shown !== step) this.toSteps(); w.shown = step;
+  },
+  // 3.63.2: a new step starts at its top. The steps differ a lot in length, so the page used to stay below a short one.
+  toSteps(){
+    const e = $('#connWiz'), s = $('#scroller').getBoundingClientRect(), y = e.getBoundingClientRect().top;
+    if (y < s.top || y > s.top + s.height / 2) $('#scroller').scrollTop += y - s.top - 12;
   },
   // 3.46.2: Save lights up for a new connection, and for one where anything changed at any step
   wizChanged(){

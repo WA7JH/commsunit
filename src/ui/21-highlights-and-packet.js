@@ -63,10 +63,12 @@ const PT = {
     const st = this.st || {}, ss = st.sessions || [];
     $('#ptMe').textContent = st.call || 'your call'; $('#ptAccept').checked = !!st.accept;
     // 3.32: each radio port shows as its connection's name; connections for Packet come first
-    const ports = (st.radioPorts || []).slice().sort((a, b) => (b.packet ? 1 : 0) - (a.packet ? 1 : 0) || a.n - b.n); $('#ptPortF').style.display = ports.length > 1 ? '' : 'none';
-    const sig = ports.map(p => p.n + p.name).join('|');
-    if (ports.length && this.portSig !== sig) { this.portSig = sig; const v = $('#ptPort').value; $('#ptPort').innerHTML = ports.map(p => `<option value="${p.n}">${esc(p.name || 'Radio ' + (p.n + 1))}${p.packet ? '' : p.aprs ? ' (APRS)' : ''}</option>`).join(''); $('#ptPort').value = ports.some(p => String(p.n) === v) ? v : String(ports[0].n); }
-    const note = !st.tnc ? 'Start the TNC on the Station page first: the terminal uses Dire Wolf\'s AGW port' + (st.agwPort ? ' (' + st.agwPort + ').' : '.') : st.error && !st.linked ? st.error : '';
+    // 3.63.2: always shown, so it's clear which radio a call uses; one that isn't ready says why
+    const ports = (st.radioPorts || []).slice().sort((a, b) => (b.packet ? 1 : 0) - (a.packet ? 1 : 0) || a.n - b.n);
+    const sig = ports.map(p => p.n + p.name + (p.off ? '-' : '')).join('|');
+    if (ports.length && this.portSig !== sig) { this.portSig = sig; const v = $('#ptPort').value; $('#ptPort').innerHTML = ports.map(p => `<option value="${p.n}">${esc(p.name || 'Radio ' + (p.n + 1))}${p.packet ? '' : p.aprs ? ' (APRS)' : ''}${p.off ? ' (not ready)' : ''}</option>`).join(''); $('#ptPort').value = this.picked && ports.some(p => String(p.n) === v) ? v : String(ports[0].n); }
+    const port = ports.find(p => String(p.n) === $('#ptPort').value);
+    const note = port && port.off ? port.name + ' isn\'t ready: ' + port.off.replace(/\.?$/, '.') : '';
     $('#ptNote').hidden = !note; $('#ptNote').textContent = note;
     const lbl = {connecting:'connecting', connected:'connected', disconnecting:'disconnecting', closed:'closed'};
     $('#ptTabs').innerHTML = ss.map(s => `<button type="button" role="tab" class="pttab ${s.state}${s.id === this.cur ? ' on' : ''}" data-id="${s.id}" aria-selected="${s.id === this.cur}"><i></i><span class="mono">${esc(s.remote)}</span><small>${s.incoming ? 'called you · ' : ''}${lbl[s.state] || s.state}</small>${s.state === 'closed' ? `<b class="x" data-forget="${s.id}" title="Close this tab" aria-label="Close tab">×</b>` : ''}</button>`).join('') || '<span class="small muted">No sessions yet.</span>';
@@ -75,11 +77,11 @@ const PT = {
     ['#ptIn', '#ptSend'].forEach(x => $(x).disabled = !live); document.querySelectorAll('.ptcmd').forEach(b => b.disabled = !live);
     $('#ptBye').disabled = !(s && (s.state === 'connected' || s.state === 'connecting')); $('#ptSave').disabled = !s;
     // 3.46.2: while a call goes out, Connect is a red Stop, whichever connection is picked; otherwise it names the radio it uses
-    const go = $('#ptGo'), calling = this.calling(), was = go.classList.contains('stop'), pn = ports.length > 1 ? ((ports.find(p => String(p.n) === $('#ptPort').value) || {}).name || '') : '';
+    const go = $('#ptGo'), calling = this.calling(), was = go.classList.contains('stop'), pn = (port || {}).name || '';
     if (!!calling !== was) go.dataset.since = Date.now();
     go.classList.toggle('stop', !!calling); go.classList.toggle('primary', !calling);
     go.textContent = calling ? 'Stop' : pn ? 'Connect on ' + (pn.length > 26 ? pn.slice(0, 25) + '…' : pn) : 'Connect';
-    go.title = calling ? 'Stop calling ' + calling.remote : pn ? 'Connect on ' + pn : '';
+    go.disabled = !calling && !!(port && port.off); go.title = calling ? 'Stop calling ' + calling.remote : pn ? 'Connect on ' + pn : '';
     this.badge();
   },
   calling(){ const ss = ((this.st || {}).sessions || []).filter(s => !s.incoming && (s.state === 'connecting' || s.state === 'disconnecting')); return ss.find(s => s.id === this.cur) || ss[0] || null; },
@@ -92,6 +94,7 @@ const PT = {
     if (this.calling()) { toast('A call is still going out. Press Stop first.', true); return; }
     const call = $('#ptCall').value.trim().toUpperCase(), via = $('#ptVia').value.trim().toUpperCase();
     if (!call) { $('#ptCall').focus(); return; }
+    if ($('#ptGo').disabled) { toast($('#ptNote').textContent, true); return; }
     try { const r = await api('/api/agw', {action:'connect', call, via, port:$('#ptPort').value || '0'}); this.cur = r.id; this.onState(r.state);
       try { const rec = JSON.parse(localStorage.getItem('dws.ptRecent') || '[]').filter(x => x.call !== call); rec.unshift({call, via}); localStorage.setItem('dws.ptRecent', JSON.stringify(rec.slice(0, 6))); } catch(e){ QUIET(e); }
       this.recent(); $('#ptIn').focus(); }
@@ -106,7 +109,7 @@ const PT = {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'})); a.download = 'packet-' + s.remote + '-' + new Date(s.started).toISOString().slice(0, 16).replace(/[:T-]/g, '') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); }
 };
 $('#ptGo').onclick = () => PT.go();
-$('#ptPort').addEventListener('change', () => PT.render());
+$('#ptPort').addEventListener('change', () => { PT.picked = true; PT.render(); });
 ['#ptCall', '#ptVia'].forEach(x => $(x).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); PT.connect(); } }));
 $('#ptIn').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); const t = $('#ptIn').value; $('#ptIn').value = ''; PT.send(t); }
