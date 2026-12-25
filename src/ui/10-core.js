@@ -359,20 +359,50 @@ function go(page, sure){
 }
 // 3.60.0: your pages at the top, the rest under More. The star next to a page (Choose your pages) moves it.
 const NAVM = {
-  DEF:['station', 'map', 'messages', 'winlink', 'chat', 'forms', 'setup'], pins:null, open:false, order:[],
+  DEF:['station', 'map', 'messages', 'winlink', 'chat', 'forms', 'setup'], pins:null, open:false, order:[], base:[], seq:null, held:null,
   init(){
-    this.order = $$('#navAll .nav').map(b => { const w = document.createElement('div'); w.className = 'navrow'; const p = document.createElement('button'); p.type = 'button'; p.className = 'navpin'; p.dataset.navpin = b.dataset.go; b.before(w); w.append(b, p); return w; });
-    try { const v = JSON.parse(localStorage.getItem('dws.nav') || 'null'); if (v && Array.isArray(v.pins)) this.pins = v.pins; this.open = !!(v && v.open); } catch(e){ QUIET(e); }
+    this.order = $$('#navAll .nav').map(b => { const w = document.createElement('div'); w.className = 'navrow'; const p = document.createElement('button'); p.type = 'button'; p.className = 'navpin'; p.dataset.navpin = b.dataset.go; b.before(w); w.append(b, p); w.draggable = true; return w; });
+    this.base = this.order.map(w => this.id(w));
+    try { const v = JSON.parse(localStorage.getItem('dws.nav') || 'null'); if (v && Array.isArray(v.pins)) this.pins = v.pins; this.open = !!(v && v.open); if (v && Array.isArray(v.seq)) this.seq = v.seq; } catch(e){ QUIET(e); }
     $('#navMoreBtn').onclick = () => { this.open = !this.open; this.save(); this.place(); };
     $('.rail').addEventListener('click', e => { const p = e.target.closest('[data-navpin]'); if (!p) return; const id = p.dataset.navpin; this.pins = this.now().includes(id) ? this.now().filter(x => x !== id) : this.now().concat(id); this.save(); this.place(); const b = $(`[data-navpin="${id}"]`); if (b) b.focus(); });
-    this.place(); setInterval(() => this.dot(), 3000);
+    this.moves(); this.place(); setInterval(() => this.dot(), 3000);
+  },
+  id(w){ return w.querySelector('.nav').dataset.go; },
+  // 3.68.0: your own order. Drag a page up or down (into or out of More too), or Alt and the up and down arrows.
+  list(){   // every page in your order; one that's new in this version goes after the page it normally follows
+    const l = (this.seq || []).filter((x, i, a) => this.base.includes(x) && a.indexOf(x) === i);
+    this.base.forEach((x, i) => { if (!l.includes(x)) l.splice(i ? l.indexOf(this.base[i - 1]) + 1 : 0, 0, x); });
+    return l;
+  },
+  move(id, to, after){   // next to the page "to", and in the same part of the menu
+    if (id === to) return;
+    const l = this.list().filter(x => x !== id), top = this.now().includes(to); l.splice(l.indexOf(to) + (after ? 1 : 0), 0, id);
+    this.seq = l; if (top !== this.now().includes(id)) this.pins = top ? this.now().concat(id) : this.now().filter(x => x !== id);
+    this.save(); this.place();
+  },
+  moves(){
+    const rail = $('.rail'), clear = () => $$('.navrow.above, .navrow.below').forEach(x => x.classList.remove('above', 'below'));
+    const at = e => { const w = e.target.closest('.navrow'); if (!w || !this.held) return null; const r = w.getBoundingClientRect(); return {w, after:e.clientY > r.top + r.height / 2}; };
+    rail.addEventListener('dragstart', e => { const w = e.target.closest && e.target.closest('.navrow'); if (!w) return; this.held = this.id(w); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.querySelector('.nav span').textContent); w.classList.add('held'); });
+    rail.addEventListener('dragover', e => { const a = at(e); clear(); if (!a) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (this.id(a.w) !== this.held) a.w.classList.add(a.after ? 'below' : 'above'); });
+    rail.addEventListener('drop', e => { const a = at(e); if (!a) return; e.preventDefault(); this.move(this.held, this.id(a.w), a.after); });
+    rail.addEventListener('dragend', () => { clear(); $$('.navrow.held').forEach(x => x.classList.remove('held')); this.held = null; });
+    rail.addEventListener('keydown', e => {
+      if (!e.altKey || !/^Arrow(Up|Down)$/.test(e.key)) return; const w = e.target.closest('.navrow'); if (!w) return; e.preventDefault();
+      const up = e.key === 'ArrowUp', rows = [...w.parentNode.children].filter(x => x.offsetParent), n = rows[rows.indexOf(w) + (up ? -1 : 1)], f = document.activeElement;
+      if (n) { this.move(this.id(w), this.id(n), !up); f.focus(); }
+    });
+    $('#navReset').onclick = () => { this.seq = null; this.save(); this.place(); $('#navMoreBtn').focus(); };
   },
   now(){ return this.pins || this.DEF; },
-  save(){ try { localStorage.setItem('dws.nav', JSON.stringify({pins:this.pins, open:this.open})); } catch(e){ QUIET(e); } },
+  save(){ try { localStorage.setItem('dws.nav', JSON.stringify({pins:this.pins, open:this.open, seq:this.seq})); } catch(e){ QUIET(e); } },
   place(){
     const pins = this.now(), cur = ($('section[data-page].on') || {dataset:{}}).dataset.page;
+    const l = this.list(); this.order.sort((a, b) => l.indexOf(this.id(a)) - l.indexOf(this.id(b)));
     this.order.forEach(w => { const id = w.querySelector('.nav').dataset.go, on = pins.includes(id), p = w.querySelector('.navpin'), t = w.querySelector('.nav span').textContent; $(on || (id === cur && !this.open) ? '#navMain' : '#navMore').appendChild(w);   // the page you're on always shows
       p.textContent = on ? '★' : '☆'; p.setAttribute('aria-pressed', String(on)); p.title = on ? 'Move ' + t + ' to More' : 'Keep ' + t + ' at the top'; p.setAttribute('aria-label', p.title); });
+    $('#navTip').hidden = !this.open; $('#navReset').hidden = l.join() === this.base.join();
     $('#navMore').hidden = !this.open; $('.rail').classList.toggle('stars', this.open);   // 3.62.3: the stars show whenever More is open
     $('#navMoreBtn').setAttribute('aria-expanded', String(this.open)); this.dot();
   },

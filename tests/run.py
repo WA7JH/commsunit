@@ -134,6 +134,18 @@ def main(browser, a, b):
         ev("()=>go('cmd')"); assert pa.is_visible('[data-go=cmd]'), "the page you're on isn't in the menu"
         ev("()=>go('station')"); assert not pa.is_visible('[data-go=cmd]')
 
+    @check('side menu: pages can be put in your own order')
+    def _():
+        top = lambda: ev("()=>$$('#navMain .nav').filter(x=>x.offsetParent).map(x=>x.dataset.go)"); first = top(); assert first[0] == 'station', first
+        pa.locator('[data-go=map]').drag_to(pa.locator('[data-go=station]'), target_position={'x': 30, 'y': 3}); assert top() == ['map'] + [x for x in first if x != 'map'], top()
+        assert ev("()=>$('section[data-page].on').dataset.page") == 'station', 'dragging opened a page'
+        pa.focus('[data-go=map]'); pa.keyboard.press('Alt+ArrowDown'); assert top()[:2] == ['station', 'map'], top(); assert ev("()=>document.activeElement.dataset.go") == 'map', 'the keyboard lost its place'
+        pa.click('#navMoreBtn'); pa.locator('[data-go=ref]').drag_to(pa.locator('[data-go=station]'), target_position={'x': 30, 'y': 3}); mine = top(); assert mine[0] == 'ref' and ev("()=>NAVM.now().includes('ref')"), mine
+        pa.reload(); pa.wait_for_function("()=>typeof go==='function'&&!!document.querySelector('section[data-page].on')"); pa.wait_for_timeout(2500); assert top() == mine, ('after a reload', top())
+        assert ev("()=>{const s=NAVM.seq;NAVM.seq=['map','station'];const l=NAVM.list();NAVM.seq=s;return l.length===NAVM.base.length&&new Set(l).size===l.length&&l[0]==='map'}"), 'a page went missing'
+        if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + '4.png')
+        pa.click('[data-navpin=ref]'); pa.click('#navReset'); pa.click('#navMoreBtn'); assert top() == first, top()
+
     a.api('/api/ais', {'aisSource': 'remote', 'aisShow': 'true', 'aisHost': '127.0.0.1', 'aisPort': fakes.ais, 'aisProto': 'tcp'})
 
     @check('the map gets the window, and Layers opens over it')

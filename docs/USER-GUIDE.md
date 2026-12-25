@@ -107,6 +107,8 @@ By hand, or for versions before 3.14: download the new zip and unzip it over the
 
 The left side bar has your pages at the top and the rest under **More** (3.60). To choose yours, open **More** and click the star next to a page: a filled star keeps it at the top, an empty one leaves it under More. A page you open from More stays in view while you're on it, and a dot on More means something is waiting on a page inside it.
 
+**Your own order (3.68):** drag a page up or down in the menu. Drag it out of More to keep it at the top, or into More to put it away. With the keyboard, move to the page with Tab and press **Alt** and the up or down arrow. **Put them back in order**, at the bottom of the menu while More is open, brings back the usual order. The order is kept for this window's computer.
+
 | Page | What it's for |
 |---|---|
 | **Station** | Start and stop the TNC, see traffic, the receive level meter and Dire Wolf's console. |

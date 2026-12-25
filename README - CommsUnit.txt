@@ -1017,6 +1017,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.68.0
+--------------------
+- Put the pages in the side menu in your own order: drag one up or down. With the
+  keyboard, Alt and the up or down arrow moves the selected page.
+- Dragging a page out of More keeps it at the top; dragging it into More puts it away.
+- "Put them back in order", under More, undoes it.
+
 What's new in 3.67.0
 --------------------
 - New APRS icons: 126 more symbols are drawn in CommsUnit's own style, to match the
