@@ -792,7 +792,7 @@ namespace CommsUnit
                                 if (changed) AprsIs.Reconnect();
                             }
                             var bc = IsBeacon.Cfg(); object every; bc.TryGetValue("every", out every);
-                            SendJson(s, new Dictionary<string, object> { { "also", AlsoIs.Status() }, { "tx", AprsIs.TxEnabled }, { "hasPass", AprsIs.Pass.Length > 0 }, { "verified", AprsIs.Verified }, { "state", AprsIs.State }, { "server", AprsIs.Server }, { "lic", AprsIs.LicenseNote }, { "licBlock", AprsIs.LicenseBlock }, { "rx", Settings.Get("aprsis") == "true" }, { "rxConn", AprsIs.RxConn }, { "rxKm", AprsIs.FilterKm() }, { "igOn", Igate.On }, { "beaconEvery", every ?? 0 } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "also", AlsoIs.Status() }, { "tx", AprsIs.TxEnabled }, { "hasPass", AprsIs.Pass.Length > 0 }, { "verified", AprsIs.Verified }, { "state", AprsIs.State }, { "server", AprsIs.Server }, { "lic", AprsIs.LicenseNote }, { "licBlock", AprsIs.LicenseBlock }, { "rx", Settings.Get("aprsis") == "true" }, { "rxConn", AprsIs.RxConn }, { "rxKm", AprsIs.FilterKm() }, { "igOn", Igate.On }, { "beaconEvery", every ?? 0 }, { "beaconByAprs", Beacons.PositionToInternet } }); return;
                         }
                     case "/api/aprsis":
                         {

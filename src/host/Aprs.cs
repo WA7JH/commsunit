@@ -122,13 +122,13 @@ namespace CommsUnit
             foreach (System.Text.RegularExpressions.Match a in System.Text.RegularExpressions.Regex.Matches(args, "(\\w+)=(\"[^\"]*\"|\\S+)")) kv[a.Groups[1].Value] = a.Groups[2].Value.Trim('"');
             return kv;
         }
-        static string Sym(Dictionary<string, string> kv)
+        public static string Sym(Dictionary<string, string> kv)
         {
             string v, sym = kv.TryGetValue("symbol", out v) ? v.Replace("\\\\", "\\") : "/-";
             string ov; if (kv.TryGetValue("overlay", out ov)) { if (ov.Length != 1 || sym.Length != 2) return null; sym = ov + sym.Substring(1); }
             return sym.Length == 2 && (sym[0] == '/' || sym[0] == '\\' || char.IsLetterOrDigit(sym[0])) ? sym : null;
         }
-        static bool Num(Dictionary<string, string> kv, string k) { string v; double d; return kv.TryGetValue(k, out v) && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d); }
+        public static bool Num(Dictionary<string, string> kv, string k) { string v; double d; return kv.TryGetValue(k, out v) && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d); }
         // Which beacon lines CommsUnit sends. hasGps: the config reads a GPS on a serial port (GPSNMEA).
         public static List<B> Taken(IEnumerable<string> lines, out bool tracker)
         {
@@ -174,6 +174,8 @@ namespace CommsUnit
             if (p.Length > 1) double.TryParse(p[1], System.Globalization.NumberStyles.Float, inv, out b);
             return p.Length > 1 ? a + b / 60 : a;
         }
+        // Your position already goes to the internet from here (Send to: Internet or Both), so the separate internet beacon isn't needed
+        public static bool PositionToInternet { get { string v; return (KissTnc.Current != null || Jobs.TncRunning && Jobs.RunsBeaconsHere) && current.Any(b => (b.Kind == "PBEACON" || b.Kind == "TBEACON") && b.Kv.TryGetValue("sendto", out v) && v.ToUpperInvariant() == "IG"); } }
         static List<B> current = new List<B>(); static string gpsPort; static int gpsBaud; static string[] smart;
         static void Tick()
         {
@@ -268,18 +270,29 @@ namespace CommsUnit
             string c = m.Success ? m.Groups[1].Value.ToUpperInvariant() : S(IsBeacon.Cfg(), "call").ToUpperInvariant();
             return System.Text.RegularExpressions.Regex.IsMatch(c, @"^[A-Z0-9]{1,6}(-\d{1,2})?$") && !c.StartsWith("N0CALL") ? c : null;
         }
-        // Position as an object record for ObjectBeacons.Position, or null if none is set.
+        // Position as an object record for ObjectBeacons.Position, or null if none is set. It comes from the Station settings, in the
+        // order the page reads them. The copy kept with the internet beacon is only a last resort: it's as old as its last save (3.62.4).
         public static Dictionary<string, object> Pos()
         {
-            var c = IsBeacon.Cfg(); double lat, lon; var inv = System.Globalization.CultureInfo.InvariantCulture; var f = System.Globalization.NumberStyles.Float;
-            string sym = S(c, "sym"); if (sym.Length != 2) sym = "/-";
-            if (!(double.TryParse(S(c, "lat"), f, inv, out lat) && double.TryParse(S(c, "lon"), f, inv, out lon)))
+            var c = IsBeacon.Cfg(); double lat = 0, lon = 0; var inv = System.Globalization.CultureInfo.InvariantCulture; var f = System.Globalization.NumberStyles.Float;
+            string sym = S(c, "sym"), comment = S(c, "comment"), conf = Conf(), v; bool got = false;
+            var pb = System.Text.RegularExpressions.Regex.Match(conf, @"^[ \t]*PBEACON[ \t]+(.*)$", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (pb.Success)
+            {
+                var kv = Beacons.Kv(pb.Groups[1].Value);
+                if (kv.ContainsKey("symbol")) sym = Beacons.Sym(kv) ?? sym;
+                comment = kv.TryGetValue("comment", out v) ? v : "";
+                if (Beacons.Num(kv, "lat") && Beacons.Num(kv, "long")) { lat = double.Parse(kv["lat"], f, inv); lon = double.Parse(kv["long"], f, inv); got = true; }
+            }
+            if (!got)
             {
                 var kept = ConfMeta.Value(Path.Combine(Program.ToolDir ?? "", "direwolf.conf"), "location");
-                var m = System.Text.RegularExpressions.Regex.Match(kept != null ? "# CommsUnit location: " + kept : Conf(), @"^# (?:CommsUnit|Dire Wolf Studio) location: (\S+) (\S+)", System.Text.RegularExpressions.RegexOptions.Multiline);
-                if (!m.Success || !double.TryParse(m.Groups[1].Value, f, inv, out lat) || !double.TryParse(m.Groups[2].Value, f, inv, out lon)) return null;
+                var m = System.Text.RegularExpressions.Regex.Match(kept != null ? "# CommsUnit location: " + kept : conf, @"^# (?:CommsUnit|Dire Wolf Studio) location: (\S+) (\S+)", System.Text.RegularExpressions.RegexOptions.Multiline);
+                got = m.Success && double.TryParse(m.Groups[1].Value, f, inv, out lat) && double.TryParse(m.Groups[2].Value, f, inv, out lon);
             }
-            return new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", sym }, { "comment", S(c, "comment") } };
+            if (!got && !(double.TryParse(S(c, "lat"), f, inv, out lat) && double.TryParse(S(c, "lon"), f, inv, out lon))) return null;
+            if (sym.Length != 2) sym = "/-";
+            return new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", sym }, { "comment", comment.Length > 43 ? comment.Substring(0, 43) : comment } };
         }
     }
 
@@ -1317,14 +1330,11 @@ namespace CommsUnit
         static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
         public static string SendNow()
         {
-            var c = Cfg();
-            double lat, lon;
-            if (!double.TryParse(S(c, "lat"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lat) ||
-                !double.TryParse(S(c, "lon"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lon)) return "set your station's location under Beacon first";
-            string sym = S(c, "sym"); if (sym.Length != 2) sym = "/-";
-            var o = new Dictionary<string, object> { { "lat", lat }, { "lon", lon }, { "sym", sym }, { "name", "" }, { "comment", S(c, "comment") } };
-            string info = "=" + ObjectBeacons.Position(o) + S(c, "comment");
-            string err = AprsIs.Send(S(c, "call"), info, "position beacon");
+            // Callsign and position as they are under Station now, not as they were when these settings were last saved (3.62.4)
+            var c = Cfg(); var o = Station.Pos(); if (o == null) return "set your station's location first (Configuration, Station)";
+            string call = Station.Call() ?? S(c, "call"); o["name"] = "";
+            string info = "=" + ObjectBeacons.Position(o) + S(o, "comment");
+            string err = AprsIs.Send(call, info, "position beacon");
             if (err == null) { c["last"] = Jobs.Now(); Settings.Set("isBeacon", Program.Json.Serialize(c)); }
             return err;
         }
@@ -1332,7 +1342,7 @@ namespace CommsUnit
         {
             var c = Cfg();
             int every; int.TryParse(S(c, "every"), out every);
-            if (every <= 0 || !AprsIs.TxEnabled || !AprsIs.Verified) return;
+            if (every <= 0 || !AprsIs.TxEnabled || !AprsIs.Verified || Beacons.PositionToInternet) return;
             long last; long.TryParse(S(c, "last"), out last);
             if (Jobs.Now() - last < every * 60000L - 30000) return;
             var err = SendNow(); if (err != null) Log.Write("APRS-IS beacon: " + err);

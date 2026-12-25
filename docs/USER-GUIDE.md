@@ -1284,7 +1284,7 @@ CommsUnit then logs in to APRS-IS a second time as that call, only when an objec
 
 Once it's verified:
 
-- **Position beacon over the internet:** off, the same schedule as your radio beacon, or every 10 to 60 minutes. If Dire Wolf's IGate already sends a beacon to APRS-IS (a `sendto=IG` beacon, with Dire Wolf as the TNC and logged in to APRS-IS itself), CommsUnit won't send a second one. If the settings file has a `sendto=IG` beacon that can't get there (CommsUnit runs the IGate, or the TNC is a KISS TNC), **Use CommsUnit's internet beacon instead** moves it over: same schedule, and the old line is commented out.
+- **Position beacon over the internet:** off, the same schedule as your radio beacon, or every 10 to 60 minutes. It always uses the callsign and location set under **Station** (3.62.4). If your beacon under APRS already goes to the internet (**Send to:** Internet or Both), this one isn't sent as well. If Dire Wolf's IGate already sends a beacon to APRS-IS (a `sendto=IG` beacon, with Dire Wolf as the TNC and logged in to APRS-IS itself), CommsUnit won't send a second one. If the settings file has a `sendto=IG` beacon that can't get there (CommsUnit runs the IGate, or the TNC is a KISS TNC), **Use CommsUnit's internet beacon instead** moves it over: same schedule, and the old line is commented out.
 - **Objects and messages** each have **radio**, **internet** or **both**.
 - **Safeguards:**
   - Nothing is sent until Transmit is on, the license check has passed and the passcode is verified.

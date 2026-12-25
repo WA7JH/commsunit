@@ -1016,6 +1016,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.62.4
+--------------------
+- Changing your callsign or location under Station now changes it everywhere.
+  The position beacon over the internet kept the old callsign and place until
+  you saved the internet settings again, so a second station showed up at the
+  old spot. A weather station set to At the station, linked stations and the
+  shared map used that old place too.
+- If your beacon under APRS already goes to the internet (Send to: Internet or
+  Both), the separate internet beacon isn't sent as well.
+
 What's new in 3.62.3
 --------------------
 - Side menu: open More and every page has a star next to it. Click it to keep

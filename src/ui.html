@@ -11522,6 +11522,7 @@ const ISTX = {
     el.style.display = m ? '' : 'none';
     $('#isBcn').disabled = real;
     if (!m) { el.textContent = ''; return; }
+    if ((this.st || {}).beaconByAprs) { $('#isBcn').disabled = false; el.textContent = 'Your beacon under APRS already goes to the internet (Send to: Internet or Both), so this one isn\'t sent as well.'; return; }
     if (real) { el.textContent = 'Dire Wolf\'s IGate already sends a beacon to APRS-IS (a beacon with "sendto=IG" in Configuration), so CommsUnit won\'t send a second one. Choose Off here, or remove that beacon.'; $('#isBcn').value = '0'; return; }
     const ev = /every\s*=\s*(\d+)/i.exec(m[0]), every = ev ? +ev[1] : 0;
     el.innerHTML = 'Your Dire Wolf settings have a beacon meant for APRS-IS ("sendto=IG"), but it never gets there: ' + (dw ? 'Dire Wolf isn\'t logged in to APRS-IS (CommsUnit runs the IGate itself).' : 'with a KISS TNC, Dire Wolf doesn\'t run.')

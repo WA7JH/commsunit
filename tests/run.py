@@ -5,7 +5,7 @@ The release build runs this on Windows before anything is published.
 Usage:  python tests/run.py build/CommsUnit.exe        (on Linux it's started with mono)
 Needs:  pip install playwright numpy pillow pyyaml, and Google Chrome
 """
-import io, json, os, re, shutil, socket, subprocess, sys, tempfile, time, traceback, urllib.error, urllib.request
+import io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.request
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -26,10 +26,10 @@ def free():
 
 class Copy:
     """One running CommsUnit with its own data folder."""
-    def __init__(self, name, call, extra=None):
+    def __init__(self, name, call, extra=None, conf=''):
         self.name, self.port, self.dir = name, free(), os.path.join(work, name)
         tools = os.path.join(self.dir, 'tools'); os.makedirs(tools)
-        with open(os.path.join(tools, 'direwolf.conf'), 'w') as f: f.write(f'MYCALL {call}\n')
+        with open(os.path.join(tools, 'direwolf.conf'), 'w') as f: f.write(f'MYCALL {call}\n{conf}\n')
         for f in ('direwolf', 'direwolf.exe'): open(os.path.join(tools, f), 'w').close()     # never started: autoStart is off
         with open(os.path.join(self.dir, 'settings.json'), 'w') as f: json.dump({**fakes.settings(), 'autoStart': 'false', **(extra or {})}, f)
         self.log = open(os.path.join(self.dir, 'out.txt'), 'wb')
@@ -275,6 +275,30 @@ def main(browser, a, b):
             s.reload(); s.wait_for_timeout(2500); assert s.evaluate('()=>!WXMAP.l.names&&!!WXMAP.l.radar'), 'town names came back after a reload'
             assert s.evaluate(f"()=>!!ents['ship:{SHIP}']"), 'no ship on the shared map'; wheel_check(s, 'map'); s.context.close()
         d = urllib.request.urlopen(f"{base}/wxr/1/14/2690/5720.png?pin={sh['pin']}").read(); assert px(d)[2] > 200, 'the Roku picture'
+
+    @check('a new callsign and place under Station reach the internet beacon and the weather station')
+    def _():
+        srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(5); got = []
+        def serve():
+            while True:
+                try: s = srv.accept()[0]
+                except OSError: return
+                try:
+                    f = s.makefile('rwb')
+                    for l in f:
+                        l = l.decode('utf-8', 'replace').strip(); got.append(l)
+                        if l.startswith('user '): f.write(f'# logresp {l.split()[1]} verified, server TEST\r\n'.encode()); f.flush()
+                except OSError: pass
+        threading.Thread(target=serve, daemon=True).start()
+        old = {'every': 30, 'mode': '30', 'call': 'VE7TST-2', 'lat': 47.5, 'lon': -122.7, 'sym': '/z', 'comment': 'OLD'}     # saved before the station changed
+        c = Copy('c', 'VE7TST-4', {'isBeacon': json.dumps(old), 'isTx': 'true', 'isPass': '12345', 'aprsis': 'true', 'aprsisServer': f'127.0.0.1:{srv.getsockname()[1]}', 'aprsisFilter': 'VE7TST-4|47.626|-122.62|50', 'wxOn': 'true'},
+                 'PBEACON delay=1 every=20 symbol="/O" lat=47.62597 long=-122.61966 comment="NEW" via=WIDE1-1')
+        copies.append(c); near = lambda p: abs(float(p['lat']) - 47.62597) < 1e-4 and abs(float(p['lon']) + 122.61966) < 1e-4
+        assert near(c.api('/api/stationpos')), c.api('/api/stationpos')
+        w = c.api('/api/weather'); assert near(w['pos']), w['pos']
+        wait(lambda: c.api('/api/istx')['verified'], 'the pretend APRS-IS did not log in', 30); c.api('/api/istx', {'beaconNow': True})
+        line = wait(lambda: [l for l in got if '>APDW18' in l], 'no beacon')[0]
+        assert line.startswith('VE7TST-4>') and '4737.56N/12237.18WO' in line and line.endswith('NEW'), line
 
     @check('weather notices: all of them can be read')
     def _():
