@@ -11,7 +11,7 @@ const SHNAME = {
     $('#shnNameAis').textContent = 'AIS says: ' + (r.aisName || 'nothing yet'); $('#shnKindAis').textContent = 'AIS says: ' + (this.typeOf(r.aisType) || 'nothing yet');
     $(r.nameAlways ? '#shnNA' : '#shnNF').checked = true; $(r.kindAlways ? '#shnKA' : '#shnKF').checked = true;
     $('#shnPriv').checked = !!r.private; $('#shnE').textContent = ''; $('#shnClear').disabled = !r.name && !r.kind;
-    this.hint(); $('#shnDlg').showModal(); setTimeout(() => $('#shnName').focus(), 30);
+    SAVE.dirty($('#shnSave'), false); $('#shnSave').textContent = 'Save'; this.hint(); $('#shnDlg').showModal(); setTimeout(() => $('#shnName').focus(), 30);
   },
   // What the map will show with what's in the window now.
   hint(){

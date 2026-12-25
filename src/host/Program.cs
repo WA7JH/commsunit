@@ -1435,7 +1435,7 @@ namespace CommsUnit
         public static Job Start(string tool, List<string> args, string stdin, bool keepStdin, string cwd, bool auto)
         {
             if (!Program.Tools.Contains(tool)) throw new Exception("Unknown tool: " + tool);
-            if (tool == "direwolf" && Demo.Playing) throw new Exception("Presentation mode is replaying a recording, so the radio stays off. Exit presentation mode to start the TNC.");
+            if (tool == "direwolf" && Demo.Playing) throw new Exception("Demo Mode is replaying a recording, so the radio stays off. Exit Demo Mode to start the TNC.");
             bool sdrAprs = tool == "direwolf" && SdrAprs.On && !args.Any(a => a.StartsWith("-x"));   // 3.48.0: APRS, receive only, from an SDR
             if (sdrAprs && Sdr.ExePath("rtlfm") == null) throw new Exception("rtl_fm isn't downloaded yet. Download it under Configuration > Connections > APRS from an SDR.");
             if (tool == "direwolf" && KissTnc.Enabled && !sdrAprs && !args.Any(a => a.StartsWith("-x"))) return StartKiss(args, auto);

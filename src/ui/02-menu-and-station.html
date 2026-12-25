@@ -32,7 +32,7 @@
   <button class="nav" data-go="coords"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Coordinates</span></button>
   <button class="nav" data-go="gpx"><svg viewBox="0 0 24 24"><path d="M3 18l5-6 4 3 5-8 4 5"/><circle cx="3" cy="18" r="1"/></svg><span>Track export</span></button>
   <button class="nav" data-go="cmd"><svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 17h7"/></svg><span>Command line</span><i class="dot" id="dotCmd"></i></button>
-  <button class="nav" data-go="demo"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M10 8l4 2-4 2z"/></svg><span>Presentation</span></button>
+  <button class="nav" data-go="demo"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M10 8l4 2-4 2z"/></svg><span>Demo Mode</span></button>
   <button class="nav" data-go="net"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z"/></svg><span>Network</span></button>
   <button class="nav" data-go="docs"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Documentation</span></button>
 
@@ -48,17 +48,17 @@
 
 <main>
   <div class="demobar" id="demoBar" hidden role="status">
-    <b>Presentation mode:</b> <span id="demoBarText">replaying recorded traffic. Nothing is transmitted.</span>
+    <b>Demo Mode:</b> <span id="demoBarText">replaying recorded traffic. Nothing is transmitted.</span>
     <label class="small">Speed <select id="demoBarSpeed" aria-label="Replay speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
     <label class="check small" id="demoCapsBox" hidden><input type="checkbox" id="demoCaps" checked> Captions</label>
     <span class="small" id="demoNote" style="color:var(--amber)"></span>
-    <button class="btn sm" id="demoBarExit" type="button">Exit presentation mode</button>
+    <button class="btn sm" id="demoBarExit" type="button">Exit Demo Mode</button>
   </div>
   <div id="clockMenu" role="dialog" aria-label="Clocks" hidden></div>
   <header class="top">
     <div><h1 id="pageTitle">Station</h1><div class="sub" id="pageSub"></div></div>
+    <button class="clocks" id="chipClock" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="clockMenu"></button>
     <div class="right" id="topChips">
-      <button class="clocks" id="chipClock" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="clockMenu"></button>
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
       <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
       <button class="chip nightbtn" id="nightBtn" type="button" aria-pressed="false" title="Night mode: dim red, to keep your night vision (Ctrl+Shift+N)" aria-label="Night mode">☾</button>

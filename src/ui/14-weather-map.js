@@ -155,8 +155,8 @@ const WX = {
     }).addTo(MAP.map);
     this.atStation = r.atStation || []; this.badge(pop); WXKEY.update();
   },
-  // 3.62.2: a notice window fits the map, below the favorite switches, and scrolls instead of running off the bottom.
-  popFit(){ const f = $('#mapFav'), top = f && f.offsetHeight ? f.offsetTop + f.offsetHeight + 6 : 5; return {maxHeight:Math.max(120, MAP.map.getSize().y - top - 45), autoPanPaddingTopLeft:[5, top], className:'wxal-pop'}; },
+  // 3.62.2: a notice window fits the map, between what's along its edges, and scrolls instead of running off the bottom.
+  popFit(){ MAPEDGE.fit(); const top = MAPEDGE.top || 5, bot = Math.min(MAPEDGE.bottom || 5, 90); return {maxHeight:Math.max(120, MAP.map.getSize().y - top - bot - 28), autoPanPaddingTopLeft:[5, top], autoPanPaddingBottomRight:[5, bot], className:'wxal-pop'}; },
   badge(pop){
     const n = this.atStation.length, el = $('#mapWxAlert');
     // On the map itself (top left, under List), so it shows with the controls hidden and in full screen.

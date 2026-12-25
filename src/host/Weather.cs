@@ -774,9 +774,8 @@ namespace CommsUnit
         static Dictionary<string, object> Slim(Dictionary<string, object> f)
         {
             var p = f["properties"] as Dictionary<string, object>;
-            Func<string, int, string> cut = (k, max) => { var v = S(p, k); return v.Length > max ? v.Substring(0, max) + "…" : v; };
-            return new Dictionary<string, object> { { "id", S(f, "id") }, { "event", S(p, "event") }, { "headline", cut("headline", 300) }, { "severity", S(p, "severity") }, { "area", cut("areaDesc", 300) },
-                { "expires", S(p, "ends").Length > 0 ? S(p, "ends") : S(p, "expires") }, { "desc", cut("description", 900) }, { "instr", cut("instruction", 500) }, { "geometry", f.ContainsKey("geometry") ? f["geometry"] : null } };
+            return new Dictionary<string, object> { { "id", S(f, "id") }, { "event", S(p, "event") }, { "headline", S(p, "headline") }, { "severity", S(p, "severity") }, { "area", S(p, "areaDesc") },
+                { "expires", S(p, "ends").Length > 0 ? S(p, "ends") : S(p, "expires") }, { "desc", S(p, "description") }, { "instr", S(p, "instruction") }, { "geometry", f.ContainsKey("geometry") ? f["geometry"] : null } };
         }
         public static Dictionary<string, object> Alerts(double s0, double w0, double n0, double e0, double? lat, double? lon)
         {

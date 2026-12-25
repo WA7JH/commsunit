@@ -116,6 +116,11 @@ class Fakes:
                     im = Image.new('RGB', (256, 256), (242, 239, 233)); im.paste((40, 40, 40), (100, 100, 140, 103)); return self.out(200, png(im))
                 if p.startswith('/type/'): return self.out(200, me._grib() if me.stale else me.grib, 'application/x-gzip')
                 if p.startswith('/snow'): return self.out(200, png(Image.new('RGBA', (256, 256), (99, 169, 205, 255))))
+                if p.startswith('/nws'):        # one notice over the station, longer than CommsUnit used to show
+                    e = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime('%Y-%m-%dT%H:%M:%S+00:00')
+                    f = {'id': 'test-1', 'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [[[-123, 47], [-122, 47], [-122, 48], [-123, 48], [-123, 47]]]}, 'properties': {'event': 'Coastal Flood Watch', 'headline': 'Coastal Flood Watch', 'severity': 'Severe', 'status': 'Actual', 'messageType': 'Alert',
+                         'areaDesc': 'Eastern Kitsap County; ' * 40 + 'THE END', 'description': 'Flooding is possible. ' * 90 + 'THE END', 'instruction': 'Do not drive through water. ' * 40 + 'THE END', 'expires': e, 'ends': e}}
+                    return self.out(200, json.dumps({'type': 'FeatureCollection', 'features': [f]}).encode(), 'application/geo+json')
                 if p.startswith('/meta'):
                     t = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=4); return self.out(200, json.dumps({'meta': {'valid': t.strftime('%Y-%m-%dT%H:%M:00Z')}}).encode(), 'application/json')
                 self.out(404, b'', 'text/plain')

@@ -6,9 +6,15 @@
 <style>
 html,body{height:100%;margin:0;background:#0E1A2B;color:#e7edf1;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
 #mapBox{position:fixed;inset:0;background:#0f1418;--body:system-ui,-apple-system,"Segoe UI",sans-serif;--display:system-ui,-apple-system,"Segoe UI",sans-serif}
-.bar{position:fixed;top:10px;left:56px;right:10px;z-index:1000;display:flex;gap:8px;align-items:center;pointer-events:none}
+.bar{position:fixed;top:10px;left:10px;right:10px;z-index:1000;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:start;pointer-events:none}
+.g{display:flex;gap:8px;flex-wrap:wrap;min-width:0;grid-column:1;padding-left:46px}.g.e{grid-column:3;justify-content:flex-end;padding-left:0}#count{white-space:normal}
+/* 3.63.0: CommsUnit's clock, to look at: local time in green, UTC in white, and the time zones added there */
+.clocks{grid-column:2;display:flex;flex-wrap:wrap;justify-content:center;row-gap:6px;max-width:100%;box-sizing:border-box;background:rgba(14,26,43,.92);border:1px solid #2E4A6F;border-radius:10px;padding:4px 10px;box-shadow:0 3px 14px rgba(0,0,0,.4)}.clocks[hidden]{display:none}
+.ck{display:flex;flex-direction:column;color:#69BE28;font-family:Bahnschrift,"DIN Alternate","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.ck:not(.x){align-items:center}
+.ck b{font-size:26px;line-height:1.05;font-weight:700}.ck b small{font-size:12px;margin-left:3px}.ck span{font-size:14px;line-height:1.3;font-weight:700}.ck .utc{color:#fff}
+.ck.x{border-left:1px solid #2E4A6F;margin-left:10px;padding-left:12px}.ck.x b{font-size:20px;line-height:1.3}.ck.x span{font-size:13px;font-weight:500;color:#93A7C3;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 .pill{pointer-events:auto;background:rgba(14,26,43,.9);border:1px solid #233957;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
-.pill b{font-weight:600}.pill.warn{border-color:#f0b03c;color:#f0b03c}.pill.warn::before{content:"⚠ "}.sp{flex:1}
+.pill b{font-weight:600}.pill.warn{border-color:#f0b03c;color:#f0b03c}.pill.warn::before{content:"⚠ "}
 button.pill{cursor:pointer;color:inherit;font:inherit}
 .aprs.em .sym{outline:2px solid #ff5a5a;border-radius:4px}
 /* Animations off (the Show menu): lights shine steadily instead of flashing */
@@ -18,12 +24,14 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
 .saver,.saver *{cursor:none !important}.saver #showBtn,.saver #home,.saver #showMenu{display:none !important}
 /* 3.48.0, against burn-in on the screen saver: no fixed pills, the map drifts (drawn 64 px past each edge), dims after 10 minutes */
 .saver .bar{display:none !important}.saver #mapBox{inset:-64px}.saver .leaflet-control-container{display:none}
-#saverLine{position:fixed;z-index:1000;font-size:13px;color:#c8d3da;opacity:.45;pointer-events:none;white-space:nowrap}
+#saverLine{position:fixed;left:0;top:0;z-index:998;opacity:.75;pointer-events:none;transition:opacity 1s;max-width:calc(100% - 40px);text-shadow:0 0 8px #000,0 0 3px #000}#saverLine.out{opacity:0}
+#saverLine .ck{align-items:flex-start;display:inline-flex}#saverLine .ck:not(.x){align-items:center}#saverLine .ck b{font-size:46px}#saverLine .ck b small{font-size:20px}#saverLine .ck span{font-size:20px}#saverLine p{margin:8px 0 0;font-size:15px;color:#c8d3da}#saverLine p:empty{display:none}
 #saverDim{position:fixed;inset:0;z-index:999;background:#000;opacity:0;pointer-events:none;transition:opacity 3s}
 #mapBox.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
 .leaflet-popup-content{font-size:13px;line-height:1.45}.leaflet-popup-content b{font-size:14px}
 .hidelabels .lab{display:none}
-@media (max-width:600px){.pill.opt{display:none}.bar .sp{display:none}.bar{flex-wrap:wrap}#showBtn{margin-left:auto}}
+@media (max-width:820px){.bar{grid-template-columns:minmax(0,1fr) auto}.clocks{grid-column:1/-1;grid-row:1;justify-self:center}.g.e{grid-column:2;flex-direction:column;align-items:flex-end}}
+@media (max-width:600px){.pill.opt{display:none}}
 .menu{position:fixed;top:52px;right:10px;z-index:1001;background:rgba(14,26,43,.96);border:1px solid #233957;border-radius:10px;padding:8px 14px;display:flex;flex-direction:column;gap:2px}
 .menu[hidden]{display:none}.menu label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:14px;cursor:pointer}.menu input{width:18px;height:18px;accent-color:#69BE28}
 .menu{max-height:calc(100vh - 70px);overflow:auto}.menu b{margin:8px 0 2px;padding-top:8px;border-top:1px solid #233957;font-size:13px}.menu input[type=range]{width:110px;margin-left:auto}
@@ -36,13 +44,12 @@ button.pill{cursor:pointer;color:inherit;font:inherit}
 <body>
 <div id="mapBox" class="aclights acnav shnav contrails" role="application" aria-label="Map"></div>
 <div class="bar">
-  <span class="pill"><b id="who">CommsUnit</b> · view-only</span>
+  <div class="g"><span class="pill"><b id="who">CommsUnit</b> · view-only</span>
   <span class="pill" id="count" aria-live="polite"></span>
-  <span class="pill" id="clock" hidden style="font-variant-numeric:tabular-nums;font-weight:600"></span>
-  <span class="pill opt" id="age"></span>
-  <span class="sp"></span>
-  <button class="pill" id="showBtn" type="button" aria-expanded="false" aria-controls="showMenu">Show ▾</button>
-  <button class="pill" id="home" type="button">Home</button>
+  <span class="pill opt" id="age"></span></div>
+  <div class="clocks" id="clock" hidden></div>
+  <div class="g e"><button class="pill" id="showBtn" type="button" aria-expanded="false" aria-controls="showMenu">Show ▾</button>
+  <button class="pill" id="home" type="button">Home</button></div>
 </div>
 <div id="showMenu" class="menu" hidden>
   <label><input type="checkbox" data-opt="dark"> Dark map</label>
@@ -98,33 +105,42 @@ function oneLevelWheel(){
 oneLevelWheel();
 const map = L.map('mapBox', {zoomControl:!SAVER, worldCopyJump:true}).setView([47.6, -122.6], 10);
 const box = document.getElementById('mapBox');
-// 3.48.0: a clock, local time, in the format set in CommsUnit (App behavior): 24-hour, 12-hour or off
-let CLOCKFMT = '24', CLOCKUTC = true;   // 3.49.0: UTC too, always 24-hour
-function clockText(){ const d = new Date(); return CLOCKFMT === 'off' ? '' : d.toLocaleTimeString([], {hour: CLOCKFMT === '12' ? 'numeric' : '2-digit', minute:'2-digit', hour12: CLOCKFMT === '12'}) + (CLOCKUTC ? ' · ' + d.toISOString().slice(11, 16) + ' UTC' : ''); }
-function clockTick(){ const c = document.getElementById('clock'), t = clockText(); c.textContent = t; c.hidden = !t || SAVER; }
+// 3.63.0: the same clock as CommsUnit's top bar, in the format and with the time zones chosen there (CLOCK in src/ui/12-setup-and-errors.js)
+const CLK = {
+  fmt:'24', utc:true, list:[], raw:'', fs:{},
+  f(o){ const k = JSON.stringify(o); return this.fs[k] || (this.fs[k] = new Intl.DateTimeFormat([], o)); },
+  text(d, secs, z){ const h = this.fmt === '12'; return this.f({hour: h ? 'numeric' : '2-digit', minute:'2-digit', second: secs ? '2-digit' : undefined, hourCycle: h ? 'h12' : 'h23', timeZone:z}).format(d); },
+  dif(d, z){ const o = {year:'numeric', month:'numeric', day:'numeric'}; return this.f({...o, timeZone:z}).format(d) === this.f(o).format(d) ? '' : ' ' + this.f({weekday:'short', timeZone:z}).format(d); },
+  set(d){ this.fmt = d.clock || this.fmt; this.utc = d.utc !== false; if ((d.clocks || '') !== this.raw) { this.raw = d.clocks || ''; let l = []; try { l = JSON.parse(this.raw || '[]'); } catch(e){}
+    this.list = (Array.isArray(l) ? l : []).filter(c => { try { return !!c && typeof c.z === 'string' && !!this.f({timeZone:c.z, hour:'numeric'}); } catch(e){ return false; } }).slice(0, 3); } clockTick(); },
+  html(extra){ if (this.fmt === 'off') return ''; const d = new Date(), ap = t => esc(t).replace(/\s([AP]M)$/i, '<small>$1</small>');
+    return `<span class="ck"><b>${ap(this.text(d, true))}</b>${this.utc ? `<span class="utc">${d.toISOString().slice(11, 19)} UTC${this.dif(d, 'UTC')}</span>` : ''}</span>` + (extra ? this.list.map(c => `<span class="ck x"><b>${ap(this.text(d, false, c.z))}</b><span>${esc(String(c.n || c.z).slice(0, 20)) + this.dif(d, c.z)}</span></span>`).join('') : ''); }
+};
+function clockTick(){ if (SAVER) { if (BURN.line) BURN.line.firstChild.innerHTML = CLK.html(false); return; } const c = document.getElementById('clock'), h = CLK.html(true); c.innerHTML = h; c.hidden = !h; }
 setInterval(clockTick, 1000);
 // 3.48.0: burn-in protection for the screen saver (greatly reduces it; nothing in software rules it out on an OLED or
-// plasma left on all day). Every minute the whole map moves a step along a path about 60 px each way and the one dim
-// line of text changes place; after 10 minutes the picture dims (an aircraft emergency brings it back); every 15
+// plasma left on all day). Every minute the whole map moves a step along a path about 60 px each way and the dimmed
+// clock fades to a new place; after 10 minutes the picture dims (an aircraft emergency brings it back); every 15
 // minutes the map zooms in one level for 3 minutes, so coastlines, roads and labels don't stay on the same pixels.
 const BURN = {
   path:[[0,0],[24,12],[48,0],[60,-24],[36,-48],[0,-60],[-36,-48],[-60,-24],[-48,0],[-24,12],[0,36],[24,60],[0,48],[-24,24]], at:0, t0:Date.now(), zoomed:false, line:null, dim:null, emerg:false,
   start(){
-    this.line = document.createElement('div'); this.line.id = 'saverLine'; document.body.appendChild(this.line);
+    this.line = document.createElement('div'); this.line.id = 'saverLine'; this.line.innerHTML = '<div></div><p></p>'; document.body.appendChild(this.line);
     this.dim = document.createElement('div'); this.dim.id = 'saverDim'; document.body.appendChild(this.dim);
     setInterval(() => this.tick(), 60000); this.tick();
   },
   tick(){
     this.at = (this.at + 1) % this.path.length; const [dx, dy] = this.path[this.at];
     box.style.transform = `translate(${dx}px,${dy}px)`;
-    const w = innerWidth, h = innerHeight; this.line.style.left = Math.round(40 + Math.random() * Math.max(0, w - 520)) + 'px'; this.line.style.top = Math.round(30 + Math.random() * Math.max(0, h - 80)) + 'px';
+    this.line.classList.add('out'); setTimeout(() => { this.place(); this.line.classList.remove('out'); }, 1000);
     const min = (Date.now() - this.t0) / 60000;
     this.dim.style.opacity = min >= 10 && !this.emerg ? '.3' : '0';
     const cyc = Math.floor(min) % 15;
     if (min >= 15 && cyc < 3 && !this.zoomed) { this.zoomed = true; map.setZoom(map.getZoom() + 1); }
     else if (cyc >= 3 && this.zoomed) { this.zoomed = false; map.setZoom(map.getZoom() - 1); }
   },
-  update(text, emerg){ if (!this.line) return; this.line.textContent = text; if (emerg !== this.emerg) { this.emerg = emerg; this.dim.style.opacity = emerg ? '0' : this.dim.style.opacity; } }
+  place(){ const l = this.line, r = n => Math.round(20 + Math.random() * Math.max(0, n - 40)); l.style.transform = `translate(${r(innerWidth - l.offsetWidth)}px,${r(innerHeight - l.offsetHeight)}px)`; },   // by its real size, so it never runs off the screen
+  update(text, emerg){ if (!this.line) return; const p = this.line.lastChild; if (p.textContent !== text) { p.textContent = text; this.place(); } if (emerg !== this.emerg) { this.emerg = emerg; this.dim.style.opacity = emerg ? '0' : this.dim.style.opacity; } }
 };
 // Icon size follows the zoom a little, as on CommsUnit's own map.
 MAPDRAW.sz = () => Math.round(Math.max(16, Math.min(48, 26 * Math.pow(2, (map.getZoom() - 11) * 0.15))));
@@ -244,13 +260,13 @@ async function load(){
     const n = {s:0, o:0, a:0, v:0, n:0}; d.items.forEach(it => n[it.k] = (n[it.k] || 0) + 1);
     document.getElementById('count').textContent = `${n.s} stations · ${n.o} objects` + (n.a ? ` · ${n.a} aircraft` : '') + (n.v ? ` · ${n.v} ships` : '') + (n.n ? ` · ${n.n} buoys and lights` : '');
     document.getElementById('count').classList.remove('warn');
-    if (d.clock) { CLOCKFMT = d.clock; CLOCKUTC = d.utc !== false; clockTick(); }
-    if (SAVER) BURN.update([clockText(), d.name || d.call || 'CommsUnit', document.getElementById('count').textContent].filter(Boolean).join(' · '), d.items.some(it => it.k === 'a' && it.emerg));
+    CLK.set(d);
+    if (SAVER) BURN.update('', d.items.some(it => it.k === 'a' && it.emerg));
   } catch(e){ document.getElementById('count').textContent = 'Can\'t reach CommsUnit; retrying…'; document.getElementById('count').classList.add('warn'); if (SAVER) BURN.update('Can\'t reach CommsUnit; retrying…', false); }
 }
 setInterval(() => { document.getElementById('age').textContent = last ? 'Updated ' + Math.max(0, Math.round((Date.now() - last) / 1000)) + ' s ago' : ''; }, 1000);
 const menu = document.getElementById('showMenu'), sb = document.getElementById('showBtn');
-sb.onclick = () => { menu.hidden = !menu.hidden; sb.setAttribute('aria-expanded', String(!menu.hidden)); };
+sb.onclick = () => { menu.hidden = !menu.hidden; const y = document.querySelector('.bar').getBoundingClientRect().bottom + 8; menu.style.top = innerWidth > 600 ? y + 'px' : ''; menu.style.maxHeight = innerWidth > 600 ? 'calc(100vh - ' + (y + 30) + 'px)' : ''; sb.setAttribute('aria-expanded', String(!menu.hidden)); };
 menu.addEventListener('change', e => { const k = e.target.dataset.opt; if (!k || !opts) return; opts[k] = e.target.type === 'range' ? +e.target.value : e.target.checked; try { localStorage.setItem('cuShareOpts', JSON.stringify(opts)); } catch(x){} applyOpts(); if (data) load(); });
 menu.addEventListener('input', e => { const k = e.target.dataset.opt; if (e.target.type === 'range' && opts) { opts[k] = +e.target.value; WXMAP.apply(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { menu.hidden = true; sb.setAttribute('aria-expanded', 'false'); } });

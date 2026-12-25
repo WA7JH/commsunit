@@ -134,7 +134,7 @@ MOTION.apply();
 $('#mapNightLights').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
 ['#mapSize','#mapScale'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(MAP.st); MAP.st = setTimeout(() => { saveMapPrefs(); MAP.redrawAll(); }, 80); }));
 $('#mapMyLabel').addEventListener('change', () => { NAMES.apply(); saveMapPrefs(); MAP.mine(); });
-$('#mapMe').addEventListener('change', () => { saveMapPrefs(); MAP.mine(); });
+$('#mapMe').addEventListener('change', () => { saveMapPrefs(); MAP.redrawAll(); });
 $('#mapFade').addEventListener('input', () => { if (MAP.base) MAP.base.setOpacity(+$('#mapFade').value/100); saveMapPrefs(); });
 $('#mapWx').addEventListener('change', () => { saveMapPrefs(); WX.apply(); });
 $('#mapWxOp').addEventListener('input', () => { saveMapPrefs(); if (WX.live && !WX.playing) WX.live.setOpacity(+$('#mapWxOp').value/100); });
@@ -156,7 +156,7 @@ $('#mapPop').onclick = async () => { try { await api('/api/popout', {}); toast('
 // Full screen shows only the map, so dialogs, toasts and notes move into it while it's full screen, and back after.
 const FSMOVE = { home:new Map(),
   sync(){
-    const fs = document.fullscreenElement, els = [...document.querySelectorAll('.overlay'), $('#toast'), document.querySelector('.notestack')].filter(Boolean);
+    const fs = document.fullscreenElement, els = [...document.querySelectorAll('.overlay'), $('#toast'), $('#clockMenu'), document.querySelector('.notestack')].filter(Boolean);
     els.forEach(el => {
       if (fs) { if (!this.home.has(el)) this.home.set(el, {p:el.parentNode, n:el.nextSibling}); if (el.parentNode !== fs && !el.contains(fs)) { fs.appendChild(el); if (!el._fsStop && window.L) { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); ['pointerdown','keydown','dblclick','contextmenu'].forEach(t => el.addEventListener(t, ev => ev.stopPropagation())); el._fsStop = true; } } }
       else { const h = this.home.get(el); if (h && el.parentNode !== h.p) h.p.insertBefore(el, h.n && h.n.parentNode === h.p ? h.n : null); }

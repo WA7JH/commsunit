@@ -1213,7 +1213,7 @@ namespace CommsUnit
                 }
             var me = Station.Pos();
             return new Dictionary<string, object> { { "ts", now }, { "name", Links.MyName ?? "" }, { "call", Station.Call() ?? "" },
-                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() }, { "clock", HttpServer.Clock }, { "utc", HttpServer.ClockUtc }, { "wx", Tempest.Summary() } };
+                { "home", me == null ? null : new Dictionary<string, object> { { "lat", me["lat"] }, { "lon", me["lon"] } } }, { "items", items }, { "defaults", Defaults() }, { "clock", HttpServer.Clock }, { "utc", HttpServer.ClockUtc }, { "clocks", Settings.Get("clocks") ?? "" }, { "wx", Tempest.Summary() } };
         }
 
         // ---- the Roku channel: the channel's files with this station's address and PIN, as the zip Roku installs

@@ -25,7 +25,7 @@ CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2o
 11. [SDR receivers on this computer](#11-sdr-receivers-on-this-computer)
 12. [APRS-IS (internet)](#12-aprs-is-internet)
 13. [The Network page and working offline](#13-the-network-page-and-working-offline)
-14. [Presentation mode](#14-presentation-mode)
+14. [Demo Mode](#14-demo-mode)
 15. [Packet terminal, ICS forms and reference documents](#15-packet-terminal-ics-forms-and-reference-documents)
 16. [The other tools](#16-the-other-tools)
 17. [Troubleshooting](#17-troubleshooting)
@@ -59,7 +59,7 @@ For operating in the dark (a darkened EOC, a vehicle, a field station at night),
 
 ## Saving changes
 
-Every **Save** button works the same way (3.42). It stays muted until you change something near it, then lights up with **⚠ Unsaved changes** beside it. Click it, and the button reads **Saved ✓** for a moment, or **Not saved** if the change didn't go through (the message at the bottom says why). If you leave a page with unsaved changes, CommsUnit asks first. Switches that take effect at once, like the map's checkboxes, have no Save button. **Download** buttons save a copy to a file (a table as CSV, a terminal session as text).
+Every **Save** button works the same way (3.42). It stays muted until you change something near it, then turns bright purple (3.63), with **⚠ Unsaved changes** beside it. Click it, and the button reads **Saved ✓** for a moment, or **Not saved** if the change didn't go through (the message at the bottom says why). If you leave a page with unsaved changes, CommsUnit asks first. Switches that take effect at once, like the map's checkboxes, have no Save button. **Download** buttons save a copy to a file (a table as CSV, a terminal session as text).
 
 ## 1. Getting started
 
@@ -118,14 +118,14 @@ The left side bar has your pages at the top and the rest under **More** (3.60). 
 | **KISS terminal** | Talk to any KISS TNC over TCP or a COM port (kissutil), and a serial terminal for a TNC's own command mode. |
 | **Connect apps** | The host and port settings for APRSIS32, YAAC, PinPoint, Winlink Express, Xastir, UI-View32, Outpost and others. |
 | **Configuration** | Your station, radio, APRS, internet, and aircraft and ship settings. |
-| **Tools** | Decode packets, Test signals, Touch tone, Coordinates, Track export, Command line, Presentation, Network and Documentation. |
+| **Tools** | Decode packets, Test signals, Touch tone, Coordinates, Track export, Command line, Demo Mode, Network and Documentation. |
 
 At the bottom of the side bar is the **Dire Wolf folder** CommsUnit is using. Use **Change folder** to point it at another one.
 
 Across the top of the window:
 
 - **The page title,** and under the logo a **version line** showing CommsUnit's version and the Dire Wolf version in your folder. Click the version line for About.
-- **The clock (3.62):** local time, with UTC under it. Click it for its menu: **Add a clock** puts up to three more time zones next to it, such as Eastern to work with the east coast. Give a clock your own name (such as FEMA), move it, or remove it. When it's already another day there, the day shows too. The menu also turns UTC on or off and picks 24- or 12-hour time. The extra clocks show only in this bar.
+- **The clock (3.62):** local time, with UTC under it. Click it for its menu: **Add a clock** puts up to three more time zones next to it, such as Eastern to work with the east coast. Give a clock your own name (such as FEMA), move it, or remove it. When it's already another day there, the day shows too. The menu also turns UTC on or off and picks 24- or 12-hour time. It sits in the middle of the top bar. In full screen, where that bar is hidden, the same clock shows at the top of the map, and it opens the same menu (3.63). The shared map shows it too, with your extra clocks.
 - **A transmit indicator,** which lights while the radio is keyed.
 - **The Online pill (the globe):** gray while the internet works, amber with "Offline - using saved data" when it doesn't. Click it to open the Network page.
 - **The Local pill:** amber when a local source such as your aircraft feeder goes quiet, red when it can't be reached.
@@ -400,7 +400,7 @@ These settings are on the Station page:
 
 - **When the window closes:** stop the TNC and quit, or keep running in the tray. Right-click the tray icon to open the window, start or stop the TNC, view the log, or quit.
 - **Start the TNC when CommsUnit opens.**
-- **Clock (3.48):** 24-hour, 12-hour or off. It shows at the top of every page, on the map, the shared map, the screen saver and the Roku. **Show UTC with the local time** (3.49), on at first, adds UTC, always in 24-hour time. Point at the clock at the top for the dates, or click it to add clocks for other time zones (3.62). The Roku needs **Install on Roku** again to show UTC.
+- **Clock (3.48):** 24-hour, 12-hour or off. It shows at the top of every page, on the full screen map, the shared map, the screen saver and the Roku. **Show UTC with the local time** (3.49), on at first, adds UTC, always in 24-hour time. Point at the clock at the top for the dates, or click it to add clocks for other time zones (3.62). The Roku needs **Install on Roku** again to show UTC.
 - **Start in the tray when you sign in to Windows,** with the TNC running.
 - **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. CommsUnit restarts it after a few seconds and says so. If it keeps stopping right after each restart, CommsUnit stops trying and asks you to check the radio. See [Troubleshooting](#17-troubleshooting).
 
@@ -584,7 +584,7 @@ The map shows everything CommsUnit hears, on OpenStreetMap.
 - **Full screen** (the small button under the zoom buttons): fills the screen with just the map. Press it again, or Esc, to exit.
 - **Full window** (the button under full screen): fills the CommsUnit window with the map, leaving the rest of the screen and the taskbar alone. All the map's controls stay. Press it again, or Esc, to go back. CommsUnit remembers it, so the map opens full window next time.
 - **List:** opens the [List window](#the-list-window).
-- **Favorites (3.60)** (along the top): one click turns a layer on or off. They start as APRS, Aircraft, Ships, Radar and Dark; choose your own with the stars in Layers.
+- **Favorites (3.60)** (along the bottom since 3.63): one click turns a layer on or off. They start as APRS, Aircraft, Ships, Radar and Dark; choose your own with the stars in Layers.
 - **Layers** (top right): everything about what the map shows. See [Layers](#layers).
 - **Keyboard (3.60):** with the map selected, the arrows move it, **+** and **−** zoom, **L** opens Layers, **O** adds an object (then **Enter** puts it at the center), and **Tab** goes from symbol to symbol.
 - **Add object** (top right): place a new APRS object. See [Your own objects](#your-own-objects).
@@ -592,9 +592,9 @@ The map shows everything CommsUnit hears, on OpenStreetMap.
 
 ### Layers
 
-The map fills the window (3.60). **Layers**, at its top right, opens a panel over it with five tabs: **APRS, Aircraft, Marine, Weather** and **Map**. The **star** beside a switch keeps that switch on the map's top bar. **Close**, Esc or **L** puts the panel away. Every choice is remembered.
+The map fills the window (3.60). **Layers**, at its top right, opens a panel over it with five tabs: **APRS, Aircraft, Marine, Weather** and **Map**. The **star** beside a switch keeps that switch at the bottom of the map. **Close**, Esc or **L** puts the panel away. Every choice is remembered.
 
-The color key at the lower right folds away with **Hide**.
+The color key at the lower right folds away with **Hide**, and **Color key** brings it back.
 
 **APRS**
 
@@ -816,7 +816,7 @@ What viewers get: stations and objects heard by radio, by internet and from link
 
 ### The map as your screen saver
 
-**Screen saver**, under Share the map, shows the live map full screen when the computer sits idle (after 1 minute to 1 hour, your choice), and keeps it updating. A key, a click or moving the mouse ends it, and Windows asks for your password, so the computer stays locked. Against burn-in (3.48), the screen saver always uses the dark map, has no fixed buttons or pills (just one small dim line with the station's name and counts, which changes place every minute), drifts the map slowly about 60 pixels each way, dims after 10 minutes (an aircraft emergency brings it back), and every 15 minutes zooms in one level for 3 minutes. Share the map has to be on. CommsUnit sets it in Windows for you (it's listed in Windows' screen saver settings as **CommsUnit Map**), and turning it off puts back the screen saver you had before. If you lock the computer yourself (Windows key + L), Windows shows its lock screen; whether the screen saver then takes over after the idle time depends on Windows' settings. If your organization sets the screen saver, Windows may ignore this one. On a computer where CommsUnit runs as a Windows service, the tray icon sets it for whoever is signed in, so the tray icon has to be on.
+**Screen saver**, under Share the map, shows the live map full screen when the computer sits idle (after 1 minute to 1 hour, your choice), and keeps it updating. A key, a click or moving the mouse ends it, and Windows asks for your password, so the computer stays locked. Against burn-in (3.48), the screen saver always uses the dark map, has no fixed buttons or pills (just the clock, dimmed, local time and UTC, which fades to a new place every minute), drifts the map slowly about 60 pixels each way, dims after 10 minutes (an aircraft emergency brings it back), and every 15 minutes zooms in one level for 3 minutes. Share the map has to be on. CommsUnit sets it in Windows for you (it's listed in Windows' screen saver settings as **CommsUnit Map**), and turning it off puts back the screen saver you had before. If you lock the computer yourself (Windows key + L), Windows shows its lock screen; whether the screen saver then takes over after the idle time depends on Windows' settings. If your organization sets the screen saver, Windows may ignore this one. On a computer where CommsUnit runs as a Windows service, the tray icon sets it for whoever is signed in, so the tray icon has to be on.
 
 ### The map on a Roku TV
 
@@ -1062,7 +1062,7 @@ Each one has its own card under **Connections**, with its state and how many dro
 
 **Privacy**
 
-- The pilot's position shows only in CommsUnit's own window. It isn't on the shared map, the screen saver or the Roku, and it isn't saved in history or recordings. Live drones are hidden in presentation mode.
+- The pilot's position shows only in CommsUnit's own window. It isn't on the shared map, the screen saver or the Roku, and it isn't saved in history or recordings. Live drones are hidden in Demo Mode.
 - The shared map and the Roku do show the drones themselves, along with aircraft.
 - Nothing about drones is sent to APRS, even when a geofence has an APRS message set. Linked stations hear of one only if a geofence has **Tell linked stations** on.
 
@@ -1166,7 +1166,7 @@ It's an estimate from measurements and a model, so a single road or yard can dif
 ### Warnings
 
 - **Warnings:** active National Weather Service warnings, outlined on the map. Click one for details.
-- **The alert at your station:** a warning, watch or advisory that covers your station also shows at the top center of the map.
+- **The alert at your station:** a warning, watch or advisory that covers your station also shows at the top center of the map. Its text, what to do and the areas are shown in full (3.63).
   - It shows the most serious first (warning, then watch, then advisory) and how many more there are.
   - Click it to read them all. With several, the window scrolls.
   - It's there in full screen and in the pop-out map.
@@ -1315,9 +1315,9 @@ CommsUnit remembers the setting after a restart.
 
 ---
 
-## 14. Presentation mode
+## 14. Demo Mode
 
-**Presentation**, under More in the side bar, has two ways to show CommsUnit off without transmitting anything.
+**Demo Mode** (called Presentation before 3.63), under More in the side bar, has two ways to show CommsUnit off without transmitting anything.
 
 ### Record and replay
 
@@ -1344,7 +1344,7 @@ The simulation is a ten-minute show around your station, in five two-minute scen
 - **Placement:** ships and buoys go on water, and vehicles and buildings on land.
 - **Running:** it loops, works offline and transmits nothing.
 
-Press **Exit presentation mode** on the banner to return to live traffic.
+Press **Exit Demo Mode** on the banner to return to live traffic.
 
 ---
 

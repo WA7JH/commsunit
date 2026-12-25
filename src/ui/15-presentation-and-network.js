@@ -15,7 +15,7 @@ const DEMO = {
     $('#demoCapsBox').hidden = !this.sim; $('#demoNote').textContent = this.sim ? (st.simNote || '') : '';
     if (!this.sim && this.capEl) this.capEl.hidden = true;
     if (this.sim) { this.simView(); setTimeout(() => this.sim && this.simView(), 3000); }
-    if (was && !this.playing) { toast('Presentation mode ended. Reloading to clear the replayed traffic.'); setTimeout(() => location.reload(), 900); return; }
+    if (was && !this.playing) { toast('Demo Mode ended. Reloading to clear the replayed traffic.'); setTimeout(() => location.reload(), 900); return; }
     if (!was && this.playing) DRONES.clear();   // a real drone and its pilot don't belong in a presentation
     if (wasRadar !== this.radar) try { if (WX.live) { MAP.map.removeLayer(WX.live); WX.live = null; } WX.apply(); } catch(e){ QUIET(e); }
     this.render();
@@ -29,7 +29,7 @@ const DEMO = {
     $('#demoLen').disabled = $('#demoRadar').disabled = this.recording || this.playing;
     $('#demoRecState').className = 'state' + (this.recording ? ' ok' : '');
     $('#demoRecState').textContent = this.recording ? `Recording: ${this.dur(st.elapsed)} of ${st.minutes} min, ${(st.events||0).toLocaleString()} updates, ${this.size(st.bytes)}${st.radar ? ', ' + st.snaps + ' radar snapshot' + (st.snaps===1?'':'s') : ''}. It stops on its own at ${st.minutes} minutes.`
-      : this.playing ? 'A recording is playing. Exit presentation mode to record.' : '';
+      : this.playing ? 'A recording is playing. Exit Demo Mode to record.' : '';
     $('#demoList').innerHTML = this.list.length ? this.list.map(r => `<tr><td>${esc(this.when(r.name))}</td><td>${this.dur(r.ms)}</td><td>${this.size(r.bytes)}</td><td>${r.radar ? 'Yes' : '—'}</td>
       <td style="text-align:right;white-space:nowrap">${this.playing && st.name === r.name ? '<span class="netst ok">Playing</span>' : `<button class="btn sm primary" data-demoplay="${esc(r.name)}" type="button"${this.recording?' disabled':''}>Play</button>`}
       <button class="btn sm" data-demodel="${esc(r.name)}" type="button" aria-label="Delete the recording from ${esc(this.when(r.name))}"${this.playing && st.name === r.name ? ' disabled' : ''}>Delete</button></td></tr>`).join('')
@@ -55,10 +55,10 @@ const DEMO = {
 $('#demoRec').onclick = () => DEMO.recording ? DEMO.act({action:'stop'}).then(ok => ok && toast('Recording saved.')) : DEMO.act({action:'record', minutes:+$('#demoLen').value, radar:$('#demoRadar').checked}).then(ok => ok && toast('Recording.'));
 $('#demoList').addEventListener('click', async e => {
   const p = e.target.closest('[data-demoplay]'), d = e.target.closest('[data-demodel]');
-  if (p) { if (await DEMO.act({action:'play', name:p.dataset.demoplay, speed:+$('#demoSpeed').value})) { toast('Presentation mode: replaying. Nothing will be transmitted.'); go('map'); } }
+  if (p) { if (await DEMO.act({action:'play', name:p.dataset.demoplay, speed:+$('#demoSpeed').value})) { toast('Demo Mode: replaying. Nothing will be transmitted.'); go('map'); } }
   if (d && await ASK.yes('Delete the recording from ' + DEMO.when(d.dataset.demodel) + '? This can\'t be undone.')) DEMO.act({action:'delete', name:d.dataset.demodel});
 });
-$('#simRun').onclick = async () => { if (await DEMO.act({action:'sim', speed:+$('#demoSpeed').value, tod:$('#simTod').value, emergency:$('#simEmerg').checked})) { toast('Presentation mode: simulation running. Nothing will be transmitted.'); go('map'); } };
+$('#simRun').onclick = async () => { if (await DEMO.act({action:'sim', speed:+$('#demoSpeed').value, tod:$('#simTod').value, emergency:$('#simEmerg').checked})) { toast('Demo Mode: simulation running. Nothing will be transmitted.'); go('map'); } };
 $('#demoBarSpeed').onchange = () => DEMO.act({action:'speed', speed:+$('#demoBarSpeed').value});
 try { const v = localStorage.getItem('dws.demoCaps'); if (v != null) $('#demoCaps').checked = v === '1'; } catch(e){ QUIET(e); }
 $('#demoCaps').onchange = () => { try { localStorage.setItem('dws.demoCaps', $('#demoCaps').checked ? '1' : '0'); } catch(e){ QUIET(e); } if (DEMO.capEl) DEMO.capEl.hidden = !$('#demoCaps').checked; };

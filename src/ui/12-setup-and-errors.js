@@ -587,7 +587,7 @@ $('#setUtc').onchange = () => { CLOCK.utc = $('#setUtc').checked; CLOCK.tick(); 
 // 3.48.0: a clock, local time, 24- or 12-hour (App behavior), at the top and on the map (useful in full screen)
 // 3.62.0: bigger, with UTC under it and up to three more time zones next to it, chosen in the menu it opens
 const CLOCK = {
-  fmt:'24', utc:true, list:[], max:3, fs:{},
+  fmt:'24', utc:true, list:[], max:3, fs:{}, btn:null,
   US:[['America/New_York','Eastern'],['America/Chicago','Central'],['America/Denver','Mountain'],['America/Phoenix','Arizona'],['America/Los_Angeles','Pacific'],['America/Anchorage','Alaska'],['Pacific/Honolulu','Hawaii'],['America/Puerto_Rico','Puerto Rico'],['Pacific/Guam','Guam']],
   WORLD:[['Europe/London','London'],['Europe/Berlin','Berlin'],['Asia/Tokyo','Tokyo'],['Australia/Sydney','Sydney'],['Pacific/Auckland','Auckland']],
   f(o){ const k = JSON.stringify(o); return this.fs[k] || (this.fs[k] = new Intl.DateTimeFormat(o.en ? 'en-US' : [], o)); },   // kept: making one each second is slow
@@ -604,12 +604,11 @@ const CLOCK = {
   tick(){
     const d = new Date(), t = this.text(d, true), u = this.utcText(d, true), c = $('#chipClock'), ap = x => esc(x).replace(/\s([AP]M)$/i, '<small>$1</small>');
     if (c) {
-      c.innerHTML = `<span class="ck"><b>${ap(t)}</b>${u ? `<span class="utc">${u + this.dif(d, 'UTC')}</span>` : ''}</span>` + this.list.map(x => `<span class="ck x"><b>${ap(this.text(d, false, x.z))}</b><span>${esc(x.n) + this.dif(d, x.z)}</span></span>`).join('') + '<span class="car" aria-hidden="true">▾</span>';
-      c.hidden = !t; c.title = ['Local time · ' + this.date(d)].concat(u ? 'UTC · ' + this.date(d, 'UTC') : [], this.list.map(x => x.n + ' · ' + this.date(d, x.z)), 'Click to add or change clocks').join('\n');
+      const h = `<span class="ck"><b>${ap(t)}</b>${u ? `<span class="utc">${u + this.dif(d, 'UTC')}</span>` : ''}</span>` + this.list.map(x => `<span class="ck x"><b>${ap(this.text(d, false, x.z))}</b><span>${esc(x.n) + this.dif(d, x.z)}</span></span>`).join('') + '<span class="car" aria-hidden="true">▾</span>', tip = ['Local time · ' + this.date(d)].concat(u ? 'UTC · ' + this.date(d, 'UTC') : [], this.list.map(x => x.n + ' · ' + this.date(d, x.z)), 'Click to add or change clocks').join('\n');
+      [c, document.getElementById('mapClock')].forEach(e => { if (e) { e.innerHTML = h; e.hidden = !t; e.title = tip; } }); MAPEDGE.fit();   // 3.63.0: the same clock on the map, while the top bar isn't there
       if (!t && !$('#clockMenu').hidden) this.open(false);
     }
     $$('#clockMenu [data-ckt]').forEach(e => { const z = e.dataset.ckt; e.textContent = z === 'UTC' ? d.toISOString().slice(11, 16) + this.dif(d, 'UTC') : this.text(d, false, z || undefined) + (z ? this.dif(d, z) : ''); });
-    const m = document.getElementById('mapClock'); if (m) { m.textContent = [this.text(d, false), this.utcText(d, false)].filter(Boolean).join(' · '); m.hidden = !t; }
   },
   async save(o){ this.tick(); this.place(); try { APPSET = await api('/api/settings', o); } catch(e){ toast(e.message, true); } },
   saveList(){ return this.save({clocks: JSON.stringify(this.list)}); },
@@ -623,10 +622,31 @@ const CLOCK = {
       <label class="l" for="ckFmt">Time format</label><select id="ckFmt"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option></select><p class="hint" style="margin:8px 0 0">UTC is always 24-hour. Daylight saving time is handled for every zone.</p>`;
     $('#ckFmt').value = this.fmt; this.tick(); this.place();
   },
-  place(){ const m = $('#clockMenu'); if (m.hidden) return; const r = $('#chipClock').getBoundingClientRect(), y = r.bottom + 6; m.style.top = y + 'px'; m.style.maxHeight = Math.max(160, innerHeight - y - 8) + 'px'; m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px'; },
-  open(on){ const m = $('#clockMenu'); m.hidden = !on; $('#chipClock').setAttribute('aria-expanded', String(!!on)); if (on) this.menu(); }
+  place(){ const m = $('#clockMenu'); if (m.hidden) return; const r = (this.btn || $('#chipClock')).getBoundingClientRect(), y = r.bottom + 6; m.style.top = y + 'px'; m.style.maxHeight = Math.max(160, innerHeight - y - 8) + 'px'; m.style.left = Math.max(8, Math.min(r.left + (r.width - m.offsetWidth) / 2, innerWidth - m.offsetWidth - 8)) + 'px'; },
+  open(on, btn){ const m = $('#clockMenu'); this.btn = btn || this.btn || $('#chipClock'); m.hidden = !on; $$('#chipClock, #mapClock').forEach(b => b.setAttribute('aria-expanded', String(!!on && b === this.btn))); if (on) this.menu(); },
+  click(btn){ this.open($('#clockMenu').hidden, btn); if (!$('#clockMenu').hidden) $('#ckUtc').focus(); }
 };
-$('#chipClock').onclick = () => { CLOCK.open($('#clockMenu').hidden); if (!$('#clockMenu').hidden) $('#ckUtc').focus(); };
+// 3.63.0: keeps what sits along the map's edges apart: the clock and the notices under it at the top, the favorite switches
+// between the weather button and the color key at the bottom (above them when there's no room), and info windows clear of both.
+const MAPEDGE = {
+  fit(){
+    const box = $('#mapBox'), f = $('#mapFav'), c = $('#mapClock'); if (!box || !f || !box.offsetWidth || !MAP.map) return;
+    const w = box.clientWidth, base = c && c.offsetHeight ? c.offsetTop + c.offsetHeight + 8 : 12, pb = $('#mapBox .playbar'), b = $('#mapBox .wxbadge'), k = $('#mapBox .wxkey'), o = box.getBoundingClientRect();
+    box.style.setProperty('--mbar', base + 'px'); const top = pb && pb.offsetHeight ? base + pb.offsetHeight + 8 : base;
+    if (b) { const kr = k && k.getBoundingClientRect(), br = b.getBoundingClientRect(), mb = kr && br.right + 8 > kr.left ? Math.round(o.bottom - kr.top) + 8 + 'px' : ''; if (b.style.marginBottom !== mb) b.style.marginBottom = mb; }   // a narrow map: the weather button goes above the color key
+    const l = b ? b.getBoundingClientRect().right - o.left + 10 : 10, r = k ? o.right - k.getBoundingClientRect().left + 10 : 10, room = w - 2 * Math.max(l, r), need = [...f.children].reduce((n, x) => n + x.offsetWidth + 6, -6);
+    const up = room < Math.min(need, 330), over = Math.max(b ? o.bottom - b.getBoundingClientRect().top : 0, k ? o.bottom - k.getBoundingClientRect().top : 0) + 8;
+    const set = (e, p, v) => { if (e.style.getPropertyValue(p) !== v) e.style.setProperty(p, v); };
+    set(f, 'max-width', (up ? w - 20 : room) + 'px'); set(f, 'bottom', (up ? over : 24) + 'px');
+    const bot = f.children.length ? (up ? over : 24) + f.offsetHeight + 8 : 34; set(box, '--mtop', top + 'px'); set(box, '--mbot', bot + 'px');
+    this.top = top > 12 ? top : 5; this.bottom = bot; const d = L.Popup.prototype.options; d.autoPanPaddingTopLeft = [5, this.top]; d.autoPanPaddingBottomRight = [5, Math.min(bot, 90)];
+  }
+};
+$('#chipClock').onclick = () => CLOCK.click($('#chipClock'));
+document.addEventListener('fullscreenchange', () => { CLOCK.open(false); setTimeout(() => MAPEDGE.fit(), 200); });
+window.addEventListener('resize', () => MAPEDGE.fit());
+// The map ends at the window's bottom edge however tall the top bar is (its chips can take two rows)
+new ResizeObserver(() => { const y = Math.round($('#scroller').getBoundingClientRect().top) + 'px', s = document.documentElement.style; if (s.getPropertyValue('--toph') === y) return; s.setProperty('--toph', y); try { if (MAP.map) MAP.map.invalidateSize(); } catch(e){ QUIET(e); } }).observe($('#scroller'));
 $('#clockMenu').addEventListener('input', e => { const i = e.target.dataset.ckn; if (i != null) { CLOCK.list[i].n = e.target.value; CLOCK.tick(); } });
 $('#clockMenu').addEventListener('change', e => { const t = e.target;
   if (t.dataset.ckn != null) { const c = CLOCK.list[t.dataset.ckn]; if (!c.n.trim()) t.value = c.n = c.z.split('/').pop().replace(/_/g, ' ').slice(0, 20); CLOCK.saveList(); }
@@ -636,8 +656,8 @@ $('#clockMenu').addEventListener('change', e => { const t = e.target;
 $('#clockMenu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const l = CLOCK.list;
   if (b.dataset.ckx != null) l.splice(+b.dataset.ckx, 1); else { const i = +b.dataset.ckup; [l[i - 1], l[i]] = [l[i], l[i - 1]]; }
   CLOCK.menu(); $('#ckAdd').focus(); CLOCK.saveList(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#clockMenu').hidden) { CLOCK.open(false); $('#chipClock').focus(); } });
-document.addEventListener('pointerdown', e => { if (!$('#clockMenu').hidden && !e.target.closest('#clockMenu,#chipClock')) CLOCK.open(false); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#clockMenu').hidden) { CLOCK.open(false); CLOCK.btn.focus(); e.stopImmediatePropagation(); } }, true);
+document.addEventListener('pointerdown', e => { if (!$('#clockMenu').hidden && !e.target.closest('#clockMenu,#chipClock,#mapClock')) CLOCK.open(false); }, true);
 window.addEventListener('resize', () => CLOCK.place());
 setInterval(() => CLOCK.tick(), 1000); CLOCK.tick();
 $('#setDwLog').onclick = e => { e.preventDefault(); openDwLog(); };

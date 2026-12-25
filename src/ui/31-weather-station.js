@@ -31,6 +31,7 @@ const WXS = {
   rainChip(o){
     if (o.rainToday == null) return '';
     const mm = o.rainMin > 0 ? o.rainMin * 60 : 0, least = this.imp() ? .127 : .05, rate = !mm ? '' : (mm < least ? (this.imp() ? 'under 0.01 in' : 'under 0.1 mm') : this.rain(mm)) + '/hr';
+    if (!rate && this.rain(o.rainToday) === this.rain(0)) return '';   // 3.63.0: no rain today, so nothing about rain
     return `<span class="wxr" title="Rain since midnight${rate ? ', and how hard it is raining now' : ''}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 1.2S3.4 6.6 3.4 10a4.6 4.6 0 0 0 9.2 0C12.6 6.6 8 1.2 8 1.2z" fill="currentColor"/></svg>${this.rain(o.rainToday)}${rate ? ' · ' + rate : ''}</span>`;
   },
   badge(){

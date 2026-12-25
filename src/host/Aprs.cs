@@ -1734,7 +1734,7 @@ namespace CommsUnit
             {
                 if (Net.OfflineMode || Demo.Playing)
                 {
-                    SetState("offline", Demo.Playing ? "Paused for presentation mode" : "Paused: you're working offline");
+                    SetState("offline", Demo.Playing ? "Paused for Demo Mode" : "Paused: you're working offline");
                     while (want && g == gen && (Net.OfflineMode || Demo.Playing)) Thread.Sleep(1000);
                     continue;
                 }

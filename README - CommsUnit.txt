@@ -1022,6 +1022,19 @@ What's new in 3.63.0
   button. Click it to open them; pick one, or click the map, and it rolls up.
 - Every button on the map has the same look as Layers and Draw, zoom and full
   screen included.
+- The clock is in the middle of the top bar. In full screen, the same clock shows
+  at the top of the map, with its menu. The shared map and the screen saver show
+  it too. UTC is white. The small gray clock on the map is gone.
+- Your favorite switches (APRS, Aircraft, Ships...) are at the bottom of the map.
+- The weather button and Color key match them. The weather button mentions rain
+  only when there has been some today.
+- The chips in the top bar use the same colors: green is working or on, gray is
+  off or something to click, amber and red need a look.
+- Save buttons turn bright purple while there are unsaved changes.
+- Weather notices show in full. Long ones were cut off.
+- My station, turned off, hides your station completely. Your own beacon coming
+  back over APRS still showed it.
+- Presentation is now called Demo Mode.
 
 What's new in 3.62.4
 --------------------

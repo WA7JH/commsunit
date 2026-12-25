@@ -6,7 +6,7 @@ const FULLWIN = {
   set(v){
     this.on = !!v; $('#mapBox').classList.toggle('fullwin', this.on); document.body.classList.toggle('mapwin', this.on);
     try { localStorage.setItem('dws.mapFullWin', this.on ? '1' : '0'); } catch(e){ QUIET(e); }
-    this.label(); setTimeout(() => MAP.map && MAP.map.invalidateSize(), 60);
+    this.label(); CLOCK.open(false); setTimeout(() => { if (MAP.map) MAP.map.invalidateSize(); MAPEDGE.fit(); }, 60);
   }
 };
 document.addEventListener('keydown', e => {
@@ -120,8 +120,8 @@ const MAP = {
       const DrawC = L.Control.extend({onAdd(){ const b = L.DomUtil.create('button','mapctl-btn'); b.type='button'; b.id='mapDrawBtn'; b.textContent='Draw'; b.title='Draw an area, line or route as an APRS object'; L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b,'click',ev => { L.DomEvent.stop(ev); DRAWTOOL.toggle(); }); return b; }});
       new DrawC({position:'topright'}).addTo(this.map);
       // A small full screen button under the zoom buttons: fills the screen with just the map.
-      const ClockC = L.Control.extend({onAdd(){ const c = L.DomUtil.create('div','mapclock'); c.id = 'mapClock'; c.setAttribute('aria-hidden','true'); return c; }});
-      new ClockC({position:'bottomleft'}).addTo(this.map); CLOCK.tick();
+      { const c = document.createElement('button'); c.type = 'button'; c.className = 'clocks'; c.id = 'mapClock'; c.hidden = true; c.setAttribute('aria-haspopup', 'dialog'); c.setAttribute('aria-controls', 'clockMenu'); c.setAttribute('aria-expanded', 'false');
+        $('#mapBox').appendChild(c); L.DomEvent.disableClickPropagation(c); c.onclick = () => CLOCK.click(c); CLOCK.tick(); }
       const FullC = L.Control.extend({onAdd(){ const w = L.DomUtil.create('div','leaflet-bar mapfull-ctl'), a = L.DomUtil.create('a','',w); a.href='#'; a.setAttribute('role','button'); a.id='mapFullCtl'; a.title='Full screen map (Esc to exit)'; a.setAttribute('aria-label', a.title); a.innerHTML = FULL_ICON.on; L.DomEvent.on(a,'click',ev => { L.DomEvent.stop(ev); if (document.fullscreenElement) document.exitFullscreen(); else $('#mapBox').requestFullscreen().catch(() => toast('Full screen isn\'t available here.', true)); }); L.DomEvent.disableClickPropagation(w); return w; }});
       new FullC({position:'topleft'}).addTo(this.map);
       { const a = L.DomUtil.create('a', '', document.querySelector('.mapfull-ctl')); a.href = '#'; a.setAttribute('role', 'button'); a.id = 'mapWinCtl'; a.innerHTML = FULL_ICON.win; L.DomEvent.on(a, 'click', ev => { L.DomEvent.stop(ev); FULLWIN.set(!FULLWIN.on); }); FULLWIN.label(); }
@@ -199,6 +199,7 @@ const MAP = {
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
     if (e.obj && e.dead) return false;   // a killed object is gone; a new live report brings it back
     if (e.drone) return $('#mapDrones').checked;
+    if (!e.obj && !e.ac && !e.ship && !e.aton && !$('#mapMe').checked && this.focusKey !== e.key && MY.call && e.label === MY.call) return false;   // 3.63.0: My station off hides your own beacon coming back too
     if (!e.ac && !e.ship && !e.aton && this.focusKey !== e.key && !$('#mapAprs').checked) return false;   // all of APRS turned off on the map
     if (e.obj && this.focusKey !== e.key && this.directOf(e)) return false;
     if (e.obj && this.focusKey !== e.key && typeof ACS !== 'undefined' && ACS.list.some(x => x.name === e.label)) return false; /* your own aircraft or ship copy, while CommsUnit sends it */ if (e.ac) return $('#mapAc').checked && ACF.shows(e); if (e.ship) return $('#mapShips').checked; if (e.aton) return $('#mapAton').checked; if (OBJHIDE.has(e.obj ? e.by : e.key) && this.focusKey !== e.key) return false; const s = this.src(); return (s==='rf' && e.rf) || (s==='is' && e.is) || (s==='both' && (e.rf || e.is)); },
@@ -521,7 +522,7 @@ const LAYERS = {
     const head = document.createElement('div'); head.className = 'lyhead'; head.innerHTML = '<b>Layers</b><button class="btn sm ghost" type="button" id="lyClose" aria-label="Close the layers panel">Close</button>';
     const bar = document.createElement('div'); bar.className = 'lytabs'; bar.setAttribute('role', 'tablist'); bar.innerHTML = tabs.map(t => `<button type="button" role="tab" data-lytab="${t}">${t}</button>`).join('');
     const body = document.createElement('div'); body.className = 'lybody'; body.id = 'lyBody'; body.setAttribute('role', 'tabpanel'); secs.forEach(x => body.appendChild(x));
-    const hint = document.createElement('p'); hint.className = 'lyhint'; hint.textContent = '★ keeps a switch on the map\'s top bar.'; body.appendChild(hint);
+    const hint = document.createElement('p'); hint.className = 'lyhint'; hint.textContent = '★ keeps a switch at the bottom of the map.'; body.appendChild(hint);
     p.innerHTML = ''; p.append(head, bar, body);
     body.querySelectorAll('label.check > input[type=checkbox]').forEach(i => { const l = i.parentNode, w = document.createElement('div'); w.className = 'lyrow' + (i.dataset.of ? ' sub' : ''); l.before(w); w.appendChild(l);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lystar'; b.dataset.star = i.id; w.appendChild(b); });
@@ -548,7 +549,7 @@ const LAYERS = {
   show(t, quiet){ this.tab = t; $$('.lytabs button').forEach(b => { const on = b.dataset.lytab === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); $$('#lyBody .mapsec').forEach(x => x.hidden = x.dataset.tab !== t); if (!quiet) saveMapPrefs(); },
   sync(){
     if (!this.ready) return; NAMES.sync();
-    $$('#layers [data-star]').forEach(b => { const on = this.fav.includes(b.dataset.star), t = (on ? 'Take ' : 'Keep ') + this.name(b.dataset.star) + (on ? ' off the map\'s top bar' : ' on the map\'s top bar'); if (b.title === t) return; b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', String(on)); b.title = t; b.setAttribute('aria-label', t); });
+    $$('#layers [data-star]').forEach(b => { const on = this.fav.includes(b.dataset.star), t = (on ? 'Take ' : 'Keep ') + this.name(b.dataset.star) + (on ? ' off the bottom of the map' : ' at the bottom of the map'); if (b.title === t) return; b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', String(on)); b.title = t; b.setAttribute('aria-label', t); });
     const h = this.fav.map(id => { const i = document.getElementById(id); return i ? `<button type="button" data-fav="${id}" aria-pressed="${i.indeterminate ? 'mixed' : i.checked}"${i.disabled ? ' disabled' : ''} title="${esc(i.closest('label').title || this.name(id))}">${esc(this.name(id))}</button>` : ''; }).join('');
     const f = $('#mapFav'); if (f._h !== h) { const a = document.activeElement && document.activeElement.dataset && f.contains(document.activeElement) ? document.activeElement.dataset.fav : null; f.innerHTML = f._h = h; if (a) { const b = f.querySelector(`[data-fav="${a}"]`); if (b) b.focus(); } }
   }

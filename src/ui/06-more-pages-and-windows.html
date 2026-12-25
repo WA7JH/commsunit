@@ -130,8 +130,8 @@
 </section>
 
 <!-- ======================================================= DOCS -->
-<section data-page="demo" data-title="Presentation" data-sub="Record a busy stretch of traffic, then replay it for a talk with nothing transmitted">
-  <div class="panel"><h2>Record for a presentation</h2>
+<section data-page="demo" data-title="Demo Mode" data-sub="Record a busy stretch of traffic, then replay it for a talk with nothing transmitted">
+  <div class="panel"><h2>Record for a demo</h2>
     <p class="hint" style="margin:0 0 10px">Records everything CommsUnit receives: APRS from the radio and the internet, aircraft (1090 and 978 MHz), ships and buoys. Pick a busy time, such as a weekday afternoon with the ferries running. You can keep using CommsUnit normally while it records.</p>
     <div class="row" style="gap:16px;align-items:flex-end;flex-wrap:wrap">
       <div class="field" style="margin:0"><label class="l" for="demoLen">Record for</label><select id="demoLen"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></div>
@@ -244,16 +244,16 @@
   <form id="shnForm">
     <h2 id="shnT" style="margin:0 0 4px"></h2>
     <p class="hint" id="shnMmsi" style="margin:0 0 14px"></p>
-    <label class="l" for="shnName">Your name for it</label><input id="shnName" type="text" maxlength="30" autocomplete="off" data-nosave style="width:100%;margin:4px 0 4px">
+    <label class="l" for="shnName">Your name for it</label><input id="shnName" type="text" maxlength="30" autocomplete="off" style="width:100%;margin:4px 0 4px">
     <div class="hint" id="shnNameAis"></div>
-    <div role="radiogroup" aria-label="When to use your name" style="margin:6px 0 16px"><label class="check"><input type="radio" name="shnN" id="shnNF" data-nosave> Fill in until AIS sends it</label> <label class="check"><input type="radio" name="shnN" id="shnNA" data-nosave> Always use mine</label></div>
-    <label class="l" for="shnKind">Your type for it</label><select id="shnKind" data-nosave style="width:100%;margin:4px 0 4px"></select>
+    <div role="radiogroup" aria-label="When to use your name" style="margin:6px 0 16px"><label class="check"><input type="radio" name="shnN" id="shnNF"> Fill in until AIS sends it</label> <label class="check"><input type="radio" name="shnN" id="shnNA"> Always use mine</label></div>
+    <label class="l" for="shnKind">Your type for it</label><select id="shnKind" style="width:100%;margin:4px 0 4px"></select>
     <div class="hint" id="shnKindAis"></div>
-    <div role="radiogroup" aria-label="When to use your type" style="margin:6px 0 14px"><label class="check"><input type="radio" name="shnK" id="shnKF" data-nosave> Fill in until AIS sends it</label> <label class="check"><input type="radio" name="shnK" id="shnKA" data-nosave> Always use mine</label></div>
-    <label class="check" title="Otherwise linked CommsUnits get your name and type too"><input type="checkbox" id="shnPriv" data-nosave> Keep on this station only</label>
+    <div role="radiogroup" aria-label="When to use your type" style="margin:6px 0 14px"><label class="check"><input type="radio" name="shnK" id="shnKF"> Fill in until AIS sends it</label> <label class="check"><input type="radio" name="shnK" id="shnKA"> Always use mine</label></div>
+    <label class="check" title="Otherwise linked CommsUnits get your name and type too"><input type="checkbox" id="shnPriv"> Keep on this station only</label>
     <p id="shnHint" aria-live="polite" style="margin:12px 0 0;font-weight:600"></p>
     <div class="small" id="shnE" style="color:var(--red);min-height:1.2em" aria-live="polite"></div>
-    <div class="row" style="justify-content:flex-end;gap:10px;margin-top:8px"><button class="btn" id="shnClear" type="button" style="margin-right:auto">Use what the ship sends</button><button class="btn" id="shnNo" type="button">Cancel</button><button class="btn primary" type="submit">Save</button></div>
+    <div class="row" style="justify-content:flex-end;gap:10px;margin-top:8px"><button class="btn" id="shnClear" type="button" style="margin-right:auto">Use what the ship sends</button><button class="btn" id="shnNo" type="button">Cancel</button><button class="btn primary save" id="shnSave" type="submit">Save</button></div>
   </form>
 </dialog>
 <dialog id="pwDlg" class="offdlg" aria-labelledby="pwDlgT" style="max-width:500px">

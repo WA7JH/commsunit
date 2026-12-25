@@ -48,7 +48,7 @@
   </div>
 </section>
 <section data-page="messages" data-title="Messages" data-sub="APRS messages to and from your callsign">
-  <div class="demohide note tip">Messages are hidden during presentation mode, so private conversations stay private. <button class="btn sm" id="demoShowMsgs" type="button" style="margin-left:8px">Show messages</button></div>
+  <div class="demohide note tip">Messages are hidden in Demo Mode, so private conversations stay private. <button class="btn sm" id="demoShowMsgs" type="button" style="margin-left:8px">Show messages</button></div>
   <div id="msgOff" class="note warn" style="display:none">The TNC isn't running. Start it from Station to send and receive messages.</div>
   <div class="msgwrap">
     <div class="convs">
@@ -77,7 +77,7 @@
       <span class="small muted" id="mapIsNote"></span>
       <select id="mapIsKm" class="sm" aria-label="APRS-IS area" title="How far around your station to show APRS-IS traffic"></select>
       <span id="mapIsCustomBox" style="display:none" class="row small"><input id="mapIsCustom" type="number" min="1" max="12000" style="width:90px;padding:4px 8px" aria-label="Custom radius"> <span id="mapIsUnit" class="muted"></span> <button class="btn sm" id="mapIsSet">Apply</button></span>
-      <label class="check small" title="Show your own station's dot"><input type="checkbox" id="mapMe" checked> My station</label>
+      <label class="check small" title="Show your own station: its dot, and your beacon when it comes back over APRS"><input type="checkbox" id="mapMe" checked> My station</label>
       <label class="check small" title="Show your callsign (MYCALL from Configuration) next to your station"><input type="checkbox" id="mapMyLabel" data-of="mapMe" checked> My label</label>
       <label class="check small" title="Everything from APRS, by radio or internet: stations, gateways, digipeaters, weather stations, objects and their tracks. Aircraft, ships, buoys and weather layers stay. A focused one still shows."><input type="checkbox" id="mapAprs" checked> APRS (stations and objects)</label>
       <label class="check small" title="Names next to stations and objects, your own objects too"><input type="checkbox" id="mapAprsNames" data-of="mapAprs" aria-label="APRS names" checked> Names</label>

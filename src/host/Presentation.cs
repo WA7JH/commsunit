@@ -42,7 +42,7 @@ namespace CommsUnit
                 Recording = true;
                 recTimer = new Timer(_ => RecTick(), null, 0, 30000);
             }
-            Log.Write("Presentation mode: recording for up to " + recMinutes + " minutes" + (radar ? ", with weather radar" : ""));
+            Log.Write("Demo Mode: recording for up to " + recMinutes + " minutes" + (radar ? ", with weather radar" : ""));
             Changed();
         }
         static int lastSnapMin = -1;
@@ -76,7 +76,7 @@ namespace CommsUnit
                     }
                     catch (Exception qx) { Noticed.Note(qx); }
             }
-            if (got == 0) Log.Write("Presentation mode: couldn't get the weather radar for this snapshot");
+            if (got == 0) Log.Write("Demo Mode: couldn't get the weather radar for this snapshot");
         }
         static int TileX(double lon, int z) { return (int)Math.Floor((lon + 180) / 360 * (1 << z)); }
         static int TileY(double lat, int z) { double r = lat * Math.PI / 180; return (int)Math.Floor((1 - Math.Log(Math.Tan(r) + 1 / Math.Cos(r)) / Math.PI) / 2 * (1 << z)); }
@@ -99,7 +99,7 @@ namespace CommsUnit
                 var meta = new Dictionary<string, object> { { "created", DateTime.Now.ToString("o") }, { "ms", (long)(DateTime.UtcNow - recStart).TotalMilliseconds }, { "events", recEvents }, { "radar", recRadar && snaps.Count > 0 }, { "snaps", snaps } };
                 File.WriteAllText(Path.Combine(recDir, "meta.json"), Program.Json.Serialize(meta));
             }
-            Log.Write("Presentation mode: recording saved (" + recEvents + " events)");
+            Log.Write("Demo Mode: recording saved (" + recEvents + " events)");
             Changed();
         }
         // ---- playing
@@ -134,7 +134,7 @@ namespace CommsUnit
                 Playing = true; playName = name; playDir = dir; speed = spd == 2 || spd == 4 ? spd : 1; playLen = len; simOn = sim; simTod = tod;
                 playSnaps = snapsIn;
             }
-            Log.Write("Presentation mode: " + (sim ? "running the simulation" : "replaying " + name) + " at " + speed + "x; nothing will be transmitted");
+            Log.Write("Demo Mode: " + (sim ? "running the simulation" : "replaying " + name) + " at " + speed + "x; nothing will be transmitted");
             if (Jobs.TncRunning) Jobs.StopTnc();      // no beacons, digipeating, igate or anything else on the air
             AprsIs.Reconnect();                        // parks the APRS-IS connection while replaying
             Changed();
@@ -168,7 +168,7 @@ namespace CommsUnit
         {
             bool restart;
             lock (gate) { if (!Playing) return; Playing = false; playGen++; restart = wasTnc; playSnaps = new List<long>(); }
-            Log.Write("Presentation mode: replay stopped");
+            Log.Write("Demo Mode: replay stopped");
             Events.PurgeReplay();   // so the page that reloads on exit doesn't draw the replayed traffic again
             AprsIs.Reconnect();
             if (restart) ThreadPool.QueueUserWorkItem(_ => Jobs.StartTnc());

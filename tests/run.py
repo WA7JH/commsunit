@@ -269,7 +269,7 @@ def main(browser, a, b):
         try: urllib.request.urlopen(base + '/items.json'); raise AssertionError('let in without the PIN')
         except urllib.error.HTTPError as e: assert e.code == 403
         for w, h in ((1200, 800), (390, 780)):
-            s = browser.new_context(viewport={'width': w, 'height': h}).new_page(); s.on('pageerror', lambda e: page_errors.append(f'shared map: {e}')); s.goto(f"{base}/?pin={sh['pin']}"); s.wait_for_timeout(3000)
+            s = browser.new_context(viewport={'width': w, 'height': h}).new_page(); s.on('pageerror', lambda e: page_errors.append(f'shared map: {e}')); s.goto(f"{base}/?pin={sh['pin']}"); s.wait_for_timeout(3000); assert 'UTC' in s.inner_text('#clock'), 'no clock on the shared map'
             s.click('#showBtn'); s.check('[data-opt=wxRadar]'); s.check('[data-opt=wxFlake]'); s.click('#showBtn'); s.wait_for_timeout(500); assert s.evaluate("()=>!!WXMAP.l.radar&&!!WXMAP.l.names&&!document.getElementById('wxKey').hidden")
             s.click('#showBtn'); s.uncheck('[data-opt=wxNames]'); assert s.evaluate('()=>!WXMAP.l.names&&!!WXMAP.l.radar'), 'town names stayed on'
             s.reload(); s.wait_for_timeout(2500); assert s.evaluate('()=>!WXMAP.l.names&&!!WXMAP.l.radar'), 'town names came back after a reload'
@@ -317,6 +317,45 @@ def main(browser, a, b):
         ev("()=>{ADDR.show(false);MLIST.show(false)}")
         if os.environ.get('SHOT'): pa.wait_for_timeout(300); pa.screenshot(path=os.environ['SHOT'] + '4.png')
 
+    @check('the clock on the full map, and the row along the bottom')
+    def _():
+        ev("()=>{go('map');WXS.d={on:true,obs:{at:Date.now(),tempC:5,wind:1,dir:200,rainToday:0,rainMin:0},pos:null};WXS.badge()}"); pa.wait_for_timeout(1300)
+        assert pa.is_visible('#chipClock') and not pa.is_visible('#mapClock'), 'two clocks'
+        rain = "([d,m])=>{WXS.d.obs.rainToday=d;WXS.d.obs.rainMin=m;WXS.badge();return !!$('.wxbadge .wxr')}"
+        assert [ev(rain, x) for x in ([0, 0], [8.4, 0], [0, .02])] == [False, True, True], 'rain on a dry day, or none on a wet one'
+        apart = "()=>{const r=['.wxbadge','#mapFav','.wxkey'].map(s=>document.querySelector('#mapBox '+s)).filter(e=>e&&e.offsetHeight).map(e=>e.getBoundingClientRect()),b=$('#mapBox').getBoundingClientRect();return r.every((x,i)=>x.bottom<=Math.min(b.bottom,innerHeight)+1&&r.every((y,j)=>i===j||x.right<=y.left||y.right<=x.left||x.bottom<=y.top||y.bottom<=x.top))}"
+        for w in (1366, 1000, 640, 390):
+            pa.set_viewport_size({'width': w, 'height': 768}); pa.wait_for_timeout(1300); assert ev(apart), f'{w} px: the bottom row overlaps or is off the screen'
+        pa.set_viewport_size({'width': 1366, 'height': 768})
+        ev("()=>FULLWIN.set(true)"); pa.wait_for_timeout(300); assert pa.is_visible('#mapClock'), 'no clock on the full map'
+        assert ev("()=>getComputedStyle($('#mapClock .utc')).color") == 'rgb(255, 255, 255)', 'UTC is not white'
+        pa.click('#mapClock'); assert pa.is_visible('#clockMenu'); pa.keyboard.press('Escape'); assert not pa.is_visible('#clockMenu') and ev('()=>FULLWIN.on'), 'Esc closed more than the menu'
+        ev("()=>FULLWIN.set(false)"); ev("()=>$('#mapBox').requestFullscreen()"); pa.wait_for_timeout(700); pa.click('#mapClock'); assert pa.is_visible('#clockMenu') and ev("()=>$('#mapBox').contains($('#clockMenu'))"), 'the menu is behind the full screen'
+        ev('()=>document.exitFullscreen()'); pa.wait_for_timeout(700); assert not pa.is_visible('#clockMenu') and not pa.is_visible('#mapClock')
+
+    @check('My station off hides your own beacon too')
+    def _():
+        ev("()=>{go('map');MESH.onLine('W7TST-1>APDW18:!4736.00N/12236.00W-Test',Date.now(),'','rf','');MESH.onLine('W7TST-9>APDW18:!4737.00N/12236.00W-Other',Date.now(),'','rf','')}"); pa.wait_for_timeout(500)
+        on = lambda c: ev("c=>!!MAP.ents[c]&&MAP.visible(MAP.ents[c])", c)
+        assert on('W7TST-1') and on('W7TST-9'), 'not heard'
+        flip = "v=>{const i=$('#mapMe');i.checked=v;i.dispatchEvent(new Event('change'))}"
+        ev(flip, False); pa.wait_for_timeout(300); assert not on('W7TST-1') and on('W7TST-9') and not ev("()=>!!MAP.me"), 'still there'
+        ev(flip, True); assert on('W7TST-1') and ev("()=>!!MAP.me||MY.lat==null")
+
+    @check('Save turns purple while there are changes')
+    def _():
+        c = lambda s: ev("s=>getComputedStyle($(s)).backgroundColor", s)
+        ev(f"()=>SHNAME.open('{SHIP}')"); pa.wait_for_selector('#shnDlg[open]'); pa.wait_for_timeout(400); assert c('#shnSave') != 'rgb(176, 38, 255)'
+        pa.click('#shnName'); pa.keyboard.type('Z'); pa.wait_for_timeout(300); assert c('#shnSave') == 'rgb(176, 38, 255)', c('#shnSave'); pa.click('#shnNo')
+        ev(f"()=>SHNAME.open('{SHIP}')"); pa.wait_for_timeout(500); assert c('#shnSave') != 'rgb(176, 38, 255)', 'still purple after Cancel'; pa.click('#shnNo')
+        ev("()=>go('setup')"); wait(lambda: ev('()=>CF.loaded'), 'no configuration'); ev("()=>{CF.text+='\\n# test';cfDirty()}"); pa.wait_for_timeout(300); assert c('#cfSave') == 'rgb(176, 38, 255)', c('#cfSave')
+        ev("()=>{CF.text=CF.saved;cfDirty()}"); pa.wait_for_timeout(300); assert c('#cfSave') != 'rgb(176, 38, 255)'
+
+    @check('weather notices come in full')
+    def _():
+        r = wait(lambda: (lambda x: x if x['atStation'] else None)(a.api('/api/wx/alerts?s=47&w=-123&n=48&e=-122&lat=47.6&lon=-122.6')), 'no notice', 30)['atStation'][0]
+        assert r['desc'].endswith('THE END') and r['instr'].endswith('THE END') and r['area'].endswith('THE END'), {k: len(r[k]) for k in ('desc', 'instr', 'area')}
+
     @check('weather notices: all of them can be read')
     def _():
         ev("""()=>{go('map');MY.lat=47.6;MY.lon=-122.6;const n=(event,k)=>({event,headline:event+' issued by NWS Seattle WA',desc:('* WHAT...Flooding of low-lying areas is expected.\\n').repeat(18),instr:'Do not drive through water. '.repeat(8),area:'Eastern Kitsap County',expires:Date.now()+k*36e5});
@@ -324,7 +363,7 @@ def main(browser, a, b):
         def look(what):
             pa.wait_for_timeout(900)
             r = ev("""()=>{const c=$('#mapBox .leaflet-popup-content'),m=$('#mapBox').getBoundingClientRect(),h=[...c.querySelectorAll('.pp-t')].map(e=>e.textContent);c.scrollTop=1e6;const b=c.getBoundingClientRect(),l=[...c.querySelectorAll('.pp-m')].pop().getBoundingClientRect(),x=$('#mapBox .leaflet-popup-close-button').getBoundingClientRect();
-              return {h,top:b.top-$('#mapFav').getBoundingClientRect().bottom,bottom:m.bottom-b.bottom,last:b.bottom-l.bottom,x:x.top-m.top}}""")
+              return {h,top:b.top-m.top,bottom:$('#mapFav').getBoundingClientRect().top-b.bottom,last:b.bottom-l.bottom,x:x.top-m.top}}""")
             assert r['h'] == ['Coastal Flood Watch', 'Coastal Flood Advisory', 'Wind Advisory'], r
             assert min(r['top'], r['bottom'], r['last'], r['x']) >= -1, f'{what}: {r}'
         assert 'Coastal Flood Watch' in pa.inner_text('#mapWxAlert') and '+2 more' in pa.inner_text('#mapWxAlert')

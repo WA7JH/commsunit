@@ -409,7 +409,7 @@ CF.load = async function(){
     $('#cfState').textContent = r.exists ? '' : 'This file does not exist yet. Saving creates it.';
   } catch(e){ toast(e.message, true); }
 };
-function cfDirty(){ const d = CF.text !== CF.saved, p = typeof PEND !== 'undefined' && PEND.btns.size; $('#cfSave').disabled = !(d || p); if (d || p) $('#cfState').textContent = 'Unsaved changes'; }
+function cfDirty(){ const d = CF.text !== CF.saved, p = typeof PEND !== 'undefined' && PEND.btns.size; $('#cfSave').disabled = !(d || p); $('#cfSave').classList.toggle('pending', !!(d || p)); if (d || p) $('#cfState').textContent = 'Unsaved changes'; }
 
 function cfToForm(){
   const t = CF.text;
