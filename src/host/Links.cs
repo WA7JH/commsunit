@@ -1698,6 +1698,7 @@ namespace CommsUnit
         static void FormEvent(Dictionary<string, object> f) { Events.Publish(new Dictionary<string, object> { { "type", "form" }, { "form", f } }); }
         static List<string> StrList(Dictionary<string, object> f, string k) { return (f.ContainsKey(k) ? f[k] as System.Collections.IEnumerable : null)?.Cast<object>().Select(Convert.ToString).ToList() ?? new List<string>(); }
         public static List<Dictionary<string, object>> FormList() { lock (formGate) return Forms().ToList(); }
+        static string FormName(string type) { return !string.IsNullOrEmpty(type) && char.IsDigit(type[0]) ? "ICS-" + type : type; }   // 3.72.0: NETLOG and EMD078 aren't ICS forms
         // Save a draft (no "to"), or send it.
         public static Dictionary<string, object> FormSave(Dictionary<string, object> b, bool send)
         {
@@ -1720,7 +1721,7 @@ namespace CommsUnit
             if (send)
             {
                 Originate("form", "chat", null, new Dictionary<string, object> { { "fid", id }, { "to", to }, { "type", type }, { "subject", J(f, "subject") }, { "data", data }, { "fn", MyName }, { "fc", Station.Call() ?? "" }, { "fts", now } }, "f:" + id);
-                Log.Write("Forms: ICS-" + type + " \"" + J(f, "subject") + "\" sent to " + J(f, "toName"));
+                Log.Write("Forms: " + FormName(type) + " \"" + J(f, "subject") + "\" sent to " + J(f, "toName"));
             }
             FormEvent(f); return f;
         }
@@ -1760,7 +1761,7 @@ namespace CommsUnit
                     Forms().Add(f);
                 }
             }
-            if (f != null) { SaveForms(); Log.Write("Forms: ICS-" + J(f, "type") + " \"" + J(f, "subject") + "\" received from " + J(f, "fromName")); FormEvent(f); }
+            if (f != null) { SaveForms(); Log.Write("Forms: " + FormName(J(f, "type")) + " \"" + J(f, "subject") + "\" received from " + J(f, "fromName")); FormEvent(f); }
             Originate("formAck", "chat", null, new Dictionary<string, object> { { "fid", id }, { "to", origin }, { "by", MyName } }, "fk:" + id + ":" + MyId);   // delivered (again, if the first receipt was lost)
         }
         static void OnFormReceipt(Dictionary<string, object> msg, string kind)

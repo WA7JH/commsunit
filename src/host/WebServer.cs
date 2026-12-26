@@ -158,6 +158,12 @@ namespace CommsUnit
 
         void Route(Request r, Stream s)
         {
+            if (r.Path.StartsWith("/wlf/"))   // 3.72.0: a Winlink form's page has its own one-time key, and never sees this launch's
+            {
+                string wh; r.Headers.TryGetValue("Host", out wh); wh = (wh ?? "").Split(':')[0]; string wt; r.Headers.TryGetValue("Content-Type", out wt);
+                if (wh == "127.0.0.1" || wh == "localhost") WlForms.Serve(r.Method, r.Path, wt, r.Body, s); else Send(s, 403, "text/plain", new byte[0]);
+                return;
+            }
             if (!Authorized(r))
             {
                 Log.Write("Refused request " + r.Method + " " + r.Path + " (missing key or wrong host)");
@@ -837,6 +843,25 @@ namespace CommsUnit
                                 { "igOn", Igate.On }, { "igTx", Igate.TxOn }, { "igTxPath", Settings.Get("igTxPath") ?? "WIDE1-1" }, { "igUp", Igate.Up }, { "igDown", Igate.Down }, { "igDetail", Igate.Detail }, { "dwIgate", Igate.DireWolfIgateOn() },
                                 { "isState", AprsIs.State }, { "isVerified", AprsIs.Verified }, { "isServer", AprsIs.Server }, { "hasPass", AprsIs.Pass.Length > 0 } });
                             return;
+                        }
+                    case "/api/wlforms":
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action") ?? "";
+                                try
+                                {
+                                    if (a == "start") { SendJson(s, WlForms.Start(Str(b, "id"), Str(b, "incident"), Str(b, "mission"))); return; }
+                                    if (a == "result") { SendJson(s, WlForms.Result(Str(b, "key"))); return; }
+                                    if (a == "view") { SendJson(s, WlForms.View(Str(b, "b64"))); return; }
+                                    if (a == "reply") { SendJson(s, WlForms.Reply(Str(b, "b64"), Str(b, "body"), Str(b, "subject"), Str(b, "from"))); return; }
+                                    if (a == "import") WlForms.Import(Str(b, "folder"));
+                                    else if (a == "download") WlForms.Download();
+                                    else throw new Exception("Unknown action");
+                                }
+                                catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; }
+                            }
+                            SendJson(s, WlForms.List()); return;
                         }
                     case "/api/ref":
                         {

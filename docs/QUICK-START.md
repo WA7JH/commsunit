@@ -82,6 +82,7 @@ In **Configuration > Connections**, click **Rename** on the APRS card and give i
 | Put a shelter or road closure on the map | **Map > Add object** |
 | See aircraft or ships | **Configuration > Connections > Add a connection** (Aircraft, Ships or SDR receiver) |
 | Fill in and send ICS forms | **ICS forms** |
+| Fill in Winlink Express's forms | **Winlink forms** |
 | Link with other CommsUnits | [Link your stations](#2-link-your-stations) |
 | Show the map on a TV, Roku or screen saver | **Configuration > Station > Share the map** |
 | Run unattended as a Windows service | **Configuration > Station > Windows service** |

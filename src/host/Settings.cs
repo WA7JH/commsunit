@@ -30,7 +30,7 @@ namespace CommsUnit
         public const string PassKey = "bkPassEnc";   // the remembered backup password (Windows data protection, this PC only)
         static readonly byte[] Entropy = Encoding.UTF8.GetBytes("CommsUnit-backup-password");
         // Files and folders that aren't worth carrying: rebuilt, downloaded again, or this PC's own.
-        static readonly string[] Skip = { "backups", "tiles", "WebView", "SaverView", "vara", "vara-aprs", "updates", "sdr", "recordings", "reference", "history", "weather", "incoming", "addresses", "logs", "winlink\\pat", "winlink/pat",
+        static readonly string[] Skip = { "backups", "tiles", "WebView", "SaverView", "vara", "vara-aprs", "updates", "sdr", "recordings", "reference", "wlforms", "history", "weather", "incoming", "addresses", "logs", "winlink\\pat", "winlink/pat",
             "settings.json", "settings.json.bak", "settings.json.damaged", "aprsis-cache.txt", "radio-cache.txt", "faa-registry.tsv", "faa-registry.zip", "aircraft-types.tsv", "airports.json", "lightlist.json", "ships-known.tsv",
             "instance.txt", "restart.json", "service-removed.flag" };
         const long MaxFile = 25L * 1024 * 1024;

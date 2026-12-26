@@ -1421,13 +1421,18 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 
 ### ICS forms
 
-**ICS forms**, in the side menu, fills in ICS forms and sends them to linked CommsUnits. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 217A and 309. **Send to** (3.34) lists linked CommsUnits and **Winlink: to callsigns or addresses**, which shows a To box and puts the form in the Winlink outbox, with the form attached for CommsUnit stations:
+**ICS forms**, in the side menu, fills in ICS forms and sends them to linked CommsUnits. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 217A and 309, a radio net log and Washington's EMD-078. For the forms Winlink Express uses, see [Winlink forms](#winlink-forms). **Send to** (3.34) lists linked CommsUnits and **Winlink: to callsigns or addresses**, which shows a To box and puts the form in the Winlink outbox, with the form attached for CommsUnit stations:
 
 - **Incident Action Plan:** 201 Incident Briefing, 202 Incident Objectives, 203 Organization Assignment List, 204 Assignment List, 205 Incident Radio Communications Plan, 205A Communications List, 217A Communications Resource Availability Worksheet (3.32), 206 Medical Plan, 207 Incident Organization Chart, 208 Safety Message/Plan, 215 Operational Planning Worksheet and 215A Incident Action Plan Safety Analysis.
 - **Status and resources:** 209 Incident Status Summary, 210 Resource Status Change, 211 Incident Check-In List, 213 General Message, 213 RR Resource Request Message, 214 Activity Log and 218 Support Vehicle/Equipment Inventory.
 - **Air, demobilization and personnel:** 220 Air Operations Summary, 221 Demobilization Check-Out and 225 Incident Personnel Performance Rating.
 - **Communications log:** ICS 309.
+- **Hazmat and Coast Guard** (3.72.0): 208 HM Site Safety and Control Plan, 230-CG Daily Meeting Schedule (the usual meetings are filled in) and 233-CG Incident Open Action Tracker.
+- **Radio Net Log** (3.72.0): check-ins for a net, with call sign, location or tactical call, times in and out, and comments. Your callsign, today's date and the start time are filled in. Click an empty time box to put in the time, or click **Add a line now** for the next station.
+- **EMD-078** (3.72.0): Washington's Emergency Worker Daily Activity Report, for 24 workers. Print it for the emergency management director's or deputy's signature. It has the state form's entries in CommsUnit's own layout; the state's blank is under **Reference**.
 
+- **Incident** (3.72.0): forms are grouped by incident name. Choose the incident at the top of the list, or **New incident…**, and new forms start with its name. The Winlink forms that have a box for it do too. **All** shows an incident's received, sent and draft forms together.
+- **Mission number** (3.72.0): when the state gives one (in Washington, the Emergency Management Division), click **Mission number…** (it shows for stations in Washington) and type it. It goes after the incident name, as in `Windstorm, Mission 26-1234`, on new forms and on drafts you started before the number came. The EMD-078 has a box of its own for it. A form that was already sent stays as it was, but is still grouped with the others. A number on a form from a linked station is picked up by itself.
 - **New:** choose the form and click **New**. The date, time and last incident name are filled in. Tables grow with **Add 5 rows**; the activity and communications logs have **Add a line now**.
 - **Send** to one linked station or to everyone. **Save draft** keeps it on this station only.
 - **Receipts:** a sent form shows **Delivered** (it reached the station) and **Read** (an operator opened it), with the stations' names. A station that's offline gets it when it reconnects; nothing is sent twice.
@@ -1439,11 +1444,29 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 - **Print IAP** (next to **New**) prints the Incident Action Plan for an incident: a cover page with the contents, then the newest ICS 202, 203, 204 (one per division or group), 205, 205A, 206, 207 and 208 with that incident name, sent, received or saved as drafts.
 - The 215, 217A and 218 print in landscape.
 
+### Winlink forms
+
+**Winlink forms**, in the side menu, has the standard forms that Winlink Express uses: ICS, Red Cross, hospital, weather, radiograms, and those of the states (3.72.0). They belong to Winlink, not to CommsUnit, so get them once:
+
+- **Copy from Winlink Express** takes them from Winlink Express on this computer (`C:\RMS Express`, or the folder you choose). Your own templates come along, under **My templates**.
+- **Download them** gets the newest set from the address that Pat, CommsUnit's Winlink program, uses.
+
+After that they work without internet. The bottom of the list shows the version, and says when Winlink Express has a different one.
+
+- **Fill one in:** find it by name or open its group. Fill it in and use the form's own **Submit** button. It becomes a Winlink message, where you check who it's to and click **Send**. Nothing goes out before that. Your callsign, position and the time are filled in where the form asks for them.
+- **Read one:** a message with a form has **Open the form** next to its attachment. The message text has the same answers, for anyone without the form.
+- **Reply with the form** shows when the form has a reply page, like the ICS 213.
+- Each form is a web page written by someone else, so it runs in a box of its own and can't reach CommsUnit's settings or your mail. The forms' buttons to save and load entries as a file still work; what you type isn't kept if you close the form.
+- A form is several KB. By packet or HF that can take a while, and CommsUnit limits attachments to 120 KB.
+
+**Winlink Express says a port is in use when you open a form?** Its forms need port 8001, and so does Dire Wolf's KISS port, which CommsUnit shares with other programs. In **Configuration > Connections > Ports for other programs**, pick **None** and save, then open the form again. Programs that use CommsUnit's KISS or AGW port, such as YAAC, stop working while it's on None.
+
 ### Reference documents
 
 **Reference**, in the side menu under **More**, keeps field guides on this computer for use without internet.
 
 - **NIFOG** and **AUXFOG:** **Download** saves them from CISA while you have internet; **Open** shows them afterward, offline. If CISA has a newer version than the one listed, download it from [cisa.gov/safecom/field-operations-guides](https://www.cisa.gov/safecom/field-operations-guides) and use **Use my copy**.
+- **ICS Forms Booklet** (FEMA 502-2) and Washington's blank **EMD-078** (3.72.0) download the same way, from FEMA and the state. The booklet has block-by-block instructions for each ICS form.
 - **Add a document** saves any PDF: a state or county FOG, the TICP, a net plan, a repeater list.
 
 ---

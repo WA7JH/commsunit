@@ -193,7 +193,7 @@ const CONN = {
     $('#portBox').innerHTML = `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
         <div class="field" style="min-width:260px"><label class="l" for="stdPorts">Share the standard ports (AGWPE 8000, KISS 8001) on</label><select id="stdPorts">${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === std ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
         <button class="btn primary save" type="button" id="portSave">Save</button></div>
-      <p class="hint" style="margin-top:6px">Programs like YAAC and Winlink Express use the standard ports. One connection at a time can share them.</p>
+      <p class="hint" style="margin-top:6px">Programs like YAAC and Winlink Express use the standard ports. One connection at a time can share them. <b>Winlink Express says a port is in use when you open a form?</b> Its forms need port 8001 too: pick <b>None</b> here, or fill in the form on CommsUnit's Winlink forms page instead.</p>
       <details style="margin-top:8px"${this.advPorts ? ' open' : ''} id="portAdv"><summary class="small">Advanced: CommsUnit's own ports</summary>
         <p class="hint" style="margin:6px 0">CommsUnit uses these between its own parts, for every radio. Leave them alone unless another program on this computer already uses one.</p>
         <div class="field" style="width:190px"><label class="l" for="privBase">Dire Wolf links, from</label><input id="privBase" class="mono" value="${esc(String(base))}"></div>

@@ -24,12 +24,16 @@ namespace CommsUnit
         static readonly object gate = new object();
         static string Dir { get { return Path.Combine(Program.AppDataDir, "reference"); } }
         static string IndexPath { get { return Path.Combine(Dir, "index.json"); } }
-        public class Preset { public string Id, Title, Desc, Url, Version, Page; }
+        public class Preset { public string Id, Title, Desc, Url, Version, Page, From = "CISA"; }
         public static readonly Preset[] Presets = {
             new Preset { Id = "nifog", Title = "NIFOG: National Interoperability Field Operations Guide", Desc = "Nationwide interoperability channels and frequencies, programming, and radio references (CISA).",
                 Url = "https://www.cisa.gov/sites/default/files/2023-02/NIFOG%202.01%20508%20FINAL.pdf", Version = "2.01", Page = "https://www.cisa.gov/safecom/field-operations-guides" },
             new Preset { Id = "auxfog", Title = "AUXFOG: Auxiliary Communications Field Operations Guide", Desc = "Amateur and auxiliary communications references for supporting public safety (CISA).",
-                Url = "https://www.cisa.gov/sites/default/files/publications/AUXFOG%20June%202016%20-%20508%20Reviewed%20-%20Final%20(2-16-17).pdf", Version = "1.1", Page = "https://www.cisa.gov/safecom/field-operations-guides" } };
+                Url = "https://www.cisa.gov/sites/default/files/publications/AUXFOG%20June%202016%20-%20508%20Reviewed%20-%20Final%20(2-16-17).pdf", Version = "1.1", Page = "https://www.cisa.gov/safecom/field-operations-guides" },
+            new Preset { Id = "icsforms", Title = "ICS Forms Booklet: FEMA 502-2", Desc = "Every NIMS ICS form as a blank, with its purpose, who prepares it and block-by-block instructions (FEMA).",
+                Url = "https://training.fema.gov/EMIWeb/IS/ICSResource/assets/ICS%20Forms/NIMS%20ICS%20Forms%20Booklet%20(v3).pdf", Version = "3 (September 2010)", Page = "https://training.fema.gov/icsresource/icsforms.aspx", From = "FEMA" },
+            new Preset { Id = "emd078", Title = "EMD-078: Washington Emergency Worker Daily Activity Report", Desc = "The state's own blank form, to print and sign. To fill it in here, use the ICS forms page.",
+                Url = "https://m.mil.wa.gov/asset/5ba420d733603", Version = "Rev. 12/2017", Page = "https://mil.wa.gov/", From = "Washington's Emergency Management Division" } };
         static List<Dictionary<string, object>> idx;
         static string S(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : null; }
         static List<Dictionary<string, object>> Index()
@@ -49,7 +53,7 @@ namespace CommsUnit
                 foreach (var p in Presets)
                 {
                     var e = Index().FirstOrDefault(x => S(x, "id") == p.Id); string b; busy.TryGetValue(p.Id, out b);
-                    docs.Add(new Dictionary<string, object> { { "id", p.Id }, { "title", p.Title }, { "desc", p.Desc }, { "preset", true }, { "page", p.Page }, { "saved", e != null && File.Exists(FileOf(p.Id)) },
+                    docs.Add(new Dictionary<string, object> { { "id", p.Id }, { "title", p.Title }, { "desc", p.Desc }, { "preset", true }, { "page", p.Page }, { "from", p.From }, { "saved", e != null && File.Exists(FileOf(p.Id)) },
                         { "version", S(e, "version") ?? p.Version }, { "size", e != null ? e["size"] : 0 }, { "added", e != null ? e["added"] : 0 }, { "source", S(e, "source") ?? "" }, { "busy", b ?? "" } });
                 }
                 foreach (var e in Index().Where(x => !Presets.Any(p => p.Id == S(x, "id"))))
@@ -83,7 +87,7 @@ namespace CommsUnit
                     var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " + Tiles.UserAgent; rq.Timeout = 30000; rq.ReadWriteTimeout = 60000;
                     if (rq.RequestUri.IsLoopback) rq.Proxy = null;
                     byte[] data; using (var rs = (HttpWebResponse)rq.GetResponse()) using (var ms = new MemoryStream()) { var src = rs.GetResponseStream(); var buf = new byte[65536]; int n; while ((n = src.Read(buf, 0, buf.Length)) > 0) { ms.Write(buf, 0, n); if (ms.Length > 60L * 1024 * 1024) throw new Exception("too large"); } data = ms.ToArray(); }
-                    if (data.Length < 5 || Encoding.ASCII.GetString(data, 0, 5) != "%PDF-") throw new Exception("CISA's site didn't send a PDF (the address may have changed)");
+                    if (data.Length < 5 || Encoding.ASCII.GetString(data, 0, 5) != "%PDF-") throw new Exception(p.From + "'s site didn't send a PDF (the address may have changed)");
                     Directory.CreateDirectory(Dir); File.WriteAllBytes(FileOf(id) + ".tmp", data); if (File.Exists(FileOf(id))) File.Delete(FileOf(id)); File.Move(FileOf(id) + ".tmp", FileOf(id));
                     Record(id, p.Title, p.Version, url, data.Length, p.Desc); Log.Write("Reference: saved " + p.Title.Split(':')[0] + " (" + (data.Length / 1048576.0).ToString("0.0") + " MB)");
                     Busy(id, null);

@@ -654,7 +654,7 @@ namespace CommsUnit
         }
 
         // ---- a session: Pat sends the outbox and fetches new mail (phase 1: over the internet)
-        static string Grid()
+        internal static string Grid()
         {
             var p = Station.Pos(); if (p == null) return "";
             double lon = Convert.ToDouble(p["lon"]) + 180, lat = Convert.ToDouble(p["lat"]) + 90;

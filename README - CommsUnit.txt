@@ -1017,6 +1017,32 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.72.0
+--------------------
+- Winlink forms: a new page in the side menu with the forms Winlink Express uses: ICS,
+  Red Cross, hospital, weather, radiograms and the states' own. Copy them once from
+  Winlink Express on this computer (your own templates come along), or download them;
+  after that they work without internet. Submitting a form makes a Winlink message with
+  the same attachment Winlink Express makes.
+- A Winlink message with one of these forms has an Open the form button, and Reply with
+  the form when the form has a reply page, like the ICS 213.
+- ICS forms: ICS 208 HM Site Safety and Control Plan, ICS 230-CG Daily Meeting Schedule
+  and ICS 233-CG Open Action Tracker, from the back of FEMA's booklet.
+- Radio Net Log: check-ins with call sign, location, times in and out, and comments.
+  Click an empty time box, or Add a line now, and the time is filled in.
+- ICS forms are grouped by incident. Choose the incident at the top of the list, or add
+  one, and new forms start with its name. Mission number adds the state's number after
+  the name, as in "Windstorm, Mission 26-1234": on new forms, and on drafts written
+  before the number came. The All tab shows an incident's forms together.
+- The incident name no longer goes into the person's name on the ICS 225, and date and
+  time boxes on forms are dark like the rest.
+- EMD-078: Washington's Emergency Worker Daily Activity Report, for 24 workers.
+- Reference: FEMA's ICS Forms Booklet and Washington's blank EMD-078 can be saved for
+  use without internet, beside the NIFOG and AUXFOG.
+- Winlink Express says a port is in use when you open a form? Its forms need port 8001,
+  which Dire Wolf shares for other programs. Configuration > Connections > Ports for
+  other programs now says so: pick None there.
+
 What's new in 3.71.0
 --------------------
 - Roku: the ambient sound no longer pauses about once a minute, when the surf repeated.

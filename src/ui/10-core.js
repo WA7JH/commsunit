@@ -142,6 +142,7 @@ function connectEvents(){
     if (ev.type === 'addr'){ ADDRCFG.onEvent(ev); return; }
     if (ev.type === 'tags'){ TAGS.load(); return; }
     if (ev.type === 'ref'){ REF.onEvent(ev); return; }
+    if (ev.type === 'wlforms'){ WLF.onEvent(ev); return; }
     if (ev.type === 'form'){ FORMS.onEvent(ev.form); return; }
     else if (ev.type === 'formGone'){ FORMS.onGone(ev.id); return; }
     if (ev.type === 'agwLine'){ PT.onLine(ev.id, ev.line); return; }
@@ -212,6 +213,7 @@ function connectEvents(){
     else if (ev.type === 'addr'){ ADDRCFG.onEvent(ev); return; }
     else if (ev.type === 'tags'){ TAGS.load(); return; }
     else if (ev.type === 'ref'){ REF.onEvent(ev); return; }
+    else if (ev.type === 'wlforms'){ WLF.onEvent(ev); return; }
     else if (ev.type === 'form'){ FORMS.onEvent(ev.form); return; }
     else if (ev.type === 'formGone'){ FORMS.onGone(ev.id); return; }
     else if (ev.type === 'agwLine'){ PT.onLine(ev.id, ev.line); return; }
@@ -360,11 +362,12 @@ function go(page, sure){
 }
 // 3.60.0: your pages at the top, the rest under More. The star next to a page (Choose your pages) moves it.
 const NAVM = {
-  DEF:['station', 'map', 'messages', 'winlink', 'chat', 'forms', 'setup'], pins:null, open:false, order:[], base:[], seq:null, held:null,
+  DEF:['station', 'map', 'messages', 'winlink', 'wlforms', 'chat', 'forms', 'setup'], pins:null, open:false, order:[], base:[], seq:null, held:null,
   init(){
     this.order = $$('#navAll .nav').map(b => { const w = document.createElement('div'); w.className = 'navrow'; const p = document.createElement('button'); p.type = 'button'; p.className = 'navpin'; p.dataset.navpin = b.dataset.go; b.before(w); w.append(b, p); w.draggable = true; return w; });
     this.base = this.order.map(w => this.id(w));
-    try { const v = JSON.parse(localStorage.getItem('dws.nav') || 'null'); if (v && Array.isArray(v.pins)) this.pins = v.pins; this.open = !!(v && v.open); if (v && Array.isArray(v.seq)) this.seq = v.seq; } catch(e){ QUIET(e); }
+    try { const v = JSON.parse(localStorage.getItem('dws.nav') || 'null'); if (v && Array.isArray(v.pins)) this.pins = v.pins; this.open = !!(v && v.open); if (v && Array.isArray(v.seq)) this.seq = v.seq;
+      if (this.pins && !localStorage.getItem('dws.navWf') && this.pins.includes('winlink') && !this.pins.includes('wlforms')) { this.pins.push('wlforms'); this.save(); } localStorage.setItem('dws.navWf', '1'); } catch(e){ QUIET(e); }   // 3.72.0: the new page starts at the top, beside Winlink
     $('#navMoreBtn').onclick = () => { this.open = !this.open; this.save(); this.place(); };
     $('.rail').addEventListener('click', e => { const p = e.target.closest('[data-navpin]'); if (!p) return; const id = p.dataset.navpin; this.pins = this.now().includes(id) ? this.now().filter(x => x !== id) : this.now().concat(id); this.save(); this.place(); const b = $(`[data-navpin="${id}"]`); if (b) b.focus(); });
     this.moves(); this.place(); setInterval(() => this.dot(), 3000);

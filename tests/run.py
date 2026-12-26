@@ -489,6 +489,78 @@ def main(browser, a, b):
         show('archive', 'TESTMSG00002'); assert not pa.query_selector('#wlActs [data-wla=trash]')
         ev("()=>{window.__yes=ASK.yes;ASK.yes=async()=>true}"); pa.click('#wlActs [data-wla=delete]'); wait(lambda: not at('archive', 'TESTMSG00002'), 'not deleted for good'); ev("()=>{ASK.yes=window.__yes}")
 
+    @check('new forms: net log, EMD-078, hazmat and Coast Guard forms save, print and send')
+    def _():
+        ev("()=>{const p=FORMS.printWin;FORMS.printWin=(t,g)=>{window.__print=g.join('')};go('forms')}")
+        opts = ev("()=>[...document.querySelectorAll('#fmType option')].map(o=>o.textContent)"); assert opts[0].startswith('ICS 201') and any(o.startswith('ICS 208 HM') for o in opts) and any(o.startswith('EMD-078') for o in opts), opts
+        assert ev("()=>[...document.querySelectorAll('#fmType option')].every(o=>o.value.length<=6)"), 'the host takes 6 letters'
+        for t in ('208HM', '230CG', '233CG', 'NETLOG', 'EMD078'):
+            ev('t=>FORMS.newForm(t)', t); pa.fill('#fmPane [data-k="1"]', 'KARS Net'); ev('()=>FORMS.save(false)'); wait(lambda: ev('t=>FORMS.list.some(f=>f.type===t&&f.dir==="draft")', t), t + ' was not saved')
+            ev('()=>FORMS.print()'); h = ev('()=>window.__print'); assert 'KARS Net' in h and 'undefined' not in h, t
+            txt = ev('t=>FORMS.text(t,FORMS.collect())', t); assert 'KARS Net' in txt and 'undefined' not in txt, txt
+        assert 'Unified Command Objectives Meeting' in ev("()=>FORMS.text('230CG',FORMS.list.find(f=>f.type==='230CG').data)")
+        ev("()=>FORMS.newForm('NETLOG')"); pa.fill('#fmPane [data-tk="5"][data-r="0"][data-c="0"]', 'W7ABC'); pa.click('#fmPane [data-tk="5"][data-r="0"][data-c="2"]')
+        assert re.match(r'\d\d:\d\d$', pa.input_value('#fmPane [data-tk="5"][data-r="0"][data-c="2"]')), 'a click did not fill in the time'
+        pa.click('#fmPane [data-addnow="5"]'); r = ev('()=>FORMS.collect()["5"][1]'); assert r[0] == '' and re.match(r'\d\d:\d\d$', r[2]), r
+
+    @check('forms are grouped by incident, and a mission number follows the name')
+    def _():
+        ev("()=>{go('forms');INC.cur=INC.learn('Windstorm').name;FORMS.newForm('213')}"); assert pa.input_value('#fmPane [data-k="1"]') == 'Windstorm'
+        pa.fill('#fmPane [data-k="7"]', 'Trees down'); ev('()=>FORMS.save(false)'); wait(lambda: ev("()=>FORMS.list.some(f=>f.type==='213'&&INC.of(f)==='Windstorm')"), 'not saved'); early = ev("()=>FORMS.cur.id")
+        ev("()=>{window.__txt=ASK.text;ASK.text=async()=>'26-1234'}"); pa.click('#fmMsn'); wait(lambda: pa.input_value('#fmPane [data-k="1"]') == 'Windstorm, Mission 26-1234', 'the open draft did not get the number')
+        ev("()=>{ASK.text=window.__txt;return FORMS.save(false)}"); wait(lambda: ev("i=>FORMS.list.find(f=>f.id===i).data['1']", early) == 'Windstorm, Mission 26-1234', 'not saved with the number')
+        ev("()=>FORMS.newForm('EMD078')"); assert (pa.input_value('#fmPane [data-k="1"]'), pa.input_value('#fmPane [data-k="msn"]')) == ('Windstorm', '26-1234'); ev('()=>FORMS.save(false)'); wait(lambda: ev("()=>FORMS.list.filter(f=>INC.of(f)==='Windstorm').length") == 2, 'EMD-078 not in the incident')
+        for n, want in (('26-1299', '26-1299'), ('', '')):     # corrected, then taken off: old forms don't bring it back
+            ev("()=>FORMS.open(FORMS.list.find(f=>f.type==='EMD078'&&INC.of(f)==='Windstorm').id)"); ev("n=>{window.__txt=ASK.text;ASK.text=async()=>n}", n); pa.click('#fmMsn'); wait(lambda: pa.input_value('#fmPane [data-k="msn"]') == want, 'EMD-078 kept the old number'); ev("()=>{ASK.text=window.__txt;return FORMS.load()}")
+            assert ev("()=>INC.full('Windstorm, Mission 26-1234')") == 'Windstorm' + (', Mission ' + want if want else ''), n
+        ev("()=>{INC.get('Windstorm').mission='26-1234';INC.keep();FORMS.render()}")
+        ev("()=>FORMS.newForm('225')"); assert pa.input_value('#fmPane [data-k="1"]') == '' and pa.input_value('#fmPane [data-k="2"]').startswith('Windstorm'), 'the incident went in as a person'
+        pa.click('[data-fbox=all]'); g = ev("()=>[...document.querySelectorAll('#fmList summary')].map(x=>x.textContent)"); assert g[0] == 'Windstorm, Mission 26-1234 2' and len(g) >= 1, g
+        assert ev("()=>['Flood, Mission 25-T-0042','Flood Mission # 25-t-0042','Flood','Mission Bay fire','Exercise 2026'].map(x=>{const p=INC.parse(x);return p.name+'|'+p.mission}).join()") == 'Flood|25-T-0042,Flood|25-T-0042,Flood|,Mission Bay fire|,Exercise 2026|'
+        if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + 'inc.png')
+
+    @check('reference documents: the ICS booklet and the EMD-078 are offered, with who they come from')
+    def _():
+        d = {x['id']: x for x in a.api('/api/ref')['docs']}; assert d['icsforms']['from'] == 'FEMA' and 'Washington' in d['emd078']['from'], d.keys(); ev("()=>go('ref')"); assert 'from FEMA' in pa.inner_text('#refList')
+
+    @check('Winlink forms: copied from Winlink Express, filled in, read and replied to, and kept in their box')
+    def _():
+        ex = os.path.join(work, 'RMS Express'); st = os.path.join(ex, 'Standard Templates', 'Test Forms'); mine = os.path.join(ex, 'Global Folders', 'Templates')
+        def put(p, n, t):
+            os.makedirs(p, exist_ok=True)
+            with open(os.path.join(p, n), 'w', encoding='utf-8') as f: f.write(t)
+        put(os.path.dirname(st), 'Standard_Forms_Version.dat', '9.9.1'); put(os.path.dirname(st), 'Changelog.txt', 'Notes: nothing')
+        put(st, 'Test Report.txt', 'Form: Test_Initial.html,Test_Viewer.html\nReplyTemplate: Test_Reply.0\nTo: <var Who>\nSubject: Report <var Title>\nSeqInc:\nReadonly: True\nMsg:\nFrom <MsgSender>\n<var Note>\n<var Missing>end\n')
+        put(st, 'Test_Initial.html', '<html><head><script>localStorage.getItem("x");var where="{Latitude}";if(1){var a=2;}</script></head><body><p id="call">{MsgSender}</p>'
+            '<form method="post" enctype="multipart/form-data" action="http://{FormServer}:{FormPort}" onsubmit="return confirm(\'To complete your form submission, click OK\')"><input name="Who"><input name="Incident_Name"><input name="Title"><textarea name="Note"></textarea><input type="submit" name="Submit" value="Submit"></form></body></html>')
+        put(st, 'Test_Viewer.html', '<html><head></head><body><h1>{var Title}</h1><pre id="n">{var Note}</pre></body></html>')
+        put(st, 'Test_Reply.0', 'Form: Test_Reply.html,Test_Viewer.html\nMsg:\n<var Note>\nReply: <var Answer>\n')
+        put(st, 'Test_Reply.html', '<html><head></head><body><form method="post" enctype="multipart/form-data" action="http://{FormServer}:{FormPort}"><input name="Note" value="{var Note}"><input name="Answer"><input type="submit" value="Submit"></form></body></html>')
+        put(mine, 'My Own.txt', 'Form: own.html\nMsg: hi\n'); put(mine, 'own.html', '<html><head></head><body>own</body></html>')
+        l = a.api('/api/wlforms', {'action': 'import', 'folder': ex}); assert sorted(x['name'] for x in l['list']) == ['My Own', 'Test Report'] and l['version'] == '9.9.1', l
+        ev("()=>go('wlforms')"); wait(lambda: pa.query_selector('#wfList summary'), 'no forms in the list'); pa.fill('#wfFind', 'test rep'); pa.click('#wfList details:last-child [data-wfid]'); pa.wait_for_selector('#wfPane iframe'); fr = lambda: next(f for f in reversed(pa.frames) if '/wlf/' in f.url)
+        def has(q):   # the frame may be on its way in or out
+            pa.wait_for_timeout(50)
+            pa.wait_for_timeout(50)
+            try: return bool(fr().query_selector(q))
+            except Exception: return False
+        wait(lambda: has('#call'), 'the form did not open'); assert fr().inner_text('#call') == 'W7TST'
+        wait(lambda: fr().input_value('[name=Incident_Name]').startswith(ev('()=>INC.cur')), 'no incident name')
+        assert fr().evaluate("()=>{try{return !parent.document}catch(e){return true}}"), 'the form can reach CommsUnit'; assert TOKEN not in fr().url and TOKEN not in fr().content()
+        nasty = 'Trees <b id="bad">down</b> & "wires"'
+        fr().fill('[name=Who]', 'K7ABC'); fr().fill('[name=Title]', 'One'); fr().fill('[name=Note]', nasty); fr().click('[name=Submit]'); wait(lambda: ev('()=>!!WLM.compose'), 'no message was made')
+        m = ev('()=>WLM.compose'); assert (m['to'], m['subject'], m['ro']) == ('K7ABC', 'Report One', True) and m['body'] == 'From W7TST\n' + nasty + '\nend', m
+        assert m['files'][0]['name'] == 'RMS_Express_Form_Test_Viewer.xml'; import base64; x = base64.b64decode(m['files'][0]['b64']).decode(); assert '<display_form>Test_Viewer.html</display_form>' in x and '<reply_template>Test_Reply.0</reply_template>' in x and '<title>One</title>' in x, x
+        ev('()=>{WLM.compose=null;WLM.mode="list"}'); box = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'in'); os.makedirs(box, exist_ok=True); b = x.encode()
+        with open(os.path.join(box, 'TESTFORM0001.b2f'), 'wb') as f: f.write(f"Mid: TESTFORM0001\r\nBody: 5\r\nDate: 2026/12/24 18:00\r\nFrom: K7ABC\r\nTo: W7TST\r\nSubject: Report One\r\nFile: {len(b)} RMS_Express_Form_Test_Viewer.xml\r\n\r\nHello\r\n".encode() + b + b'\r\n')
+        ev("()=>{go('winlink');return WLM.showList('in')}"); pa.click('[data-wlmid=TESTFORM0001]'); pa.click('[data-wlview]'); pa.wait_for_selector('[data-wfreply]'); wait(lambda: has('#n'), 'the form was not shown')
+        assert fr().inner_text('#n') == nasty and not fr().query_selector('#bad'), 'what someone typed became part of the page'
+        pa.click('[data-wfreply]'); wait(lambda: has('[name=Answer]'), 'no reply form'); assert fr().input_value('[name=Note]') == nasty; fr().fill('[name=Answer]', 'Copy'); fr().click('[type=submit]')
+        wait(lambda: ev('()=>!!WLM.compose'), 'no reply was made'); m = ev('()=>WLM.compose'); assert m['to'] == 'K7ABC' and m['replyTo'] == 'TESTFORM0001' and 'Reply: Copy' in m['body'], m; ev('()=>WLM.leaveCompose&&(WLM.compose=null,WLM.mode="list",WLM.call("release",{mid:"TESTFORM0001"}))')
+        for bad in ('/wlf/' + '0' * 32 + '/form', '/wlf/x/../../api/settings'):
+            try: urllib.request.urlopen(f'http://127.0.0.1:{a.port}{bad}', timeout=10); raise AssertionError(bad + ' answered')
+            except urllib.error.HTTPError as e: assert e.code in (403, 404), e.code
+
     @check('weather notices come in full')
     def _():
         r = wait(lambda: (lambda x: x if x['atStation'] else None)(a.api('/api/wx/alerts?s=47&w=-123&n=48&e=-122&lat=47.6&lon=-122.6')), 'no notice', 30)['atStation'][0]

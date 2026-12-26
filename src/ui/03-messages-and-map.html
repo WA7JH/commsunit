@@ -11,14 +11,25 @@
   </div>
 </section>
 
-<section data-page="forms" data-title="ICS forms" data-sub="Fill in ICS forms and send them to linked CommsUnits, with delivery and read receipts">
+<section data-page="forms" data-title="ICS forms" data-sub="Fill in ICS forms, a net log or an EMD-078 and send them to linked CommsUnits, with delivery and read receipts">
   <div class="msgwrap formwrap">
     <div class="convs">
+      <div class="finc"><label for="fmInc">Incident</label><select id="fmInc"></select><button class="btn sm ghost" id="fmMsn" type="button" title="The state mission number, which goes after the incident name on your forms">Mission number…</button></div>
       <div class="fnew"><select id="fmType" aria-label="Form to start"></select><button class="btn primary sm" id="fmNew" type="button">New</button><button class="btn ghost sm" id="fmIap" type="button" title="Print the newest ICS 202, 203, 204s, 205, 205A, 206, 207 and 208 for an incident, with a cover page">Print IAP</button></div>
-      <div class="ftabs" role="tablist"><button type="button" data-fbox="in" class="on">Received <i id="fmInN"></i></button><button type="button" data-fbox="out">Sent</button><button type="button" data-fbox="draft">Drafts</button></div>
+      <div class="ftabs" role="tablist"><button type="button" data-fbox="all">All</button><button type="button" data-fbox="in" class="on">Received <i id="fmInN"></i></button><button type="button" data-fbox="out">Sent</button><button type="button" data-fbox="draft">Drafts</button></div>
       <div id="fmList"></div>
     </div>
     <div class="thread fpane" id="fmPane"><div class="fempty">Choose a form on the left, or start a new one.</div></div>
+  </div>
+</section>
+<section data-page="wlforms" data-title="Winlink forms" data-sub="Winlink's own standard forms, the ones Winlink Express uses. A filled-in form becomes a Winlink message.">
+  <div class="msgwrap formwrap wfwrap">
+    <div class="convs">
+      <div class="fnew"><input id="wfFind" type="text" placeholder="Find a form" aria-label="Find a form"></div>
+      <div id="wfList"></div>
+      <div id="wfSrc" class="wfsrc"></div>
+    </div>
+    <div class="thread fpane wfpane" id="wfPane"></div>
   </div>
 </section>
 <section data-page="winlink" data-title="Winlink" data-sub="Winlink email through Pat. With a Net Control, every linked CommsUnit shares its mailbox.">

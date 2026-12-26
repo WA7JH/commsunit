@@ -206,7 +206,7 @@ var WLM = {
   renderRead(){
     const m = this.cur; if (!m) return;
     const att = (m.fileNames || []).map((f, i) => (this.remote ? esc(f.name) : `<a href="/api/winlink/file?t=${TOKEN}&box=${esc(m.box)}&mid=${esc(m.mid)}&i=${i}">${esc(f.name)}</a>`)
-      + (/^CommsUnit-ICS[\w-]*\.json$/i.test(f.name) ? ` <button class="btn sm" type="button" data-wlform="${i}">Open as ICS form</button>` : '')).join(', ');
+      + (/^CommsUnit-ICS[\w-]*\.json$/i.test(f.name) ? ` <button class="btn sm" type="button" data-wlform="${i}">Open the form</button>` : /^RMS_Express_Form_.*\.xml$/i.test(f.name) ? ` <button class="btn sm" type="button" data-wlview="${i}">Open the form</button>` : '')).join(', ');
     $('#wlPane').innerHTML = `<button type="button" class="wlback" data-wlback>← Back to ${esc(this.boxName(this.box))}</button><div class="fhead"><h2>${esc(m.subject || '(no subject)')}</h2><span id="wlChips" class="wc" style="display:flex;gap:4px">${this.chips(m.mid)}</span><span style="margin-left:auto" class="wlacts" id="wlActs"></span></div>
       ${m.note ? `<div class="note warn wlnote">${esc(m.note)}</div>` : ''}
       <div class="wlmeta"><span>From</span><b>${esc(m.from)}</b><span>To</span><div>${esc((m.to || []).join(', '))}</div>${(m.cc || []).length ? `<span>Cc</span><div>${esc(m.cc.join(', '))}</div>` : ''}<span>Date</span><div>${esc(new Date(m.ts).toLocaleString())}</div>${m.by ? `<span>Written at</span><div>${esc(m.by)}</div>` : ''}${att ? `<span>Attached</span><div>${att}</div>` : ''}</div>
@@ -273,7 +273,7 @@ var WLM = {
         <label>To<input id="wlTo" value="${esc(o.to || '')}" placeholder="Callsigns, tactical addresses or email addresses, separated by commas"></label>
         <label>Cc<input id="wlCc" value="${esc(o.cc || '')}"></label>
         <label>Subject<input id="wlSubj" maxlength="128" value="${esc(o.subject || '')}"></label>
-        <label>Message<textarea id="wlBody">${esc(o.body || '')}</textarea></label>
+        <label>Message<textarea id="wlBody"${o.ro ? ' readonly title="This form doesn\'t allow changes to its text"' : ''}>${esc(o.body || '')}</textarea></label>
         ${(o.files || []).length ? `<div class="small muted">Attached: ${o.files.map(x => esc(x.name)).join(', ')}</div>` : ''}
         <div class="wlacts"><button class="btn primary" id="wlSend" type="button">${s.remote ? 'Send to Net Control' : 'Send'}</button><button class="btn ghost" id="wlcCancel" type="button">Cancel</button><span class="small muted">${esc(note)}</span></div></div>`;
     const ta = $('#wlBody'); if (o.replyTo){ ta.focus(); ta.setSelectionRange(0, 0); } else $('#wlTo').focus();
@@ -447,12 +447,16 @@ $('#wlBanner').addEventListener('click', async e => {
   await WLM.status(); WLM.renderStat();
 });
 $('#wlPane').addEventListener('click', async e => {
+  const b = e.target.closest('[data-wlview]'); if (!b || !WLM.cur) return; const m = WLM.cur;
+  try { const r = await WLM.call('file', {box:m.box, mid:m.mid, i:b.dataset.wlview}); go('wlforms'); await WLF.view(r.b64, m); } catch(x){ toast(x.message, true); }
+});
+$('#wlPane').addEventListener('click', async e => {
   const b = e.target.closest('[data-wlform]'); if (!b || !WLM.cur) return;
   try {
     const r = await WLM.call('file', {box: WLM.cur.box, mid: WLM.cur.mid, i: b.dataset.wlform});
     const j = JSON.parse(decodeURIComponent(escape(atob(r.b64))));
     if (j.commsunit !== 'ics-form' || !FORMDEFS[j.type]) throw new Error('That attachment isn\'t an ICS form this version knows.');
-    go('forms'); setTimeout(() => FORMS.newForm(j.type, j.data || {}), 300); toast('Opened as a new ICS ' + j.type + ' draft. Save or send it from here.');
+    go('forms'); setTimeout(() => FORMS.newForm(j.type, j.data || {}), 300); toast('Opened as a new ' + formTag(j.type) + ' draft. Save or send it from here.');
   } catch(x){ toast(x.message, true); }
 });
 $('#wlNew').onclick = async () => { if (WLM.compose && !(await WLM.leaveCompose())) return; WLM.startCompose({}); };
@@ -494,5 +498,5 @@ $('#fmPane').addEventListener('click', async e => {
   else if (t.id === 'fm309fill') FORMS.fill309();
   else if (t.id === 'fmDel') { if (!await ASK.yes('Delete this form from this station? Copies already sent stay where they are.')) return; try { await api('/api/forms', {action:'delete', id:FORMS.cur.id}); FORMS.onGone(FORMS.cur.id); } catch(x){ toast(x.message, true); } }
   else if (t.dataset.addrows) FORMS.addRows(t.dataset.addrows, 5);
-  else if (t.dataset.addnow) { const f = FORMDEFS[FORMS.cur.type].fields.find(x => x.k === t.dataset.addnow), n = new Date(); FORMS.addRows(f.k, 1, f.cols.map((c, i) => i === 0 ? (FORMS.cur.type === '309' ? n.toTimeString().slice(0, 5) : localDay(n) + ' ' + n.toTimeString().slice(0, 5)) : '')); }
+  else if (t.dataset.addnow) { const f = FORMDEFS[FORMS.cur.type].fields.find(x => x.k === t.dataset.addnow), n = new Date(); FORMS.addRows(f.k, 1, f.cols.map((c, i) => i === f.now ? (f.tm ? n.toTimeString().slice(0, 5) : localDay(n) + ' ' + n.toTimeString().slice(0, 5)) : '')); }
 });

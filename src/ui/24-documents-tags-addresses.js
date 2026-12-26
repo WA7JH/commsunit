@@ -6,7 +6,7 @@ const REF = {
   size(n){ return !n ? '' : n < 100000 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; },
   render(){
     $('#refList').innerHTML = this.docs.map(d => `<div class="refdoc${d.saved ? ' saved' : ''}"><div class="ri" aria-hidden="true">PDF</div>
-      <div class="rt"><b>${esc(d.title)}</b><span>${esc(d.desc || '')}</span><span style="display:block">${d.busy ? esc(d.busy) + '…' : d.saved ? 'Saved on this computer' + (d.version ? ' · version ' + esc(d.version) : '') + ' · ' + this.size(d.size) + ' · ' + new Date(d.added).toLocaleDateString() : 'Not saved yet' + (d.preset ? ' · version ' + esc(d.version) + ' from CISA' : '')}</span></div>
+      <div class="rt"><b>${esc(d.title)}</b><span>${esc(d.desc || '')}</span><span style="display:block">${d.busy ? esc(d.busy) + '…' : d.saved ? 'Saved on this computer' + (d.version ? ' · version ' + esc(d.version) : '') + ' · ' + this.size(d.size) + ' · ' + new Date(d.added).toLocaleDateString() : 'Not saved yet' + (d.preset ? ' · version ' + esc(d.version) + ' from ' + esc(d.from || 'CISA') : '')}</span></div>
       <div class="rb">${d.saved ? `<a class="btn primary sm" href="/ref/${esc(d.id)}.pdf?t=${encodeURIComponent(TOKEN)}" target="_blank" rel="noopener">Open</a>` : ''}
         ${d.preset ? `<button class="btn sm${d.saved ? ' ghost' : ' primary'}" type="button" data-refdl="${esc(d.id)}"${d.busy ? ' disabled' : ''}>${d.saved ? 'Download again' : 'Download'}</button><button class="btn sm ghost" type="button" data-refmine="${esc(d.id)}" title="Use a PDF you already have, such as a newer version">Use my copy</button>` : ''}
         ${d.saved ? `<button class="btn sm ghost" type="button" data-refdel="${esc(d.id)}">Remove</button>` : ''}</div></div>`).join('');
