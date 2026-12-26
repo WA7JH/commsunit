@@ -216,7 +216,7 @@ namespace CommsUnit
             var st = new Dictionary<string, object>();
             foreach (var l in DataLinks.All()) st[l.Key] = l.Status();
             return new Dictionary<string, object> { { "list", List() }, { "status", st }, { "aprsName", AprsName }, { "aprsRadio", Settings.Get("aprsRadio") ?? "" }, { "aprsIfc", Settings.Get("aprsIfc") ?? "" },
-                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "varaFmNow", List().Where(c => S(c, "id").Length > 0).GroupBy(c => S(c, "id")).ToDictionary(g => g.Key, g => (object)VaraCopy.FmNow(VaraCopy.Dir(g.Key, "fm"))) }, { "varaFmBase", FindVara("fm") == null ? "" : VaraCopy.GetFm(Path.GetDirectoryName(FindVara("fm"))) }, { "fake", Devices.Fake }, { "notice", Notice }, { "lost", DeviceWatch.Lost() },
+                { "vara", new Dictionary<string, object> { { "fm", FindVara("fm") }, { "hf", FindVara("hf") } } }, { "varaFmNow", List().Where(c => S(c, "id").Length > 0).GroupBy(c => S(c, "id")).ToDictionary(g => g.Key, g => (object)VaraCopy.FmNow(VaraCopy.Dir(g.Key, "fm"))) }, { "varaFmBase", FindVara("fm") == null ? "" : VaraCopy.GetFm(Path.GetDirectoryName(FindVara("fm"))) }, { "fake", Devices.Fake }, { "notice", Notice }, { "lost", DeviceWatch.Lost() }, { "fresh", DeviceWatch.Fresh() },
                 { "dw", DataLinks.Copies().Select(d => Tuple.Create(d.ConnId, d.Status())).Concat(DataLinks.Tncs().Select(t => Tuple.Create(t.ConnId, t.Status()))).ToDictionary(x => x.Item1, x => (object)x.Item2) }, { "ports", new Dictionary<string, object> { { "base", Ports.Base }, { "vara", Ports.VaraBase }, { "std", Ports.Std }, { "aprsAgw", Agw.Port } } } };
         }
     }

@@ -181,6 +181,7 @@ function connectEvents(){
     if (ev.type === 'rpkt'){ RAD.onPacket(ev); return; }
     if (ev.type === 'aprs2'){ ARAD.onPacket(ev); return; }
     if (ev.type === 'devices'){ CONN.devices(); return; }
+    if (ev.type === 'gpsMoved'){ toast('The GPS is on ' + ev.port + ' now (it was on ' + ev.was + ').'); GPSF.load(); CONN.refresh(); return; }
     if (ev.type === 'conn' && 'ptt' in ev){ RAD.keyed(String(ev.key).split(':')[0], !!ev.ptt, ev.ts); return; }
     if (ev.type === 'conn'){ RAD.soon(); clearTimeout(CONN.t); CONN.t = setTimeout(() => CONN.refresh(), 300); return; }
     if (ev.type === 'varaData'){ CONN.onData(ev); return; }
@@ -562,7 +563,6 @@ function setRunning(on){
   $('#tncBtnLabel').textContent = on ? 'Stop TNC' : 'Start TNC';
   const kt = typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss' ? 'the KISS TNC on ' + KTNC.cfg.com : null;
   $('#tncBtnSub').textContent = kt ? (on ? 'Running ' : 'Uses ') + kt : on ? 'Running with '+(TNC.conf||'direwolf.conf') : 'Uses '+($('#optConf').value||'direwolf.conf');
-  $('#dotTnc').classList.toggle('show', on);
   $('#chipTnc').className = 'chip'+(on?' run':'');
   $('#chipTnc span').textContent = on ? 'TNC running' : 'TNC stopped'; $('#chipTnc').title = on ? 'Stop the TNC' : 'Start the TNC';
   $('#sendOff').style.display = on ? 'none' : '';

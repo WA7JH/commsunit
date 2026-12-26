@@ -5,7 +5,7 @@ const CONN = {
   fmOpts(v, now){ return `<option value=""${v ? '' : ' selected'}>As set in VARA${!v && now ? ' (' + now.toUpperCase() + ')' : ''}</option><option value="narrow"${v === 'narrow' ? ' selected' : ''}>NARROW</option><option value="wide"${v === 'wide' ? ' selected' : ''}>WIDE</option>`; },
   MODES:{packet:'Packet', varafm:'VARA FM', varahf:'VARA HF'},
   aprsName:'APRS radio',
-  async load(){ const n = this.loadN = (this.loadN || 0) + 1; try { const r = await api('/api/connections'); if (n !== this.loadN) return; this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; this.fmNow = r.varaFmNow || {}; this.fmBase = r.varaFmBase || ''; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.aprsIfc = r.aprsIfc || ''; this.notice = r.notice || ''; this.dw = r.dw || {}; this.ports = r.ports || {}; this.lost = r.lost || {}; } catch(e){ return; } this.render(); try { await WLM.status(); this.render(); } catch(e){ QUIET(e); } },
+  async load(){ const n = this.loadN = (this.loadN || 0) + 1; try { const r = await api('/api/connections'); if (n !== this.loadN) return; this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; this.fmNow = r.varaFmNow || {}; this.fmBase = r.varaFmBase || ''; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.aprsIfc = r.aprsIfc || ''; this.notice = r.notice || ''; this.dw = r.dw || {}; this.ports = r.ports || {}; this.lost = r.lost || {}; this.fresh = r.fresh || []; } catch(e){ return; } this.render(); try { await WLM.status(); this.render(); } catch(e){ QUIET(e); } },
   async share(o){ try { await api('/api/winlink', Object.assign({action:'settings'}, o)); await WLM.status(); this.render(); } catch(e){ toast(e.message, true); this.render(); } },
   async refresh(){ if ($('#connPanel') && $('#connPanel').offsetParent) await this.load(); },
   FN:{aprs:'APRS', winlink:'Winlink', packet:'Packet', adsb:'ADS-B', ais:'AIS', rid:'Remote ID'},
@@ -33,7 +33,30 @@ const CONN = {
     const why = !st.tx ? 'Receives only: sending isn\'t set up.' : this.noCall() || (st.licBlock ? 'Can\'t send: ' + st.licBlock + '.' : ISTX.ready() ? '' : 'Can\'t send: APRS-IS needs the right passcode for your callsign.'); return {rx:true, tx:!why, why, info:!st.tx};
   },
   // A device was plugged in or unplugged: read the list again when it's needed next, or now if it's on screen.
-  devices(){ devLoaded = false; const w = this.wiz; if (w && w.step === 4 && !w.c.tncCom && !w.c.pttPort) { const b = $('[data-cwfind]'); if (b) b.click(); } },
+  // 3.68.1: every list on screen is filled again (choices stay), and what's new is offered for setting up.
+  devices(){
+    devLoaded = false; clearTimeout(this.devT);
+    this.devT = setTimeout(async () => {
+      const was = new Set(this.fresh.map(x => x.key)); await loadDevices(); await this.load(); if (typeof GPSF !== 'undefined') await GPSF.load();
+      const n = this.freshNow().filter(x => !was.has(x.key)); if (n.length && !$('#connPanel').offsetParent) toast('New device: ' + n.map(x => x.desc).join(', ') + '. Set it up in Configuration, Connections.');
+      const w = this.wiz; if (!w || w.step !== 4) return;
+      if (!w.c.tncCom && !w.c.pttPort) { const b = $('[data-cwfind]'); if (b) b.click(); } else { this.collect(); this.wizRender(); }
+    }, 200);
+  },
+  fresh:[],
+  // Plugged in and not in use: a port, or a sound card that no port goes with (a Digirig is listed once, by its port)
+  freshNow(){
+    const used = [...this.used({id:''}).keys()], g = typeof GPSF !== 'undefined' && GPSF.d, dr = typeof DRONES !== 'undefined' && DRONES.cfg && DRONES.cfg.savedCom, lost = g && g.cfg.com && g.state === 'lost';
+    return this.fresh.filter(x => {
+      const k = x.key.toLowerCase(); if (x.kind === 'sound') return likelyRadio(x.desc) && !used.some(u => k.startsWith(u)) && !(x.unit && DEV.ports.some(p => p.unit === x.unit && p.present !== false));
+      return !used.includes(k) && !(g && g.cfg.com === x.key) && dr !== x.key && !(lost && (x.gps || g.hint === x.key));   // a GPS that was unplugged finds its own way back
+    });
+  },
+  freshBox(){
+    const b = (k, what, t) => `<button class="btn sm" type="button" data-fresh="${what}" data-key="${esc(k)}">${t}</button>`;
+    const h = this.freshNow().map(x => `<div class="note fresh"><span><b>New device:</b> ${esc(x.desc)}${x.gps ? '. It looks like a GPS.' : ''}</span>${x.gps ? b(x.key, 'gps', 'Set up the GPS') : x.usb === '303A:1001' ? b(x.key, 'drone', 'Set up a drone receiver') : b(x.key, 'radio', 'Set up a radio or TNC') + (x.kind === 'port' ? b(x.key, 'gps', 'It\'s a GPS') : '')}<button class="btn sm ghost" type="button" data-fresh="no" data-key="${esc(x.key)}" aria-label="Dismiss ${esc(x.desc)}">Dismiss</button></div>`).join('');
+    const e = $('#connFresh'); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; }
+  },
   fnChips(fns, c){
     return fns.map(f => `<span class="chip fn-${f}">${this.FN[f] || f}${f === 'winlink' && c && (c.wlModes || c.modes || []).length ? ' <span class="muted">· ' + esc((c.wlModes || c.modes || []).map(m => this.MODES[m] || m).join(', ')) + '</span>' : ''}</span>`).join('');
   },
@@ -133,7 +156,7 @@ const CONN = {
     if (!$('#connList')) return;
     const aprs = CFM.aprsOn(), lk = typeof LINK !== 'undefined' && (LINK.want || (LINK.d && (LINK.d.on || LINK.d.peers.length)));
     const radios = (aprs && !sdrRxOnly() ? this.aprsCard() : '') + this.list.map(c => this.card(c)).join('') + this.sdrCard() + this.droneCard(), feeds = this.feedCards();
-    $('#connIntro').hidden = !radios;
+    $('#connIntro').hidden = !radios; this.freshBox();
     $('#connNotice').hidden = !this.notice; $('#connNotice').innerHTML = this.notice ? esc(this.notice) + ' <button class="btn sm ghost" type="button" data-cnotice>OK</button>' : '';
     $('#connList').innerHTML = radios || '<p class="hint" style="margin:2px 0 0">No radio connections yet. Use Add a connection to set one up.</p>';
     const fns = new Set(); $$('#connList .conn-card').forEach(x => (x.dataset.fn || '').split(' ').filter(Boolean).forEach(f => fns.add(f)));
@@ -763,6 +786,13 @@ $('#connAdd').onchange = async () => {
   if (v === 'link') { LINK.want = true; CFM.show('link'); CONN.render(); $('#lkOn').scrollIntoView({block:'center', behavior:'smooth'}); if (!$('#lkOn').checked) { $('#lkOn').checked = true; toast('Give this station a name, then Save to turn linking on.'); } return; }
 };
 $('#connPanel').addEventListener('click', async e => {
+  const fr = e.target.closest('[data-fresh]'); if (fr) {
+    const k = fr.dataset.key, what = fr.dataset.fresh;
+    if (what === 'gps') { GPSF.add(k); return; } if (what === 'drone') { CFM.show('radio'); CFM.openSection('Drones (Remote ID)'); DRONES.add('usb'); return; }
+    if (what === 'radio') { if (!devLoaded) await loadDevices(); CONN.open(null); return; }
+    try { const r = await api('/api/connections', {action:'freshOk', key:k}); CONN.fresh = r.fresh || []; } catch(x){ toast(x.message, true); } CONN.render(); return;
+  }
+  const gu = e.target.closest('[data-gpsuse]'); if (gu) { if (await GPSF.set({com:gu.dataset.gpsuse, baud:String(GPSF.d.cfg.baud || 0)})) toast('The GPS is on ' + gu.dataset.gpsuse + ' now.'); return; }
   if (e.target.id === 'portSave') { try { const r = await api('/api/connections', {stdPorts:$('#stdPorts').value, privPortBase:$('#privBase').value.trim()}); CONN.ports = r.ports || {}; CONN.dw = r.dw || {}; toast('Ports saved.'); } catch(x){ toast(x.message, true); } CONN.render(); return; }
   const top = e.target.closest('#connList .cc-top, #feedList .cc-top'); if (top) { const card = top.closest('.conn-card'), id = card.dataset.conn; if (id) { CONN.cardOpen[id] = card.classList.contains('rolled'); CONN.render(); const b = $$('#connPanel .cc-roll').find(x => x.dataset.ccroll === id); if (b) b.focus(); return; } }
   const f = e.target.closest('[data-cfilt]'); if (f) { CONN.filt = f.dataset.cfilt; CONN.render(); return; }

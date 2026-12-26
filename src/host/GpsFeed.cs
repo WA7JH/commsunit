@@ -29,7 +29,48 @@ namespace CommsUnit
         static bool ShareTime { get { return Share && Flag("gpsShareTime", true); } }
         static bool SetClock { get { return Settings.Get("gpsClock") == "set"; } }
         static string PosFrom { get { return Settings.Get("gpsPosFrom") ?? ""; } }   // a linked CommsUnit at the same place
-        public static bool Owns(string port) { return On && string.Equals(port, Com, StringComparison.OrdinalIgnoreCase); }
+        static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+        // Its port, or the one it had before CommsUnit followed it to another: a beacon set to that port still means this GPS.
+        public static bool Owns(string port) { return On && !string.IsNullOrEmpty(port) && (Same(port, Com) || Same(port, Settings.Get("gpsComWas"))); }
+
+        // ---- 3.68.1: the same GPS on another COM port. Windows gives it a new number in another USB socket.
+        static string hint = "", looked; static int looks;
+        // Only a GPS maker's own USB ID, or a port Windows calls a GPS, is opened without asking. Others (CP210x, CH340, FTDI,
+        // Prolific...) are also in radio cables, and opening one of those could key a transmitter.
+        public static bool LooksGps(string usb, string desc)
+        {
+            usb = (usb ?? "").ToUpperInvariant();
+            return usb.StartsWith("1546:") || usb.StartsWith("091E:") || usb == "0E8D:3329" || System.Text.RegularExpressions.Regex.IsMatch(desc ?? "", @"\bGPS\b|GNSS|u-?blox", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+        static string V(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) ? Convert.ToString(v) : ""; }
+        // A port picked by hand: forget the last receiver.
+        public static void Picked(string com) { if (Same(com, Com)) return; Settings.Set("gpsUsb", ""); Settings.Set("gpsComWas", ""); }
+        // Once it's heard: which USB device it is.
+        static void Learn(string port, int g)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    var p = ((List<object>)Devices.Get()["ports"]).OfType<Dictionary<string, object>>().FirstOrDefault(x => Same(V(x, "port"), port)); string usb = p == null ? "" : V(p, "usb");
+                    if (g == gen && usb.Length > 0 && Settings.Get("gpsUsb") != usb) Settings.Set("gpsUsb", usb);
+                }
+                catch (Exception qx) { Noticed.Note(qx); }
+            });
+        }
+        // Its port is gone: is it on another one? Asked again only when the ports change (three times, as Windows takes a moment to name a new one).
+        static void Look(string port, int g)
+        {
+            var names = string.Join(",", DeviceWatch.Now().OrderBy(x => x)); if (names != looked) { looked = names; looks = 3; } if (looks <= 0) return; looks--;
+            string usb = Settings.Get("gpsUsb") ?? "", drone = Settings.Get("droneCom") ?? "";
+            var l = ((List<object>)Devices.Get()["ports"]).OfType<Dictionary<string, object>>().Where(p => !Same(V(p, "port"), port) && !p.ContainsKey("bt") && !(p.ContainsKey("present") && !(bool)p["present"]) && !Same(V(p, "port"), drone)
+                && (usb.Length > 0 ? V(p, "usb") == usb : LooksGps(V(p, "usb"), V(p, "desc"))) && Connections.PortUser(V(p, "port")) == null).ToList();
+            string np = l.Count == 1 ? V(l[0], "port") : "";
+            if (np.Length == 0 || !LooksGps(V(l[0], "usb"), V(l[0], "desc"))) { lock (gate) hint = np; return; }
+            lock (gate) { if (g != gen || !Same(port, Com)) return; if (string.IsNullOrEmpty(Settings.Get("gpsComWas"))) Settings.Set("gpsComWas", port); Settings.Set("gpsCom", np); }
+            Log.Write("GPS: it's on " + np + " now (was " + port + ")"); Apply();
+            Events.Publish(new Dictionary<string, object> { { "type", "gpsMoved" }, { "port", np }, { "was", port } });
+        }
 
         // ---- what the receiver says
         static Thread th; static volatile int gen; static string state = "off", detail = ""; static int baud;
@@ -43,13 +84,13 @@ namespace CommsUnit
         public static void Init() { LoadTrack(); LoadLast(); Apply(); timer = new Timer(_ => Tick(), null, 2000, 1000); }
         public static void Apply()
         {
-            int g = ++gen; lock (gate) { state = On ? "starting" : "off"; detail = ""; valid = false; sky.Clear(); used.Clear(); offs.Clear(); good = 0; mode = 0; inUse = 0; }
+            int g = ++gen; lock (gate) { hint = ""; looked = null; state = On ? "starting" : "off"; detail = ""; valid = false; sky.Clear(); used.Clear(); offs.Clear(); good = 0; mode = 0; inUse = 0; }
             if (!On) return;
             th = new Thread(() => Run(g)) { IsBackground = true, Name = "gps-feed" }; th.Start();
         }
         static bool Present(string port)
         {
-            if (Devices.Fake) return !port.StartsWith("file:") || File.Exists(port.Substring(5));
+            if (Devices.Fake) return port.StartsWith("file:") ? File.Exists(port.Substring(5)) : DeviceWatch.Now().Contains(port);
             try { return System.IO.Ports.SerialPort.GetPortNames().Any(p => string.Equals(p, port, StringComparison.OrdinalIgnoreCase)); } catch { return true; }
         }
         static void Run(int g)
@@ -60,31 +101,37 @@ namespace CommsUnit
                 System.IO.Ports.SerialPort sp = null;
                 try
                 {
-                    if (Devices.Fake && port.StartsWith("file:"))   // tests: the sentences of one second, sent again every second with the time filled in
+                    string fake = !Devices.Fake ? "" : port.StartsWith("file:") ? port.Substring(5) : Devices.FakePlugged().Where(f => Same(f[0], port)).Select(f => f[3]).FirstOrDefault() ?? "";
+                    if (fake.Length > 0)   // tests: the sentences of one second, sent again every second with the time filled in
                     {
                         if (!Present(port)) throw new IOException("gone");
-                        baud = 9600;
+                        baud = 9600; Learn(port, g);
                         while (g == gen)
                         {
                             Thread.Sleep(1000 - DateTime.UtcNow.Millisecond); var t = DateTime.UtcNow.AddMilliseconds(fakeSlow); if (!Present(port)) throw new IOException("gone");
-                            var now = DateTime.UtcNow; foreach (var l in File.ReadAllLines(port.Substring(5))) Line(l.Replace("{T}", t.ToString("HHmmss.fff", Inv)).Replace("{D}", t.ToString("ddMMyy", Inv)), now);
+                            var now = DateTime.UtcNow; foreach (var l in File.ReadAllLines(fake)) Line(l.Replace("{T}", t.ToString("HHmmss.fff", Inv)).Replace("{D}", t.ToString("ddMMyy", Inv)), now);
                         }
                         return;
                     }
-                    if (!Present(port)) { Set("lost", port + " isn't there"); for (int i = 0; i < 20 && g == gen; i++) Thread.Sleep(100); continue; }
+                    if (!Present(port)) { if (state == "lost") { Look(port, g); if (g != gen) return; } Set("lost", port + " isn't there"); for (int i = 0; i < 20 && g == gen; i++) Thread.Sleep(100); continue; }
                     int b = all[at % all.Length]; sp = new System.IO.Ports.SerialPort(port, b) { ReadTimeout = 1500, NewLine = "\n" }; sp.Open(); try { sp.DtrEnable = true; } catch (Exception qx) { Noticed.Note(qx); }
                     bool any = false; var until = Mono.Utc.AddSeconds(3); DateTime last = DateTime.MinValue, epoch = DateTime.MinValue;
                     while (g == gen)
                     {
                         string l; try { l = sp.ReadLine().Trim(); } catch (TimeoutException) { if (!any && Mono.Utc > until) break; if (any && (Mono.Utc - heardAt).TotalSeconds > 8) { Set("quiet", "nothing from the receiver"); break; } continue; }
                         var now = DateTime.UtcNow; if ((now - last).TotalMilliseconds > 150) epoch = now; last = now;   // the first sentence of each second tells the time best
-                        if (l.StartsWith("$") && l.Length > 9 && l.IndexOf('*') > 0 && Gps.ChecksumOk(l)) { if (!any) { any = true; baud = b; told = false; Log.Write("GPS on " + port + " at " + b + " baud"); } Line(l, epoch); }
+                        if (l.StartsWith("$") && l.Length > 9 && l.IndexOf('*') > 0 && Gps.ChecksumOk(l)) { if (!any) { any = true; baud = b; told = false; Learn(port, g); Log.Write("GPS on " + port + " at " + b + " baud"); } Line(l, epoch); }
                         else if (!any && Mono.Utc > until) break;
                     }
                     if (!any) { at++; if (at >= all.Length && !told) { told = true; Set("quiet", "no GPS data. Check that this is the GPS's port"); Log.Write("GPS on " + port + ": no GPS data at " + string.Join(", ", all) + " baud"); } }
                 }
                 catch (UnauthorizedAccessException) { Set("error", port + " is in use by another program"); }
-                catch (Exception ex) { if (Present(port)) Set("error", ex.Message.TrimEnd('.')); else Set("lost", port + " isn't there"); }
+                catch (Exception ex)
+                {
+                    // Windows can keep listing a port for a minute after its device is gone; opening it says so
+                    if (Present(port) && ex.Message.IndexOf("does not exist", StringComparison.OrdinalIgnoreCase) < 0) Set("error", ex.Message.Trim().TrimEnd('.'));
+                    else { try { if (g == gen && state == "lost") Look(port, g); } catch (Exception qx) { Noticed.Note(qx); } if (g == gen) Set("lost", port + " isn't there"); }
+                }
                 finally { if (sp != null) Serial.Drop(sp); }
                 for (int i = 0; i < 20 && g == gen; i++) Thread.Sleep(100);
             }
@@ -272,7 +319,7 @@ namespace CommsUnit
                 bool f = HasFix; var sats = new Dictionary<string, Sat>(); foreach (var s in sky.Values.SelectMany(x => x)) { Sat q; if (!sats.TryGetValue(s.Sys + s.Prn, out q) || q.Snr < s.Snr) sats[s.Sys + s.Prn] = s; }
                 return new Dictionary<string, object> {
                     { "cfg", new Dictionary<string, object> { { "com", Com }, { "baud", BaudSet }, { "follow", Flag("gpsFollow", true) }, { "smart", Smart }, { "track", Tracks }, { "clock", SetClock ? "set" : "warn" }, { "share", Share }, { "shareTime", Flag("gpsShareTime", true) }, { "posFrom", PosFrom } } },
-                    { "state", state }, { "detail", detail }, { "baud", baud }, { "fix", f }, { "mode", mode }, { "inUse", inUse }, { "lat", N(posLat, 6) }, { "lon", N(posLon, 6) }, { "alt", f ? N(alt, 1) : null }, { "spd", f ? (object)(spd >= 2 ? Math.Round(spd, 1) : 0.0) : null }, { "crs", Math.Round(crs) }, { "acc", f && !double.IsNaN(hdop) ? (object)Math.Round(hdop * 5) : null },
+                    { "state", state }, { "detail", detail }, { "hint", state == "lost" ? hint : "" }, { "baud", baud }, { "fix", f }, { "mode", mode }, { "inUse", inUse }, { "lat", N(posLat, 6) }, { "lon", N(posLon, 6) }, { "alt", f ? N(alt, 1) : null }, { "spd", f ? (object)(spd >= 2 ? Math.Round(spd, 1) : 0.0) : null }, { "crs", Math.Round(crs) }, { "acc", f && !double.IsNaN(hdop) ? (object)Math.Round(hdop * 5) : null },
                     { "utc", state == "ok" && utc > DateTime.MinValue && (Mono.Utc - heardAt).TotalSeconds < 5 ? utc.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv) : null },
                     { "sats", sats.Values.OrderBy(s => s.Sys == "G" ? 0 : s.Sys == "R" ? 1 : s.Sys == "E" ? 2 : 3).ThenBy(s => s.Prn).Select(s => (object)new Dictionary<string, object> { { "s", s.Sys }, { "n", s.Prn }, { "el", s.El }, { "az", s.Az }, { "db", s.Snr }, { "use", used.Contains(s.Sys + s.Prn) } }).ToList() },
                     { "clock", new Dictionary<string, object> { { "off", double.IsNaN(o) ? null : (object)Math.Round(o) }, { "src", src }, { "admin", needAdmin }, { "note", clockNote }, { "set", lastSet > DateTime.MinValue ? (object)Jobs.Epoch(lastSet) : null }, { "setFrom", lastSrc } } },

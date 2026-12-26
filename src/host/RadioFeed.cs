@@ -176,7 +176,26 @@ namespace CommsUnit
             foreach (var k in l) { var c = list.FirstOrDefault(x => Connections.S(x, "id") == k.Key); if (c == null || !PortsOf(c).Contains(k.Value, StringComparer.OrdinalIgnoreCase)) Forget(k.Key); }
         }
 
-        static HashSet<string> Now()
+        // 3.68.1: what was plugged in while CommsUnit runs, until it's set up, unplugged or waved away. The page leaves out what's in use.
+        static readonly List<Dictionary<string, object>> fresh = new List<Dictionary<string, object>>(); static HashSet<string> sounds, soundsNext;
+        public static List<object> Fresh() { lock (fresh) return fresh.Select(x => (object)new Dictionary<string, object>(x)).ToList(); }
+        public static void Seen(string key) { lock (fresh) fresh.RemoveAll(x => string.Equals(Convert.ToString(x["key"]), key, StringComparison.OrdinalIgnoreCase)); }
+        static void Plugged(string key, string kind, Dictionary<string, object> d, string desc)
+        {
+            object v; string usb = d != null && d.TryGetValue("usb", out v) ? Convert.ToString(v) : "", unit = d != null && d.TryGetValue("unit", out v) ? Convert.ToString(v) : "";
+            if (d != null && d.ContainsKey("btIn") && (bool)d["btIn"]) return;
+            Log.Write("Plugged in: " + desc); lock (fresh) { fresh.RemoveAll(x => Convert.ToString(x["key"]) == key); fresh.Add(new Dictionary<string, object> { { "key", key }, { "kind", kind }, { "desc", desc }, { "usb", usb }, { "unit", unit }, { "gps", kind == "port" && GpsFeed.LooksGps(usb, desc) } }); }
+        }
+        // Sound cards that came or went, once Windows has said the same twice in a row.
+        static bool SoundsChanged(out List<string> added)
+        {
+            added = new List<string>(); var n = Devices.SoundNames(); if (sounds == null) { sounds = n; return false; }
+            if (n.SetEquals(sounds)) { soundsNext = null; return false; }
+            if (soundsNext == null || !n.SetEquals(soundsNext)) { soundsNext = n; return false; }
+            added = n.Where(x => !sounds.Contains(x)).ToList(); foreach (var x in sounds.Where(x => !n.Contains(x))) Seen(x); sounds = n; soundsNext = null; return true;
+        }
+
+        public static HashSet<string> Now()
         {
             var s = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (Devices.Fake)
@@ -200,9 +219,11 @@ namespace CommsUnit
             string id = Connections.S(c, "id"); lock (lost) { lost[id] = p; hint.Remove(id); }
             Log.Write("Connection " + Connections.S(c, "name") + ": " + p + " " + how + ". It starts when it's back"); DataLinks.Pause(id); Pub(id);
         }
-        static void Kinds()
+        static Dictionary<string, object> Kinds()
         {
-            try { foreach (Dictionary<string, object> p in (List<object>)Devices.Get()["ports"]) if (p.ContainsKey("usb")) lock (kinds) kinds[Convert.ToString(p["port"])] = Convert.ToString(p["usb"]); } catch (Exception qx) { Noticed.Note(qx); }
+            Dictionary<string, object> all = null;
+            try { all = Devices.Get(); foreach (Dictionary<string, object> p in (List<object>)all["ports"]) if (p.ContainsKey("usb")) lock (kinds) kinds[Convert.ToString(p["port"])] = Convert.ToString(p["usb"]); } catch (Exception qx) { Noticed.Note(qx); }
+            return all;
         }
         // The COM ports a connection holds open.
         static List<string> PortsOf(Dictionary<string, object> c)
@@ -232,7 +253,7 @@ namespace CommsUnit
                 var now = Now(); var list = Connections.List().Where(c => Connections.S(c, "id").Length > 0).ToList(); if (Jobs.TncRunning) aprsUp = Mono.Utc;
                 if (had == null)
                 {
-                    had = now; Kinds();
+                    had = now; Kinds(); List<string> none; SoundsChanged(out none);
                     // Not there when CommsUnit started: the same as unplugged
                     foreach (var c in list) { var p = PortsOf(c).FirstOrDefault(x => !now.Contains(x) && !Exists(x)); if (p != null) Gone(c, p, "isn't plugged in"); }
                     return;
@@ -240,10 +261,11 @@ namespace CommsUnit
                 // Gone only when it's missing twice in a row: some devices blink while Windows sets them up
                 var gone = new List<string>(); foreach (var p in had.ToList()) if (now.Contains(p)) missing.Remove(p); else { int n; missing.TryGetValue(p, out n); missing[p] = ++n; if (n >= 2) { had.Remove(p); missing.Remove(p); if (!Exists(p)) gone.Add(p); } }
                 var back = now.Where(p => !had.Contains(p)).ToList(); foreach (var p in back) had.Add(p);
-                if (gone.Count + back.Count == 0) return;
+                List<string> cards; bool snd = SoundsChanged(out cards); if (gone.Count + back.Count == 0 && !snd) return;
                 Devices.ForgetUnits();
                 foreach (var p in gone)
                 {
+                    Seen(p); Log.Write("Unplugged: " + p);
                     foreach (var c in list.Where(x => PortsOf(x).Contains(p, StringComparer.OrdinalIgnoreCase))) Gone(c, p, "was unplugged");
                     if (string.Equals(AprsPort(), p, StringComparison.OrdinalIgnoreCase) && (Mono.Utc - aprsUp).TotalSeconds < 30) { aprsLost = true; Log.Write("The APRS radio's " + p + " was unplugged"); }
                 }
@@ -260,9 +282,15 @@ namespace CommsUnit
                     if (start) DataLinks.Reload();
                     if (aprsLost && back.Contains(AprsPort(), StringComparer.OrdinalIgnoreCase)) { aprsLost = false; Log.Write("The APRS radio's " + AprsPort() + " is back"); if (Jobs.TncRunning) Jobs.RestartTnc("plugged in again"); else Jobs.StartTnc(); }
                     // The same kind of device on another port: say so, but leave the choice to the user. It keys a transmitter.
-                    Dictionary<string, string> old; lock (kinds) old = new Dictionary<string, string>(kinds, StringComparer.OrdinalIgnoreCase); Kinds();
+                    Dictionary<string, string> old; lock (kinds) old = new Dictionary<string, string>(kinds, StringComparer.OrdinalIgnoreCase); var all = Kinds();
+                    foreach (var p in back) { var d = all == null ? null : ((List<object>)all["ports"]).OfType<Dictionary<string, object>>().FirstOrDefault(x => string.Equals(Convert.ToString(x["port"]), p, StringComparison.OrdinalIgnoreCase)); Plugged(p, "port", d, d == null ? p : Convert.ToString(d["desc"])); }
                     var used = new HashSet<string>(list.SelectMany(PortsOf), StringComparer.OrdinalIgnoreCase); used.Add(AprsPort());
                     lock (lost) foreach (var id in lost.Keys.ToList()) { string k; if (!old.TryGetValue(lost[id], out k)) continue; string np; lock (kinds) np = back.FirstOrDefault(b => !used.Contains(b) && kinds.ContainsKey(b) && kinds[b] == k); if (np != null) { hint[id] = np; Pub(id); } }
+                }
+                if (cards.Count > 0)
+                {
+                    var all = Devices.Get(); var l = ((List<object>)all["inputs"]).Concat((List<object>)all["outputs"]).OfType<Dictionary<string, object>>().ToList();
+                    foreach (var c in cards) Plugged(c, "sound", l.FirstOrDefault(x => Convert.ToString(x["full"]) == c), c);
                 }
                 Events.Publish(new Dictionary<string, object> { { "type", "devices" }, { "ts", Jobs.Now() } });
             }

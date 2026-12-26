@@ -1017,6 +1017,18 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.68.1
+--------------------
+- A GPS that's unplugged and plugged into another USB socket is found again on its new
+  COM port. If it uses a USB chip that radio cables use too, CommsUnit shows the port
+  and a button to use it, and doesn't open it by itself.
+- Devices plugged in while CommsUnit runs show right away: Connections offers to set
+  them up, and every list of ports and sound cards on screen is filled again.
+- Sound cards without a COM port are noticed too.
+- The GPS card under Feeds and links keeps up by itself.
+- The dot next to Station in the side menu is gone: TNC running, at the top, says the
+  same.
+
 What's new in 3.68.0
 --------------------
 - Put the pages in the side menu in your own order: drag one up or down. With the

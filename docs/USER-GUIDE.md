@@ -194,6 +194,8 @@ The APRS editor also offers interfaces only APRS can use, because Dire Wolf keys
 
 **Unplugged (3.64):** when a Digirig, radio or TNC is unplugged, its connection says so, and starts again by itself when it's plugged back in. If Windows gives it another COM port, press **Change** and pick the new one; CommsUnit won't switch by itself, since that port keys a transmitter.
 
+**New devices (3.68.1):** plug something in while CommsUnit runs, and **Connections** shows it with a button to set it up. Lists of COM ports and sound cards that are already on screen are filled again, and keep what you picked. On other pages a short notice says what was plugged in. **Dismiss** puts it away until it's plugged in again. SDRs aren't included: use **SDR receivers**.
+
 Click a connection to open or roll it up, feeds and links too. Connection cards show three labeled lines: **Radio**, **Interface** (with its sound card and ports) and **Functions**. The radios and interfaces CommsUnit knows, and which have been tried on real hardware, are listed in [Supported hardware](SUPPORTED-HARDWARE.md).
 
 The packet terminal's **Connection** list shows each radio by its connection name, Packet connections first. With more than one, the button names the radio it will use, such as **Connect on UV-PRO-Packet** (3.46.2).
@@ -409,6 +411,7 @@ Not included yet: these stations aren't in History playback, on the shared map o
 
 A USB GPS receiver gives CommsUnit your position and the exact time, with no internet needed. **Add a connection › GPS receiver**, pick its COM port and press **Save**. CommsUnit finds the speed by itself. The first fix can take a few minutes, with a clear view of the sky.
 
+- **Unplugged (3.68.1):** plug the GPS back in and it starts by itself. In another USB socket Windows usually gives it another COM port; CommsUnit finds it there and moves to it. Some GPS receivers use a USB chip that radio cables use too. CommsUnit won't open such a port by itself, because that could key a radio: press **Use COM…** on the GPS card if it's the right one. With two of the same kind plugged in, pick it yourself.
 - **Sky view:** every satellite the receiver sees, with north at the top. The middle is straight up and the edge is the horizon. Filled ones are in use. Click one for its height, direction and signal.
 - **Follow me on the map:** the station moves with the GPS, everywhere CommsUnit uses its position: the map, beacons, distances, and the grid square for Winlink and HF. Parked, it holds still instead of wandering. If the fix is lost, the last good place stays. While you drive, the map moves to keep you in view, unless you've just dragged it.
 - **Smart beaconing:** your position beacon goes out by speed (every 1½ minutes at 60 mph, up to 10 minutes when slow), at each turn, and every 30 minutes when parked. It uses the position beacon under **APRS**, by radio or internet, so that has to be on. Off, the beacon keeps its usual schedule, still from where you are.

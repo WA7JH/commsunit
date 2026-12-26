@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.68.0.0")]
+[assembly: AssemblyVersion("3.68.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.68.0.0")]
+[assembly: AssemblyFileVersion("3.68.1.0")]
 
 namespace CommsUnit
 {
@@ -877,7 +877,21 @@ namespace CommsUnit
                     var mob = Describe("COM12", "Standard Serial over Bluetooth link (COM12)", @"BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}_LOCALMFG&0002\8&1A2B&0&34C9F0112233_C00000000", true); mob["btName"] = "Mobilinkd TNC4"; mob["desc"] = "Mobilinkd TNC4 (Bluetooth) (COM12)"; ports.Add(mob);
                 }
             }
+            if (Fake) foreach (var f in FakePlugged()) if (f[0] == "sound") ins.Add(Dev(ins.Count, f[1], f[1])); else ports.Add(Describe(f[0], f[1], f[2], true));
             return new Dictionary<string, object> { { "inputs", ins }, { "outputs", outs }, { "ports", ports } };
+        }
+        // Tests: devices plugged in while CommsUnit runs, one a line: port|name|device ID|file of GPS sentences, or sound|name
+        public static List<string[]> FakePlugged()
+        {
+            try { var f = Path.Combine(Program.AppDataDir, "fake-plugged.txt"); if (File.Exists(f)) return File.ReadAllLines(f).Where(l => l.Contains("|")).Select(l => (l + "|||").Split('|')).ToList(); } catch (IOException qx) { Noticed.Note(qx); }
+            return new List<string[]>();
+        }
+        // The sound cards there now, by full name (3.68.1: a device with no COM port is noticed too)
+        public static HashSet<string> SoundNames()
+        {
+            var l = new List<string>();
+            if (Fake) l.AddRange(FakePlugged().Where(f => f[0] == "sound").Select(f => f[1])); else if (Program.IsWindows) { l.AddRange(FriendlyNames(1)); l.AddRange(FriendlyNames(0)); }
+            return new HashSet<string>(l);
         }
         static string FakeUnit(string hw)
         {
@@ -1094,7 +1108,7 @@ namespace CommsUnit
             }
             else
             {
-                var u = System.Text.RegularExpressions.Regex.Match(id, @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})");
+                var u = System.Text.RegularExpressions.Regex.Match(id, @"VID_([0-9A-F]{4})[&+]PID_([0-9A-F]{4})");   // FTDI writes a +
                 if (u.Success)
                 {
                     string vp = u.Groups[1].Value + ":" + u.Groups[2].Value; d["usb"] = vp;

@@ -118,6 +118,9 @@ def main(browser, a, b):
             ev('k=>go(k)', k); pa.wait_for_timeout(150); assert ev("()=>$('section[data-page].on').dataset.page") == k, k
         assert not page_errors, page_errors
 
+    @check('the TNC shows once, at the top')
+    def _(): assert ev("()=>$$('[data-go=station] .dot').length") == 0 and 'TNC' in pa.inner_text('#chipTnc')
+
     @check('every field and button has a name')
     def _():
         bad = ev("""()=>[...document.querySelectorAll('input:not([type=hidden]),select,textarea')].filter(e=>!e.labels?.length&&!e.getAttribute('aria-label')&&!e.title&&!e.getAttribute('aria-labelledby')).map(e=>e.id||e.outerHTML.slice(0,80))""")
@@ -523,6 +526,47 @@ def main(browser, a, b):
         os.remove(nmea); wait(lambda: g()['state'] == 'lost', 'unplugged was not noticed', 20)
         a.api('/api/gpsfeed', {'com': '', 'share': True, 'clock': 'warn'}); assert a.api('/api/stationpos') == home, 'the station did not go back'
 
+    @check('plugged in: the GPS is followed to another port, a cable is only suggested, and new devices show at once')
+    def _():
+        c = Copy('g', 'W7TST-1'); copies.append(c); pc = c.page(browser); pe = lambda s, arg=None: ev(s, arg, pc); nmea = os.path.join(c.dir, 'nmea.txt'); un = os.path.join(c.dir, 'fake-unplugged.txt')
+        with open(nmea, 'w') as f: f.write('$GNRMC,{T},A,4739.0720,N,12241.9220,W,0.0,0.0,{D},,,A*00\n$GNGGA,{T},4739.0720,N,12241.9220,W,1,07,0.9,64.5,M,-18.0,M,,*00\n')
+        def plug(*l):
+            with open(os.path.join(c.dir, 'x'), 'w') as f: f.write('\n'.join(l) + '\n')
+            os.replace(os.path.join(c.dir, 'x'), os.path.join(c.dir, 'fake-plugged.txt'))
+        ublox = lambda n: f'COM{n}|USB Serial Device (COM{n})|USB\\VID_1546&PID_01A8\\5&1&0&{n}|{nmea}'; cable = lambda n, f='': f'COM{n}|Prolific USB-to-Serial Comm Port (COM{n})|USB\\VID_067B&PID_2303\\5&1&0&{n}|{f}'
+        g = lambda: c.api('/api/gpsfeed'); sets = lambda: json.load(open(os.path.join(c.dir, 'settings.json'))); box = lambda: pc.inner_text('#connFresh'); opts = lambda s: pe("s=>[...$(s).options].map(o=>o.value)", s)
+        card = lambda: pe("()=>($(`[data-conn='feed:GPS']`)||{}).textContent") or ''
+        pe("()=>{go('setup');CFM.show('radio')}"); pc.wait_for_timeout(2500); assert 'COM20' not in opts('#gpsCom') and box() == ''
+        # a GPS plugged in: offered on the Connections screen, and in every list, without reopening anything
+        plug(ublox(20)); wait(lambda: 'It looks like a GPS' in box(), 'the new GPS does not show', 30); assert 'COM20' in opts('#drCom') and 'COM20' in opts('#gGpsPort')
+        if os.environ.get('SHOT'): pe("()=>$('#connPanel').scrollIntoView()"); pc.screenshot(path=os.environ['SHOT'] + 'fresh.png')
+        pc.click('#connFresh [data-fresh=gps]'); wait(lambda: pc.is_visible('#gpsCom') and pc.input_value('#gpsCom') == 'COM20', 'Set up the GPS did not pick it'); pc.click('#gpsSave')
+        wait(lambda: g()['fix'], 'no fix'); wait(lambda: box() == '', 'still offered'); wait(lambda: sets().get('gpsUsb') == '1546:01A8', 'its USB ID was not kept')
+        # another socket, another number: it's followed, and the card says so by itself
+        plug(); wait(lambda: 'Unplugged (COM20)' in card(), 'the card still says it works', 20); plug(ublox(23)); wait(lambda: g()['cfg']['com'] == 'COM23' and g()['fix'], 'it was not followed', 30)
+        wait(lambda: 'Receiver on COM23' in card() and 'satellites in use' in card(), 'the card did not follow'); pc.wait_for_timeout(3000); assert box() == '', box()
+        # out and back in the same socket
+        plug(); wait(lambda: g()['state'] == 'lost', 'not noticed'); plug(ublox(23)); wait(lambda: g()['fix'], 'it did not come back', 20)
+        # two of them: CommsUnit doesn't guess
+        plug(); wait(lambda: g()['state'] == 'lost', 'not noticed'); plug(ublox(24), ublox(25)); pc.wait_for_timeout(9000); assert g()['cfg']['com'] == 'COM23' and g()['hint'] == '', g()
+        # a GPS on a chip that radio cables use too: only suggested
+        plug(cable(30, nmea)); c.api('/api/gpsfeed', {'com': 'COM30', 'baud': '0'}); wait(lambda: g()['fix'], 'no fix'); wait(lambda: sets().get('gpsUsb') == '067B:2303', 'its USB ID was not kept')
+        plug(); wait(lambda: g()['state'] == 'lost', 'not noticed'); plug(cable(31, nmea)); wait(lambda: g()['hint'] == 'COM31', 'not suggested', 30); pc.wait_for_timeout(6000); assert g()['cfg']['com'] == 'COM30' and g()['state'] == 'lost', 'it opened a port that could key a radio'
+        pe("()=>$('#connPanel').scrollIntoView()"); wait(lambda: pc.is_visible('[data-gpsuse=COM31]'), 'no Use button')
+        if os.environ.get('SHOT'): pc.screenshot(path=os.environ['SHOT'] + 'hint.png')
+        pc.click('[data-gpsuse=COM31]'); wait(lambda: g()['cfg']['com'] == 'COM31' and g()['fix'], 'Use COM31 did nothing')
+        # a cable, and a radio sound card with no port: offered, a choice being made stays, and Dismiss is kept
+        pe("()=>{$('#drCom').value='COM4'}"); plug(cable(31, nmea), cable(40), 'sound|Microphone (USB Audio Radio)'); wait(lambda: 'COM40' in box() and 'USB Audio Radio' in box(), 'not offered', 30); assert pc.input_value('#drCom') == 'COM4' and 'COM40' in opts('#drCom')
+        pc.click('[data-fresh=no][data-key=COM40]'); wait(lambda: 'COM40' not in box(), 'still there'); pe("()=>CONN.load()"); pc.wait_for_timeout(500); assert 'COM40' not in box() and 'USB Audio Radio' in box()
+        # elsewhere: a short notice; and once it's unplugged it's not offered
+        pe("()=>go('station')"); plug(cable(31, nmea), cable(41)); wait(lambda: 'COM41' in pc.inner_text('#toast'), 'no notice on another page', 30)
+        plug(cable(31, nmea)); wait(lambda: not {x['key'] for x in c.api('/api/connections')['fresh']} - {'COM31'}, 'an unplugged device is still offered', 30)
+        # setting up a radio: its list keeps up too
+        pe("()=>{go('setup');CFM.show('radio');CONN.open();CONN.wiz.step=4;Object.assign(CONN.wiz.c,{functions:['packet'],radio:'other',ifc:'tnc-other',iface:'tnc',tncCom:'COM4'});CONN.wizRender()}")
+        if pe("()=>!!$('#cwTncCom')"): plug(cable(31, nmea), cable(42)); wait(lambda: 'COM42' in opts('#cwTncCom'), 'the setup list did not keep up', 30); assert pc.input_value('#cwTncCom') == 'COM4'
+        else: raise AssertionError('no TNC port list to check')
+        pc.context.close(); c.proc.terminate(); c.proc.wait()
+
     @check('a second APRS radio: its own map, kept off APRS-IS, replies and objects on that radio, shared with a linked copy')
     def _():
         srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(5); tnc, got = [], bytearray()
@@ -643,7 +687,7 @@ def main(browser, a, b):
         os.remove(un); wait(lambda: chips('dg') == 'RX,TX', 'it did not come back by itself', 30)
         # the level by hand turns the automatic adjusting off
         pe("()=>go('station')"); rad = lambda: {x['id']: x for x in c.api('/api/radios')['radios']}; was = rad()['dg']; assert was['auto'] and 'tn' not in rad()
-        pc.click('#rh_dg'); pc.click('#rd_dg'); wait(lambda: rad()['dg']['rec'] < was['rec'] and not rad()['dg']['auto'], 'the level did not move'); pc.check('#ra_dg'); wait(lambda: rad()['dg']['auto'], 'not automatic again')
+        pc.click('#rh_dg'); pc.click('#rd_dg'); wait(lambda: rad()['dg']['rec'] < was['rec'] and not rad()['dg']['auto'], 'the level did not move'); wait(lambda: not pc.is_checked('#ra_dg'), 'the box stayed ticked'); pc.check('#ra_dg'); wait(lambda: rad()['dg']['auto'], 'not automatic again')
         srv.close(); pc.context.close(); c.proc.terminate(); c.proc.wait()     # its packet port is the next copy's too
 
     @check('the 878 has its own setup steps')

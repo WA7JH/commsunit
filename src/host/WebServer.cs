@@ -909,6 +909,7 @@ namespace CommsUnit
                             if (r.Method == "POST")
                             {
                                 var b = Body(r); string act = Str(b, "action");
+                                if (act == "freshOk") { DeviceWatch.Seen(Str(b, "key")); SendJson(s, Connections.Get()); return; }
                                 if (act == "dismiss") { Settings.Set("connNotice", null); SendJson(s, Connections.Get()); return; }
                                 if (b.ContainsKey("stdPorts") || b.ContainsKey("privPortBase"))   // 3.33: who shares 8000/8001, and where CommsUnit's own ports start
                                 {
@@ -977,7 +978,7 @@ namespace CommsUnit
                                     foreach (var k in new[] { "follow", "smart", "track", "share", "shareTime" }) if (b.ContainsKey(k)) Settings.Set("gps" + char.ToUpperInvariant(k[0]) + k.Substring(1), Bool(b, k) ? "true" : "false");
                                     if (b.ContainsKey("clock")) Settings.Set("gpsClock", Str(b, "clock") == "set" ? "set" : "warn");
                                     if (b.ContainsKey("posFrom")) Settings.Set("gpsPosFrom", Str(b, "posFrom") ?? "");
-                                    if (b.ContainsKey("com")) { string c = (Str(b, "com") ?? "").Trim(), who = c.Length > 0 ? Connections.PortUser(c) : null; if (who != null) throw new Exception(c + " belongs to " + who + ". Pick the GPS's own port."); Settings.Set("gpsCom", c); Settings.Set("gpsBaud", Str(b, "baud") ?? "0"); GpsFeed.Apply(); }
+                                    if (b.ContainsKey("com")) { string c = (Str(b, "com") ?? "").Trim(), who = c.Length > 0 ? Connections.PortUser(c) : null; if (who != null) throw new Exception(c + " belongs to " + who + ". Pick the GPS's own port."); GpsFeed.Picked(c); Settings.Set("gpsCom", c); Settings.Set("gpsBaud", Str(b, "baud") ?? "0"); GpsFeed.Apply(); }
                                     if (b.ContainsKey("share") || b.ContainsKey("shareTime") || b.ContainsKey("clock") || b.ContainsKey("com")) ThreadPool.QueueUserWorkItem(_ => { try { Links.StatusNow(); } catch (Exception qx) { Noticed.Note(qx); } });
                                 }
                             }
