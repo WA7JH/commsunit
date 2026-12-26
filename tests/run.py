@@ -319,8 +319,26 @@ def main(browser, a, b):
         ob(0, 3.6, 6.3); wait(lambda: len(wx()['lines']) == 2, f'no readings: {wx()}'); l = wx()['lines']; assert l[0] == '46°F · 87% humidity · Wind SW 8 mph, gusts 14' and l[1].startswith('Rain today 0.00 in · ') and 'inHg' in l[1], l
         send(type='evt_strike', hub_sn='HB-1', evt=[int(time.time()), 20, 3000]); ob(.2, 13, 20); wait(lambda: 'Lightning' in ' '.join(wx()['lines']), 'no lightning'); w = wx(); l = w['lines']
         assert all(len(x) <= 48 for x in l) and len(l) <= 4 and 'now' in ' '.join(l) and 'inHg' in ' '.join(l) and w['text'], l   # everything's there, nothing cut off
-        z = zipfile.ZipFile(io.BytesIO(c.raw('/roku-channel.zip'))); names = z.namelist(); used = set(re.findall(r'pkg:/((?:images|sounds)/[\w.]+)', ''.join(z.read(n).decode() for n in names if n.endswith(('.xml', '.brs', 'manifest'))))); assert len(used) >= 8 and used <= set(names), used - set(names)
+        z = zipfile.ZipFile(io.BytesIO(c.raw('/roku-channel.zip'))); names = z.namelist(); used = set(re.findall(r'pkg:/((?:images|sounds)/[\w.]+)', ''.join(z.read(n).decode() for n in names if n.endswith(('.xml', '.brs', 'manifest'))))); assert len(used) >= 6 and used <= set(names), used - set(names)
         c.proc.terminate(); c.proc.wait()
+
+    @check('the Roku: its ambient sound is one stream that goes on, with a horn and an airliner in it')
+    def _():
+        import struct
+        sh = a.api('/api/share', {'action': 'set', 'on': True, 'port': free()}); url = f"http://127.0.0.1:{sh['port']}/ambient.mp3"
+        try: urllib.request.urlopen(url); raise AssertionError('let in without the PIN')
+        except urllib.error.HTTPError as e: assert e.code == 403
+        def frames(d):
+            n = i = 0
+            while i + 4 <= len(d): assert d[i] == 0xFF and d[i + 1] == 0xFB and d[i + 2] >> 4 == 6, f'not an MP3 frame at {i}'; i += 144 * 80000 // 44100 + (d[i + 2] >> 1 & 1); n += 1
+            return n
+        t = time.time(); r = [urllib.request.urlopen(f"{url}?pin={sh['pin']}", timeout=20) for _ in range(2)]; assert r[0].headers['Content-Type'] == 'audio/mpeg' and not r[0].headers['Content-Length']
+        assert frames(r[1].read(190000)) > 700 and time.time() - t < 10, 'slow to start'     # about 20 seconds of sound, at once
+        r[1].close(); d = r[0].read(300000); assert frames(d) > 1100 and time.time() - t > 6, 'sent faster than it plays'; r[0].close()
+        assert urllib.request.urlopen(f"http://127.0.0.1:{sh['port']}/items.json?pin={sh['pin']}").status == 200
+        b = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'ambient.bin'), 'rb').read(); p = 8; kinds = []
+        for _ in range(struct.unpack_from('<i', b, 4)[0]): k, at, n = struct.unpack_from('<iii', b, p); size = sum(struct.unpack_from(f'<{n}H', b, p + 12)); p += 12 + 2 * n; assert frames(b[p:p + size]) == n and 0 <= at < 2297; p += size; kinds.append(k)
+        assert p == len(b) and kinds[0] == 0 and kinds.count(1) > 2 and kinds.count(2) > 2, kinds
 
     @check('a new callsign and place under Station reach the internet beacon and the weather station')
     def _():

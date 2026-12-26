@@ -186,9 +186,40 @@ sub main()
   m.wx = {text: "Weather: from an older CommsUnit"} : showWx() : want("an older CommsUnit's one line", reads() = "Weather: from an older CommsUnit")
 end sub
 '''
+# ---- 3.71.0: the ambient sound is started again when it stops or stands still, and falls back to the channel's own surf
+sound='\n'.join(sub(n) for n in 'applySound playSound soundState soundTick'.split()).replace('CreateObject("roSGNode", ','mkNode(')
+sound+='''
+function mkNode(k as string) as object
+  return {k: k, state: "", position: 0, control: "", url: "", observeField: function(a, b) : end function}
+end function
+sub want(what as string, ok as boolean)
+  if ok then print "ok   "; what else print "FAIL "; what; "  "; m.sndMode; m.sndFails
+end sub
+sub ticks(n as integer, moves as boolean)
+  for i = 1 to n
+    if moves then m.surf.position = m.surf.position + 5
+    soundTick()
+  end for
+end sub
+sub main()
+  m.base = "http://x" : m.pin = "pin=1" : m.fails = 0 : m.opts = {sound: false} : m.surf = invalid : m.sndTimer = {control: ""} : m.sndMode = "off"
+  m.top = {setFocus: function(a) : end function, appendChild: function(a) : end function}
+  applySound() : want("off at the start", m.surf = invalid and m.sndMode = "off")
+  m.opts.sound = true : applySound() : want("on: the stream", m.sndMode = "stream" and m.surf.content.url = "http://x/ambient.mp3?pin=1" and not m.surf.loop and m.surf.control = "play")
+  m.surf.content.url = "same" : ticks(500, true) : want("while it plays it's left alone", m.surf.content.url = "same" and m.sndFails = 0)
+  ticks(2, false) : want("a short pause is left alone", m.surf.content.url = "same")
+  ticks(1, false) : want("15 seconds still: started again", m.surf.content.url <> "same" and m.sndMode = "stream" and m.sndFails = 1)
+  ticks(8, true) : want("playing again: forgiven", m.sndFails = 0)
+  for i = 1 to 3 : m.surf.state = "error" : soundState() : ticks(1, true) : end for
+  want("three errors: its own surf, over and over", m.sndMode = "own" and m.surf.loop and m.surf.content.url = "pkg:/sounds/surf.mp3")
+  m.fails = 3 : ticks(80, true) : want("CommsUnit away: stays with it", m.sndMode = "own")
+  m.fails = 0 : ticks(1, true) : want("CommsUnit back: the stream again", m.sndMode = "stream" and not m.surf.loop)
+  m.opts.sound = false : applySound() : m.surf.state = "finished" : soundState() : ticks(5, false) : want("off: stays off", m.surf.control = "stop" and m.sndMode = "off")
+end sub
+'''
 with tempfile.TemporaryDirectory() as d:
     text = ''
-    for part in (code, clock):
+    for part in (code, clock, sound):
         open(os.path.join(d, 't.brs'), 'w', encoding='utf-8').write(part)
         out = subprocess.run('npx --yes brs@0.45.0 t.brs', shell=True, cwd=d, capture_output=True, text=True, encoding='utf-8', timeout=300)
         text += out.stdout; print(re.sub('^(SHOT|LBL) .*\n', '', out.stdout, flags=re.M), out.stderr[-2000:])
@@ -201,5 +232,5 @@ with tempfile.TemporaryDirectory() as d:
     said = re.sub('\x1b\\[[0-9;]*m', '', out.stdout + out.stderr); good = out.returncode == 0 and ' error ' not in said and 'Validating project finished' in said
     print('ok    the channel compiles' if good else 'FAIL  the channel does not compile\n' + said[-4000:]); text += '\nok ' if good else 'FAIL'
 if os.environ.get('SHOT'): open(os.environ['SHOT'], 'w', encoding='utf-8').write(text)
-ok = len(re.findall('^ok ', text, re.M)); want = code.count(' : say(') + code.count('\n  say(') + clock.count(' want("') + 1
+ok = len(re.findall('^ok ', text, re.M)); want = code.count(' : say(') + code.count('\n  say(') + clock.count(' want("') + sound.count(' want("') + 1
 print(f'{ok} of {want} Roku steps passed'); sys.exit(0 if ok == want and 'FAIL' not in text else 1)

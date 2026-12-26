@@ -66,7 +66,7 @@
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="wxkey.opacity" />
     </Animation>
     <Timer id="lampTick" repeat="true" duration="0.05" />
-    <Timer id="sndTick" repeat="true" duration="20" />
+    <Timer id="sndTick" repeat="true" duration="5" />
     <!-- aircraft strobes (a double flash), the red beacon and wig-wag landing lights, timed as on CommsUnit's map -->
     <Animation id="anSt" duration="1.5" repeat="true" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 0.036, 0.037, 0.086, 0.087, 0.123, 0.124, 1.0]" keyValue="[1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0]" fieldToInterp="lySt.opacity" />

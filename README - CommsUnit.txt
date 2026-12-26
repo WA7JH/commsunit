@@ -1017,6 +1017,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.71.0
+--------------------
+- Roku: the ambient sound no longer pauses about once a minute, when the surf repeated.
+  It now comes from CommsUnit as one stream without an end.
+- Roku: the ship's horn and the airliner are heard now, far off and soft behind the
+  surf, at random: a few minutes apart, never on a rhythm. Nothing starts suddenly.
+  They no longer wait for ships or aircraft on the map, and there's no horn when the
+  sound is turned on.
+- Press Install on Roku again to get it (Configuration > Station > Share the map).
+
 What's new in 3.70.0
 --------------------
 - Roku: the same green clock as on CommsUnit's map, with seconds and UTC under it, at the

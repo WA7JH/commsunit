@@ -113,7 +113,7 @@ sub init()
     m.counts = { s: 0, o: 0, a: 0, v: 0, n: 0 }
     m.sndTimer = m.top.findNode("sndTick")
     m.sndTimer.observeField("fire", "soundTick")
-    m.lastSfx = -1000
+    m.sndMode = "off"
     applySound()
     m.top.setFocus(true)
     drawTiles()
@@ -121,56 +121,73 @@ sub init()
     load()
 end sub
 
-' ---- ambient sound: surf all the time; now and then a ship's horn when ships are on the map, or an airliner passing
-' over when aircraft are. Made by CommsUnit, not recordings. 3.41.3: the clips are stereo, each plays only once it has
-' loaded, the horn sounds once when the sound is turned on (so you know it works), and the map keeps the remote's focus
-' while the surf plays. The sound starts off each time the channel opens, so a TV that stops passing keys while audio
-' plays can't leave you unable to turn it off.
+' ---- ambient sound, for rest and sleep: surf, with a ship's horn or an airliner far off in it now and then. Made by CommsUnit, not
+' recordings. 3.71.0: all of it comes from CommsUnit as one stream without an end (src/host/Ambient.cs), so there's no pause each
+' minute when the surf repeats, and nothing has to play beside it. If the stream stops or stands still it's started again; when it
+' can't be had, the channel's own minute of surf plays until it can. The map keeps the remote's focus, and the sound starts off each
+' time the channel opens, so a TV that stops passing keys while audio plays can't leave you unable to turn it off.
 sub applySound()
     if m.opts.sound = true then
         if m.surf = invalid then
             m.surf = CreateObject("roSGNode", "Audio")
-            c = CreateObject("roSGNode", "ContentNode")
-            c.url = "pkg:/sounds/surf.mp3" : c.streamFormat = "mp3"
-            m.surf.content = c : m.surf.loop = true
+            m.surf.observeField("state", "soundState")
             m.top.appendChild(m.surf)
-            m.horn = CreateObject("roSGNode", "SoundEffect") : m.horn.volume = 35
-            m.plane = CreateObject("roSGNode", "SoundEffect") : m.plane.volume = 50
-            m.horn.observeField("loadStatus", "sfxLoaded")
-            m.top.appendChild(m.horn) : m.top.appendChild(m.plane)
-            m.horn.uri = "pkg:/sounds/horn.wav" : m.plane.uri = "pkg:/sounds/plane.wav"
         end if
-        m.surf.control = "play"
+        m.sndFails = 0
+        playSound(true)
         m.sndTimer.control = "start"
-        m.hornHello = true : sfxLoaded()
-        m.top.setFocus(true)
     else
-        if m.surf <> invalid then m.surf.control = "stop"
-        if m.horn <> invalid then m.horn.control = "stop" : m.plane.control = "stop"
         m.sndTimer.control = "stop"
-        m.hornHello = false
-        m.top.setFocus(true)
+        m.sndMode = "off"
+        if m.surf <> invalid then m.surf.control = "stop"
+    end if
+    m.top.setFocus(true)
+end sub
+' the stream, or the channel's own surf
+sub playSound(stream as boolean)
+    c = CreateObject("roSGNode", "ContentNode")
+    c.streamFormat = "mp3"
+    if stream then
+        m.sndMode = "stream"
+        c.url = m.base + "/ambient.mp3?" + m.pin : c.live = true
+    else
+        m.sndMode = "own"
+        c.url = "pkg:/sounds/surf.mp3"
+    end if
+    m.sndPos = -1 : m.sndStill = 0 : m.sndGood = 0 : m.sndAge = 0 : m.sndBroke = false
+    m.surf.control = "stop"
+    m.surf.content = c
+    m.surf.loop = not stream
+    m.surf.control = "play"
+end sub
+' "stopped" isn't one of these: playSound stops the old one itself
+sub soundState()
+    if m.sndMode = "stream" then
+        if m.surf.state = "error" or m.surf.state = "finished" then m.sndBroke = true
     end if
 end sub
-sub sfxLoaded()
-    if m.hornHello = true and m.horn <> invalid and m.horn.loadStatus = "ready" then
-        m.hornHello = false
-        m.horn.control = "play" : m.lastSfx = m.clock.TotalMilliseconds() / 1000
-    end if
-end sub
-function sfxPlay(n as object) as boolean
-    if n = invalid or n.loadStatus <> "ready" then return false
-    n.control = "play"
-    return true
-end function
+' every 5 seconds: is it still playing?
 sub soundTick()
-    if m.opts.sound <> true or m.horn = invalid then return
-    now = m.clock.TotalMilliseconds() / 1000
-    if now - m.lastSfx < 90 then return
-    if m.opts.v = true and m.counts.v > 0 and Rnd(0) < 0.08 then
-        if sfxPlay(m.horn) then m.lastSfx = now
-    else if m.opts.a = true and m.counts.a > 0 and Rnd(0) < 0.1 then
-        if sfxPlay(m.plane) then m.lastSfx = now
+    if m.opts.sound <> true or m.surf = invalid then return
+    if m.sndMode = "own" then
+        m.sndAge = m.sndAge + 1
+        if m.sndAge >= 60 and m.fails = 0 then   ' five minutes on, and CommsUnit answers: try the stream again
+            m.sndFails = 2
+            playSound(true)
+        end if
+        return
+    end if
+    p = m.surf.position
+    if p = m.sndPos then
+        m.sndStill = m.sndStill + 1 : m.sndGood = 0
+    else
+        m.sndStill = 0 : m.sndGood = m.sndGood + 1
+        if m.sndGood >= 6 then m.sndFails = 0
+    end if
+    m.sndPos = p
+    if m.sndBroke or m.sndStill >= 3 then
+        m.sndFails = m.sndFails + 1
+        playSound(m.sndFails < 3)
     end if
 end sub
 

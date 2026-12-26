@@ -1,12 +1,19 @@
-# Ambient sounds for the CommsUnit Map Roku channel, made from scratch (no recordings): surf, a ship's horn, an airliner passing over.
-import numpy as np, scipy.signal as sg, scipy.io.wavfile as wf, subprocess, sys
+# Ambient sounds for the CommsUnit Map Roku channel, made from scratch (no recordings), for rest and sleep: surf, and far off in it
+# now and then a ship's horn or an airliner. 3.71.0: the horn and the airliner are mixed into the surf here, because a Roku didn't play
+# them beside it, and CommsUnit sends it all as one stream without an end (src/host/Ambient.cs), because the surf stopped each time it repeated.
+# Usage: python3 tools/make-roku-sounds.py src/roku/sounds src/ambient.bin   (needs numpy, scipy and ffmpeg)
+#
+# ambient.bin: "CUA1", the number of clips, then for each: kind (0 the surf's minute, 1 horn, 2 airliner), the frame of the minute it starts at,
+# its number of frames, each frame's size (all 32 or 16 bits, little-endian), and the MP3 frames. A clip is the surf with the sound in it, so it
+# takes the place of the same stretch of plain surf without a seam. No frame needs another's bits (reservoir off), so any can follow.
+import numpy as np, scipy.signal as sg, scipy.io.wavfile as wf, struct, subprocess, sys
 R = 44100; rng = np.random.default_rng(7)
 def bp(x, lo, hi, o=4): return sg.sosfilt(sg.butter(o, [lo, hi], 'band', fs=R, output='sos'), x)
 def lp(x, f, o=4): return sg.sosfilt(sg.butter(o, f, 'low', fs=R, output='sos'), x)
 def hp(x, f, o=4): return sg.sosfilt(sg.butter(o, f, 'high', fs=R, output='sos'), x)
 def brown(n): x = np.cumsum(rng.standard_normal(n)); x = hp(x, 20, 2); return x / np.abs(x).max()
 def norm(x, db): return x / np.abs(x).max() * 10 ** (db / 20)
-out = sys.argv[1]
+out, pack = sys.argv[1], sys.argv[2]
 # ---- surf: a minute that loops seamlessly
 L, X = 60, 6
 n = (L + X) * R; t = np.arange(n) / R
@@ -27,27 +34,46 @@ w = np.linspace(0, 1, X * R); loop = surf[:L * R].copy(); loop[:X * R] = head * 
 loop = norm(loop, -9)
 wf.write('/tmp/surf.wav', R, (loop * 32767).astype(np.int16))
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', '/tmp/surf.wav', '-ac', '1', '-b:a', '56k', out + '/surf.mp3'], check=True)
-# ---- a ship's prolonged blast, heard across the water
-d = 4.6; n = int(d * R); t = np.arange(n) / R; f0 = 98 * (1 + .012 * (1 - np.exp(-t / .25))) * (1 + .002 * np.sin(2 * np.pi * 4.5 * t))
-ph = 2 * np.pi * np.cumsum(f0) / R
-tone = sum(np.sin(k * ph) / k ** 1.25 for k in range(1, 14))
-on = 2.6; env = np.clip(t / .18, 0, 1) * np.where(t < on, 1, np.exp(-(t - on) / .12))
-horn = lp(tone * env * (1 + .04 * rng.standard_normal(n)), 1300)
-wet = horn.copy()
-for dly, g in [(.31, .35), (.74, .22), (1.3, .12)]:
-    k = int(dly * R); wet[k:] += g * lp(horn[:-k], 700)
-wet = norm(wet * np.clip((d - t) / .4, 0, 1), -6)
-wf.write(out + '/horn.wav', R, np.repeat((wet * 32767).astype(np.int16)[:, None], 2, axis=1))   # stereo: what Roku's SoundEffect is known to play
-# ---- an airliner high overhead, rising and fading with a little Doppler
-d = 8.0; n = int(d * R); t = np.arange(n) / R; c = .45 * d
-pink = sg.lfilter([0.049922035, -0.095993537, 0.050612699, -0.004408786], [1, -2.494956002, 2.017265875, -0.522189400], rng.standard_normal(n))
-dop = 1 + .07 * np.tanh(-(t - c) / 1.6)
-lo = lp(pink, 1800) ; roar = np.zeros(n)
-for i in range(0, n, 4096):   # sweep the band with the Doppler shift, block by block
-    seg = slice(i, min(n, i + 4096)); fc = 650 * dop[i]
-    roar[seg] = bp(lo, fc * .45, fc * 2.2, 2)[seg]
-rumble = lp(brown(n), 160)
-ph = 2 * np.pi * np.cumsum(2100 * dop) / R; whine = .018 * np.sin(ph)
-env = np.exp(-((t - c) / 2.3) ** 2) * np.clip(t / 1.5, 0, 1) * np.clip((d - t) / 1.5, 0, 1)
-plane = norm((roar + .6 * rumble + whine) * env, -8)
-wf.write(out + '/plane.wav', R, np.repeat((plane * 32767).astype(np.int16)[:, None], 2, axis=1))
+# ---- the same minute as MP3 frames: a whole number of them (0.005% longer), so its end meets its start
+FR = 1152; N = 2297; T = N * FR
+base = sg.resample(loop, T)
+def frames(x):
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 's16le', '-ar', str(R), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '80k', '-reservoir', '0', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'],
+                         input=(np.clip(x, -1, 1) * 32767).astype('<i2').tobytes(), capture_output=True, check=True).stdout
+    r, i = [], 0
+    while i + 4 <= len(raw):
+        assert raw[i] == 0xFF and raw[i + 1] == 0xFB and raw[i + 2] >> 4 == 6, 'not an 80 kbit/s MP3 frame'
+        k = 144 * 80000 // R + (raw[i + 2] >> 1 & 1); r.append(raw[i:i + k]); i += k
+    return r
+def far(x, f, wet):   # over the water: the highs gone, and a long soft echo
+    ir = np.random.default_rng(3).standard_normal(int(4.5 * R)) * np.exp(-np.arange(int(4.5 * R)) / R / 1.1); ir *= np.clip(np.arange(len(ir)) / (.25 * R), 0, 1); ir = lp(ir, f * .8, 2); ir /= np.sqrt((ir ** 2).sum())
+    y = lp(np.concatenate([x, np.zeros(len(ir))]), f, 2); e = sg.fftconvolve(x, ir)[:len(y)]
+    return y + wet * np.pad(e, (0, len(y) - len(e)))
+def horn(f0, on, gap=0):   # one long blast, or two, that swells in and dies away: nothing starts suddenly
+    x = np.zeros(0)
+    for k in range(2 if gap else 1):
+        n = int((on + 2.2) * R); t = np.arange(n) / R
+        f = f0 * (1 - .02 * np.exp(-t / .5)) * (1 + .0015 * np.sin(2 * np.pi * 3.1 * t)); ph = 2 * np.pi * np.cumsum(f) / R
+        y = sum(np.sin(h * ph + h) / h ** .7 for h in range(1, 7)) + .6 * sum(np.sin(h * 1.26 * ph) / h ** .8 for h in range(1, 5))
+        env = np.sin(np.pi / 2 * np.clip(t / 1.1, 0, 1)) ** 2 * np.where(t < on, 1, np.exp(-(t - on) / .5)) * np.clip((on + 2.2 - t) / .5, 0, 1)
+        x = np.concatenate([x, y * env, np.zeros(int(gap * R) if k == 0 else 0)])
+    return far(x, 520, .8)
+def airliner(d, fc, seed):   # a low rumble that takes a long time to come and go, rolling a little as it does at a distance
+    g = np.random.default_rng(seed); n = int(d * R); t = np.arange(n) / R; c = .47 * d
+    x = np.cumsum(g.standard_normal(n)); x = bp(x, 70, fc, 2); x /= x.std()
+    roll = np.interp(t, np.arange(0, d + 2, 1.7), g.uniform(.72, 1.1, len(np.arange(0, d + 2, 1.7)))); roll = lp(np.pad(roll, (R, R), 'edge'), .6, 2)[R:-R]
+    return x * np.exp(-((t - c) / (.2 * d)) ** 2) * roll * np.sin(np.pi * t / d) ** .5
+rms = lambda x: np.sqrt((x ** 2).mean())
+def loud(x):   # its loudest second
+    p = sg.fftconvolve(x ** 2, np.ones(R) / R, 'valid'); return np.sqrt(p.max())
+S = rms(base)
+clips = [(1, at, horn(f, on, gap), db) for at, f, on, gap, db in [(4, 146, 3.4, 0, -7), (15, 131, 4.2, 0, -9), (23, 165, 3.0, 0, -10), (34, 123, 3.6, 2.4, -9), (44, 139, 4.6, 0, -11), (53, 156, 2.8, 2.0, -10)]]
+clips += [(2, at, airliner(d, fc, sd), db) for at, d, fc, sd, db in [(8, 40, 420, 11, -3), (21, 48, 340, 12, -3), (36, 36, 480, 13, -5), (50, 44, 380, 14, -4)]]
+three = np.tile(base, 3); surf_f = frames(three); recs = [(0, 0, surf_f[N:2 * N])]
+for i, (kind, at, x, db) in enumerate(clips):
+    x = x / loud(x) * S * 10 ** (db / 20); y = three.copy(); p = T + int(at * R); y[p:p + len(x)] += x
+    f = frames(y); a = p // FR - 2; b = min((p + len(x)) // FR + 6, len(f)); recs.append((kind, a - N, f[a:b]))
+with open(pack, 'wb') as o:
+    o.write(b'CUA1' + struct.pack('<i', len(recs)))
+    for kind, at, f in recs: o.write(struct.pack('<iii', kind, at, len(f)) + struct.pack(f'<{len(f)}H', *map(len, f)) + b''.join(f))
+print(len(recs) - 1, 'clips,', len(open(pack, 'rb').read()) // 1024, 'KB')

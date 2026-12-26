@@ -1000,10 +1000,11 @@ namespace CommsUnit
             {
                 TcpClient c;
                 try { c = l.AcceptTcpClient(); } catch { if (listener != l) return; Thread.Sleep(200); continue; }
-                ThreadPool.QueueUserWorkItem(_ => { try { using (c) Handle(c); } catch (Exception qx) { Noticed.Note(qx); } });
+                ThreadPool.QueueUserWorkItem(_ => { bool kept = false; try { kept = Handle(c); } catch (Exception qx) { Noticed.Note(qx); } finally { if (!kept) c.Close(); } });
             }
         }
-        static void Handle(TcpClient c)
+        // -> true when the connection was handed on and must stay open
+        static bool Handle(TcpClient c)
         {
             c.ReceiveTimeout = 10000; c.SendTimeout = 30000;
             var s = c.GetStream();
@@ -1017,8 +1018,8 @@ namespace CommsUnit
             }
             var lines = head.ToString().Split(new[] { "\r\n" }, StringSplitOptions.None);
             var first = lines[0].Split(' ');
-            if (first.Length < 2) return;
-            if (first[0] != "GET" && first[0] != "HEAD") { HttpServer.Send(s, 405, "text/plain", Encoding.ASCII.GetBytes("view-only")); return; }
+            if (first.Length < 2) return false;
+            if (first[0] != "GET" && first[0] != "HEAD") { HttpServer.Send(s, 405, "text/plain", Encoding.ASCII.GetBytes("view-only")); return false; }
             string target = first[1], path = target, query = "";
             int qi = target.IndexOf('?'); if (qi >= 0) { path = target.Substring(0, qi); query = target.Substring(qi + 1); }
             var q = new Dictionary<string, string>();
@@ -1030,26 +1031,28 @@ namespace CommsUnit
             string given; q.TryGetValue("pin", out given);
             bool ok = (given ?? cookiePin) == Pin;
             string setCookie = given != null && ok ? "Set-Cookie: cupin=" + Pin + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000\r\n" : "";
-            if (path == "/leaflet.js") { HttpServer.Send(s, 200, "text/javascript; charset=utf-8", HttpServer.Resource("leaflet.js")); return; }
-            if (path == "/leaflet.css") { HttpServer.Send(s, 200, "text/css; charset=utf-8", HttpServer.Resource("leaflet.css")); return; }
+            if (path == "/leaflet.js") { HttpServer.Send(s, 200, "text/javascript; charset=utf-8", HttpServer.Resource("leaflet.js")); return false; }
+            if (path == "/leaflet.css") { HttpServer.Send(s, 200, "text/css; charset=utf-8", HttpServer.Resource("leaflet.css")); return false; }
             // CommsUnit's own map drawing code and its animations, so the shared map looks and moves like the app's
-            if (path == "/mapdraw.js") { HttpServer.Send(s, 200, "text/javascript; charset=utf-8", HttpServer.Resource("mapdraw.js")); return; }
-            if (path == "/mapdraw.css") { HttpServer.Send(s, 200, "text/css; charset=utf-8", HttpServer.Resource("mapdraw.css")); return; }
-            if (path == "/sym0.png" || path == "/sym1.png" || path == "/sym2.png" || path == "/icon.png") { HttpServer.Send(s, 200, "image/png", HttpServer.Resource(path.Substring(1)), "Cache-Control: max-age=86400\r\n"); return; }
+            if (path == "/mapdraw.js") { HttpServer.Send(s, 200, "text/javascript; charset=utf-8", HttpServer.Resource("mapdraw.js")); return false; }
+            if (path == "/mapdraw.css") { HttpServer.Send(s, 200, "text/css; charset=utf-8", HttpServer.Resource("mapdraw.css")); return false; }
+            if (path == "/sym0.png" || path == "/sym1.png" || path == "/sym2.png" || path == "/icon.png") { HttpServer.Send(s, 200, "image/png", HttpServer.Resource(path.Substring(1)), "Cache-Control: max-age=86400\r\n"); return false; }
             if (!ok)
             {
-                if (path == "/" || path == "/map") { HttpServer.Send(s, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(PinPage(given != null))); return; }
-                HttpServer.Send(s, 403, "text/plain", Encoding.ASCII.GetBytes("PIN needed")); return;
+                if (path == "/" || path == "/map") { HttpServer.Send(s, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(PinPage(given != null))); return false; }
+                HttpServer.Send(s, 403, "text/plain", Encoding.ASCII.GetBytes("PIN needed")); return false;
             }
-            if (path == "/" || path == "/map") { HttpServer.Send(s, 200, "text/html; charset=utf-8", HttpServer.Resource("share.html"), setCookie); return; }
-            if (path == "/items.json") { HttpServer.Send(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Program.Json.Serialize(Items()))); return; }
-            if (path.StartsWith("/tile/") && q.ContainsKey("dark") && q["dark"] == "1") { DarkTile(path, s); return; }
-            if (path.StartsWith("/tile/")) { Tiles.Serve(path, s); return; }
-            if (path.StartsWith("/wxr/") || path.StartsWith("/wxg/")) { Weather.TvTile(path, s); return; }   // 3.59.0: radar and snow for the Roku, and the shared map since 3.59.1
-            if (path.StartsWith("/names/")) { Weather.NamesTile(path, s, q.ContainsKey("dark")); return; }
-            if (path.StartsWith("/symbol/")) { Symbol(path, s); return; }
-            if (path.StartsWith("/icon/") && path.EndsWith(".png")) { var ib = MapIcons.Get(path.Substring(6, path.Length - 10)); if (ib != null) { HttpServer.Send(s, 200, "image/png", ib, "Cache-Control: max-age=86400\r\n"); return; } }
+            if (path == "/" || path == "/map") { HttpServer.Send(s, 200, "text/html; charset=utf-8", HttpServer.Resource("share.html"), setCookie); return false; }
+            if (path == "/ambient.mp3" && first[0] == "GET") { new Thread(() => Ambient.Send(c)) { IsBackground = true, Name = "roku-sound" }.Start(); return true; }   // 3.71.0: goes on until the TV hangs up
+            if (path == "/items.json") { HttpServer.Send(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Program.Json.Serialize(Items()))); return false; }
+            if (path.StartsWith("/tile/") && q.ContainsKey("dark") && q["dark"] == "1") { DarkTile(path, s); return false; }
+            if (path.StartsWith("/tile/")) { Tiles.Serve(path, s); return false; }
+            if (path.StartsWith("/wxr/") || path.StartsWith("/wxg/")) { Weather.TvTile(path, s); return false; }   // 3.59.0: radar and snow for the Roku, and the shared map since 3.59.1
+            if (path.StartsWith("/names/")) { Weather.NamesTile(path, s, q.ContainsKey("dark")); return false; }
+            if (path.StartsWith("/symbol/")) { Symbol(path, s); return false; }
+            if (path.StartsWith("/icon/") && path.EndsWith(".png")) { var ib = MapIcons.Get(path.Substring(6, path.Length - 10)); if (ib != null) { HttpServer.Send(s, 200, "image/png", ib, "Cache-Control: max-age=86400\r\n"); return false; } }
             HttpServer.Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("not here"));
+            return false;
         }
         // The dark map, for screens that can't recolor it themselves (the Roku): the same look as CommsUnit's dark map
         // (invert, turn the colors back, a little darker, softer and less saturated), made here from the saved tiles.
@@ -1217,7 +1220,7 @@ namespace CommsUnit
         }
 
         // ---- the Roku channel: the channel's files with this station's address and PIN, as the zip Roku installs
-        static readonly string[] RokuFiles = { "manifest", "source/main.brs", "components/MapScene.xml", "components/MapScene.brs", "components/Fetch.xml", "components/Fetch.brs", "images/icon_hd.png", "images/icon_fhd.png", "images/splash_fhd.png", "images/corner_l.png", "images/corner_r.png", "sounds/surf.mp3", "sounds/horn.wav", "sounds/plane.wav" };
+        static readonly string[] RokuFiles = { "manifest", "source/main.brs", "components/MapScene.xml", "components/MapScene.brs", "components/Fetch.xml", "components/Fetch.brs", "images/icon_hd.png", "images/icon_fhd.png", "images/splash_fhd.png", "images/corner_l.png", "images/corner_r.png", "sounds/surf.mp3" };
         public static string AddressFor(string rokuIp)
         {
             var pick = Settings.Get("rokuHost"); if (!string.IsNullOrEmpty(pick)) return pick;   // chosen in Configuration
