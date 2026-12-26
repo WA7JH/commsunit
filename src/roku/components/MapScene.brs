@@ -47,7 +47,7 @@ sub init()
     m.swapTimer.observeField("fire", "swapTick")
     m.marks = m.top.findNode("marks")
     m.top.findNode("title").font = "font:MediumBoldSystemFont"
-    m.top.findNode("counts").font = "font:SmallSystemFont"
+    m.top.findNode("counts").font = "font:SmallestSystemFont"
     m.top.findNode("help").font = "font:SmallestSystemFont"
     m.top.findNode("status").font = "font:SmallestSystemFont"
     m.top.findNode("msg").font = "font:MediumSystemFont"
@@ -67,7 +67,7 @@ sub init()
     ' against burn-in: every 3 minutes the text in the top and bottom bars moves a few pixels
     m.shiftAt = 0
     m.shiftSteps = [[0, 0], [4, 2], [8, 0], [4, -2], [0, 2], [-4, 0], [0, -2]]
-    m.bartext = { title: [32, 12], counts: [1100, 14], help: [32, 8], status: [1300, 8] }
+    m.bartext = { title: [32, 12], counts: [1338, 4], help: [32, 8], status: [1300, 8] }
     m.shiftTimer = m.top.findNode("shift")
     m.shiftTimer.observeField("fire", "shiftText")
     m.shiftTimer.control = "start"
@@ -91,15 +91,20 @@ sub init()
     m.burnTimer.control = "start"
     ' 3.48.0: the clock, local time, 24-hour, 12-hour or off (App behavior in CommsUnit; each update from CommsUnit carries it)
     m.clockFmt = "24"
-    m.clockUtc = true   ' 3.49.0: UTC next to the local time
+    m.clockUtc = true   ' 3.49.0: UTC with the local time
     if m.cfg.utc <> invalid then m.clockUtc = m.cfg.utc
     m.wxShort = ""
     if m.cfg.clock <> invalid then m.clockFmt = m.cfg.clock
-    m.clockLbl = m.top.findNode("clock")
+    m.clockGrp = m.top.findNode("clock")
+    m.meas = m.top.findNode("meas") : m.meas.font = "font:SmallestSystemFont"
+    m.wxLines = [] : m.clkKey = "none" : m.clkSec = 0 : m.clkCells = [] : m.clkPos = [60, 60] : m.clkSize = [0, 0]
     m.clockTimer = m.top.findNode("clockTick")
     m.clockTimer.observeField("fire", "clockTick")
     m.clockTimer.control = "start"
-    clockTick()
+    m.wxTimer = m.top.findNode("wxTick")
+    m.wxTimer.observeField("fire", "wxTick")
+    m.wxTimer.control = "start"
+    drawClock()
     m.where = m.cfg.host + ":" + m.cfg.port.ToStr()
     m.fails = 0
     m.timer = m.top.findNode("refresh")
@@ -376,7 +381,7 @@ sub drawKey()
     k.visible = list.Count() > 0
     if list.Count() = 0 then return
     k.width = 430 : k.height = list.Count() * 62 + 14
-    k.translation = [32, 972 - k.height]
+    k.translation = [32, 1020 - k.height]
     for i = 0 to list.Count() - 1
         l = CreateObject("roSGNode", "Label")
         l.translation = [16, 8 + i * 62] : l.width = 400 : l.height = 30
@@ -441,16 +446,20 @@ sub loaded(ev as object)
     m.top.findNode("msgbox").visible = false
     if d.clock <> invalid and d.clock <> m.clockFmt then
         m.clockFmt = d.clock
-        clockTick()
+        drawClock()
     end if
     if d.utc <> invalid and d.utc <> m.clockUtc then
         m.clockUtc = d.utc
-        clockTick()
+        drawClock()
     end if
     m.wx = d.wx
     showWx()
     m.items = d.items
-    if d.name <> invalid and d.name <> "" then m.top.findNode("title").text = d.name + "  ·  CommsUnit map (view-only)"
+    if d.name <> invalid and d.name <> "" and d.name <> m.titleName then
+        m.titleName = d.name   ' 3.70.0: it has to end before the clock's panel
+        m.meas.font = "font:MediumBoldSystemFont"
+        fitText(m.top.findNode("title"), d.name + "  ·  CommsUnit map", 33, 21, 536)
+    end if
     if not m.gotHome and d.home <> invalid then
         m.home = [d.home.lat, d.home.lon]
         m.center = [d.home.lat, d.home.lon]
@@ -578,11 +587,7 @@ sub drawItems()
             m.marks.appendChild(g)
         end if
     end for
-    txt = counts.s.ToStr() + " stations   " + counts.o.ToStr() + " objects"
-    if counts.a > 0 then txt = txt + "   " + counts.a.ToStr() + " aircraft"
-    if counts.v > 0 then txt = txt + "   " + counts.v.ToStr() + " ships"
-    if counts.n > 0 then txt = txt + "   " + counts.n.ToStr() + " buoys and lights"
-    m.top.findNode("counts").text = txt
+    showCounts(counts)
     m.counts = counts
     m.emerg = emerg
     if emerg then m.dim.opacity = 0
@@ -731,48 +736,200 @@ sub applyAnim()
     end for
 end sub
 
-' ---- weather (3.48.0): the Tempest's readings from CommsUnit, when it has one and Weather is on
+' ---- weather: the Tempest's readings from CommsUnit, when it has one and Weather is on. 3.70.0: in lines, under the clock
 sub showWx()
-    bar = m.top.findNode("wxbar")
-    m.wxShort = ""
-    if m.wx = invalid or m.opts.wx <> true then
-        bar.visible = false
-    else
-        m.top.findNode("wxtext").text = m.wx.text
+    m.wxShort = "" : m.wxLines = []
+    if m.wx <> invalid and m.opts.wx = true then
+        if m.wx.lines <> invalid then
+            m.wxLines = m.wx.lines
+        else if m.wx.text <> invalid then
+            m.wxLines = [m.wx.text]
+        end if
         if m.wx.short <> invalid then m.wxShort = m.wx.short
         if m.wxShort <> "" and m.wx.rain <> invalid and m.wx.rain <> "" then m.wxShort = m.wxShort + " · " + m.wx.rain   ' 3.58.0
-        bar.visible = true
     end if
-    clockTick()
+    drawClock()
 end sub
 
-' ---- clock (3.48.0)
-sub clockTick()
+sub wxTick()
     if m.opts.wxRadar = true or m.opts.wxSnow = true then refreshWx()
-    if m.clockFmt = "off" then
-        m.clockLbl.text = ""
-        if m.barsHidden and m.wxShort <> invalid then m.clockLbl.text = m.wxShort
+end sub
+
+' ---- clock (3.48.0; 3.70.0: green, with seconds, UTC in white under it, and the weather below)
+' Four times a second, so no second is skipped; there's only something to do when the second has changed.
+sub clockTick()
+    s = CreateObject("roDateTime").AsSeconds()
+    if s <> m.clkSec then drawClock()
+end sub
+
+function two(n as integer) as string
+    if n < 10 then return "0" + n.ToStr()
+    return n.ToStr()
+end function
+
+' how wide a text is on this Roku; an estimate, on the wide side, if it won't say
+function textW(t as string, size as integer) as float
+    m.meas.font.size = size : m.meas.text = t
+    w = m.meas.boundingRect().width
+    if w <= 0 then w = Len(t) * size * 0.6
+    return w
+end function
+
+' a label's text, in the largest size (down to small) that fits
+sub fitText(l as object, t as string, size as integer, small as integer, room as float)
+    while size > small and textW(t, size) > room
+        size = size - 2
+    end while
+    l.font.size = size
+    l.text = t
+end sub
+
+sub drawClock()
+    dt = CreateObject("roDateTime") : m.clkSec = dt.AsSeconds()
+    rows = []
+    if m.clockFmt <> "off" then
+        uh = dt.GetHours() : uday = dt.GetDayOfMonth() : uname = Left(dt.GetWeekday(), 3)
+        dt.ToLocalTime()
+        h = dt.GetHours() : ms = ":" + two(dt.GetMinutes()) + ":" + two(dt.GetSeconds())
+        if m.clockFmt = "12" then
+            ap = "AM"
+            if h >= 12 then ap = "PM"
+            h = h mod 12
+            if h = 0 then h = 12
+            rows.Push({ t: h.ToStr() + ms, x: ap, green: true })
+        else
+            rows.Push({ t: two(h) + ms, x: "", green: true })
+        end if
+        if m.clockUtc then
+            x = "UTC"
+            if uday <> dt.GetDayOfMonth() then x = "UTC " + uname   ' already tomorrow there
+            rows.Push({ t: two(uh) + ms, x: x, green: false })
+        end if
+    end if
+    wx = m.wxLines
+    if m.barsHidden then
+        wx = []
+        if m.wxShort <> "" then wx.Push(m.wxShort)
+    end if
+    ' the labels are made anew only when something besides the digits changed
+    k = ""
+    if m.barsHidden then k = "small"
+    for each r in rows : k = k + "|" + Len(r.t).ToStr() + r.x : end for
+    for each t in wx : k = k + "|" + t : end for
+    if k <> m.clkKey then layClock(rows, wx) : m.clkKey = k
+    for i = 0 to rows.Count() - 1
+        for j = 0 to Len(rows[i].t) - 1
+            c = Mid(rows[i].t, j + 1, 1)
+            if m.clkCells[i][j].text <> c then m.clkCells[i][j].text = c
+        end for
+    end for
+end sub
+
+function clockLabel(t as string, size as integer, bold as boolean, color as string, x as float, y as float, w as float, h as integer) as object
+    l = CreateObject("roSGNode", "Label")
+    if bold then l.font = "font:LargeBoldSystemFont" else l.font = "font:SmallestSystemFont"
+    l.font.size = size : l.color = color
+    l.translation = [x, y] : l.width = w : l.height = h
+    l.horizAlign = "center" : l.vertAlign = "center"
+    l.text = t
+    m.clockGrp.appendChild(l)
+    return l
+end function
+
+' Each digit has a place of its own, as wide as the widest one, so the time doesn't jitter as it counts.
+sub layClock(rows as object, wx as object)
+    m.clockGrp.removeChildrenIndex(m.clockGrp.getChildCount(), 0)
+    m.clkCells = []
+    small = m.barsHidden
+    s1 = 72 : s2 = 34 : s3 = 26 : w = 740 : y = 6
+    if small then s1 = 60 : s2 = 29 : s3 = 27 : w = 0 : y = 0
+    ' how wide each row is
+    m.meas.font = "font:LargeBoldSystemFont"
+    for i = 0 to rows.Count() - 1
+        r = rows[i]
+        r.size = s2
+        if r.green then r.size = s1
+        r.dw = 0
+        for d = 0 to 9
+            n = textW(d.ToStr(), r.size)
+            if n > r.dw then r.dw = n
+        end for
+        r.cw = textW(":", r.size) * 1.25
+        r.xs = r.size
+        if r.green then r.xs = Int(r.size / 2)
+        r.xw = 0
+        if r.x <> "" then r.xw = textW(r.x, r.xs) + 4
+        r.gap = 0
+        if r.x <> "" then r.gap = Int(r.size * 0.25)
+        r.w = r.gap + r.xw
+        for j = 1 to Len(r.t)
+            if Mid(r.t, j, 1) = ":" then r.w = r.w + r.cw else r.w = r.w + r.dw
+        end for
+        if small and r.w > w then w = r.w
+    end for
+    m.meas.font = "font:SmallestSystemFont"
+    if small then
+        for each t in wx
+            n = textW(t, s3) + 8
+            if n > w then w = n
+        end for
+    end if
+    for each r in rows
+        h = Int(r.size * 1.16) : x = (w - r.w) / 2 : color = "0xFFFFFFFF"
+        if r.green then color = "0x69BE28FF"
+        cells = []
+        for j = 1 to Len(r.t)
+            c = Mid(r.t, j, 1) : cw = r.dw
+            if c = ":" then cw = r.cw
+            cells.Push(clockLabel(c, r.size, true, color, x, y, cw, h)) : x = x + cw
+        end for
+        if r.x <> "" then
+            dy = 0
+            if r.green then dy = Int(r.size * 0.16)   ' AM and PM stand on the digits' line
+            clockLabel(r.x, r.xs, true, color, x + r.gap, y + dy, r.xw, h)
+        end if
+        m.clkCells.Push(cells)
+        y = y + h
+    end for
+    lineY = y + 10
+    if wx.Count() > 0 and not small then
+        if rows.Count() > 0 then y = y + 22 else y = y + 8
+    else if wx.Count() > 0 and rows.Count() > 0 then
+        y = y + 6
+    end if
+    for each t in wx
+        l = clockLabel("", s3, false, "0xFFFFFFFF", 0, y, w, 36)
+        if small then l.text = t else l.translation = [20, y] : l.width = 700 : fitText(l, t, s3, 18, 700)
+        y = y + 36
+    end for
+    m.clkSize = [w, y]
+    ' the panel behind it
+    bg = m.top.findNode("clockbg")
+    bg.visible = (rows.Count() + wx.Count()) > 0
+    if not small then
+        y = y + 16
+        m.top.findNode("cbMain").height = y - 18
+        m.top.findNode("cbFoot").translation = [18, y - 18]
+        m.top.findNode("cbL").translation = [0, y - 18]
+        m.top.findNode("cbR").translation = [722, y - 18]
+        ln = m.top.findNode("cbLine")
+        ln.visible = rows.Count() > 0 and wx.Count() > 0
+        ln.translation = [20, lineY]
+    end if
+    placeClock()
+end sub
+
+' At the top in the middle; with the bars gone, where moveClock put it, but never off the screen, however long the weather gets.
+sub placeClock()
+    if not m.barsHidden then
+        d = m.shiftSteps[m.shiftAt]
+        m.clockGrp.translation = [590 + d[0], d[1]]
         return
     end if
-    dt = CreateObject("roDateTime")
-    dt.ToLocalTime()
-    h = dt.GetHours() : mi = dt.GetMinutes()
-    mm = Right("0" + mi.ToStr(), 2)
-    if m.clockFmt = "12" then
-        ap = "AM"
-        if h >= 12 then ap = "PM"
-        h12 = h mod 12
-        if h12 = 0 then h12 = 12
-        t = h12.ToStr() + ":" + mm + " " + ap
-    else
-        t = Right("0" + h.ToStr(), 2) + ":" + mm
-    end if
-    if m.clockUtc then
-        u = CreateObject("roDateTime")
-        t = t + "  ·  " + Right("0" + u.GetHours().ToStr(), 2) + ":" + Right("0" + u.GetMinutes().ToStr(), 2) + " UTC"
-    end if
-    if m.barsHidden and m.wxShort <> invalid and m.wxShort <> "" then t = t + "  ·  " + m.wxShort
-    m.clockLbl.text = t
+    x = m.clkPos[0] : y = m.clkPos[1]
+    if x + m.clkSize[0] > 1860 then x = 1860 - m.clkSize[0]
+    if y + m.clkSize[1] > 1020 then y = 1020 - m.clkSize[1]
+    m.clockGrp.translation = [x, y]
 end sub
 
 ' ---- burn-in protection (3.48.0)
@@ -806,7 +963,7 @@ sub unzoom()
         dropFresh()
         old = m.view : m.view = m.keep : m.keep = invalid
         showView(m.view, true) : dropView(old)
-        m.wxStamp = m.view.radarStamp   ' if a newer radar picture came out meanwhile, the clock's next tick gets it
+        m.wxStamp = m.view.radarStamp   ' if a newer radar picture came out meanwhile, the next weather tick gets it
     else
         drawTiles()
     end if
@@ -826,26 +983,24 @@ sub hideBars()
     m.barsHidden = true
     m.barsOut.control = "start"
     moveClock()
-    clockTick()
+    drawClock()
 end sub
 
 ' with the bars gone, the clock is small, dim, and somewhere new every minute
 sub moveClock()
     if not m.barsHidden then return
-    m.clockLbl.width = 1080   ' room for the weather
-    m.clockLbl.translation = [60 + Rnd(720), 60 + Rnd(900)]
-    m.clockLbl.opacity = 0.45
+    m.clkPos = [60 + Rnd(1720), 60 + Rnd(900)]
+    m.clockGrp.opacity = 0.55
+    if m.clkKey.Left(5) = "small" then placeClock()   ' otherwise it's placed once it's drawn small
 end sub
 
 sub showBars()
     m.barsHidden = false
     m.barsOut.control = "stop"
-    m.clockLbl.width = 400
-    m.clockLbl.translation = [760, 12]
-    m.clockLbl.opacity = 1
-    m.top.findNode("wxbar").opacity = 1
+    m.clockGrp.opacity = 1
+    m.top.findNode("clockbg").opacity = 1
     m.top.findNode("wxkey").opacity = 1
-    clockTick()
+    drawClock()
     m.top.findNode("topbar").opacity = 1
     m.top.findNode("bottombar").opacity = 1
 end sub
@@ -892,6 +1047,27 @@ sub shiftText()
         p = m.bartext[id]
         m.top.findNode(id).translation = [p[0] + d[0], p[1] + d[1]]
     end for
+    if not m.barsHidden then placeClock()
+end sub
+
+' 3.70.0: beside the clock's panel, on two lines when there's a lot to count
+sub showCounts(c as object)
+    a = c.s.ToStr() + " stations"
+    if c.o > 0 then a = a + " · " + c.o.ToStr() + " objects"
+    b = ""
+    if c.a > 0 then b = b + " · " + c.a.ToStr() + " aircraft"
+    if c.v > 0 then b = b + " · " + c.v.ToStr() + " ships"
+    if c.n > 0 then b = b + " · " + c.n.ToStr() + " buoys and lights"
+    if a + b = m.countsTxt then return
+    m.countsTxt = a + b
+    l = m.top.findNode("counts")
+    m.meas.font = "font:SmallestSystemFont"
+    if b = "" or textW(a + b, 26) <= 536 then
+        l.font.size = 26 : l.text = a + b
+    else
+        b = b.Mid(3)
+        l.font.size = 22 : l.text = a + Chr(10) + b
+    end if
 end sub
 
 sub showMenu(open as boolean)

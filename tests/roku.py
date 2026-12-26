@@ -108,9 +108,98 @@ sub main()
 end sub
 '''
 
+# ---- 3.70.0: the clock with the weather under it. Labels are pretend; each text is as wide as a wide font would make it.
+names2='showWx clockTick two textW fitText drawClock clockLabel layClock placeClock moveClock showBars hideBars showCounts'.split()
+clock='\n'.join(sub(n) for n in names2).replace('CreateObject("roSGNode", ','mkNode(').replace('CreateObject("roDateTime")','mkDate()')
+clock=re.sub(r'(\S+)\.font = "font:(\w+)"', r'\1.font = {face: "\2", size: 26}', clock)
+clock+='''
+function mkNode(k as string) as object
+  return {k: k, kids: [], translation: [0, 0], width: 0, height: 0, opacity: 1, visible: true, text: "", color: "", control: "", font: {face: "", size: 26},
+   appendChild: function(c) : m.kids.Push(c) : end function,
+   getChildCount: function() : return m.kids.Count() : end function,
+   removeChildrenIndex: function(n, i) : m.kids = [] : end function,
+   boundingRect: function() : return {width: Len(m.text) * m.font.size * 0.58} : end function}
+end function
+' 2026-12-25, a Friday, 17:05:12 UTC unless set; local time is 8 hours behind
+function mkDate() as object
+  return {s: m.utcS, off: 0, ToLocalTime: function() : m.off = -28800 : end function, AsSeconds: function() : return m.s : end function,
+   at: function() : return m.s + m.off : end function,
+   GetHours: function() : return Int((m.s + m.off) / 3600) mod 24 : end function,
+   GetMinutes: function() : return Int((m.s + m.off) / 60) mod 60 : end function,
+   GetSeconds: function() : return (m.s + m.off) mod 60 : end function,
+   GetDayOfMonth: function() : return 24 + Int((m.s + m.off) / 86400) : end function,
+   GetWeekday: function() : return ["Thursday", "Friday", "Saturday"][Int((m.s + m.off) / 86400)] : end function}
+end function
+' every label joined; the clock's rows read as one line each
+function reads() as string
+  r = "" : y = -1
+  for each l in m.clockGrp.kids
+    if l.height <> 36 and l.text.Len() > 1 then r = r + " "
+    if y >= 0 and l.width > 0 and (l.color <> c or l.height = 36) then r = r + " / "
+    r = r + l.text : y = l.translation[1] : c = l.color
+  end for
+  return r
+end function
+function inside() as boolean
+  o = m.clockGrp.translation
+  for each l in m.clockGrp.kids
+    if o[0] + l.translation[0] < 0 or o[1] + l.translation[1] < 0 or o[0] + l.translation[0] + l.width > 1920 or o[1] + l.translation[1] + l.height > 1080 then return false
+    if not m.barsHidden and (l.translation[0] < 0 or l.translation[0] + l.width > 740) then return false
+    if l.width > 0 and l.height = 36 and Len(l.text) * l.font.size * 0.58 > l.width + 1 then return false
+  end for
+  return true
+end function
+sub want(what as string, ok as boolean)
+  if ok then print "ok   "; what else print "FAIL "; what; "  "; reads()
+end sub
+sub dump(name as string)
+  o = m.clockGrp.translation
+  print "SHOT "; name; " "; FormatJson({o: o, op: m.clockGrp.opacity, bg: m.nodes.clockbg.visible and not m.barsHidden, main: m.nodes.cbMain.height, foot: m.nodes.cbFoot.translation, line: m.nodes.cbLine.translation, lineOn: m.nodes.cbLine.visible, counts: m.nodes.counts.text.Replace(Chr(10), "|"), csize: m.nodes.counts.font.size})
+  for each l in m.clockGrp.kids
+    print "LBL "; FormatJson({t: l.text, x: l.translation[0], y: l.translation[1], w: l.width, h: l.height, s: l.font.size, c: l.color, b: l.font.face = "LargeBoldSystemFont"})
+  end for
+end sub
+sub main()
+  m.nodes = {} : for each n in ["clockbg", "cbMain", "cbFoot", "cbL", "cbR", "cbLine", "wxkey", "topbar", "bottombar", "counts"] : m.nodes[n] = mkNode(n) : end for
+  g = m.nodes : m.top = {g: g, findNode: function(a) : return m.g[a] : end function}
+  m.clockGrp = mkNode("Group") : m.meas = mkNode("Label") : m.barsOut = mkNode("A") : m.utcS = 86400 + 61512
+  m.wxLines = [] : m.wxShort = "" : m.clkKey = "none" : m.clkSec = 0 : m.clkCells = [] : m.clkPos = [60, 60] : m.clkSize = [0, 0] : m.shiftSteps = [[0, 0], [4, 2]] : m.shiftAt = 0
+  m.clockFmt = "24" : m.clockUtc = true : m.barsHidden = false : m.opts = {wx: true}
+  m.wx = {text: "x", lines: ["46°F · 87% humidity · Wind SW 8 mph, gusts 14", "Rain today 0.12 in · 29.92 inHg, falling"], short: "46°F · SW 8 mph", rain: "Rain 0.12 in"}
+  showCounts({s: 42, o: 0, a: 18, v: 7, n: 0})
+  showWx() : want("clock, UTC and weather", reads() = "09:05:12 / 17:05:12 UTC / 46°F · 87% humidity · Wind SW 8 mph, gusts 14 / Rain today 0.12 in · 29.92 inHg, falling" and inside()) : dump("main")
+  a = m.clockGrp.kids[7] : x = a.translation[0]
+  m.utcS = m.utcS + 1 : clockTick() : want("a second later: the same labels, in the same places", a.text = "3" and m.clockGrp.kids[7].text = "3" and a.translation[0] = x)
+  hideBars() : want("bars gone: small, dim, short weather", reads() = "09:05:13 / 17:05:13 UTC / 46°F · SW 8 mph · Rain 0.12 in" and m.clockGrp.opacity = 0.55 and inside()) : dump("idle")
+  good = true
+  for i = 1 to 300 : moveClock() : if not inside() then good = false
+  end for
+  want("300 places, all on the screen", good)
+  showBars() : want("a key: back at the top", m.clockGrp.translation[0] = 590 and m.clockGrp.translation[1] = 0 and m.clockGrp.opacity = 1 and m.nodes.clockbg.opacity = 1 and inside())
+  m.utcS = 86400 + 21000 : m.clockFmt = "12" : m.wx.lines = ["102°F · 100% RH · Wind SW 28 mph, gusts 44", "Rain today 1.12 in, now under 0.01 in/hr", "Lightning 12 mi away · 29.92 inHg, falling"]
+  showCounts({s: 142, o: 13, a: 118, v: 47, n: 25})
+  showWx() : want("12-hour, another day in UTC, three lines", reads() = "9:50:00 PM / 05:50:00 UTC Fri / 102°F · 100% RH · Wind SW 28 mph, gusts 44 / Rain today 1.12 in, now under 0.01 in/hr / Lightning 12 mi away · 29.92 inHg, falling" and inside()) : dump("three")
+  want("a long count takes two lines", m.nodes.counts.text = "142 stations · 13 objects" + Chr(10) + "118 aircraft · 47 ships · 25 buoys and lights")
+  m.clockUtc = false : m.opts.wx = false : showWx() : want("no UTC, Weather off", reads() = "9:50:00 PM" and m.nodes.clockbg.visible and not m.nodes.cbLine.visible) : dump("plain")
+  m.clockFmt = "off" : showWx() : want("nothing to show: no panel", reads() = "" and not m.nodes.clockbg.visible)
+  m.opts.wx = true : showWx() : want("clock off: the weather stays", m.clockGrp.kids.Count() = 3 and m.nodes.clockbg.visible and inside()) : dump("off")
+  m.wx = {text: "Weather: from an older CommsUnit"} : showWx() : want("an older CommsUnit's one line", reads() = "Weather: from an older CommsUnit")
+end sub
+'''
 with tempfile.TemporaryDirectory() as d:
-    open(os.path.join(d, 't.brs'), 'w', encoding='utf-8').write(code)
-    out = subprocess.run('npx --yes brs@0.45.0 t.brs', shell=True, cwd=d, capture_output=True, text=True, encoding='utf-8', timeout=300)
-print(out.stdout, out.stderr[-2000:])
-ok = len(re.findall('^ok ', out.stdout, re.M)); want = code.count(' : say(') + code.count('\n  say(')
-print(f'{ok} of {want} Roku steps passed'); sys.exit(0 if ok == want and 'FAIL' not in out.stdout else 1)
+    text = ''
+    for part in (code, clock):
+        open(os.path.join(d, 't.brs'), 'w', encoding='utf-8').write(part)
+        out = subprocess.run('npx --yes brs@0.45.0 t.brs', shell=True, cwd=d, capture_output=True, text=True, encoding='utf-8', timeout=300)
+        text += out.stdout; print(re.sub('^(SHOT|LBL) .*\n', '', out.stdout, flags=re.M), out.stderr[-2000:])
+# 3.70.0: the whole channel through a BrightScript compiler: a real Roku refuses things the simulator lets through
+with tempfile.TemporaryDirectory() as d:
+    import json, shutil
+    shutil.copytree(ROOT / 'src/roku', os.path.join(d, 'ch'))
+    with open(os.path.join(d, 'bsconfig.json'), 'w') as f: json.dump({'rootDir': 'ch', 'files': ['manifest', 'source/**/*', 'components/**/*', 'images/**/*'], 'noEmit': True, 'copyToStaging': False, 'createPackage': False}, f)
+    out = subprocess.run('npx --yes --package brighterscript@0.73.10 bsc', shell=True, cwd=d, capture_output=True, text=True, encoding='utf-8', timeout=300)
+    said = re.sub('\x1b\\[[0-9;]*m', '', out.stdout + out.stderr); good = out.returncode == 0 and ' error ' not in said and 'Validating project finished' in said
+    print('ok    the channel compiles' if good else 'FAIL  the channel does not compile\n' + said[-4000:]); text += '\nok ' if good else 'FAIL'
+if os.environ.get('SHOT'): open(os.environ['SHOT'], 'w', encoding='utf-8').write(text)
+ok = len(re.findall('^ok ', text, re.M)); want = code.count(' : say(') + code.count('\n  say(') + clock.count(' want("') + 1
+print(f'{ok} of {want} Roku steps passed'); sys.exit(0 if ok == want and 'FAIL' not in text else 1)

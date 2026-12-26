@@ -1017,6 +1017,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.70.0
+--------------------
+- Roku: the same green clock as on CommsUnit's map, with seconds and UTC under it, at the
+  top in the middle, and the weather below it. The weather line at the bottom is gone.
+- A minute after the last button, a smaller, dimmer clock with a short weather line
+  moves to a new place every minute, as before.
+- Press Install on Roku again to get it (Configuration > Station > Share the map).
+
 What's new in 3.69.0
 --------------------
 - A small sky view in the top bar, left of the clock, when this computer has a GPS:

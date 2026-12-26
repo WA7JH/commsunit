@@ -23,23 +23,29 @@
     </Group>
     <Rectangle id="dim" width="1920" height="1080" color="0x000000FF" opacity="0" />
     <Rectangle id="topbar" width="1920" height="64" color="0x141B21E0">
-      <Label id="title" translation="[32,12]" width="720" height="40" color="0xFFFFFFFF" text="CommsUnit map" />
-      <Label id="counts" translation="[1170,14]" width="720" height="40" horizAlign="right" color="0xC8D3DAFF" text="" />
-    </Rectangle>
-    <!-- 3.48.0: the Tempest's readings, just above the bottom bar (Weather on the menu); fades with the bars -->
-    <Rectangle id="wxbar" visible="false" translation="[0,984]" width="1920" height="48" color="0x141B21B4">
-      <Label id="wxtext" translation="[32,8]" width="1856" height="32" color="0xFFFFFFFF" text="" />
+      <Label id="title" translation="[32,12]" width="540" height="40" color="0xFFFFFFFF" text="CommsUnit map" />
+      <Label id="counts" translation="[1346,4]" width="542" height="56" vertAlign="center" horizAlign="right" color="0xC8D3DAFF" text="" />
     </Rectangle>
     <Rectangle id="wxkey" visible="false" translation="[32,850]" width="430" height="76" color="0x141B21B4" />
     <Rectangle id="bottombar" translation="[0,1032]" width="1920" height="48" color="0x141B21C8">
       <Label id="help" translation="[32,8]" width="1300" height="32" color="0xC8D3DAFF" text="Arrows: move     Fast forward: zoom in     Rewind: zoom out     OK: home     Play/Pause or *: what to show" />
       <Label id="status" translation="[1300,8]" width="590" height="32" horizAlign="right" color="0xC8D3DAFF" text="" />
     </Rectangle>
-    <!-- 3.48.0: the clock (local time). Outside the top bar, so it stays when the bars fade, as a small dim label that changes place every minute -->
-    <Label id="clock" translation="[760,12]" width="400" height="40" horizAlign="center" color="0xFFFFFFFF" text="" />
+    <!-- 3.70.0: the clock as on CommsUnit's map, with the weather under it (drawClock). The panel fades with the bars; the clock stays, smaller and
+         dim, and changes place every minute. -->
+    <Group id="clockbg" visible="false" translation="[590,0]">
+      <Rectangle id="cbMain" width="740" height="100" color="0x141B21FF" />
+      <Rectangle id="cbFoot" width="704" height="18" color="0x141B21FF" />
+      <Poster id="cbL" width="18" height="18" uri="pkg:/images/corner_l.png" />
+      <Poster id="cbR" width="18" height="18" uri="pkg:/images/corner_r.png" />
+      <Rectangle id="cbLine" width="700" height="2" color="0x344652FF" />
+    </Group>
+    <Group id="clock" />
+    <Label id="meas" opacity="0" translation="[0,-300]" text="" />
     <!-- 3.50.0: Dim, chosen on the menu: over everything except the menu and messages, which fade by themselves (applyDim) -->
     <Rectangle id="night" width="1920" height="1080" color="0x000000FF" opacity="0" />
-    <Timer id="clockTick" repeat="true" duration="5" />
+    <Timer id="clockTick" repeat="true" duration="0.25" />
+    <Timer id="wxTick" repeat="true" duration="5" />
     <Rectangle id="menu" visible="false" translation="[1380,84]" width="500" height="888" color="0x141B21F2">
       <Label id="menuTitle" translation="[30,20]" width="440" height="40" color="0xFFFFFFFF" text="Show on the map" />
       <Group id="menuRows" translation="[0,80]" />
@@ -56,7 +62,7 @@
     <Animation id="barsOut" duration="1.5" repeat="false" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="topbar.opacity" />
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="bottombar.opacity" />
-      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="wxbar.opacity" />
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="clockbg.opacity" />
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="wxkey.opacity" />
     </Animation>
     <Timer id="lampTick" repeat="true" duration="0.05" />

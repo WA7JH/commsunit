@@ -142,7 +142,7 @@ namespace CommsUnit
             lock (gate)
             {
                 long now = Jobs.Now();
-                if (obs == null) return new Dictionary<string, object> { { "text", "Weather: waiting for the Tempest" }, { "short", "" } };
+                if (obs == null) return new Dictionary<string, object> { { "text", "Weather: waiting for the Tempest" }, { "lines", new List<string> { "Weather: waiting for the Tempest" } }, { "short", "" } };
                 double ageMin = (now - obsAt) / 60000.0;
                 Func<double, string> t = c => double.IsNaN(c) ? "?" : (us ? Math.Round(c * 9 / 5 + 32) : Math.Round(c)) + (us ? "°F" : "°C");
                 Func<double, string> w = ms => double.IsNaN(ms) ? "?" : (us ? Math.Round(ms * 2.23694) : Math.Round(ms * 3.6)).ToString();
@@ -165,7 +165,11 @@ namespace CommsUnit
                 // The TV's line holds about 95 characters: shorten the words, a step at a time, before anything is cut off.
                 foreach (var cut in new[] { new[] { "Weather: ", "" }, new[] { "% humidity", "% RH" }, new[] { "Wind ", "" }, new[] { "Rain today ", "Rain " }, new[] { " away", "" }, new[] { " inHg,", "" }, new[] { " hPa,", "" } })
                     if (text.Length > 95) text = text.Replace(cut[0], cut[1]);
-                return new Dictionary<string, object> { { "text", text }, { "rain", stale.Length > 0 ? "" : "Rain " + amt(rain) }, { "short", stale.Length > 0 ? "" : t(obs[7]) + " · " + (obs[2] < 0.3 ? "Calm" : dir + w(obs[2]) + (us ? " mph" : " km/h")) } };
+                // 3.70.0: the same in lines of up to 48 characters, for under the Roku's clock: a third line when there's more to say, and nothing cut off
+                var lines = new List<string>();
+                foreach (var p in parts.Concat(stale.Length > 0 ? new[] { stale.Trim(' ', '(', ')') } : new string[0]))
+                    if (lines.Count > 0 && lines[lines.Count - 1].Length + 3 + p.Length <= 48) lines[lines.Count - 1] += " · " + p; else lines.Add(p.Substring(0, 1).ToUpperInvariant() + p.Substring(1));
+                return new Dictionary<string, object> { { "text", text }, { "lines", lines }, { "rain", stale.Length > 0 ? "" : "Rain " + amt(rain) }, { "short", stale.Length > 0 ? "" : t(obs[7]) + " · " + (obs[2] < 0.3 ? "Calm" : dir + w(obs[2]) + (us ? " mph" : " km/h")) } };
             }
         }
         static double RainSinceLocked(long t0) { return hist.Where(x => x[0] >= t0).Sum(x => x[7]); }

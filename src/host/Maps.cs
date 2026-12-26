@@ -1217,7 +1217,7 @@ namespace CommsUnit
         }
 
         // ---- the Roku channel: the channel's files with this station's address and PIN, as the zip Roku installs
-        static readonly string[] RokuFiles = { "manifest", "source/main.brs", "components/MapScene.xml", "components/MapScene.brs", "components/Fetch.xml", "components/Fetch.brs", "images/icon_hd.png", "images/icon_fhd.png", "images/splash_fhd.png", "sounds/surf.mp3", "sounds/horn.wav", "sounds/plane.wav" };
+        static readonly string[] RokuFiles = { "manifest", "source/main.brs", "components/MapScene.xml", "components/MapScene.brs", "components/Fetch.xml", "components/Fetch.brs", "images/icon_hd.png", "images/icon_fhd.png", "images/splash_fhd.png", "images/corner_l.png", "images/corner_r.png", "sounds/surf.mp3", "sounds/horn.wav", "sounds/plane.wav" };
         public static string AddressFor(string rokuIp)
         {
             var pick = Settings.Get("rokuHost"); if (!string.IsNullOrEmpty(pick)) return pick;   // chosen in Configuration
