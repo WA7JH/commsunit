@@ -1021,6 +1021,7 @@ What's new in 3.71.0
 --------------------
 - Roku: the ambient sound no longer pauses about once a minute, when the surf repeated.
   It now comes from CommsUnit as one stream without an end.
+- Roku: each wave drains away softly. The hiss of some used to be cut off all at once.
 - Roku: the ship's horn and the airliner are heard now, far off and soft behind the
   surf, at random: a few minutes apart, never on a rhythm. Nothing starts suddenly.
   They no longer wait for ships or aircraft on the map, and there's no horn when the

@@ -21,16 +21,16 @@ body = lp(brown(n), 900); foam = bp(rng.standard_normal(n), 1800, 7000, 2); bed 
 env = np.zeros(n); fenv = np.zeros(n); at = 0.5
 while at < L + X:
     rise, wash = rng.uniform(2.5, 4.0), rng.uniform(4.5, 7.0); amp = rng.uniform(.55, 1.0)
-    seg = np.arange(int((rise + wash) * R)) / R
-    e = np.where(seg < rise, (seg / rise) ** 2.2, np.exp(-(seg - rise) / (wash / 3.2)))
-    f = np.where(seg < rise, (seg / rise) ** 6, np.exp(-(seg - rise) / (wash / 4.5)))
+    seg = np.arange(int((rise + wash + 14) * R)) / R; end = np.clip((rise + wash + 14 - seg) / 6, 0, 1)   # 3.71.0: drains away slowly; it used to be cut off, a hard stop before the next wave
+    e = np.where(seg < rise, (seg / rise) ** 2.2, (.92 * np.exp(-(seg - rise) / (wash / 3.2)) + .08 * np.exp(-(seg - rise) / 5)) * end)
+    f = np.where(seg < rise, (seg / rise) ** 6, (.93 * np.exp(-(seg - rise) / (wash / 4.5)) + .07 * np.exp(-(seg - rise) / 4)) * end)
     a = int(at * R); m = min(len(seg), n - a)
     env[a:a + m] += amp * e[:m]; fenv[a:a + m] += amp * f[:m]
     at += rng.uniform(6.5, 10.5)
 env = sg.savgol_filter(env, 2001, 2); fenv = sg.savgol_filter(fenv, 2001, 2)
-surf = .6 * body * (.08 + 1.2 * env) + .3 * foam * fenv + .18 * bed
+surf = .6 * body * (.08 + 1.2 * env) + .3 * foam * (.026 + fenv) + .18 * bed
 head, tail = surf[:X * R], surf[L * R:(L + X) * R]
-w = np.linspace(0, 1, X * R); loop = surf[:L * R].copy(); loop[:X * R] = head * w + tail * (1 - w)
+w = np.linspace(0, 1, X * R); loop = surf[:L * R].copy(); loop[:X * R] = head * np.sqrt(w) + tail * np.sqrt(1 - w)
 loop = norm(loop, -9)
 wf.write('/tmp/surf.wav', R, (loop * 32767).astype(np.int16))
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', '/tmp/surf.wav', '-ac', '1', '-b:a', '56k', out + '/surf.mp3'], check=True)
@@ -69,10 +69,15 @@ def loud(x):   # its loudest second
 S = rms(base)
 clips = [(1, at, horn(f, on, gap), db) for at, f, on, gap, db in [(4, 146, 3.4, 0, -7), (15, 131, 4.2, 0, -9), (23, 165, 3.0, 0, -10), (34, 123, 3.6, 2.4, -9), (44, 139, 4.6, 0, -11), (53, 156, 2.8, 2.0, -10)]]
 clips += [(2, at, airliner(d, fc, sd), db) for at, d, fc, sd, db in [(8, 40, 420, 11, -3), (21, 48, 340, 12, -3), (36, 36, 480, 13, -5), (50, 44, 380, 14, -4)]]
+def smooth(f):   # no hard stops: the hiss of the waves never drops more than a little in a tenth of a second
+    x = np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'mp3', '-i', '-', '-f', 's16le', '-ac', '1', '-'], input=b''.join(f), capture_output=True, check=True).stdout, '<i2') / 32768
+    y = bp(x, 2000, 7000)[R // 2:-R // 2]; y = y[:len(y) // 4410 * 4410].reshape(-1, 4410); l = 10 * np.log10((y ** 2).mean(1) + 1e-12); d = np.diff(l).min()
+    assert d > -4, f'a hard stop: {d:.1f} dB in 0.1 s'; return round(d, 1), round(l.min(), 1), round(l.max(), 1)
 three = np.tile(base, 3); surf_f = frames(three); recs = [(0, 0, surf_f[N:2 * N])]
 for i, (kind, at, x, db) in enumerate(clips):
     x = x / loud(x) * S * 10 ** (db / 20); y = three.copy(); p = T + int(at * R); y[p:p + len(x)] += x
     f = frames(y); a = p // FR - 2; b = min((p + len(x)) // FR + 6, len(f)); recs.append((kind, a - N, f[a:b]))
+print('surf: biggest drop in 0.1 s, softest, loudest (dB):', *smooth(surf_f)); [smooth(f) for _, _, f in recs]
 with open(pack, 'wb') as o:
     o.write(b'CUA1' + struct.pack('<i', len(recs)))
     for kind, at, f in recs: o.write(struct.pack('<iii', kind, at, len(f)) + struct.pack(f'<{len(f)}H', *map(len, f)) + b''.join(f))
