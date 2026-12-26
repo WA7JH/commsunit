@@ -551,7 +551,7 @@ sub drawItems()
                 ' CommsUnit's own map icon (72 px with the icon in the middle), turned to its heading if it has one
                 p.width = 72 : p.height = 72
                 p.translation = [-36, -36]
-                p.uri = m.base + "/icon/" + it.icon + ".png?" + m.pin
+                p.uri = m.base + "/icon/" + it.icon + ".png?i=2&" + m.pin   ' i: raised with new pictures, so the Roku doesn't show the ones it kept
                 if it.rot <> invalid then
                     p.scaleRotateCenter = [36, 36]
                     p.rotation = -(it.rot * 3.14159265 / 180.0)

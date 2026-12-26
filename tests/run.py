@@ -322,6 +322,13 @@ def main(browser, a, b):
         z = zipfile.ZipFile(io.BytesIO(c.raw('/roku-channel.zip'))); names = z.namelist(); used = set(re.findall(r'pkg:/((?:images|sounds)/[\w.]+)', ''.join(z.read(n).decode() for n in names if n.endswith(('.xml', '.brs', 'manifest'))))); assert len(used) >= 6 and used <= set(names), used - set(names)
         c.proc.terminate(); c.proc.wait()
 
+    @check('the Roku: its APRS icons are the ones the page draws')
+    def _():
+        import hashlib, zipfile
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'); z = zipfile.ZipFile(os.path.join(root, 'icons.zip')); t = json.loads(z.read('ships.json'))
+        with open(os.path.join(root, 'ui', '26b-aprs-icons.js'), 'rb') as f: assert t['drawn'] == hashlib.sha256(f.read().replace(b'\r\n', b'\n')).hexdigest(), 'run tools/make_icons.py: the APRS icons changed'
+        sh = a.api('/api/share', {'action': 'set', 'on': True, 'port': free()}); assert urllib.request.urlopen(f"http://127.0.0.1:{sh['port']}/icon/sym-2f-3b.png?i=2&pin={sh['pin']}").read() == z.read('sym-2f-3b.png') and '/C' in t['aprsTurn']
+
     @check('the Roku: its ambient sound is one stream that goes on, with a horn and an airliner in it')
     def _():
         import struct

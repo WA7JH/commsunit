@@ -1026,6 +1026,9 @@ What's new in 3.71.0
   surf, at random: a few minutes apart, never on a rhythm. Nothing starts suddenly.
   They no longer wait for ships or aircraft on the map, and there's no horn when the
   sound is turned on.
+- Roku: the new APRS icons from 3.67.0, as on CommsUnit's map. They stand still on the
+  TV: no flickering campfire, and no lit windows at night. Canoes, boats, ATVs and
+  snowmobiles turn to the direction they're going.
 - Press Install on Roku again to get it (Configuration > Station > Share the map).
 
 What's new in 3.70.0

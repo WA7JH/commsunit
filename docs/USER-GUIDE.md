@@ -896,7 +896,7 @@ On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms 
 
 ### Symbols and drawings
 
-Stations and objects use the full APRS symbol set. Nearly all of it is drawn in CommsUnit's own style (3.67), to read well at map size on the dark and light maps. The standard picture (the aprs.fi set by OH7LZB) stays for logos and emblems, such as the Red Cross, and on the Roku. What goes out on the air is the same symbol code as always, so other programs show their own picture for it.
+Stations and objects use the full APRS symbol set. Nearly all of it is drawn in CommsUnit's own style (3.67), to read well at map size on the dark and light maps. The standard picture (the aprs.fi set by OH7LZB) stays for logos and emblems, such as the Red Cross. The Roku shows the same icons since 3.71, standing still and without lit windows at night. What goes out on the air is the same symbol code as always, so other programs show their own picture for it.
 
 - **Both pictures:** a station's or object's window shows CommsUnit's drawing, and under the name the standard symbol with its name and code. When you choose a symbol (the setup guide, Station, Beacon and Add object), each box shows CommsUnit's drawing on the left and the standard one on the right.
 - **Buildings** (house, hospital, fire station, school and others): their windows light up at night. **Light brightness** under APRS sets the glow.

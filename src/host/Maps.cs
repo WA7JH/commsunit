@@ -1421,6 +1421,8 @@ namespace CommsUnit
             if (Has(name)) it["icon"] = name;
             string key = tab + c;
             if (course >= 0 && (List("vehSym").Contains(key) || List("apacSym").Contains(key))) it["rot"] = course;
+            // 3.71.0: canoes, boats, ATVs and snowmobiles turn too, once they move, as on the page
+            object sp; if (course >= 0 && List("aprsTurn").Contains(key) && it.TryGetValue("spd", out sp) && sp != null && Convert.ToDouble(sp) >= 3) it["rot"] = course;
             // 3.44.3: a repeater tower's lights flash on the TV too: the white strobe by day, the red beacons at night
             if (key == "/r" && it.ContainsKey("lat") && Has("twr-night") && Has("twr-day"))
             {
