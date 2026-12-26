@@ -45,19 +45,19 @@ def frames(x):
         assert raw[i] == 0xFF and raw[i + 1] == 0xFB and raw[i + 2] >> 4 == 6, 'not an 80 kbit/s MP3 frame'
         k = 144 * 80000 // R + (raw[i + 2] >> 1 & 1); r.append(raw[i:i + k]); i += k
     return r
-def far(x, f, wet):   # over the water: the highs gone, and a long soft echo
-    ir = np.random.default_rng(3).standard_normal(int(4.5 * R)) * np.exp(-np.arange(int(4.5 * R)) / R / 1.1); ir *= np.clip(np.arange(len(ir)) / (.25 * R), 0, 1); ir = lp(ir, f * .8, 2); ir /= np.sqrt((ir ** 2).sum())
-    y = lp(np.concatenate([x, np.zeros(len(ir))]), f, 2); e = sg.fftconvolve(x, ir)[:len(y)]
-    return y + wet * np.pad(e, (0, len(y) - len(e)))
-def horn(f0, on, gap=0):   # one long blast, or two, that swells in and dies away: nothing starts suddenly
-    x = np.zeros(0)
-    for k in range(2 if gap else 1):
-        n = int((on + 2.2) * R); t = np.arange(n) / R
-        f = f0 * (1 - .02 * np.exp(-t / .5)) * (1 + .0015 * np.sin(2 * np.pi * 3.1 * t)); ph = 2 * np.pi * np.cumsum(f) / R
-        y = sum(np.sin(h * ph + h) / h ** .7 for h in range(1, 7)) + .6 * sum(np.sin(h * 1.26 * ph) / h ** .8 for h in range(1, 5))
-        env = np.sin(np.pi / 2 * np.clip(t / 1.1, 0, 1)) ** 2 * np.where(t < on, 1, np.exp(-(t - on) / .5)) * np.clip((on + 2.2 - t) / .5, 0, 1)
-        x = np.concatenate([x, y * env, np.zeros(int(gap * R) if k == 0 else 0)])
-    return far(x, 520, .8)
+def horn(f0, on, gap=0):   # one long blast, or two, heard over the water: it swells in, rings on and dies away; nothing starts suddenly
+    # The ringing is in each tone's own loudness. A real echo laid over it met the tones out of step, and they wobbled and dropped out.
+    n = int(((on + gap + 2) * (2 if gap else 1) + 9) * R); t = np.arange(n) / R; dry = np.zeros(n)
+    for a in ([0, on + gap + 2] if gap else [0]):
+        u = t - a; dry += np.sin(np.pi / 2 * np.clip(u / 1.4, 0, 1)) ** 2 * np.cos(np.pi / 2 * np.clip((u - on) / 1.2, 0, 1)) ** 2
+    ring = sg.lfilter([1 / (1.3 * R)], [1, -np.exp(-1 / (1.3 * R))], dry); env = .6 * dry + .4 * ring
+    y = np.zeros(n)
+    for k, g in [(h, h ** -.7) for h in range(1, 7)] + [(1.25 * h, .6 * h ** -.8) for h in range(1, 4)]:   # a chord whose tones don't beat
+        f = k * f0; y += g / (1 + (f / 480) ** 2) * np.sin(2 * np.pi * f * t + 2.4 * k)
+    return y * env * np.clip((t[-1] - t) / 3, 0, 1)
+def steady(x, on):   # no wobble: while it should be steady its loudness only drifts
+    l = 10 * np.log10(sg.fftconvolve(x ** 2, np.hanning(R // 10) / np.hanning(R // 10).sum(), 'same')[int(1.5 * R):int(on * R)]); d = np.abs(l[R // 10:] - l[:-R // 10]).max()
+    assert d < 1, f'the horn wobbles: {d:.1f} dB in 0.1 s'; return d
 def airliner(d, fc, seed):   # a low rumble that takes a long time to come and go, rolling a little as it does at a distance
     g = np.random.default_rng(seed); n = int(d * R); t = np.arange(n) / R; c = .47 * d
     x = np.cumsum(g.standard_normal(n)); x = bp(x, 70, fc, 2); x /= x.std()
@@ -73,6 +73,7 @@ def smooth(f):   # no hard stops: the hiss of the waves never drops more than a 
     x = np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'mp3', '-i', '-', '-f', 's16le', '-ac', '1', '-'], input=b''.join(f), capture_output=True, check=True).stdout, '<i2') / 32768
     y = bp(x, 2000, 7000)[R // 2:-R // 2]; y = y[:len(y) // 4410 * 4410].reshape(-1, 4410); l = 10 * np.log10((y ** 2).mean(1) + 1e-12); d = np.diff(l).min()
     assert d > -4, f'a hard stop: {d:.1f} dB in 0.1 s'; return round(d, 1), round(l.min(), 1), round(l.max(), 1)
+print('horns: most change in 0.1 s while steady (dB):', *(round(steady(horn(f, on, gap), on), 2) for f, on, gap in [(146, 3.4, 0), (131, 4.2, 0), (165, 3.0, 0), (123, 3.6, 2.4), (139, 4.6, 0), (156, 2.8, 2.0)]))
 three = np.tile(base, 3); surf_f = frames(three); recs = [(0, 0, surf_f[N:2 * N])]
 for i, (kind, at, x, db) in enumerate(clips):
     x = x / loud(x) * S * 10 ** (db / 20); y = three.copy(); p = T + int(at * R); y[p:p + len(x)] += x
