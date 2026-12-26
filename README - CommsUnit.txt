@@ -1017,6 +1017,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.69.0
+--------------------
+- A small sky view in the top bar, left of the clock, when this computer has a GPS:
+  the satellites overhead, the fix, and how many are in use. Amber with no fix, red
+  when the GPS is unplugged. Click it for the GPS window.
+
 What's new in 3.68.1
 --------------------
 - A GPS that's unplugged and plugged into another USB socket is found again on its new

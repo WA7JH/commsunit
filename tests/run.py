@@ -504,6 +504,14 @@ def main(browser, a, b):
         assert {(s['s'], s['n']) for s in x['sats'] if s['use']} == {('G', 5), ('G', 12), ('G', 18), ('G', 25), ('R', 66), ('R', 76), ('R', 82)} and len(x['sats']) == 8, x['sats']
         p = a.api('/api/stationpos'); assert abs(p['lat'] - 47.6512) < 1e-4, ('the station did not move', p); wait(lambda: abs((ev('()=>MY.lat') or 0) - 47.6512) < 1e-4, 'the window did not follow')
         ev("()=>{go('setup');CFM.show('radio');CONN.load();CFM.openSection('GPS')}"); wait(lambda: ev("()=>$$('#gpsSky .sat').length") == 8, 'no satellites drawn'); assert ev("()=>$('#gpsPanel').scrollWidth<=$('#gpsPanel').clientWidth+1"), 'too wide'
+        # the small sky view in the top bar: the same satellites, and the bar is as tall as without it, on every page and width
+        sky = lambda: ev("()=>{const b=$('#chipSky');return b.hidden?null:[b.innerHTML.replace(/<svg.*<\\/svg>/,'').replace(/<br>/g,' ').replace(/<[^>]*>/g,'').replace(/\\s+/g,' ').trim(),b.className.trim(),b.querySelectorAll('circle').length-2]}"); wait(lambda: sky() == ['3D fix 7 of 8', 'skyb', 8], f'the top bar: {sky()}')
+        for w in (1920, 1366, 1100, 1000, 700, 390):
+            pa.set_viewport_size({'width': w, 'height': 768})
+            for g_ in ('station', 'map', 'setup', 'winlink'):
+                ev('p=>go(p)', g_); pa.wait_for_timeout(250); r = ev("()=>{const t=$('.top'),b=$('#chipSky'),x=b.getBoundingClientRect(),c=$('#chipClock').getBoundingClientRect(),m=t.getBoundingClientRect(),h=t.offsetHeight,k=t.className;b.hidden=true;t.className='top';const o=t.offsetHeight;b.hidden=false;t.className=k;return [h,o,x.width>0&&x.left>=m.left&&x.right<=m.right+1&&(x.right<=c.left+1||x.bottom<=c.top+7)]}"); assert r[0] <= r[1] and r[2], (w, g_, r)
+                if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + f'top-{w}-{g_}.png', clip={'x': 0, 'y': 0, 'width': w, 'height': 180})
+        pa.set_viewport_size({'width': 1366, 'height': 768}); ev("()=>go('station')"); pa.click('#chipSky'); wait(lambda: pa.is_visible('#gpsSky'), 'a click did not open the GPS window')
         ev("()=>$('[data-sat=G12]').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); assert 'GPS 12: 55° above the horizon, toward the SE. Signal 44 dB, in use.' == pa.inner_text('#gpsInfo'), pa.inner_text('#gpsInfo')
         wait(lambda: '7 satellites in use' in (ev("()=>($(`[data-conn='feed:GPS']`)||{}).textContent") or ''), 'no card')
         if os.environ.get('SHOT'): pa.set_viewport_size({'width': 1366, 'height': 1700}); pa.wait_for_timeout(500); pa.locator('#gpsPanel').screenshot(path=os.environ['SHOT'] + 'gps.png'); pa.set_viewport_size({'width': 1366, 'height': 768})
@@ -523,8 +531,8 @@ def main(browser, a, b):
         put(47.1, -122.1, fix=False); wait(lambda: not g()['fix'], 'still a fix', 20); assert abs(a.api('/api/stationpos')['lat'] - 47.6542) < 1e-3; wait(lambda: not gb().get('time'), 'time still offered', 40)
         # not shared: the linked copy has only the fixed place
         a.api('/api/gpsfeed', {'share': False}); wait(lambda: not gb().get('has') and 'lat' not in gb(), 'still shared', 40)
-        os.remove(nmea); wait(lambda: g()['state'] == 'lost', 'unplugged was not noticed', 20)
-        a.api('/api/gpsfeed', {'com': '', 'share': True, 'clock': 'warn'}); assert a.api('/api/stationpos') == home, 'the station did not go back'
+        wait(lambda: sky()[:2] == ['⚠ No fix 8 in view', 'skyb warn'], f'no fix: {sky()}'); os.remove(nmea); wait(lambda: g()['state'] == 'lost', 'unplugged was not noticed', 20); wait(lambda: sky()[1:] == ['skyb bad', 0] and 'Unplugged' in sky()[0], f'unplugged: {sky()}')
+        a.api('/api/gpsfeed', {'com': '', 'share': True, 'clock': 'warn'}); assert a.api('/api/stationpos') == home, 'the station did not go back'; wait(lambda: sky() is None, 'still in the top bar')
 
     @check('plugged in: the GPS is followed to another port, a cable is only suggested, and new devices show at once')
     def _():

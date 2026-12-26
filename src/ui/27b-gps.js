@@ -10,6 +10,7 @@ const GPSF = {
   async load(){ let r; try { r = await api('/api/gpsfeed'); } catch(e){ return; } this.take(r); },
   take(r){
     const was = this.said, now = JSON.stringify([this.status.call({d:r}), r.hint]); this.d = r; this.said = now; this.apply(); if (this.shown()) this.render();
+    this.mini();
     if (was && was !== now && $('#connPanel') && $('#connPanel').offsetParent) this.recard();
     const c = r.clock, bad = c.off != null && Math.abs(c.off) > 1000 && r.cfg.clock === 'warn';
     if (bad && !this.warned) { this.warned = true; toast('This computer\'s clock is ' + this.offText(c.off) + ', by ' + (c.src === 'this GPS' ? 'the GPS' : 'the GPS at ' + c.src) + '. See Configuration, Connections, GPS.', true); } if (!bad) this.warned = false;
@@ -58,6 +59,23 @@ const GPSF = {
     if (this.on()) { const [k, t] = this.status(); out.push(card('GPS', 'Position and time', 'Receiver on ' + esc(d.cfg.com), 'radio:GPS', `<span class="${k}" data-hint="${esc(d.hint || '')}">${esc(t)}</span>${this.useBtn(d.hint)}`, d.state !== 'ok')); }
     else this.peersWith().slice(0, 1).forEach(p => out.push(card('GPS from ' + esc(p.name), 'Position and time', 'Shared by a linked CommsUnit', 'radio:GPS', `<span class="${p.gps.fix ? 'ok' : 'bad'}">● ${esc(this.peerLine(p))}</span>`, !p.gps.fix)));
     return out.join('');
+  },
+  // ---- 3.69.0: the small sky view in the top bar, left of the clock. Only for a GPS on this computer: a linked one doesn't send its satellites.
+  mini(){
+    const b = $('#chipSky'), d = this.d; if (!b) return; if (!this.on()) { if (!b.hidden) { b.hidden = true; this.fit(); } return; }
+    const ok = d.state === 'ok', sats = ok ? d.sats.filter(s => s.el >= 0 && s.az >= 0) : [], n = d.sats.length, use = d.sats.filter(s => s.use).length;
+    const [k, a, t] = d.state === 'lost' ? ['bad', '⚠ Unplugged', d.cfg.com] : d.state === 'starting' ? ['', 'GPS', 'Starting…'] : !ok ? ['bad', '⚠ GPS', 'Not working'] : !d.fix ? ['warn', '⚠ No fix', n + ' in view'] : ['', d.mode === 3 ? '3D fix' : d.mode === 2 ? '2D fix' : 'Fix', use + ' of ' + n];
+    const tip = 'GPS: ' + (d.state === 'lost' ? 'unplugged (' + d.cfg.com + ')' : d.state === 'starting' ? 'starting' : !ok ? d.detail : !d.fix ? 'no fix, ' + n + ' satellites in view' : a + ', ' + use + ' of ' + n + ' satellites in use') + '. Click for the GPS window.';
+    const h = `<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="${k ? 21.5 : 22}" fill="#0E2036" stroke="${k === 'bad' ? '#F26B5B' : k ? '#F0B03C' : '#4A6C99'}" stroke-width="${k ? 2 : 1}"/><circle cx="23" cy="23" r="11" fill="none" stroke="#2E4A6F"/><path d="M23 1V45M1 23H45" stroke="#2E4A6F"/>`
+      + sats.map(s => { const r = 19.5 * (90 - s.el) / 90, z = s.az * Math.PI / 180, c = (this.SYS[s.s] || [0, '#A3B5CE'])[1]; return `<circle cx="${(23 + r * Math.sin(z)).toFixed(1)}" cy="${(23 - r * Math.cos(z)).toFixed(1)}" r="2.6" fill="${s.use && d.fix ? c : '#0E2036'}" stroke="${c}"/>`; }).join('') + `</svg><span><b>${esc(a)}</b><br><small>${esc(t)}</small></span>`;
+    if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; b.className = 'skyb ' + k; } if (b.title !== tip) { b.title = tip; b.setAttribute('aria-label', tip); }
+    const w = a + t.length; if (b.hidden || this.fitW !== w) { b.hidden = false; this.fitW = w; this.fit(); }
+  },
+  // The top bar stays as tall as it is without the sky view: its words go first, then the line under the page's name is shortened
+  fit(){
+    const b = $('#chipSky'), e = $('.top'), sub = $('#pageSub'); if (!b || !e.offsetHeight) return; const step = i => { [1, 2, 3].forEach(j => e.classList.toggle('sky' + j, j === i)); };
+    step(0); sub.title = ''; if (b.hidden) return; b.hidden = true; const tall = e.offsetHeight; b.hidden = false;
+    for (let i = 0; i < 4; i++) { step(i); if (e.offsetHeight <= tall) break; } if (sub.scrollHeight > sub.clientHeight + 2) sub.title = sub.textContent;
   },
   // ---- its window
   ports(){
@@ -118,5 +136,8 @@ $('#gpsGpx').onclick = async () => {
     const path = r.unsupported ? 'track.gpx' : r.path; if (!path) return; await api('/api/write', {path, text:t.text}); toast('Saved ' + path);
   } catch(e){ toast(e.message, true); }
 };
+$('#chipSky').onclick = () => { go('setup'); CFM.show('radio'); CFM.openSection('GPS'); GPSF.load(); };
+new MutationObserver(() => GPSF.fit()).observe($('#pageSub'), {childList:true, characterData:true, subtree:true});
+{ let w = ''; new ResizeObserver(() => { const n = [$('.top'), $('#topChips'), $('#chipClock')].map(e => e.offsetWidth).join(); if (n !== w) { w = n; GPSF.fit(); } }).observe($('.top')); new ResizeObserver(() => GPSF.fit()).observe($('#chipClock')); }
 setTimeout(() => { GPSF.load().then(() => { try { if ($('#connPanel').offsetParent) CONN.render(); } catch(e){ QUIET(e); } GPSF.loop(); }); }, 1800);
 
