@@ -358,6 +358,7 @@ const MAP = {
             + (e.vr != null && Math.abs(e.vr) >= 200 ? ` <span class="pp-u">${e.vr > 0 ? 'climbing' : 'descending'} ${Math.abs(e.vr).toLocaleString()} ft/min</span>` : e.vr != null ? ' <span class="pp-u">level</span>' : '') : '')
         + row('Speed', spd) + row('Heading', e.course!=null ? e.course+'° '+compass(e.course) : '') + row('Distance', dist)
         + row('Heard on', (e.bands||[]).length ? e.bands.map(b => b==='uat' ? '978 MHz UAT' : '1090 MHz').join(' and ') : e.rb ? 'Ground rebroadcast (TIS-B / ADS-R)' : '')
+        + row('Marked by', !em && e.role && e.role !== 'hl' && e.why ? {mine:'Your tag <a href="#" data-acuntag="' + esc(e.hex) + '">Remove</a>', shared:'A linked station\'s tag', owner:'The owner\'s name', call:'Its callsign or address'}[e.why] || '' : '')
         + row('Airline', al && role ? esc(al) : '')
         + row('Squawk', e.sq ? esc(e.sq) + (SQ_MEAN[e.sq] ? ` <span class="pp-u">${SQ_MEAN[e.sq]}</span>` : '') : '')
         + row('Tail', e.n && e.n!==e.label ? esc(e.n) : '') + row('Aircraft', e.model ? esc(titleCase(e.model)) : '')

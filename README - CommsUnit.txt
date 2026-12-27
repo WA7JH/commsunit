@@ -1017,6 +1017,34 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.73.0
+--------------------
+- Forms: ICS forms and Winlink's forms are one page now, called Forms. Start a form from
+  one list you can search. Star the ones you use most: they stay at the top, in the
+  order you drag them to. Winlink's version of a form we have isn't listed twice.
+- Sending a form by Winlink: the form goes to Sent, once, and says where it is: in the
+  Outbox, sent and when, or what went wrong. Send now and Fix the password are right
+  there. Take it back makes it a draft again. It used to be filed as another draft.
+- Winlink Express opens our forms. 17 of them go out with Winlink's own attachment, and
+  the same forms from Winlink Express open on our page. The date and time are in the
+  subject, so an updated form is easy to tell from the one before.
+- One operational period for an incident: set it once and it's on every new form and
+  draft. Next period moves it along. Sent forms and net logs keep their own times.
+- Package an incident: every form in one printout with a cover, or one .zip file that
+  another CommsUnit can open. Drafts are in it, marked DRAFT.
+- Delete an incident with its forms, or a draft from the list (with Undo).
+- ICS forms: every time is 24-hour, on screen, in print and in messages, whatever clock
+  Windows or App behavior is set to. Type 1930, 930 or 7:30 pm and it becomes 19:30,
+  09:30 or 19:30. Date and time boxes have a Now button.
+- Winlink's own forms are dark like CommsUnit and fit the width of the page. White paper
+  and Full size switch that.
+- Winlink settings: Test Winlink checks the callsign, Pat, the password, the server and
+  the login, and says how to fix what fails. It doesn't transmit.
+- An aircraft marked police, medical and so on now says why: your tag, a linked station's
+  tag, the owner's name, or its callsign or address. Remove takes your own tag off.
+- Demo Mode is out of the menu until you turn it on in Configuration, App behavior.
+- Fixed: white scroll bars, and the Send row covering a form's last boxes.
+
 What's new in 3.72.0
 --------------------
 - Winlink forms: a new page in the side menu with the forms Winlink Express uses: ICS,

@@ -257,6 +257,21 @@ const formTag = type => (FORMDEFS[type] || {}).tag || (/^\d/.test(type) ? 'ICS '
 // FORMDEFS's numeric keys come first in any object, so the list order is worked out: 201, 202, ... 205, 205A, 206 ...
 // The local date (YYYY-MM-DD): toISOString gives the UTC date, which is tomorrow on a West Coast evening.
 const localDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// 3.72.1: times on the ICS forms are 24-hour, whatever Windows or App behavior say. Typing 1930, 930 or 7:30 pm gives 19:30.
+const T24 = {
+  at(d){ return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); },
+  hm(h, m, ap){ h = +h; m = +(m || 0); if (ap) { if (h < 1 || h > 12) return null; h = h % 12 + (/p/i.test(ap) ? 12 : 0); } return h < 24 && m < 60 ? String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') : null; },
+  AP:/\b(\d{1,2})(?::?([0-5]\d))?\s*([ap])\.?m\b\.?/gi,
+  one(s){   // a box or column that holds only a time; null when it isn't one
+    const v = s.trim(), a = /^(\d{1,2})(?::?(\d\d))?\s*([ap])\.?(?:m\.?)?$/i.exec(v), b = /^(\d{1,2}):?(\d\d)$/.exec(v) || /^(\d{1,2})$/.exec(v);
+    return a ? this.hm(a[1], a[2], a[3]) : b ? this.hm(b[1], b[2]) : null;
+  },
+  within(s){   // a date and time, or a time among other words: only what's clearly a time changes. 20261226133150 is a date and time too
+    s = s.replace(/^\s*(20\d\d)(\d\d)(\d\d)[ T]?([01]\d|2[0-3])([0-5]\d)([0-5]\d)?\s*$/, '$1-$2-$3 $4:$5');
+    return s.replace(this.AP, (x, h, m, ap) => this.hm(h, m, ap) || x).replace(/^(\s*\d{4}-\d\d-\d\d)[ T]+(\d{1,2}):?(\d\d)\s*$/, (x, d, h, m) => { const v = this.hm(h, m); return v ? d + ' ' + v : x; });
+  },
+  ONLY:/^(Time|Time In|Time Out|Start Time|Check in|Check out)$/, SOME:/\bTime\b|^ETA$/, NOT:/^Travel Time/
+};
 const FORMORDER = () => Object.keys(FORMDEFS).sort((a, b) => (parseInt(a) || 1e6) - (parseInt(b) || 1e6) || a.localeCompare(b));
 // 3.72.0: incidents. Forms are kept together by their incident name. An incident may have a state mission number (Washington's
 // Emergency Management Division gives one), which goes after the name on every form: "Windstorm, Mission 26-1234". It often
@@ -264,7 +279,51 @@ const FORMORDER = () => Object.keys(FORMDEFS).sort((a, b) => (parseInt(a) || 1e6
 const INC = {
   l:[],
   load(){ try { const v = JSON.parse(localStorage.getItem('dws.incidents') || '[]'); if (Array.isArray(v)) this.l = v.filter(x => x && x.name); } catch(e){ QUIET(e); } },
-  keep(){ try { localStorage.setItem('dws.incidents', JSON.stringify(this.l.slice(0, 200))); } catch(e){ QUIET(e); } },
+  keep(){ const j = JSON.stringify(this.l.slice(0, 200)); try { localStorage.setItem('dws.incidents', j); } catch(e){ QUIET(e); } if (this.sent !== j) { this.sent = j; api('/api/settings', {formInc:j}).catch(() => {}); } },
+  sync(j){ this.sent = j || ''; try { const v = JSON.parse(j || '[]'); if (Array.isArray(v) && v.length) { const ids = new Set(v.filter(x => x && x.name).map(x => this.id(x.name))); this.l = v.filter(x => x && x.name).concat(this.l.filter(x => !ids.has(this.id(x.name)))); } } catch(e){ QUIET(e); } if (this.l.length) this.keep(); FORMS.render(); },
+  // 3.73.0: one operational period for the incident, {df, tf, dt, tt}. Which boxes hold it on this form; a net log and the EMD-078 have times of their own.
+  boxes(type){
+    const def = FORMDEFS[type]; if (!def || type === 'NETLOG' || type === 'EMD078' || type === '209') return null; const has = k => def.fields.some(f => f.k === k);
+    if (has('2df')) return {df:'2df', dt:'2dt', tf:'2tf', tt:'2tt'}; if (has('3df')) return {df:'3df', dt:'3dt', tf:'3tf', tt:'3tt'};
+    if (type === '215' || type === '215A') return {f:'4f', t:'4t'}; if (type === '309' || type === '230CG') return {f:'2f', t:'2t'}; return type === '208HM' ? {one:'3'} : null;
+  },
+  perText(p){ return p ? [p.df, p.tf].filter(Boolean).join(' ') + ' to ' + [p.dt, p.tt].filter(Boolean).join(' ') : ''; },
+  perPut(type, p, d){ const b = this.boxes(type); if (!b || !p) return; if (b.one) d[b.one] = this.perText(p); else if (b.f) { d[b.f] = [p.df, p.tf].filter(Boolean).join(' '); d[b.t] = [p.dt, p.tt].filter(Boolean).join(' '); } else ['df', 'dt', 'tf', 'tt'].forEach(k => { d[b[k]] = p[k] || ''; }); },
+  perGet(type, d){ const b = this.boxes(type); if (!b || b.one) return null; const v = b.f ? [[...(d[b.f] || '').split(' '), ''], [...(d[b.t] || '').split(' '), '']] : null, p = v ? {df:v[0][0], tf:v[0][1], dt:v[1][0], tt:v[1][1]} : {df:d[b.df], tf:d[b.tf], dt:d[b.dt], tt:d[b.tt]}; Object.keys(p).forEach(k => { p[k] = (p[k] || '').trim(); }); return p; },
+  same(a, b){ return !!a && !!b && ['df', 'tf', 'dt', 'tt'].every(k => (a[k] || '') === (b[k] || '')); },
+  // a draft takes the incident's period unless it was given one of its own
+  perFill(type, d, fresh){
+    const x = this.get((d[this.key(type)] || '')), p = x && x.per; if (!p) return; const mine = this.perGet(type, d), empty = !mine || !(mine.tf || mine.dt || mine.tt);
+    if (fresh || empty || (x.perWas || []).some(w => this.same(w, mine))) this.perPut(type, p, d);
+  },
+  setPer(x, p, next, quiet){ if (x.per && !next && !this.same(x.per, p)) x.perWas = (x.perWas || []).concat(x.per).slice(-10); x.per = p; x.perWas = (x.perWas || []).filter(w => !this.same(w, p)); this.keep(); if (!next) this.perDrafts(x); FORMS.render(); if (!quiet) FORMS.renamed(); },
+  // drafts are saved with it right away, so they keep it when the next period starts
+  async perDrafts(x){
+    for (const f of this.forms(x.name).filter(f => f.dir === 'draft' && this.boxes(f.type))) {
+      const d = JSON.parse(JSON.stringify(f.data || {})), was = JSON.stringify(d); this.perFill(f.type, d); if (JSON.stringify(d) === was) continue; f.data = d;
+      try { FORMS.onEvent(await api('/api/forms', {action:'save', id:f.id, type:f.type, subject:f.subject, data:d, to:''})); } catch(e){ toast(e.message, true); return; }
+    }
+  },
+  perBox(open){
+    const b = $('#fmPerBox'), x = this.get(this.cur); b.hidden = !open; $('#fmPer').setAttribute('aria-expanded', String(!!open)); if (!open) return; if (!x) { b.hidden = true; toast('Choose or add an incident first.', true); return; } const p = x.per || {df:localDay(new Date())};
+    b.innerHTML = `<span>From</span><input type="date" id="fpDf" aria-label="From, date" value="${esc(p.df || '')}"><input type="text" id="fpTf" aria-label="From, time" placeholder="HH:MM" value="${esc(p.tf || '')}"><span>To</span><input type="date" id="fpDt" aria-label="To, date" value="${esc(p.dt || '')}"><input type="text" id="fpTt" aria-label="To, time" placeholder="HH:MM" value="${esc(p.tt || '')}"><div class="fb"><button class="btn sm primary" type="button" id="fpSave">Use on every form</button>${x.per && x.per.dt && x.per.tt ? '<button class="btn sm ghost" type="button" id="fpNext" title="The next period, as long as this one. Forms you already have keep theirs.">Next period</button>' : ''}<button class="btn sm ghost" type="button" id="fpNo">Close</button></div><span style="grid-column:1/-1" class="muted">Goes on new forms and your drafts. Sent forms and net logs keep their own times.</span>`;
+  },
+  perSave(){
+    const x = this.get(this.cur), tm = id => { const v = $(id).value.trim(); return v ? T24.one(v) : ''; }, p = {df:$('#fpDf').value, tf:tm('#fpTf'), dt:$('#fpDt').value, tt:tm('#fpTt')};
+    if (p.tf === null || p.tt === null) { toast('That isn\'t a time. Use 24-hour time, like 18:00.', true); return; } if (p.df && p.dt && p.df + ' ' + p.tf > p.dt + ' ' + p.tt) { toast('The period ends before it starts.', true); return; }
+    this.setPer(x, p); this.perBox(false); toast('Forms for ' + x.name + ' now say ' + this.perText(p) + '.');
+  },
+  perNext(){
+    const x = this.get(this.cur), p = x.per, at = (d, t) => new Date(d + 'T' + (t || '00:00')).getTime(), a = at(p.df, p.tf), b = at(p.dt, p.tt); if (!(b > a)) { toast('This period needs a start and an end first.', true); return; } const e = new Date(b + (b - a));
+    this.setPer(x, {df:p.dt, tf:p.tt, dt:localDay(e), tt:T24.at(e)}, true); this.perBox(true); toast('Next period: ' + this.perText(x.per) + '. Forms you already have keep theirs.');
+  },
+  forms(name){ return FORMS.list.filter(f => this.id(this.of(f)) === this.id(name)); },
+  async remove(){
+    const x = this.get(this.cur); if (!x) { toast('Choose an incident first.', true); return; } const l = this.forms(x.name), n = l.length, out = l.filter(f => /^(out|review)$/.test(f.wlBox || '')).length;
+    if (n && !await ASK.yes('Delete ' + this.full(x.name) + ' and its ' + n + ' form' + (n === 1 ? '' : 's') + '?\n\nThey go from this station for good. Copies already sent stay where they are.' + (out ? ' ' + out + ' still waiting in the Winlink Outbox will go out.' : '') + ' To keep a copy, use Package first.', 'Delete')) return;
+    try { if (n) await api('/api/forms', {action:'deleteAll', ids:l.map(f => f.id)}); } catch(e){ toast(e.message, true); return; }
+    FORMS.list = FORMS.list.filter(f => !l.includes(f)); this.l = this.l.filter(y => y !== x); this.cur = ''; this.keep(); if (FORMS.cur && FORMS.draft && !FORMS.cur.id) { FORMS.cur = null; FORMS.draft = null; } if (!FORMS.cur || l.some(f => f.id === FORMS.cur.id)) FORMS.blank(); FORMS.render(); toast(x.name + ' is gone' + (n ? ', with ' + n + ' form' + (n === 1 ? '' : 's') : '') + '.');
+  },
   parse(s){ s = String(s || '').trim().replace(/\s+/g, ' '); const m = /^(.*?),? *Mission(?: (?:No\.?|Number|#))? *#?([A-Z0-9][A-Z0-9-]*\d[A-Z0-9-]*)$/i.exec(s); return m && m[1] ? {name:m[1], mission:m[2].toUpperCase()} : {name:s, mission:''}; },
   id(name){ return name.toLowerCase(); },
   get(name){ return this.l.find(x => this.id(x.name) === this.id(this.parse(name).name)); },
@@ -278,6 +337,7 @@ const INC = {
   fill(type, d){   // the name and number as this form wants them: the state's form has a box for each
     const k = this.key(type), def = FORMDEFS[type], v = (d[k] || '').trim(); if (!v) return d;
     const x = this.learn(v, def.msn && d[def.msn]); if (def.msn) { d[k] = x.name; const n = (d[def.msn] || '').trim().toUpperCase(); if (!n || (x.was || []).includes(n)) d[def.msn] = x.mission || ''; } else d[k] = this.full(v);
+    this.perFill(type, d);
     return d;
   },
   async add(){ const n = await ASK.text('Name of the incident, event or exercise:', ''); if (n === null || !n.trim()) return FORMS.render(); this.cur = this.learn(n).name; this.keep(); FORMS.render(); },
@@ -311,41 +371,42 @@ const FORMS = {
   label(f){ return formTag(f.type) + (FORMDEFS[f.type] ? ' ' + FORMDEFS[f.type].name : ''); },
   unread(){ return this.list.filter(f => f.dir === 'in' && !f.readAt).length; },
   badge(){ const n = this.unread(), b = $('#formBadge'); if (b) { b.textContent = n; b.classList.toggle('show', n > 0); } const i = $('#fmInN'); if (i) i.textContent = n ? n : ''; },
-  onEvent(f){ const i = this.list.findIndex(x => x.id === f.id); if (i >= 0) this.list[i] = f; else { this.list.push(f); if (f.dir === 'in') toast(formTag(f.type) + ' from ' + (f.fromName || 'a linked station') + (f.subject ? ': ' + f.subject : '')); } this.render(); if (this.cur && this.cur.id === f.id && !this.draft) this.open(f.id, true); },
+  onEvent(f){ const i = this.list.findIndex(x => x.id === f.id); if (i >= 0) this.list[i] = f; else { this.list.push(f); if (f.dir === 'in' && !f.via) toast(this.tag(f) + ' from ' + (f.fromName || 'a linked station') + (f.subject ? ': ' + f.subject : '')); } this.render(); if (this.cur && this.cur.id === f.id && !this.draft) this.open(f.id, true); },
   onGone(id){ this.list = this.list.filter(x => x.id !== id); if (this.cur && this.cur.id === id) { this.cur = null; this.draft = null; this.pane(); } this.render(); },
-  when(t){ if (!t) return ''; const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); },
+  when(t){ if (!t) return ''; const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + T24.at(d); },
   render(){
     this.badge();
-    if (!$('#fmType').options.length) $('#fmType').innerHTML = [['ICS forms', 0], ['Nets and Washington State', 1]].map(([n, g]) => `<optgroup label="${n}">${FORMORDER().filter(k => (FORMDEFS[k].group || 0) === g).map(k => `<option value="${k}">${esc(formTag(k))} ${esc(FORMDEFS[k].name)}</option>`).join('')}</optgroup>`).join('');
     document.querySelectorAll('[data-fbox]').forEach(b => b.classList.toggle('on', b.dataset.fbox === this.box));
     this.list.forEach(f => INC.learn((f.data || {})[INC.key(f.type)], (FORMDEFS[f.type] || {}).msn && (f.data || {})[FORMDEFS[f.type].msn]));
     const items = this.list.filter(f => this.box === 'all' || f.dir === this.box).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const cur = INC.get(INC.cur), names = INC.l.map(x => x.name).sort((a, b) => a.localeCompare(b)), sel = $('#fmInc');
     if (document.activeElement !== sel) sel.innerHTML = `<option value="">No incident</option>${names.map(n => `<option value="${esc(n)}"${cur && cur.name === n ? ' selected' : ''}>${esc(INC.full(n))}</option>`).join('')}<option value="+">New incident…</option>`;
-    $('#fmMsn').hidden = !(cur && cur.mission) && ADDRCFG.guess() !== 'WA'; $('#fmMsn').disabled = !cur; $('#fmMsn').textContent = cur && cur.mission ? 'Mission ' + cur.mission : 'Mission number…';
+    $('#fmMsn').hidden = !(cur && cur.mission) && ADDRCFG.guess() !== 'WA'; $('#fmMsn').disabled = !cur; $('#fmMsn').textContent = cur && cur.mission ? 'Mission ' + cur.mission : 'Mission…'; $('#fmPer').disabled = $('#fmPkg').disabled = $('#fmIncDel').disabled = !cur; $('#fmPer').textContent = cur && cur.per && (cur.per.tf || cur.per.dt) ? 'Period ' + [[cur.per.df, cur.per.tf], [cur.per.dt === cur.per.df ? '' : cur.per.dt, cur.per.tt]].map(([d, h]) => [(d || '').slice(5), h].filter(Boolean).join(' ')).filter(Boolean).join(' to ') : 'Period…';
     // the groups: the incident chosen above first, then the one with the newest form
     const by = new Map(); if (cur) by.set(INC.id(cur.name), []); items.forEach(f => { const k = INC.id(INC.of(f)); if (!by.has(k)) by.set(k, []); by.get(k).push(f); });
-    const seen = new Map($$('#fmList details').map(d => [d.dataset.inc, d.open])), one = f => `<button class="conv fitem${f.dir === 'in' && !f.readAt ? ' unread' : ''}${this.cur && this.cur.id === f.id ? ' on' : ''}" data-fid="${esc(f.id)}"><span class="ft">${esc(formTag(f.type))}</span> <b>${esc((f.subject && INC.id(INC.parse(f.subject).name) !== INC.id(INC.of(f)) && f.subject) || (FORMDEFS[f.type] || {}).name || '(no subject)')}</b>`
+    const seen = new Map($$('#fmList details').map(d => [d.dataset.inc, d.open])), one = f => `<div class="fitemrow"><button class="conv fitem${f.dir === 'in' && !f.readAt ? ' unread' : ''}${this.cur && this.cur.id === f.id ? ' on' : ''}" data-fid="${esc(f.id)}"><span class="ft">${esc(this.tag(f))}</span> <b>${esc((f.subject && INC.id(INC.parse(f.subject).name) !== INC.id(INC.of(f)) && f.subject) || (FORMDEFS[f.type] || {}).name || (f.data || {}).name || '(no subject)')}</b>`
       + `<span class="svcname">${f.dir === 'in' ? 'From ' + esc(f.fromName) : f.dir === 'out' ? 'To ' + esc(f.toName) : 'Draft'} · ${this.when(f.ts)}</span>`
-      + (f.dir === 'out' ? `<span class="svcname">${this.rcptShort(f)}</span>` : f.dir === 'in' && (f.replies || f.reply) ? '<span class="svcname">Replied</span>' : '') + '</button>';
+      + (f.dir === 'out' ? `<span class="svcname">${this.rcptShort(f)}</span>` : f.dir === 'in' && (f.replies || f.reply) ? '<span class="svcname">Replied</span>' : '') + '</button>' + (f.dir === 'draft' ? `<button class="fdel" type="button" data-fdel="${esc(f.id)}" title="Delete this draft" aria-label="Delete this draft">✕</button>` : '') + '</div>';
     $('#fmList').innerHTML = [...by].filter(([, l]) => l.length).map(([k, l]) => `<details class="fgroup" data-inc="${esc(k)}"${(seen.has(k) ? seen.get(k) : !cur || k === INC.id(cur.name) || !k) || l.some(f => this.cur && this.cur.id === f.id) || l.some(f => f.dir === 'in' && !f.readAt) ? ' open' : ''}><summary>${k ? esc(INC.full(INC.of(l[0]))) : 'No incident'} <i>${l.length}</i></summary>${l.map(one).join('')}</details>`).join('')
       || `<div class="fempty" style="padding:18px">${{in:'No forms received yet.', out:'No forms sent yet.', draft:'No drafts.', all:'No forms yet.'}[this.box]}</div>`;
   },
-  rcptShort(f){ const a = (f.acks || []).length, r = (f.reads || []).length, rp = (f.replies || []).length; return rp ? 'Replied' : r ? 'Read' + (f.to === '*' ? ' by ' + r : '') : a ? 'Delivered' + (f.to === '*' ? ' to ' + a : '') : 'Sent, not delivered yet'; },
+  tag(f){ return f.type === 'WINLNK' ? 'Winlink' : formTag(f.type); },
+  wlSay(f){ return {out:'In the Winlink Outbox', review:'Waiting for Net Control\'s review', sent:'Sent by Winlink ' + this.when(f.wlAt), withdrawn:'Withdrawn, not sent'}[f.wlBox] || 'By Winlink'; },
+  rcptShort(f){ if (f.wlMid) return this.wlSay(f) + ((f.replies || []).length ? ', replied' : ''); const a = (f.acks || []).length, r = (f.reads || []).length, rp = (f.replies || []).length; return rp ? 'Replied' : r ? 'Read' + (f.to === '*' ? ' by ' + r : '') : a ? 'Delivered' + (f.to === '*' ? ' to ' + a : '') : 'Sent, not delivered yet'; },
   stations(){ try { return CHAT.stations(); } catch(e){ return []; } },
   newForm(type, from){
-    const def = FORMDEFS[type]; if (!def) return;
+    const def = FORMDEFS[type]; if (!def) return; WLF.drop();
     const d = {}; const now = new Date(), ds = localDay(now), ts = now.toTimeString().slice(0, 5), inc = INC.cur;
     if (inc) { d[INC.key(type)] = inc; INC.fill(type, d); }
     def.fields.forEach(f => { if (f.t === 'date' && /^(5|2df|3df)$/.test(f.k)) d[f.k] = ds; if (f.t === 'time' && f.k === '6') d[f.k] = ts; if (f.t === 'dt' && /^(2|4|7)$/.test(f.k)) d[f.k] = ds + ' ' + ts; });
     def.fields.filter(f => f.t === 'table' && f.pre).forEach(f => { d[f.k] = f.pre.map(p => Array.isArray(p) ? p.slice() : [p].concat(Array(f.cols.length - 1).fill(''))); });
-    if (type === '309') d['4c'] = MY.call || ''; if (type === 'NETLOG') { d['3'] = MY.call || ''; d['2tf'] = ts; } if (type === 'EMD078') d.df = d.d1 = ds;
+    if (type === '309') d['4c'] = MY.call || ''; if (type === 'NETLOG') { d['3'] = MY.call || ''; d['2tf'] = ts; } if (type === 'EMD078') d.df = d.d1 = ds; if (inc) INC.perFill(type, d, true);
     if (from) Object.assign(d, JSON.parse(JSON.stringify(from)));
     this.cur = {id:null, type, dir:'draft', data:d}; this.draft = true; this.box = 'draft'; this.render(); this.pane();
   },
   async open(id, keep){
-    const f = this.list.find(x => x.id === id); if (!f) return;
-    this.cur = JSON.parse(JSON.stringify(f)); this.draft = f.dir === 'draft'; this.render(); this.pane();
+    const f = this.list.find(x => x.id === id); if (!f) return; WLF.drop(); if (f.type === 'WINLNK' && (f.data || {}).xml && !keep) { this.cur = null; this.draft = null; this.render(); try { await WLF.show(f); return; } catch(e){ QUIET(e); } }
+    this.cur = JSON.parse(JSON.stringify(f)); this.draft = f.dir === 'draft'; if (this.draft) INC.fill(f.type, this.cur.data = this.cur.data || {}); this.render(); this.pane();
     if (f.dir === 'in' && !f.readAt && !keep) try { const r = await api('/api/forms', {action:'read', id}); this.onEvent(r); } catch(e){ QUIET(e); }
   },
   // one field, editable or not
@@ -361,20 +422,22 @@ const FORMS = {
     if (!edit) return wrap(f.t === 'check' ? `<div class="fchk">${f.opts.map(o => `<span>${(v || '').split('|').includes(o) ? '☒' : '☐'} ${esc(o)}</span>`).join('')}</div>` : `<div class="ro">${esc(v) || '&nbsp;'}</div>`);
     if (f.t === 'area') return wrap(`<textarea id="${id}" data-k="${f.k}" rows="${f.rows || 4}">${esc(v)}</textarea>`);
     if (f.t === 'check') return wrap(`<div class="fchk">${f.opts.map(o => `<label class="check"><input type="checkbox" data-ck="${f.k}" value="${esc(o)}"${(v || '').split('|').includes(o) ? ' checked' : ''}> ${esc(o)}</label>`).join('')}</div>`);
-    const type = f.t === 'date' ? 'date' : f.t === 'time' ? 'time' : 'text', ph = f.t === 'dt' ? 'YYYY-MM-DD HH:MM' : '';
-    return wrap(`<input id="${id}" data-k="${f.k}" type="${type}" value="${esc(v)}"${ph ? ` placeholder="${ph}"` : ''}>`);
+    const type = f.t === 'date' ? 'date' : 'text', ph = f.t === 'dt' ? 'YYYY-MM-DD HH:MM' : f.t === 'time' ? 'HH:MM' : '';
+    const inp = `<input id="${id}" data-k="${f.k}" type="${type}" value="${esc(v)}"${ph ? ` placeholder="${ph}"` : ''}>`;
+    return wrap(f.t === 'dt' ? `<div class="fdt">${inp}<button class="btn sm ghost" type="button" data-now="${id}" title="Put in the date and time now">Now</button></div>` : inp);
   },
   widths(f){ return f.cw ? `<colgroup>${f.num ? '<col style="width:26px">' : ''}${f.cw.map(w => `<col style="width:${w}%">`).join('')}</colgroup>` : ''; },
   grid(fields, data, edit, pre){ return `<div class="fgrid">${fields.map(f => this.field(f, data, edit, pre)).join('')}</div>`; },
   pane(){
     const f = this.cur, p = $('#fmPane');
-    if (!f) { p.innerHTML = '<div class="fempty">Choose a form on the left, or start a new one.</div>'; return; }
+    if (!f) { FMPICK.show(); return; } p.classList.remove('wide'); FMPICK.on = false;
+    if (f.type === 'WINLNK') { p.innerHTML = `<div class="fhead"><h2>${esc((f.data || {}).name || 'Winlink form')}</h2><span class="st">${f.dir === 'in' ? 'From <b>' + esc(f.fromName) : 'To <b>' + esc(f.toName)}</b> · ${this.when(f.ts)}</span></div>${this.wlBar(f)}<div class="fbody"><div class="ro" style="white-space:pre-wrap">${esc((f.data || {}).body || '')}</div></div><div class="ffoot"><span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button><button class="btn ghost" id="fmDel" type="button">Delete</button></div>`; return; }
     const def = FORMDEFS[f.type]; if (!def) { p.innerHTML = `<div class="fempty">${esc(formTag(f.type))} isn't a form this version knows. Update CommsUnit to open it.</div>`; return; }
     const edit = f.dir === 'draft', st = this.stations();
     const status = f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
       : f.dir === 'out' ? `To <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}` : 'Draft: only on this station until you send it';
     let rc = '';
-    if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
+    if (f.wlMid || f.via === 'wl') rc = this.wlBar(f); else if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
     let reply = '';
     if (def.reply) {
       const rs = f.dir === 'out' ? (f.replies || []) : f.reply ? [{by:f.replyBy, at:f.replyAt, reply:f.reply}] : [];
@@ -382,12 +445,32 @@ const FORMS = {
       else if (f.dir === 'in') { const now = new Date(); const rd = {'10n':this.myName || '', '10dt':localDay(now) + ' ' + now.toTimeString().slice(0, 5)}; reply = `<div class="fsec">Reply</div>` + this.grid(def.reply, rd, true, 'rp'); }
     }
     p.innerHTML = `<div class="fhead"><h2>${esc(def.title)}</h2><span class="st">${status}</span></div>${rc}<div class="fbody">${this.grid(def.fields, f.data || {}, edit)}${def.chart && !edit ? '<div class="fsec">Organization chart</div>' + orgChart((f.data || {})[def.chart]) : ''}${reply}</div>
-      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup><optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:260px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn primary save" id="fmSave" type="button">Save draft</button>` : ''}
+      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup><optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:240px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn primary save" id="fmSave" type="button">Save draft</button>` : ''}
         ${f.dir === 'in' && def.reply && !f.reply ? '<button class="btn primary" id="fmReply" type="button">Send reply</button>' : ''}
-        <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}</div>`;
+        <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}${edit ? `<div class="fwlnote" id="fmWlNote" hidden>${WLX.has(f.type) ? 'Winlink Express opens this one as a form.' : 'Winlink has no form like this one. Another CommsUnit opens it as a form; everyone else gets it as text.'}</div>` : ''}</div>`;
     if (edit && f.to) $('#fmTo').value = f.to;
-    if (edit) $('#fmTo').onchange = () => { const w = $('#fmTo').value === 'wl:'; $('#fmWlTo').hidden = !w; if (w) $('#fmWlTo').focus(); };
+    if (edit) $('#fmTo').onchange = () => { const w = $('#fmTo').value === 'wl:', h = $('#fmPane .ffoot').offsetHeight; $('#fmWlTo').hidden = !w; $('#fmWlNote').hidden = !w; p.scrollTop += $('#fmPane .ffoot').offsetHeight - h; if (w) $('#fmWlTo').focus({preventScroll:true}); };   // the taller row doesn't cover the last boxes
   },
+  blank(){ this.cur = null; this.draft = null; this.pane(); this.render(); },
+  // what became of a form that went by Winlink, with what to do next
+  wlBar(f){
+    if (f.dir === 'in') return `<div class="frcpt">Came by ${f.via === 'pkg' ? 'a package' : 'Winlink'}. ${(f.data || {})._more ? `Winlink's form has more on it than fits here (${esc((f.data || {})._more)}). ` : ''}${(f.data || {})._xml ? '<button class="btn sm ghost" type="button" data-wlown>See Winlink\'s layout</button>' : ''}</div>`;
+    const s = WLM.st || {}, si = WLM.sessInfo ? WLM.sessInfo() : null, wait = f.wlBox === 'out', err = wait && !s.busy && si && si.err && (s.lastRun || 0) >= f.ts ? si.err : '', pw = /password/i.test(err);
+    if (f.wlBox === 'sent') return `<div class="fwl ok"><span>Sent by Winlink to <b>${esc(f.toName)}</b> · ${this.when(f.wlAt)}</span></div>`;
+    if (f.wlBox === 'review') return `<div class="fwl"><span>Waiting for Net Control's review. It goes out after that.</span></div>`;
+    if (!wait) return `<div class="fwl"><span>${esc(this.wlSay(f))}</span></div>`;
+    const next = s.busy ? 'A Winlink session is running.' : err ? '' : s.remote ? 'It goes out with Net Control\'s next session.' : s.auto && !s.timerNo ? 'It goes out by itself, within ' + (WLM.viaPath() ? 'the next connection' : 'a minute or so') + '.' : 'It waits until you connect.';
+    return `<div class="fwl${err ? ' bad' : ''}"><span>In the Winlink Outbox, to <b>${esc(f.toName)}</b>. ${err ? 'It hasn\'t gone out: ' + esc(err) : next}</span>${pw ? '<button class="btn sm primary" type="button" data-wlpw>Fix the password</button>' : ''}${s.busy || s.remote ? '' : `<button class="btn sm${pw ? '' : ' primary'}" type="button" data-wlnow>${err ? 'Try again' : 'Send now'}</button>`}<button class="btn sm ghost" type="button" data-wlback2 title="Takes it out of the Outbox. It's a draft again.">Take it back</button></div>`;
+  },
+  // asks the mailbox where the messages of the forms still waiting are now
+  async wlCheck(){
+    const l = this.list.filter(f => f.dir === 'out' && f.wlMid && /^(out|review)$/.test(f.wlBox || '')); if (!l.length || this.asking) return; this.asking = true;
+    try { const r = await WLM.call('where', {mids:l.map(f => f.wlMid)}) || {}; for (const f of l) { const x = r[f.wlMid], box = x ? x.box : 'gone'; if (box !== f.wlBox) this.onEvent(await api('/api/forms', {action:'wlstate', id:f.id, box, at:x ? x.at : 0})); } } catch(e){ QUIET(e); } this.asking = false;
+    this.wlRedraw();
+  },
+  wlRedraw(){ const b = $('#fmPane .fwl'), f = this.cur && this.list.find(x => x.id === this.cur.id); if (b && f && f.wlMid && f.dir === 'out') { this.cur.wlBox = f.wlBox; this.cur.wlAt = f.wlAt; b.outerHTML = this.wlBar(f); } },
+  async undoDelete(f){ try { const r = f.dir === 'draft' ? await api('/api/forms', {action:'save', id:f.id, type:f.type, subject:f.subject, data:f.data, to:''}) : null; if (r) { this.onEvent(r); toast('Your draft is back.'); } } catch(e){ toast(e.message, true); } },
+  async dropDraft(id){ const f = this.list.find(x => x.id === id); if (!f) return; try { await api('/api/forms', {action:'delete', id}); this.onGone(id); toastUndo('Draft deleted.', () => this.undoDelete(f)); } catch(e){ toast(e.message, true); } },
   // read the editor back into data
   collect(){
     const d = {}, def = FORMDEFS[this.cur.type];
@@ -414,35 +497,40 @@ const FORMS = {
     out.push('', '-- Sent from CommsUnit. The form is attached for CommsUnit stations.');
     return out.join('\n');
   },
-  // 3.34: Winlink is one of the Send to choices. The form goes into the Winlink outbox, with the form attached for
-  // CommsUnit stations, and out with the next session.
+  // The message for Winlink: Winlink's own attachment when it has this form too, and CommsUnit's when it doesn't or when
+  // something here has no box there. The date and time in the subject tells an updated form from the one before.
+  async wlMessage(type, d, reply){
+    const def = FORMDEFS[type], now = new Date(), files = []; let left = [];
+    if (WLX.has(type)) { const p = WLX.pack(type, d, reply); left = p.left; files.push(await api('/api/wlforms', {action:'pack', display:p.display, reply:p.reply, vars:p.vars})); }
+    if (!files.length || left.length) files.push({name:'CommsUnit-ICS' + type + '.json', b64:btoa(unescape(encodeURIComponent(JSON.stringify({commsunit:'ics-form', v:1, type, data:d}))))});
+    const stamp = ', ' + localDay(now) + ' ' + T24.at(now);
+    return {subject:(formTag(type) + ': ' + (this.subject(type, d) || def.name)).slice(0, 128 - stamp.length) + stamp, body:this.text(type, reply ? Object.assign({}, d, reply) : d), files, left};
+  },
   async sendWinlink(d){
-    const f = this.cur, def = FORMDEFS[f.type], to = $('#fmWlTo').value.trim();
+    const f = this.cur, to = $('#fmWlTo').value.trim();
     if (!to) { toast('Type who it goes to: callsigns, tactical addresses or email addresses.', true); $('#fmWlTo').focus(); return; }
     if (f.type === '213' && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; }
-    const json = JSON.stringify({commsunit:'ics-form', v:1, type:f.type, data:d});
-    const b64 = btoa(unescape(encodeURIComponent(json)));
-    const subj = (formTag(f.type) + ': ' + (this.subject(f.type, d) || def.name)).slice(0, 128);
+    const b = $('#fmSend'); if (b.disabled) return; b.disabled = true;
     try {
-      const r = await WLM.call('compose', {to, cc:'', subject:subj, body:this.text(f.type, d), replyTo:'', files:[{name:'CommsUnit-ICS' + f.type + '.json', b64}]});
-      toast(r && r.review ? 'Sent to Net Control for review.' : 'In the Winlink outbox: it goes out with the next session.');
-      try { const r2 = await api('/api/forms', {action:'save', id:f.id || '', type:f.type, subject:this.subject(f.type, d), data:d, to:''}); this.onEvent(r2); } catch(e){ toast('That form wasn\'t saved: ' + e.message, true); }
-    } catch(e){ toast(e.message, true); }
-  },
-  toWinlink(){
-    const f = this.cur; if (!f) return; const def = FORMDEFS[f.type]; const d = f.dir === 'draft' ? this.collect() : (f.data || {});
-    const json = JSON.stringify({commsunit:'ics-form', v:1, type:f.type, data:d});
-    const b64 = btoa(unescape(encodeURIComponent(json)));
-    const subj = formTag(f.type) + ': ' + (this.subject(f.type, d) || def.name);
-    go('winlink');
-    setTimeout(() => WLM.startCompose({subject:subj.slice(0, 128), body:this.text(f.type, d), files:[{name:'CommsUnit-ICS' + f.type + '.json', b64}]}), 400);
+      const m = await this.wlMessage(f.type, d), r = await WLM.call('compose', {to, cc:'', subject:m.subject, body:m.body, replyTo:'', files:m.files});
+      if (d[INC.key(f.type)]) { INC.cur = d[INC.key(f.type)]; INC.keep(); }
+      const g = await api('/api/forms', {action:'winlink', id:f.id || '', type:f.type, subject:this.subject(f.type, d), data:d, to, mid:r.mid, box:r.review ? 'review' : 'out'});
+      this.onEvent(g); this.box = 'out'; await this.open(g.id, true); WLM.status().then(() => this.wlRedraw());
+      toast(r.review ? 'Sent to Net Control for review.' : 'In the Winlink Outbox.' + (m.left.length ? ' Winlink\'s form has no box for: ' + m.left.join(', ') + '. It\'s in the message text.' : ''));
+    } catch(e){ toast(e.message, true); if ($('#fmSend')) $('#fmSend').disabled = false; }
   },
   subject(type, d){ const def = FORMDEFS[type]; let s = (d[def.subj] || '').trim(); if (type === '213') s = s || (d['7'] || '').trim().slice(0, 60); return s.slice(0, 120); },
+  // a period typed on one form: the incident's, if it has none yet; otherwise it asks
+  async perAsk(d){
+    const type = this.cur.type, x = INC.get(d[INC.key(type)] || ''), p = INC.perGet(type, d); if (!x || !p || !(p.tf || p.dt || p.tt) || INC.same(p, x.per)) return;
+    if (!x.per || await ASK.yes('Use this operational period on every form for ' + x.name + '?\n\n' + INC.perText(p) + '\n\nThe incident has ' + INC.perText(x.per) + ' now. Cancel keeps it on this form only.', 'Use on every form')) INC.setPer(x, p, false, true);
+  },
   async save(send){
     const d = this.collect(), to = send ? $('#fmTo').value : '';
     if (send && !to) { toast('Choose who it goes to.', true); $('#fmTo').focus(); return; }
-    if (send && to === 'wl:') return this.sendWinlink(d);
+    if (send && to === 'wl:') { await this.perAsk(d); return this.sendWinlink(d); }
     if (this.cur.type === '213' && send && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; }
+    await this.perAsk(d);
     if (d[INC.key(this.cur.type)]) { INC.cur = d[INC.key(this.cur.type)]; INC.keep(); }
     try { const r = await api('/api/forms', {action:send ? 'send' : 'save', id:this.cur.id || '', type:this.cur.type, subject:this.subject(this.cur.type, d), data:d, to}); this.onEvent(r); this.box = send ? 'out' : 'draft'; this.open(r.id, true); toast(send ? 'Sent to ' + r.toName + '.' : 'Draft saved.'); }
     catch(e){ toast(e.message, true); }
@@ -450,6 +538,12 @@ const FORMS = {
   async reply(){
     const r = {}; $('#fmPane').querySelectorAll('[id^="rp_"]').forEach(el => r[el.dataset.k] = el.value);
     if (!(r['9'] || '').trim()) { toast('Type the reply first.', true); return; }
+    if (this.cur.via === 'wl') {
+      const f = this.cur; try {
+        const m = await this.wlMessage(f.type, f.data || {}, r); await WLM.call('compose', {to:f.fromName, cc:'', subject:('Re: ' + m.subject).slice(0, 128), body:m.body, replyTo:f.wlMid || '', files:m.files});
+        this.onEvent(await api('/api/forms', {action:'replied', id:f.id, reply:r})); this.open(f.id, true); toast('Your reply to ' + f.fromName + ' is in the Winlink Outbox.');
+      } catch(e){ toast(e.message, true); } return;
+    }
     try { const f = await api('/api/forms', {action:'reply', id:this.cur.id, reply:r}); this.onEvent(f); toast('Reply sent to ' + f.fromName + '.'); } catch(e){ toast(e.message, true); }
   },
   addRows(k, n, line){
@@ -470,32 +564,61 @@ const FORMS = {
     toast(add.length ? 'Added ' + add.length + ' entr' + (add.length === 1 ? 'y' : 'ies') + ' from this station.' : 'Nothing new in that operational period.');
   },
   // One form as printable HTML (the page body), FEMA-style boxes.
-  printBody(f, data){
-    const def = FORMDEFS[f.type];
+  printBody(f, data, mark){
+    if (f.type === 'WINLNK') return `<div class="page"><h1>${esc(data.name || 'Winlink form')}</h1><pre style="white-space:pre-wrap;font:11px Consolas,monospace">${esc(data.body || '')}</pre><div class="foot"><span>Winlink form</span><span>${f.dir === 'in' ? 'Received from ' + esc(f.fromName) : 'To ' + esc(f.toName)} ${this.when(f.ts)}</span><span>Printed from CommsUnit ${localDay(new Date())} ${T24.at(new Date())}</span></div></div>`;
+    const def = FORMDEFS[f.type]; if (!def) return '';
     const cell = (fl, d) => { if (fl.t === 'head') return `<td colspan="6" class="h"><div class="l">${esc(fl.l)}</div></td>`; const v = d[fl.k], lab = (fl.n === '' ? '' : fl.k.replace(/\D.*$/, '') + '. ') + fl.l;
       if (fl.t === 'table') { const rows = (v || []).slice(); while (rows.length < (fl.rows || 5)) rows.push([]); return `<td colspan="${fl.w || 6}" class="t"><div class="l">${esc(lab)}</div><table class="in">${this.widths(fl)}<tr>${fl.num ? '<th>#</th>' : ''}${fl.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${rows.map((r, n) => '<tr>' + (fl.num ? `<td>${n + 1}</td>` : '') + fl.cols.map((c, i) => `<td>${esc(r[i] || '')}</td>`).join('') + '</tr>').join('')}</table></td>`; }
       const val = fl.t === 'check' ? fl.opts.map(o => ((v || '').split('|').includes(o) ? '☒ ' : '☐ ') + esc(o)).join('&nbsp;&nbsp; ') : esc(v || '');
       return `<td colspan="${fl.w || 6}"><div class="l">${esc(lab)}</div><div class="v${fl.t === 'area' ? ' a' : ''}">${val}</div></td>`; };
     const rowsOf = (fields, d) => { const out = []; let row = [], w = 0; fields.forEach(fl => { const fw = fl.w || 6; if (w + fw > 6) { out.push(row); row = []; w = 0; } row.push(cell(fl, d)); w += fw; }); if (row.length) out.push(row); return out.map(r => '<tr>' + r.join('') + '</tr>').join(''); };
-    let rep = ''; if (def.reply) { const r = f.dir === 'out' ? ((f.replies || [])[0] || {}).reply : f.reply; rep = rowsOf(def.reply, r || {}); }
-    return `<div class="page${def.land ? ' land' : ''}"><h1>${esc(def.title)}</h1><table class="f"><colgroup>${'<col>'.repeat(6)}</colgroup>${rowsOf(def.fields, data)}${rep}</table>${def.chart ? orgChart(data[def.chart]) : ''}
-      <div class="foot"><span>${esc(formTag(f.type))}</span><span>${f.dir === 'in' ? 'Received from ' + esc(f.fromName) + ' ' + this.when(f.ts) : f.dir === 'out' ? 'Sent to ' + esc(f.toName) + ' ' + this.when(f.ts) : ''}</span><span>Printed from CommsUnit ${new Date().toLocaleString()}</span></div></div>`;
+    let rep = ''; if (def.reply) { const r = f.dir === 'out' && !f.reply ? ((f.replies || [])[0] || {}).reply : f.reply; rep = rowsOf(def.reply, r || {}); }
+    return `<div class="page${def.land ? ' land' : ''}">${mark ? `<div class="draftmark">${esc(mark)}</div>` : ''}<h1>${esc(def.title)}</h1><table class="f"><colgroup>${'<col>'.repeat(6)}</colgroup>${rowsOf(def.fields, data)}${rep}</table>${def.chart ? orgChart(data[def.chart]) : ''}
+      <div class="foot"><span>${esc(formTag(f.type))}</span><span>${f.dir === 'in' ? 'Received from ' + esc(f.fromName) + ' ' + this.when(f.ts) : f.dir === 'out' ? 'Sent to ' + esc(f.toName) + ' ' + this.when(f.ts) : ''}</span><span>Printed from CommsUnit ${localDay(new Date())} ${T24.at(new Date())}</span></div></div>`;
   },
   printWin(title, pages, land){
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-      @page{size:letter ${land ? 'landscape' : 'portrait'};margin:0.5in}body{font:11px Arial,Helvetica,sans-serif;color:#000;margin:0}
+    const html = this.printHtml(title, pages, land);
+    const w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups for CommsUnit to print.', true); return; } w.document.write(html); w.document.close();
+  },
+  printHtml(title, pages, land, quiet){
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+      @page{size:letter ${land ? 'landscape' : 'portrait'};margin:0.5in}@page land{size:letter landscape}@page port{size:letter portrait}.page{page:port;position:relative}.page.land{page:land}.draftmark{float:right;border:2px solid #000;padding:2px 10px;font-weight:bold;font-size:13px}body{font:11px Arial,Helvetica,sans-serif;color:#000;margin:0}
       .page{page-break-after:always}.page:last-child{page-break-after:auto}
       h1{font-size:15px;margin:0 0 6px;text-transform:uppercase}table.f{width:100%;border-collapse:collapse;table-layout:fixed}table.f>tbody>tr>td{border:1px solid #000;vertical-align:top;padding:3px 5px}
       .l{font-size:9.5px;font-weight:bold}td.h{background:#eee}.v{min-height:15px;white-space:pre-wrap}.v.a{min-height:90px}
       table.in{width:100%;border-collapse:collapse;margin-top:3px}table.in th,table.in td{border:1px solid #000;padding:2px 3px;font-size:9.5px;height:14px;text-align:left;vertical-align:top}table.in th{background:#eee}
       .foot{margin-top:6px;font-size:9px;display:flex;justify-content:space-between}
       .cover h1{font-size:22px;margin:1.2in 0 10px}.cover .big{font-size:16px;margin:4px 0}.cover ol{font-size:13px;line-height:1.8}${OCHART_CSS}</style></head><body>
-      ${pages.join('')}<script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script></body></html>`;
-    const w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups for CommsUnit to print.', true); return; } w.document.write(html); w.document.close();
+      ${pages.join('')}${quiet ? '' : '<script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script>'}</body></html>`;
   },
   print(){
-    const f = this.cur, def = FORMDEFS[f.type], data = this.draft ? this.collect() : f.data || {};
+    const f = this.cur, def = FORMDEFS[f.type] || {title:(f.data || {}).name}, data = this.draft ? this.collect() : f.data || {};
     this.printWin(def.title + (f.subject ? ' - ' + f.subject : ''), [this.printBody(f, data)], def.land);
+  },
+  // 3.73.0: every form for an incident, in one printout and one file. Drafts are marked.
+  async pack(){
+    const x = INC.get(INC.cur); if (!x) { toast('Choose an incident first.', true); return; } const rank = t => { const i = FORMORDER().indexOf(t); return i < 0 ? 999 : i; };
+    const l = INC.forms(x.name).sort((a, b) => rank(a.type) - rank(b.type) || (a.ts || 0) - (b.ts || 0)); if (!l.length) { toast('No forms for ' + x.name + ' yet.', true); return; }
+    const name = INC.full(x.name), what = f => (f.type === 'WINLNK' ? (f.data || {}).name + ' (Winlink)' : formTag(f.type) + ' ' + ((FORMDEFS[f.type] || {}).name || '')), st = f => f.dir === 'draft' ? 'draft, ' + this.when(f.ts) : f.dir === 'in' ? 'from ' + f.fromName + ', ' + this.when(f.ts) : 'to ' + f.toName + ', ' + this.when(f.ts), n = l.filter(f => f.dir === 'draft').length;
+    const cover = `<div class="page cover"><h1>Incident Forms</h1><div class="big"><b>${esc(name)}</b></div>${x.per ? `<div class="big">Operational Period: ${esc(INC.perText(x.per))}</div>` : ''}<div class="big">${l.length} form${l.length === 1 ? '' : 's'}${n ? ', ' + n + ' of them draft' + (n === 1 ? '' : 's') : ''}</div>
+      <ol>${l.map(f => `<li>${esc(what(f))}: ${esc(st(f))}</li>`).join('')}</ol><div class="foot"><span></span><span>Printed from CommsUnit ${localDay(new Date())} ${T24.at(new Date())}</span></div></div>`;
+    const pages = [cover].concat(l.map(f => this.printBody(f, f.data || {}, f.dir === 'draft' ? 'DRAFT' : ''))), title = 'Incident Forms - ' + name, base = ('Incident Forms ' + name).replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 80) + ' ' + localDay(new Date());
+    const how = await FMPICK.ask('Package ' + name, l.length + ' form' + (l.length === 1 ? '' : 's') + (n ? ', including ' + n + ' draft' + (n === 1 ? '' : 's') + ', marked DRAFT' : '') + '.', [['print', 'Print or save as PDF'], ['zip', 'Save as a file (.zip)']]); if (!how) return;
+    if (how === 'print') { this.printWin(title, pages, false); return; }
+    const keep = l.map(f => ({id:f.id, type:f.type, subject:f.subject || '', data:f.data || {}, ts:f.ts, dir:f.dir, fromName:f.dir === 'in' ? f.fromName : this.myName || MY.call || '', reply:f.reply || ((f.replies || [])[0] || {}).reply || null, replyBy:f.replyBy || ''}));
+    try {
+      const r = await api('/api/forms', {action:'zip', files:[{name:base + '.html', text:this.printHtml(title, pages, false, true)}, {name:'CommsUnit-forms.json', text:JSON.stringify({commsunit:'forms', v:1, incident:name, mission:x.mission || '', per:x.per || null, made:Date.now(), forms:keep})}, {name:'Read me.txt', text:'Every form for ' + name + ', from CommsUnit.\r\n\r\nOpen the .html file in a browser to read or print them.\r\nIn CommsUnit: Forms, Open a package, and choose this .zip file.\r\n'}]});
+      const b = atob(r.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], {type:'application/zip'})); a.download = base + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Saved ' + base + '.zip in your Downloads.');
+    } catch(e){ toast(e.message, true); }
+  },
+  async packIn(file){
+    if (!file) return; if (file.size > 40 * 1048576) { toast('That file is too big.', true); return; }
+    try {
+      const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(file); }), p = JSON.parse((await api('/api/forms', {action:'unzip', b64})).text);
+      if (p.commsunit !== 'forms' || !Array.isArray(p.forms)) throw new Error('That isn\'t a package of forms from CommsUnit.'); let n = 0;
+      for (const f of p.forms.slice(0, 2000)) { if (this.list.some(x => x.id === f.id)) continue; const r = await api('/api/forms', {action:'keep', via:'pkg', id:f.id, type:f.type, subject:f.subject, data:f.data, ts:f.ts, fromName:(f.fromName || 'a package') + (f.dir === 'draft' ? ' (draft)' : ''), reply:f.reply, replyBy:f.replyBy}); this.onEvent(r); n++; }
+      const x = INC.learn(p.incident || ''); if (x) { if (p.per && !x.per) x.per = p.per; INC.cur = x.name; INC.keep(); } this.box = 'all'; this.render(); toast(n ? n + ' form' + (n === 1 ? '' : 's') + ' added for ' + (p.incident || 'the incident') + '.' : 'You already have every form in that package.');
+    } catch(e){ toast(e.message, true); }
   },
   // The Incident Action Plan: the newest ICS 202, 203, 204s, 205, 206 and 208 for one incident, with a cover page.
   async printIap(){
@@ -514,15 +637,29 @@ const FORMS = {
     const d202 = (newest('202') || {}).data || {}, op = [d202['2df'], d202['2tf']].filter(Boolean).join(' ') + (d202['2dt'] || d202['2tt'] ? ' to ' + [d202['2dt'], d202['2tt']].filter(Boolean).join(' ') : '');
     const cover = `<div class="page cover"><h1>Incident Action Plan</h1><div class="big"><b>${esc(inc || 'Incident')}</b></div>${op ? `<div class="big">Operational Period: ${esc(op)}</div>` : ''}
       <ol>${parts.map(f => `<li>ICS ${esc(f.type)} ${esc(FORMDEFS[f.type].name)}${f.type === '204' && (f.data || {})['3'] ? ': ' + esc(f.data['3']) : ''}</li>`).join('')}</ol>
-      <div class="foot"><span></span><span>Printed from CommsUnit ${new Date().toLocaleString()}</span></div></div>`;
+      <div class="foot"><span></span><span>Printed from CommsUnit ${localDay(new Date())} ${T24.at(new Date())}</span></div></div>`;
     this.printWin('Incident Action Plan - ' + (inc || 'Incident'), [cover].concat(parts.map(f => this.printBody(f, f.data || {}))), false);
   }
 };
 // 3.72.0: a click in an empty time box of the net log puts in the time, as in Winlink's
 $('#fmPane').addEventListener('click', e => { const i = e.target.closest('input[data-tk]'); if (!i || i.value || !FORMS.cur) return; const f = FORMDEFS[FORMS.cur.type].fields.find(x => x.k === i.dataset.tk); if (f && f.clk && f.clk.includes(+i.dataset.c)) i.value = new Date().toTimeString().slice(0, 5); });
+$('#fmPane').addEventListener('change', e => {
+  const i = e.target, def = FORMS.cur && FORMDEFS[FORMS.cur.type]; if (!def || i.tagName !== 'INPUT' || !i.value.trim()) return;
+  const f = def.fields.concat(def.reply || []).find(x => x.k === (i.dataset.k || i.dataset.tk)); if (!f) return; const col = i.dataset.tk ? f.cols[+i.dataset.c] : '';
+  if (f.t === 'time' || T24.ONLY.test(col)) { const v = T24.one(i.value); if (v) i.value = v; else if (f.t === 'time') toast('That isn\'t a time. Use 24-hour time, like 19:30.', true); else i.value = T24.within(i.value); }
+  else if (f.t === 'dt' || (T24.SOME.test(col) && !T24.NOT.test(col))) i.value = T24.within(i.value);
+});
 $('#fmInc').onchange = e => { const v = e.target.value; e.target.blur(); if (v === '+') INC.add(); else { INC.cur = v; FORMS.render(); } };
 $('#fmMsn').onclick = () => INC.number();
-$('#fmNew').onclick = () => FORMS.newForm($('#fmType').value);
+$('#fmNew').onclick = () => WLF.leave().then(y => { if (y) FORMS.blank(); FORMS.render(); });
+$('#fmPer').onclick = () => INC.perBox($('#fmPerBox').hidden); $('#fmPkg').onclick = () => FORMS.pack(); $('#fmIncDel').onclick = () => INC.remove(); $('#fmPkgIn').onclick = () => $('#fmPkgFile').click(); $('#fmPkgFile').onchange = () => { FORMS.packIn($('#fmPkgFile').files[0]); $('#fmPkgFile').value = ''; };
+$('#fmPerBox').addEventListener('click', e => { const i = e.target.id; if (i === 'fpSave') INC.perSave(); else if (i === 'fpNext') INC.perNext(); else if (i === 'fpNo') INC.perBox(false); });
+$('#fmPane').addEventListener('click', async e => {
+  const t = e.target, n = t.closest('[data-now]'); if (n) { const i = document.getElementById(n.dataset.now), d = new Date(); i.value = localDay(d) + ' ' + T24.at(d); i.dispatchEvent(new Event('input', {bubbles:true})); return; }
+  if (t.closest('[data-wlpw]')) WLM.fixPassword(); else if (t.closest('[data-wlnow]')) WLM.sendNow(); else if (t.closest('[data-wlown]')) WLF.show(FORMS.cur, true).catch(x => toast(x.message, true));
+  else if (t.closest('[data-wlback2]')) { try { await WLM.call('archive', {box:'out', mid:FORMS.cur.wlMid}); const id = FORMS.cur.id; await FORMS.wlCheck(); if (FORMS.list.some(f => f.id === id)) FORMS.open(id); toast('Out of the Outbox. It\'s a draft again.'); } catch(x){ toast(x.message, true); } }
+});
+setInterval(() => FORMS.wlCheck(), 60000);
 $('#fmIap').onclick = () => FORMS.printIap();
 { const st = document.createElement('style'); st.textContent = OCHART_CSS.replace(/#888/g, 'var(--line2)') + '.fbody .ochart{overflow-x:auto}'; document.head.appendChild(st); }
 /* ------------------------------------------------ Winlink mail (3.23): Pat does the sessions; with a Net Control, its mailbox is shared */

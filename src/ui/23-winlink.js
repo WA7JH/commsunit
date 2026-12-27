@@ -283,7 +283,7 @@ var WLM = {
       const b = $('#wlSend'); b.disabled = true;
       try {
         const r = await this.call('compose', {from: ($('#wlFrom') || {}).value, to: $('#wlTo').value, cc: $('#wlCc').value, subject: $('#wlSubj').value, body: $('#wlBody').value, replyTo: o.replyTo || '', files: o.files || []});
-        toast(r.review ? 'Sent to Net Control for review.' : 'In the Outbox. ' + note);
+        toast(r.review ? 'Sent to Net Control for review.' : 'In the Outbox. ' + note); if (o.sent) o.sent(r, $('#wlTo').value.trim());
         this.compose = null; await this.showList(); this.status();
       } catch(e){ toast(e.message, true); b.disabled = false; }
     };
@@ -303,6 +303,7 @@ var WLM = {
       <div class="wlform" style="max-width:640px;padding:0">
         <label>Winlink account (your callsign, no SSID)<input id="wsCall" value="${esc(s.call || '')}" maxlength="7"></label>
         <label>Password<div class="row" style="gap:8px"><input id="wsPass" type="password" style="flex:1" maxlength="12" autocomplete="off" placeholder="${s.hasPassword ? 'Saved. Type a new one to change it' : 'Your Winlink password'}"><button class="btn primary save" id="wsPassSave" type="button">Save password</button>${s.hasPassword ? '<button class="btn sm ghost" id="wsPassClr" type="button">Forget</button>' : ''}</div><span class="hint">Encrypted on this computer, never shown again, never sent to linked stations. Only full backups and Go Mobile files carry it, locked with your password. Pat gets it only during a session.</span></label>
+        <div><button class="btn sm" type="button" id="wsTest">Test Winlink</button><div class="wltest" id="wsTestOut" aria-live="polite"></div></div>
         <label>Tactical addresses (KARS and others)<input id="wsTac" value="${esc((s.tacticals || []).join(', '))}" placeholder="e.g. KARS-EOC, KARS-1"><span class="hint">Mail to these is fetched too, and you can send as them.</span></label>
         <label>Send as<select id="wsSendAs">${[s.call, ...(s.tacticals || [])].filter(Boolean).map(c => `<option${c === s.sendAs ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
         <label>Connect every<select id="wsAuto">${wlEvery(s.auto)}</select><span class="hint">To get and send mail, by the way picked under Send/receive by. Also on the Winlink page, under the button. With a radio picked, only on a frequency approved below; new messages wait for the next connection. Otherwise they go out within a minute.</span></label>
@@ -330,14 +331,18 @@ var WLM = {
       try { const r = await this.call('mps', {act, call: $('#wsMpsAdd').value}); b.innerHTML = (r.mine || []).length ? 'Yours: <b>' + r.mine.map(esc).join(', ') + '</b>' : 'None set.'; if (r.hybrid) b.innerHTML += ` <span class="muted">· ${r.hybrid} Hybrid stations known</span>`; if (r.error) toast(r.error, true); if (act === 'add') $('#wsMpsAdd').value = ''; }
       catch(e){ b.textContent = ''; toast(e.message, true); } };
     $('#wsMpsBtn').onclick = () => mps('add'); $('#wsMpsRef').onclick = () => mps('list'); $('#wsMpsClr').onclick = async () => { if (await ASK.yes('Clear all your Message Pickup Stations with Winlink?')) mps('clear'); };
-    $('#wsPassSave').onclick = async () => { try { await api('/api/winlink', {action:'setPassword', password: $('#wsPass').value}); $('#wsPass').value = ''; toast('Winlink password saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
+    $('#wsPassSave').onclick = async () => { try { await api('/api/winlink', {action:'setPassword', password: $('#wsPass').value}); $('#wsPass').value = ''; toast('Winlink password saved.'); this.fixing = false; await this.settings(); const n = ((this.st || {}).counts || {}).out || 0; if (n && !(this.st || {}).remote && await ASK.yes('Password saved. Send the ' + n + ' message' + (n === 1 ? '' : 's') + ' waiting in the Outbox now?', 'Send now')) this.sendNow(); } catch(e){ toast(e.message, true); } };
     const clr = $('#wsPassClr'); if (clr) clr.onclick = async () => { if (!await ASK.yes('Forget the saved Winlink password?')) return; try { await api('/api/winlink', {action:'clear'}); this.settings(); } catch(e){ toast(e.message, true); } };
     $('#wsPat').onclick = async () => { const b = $('#wsPat'); b.disabled = true; b.textContent = 'Downloading…'; try { await api('/api/winlink', {action:'installPat'}); toast('Pat is ready.'); this.settings(); } catch(e){ toast(e.message, true); b.disabled = false; b.textContent = 'Download Pat'; } };
     $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, sendAs: $('#wsSendAs').value, auto: $('#wsAuto').value, patPath: $('#wsPatPath').value, ardop: $('#wsArdop').value, route: $('#wsRoute').value, approved: $('#wsApproved').value, postOffice: $('#wsPO').value,
       fixedPath: $('#wsFixedPath').value, fixedGw: $('#wsFixedGw').value, fixedDial: $('#wsFixedDial').value, p2p: $('#wsP2P').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
   },
+  // 3.73.0: from a form: send what's waiting, or fix a password Winlink refused
+  sendNow(){ if (this.go1 || this.viaPath()) go('winlink'); $('#wlSync').click(); setTimeout(() => FORMS.wlRedraw(), 600); },
+  fixPassword(){ this.fixing = true; this.goSettings(); setTimeout(() => { const p = $('#wsPass'); if (p) { p.scrollIntoView({block:'center'}); p.focus(); } }, 900); },
   goSettings(){ go('setup'); setTimeout(() => { try { CFM.opened.add('Winlink'); CFM.show('wl', true); } catch(e){ QUIET(e); } }, 50); },
   onEvent(ev){
+    setTimeout(() => FORMS.wlCheck(), 400);
     const s = ev.state || {};
     if (s.claims) { this.pres = {claims: s.claims, readers: s.readers || {}}; }
     if (s.what === 'session' && s.busy && this.st) { this.st.busy = true; this.via = s.gw ? s.gw + ' by ' + s.via : ''; this.renderStat(); return; }
@@ -448,7 +453,7 @@ $('#wlBanner').addEventListener('click', async e => {
 });
 $('#wlPane').addEventListener('click', async e => {
   const b = e.target.closest('[data-wlview]'); if (!b || !WLM.cur) return; const m = WLM.cur;
-  try { const r = await WLM.call('file', {box:m.box, mid:m.mid, i:b.dataset.wlview}); go('wlforms'); await WLF.view(r.b64, m); } catch(x){ toast(x.message, true); }
+  try { const r = await WLM.call('file', {box:m.box, mid:m.mid, i:b.dataset.wlview}); if (!await WLF.leave()) return; go('forms'); await WLF.receive(r.b64, m); } catch(x){ toast(x.message, true); }
 });
 $('#wlPane').addEventListener('click', async e => {
   const b = e.target.closest('[data-wlform]'); if (!b || !WLM.cur) return;
@@ -456,7 +461,7 @@ $('#wlPane').addEventListener('click', async e => {
     const r = await WLM.call('file', {box: WLM.cur.box, mid: WLM.cur.mid, i: b.dataset.wlform});
     const j = JSON.parse(decodeURIComponent(escape(atob(r.b64))));
     if (j.commsunit !== 'ics-form' || !FORMDEFS[j.type]) throw new Error('That attachment isn\'t an ICS form this version knows.');
-    go('forms'); setTimeout(() => FORMS.newForm(j.type, j.data || {}), 300); toast('Opened as a new ' + formTag(j.type) + ' draft. Save or send it from here.');
+    if (!await WLF.leave()) return; go('forms'); const m = WLM.cur, f = await api('/api/forms', {action:'keep', id:'wl-' + m.mid, type:j.type, data:j.data || {}, subject:FORMS.subject(j.type, j.data || {}), ts:m.ts, fromName:m.from, wlMid:m.mid}); FORMS.onEvent(f); FORMS.box = f.dir === 'in' ? 'in' : FORMS.box; FORMS.open(f.id, true);
   } catch(x){ toast(x.message, true); }
 });
 $('#wlNew').onclick = async () => { if (WLM.compose && !(await WLM.leaveCompose())) return; WLM.startCompose({}); };
@@ -489,13 +494,14 @@ $('#wlPane').addEventListener('click', e => {
 setTimeout(() => WLM.status().then(() => WLM.load()), 2500);
 
 document.querySelector('.ftabs').addEventListener('click', e => { const b = e.target.closest('[data-fbox]'); if (b) { FORMS.box = b.dataset.fbox; FORMS.render(); } });
-$('#fmList').addEventListener('click', e => { const b = e.target.closest('[data-fid]'); if (b) FORMS.open(b.dataset.fid); });
+$('#fmList').addEventListener('click', async e => { const x = e.target.closest('[data-fdel]'); if (x) { FORMS.dropDraft(x.dataset.fdel); return; } const b = e.target.closest('[data-fid]'); if (b && await WLF.leave()) FORMS.open(b.dataset.fid); });
 $('#fmPane').addEventListener('click', async e => {
   const t = e.target;
   if (t.id === 'fmSend') FORMS.save(true); else if (t.id === 'fmSave') FORMS.save(false); else if (t.id === 'fmReply') FORMS.reply(); else if (t.id === 'fmPrint') FORMS.print();
   else if (t.id === 'fmCopy') FORMS.newForm(FORMS.cur.type, FORMS.cur.data);
 
   else if (t.id === 'fm309fill') FORMS.fill309();
+  else if (t.id === 'fmDel' && FORMS.cur.dir === 'draft') FORMS.dropDraft(FORMS.cur.id);
   else if (t.id === 'fmDel') { if (!await ASK.yes('Delete this form from this station? Copies already sent stay where they are.')) return; try { await api('/api/forms', {action:'delete', id:FORMS.cur.id}); FORMS.onGone(FORMS.cur.id); } catch(x){ toast(x.message, true); } }
   else if (t.dataset.addrows) FORMS.addRows(t.dataset.addrows, 5);
   else if (t.dataset.addnow) { const f = FORMDEFS[FORMS.cur.type].fields.find(x => x.k === t.dataset.addnow), n = new Date(); FORMS.addRows(f.k, 1, f.cols.map((c, i) => i === f.now ? (f.tm ? n.toTimeString().slice(0, 5) : localDay(n) + ' ' + n.toTimeString().slice(0, 5)) : '')); }

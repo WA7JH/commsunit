@@ -214,7 +214,10 @@ namespace CommsUnit
         // long as the page, and answer their one question, "submit the form?", with yes.
         const string Shim = "<script>(function(){function S(){var d=Object.create(null);return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d=Object.create(null)},key:function(i){var l=Object.keys(d);return i<l.length?l[i]:null},get length(){return Object.keys(d).length}}}" +
             "['localStorage','sessionStorage'].forEach(function(n){try{Object.defineProperty(window,n,{value:S(),configurable:true})}catch(e){}});" +
-            "var c=window.confirm;window.confirm=function(m){return /form submission|submit/i.test(String(m))?true:c.call(window,m)};window.alert=function(m){if(/complete your form submission/i.test(String(m)))return;parent.postMessage({wlform:'say',text:String(m).slice(0,600)},'*')}})();</script>";
+            "var c=window.confirm;window.confirm=function(m){return /form submission|submit/i.test(String(m))?true:c.call(window,m)};window.alert=function(m){if(/complete your form submission/i.test(String(m)))return;parent.postMessage({wlform:'say',text:String(m).slice(0,600)},'*')};" +
+            // 3.73.0: a page made for a wide window is made small enough to fit; dark is the page's own colors turned around
+            "var full=false,dark=false;function look(){var d=document.documentElement;d.style.zoom='';if(!full&&!P){var w=Math.max(d.scrollWidth,document.body?document.body.scrollWidth:0),v=d.clientWidth;if(w>v+4)d.style.zoom=Math.max(.4,(v-2)/w)}d.style.filter=dark&&!P?'invert(.92) hue-rotate(180deg)':'';d.style.background=dark&&!P?'#fff':''}var P=false;" +
+            "window.addEventListener('message',function(e){if(e.source!==parent||!e.data||!e.data.wllook)return;full=!!e.data.full;dark=!!e.data.dark;look()});window.addEventListener('beforeprint',function(){P=true;look()});window.addEventListener('afterprint',function(){P=false;look()});window.addEventListener('resize',look);window.addEventListener('load',function(){look();parent.postMessage({wlform:'here'},'*')})})();</script>";
         static string Key(Open_ o)
         {
             var b = new byte[16]; using (var r = System.Security.Cryptography.RandomNumberGenerator.Create()) r.GetBytes(b); var k = BitConverter.ToString(b).Replace("-", "").ToLowerInvariant();
@@ -243,6 +246,42 @@ namespace CommsUnit
             if (x.DocumentElement == null || x.DocumentElement.Name != "RMS_Express_Form") throw new Exception("That attachment isn't a Winlink form.");
             foreach (var n in x.DocumentElement.ChildNodes.OfType<XmlElement>()) foreach (var v in n.ChildNodes.OfType<XmlElement>()) { if (n.Name == "form_parameters") par[v.Name] = v.InnerText; else if (n.Name == "variables") vars[v.Name] = v.InnerText; }
             return vars;
+        }
+        public static Dictionary<string, object> ParseOut(string b64)
+        {
+            var par = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); var vars = Parse(b64, par); string show, rep; par.TryGetValue("display_form", out show); par.TryGetValue("reply_template", out rep); Load(); string f; lock (gate) f = Find(files, null, show);
+            return new Dictionary<string, object> { { "display", show ?? "" }, { "reply", rep ?? "" }, { "here", f != null }, { "vars", vars.ToDictionary(k => k.Key, k => (object)k.Value) } };
+        }
+        // Winlink's attachment for a form filled in on CommsUnit's own page: it needs only the names, so the templates needn't be here
+        public static Dictionary<string, object> Pack(string display, string reply, Dictionary<string, object> v)
+        {
+            if (!Regex.IsMatch(display ?? "", @"^[\w .\-]{3,80}\.html$") || v == null) throw new Exception("That form couldn't be made for Winlink.");
+            var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); foreach (var kv in v) vars[kv.Key] = Convert.ToString(kv.Value, CultureInfo.InvariantCulture) ?? ""; var tags = Tags();
+            foreach (var k in new[] { "MsgSender", "MsgTo", "MsgCc", "MsgSubject", "MsgBody", "MsgP2P", "txtStr", "MsgIsReply", "MsgIsForward", "MsgIsAcknowledgement", "MsgSeqNum" }) if (!vars.ContainsKey(k)) vars[k] = tags[k];
+            return new Dictionary<string, object> { { "name", "RMS_Express_Form_" + Path.GetFileNameWithoutExtension(display) + ".xml" }, { "b64", Convert.ToBase64String(Xml(display, reply, vars)) } };
+        }
+        // A package of an incident's forms, and one from another CommsUnit
+        public static string Zip(System.Collections.IEnumerable l)
+        {
+            using (var ms = new MemoryStream())
+            {
+                using (var z = new ZipArchive(ms, ZipArchiveMode.Create, true))
+                    foreach (var f in (l ?? new object[0]).OfType<Dictionary<string, object>>()) using (var o = z.CreateEntry(Regex.Replace(S(f, "name") ?? "file.txt", @"[^A-Za-z0-9._ \-]", "_"), CompressionLevel.Optimal).Open()) { var b = new UTF8Encoding(false).GetBytes(S(f, "text") ?? ""); o.Write(b, 0, b.Length); }
+                return Convert.ToBase64String(ms.ToArray());
+            }
+        }
+        public static string PackageIn(string b64)
+        {
+            byte[] raw; try { raw = Convert.FromBase64String(b64 ?? ""); } catch { throw new Exception("Couldn't read that file."); }
+            try
+            {
+                using (var z = new ZipArchive(new MemoryStream(raw)))
+                {
+                    var e = z.Entries.FirstOrDefault(x => x.Name == "CommsUnit-forms.json"); if (e == null || e.Length > 40L * 1024 * 1024) throw new Exception("That isn't a package of forms from CommsUnit.");
+                    using (var rd = new StreamReader(e.Open(), Encoding.UTF8)) { var buf = new char[40 * 1024 * 1024]; int n = rd.ReadBlock(buf, 0, buf.Length); return new string(buf, 0, n); }
+                }
+            }
+            catch (InvalidDataException) { throw new Exception("That isn't a package of forms from CommsUnit."); }
         }
         public static Dictionary<string, object> View(string b64)
         {
@@ -317,13 +356,13 @@ namespace CommsUnit
             {
                 string nk = "attached_file" + k.Substring(13), n; if (!vars.TryGetValue(nk, out n) || n.Trim().Length == 0) n = "FormData.txt"; var v = vars[k]; vars.Remove(k); vars.Remove(nk); if (v.Trim().Length > 0) file(n.Trim(), Encoding.UTF8.GetBytes(v));
             }
-            if (o.T.Viewer != null) file("RMS_Express_Form_" + Path.GetFileNameWithoutExtension(o.T.Viewer) + ".xml", Xml(o.T, vars));
+            if (o.T.Viewer != null) file("RMS_Express_Form_" + Path.GetFileNameWithoutExtension(o.T.Viewer) + ".xml", Xml(Path.GetFileName(o.T.Viewer), o.T.Reply == null ? "" : Path.GetFileName(o.T.Reply), vars));
             var body = string.Join("\n", text).Trim('\n');
             if (o.OrigBody != null && body.IndexOf("ORIGINAL", StringComparison.Ordinal) >= 0) body += "\n\n" + o.OrigBody;
             subj = Regex.Replace(subj, @"\s+", " ").Trim();
-            return new Dictionary<string, object> { { "to", to.Trim() }, { "cc", cc.Trim() }, { "subject", subj.Length > 128 ? subj.Substring(0, 128) : subj }, { "body", body }, { "readonly", ro }, { "files", att } };
+            return new Dictionary<string, object> { { "to", to.Trim() }, { "cc", cc.Trim() }, { "subject", subj.Length > 128 ? subj.Substring(0, 128) : subj }, { "body", body }, { "readonly", ro }, { "files", att }, { "incident", vars.Where(k => Regex.IsMatch(k.Key, "^(inc(ident)?_?name|mis(sion)?_?name|incident)$", RegexOptions.IgnoreCase)).Select(k => k.Value.Trim()).FirstOrDefault(x => x.Length > 0) ?? "" } };
         }
-        static byte[] Xml(Tpl t, Dictionary<string, string> vars)
+        static byte[] Xml(string display, string reply, Dictionary<string, string> vars)
         {
             using (var ms = new MemoryStream())
             {
@@ -331,7 +370,7 @@ namespace CommsUnit
                 {
                     w.WriteStartElement("RMS_Express_Form"); w.WriteStartElement("form_parameters");
                     w.WriteElementString("xml_file_version", "1.0"); w.WriteElementString("rms_express_version", "CommsUnit " + Updater.CurrentText); w.WriteElementString("submission_datetime", DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture));
-                    w.WriteElementString("senders_callsign", WlMail.Call ?? ""); w.WriteElementString("grid_square", WlMail.Grid()); w.WriteElementString("display_form", Path.GetFileName(t.Viewer)); w.WriteElementString("reply_template", t.Reply == null ? "" : Path.GetFileName(t.Reply));
+                    w.WriteElementString("senders_callsign", WlMail.Call ?? ""); w.WriteElementString("grid_square", WlMail.Grid()); w.WriteElementString("display_form", display); w.WriteElementString("reply_template", reply ?? "");
                     w.WriteEndElement(); w.WriteStartElement("variables");
                     foreach (var kv in vars.OrderBy(x => x.Key, StringComparer.Ordinal))
                     {

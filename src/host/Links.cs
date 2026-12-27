@@ -1725,6 +1725,52 @@ namespace CommsUnit
             }
             FormEvent(f); return f;
         }
+        // 3.73.0: a form that went to the Winlink Outbox. It's a sent form that follows its message (wlMid): in the Outbox or waiting for
+        // review, sent, or withdrawn, which makes it a draft again. The page asks the mailbox, which may be Net Control's.
+        public static Dictionary<string, object> FormWinlink(Dictionary<string, object> b)
+        {
+            string type = J(b, "type") ?? "", mid = J(b, "mid"), to = (J(b, "to") ?? "").Trim(); var data = b.ContainsKey("data") ? b["data"] as Dictionary<string, object> : null;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(type, @"^[0-9A-Za-z]{2,6}$") || data == null || string.IsNullOrEmpty(mid) || Program.Json.Serialize(data).Length > 400000) throw new Exception("That form couldn't be kept.");
+            string id = J(b, "id"); var f = string.IsNullOrEmpty(id) ? null : FormById(id); if (f != null && J(f, "dir") != "draft") f = null;
+            lock (formGate)
+            {
+                if (f == null) { f = new Dictionary<string, object> { { "id", Guid.NewGuid().ToString("N").Substring(0, 16) } }; Forms().Add(f); }
+                f["type"] = type; f["data"] = data; f["ts"] = Jobs.Now(); f["subject"] = J(b, "subject") ?? ""; f["from"] = MyId; f["fromName"] = MyName; f["fromCall"] = Station.Call() ?? ""; f["dir"] = "out"; f["to"] = "wl:" + to; f["toName"] = to;
+                f["acks"] = new List<string>(); f["reads"] = new List<string>(); f["wlMid"] = mid; f["wlBox"] = J(b, "box") == "review" ? "review" : "out"; f.Remove("wlAt");
+            }
+            SaveForms(); FormEvent(f); return f;
+        }
+        public static Dictionary<string, object> FormWlState(string id, string box, long at)
+        {
+            var f = FormById(id); if (f == null) throw new Exception("That form is gone."); string was = J(f, "wlBox"); if (string.IsNullOrEmpty(J(f, "wlMid")) || (was != "out" && was != "review") || box == was) return f;
+            lock (formGate)
+            {
+                if (box == "sent") { f["wlBox"] = "sent"; f["wlAt"] = at > 0 ? at : Jobs.Now(); }
+                else if (box == "out" || box == "review") f["wlBox"] = box;
+                else if (J(f, "type") == "WINLNK") f["wlBox"] = "withdrawn";
+                else { f["dir"] = "draft"; f["to"] = ""; f["toName"] = ""; f.Remove("wlMid"); f.Remove("wlBox"); }
+            }
+            SaveForms(); FormEvent(f); return f;
+        }
+        // One that came in by Winlink, or out of a package from another CommsUnit: kept with the received forms, once
+        public static Dictionary<string, object> FormKeep(Dictionary<string, object> b)
+        {
+            string id = System.Text.RegularExpressions.Regex.Replace(J(b, "id") ?? "", "[^A-Za-z0-9-]", ""), type = J(b, "type") ?? ""; var data = b.ContainsKey("data") ? b["data"] as Dictionary<string, object> : null;
+            if (id.Length < 4 || id.Length > 60 || data == null || !System.Text.RegularExpressions.Regex.IsMatch(type, @"^[0-9A-Za-z]{2,6}$") || Program.Json.Serialize(data).Length > 400000) throw new Exception("That form couldn't be read.");
+            var f = FormById(id); if (f != null) return f; long now = Jobs.Now(), ts = L(b, "ts");
+            f = new Dictionary<string, object> { { "id", id }, { "type", type }, { "subject", J(b, "subject") ?? "" }, { "data", data }, { "ts", ts > 0 && ts < now + 86400000L ? ts : now }, { "got", now }, { "from", "" }, { "fromName", J(b, "fromName") ?? "" }, { "fromCall", "" }, { "to", "" }, { "toName", MyName }, { "dir", "in" }, { "readAt", now }, { "via", J(b, "via") == "pkg" ? "pkg" : "wl" } };
+            foreach (var k in new[] { "wlMid", "wlFrom", "replyBy" }) if (!string.IsNullOrEmpty(J(b, k))) f[k] = J(b, k);
+            var rp = b.ContainsKey("reply") ? b["reply"] as Dictionary<string, object> : null; if (rp != null && rp.Count > 0) { f["reply"] = rp; f["replyAt"] = f["ts"]; }
+            lock (formGate) Forms().Add(f); SaveForms(); FormEvent(f); return f;
+        }
+        public static Dictionary<string, object> FormReplied(string id, Dictionary<string, object> reply)
+        {
+            var f = FormById(id); if (f == null || reply == null) throw new Exception("That form is gone."); lock (formGate) { f["reply"] = reply; f["replyBy"] = MyName; f["replyAt"] = Jobs.Now(); } SaveForms(); FormEvent(f); return f;
+        }
+        public static int FormDeleteAll(List<string> ids)
+        {
+            int n; lock (formGate) n = Forms().RemoveAll(x => ids.Contains(J(x, "id"))); SaveForms(); foreach (var id in ids) Events.Publish(new Dictionary<string, object> { { "type", "formGone" }, { "id", id } }); return n;
+        }
         public static void FormDelete(string id) { lock (formGate) Forms().RemoveAll(x => J(x, "id") == id); SaveForms(); Events.Publish(new Dictionary<string, object> { { "type", "formGone" }, { "id", id } }); }
         public static Dictionary<string, object> FormRead(string id)
         {

@@ -278,6 +278,11 @@ def main(browser, a, b):
         ev("()=>go('map')"); ev("()=>{for(const i of ['#mapSnow','#mapDark'])if(!$(i).checked)$(i).click()}"); pa.wait_for_timeout(300); pa.reload(); pa.wait_for_timeout(3500)
         assert ev("()=>[$('#mapSnow').checked,$('#mapDark').checked,LAYERS.fav.includes('mapSnow'),NAVM.now().includes('tt'),$('section[data-page].on').dataset.page,CLOCK.list.map(c=>c.n).join()]") == [True, True, True, True, 'map', 'Tokyo,FEMA <b>']
 
+    @check('an aircraft says why it is marked, and your own tag comes off from the card')
+    def _():
+        a.api('/api/adsb', {'on': True, 'source': 'remote', 'host': '127.0.0.1', 'port': fakes.sbs, 'mode': 'sbs'}); a.api('/api/acreg', {'roles': 'A11111 law'}); ev("()=>go('map')"); wait(lambda: ev("()=>{const e=MAP.ents['ac:A11111'];return e&&e.why}") == 'mine', 'no reason'); h = ev("()=>MAP.popup(MAP.ents['ac:A11111'])"); assert 'Marked by' in h and 'Your tag' in h, h
+        ev("h=>{const d=document.createElement('div');d.innerHTML=h;document.body.appendChild(d);d.querySelector('[data-acuntag]').click();d.remove()}", h); wait(lambda: 'A11111' not in (a.api('/api/acreg').get('roles') or ''), 'the tag stayed'); wait(lambda: not ev("()=>(MAP.ents['ac:A11111']||{}).role"), 'still marked')
+
     @check('aircraft.json: a clock set back, and a decoder that stops')
     def _():
         plane = lambda lat, seen: {'hex': 'a22222', 'flight': 'TEST2', 'lat': lat, 'lon': -122.5, 'alt_baro': 9000, 'gs': 200, 'track': 90, 'seen': seen, 'seen_pos': seen}
@@ -492,8 +497,8 @@ def main(browser, a, b):
     @check('new forms: net log, EMD-078, hazmat and Coast Guard forms save, print and send')
     def _():
         ev("()=>{const p=FORMS.printWin;FORMS.printWin=(t,g)=>{window.__print=g.join('')};go('forms')}")
-        opts = ev("()=>[...document.querySelectorAll('#fmType option')].map(o=>o.textContent)"); assert opts[0].startswith('ICS 201') and any(o.startswith('ICS 208 HM') for o in opts) and any(o.startswith('EMD-078') for o in opts), opts
-        assert ev("()=>[...document.querySelectorAll('#fmType option')].every(o=>o.value.length<=6)"), 'the host takes 6 letters'
+        opts = ev("()=>[...document.querySelectorAll('#wfList [data-start^=\"i:\"]')].map(o=>o.textContent)"); assert opts[0].startswith('ICS 201') and any(o.startswith('ICS 208 HM') for o in opts) and any(o.startswith('EMD-078') for o in opts), opts
+        assert ev("()=>FORMORDER().every(o=>o.length<=6)"), 'the host takes 6 letters'
         for t in ('208HM', '230CG', '233CG', 'NETLOG', 'EMD078'):
             ev('t=>FORMS.newForm(t)', t); pa.fill('#fmPane [data-k="1"]', 'KARS Net'); ev('()=>FORMS.save(false)'); wait(lambda: ev('t=>FORMS.list.some(f=>f.type===t&&f.dir==="draft")', t), t + ' was not saved')
             ev('()=>FORMS.print()'); h = ev('()=>window.__print'); assert 'KARS Net' in h and 'undefined' not in h, t
@@ -502,6 +507,17 @@ def main(browser, a, b):
         ev("()=>FORMS.newForm('NETLOG')"); pa.fill('#fmPane [data-tk="5"][data-r="0"][data-c="0"]', 'W7ABC'); pa.click('#fmPane [data-tk="5"][data-r="0"][data-c="2"]')
         assert re.match(r'\d\d:\d\d$', pa.input_value('#fmPane [data-tk="5"][data-r="0"][data-c="2"]')), 'a click did not fill in the time'
         pa.click('#fmPane [data-addnow="5"]'); r = ev('()=>FORMS.collect()["5"][1]'); assert r[0] == '' and re.match(r'\d\d:\d\d$', r[2]), r
+
+    @check('ICS forms: every time is 24-hour')
+    def _():
+        ev("()=>{const p=FORMS.printWin;FORMS.printWin=(t,g)=>{window.__print=g.join('')};go('forms');FORMS.newForm('NETLOG')}"); assert not pa.query_selector('#fmPane input[type=time]'), 'a time box follows Windows'
+        def typed(q, v): pa.fill(q, v); pa.press(q, 'Tab'); return pa.input_value(q)
+        for v, want in (('1930', '19:30'), ('930', '09:30'), ('7:30 pm', '19:30'), ('12:05 AM', '00:05'), ('12 pm', '12:00'), ('7p', '19:00'), ('0000', '00:00'), ('23:59', '23:59'), ('2560', '2560')): assert typed('#fmPane [data-k="2tt"]', v) == want, (v, pa.input_value('#fmPane [data-k="2tt"]'))
+        assert typed('#fmPane [data-tk="5"][data-r="0"][data-c="2"]', '745 pm') == '19:45' and typed('#fmPane [data-tk="5"][data-r="0"][data-c="4"]', '1930 units') == '1930 units'; typed('#fmPane [data-k="2tt"]', '9:15 pm')
+        ev('()=>FORMS.print()'); h = ev('()=>window.__print'); assert '21:15' in h and '19:45' in h and not re.search(r'\d [AP]M\b', h), 'a 12-hour time in print'
+        ev("()=>FORMS.newForm('213')"); assert re.match(r'\d\d:\d\d$', pa.input_value('#fmPane [data-k="6"]'))
+        ev("()=>FORMS.newForm('214')"); assert typed('#fmPane [data-k="8dt"]', '2026-12-26 1:05 PM') == '2026-12-26 13:05' and typed('#fmPane [data-k="8dt"]', '2026-12-26 1305') == '2026-12-26 13:05' and typed('#fmPane [data-k="8dt"]', '20261226133150') == '2026-12-26 13:31'
+        assert ev("()=>FORMS.when(new Date(2026,0,2,0,7).getTime())").endswith('00:07') and ev("()=>FORMS.when(new Date(2026,0,2,15,7).getTime())").endswith('15:07'); ev("()=>{FORMS.cur=null;FORMS.pane()}")
 
     @check('forms are grouped by incident, and a mission number follows the name')
     def _():
@@ -518,6 +534,71 @@ def main(browser, a, b):
         pa.click('[data-fbox=all]'); g = ev("()=>[...document.querySelectorAll('#fmList summary')].map(x=>x.textContent)"); assert g[0] == 'Windstorm, Mission 26-1234 2' and len(g) >= 1, g
         assert ev("()=>['Flood, Mission 25-T-0042','Flood Mission # 25-t-0042','Flood','Mission Bay fire','Exercise 2026'].map(x=>{const p=INC.parse(x);return p.name+'|'+p.mission}).join()") == 'Flood|25-T-0042,Flood|25-T-0042,Flood|,Mission Bay fire|,Exercise 2026|'
         if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + 'inc.png')
+
+    @check('forms: sent by Winlink once, with its state on the form, and back to a draft when taken back')
+    def _():
+        ev("()=>{go('forms');INC.cur='';FORMS.newForm('205')}"); n = ev('()=>FORMS.list.length'); pa.fill('#fmPane [data-k="1"]', 'Winlink Test'); pa.fill('#fmPane [data-tk="4"][data-r="0"][data-c="3"]', 'Repeater 1'); ev('()=>FORMS.save(false)'); wait(lambda: ev('()=>FORMS.list.length') == n + 1, 'not saved')
+        fid = ev('()=>FORMS.cur.id'); assert pa.query_selector(f'[data-fdel="{fid}"]'), 'no Delete on the draft'
+        pa.click('#fmPane [data-now]'); pa.select_option('#fmTo', 'wl:'); pa.fill('#fmWlTo', 'K7ABC'); assert 'opens this one as a form' in pa.inner_text('#fmWlNote'); pa.click('#fmSend'); pa.wait_for_selector('#fmPane .fwl')
+        g = ev('i=>FORMS.list.find(f=>f.id===i)', fid); assert (g['dir'], g['wlBox'], g['toName']) == ('out', 'out', 'K7ABC') and ev('()=>FORMS.list.length') == n + 1, 'a second copy was made'
+        p = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'out', g['wlMid'] + '.b2f'); m = open(p, 'rb').read().decode('latin1'); assert re.search(r'Subject: ICS 205: Winlink Test, \d{4}-\d\d-\d\d \d\d:\d\d\r', m) and 'RMS_Express_Form_' in m and '.json' not in m and 'Repeater 1' in m, m[:900]
+        ev("()=>{window.__si=WLM.sessInfo;WLM.sessInfo=()=>({err:'Winlink said the password is wrong.'});WLM.st.busy=false;WLM.st.remote=false;WLM.st.lastRun=Date.now()+1000;FORMS.wlRedraw()}"); assert pa.query_selector('[data-wlpw]') and pa.inner_text('[data-wlnow]') == 'Try again', pa.inner_text('#fmPane .fwl')
+        if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + 'wlsent.png')
+        ev('()=>{WLM.sessInfo=window.__si}'); pa.click('[data-wlback2]'); wait(lambda: ev('i=>FORMS.list.find(f=>f.id===i).dir', fid) == 'draft', 'not a draft again'); assert not os.path.exists(p)
+        wait(lambda: pa.query_selector('#fmSend'), 'the draft did not open'); pa.select_option('#fmTo', 'wl:'); pa.fill('#fmWlTo', 'K7ABC'); pa.click('#fmSend'); wait(lambda: ev('i=>FORMS.list.find(f=>f.id===i).wlBox', fid) == 'out', 'not sent again'); g = ev('i=>FORMS.list.find(f=>f.id===i)', fid)
+        p = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'out', g['wlMid'] + '.b2f'); os.makedirs(p.replace('/out/', '/sent/').rsplit('/', 1)[0], exist_ok=True); os.replace(p, p.replace('/out/', '/sent/')); ev('()=>FORMS.wlCheck()'); wait(lambda: ev('i=>FORMS.list.find(f=>f.id===i).wlBox', fid) == 'sent', 'still says Outbox'); assert 'Sent by Winlink' in pa.inner_text('#fmPane .fwl')
+        # what K7ABC would get, read on our own page; the same mail twice makes one form
+        raw = open(p.replace('/out/', '/sent/'), 'rb').read().replace(g['wlMid'].encode(), b'FORMINTEST01').replace(b'From: W7TST', b'From: K7ABC'); box = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'in'); os.makedirs(box, exist_ok=True)
+        with open(os.path.join(box, 'FORMINTEST01.b2f'), 'wb') as f: f.write(raw)
+        for _ in range(2):
+            ev("()=>{go('winlink');return WLM.showList('in')}"); pa.click('[data-wlmid=FORMINTEST01]'); pa.click('[data-wlview]'); wait(lambda: ev("()=>!!FORMS.cur&&FORMS.cur.dir==='in'&&FORMS.cur.type==='205'"), 'not opened on our form')
+        r = ev("()=>FORMS.list.filter(f=>f.wlMid==='FORMINTEST01')"); assert len(r) == 1 and r[0]['data']['4'][0][3] == 'Repeater 1' and r[0]['fromName'] == 'K7ABC', r
+        # an ICS 213 from Winlink Express's own attachment, answered by Winlink, and the answer read at the other end
+        x = ev("()=>FORMS.wlMessage('213',{'1':'Winlink Test','2':'EOC','3':'Shelter','4':'Cots','5':'2026-12-26','6':'14:00','7':'Send 20 cots'})")['files'][0]; import base64; b = base64.b64decode(x['b64'])
+        def mail(mid, name, b):
+            with open(os.path.join(box, mid + '.b2f'), 'wb') as f: f.write(f"Mid: {mid}\r\nBody: 5\r\nDate: 2026/12/26 18:00\r\nFrom: K7ABC\r\nTo: W7TST\r\nSubject: Cots\r\nFile: {len(b)} {name}\r\n\r\nHello\r\n".encode() + b + b'\r\n')
+            ev("()=>{go('winlink');return WLM.showList('in')}"); pa.click(f'[data-wlmid={mid}]'); pa.click('[data-wlview]'); wait(lambda: ev("m=>!!FORMS.cur&&FORMS.cur.wlMid===m", mid), 'not opened')
+        mail('FORMINTEST02', x['name'], b); assert ev("()=>FORMS.cur.data['7']") == 'Send 20 cots'; pa.fill('#fmPane [id^=rp_][data-k="9"]', 'On the way'); ev('()=>FORMS.reply()'); out = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'out')
+        wait(lambda: any(b'On the way' in open(os.path.join(out, n), 'rb').read() for n in os.listdir(out)), 'no reply in the Outbox'); o = next(d for d in (open(os.path.join(out, n), 'rb').read() for n in os.listdir(out)) if b'On the way' in d); assert b'Subject: Re: ICS 213' in o and b'RMS_Express_Form_ICS213_SendReply_Viewer.xml' in o, o[:600]
+        y = o[o.index(b'<?xml'):o.rindex(b'>') + 1]; mail('FORMINTEST03', 'RMS_Express_Form_ICS213_SendReply_Viewer.xml', y); r = ev('()=>FORMS.cur'); assert r['type'] == '213' and 'On the way' in json.dumps(r['reply']) and 'On the way' in pa.inner_text('#fmPane') + ev("()=>[...document.querySelectorAll('#fmPane input,#fmPane textarea')].map(x=>x.value).join()"), r
+        ev("()=>{go('forms');FORMS.newForm('218')}"); assert ev("()=>!WLX.has('218')"); d = ev("()=>FORMS.wlMessage('218',{'1':'x'})"); assert [x['name'] for x in d['files']] == ['CommsUnit-ICS218.json']; ev('()=>FORMS.blank()')
+
+    @check('forms: one operational period for the incident, on new forms and drafts, never on sent ones or a net log')
+    def _():
+        ev("()=>{go('forms');INC.cur=INC.learn('Period Test').name;FORMS.newForm('202')}"); ev('()=>FORMS.save(false)'); wait(lambda: ev("()=>INC.forms('Period Test').length") == 1, 'not saved'); fid = ev('()=>FORMS.cur.id')
+        pa.click('#fmPer'); pa.fill('#fpDf', '2026-12-26'); pa.fill('#fpTf', '0600'); pa.fill('#fpDt', '2026-12-26'); pa.fill('#fpTt', '1800'); pa.click('#fpSave'); assert pa.input_value('#fmPane [data-k="2tf"]') == '06:00' and pa.input_value('#fmPane [data-k="2tt"]') == '18:00'
+        for t, k, v in (('205', '3tt', '18:00'), ('309', '2t', '2026-12-26 18:00'), ('208HM', '3', '2026-12-26 06:00 to 2026-12-26 18:00'), ('215', '4f', '2026-12-26 06:00')): ev('t=>FORMS.newForm(t)', t); assert ev('()=>FORMS.collect()')[k] == v, (t, ev('()=>FORMS.collect()')[k])
+        ev("()=>FORMS.newForm('NETLOG')"); assert ev('()=>FORMS.collect()').get('2tt', '') != '18:00', 'the net log took the period'
+        wait(lambda: any(f['id'] == fid and f['data'].get('2tt') == '18:00' for f in a.api('/api/forms')['list']), 'the saved draft did not get the period'); pa.click('#fmPer'); pa.click('#fpNext'); assert ev("()=>INC.perText(INC.get('Period Test').per)") == '2026-12-26 18:00 to 2026-12-27 06:00'; ev('i=>FORMS.open(i)', fid); assert pa.input_value('#fmPane [data-k="2tf"]') == '06:00', 'the last period\'s form changed'
+        ev("()=>FORMS.newForm('204')"); assert pa.input_value('#fmPane [data-k="2tf"]') == '18:00'
+        ev("()=>{window.__yes=ASK.yes;ASK.yes=async()=>false}"); pa.fill('#fmPane [data-k="2tt"]', '07:00'); pa.press('#fmPane [data-k="2tt"]', 'Tab'); ev('()=>FORMS.save(false)'); wait(lambda: ev("()=>INC.forms('Period Test').length") == 2, 'not saved'); assert ev("()=>INC.get('Period Test').per.tt") == '06:00' and pa.input_value('#fmPane [data-k="2tt"]') == '07:00', 'one form\'s own time was lost'
+        ev("()=>{ASK.yes=window.__yes}"); wait(lambda: 'Period Test' in (a.api('/api/settings').get('formInc') or ''), 'not kept with the settings')
+
+    @check('forms: package an incident, open it on another CommsUnit, delete a draft with Undo, delete the incident')
+    def _():
+        ev("()=>{go('forms');INC.cur='Period Test';FORMS.render();window.__ask=FMPICK.ask;FMPICK.ask=async()=>'print';window.__pw=FORMS.printWin;FORMS.printWin=(t,g)=>{window.__print=g}}"); ev('()=>FORMS.pack()'); g = ev('()=>window.__print'); assert len(g) == 3 and '2 of them drafts' in g[0] and 'DRAFT' in g[1] and 'undefined' not in ''.join(g), g[0]
+        ev("()=>{FMPICK.ask=async()=>'zip';FORMS.printWin=window.__pw}")
+        with pa.expect_download() as dl: ev('()=>FORMS.pack()')
+        z = os.path.join(work, 'pack.zip'); dl.value.save_as(z); import zipfile; names = zipfile.ZipFile(z).namelist(); assert 'CommsUnit-forms.json' in names and any(x.endswith('.html') for x in names), names; ev('()=>{FMPICK.ask=window.__ask}')
+        pb = b.page(browser); pb.evaluate("()=>go('forms')"); pb.set_input_files('#fmPkgFile', z); wait(lambda: pb.evaluate("()=>INC.forms('Period Test').length") == 2, 'the package did not open'); assert pb.evaluate("()=>INC.get('Period Test').per.tt") == '06:00'
+        pb.set_input_files('#fmPkgFile', z); pb.wait_for_timeout(500); assert pb.evaluate("()=>INC.forms('Period Test').length") == 2, 'opened twice made copies'
+        open(z, 'w').write('not a zip'); pb.set_input_files('#fmPkgFile', z); pb.wait_for_timeout(300); assert pb.evaluate("()=>INC.forms('Period Test').length") == 2; pb.close()
+        pa.click('[data-fbox=draft]'); pa.locator('#fmList [data-fdel]').first.click(); wait(lambda: ev("()=>FORMS.list.filter(f=>f.dir==='draft').length") >= 0 and pa.query_selector('#toast button'), 'no Undo'); k = ev("()=>FORMS.list.length"); pa.click('#toast button'); wait(lambda: ev("()=>FORMS.list.length") == k + 1, 'Undo did not bring it back')
+        said = "()=>{window.__yes=ASK.yes;ASK.yes=async m=>{window.__m=m;return true}}"; ev(said); ev("()=>{INC.cur='Period Test';FORMS.render()}"); others = ev("()=>FORMS.list.filter(f=>INC.of(f)!=='Period Test').length"); pa.click('#fmIncDel'); wait(lambda: not ev("()=>INC.get('Period Test')"), 'still there'); assert 'its 2 forms' in ev('()=>window.__m'); ev("()=>{ASK.yes=window.__yes;return FORMS.load()}"); assert ev("()=>[INC.forms('Period Test').length,!!INC.get('Period Test'),FORMS.list.length]") == [0, False, others]
+
+    @check('forms: favorites are kept with the settings, and the old Winlink forms page opens Forms')
+    def _():
+        ev("()=>{go('wlforms');FORMS.blank()}"); assert pa.query_selector('section[data-page=forms].on, section[data-page=forms].active, section[data-page=forms]:not([hidden])') and not pa.query_selector('.nav[data-go=wlforms]')
+        pa.locator('[data-fav="i:213"]').last.click(); pa.locator('[data-fav="i:205"]').last.click(); wait(lambda: '"i:213","i:205"' in (a.api('/api/settings').get('formFavs') or ''), 'not saved'); assert ev("()=>[...document.querySelectorAll('#wfList [data-fk]')].map(x=>x.dataset.fk).join()") == 'i:213,i:205'
+        pa.fill('#wfFind', '213 general'); assert ev("()=>[...document.querySelectorAll('#wfList [data-start]')].map(x=>x.dataset.start).join()") == 'i:213'; pa.fill('#wfFind', ''); pa.locator('#wfList [data-fk="i:205"] [data-fav]').click(); wait(lambda: ev('()=>FMPICK.favs.join()') == 'i:213', 'still a favorite')
+
+    @check('Demo Mode is in the menu only when it is turned on, and Test Winlink says what each step found')
+    def _():
+        q = "()=>document.querySelector('.nav[data-go=demo]').closest('.navrow').hidden"; assert ev(q), 'shown before it was turned on'; ev("()=>{const c=$('#setDemo');c.checked=true;c.onchange()}"); wait(lambda: a.api('/api/settings').get('showDemo') in (True, 'true'), 'not saved'); assert not ev(q); ev("()=>{const c=$('#setDemo');c.checked=false;c.onchange()}"); wait(lambda: a.api('/api/settings').get('showDemo') in (False, 'false'), 'not saved'); assert ev(q)
+        ev("()=>{window.__yes=ASK.yes;ASK.yes=async()=>true;window.__call=WLM.call;WLM.call=async function(o,x){return o==='test'?{ok:x.step!=='password',say:x.step+' result'}:window.__call.call(this,o,x)};WLM.goSettings()}"); pa.wait_for_selector('#wsTest'); pa.click('#wsTest'); wait(lambda: pa.query_selector('#wsTestOut .small'), 'never finished')
+        assert pa.query_selector('[data-ts=password].bad') and pa.query_selector('[data-ts=call].ok') and pa.query_selector('[data-ts=login].skip'), pa.inner_text('#wsTestOut')
+        if os.environ.get('SHOT'): pa.locator('#wsTest').scroll_into_view_if_needed(); pa.screenshot(path=os.environ['SHOT'] + 'wltest.png')
+        ev("()=>{ASK.yes=window.__yes;WLM.call=window.__call}")
 
     @check('reference documents: the ICS booklet and the EMD-078 are offered, with who they come from')
     def _():
@@ -538,7 +619,7 @@ def main(browser, a, b):
         put(st, 'Test_Reply.html', '<html><head></head><body><form method="post" enctype="multipart/form-data" action="http://{FormServer}:{FormPort}"><input name="Note" value="{var Note}"><input name="Answer"><input type="submit" value="Submit"></form></body></html>')
         put(mine, 'My Own.txt', 'Form: own.html\nMsg: hi\n'); put(mine, 'own.html', '<html><head></head><body>own</body></html>')
         l = a.api('/api/wlforms', {'action': 'import', 'folder': ex}); assert sorted(x['name'] for x in l['list']) == ['My Own', 'Test Report'] and l['version'] == '9.9.1', l
-        ev("()=>go('wlforms')"); wait(lambda: pa.query_selector('#wfList summary'), 'no forms in the list'); pa.fill('#wfFind', 'test rep'); pa.click('#wfList details:last-child [data-wfid]'); pa.wait_for_selector('#wfPane iframe'); fr = lambda: next(f for f in reversed(pa.frames) if '/wlf/' in f.url)
+        ev("()=>{go('wlforms');FORMS.blank();return WLF.load()}"); wait(lambda: pa.query_selector('#wfList summary'), 'no forms in the list'); pa.fill('#wfFind', 'test rep'); pa.click('#wfList [data-start$="Test Report.txt"]'); pa.wait_for_selector('#fmPane iframe'); fr = lambda: next(f for f in reversed(pa.frames) if '/wlf/' in f.url)
         def has(q):   # the frame may be on its way in or out
             pa.wait_for_timeout(50)
             pa.wait_for_timeout(50)
@@ -551,6 +632,7 @@ def main(browser, a, b):
         fr().fill('[name=Who]', 'K7ABC'); fr().fill('[name=Title]', 'One'); fr().fill('[name=Note]', nasty); fr().click('[name=Submit]'); wait(lambda: ev('()=>!!WLM.compose'), 'no message was made')
         m = ev('()=>WLM.compose'); assert (m['to'], m['subject'], m['ro']) == ('K7ABC', 'Report One', True) and m['body'] == 'From W7TST\n' + nasty + '\nend', m
         assert m['files'][0]['name'] == 'RMS_Express_Form_Test_Viewer.xml'; import base64; x = base64.b64decode(m['files'][0]['b64']).decode(); assert '<display_form>Test_Viewer.html</display_form>' in x and '<reply_template>Test_Reply.0</reply_template>' in x and '<title>One</title>' in x, x
+        ev("()=>WLM.compose.sent({mid:'NOSUCHMID001'},'K7ABC')"); wait(lambda: ev("()=>FORMS.list.some(f=>f.type==='WINLNK'&&f.wlMid==='NOSUCHMID001')"), 'not in Sent'); ev("()=>{go('forms');return FORMS.open(FORMS.list.find(f=>f.wlMid==='NOSUCHMID001').id)}"); wait(lambda: has('#n'), 'the sent form did not open'); assert fr().inner_text('#n') == nasty; ev("()=>{WLF.drop();FORMS.blank();go('winlink')}")
         ev('()=>{WLM.compose=null;WLM.mode="list"}'); box = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'in'); os.makedirs(box, exist_ok=True); b = x.encode()
         with open(os.path.join(box, 'TESTFORM0001.b2f'), 'wb') as f: f.write(f"Mid: TESTFORM0001\r\nBody: 5\r\nDate: 2026/12/24 18:00\r\nFrom: K7ABC\r\nTo: W7TST\r\nSubject: Report One\r\nFile: {len(b)} RMS_Express_Form_Test_Viewer.xml\r\n\r\nHello\r\n".encode() + b + b'\r\n')
         ev("()=>{go('winlink');return WLM.showList('in')}"); pa.click('[data-wlmid=TESTFORM0001]'); pa.click('[data-wlview]'); pa.wait_for_selector('[data-wfreply]'); wait(lambda: has('#n'), 'the form was not shown')

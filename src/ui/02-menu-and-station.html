@@ -13,9 +13,8 @@
   <div id="navAll">
   <button class="nav on" data-go="station"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Station</span></button>
   <button class="nav" data-go="chat" hidden id="navChat"><svg viewBox="0 0 24 24"><path d="M4 6h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2.5h-6v-1"/></svg><span>CommsUnit chat</span><i class="badge" id="chatBadge"></i></button>
-  <button class="nav" data-go="forms"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span>ICS forms</span><i class="badge" id="formBadge"></i></button>
+  <button class="nav" data-go="forms"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span>Forms</span><i class="badge" id="formBadge"></i></button>
   <button class="nav" data-go="winlink"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/></svg><span>Winlink</span><i class="badge" id="wlBadge"></i></button>
-  <button class="nav" data-go="wlforms"><svg viewBox="0 0 24 24"><path d="M4 3h10l4 4v5"/><path d="M4 3v18h6M7 9h7M7 13h4"/><path d="M12 15h9v6h-9z"/><path d="M12 15l4.5 3.5L21 15"/></svg><span>Winlink forms</span></button>
   <button class="nav" data-go="messages"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Messages</span><i class="badge" id="msgBadge"></i></button>
   <button class="nav" data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4l6 2 5-2v14l-5 2-6-2-5 2V6z"/><path d="M9 4v14M15 6v14"/></svg><span>Map</span></button>
   <button class="nav" data-go="weather"><svg viewBox="0 0 24 24"><path d="M12 3v11"/><circle cx="12" cy="17" r="3.2"/><path d="M15 6h3M15 9h2M15 12h3"/></svg><span>Weather station</span></button>
@@ -134,6 +133,7 @@
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setRestart"> Restart the TNC automatically if Dire Wolf stops on its own</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with the TNC running</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="nightAuto" data-nosave> Night mode at sunset, off at sunrise (at the station's position). The ☾ button at the top, or Ctrl+Shift+N, switches it by hand.</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="setDemo" data-nosave> Show Demo Mode in the menu: a pretend station for training and for showing CommsUnit to others</label>
         <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
         <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select><label class="check small" style="margin-top:6px"><input type="checkbox" id="setUtc" checked> Show UTC with the local time</label><div class="hint" style="margin-top:4px">Click the clock at the top to add clocks for other time zones.</div></div>
         <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>

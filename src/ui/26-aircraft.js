@@ -110,7 +110,7 @@ const ADSB = {
       const key = 'ac:'+a.hex;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ac:true, hex:a.hex, track:[]};
-      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:LH.of(ev, a), n:a.n, owner:a.owner, model:a.model, role:a.role||'', bands:a.bands||[], rb:!!a.rb, sq:a.sq||'', em:a.em||'', kind:a.kind||'', fam:a.fam||'', bl:a.bl||0, vr:a.vr, gnd:a.gnd, t:a.t||'', tdesc:a.tdesc||'', cat:a.cat||''});
+      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:LH.of(ev, a), n:a.n, owner:a.owner, model:a.model, role:a.role||'', why:a.why||'', bands:a.bands||[], rb:!!a.rb, sq:a.sq||'', em:a.em||'', kind:a.kind||'', fam:a.fam||'', bl:a.bl||0, vr:a.vr, gnd:a.gnd, t:a.t||'', tdesc:a.tdesc||'', cat:a.cat||''});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.05) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);
@@ -654,6 +654,13 @@ document.addEventListener('click', async ev => {
       if (e) { MAP.draw(e); const m = MAP.marks[e.key]; if (m && m.isPopupOpen()) m.setPopupContent(MAP.popup(e)); } toast(on ? 'Highlighted. It stays highlighted until you remove it.' : 'Highlight removed.'); }
     catch(err){ toast(err.message, true); }
     return;
+  }
+  const ut = ev.target.closest('[data-acuntag]');
+  if (ut) {   // 3.73.0: your own tag, taken off from the card
+    ev.preventDefault(); const h = ut.dataset.acuntag, e = MAP.ents['ac:'+h]; try {
+      const keys = [h, e && e.n].filter(Boolean).map(x => x.toUpperCase()), roles = ((await api('/api/acreg')).roles || '').split('\n').filter(l => { const k = (l.trim().split(/[\s,]+/)[0]||'').toUpperCase(); return l.trim() && !keys.includes(k) && !keys.includes('N'+k); }).join('\n');
+      await api('/api/acreg', {roles}); if (document.activeElement !== $('#acRoles')) $('#acRoles').value = roles; MAP.map && MAP.map.closePopup(); toast('Tag removed. The aircraft changes within a few seconds.');
+    } catch(err){ toast(err.message, true); } return;
   }
   const hl = ev.target.closest('[data-achl]');
   if (hl && !(MAP.ents['ac:'+hl.dataset.achl] && MAP.ents['ac:'+hl.dataset.achl].role === 'hl')) { ev.preventDefault(); const k = 'ac:' + hl.dataset.achl; HL.set(k, !HL.has(k)); return; }

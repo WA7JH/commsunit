@@ -9,7 +9,7 @@ const DEMO = {
     this.st = st; this.playing = !!st.playing; this.recording = !!st.recording; this.radar = !!(st.playing && st.radar);
     document.body.classList.toggle('demo', this.playing);
     if (!this.playing) document.body.classList.remove('demomsgs');
-    $('#demoBar').hidden = !this.playing;
+    $('#demoBar').hidden = !this.playing; NAVM.demo(!!APPSET.showDemo);
     this.sim = this.playing && !!st.sim; this.tod = this.sim ? st.tod || 'real' : 'real';
     if (this.playing) { $('#demoBarSpeed').value = String(st.speed || 1); $('#demoBarText').textContent = this.sim ? 'running the simulation. None of this traffic is real, and nothing is transmitted.' : 'replaying the recording from ' + this.when(st.name) + '. Nothing is transmitted.'; }
     $('#demoCapsBox').hidden = !this.sim; $('#demoNote').textContent = this.sim ? (st.simNote || '') : '';

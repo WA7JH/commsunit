@@ -399,6 +399,14 @@ namespace CommsUnit
                         lock (gate) { File.Move(FileOf("review", mid), FileOf("archive", mid)); Sub("note")[mid] = "Declined by Net Control" + (why.Length > 0 ? ": " + why : ""); SaveMeta(); }
                         Changed("decline"); return "OK";
                     }
+                case "where":   // 3.73.0: which box each of these messages is in now, for the forms they carry
+                    {
+                        var res = new Dictionary<string, object>();
+                        foreach (var mid in ((a["mids"] as System.Collections.IEnumerable) ?? new object[0]).Cast<object>().Select(x => Convert.ToString(x)).Take(100))
+                            foreach (var box in new[] { "sent", "out", "review", "archive" }) { string f; try { f = FileOf(box, mid); } catch { break; } if (File.Exists(f)) { res[mid] = new Dictionary<string, object> { { "box", box }, { "at", (long)(File.GetLastWriteTimeUtc(f) - new DateTime(1970, 1, 1)).TotalMilliseconds } }; break; } }
+                        return res;
+                    }
+                case "test": if (!local) throw new Exception("Test Winlink at the station that holds the mailbox."); return Test(Str(a, "step"));
                 case "archive":
                 case "delete":
                     {
@@ -727,6 +735,43 @@ namespace CommsUnit
                 if (p.ExitCode != 0 || o.StartsWith("ERROR")) throw new Exception(((o.StartsWith("ERROR") ? o : e).Trim().Split('\n').LastOrDefault() ?? "Pat failed.").Replace("ERROR: ", ""));
                 return o;
             }
+        }
+
+        // ---- 3.73.0: Test Winlink, one step at a time. The login is a real one, through Pat with an empty mailbox of its own, so the
+        // Outbox stays where it is. Winlink may hand over new mail during it: that goes to the Inbox, as always.
+        static object Test(string step)
+        {
+            Func<bool, string, Dictionary<string, object>> R = (ok, say) => new Dictionary<string, object> { { "ok", ok }, { "say", say } };
+            try
+            {
+                if (step == "call") return Call.Length == 0 ? R(false, "No callsign yet. Type it above and save.") : R(true, Call);
+                if (step == "pat") { if (!File.Exists(PatExe)) return R(false, "Pat isn't here yet. Click Download Pat below."); var v = RunPat("version", 20000).Trim(); return R(true, v.Split('\n')[0].Trim()); }
+                if (step == "password") { if (!Winlink.HasPassword) return R(false, "No password saved yet. Type it above and click Save password."); Winlink.StoredPassword(); return R(true, "Saved on this computer."); }
+                if (step == "server")
+                {
+                    if (Net.OfflineMode) return R(false, "You're working offline. Click Online at the top to change that."); if (!NetUp) return R(false, "No internet right now. Radio still works.");
+                    using (var c = new System.Net.Sockets.TcpClient()) { var ar = c.BeginConnect("cms.winlink.org", 8772, null, null); if (!ar.AsyncWaitHandle.WaitOne(10000)) return R(false, "Winlink's server didn't answer within 10 seconds. A firewall may be blocking port 8772."); c.EndConnect(ar); return R(true, "Winlink's server answers."); }
+                }
+                if (step == "login")
+                {
+                    if (busy) return R(false, "A Winlink session is running. Try again when it's done."); string pw = Winlink.StoredPassword(); if (pw == null) return R(false, "No password saved yet."); if (!NetUp) return R(false, "Needs the internet.");
+                    string tmp = Path.Combine(Dir, "test-" + Guid.NewGuid().ToString("N").Substring(0, 8)); Directory.CreateDirectory(tmp); busy = true; Changed("session");
+                    try
+                    {
+                        WriteConfig(pw); string o, e2;
+                        var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + tmp + "\" --mycall " + Call + " connect telnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
+                        using (var p = Process.Start(psi)) { p.StandardInput.Close(); var t = p.StandardError.ReadToEndAsync(); var so = p.StandardOutput.ReadToEndAsync(); if (!p.WaitForExit(90000)) { try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } return R(false, "Winlink didn't finish the login within 90 seconds. Try again later."); } o = (so.Result ?? "") + "\n" + (t.Result ?? ""); e2 = p.ExitCode.ToString(); }
+                        int got = 0; var ind = Path.Combine(tmp, Call, "in"); if (Directory.Exists(ind)) { Directory.CreateDirectory(BoxDir("in")); foreach (var f in Directory.GetFiles(ind, "*.b2f")) { var to = Path.Combine(BoxDir("in"), Path.GetFileName(f)); if (!File.Exists(to)) { File.Move(f, to); got++; } } }
+                        if (got > 0) Changed("session"); Log.Write("Winlink: login test " + (e2 == "0" ? "passed" : "failed") + (got > 0 ? ", " + got + " received" : ""));
+                        if (e2 == "0") return R(true, "Winlink accepts " + Call + "'s password." + (got > 0 ? " " + got + " new message" + (got == 1 ? " is" : "s are") + " in your Inbox." : ""));
+                        if (o.IndexOf("login", StringComparison.OrdinalIgnoreCase) >= 0 && o.IndexOf("fail", StringComparison.OrdinalIgnoreCase) >= 0) return R(false, "Winlink didn't accept the password. Type it again above (capitals matter) and click Save password.");
+                        return R(false, "The login didn't work: " + (o.Split('\n').Select(x => x.Trim()).LastOrDefault(x => x.Length > 0 && !x.StartsWith("Exiting")) ?? "no reason given"));
+                    }
+                    finally { WriteConfig(null); busy = false; Changed("session"); try { if (Directory.Exists(tmp) && (!Directory.Exists(Path.Combine(tmp, Call, "in")) || Directory.GetFiles(Path.Combine(tmp, Call, "in")).Length == 0)) Directory.Delete(tmp, true); } catch (Exception qx) { Noticed.Note(qx); } }
+                }
+            }
+            catch (Exception ex) { return R(false, Blocked(ex.Message) ?? ex.Message); }
+            throw new Exception("Unknown test.");
         }
 
         // ---- Message Pickup Stations: the HF gateways that hold your mail when the internet is down (radio-only, the Hybrid network)

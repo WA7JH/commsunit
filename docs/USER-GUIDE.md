@@ -26,7 +26,7 @@ CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2o
 12. [APRS-IS (internet)](#12-aprs-is-internet)
 13. [The Network page and working offline](#13-the-network-page-and-working-offline)
 14. [Demo Mode](#14-demo-mode)
-15. [Packet terminal, ICS forms and reference documents](#15-packet-terminal-ics-forms-and-reference-documents)
+15. [Packet terminal, forms and reference documents](#15-packet-terminal-forms-and-reference-documents)
 16. [The other tools](#16-the-other-tools)
 17. [Troubleshooting](#17-troubleshooting)
 18. [Where CommsUnit keeps its files](#18-where-studio-keeps-its-files)
@@ -270,7 +270,7 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **FAA registry and Light List from the services host (3.9).** A linked station without them, or with an older copy, gets the host's copy over the links in the background, compressed and in pieces; if the copy is interrupted, it picks up where it stopped. Map, chat, forms and messages go first. The Network page shows the progress ("FAA registry from Kitsap EOC: 40%") and the date of the copy. The Light List comes over only when the host's covers this station's Coast Guard districts.
 - **Shared tags and tactical names (3.9).** Aircraft tags, ship tags, ship names and types (3.59) and tactical names are shared with linked CommsUnits. Your own lists stay as they are (**My tags**); under each list, **Shared tags** shows the other stations' entries, who made them and when. **Change** or **Remove** on a shared entry changes it on every station, including the one that made it. End a line with `private` to keep it on your station only. If your tag and a shared tag disagree, yours shows on your map. A station that was offline gets the current lists when it reconnects.
 - **Signing off (3.9).** **Sign off** in the top bar (shown only while linked), or **Sign off…** under Linked stations, is for an operator leaving for somewhere off the network. If this station is Net Control, Net Control goes to the backup (or is released when there's none); a backup declines, and a services host hands on. The other stations show **Signed off at 09:15 by WA7JH** instead of a "not reachable" warning, and leave it out of the elections. Pairings stay. **Rejoin** brings it back and catches it up on forms, chat, highlights, tags and object changes from up to 7 days; the map picture covers the usual 2 hours. A signed-off station stays signed off after a restart.
-- **ICS forms (3.8).** See [ICS forms](#ics-forms).
+- **Forms (3.8).** See [Forms](#forms).
 
 ### Your radio and interface
 
@@ -591,7 +591,9 @@ On the Winlink page, **Default** under **Send/receive by** uses this setting, an
 
 **Peer-to-peer (3.27).** Type another station's callsign in the gateway list and click **Connect**: the two stations swap the messages addressed to each other directly, with no gateway. To let others connect to you, choose a packet radio under **Listen for peer-to-peer** in Configuration > Winlink. The listener runs while the TNC is running and pauses during your own sessions; mail it brings in appears in the Inbox.
 
-**ICS forms by Winlink (3.27).** On any ICS form, **Send by Winlink** opens a new Winlink message with the form written out as text (anyone can read it, in any Winlink program) and the form itself attached. When a CommsUnit station receives it, **Open as ICS form** next to the attachment makes it a form draft. Winlink Express's own HTML forms aren't included.
+**Forms by Winlink.** On any form, choose **Winlink** under **Send to**. The message has the form written out as text, for anyone, and the form itself attached (3.73.0: in Winlink's own format where Winlink has that form, so Winlink Express opens it too). When one arrives, **Open the form** next to the attachment puts it with your received forms.
+
+**Test Winlink** (3.73.0), in **Configuration > Winlink**, checks your callsign, Pat, the password, the server and the login, and says what to do about a step that fails. It uses the internet and transmits nothing. Your Outbox stays where it is, but new mail may come in. **Test by radio…** next to a radio takes you to the Winlink page to make a real connection.
 
 **CAT tuning (3.27).** Before a radio session, CommsUnit tunes a Winlink data radio whose push-to-talk is set to CAT (Icom CI-V, Kenwood or Yaesu) to the gateway's dial frequency. Pat doesn't retune the radio itself. If a tune fails, the session stops before anything is sent. The APRS radio is retuned only if you turn on sharing it (below).
 
@@ -811,7 +813,7 @@ Station and object windows show CommsUnit's drawing and the standard APRS symbol
 The List window shows stations by callsign, aircraft by tail number, and ships by name, in groups you can open and close, with a search box.
 
 - **Find something:** click a row to go to it on the map.
-- **Tags:** tagged aircraft and ships (Coast Guard, law enforcement, firefighting, medical, search and rescue, ferry, highlighted) are listed first, with emergencies at the very top. Search finds tags too, for example "coast", "ferry" or "emergency".
+- **Tags:** tagged aircraft and ships (Coast Guard, law enforcement, firefighting, medical, search and rescue, ferry, highlighted) are listed first, with emergencies at the very top. Search finds tags too, for example "coast", "ferry" or "emergency". An aircraft's window says who marked it (3.73.0): your tag, with **Remove**, a linked station's tag, the owner's name, or its callsign or address.
 - **Moving it:** drag it by its title bar and resize it from the corner. It remembers where you left it and follows the map's filters.
 
 ### Map packs: a whole area without internet
@@ -1375,7 +1377,7 @@ CommsUnit remembers the setting after a restart.
 
 ## 14. Demo Mode
 
-**Demo Mode** (called Presentation before 3.63), under More in the side bar, has two ways to show CommsUnit off without transmitting anything.
+**Demo Mode** (called Presentation before 3.63) has two ways to show CommsUnit off without transmitting anything. Turn on **Show Demo Mode in the menu** in **Configuration > App behavior** first (3.73.0); it's then under **More** in the side bar.
 
 ### Record and replay
 
@@ -1406,7 +1408,7 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 
 ---
 
-## 15. Packet terminal, ICS forms and reference documents
+## 15. Packet terminal, forms and reference documents
 
 ### Packet terminal
 
@@ -1419,9 +1421,9 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 - **Download the session** saves it as text, with times.
 - Recent stations are listed under the form; click one to fill it in.
 
-### ICS forms
+### Forms
 
-**ICS forms**, in the side menu, fills in ICS forms and sends them to linked CommsUnits. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 217A and 309, a radio net log and Washington's EMD-078. For the forms Winlink Express uses, see [Winlink forms](#winlink-forms). **Send to** (3.34) lists linked CommsUnits and **Winlink: to callsigns or addresses**, which shows a To box and puts the form in the Winlink outbox, with the form attached for CommsUnit stations:
+**Forms**, in the side menu (**ICS forms** before 3.73.0), fills in forms and sends them to linked CommsUnits or by Winlink. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 217A and 309, a radio net log and Washington's EMD-078. For the forms Winlink Express uses, see [Winlink forms](#winlink-forms). **Send to** (3.34) lists linked CommsUnits and **Winlink: to callsigns or addresses**, which shows a To box and puts the form in the Winlink Outbox:
 
 - **Incident Action Plan:** 201 Incident Briefing, 202 Incident Objectives, 203 Organization Assignment List, 204 Assignment List, 205 Incident Radio Communications Plan, 205A Communications List, 217A Communications Resource Availability Worksheet (3.32), 206 Medical Plan, 207 Incident Organization Chart, 208 Safety Message/Plan, 215 Operational Planning Worksheet and 215A Incident Action Plan Safety Analysis.
 - **Status and resources:** 209 Incident Status Summary, 210 Resource Status Change, 211 Incident Check-In List, 213 General Message, 213 RR Resource Request Message, 214 Activity Log and 218 Support Vehicle/Equipment Inventory.
@@ -1432,11 +1434,16 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 - **EMD-078** (3.72.0): Washington's Emergency Worker Daily Activity Report, for 24 workers. Print it for the emergency management director's or deputy's signature. It has the state form's entries in CommsUnit's own layout; the state's blank is under **Reference**.
 
 - **Incident** (3.72.0): forms are grouped by incident name. Choose the incident at the top of the list, or **New incident…**, and new forms start with its name. The Winlink forms that have a box for it do too. **All** shows an incident's received, sent and draft forms together.
-- **Mission number** (3.72.0): when the state gives one (in Washington, the Emergency Management Division), click **Mission number…** (it shows for stations in Washington) and type it. It goes after the incident name, as in `Windstorm, Mission 26-1234`, on new forms and on drafts you started before the number came. The EMD-078 has a box of its own for it. A form that was already sent stays as it was, but is still grouped with the others. A number on a form from a linked station is picked up by itself.
-- **New:** choose the form and click **New**. The date, time and last incident name are filled in. Tables grow with **Add 5 rows**; the activity and communications logs have **Add a line now**.
-- **Send** to one linked station or to everyone. **Save draft** keeps it on this station only.
+- **Mission number** (3.72.0): when the state gives one (in Washington, the Emergency Management Division), click **Mission…** (it shows for stations in Washington) and type it. It goes after the incident name, as in `Windstorm, Mission 26-1234`, on new forms and on drafts you started before the number came. The EMD-078 has a box of its own for it. A form that was already sent stays as it was, but is still grouped with the others. A number on a form from a linked station is picked up by itself.
+- **Operational period** (3.73.0): click **Period…** and set it once for the incident. It goes on every new form and draft. A period you type on the incident's first form is used too; if one form says something else, CommsUnit asks whether to change it everywhere. **Next period** starts where this one ends, for the same length of time. Sent forms, net logs and the EMD-078 keep their own times.
+- **Package…** (3.73.0) puts every form for the incident, drafts included and marked DRAFT, into one printout with a cover page, or into one .zip file. On another CommsUnit, **Open…** adds the forms from that file. Anyone can open the .html file inside it in a browser.
+- **Delete…** (3.73.0) takes the incident off the list with all its forms on this station, after asking. Copies you sent stay where they are.
+- **Times are 24-hour** (3.73.0) on these forms, on screen and in print, whatever clock you use elsewhere. Type `1930`, `930` or `7:30 pm`; it becomes `19:30`, `09:30` or `19:30`. **Now** fills in the date and time.
+- **New form** shows the list of forms. Type in **Find a form**, or click one. The date, time and last incident name are filled in. Click ☆ to make a form a favorite: favorites are at the top, in the order you drag them to (3.73.0). Tables grow with **Add 5 rows**; the activity and communications logs have **Add a line now**.
+- **Send** to one linked station or to everyone. **Save draft** keeps it on this station only; ✕ in the list deletes a draft, with **Undo**.
 - **Receipts:** a sent form shows **Delivered** (it reached the station) and **Read** (an operator opened it), with the stations' names. A station that's offline gets it when it reconnects; nothing is sent twice.
 - **ICS 213 reply:** a received ICS 213 has the reply section (blocks 9 and 10). **Send reply** sends it back; the sender sees it under the message.
+- **By Winlink** (3.73.0): the form moves to **Sent** and says where it is: in the Outbox, waiting for Net Control's review, or sent and when. **Send now** connects right away, **Fix the password** shows when Winlink refused it, and **Take it back** makes it a draft again. Winlink Express opens the ICS 201 to 206, 208, 210, 213, 213RR, 214, 215A, 217A and 309, the net log and the EMD-078 as forms; the rest arrive as text, and as a form on another CommsUnit. The map or sketch on the 201 and the aviation assets on the 206 have no box on Winlink's form, so they're in the message text.
 - **ICS 309:** **Add this station's traffic** fills the log with this station's APRS messages, CommsUnit chat and ICS forms in the operational period (the last 12 hours if it's blank).
 - **Print** opens the form laid out like the paper form, to print or save as PDF. **Copy to a new form** starts a draft with the same entries (handy for the next operational period's 205).
 - **Position lists come filled in:** the 201, 203, 207, 220 and others start with the form's positions (Safety Officer, Supply Unit and so on), so you only type the names.
@@ -1446,12 +1453,12 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 
 ### Winlink forms
 
-**Winlink forms**, in the side menu, has the standard forms that Winlink Express uses: ICS, Red Cross, hospital, weather, radiograms, and those of the states (3.72.0). They belong to Winlink, not to CommsUnit, so get them once:
+**Forms** also has the standard forms that Winlink Express uses: Red Cross, hospital, weather, radiograms, and those of the states. They belong to Winlink, not to CommsUnit, so get them once, at the bottom of the list of forms:
 
 - **Copy from Winlink Express** takes them from Winlink Express on this computer (`C:\RMS Express`, or the folder you choose). Your own templates come along, under **My templates**.
 - **Download them** gets the newest set from the address that Pat, CommsUnit's Winlink program, uses.
 
-After that they work without internet. The bottom of the list shows the version, and says when Winlink Express has a different one.
+After that they work without internet. The bottom of the list shows the version, and says when Winlink Express has a different one. Where CommsUnit has the same form, only ours is listed; tick **Also list Winlink's version** to see both (3.73.0).
 
 - **Fill one in:** find it by name or open its group. Fill it in and use the form's own **Submit** button. It becomes a Winlink message, where you check who it's to and click **Send**. Nothing goes out before that. Your callsign, position and the time are filled in where the form asks for them.
 - **Read one:** a message with a form has **Open the form** next to its attachment. The message text has the same answers, for anyone without the form.
@@ -1589,7 +1596,7 @@ Everything is in `%LOCALAPPDATA%\CommsUnit`:
 | `backups\` | Daily copies of your settings, and copies made before a restore. |
 | `weather-history.json` | The last 48 hours of Tempest readings. |
 | `bulletins-heard.json` | Bulletins heard in the last 48 hours. |
-| `forms.json` | ICS forms sent, received and drafted. |
+| `forms.json` | Forms sent, received and drafted. |
 | `highlights.json` | Highlights shared with linked CommsUnits. |
 | `reference\` | The NIFOG, AUXFOG and documents you added. |
 | `addresses\` | Saved address points for Find an address. |

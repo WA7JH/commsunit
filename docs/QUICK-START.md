@@ -81,8 +81,7 @@ In **Configuration > Connections**, click **Rename** on the APRS card and give i
 | Send an APRS message or use WLNK-1, SMS, WXBOT | **Messages** |
 | Put a shelter or road closure on the map | **Map > Add object** |
 | See aircraft or ships | **Configuration > Connections > Add a connection** (Aircraft, Ships or SDR receiver) |
-| Fill in and send ICS forms | **ICS forms** |
-| Fill in Winlink Express's forms | **Winlink forms** |
+| Fill in and send ICS forms and Winlink's forms | **Forms** |
 | Link with other CommsUnits | [Link your stations](#2-link-your-stations) |
 | Show the map on a TV, Roku or screen saver | **Configuration > Station > Share the map** |
 | Run unattended as a Windows service | **Configuration > Station > Windows service** |
@@ -238,7 +237,7 @@ You don't need a license to use CommsUnit at the EOC. A licensed operator at Net
 | See shelters, road closures, aircraft and ships | **Map** |
 | Read incoming Winlink email | **Winlink > Inbox** |
 | Write a Winlink message | **Winlink > New message** |
-| Fill in an ICS 213 or other form | **ICS forms > New** |
+| Fill in an ICS 213 or other form | **Forms > New form** |
 | Talk to the radio operators | **CommsUnit chat** |
 
 ### Send a Winlink message

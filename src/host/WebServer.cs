@@ -854,6 +854,8 @@ namespace CommsUnit
                                     if (a == "start") { SendJson(s, WlForms.Start(Str(b, "id"), Str(b, "incident"), Str(b, "mission"))); return; }
                                     if (a == "result") { SendJson(s, WlForms.Result(Str(b, "key"))); return; }
                                     if (a == "view") { SendJson(s, WlForms.View(Str(b, "b64"))); return; }
+                                    if (a == "parse") { SendJson(s, WlForms.ParseOut(Str(b, "b64"))); return; }
+                                    if (a == "pack") { SendJson(s, WlForms.Pack(Str(b, "display"), Str(b, "reply"), b["vars"] as Dictionary<string, object>)); return; }
                                     if (a == "reply") { SendJson(s, WlForms.Reply(Str(b, "b64"), Str(b, "body"), Str(b, "subject"), Str(b, "from"))); return; }
                                     if (a == "import") WlForms.Import(Str(b, "folder"));
                                     else if (a == "download") WlForms.Download();
@@ -890,6 +892,13 @@ namespace CommsUnit
                                     if (a == "read") { SendJson(s, Links.FormRead(Str(b, "id"))); return; }
                                     if (a == "reply") { SendJson(s, Links.FormReply(Str(b, "id"), b.ContainsKey("reply") ? b["reply"] as Dictionary<string, object> : null)); return; }
                                     if (a == "delete") { Links.FormDelete(Str(b, "id")); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; }
+                                    if (a == "winlink") { SendJson(s, Links.FormWinlink(b)); return; }
+                                    if (a == "wlstate") { long at; long.TryParse(Str(b, "at"), out at); SendJson(s, Links.FormWlState(Str(b, "id"), Str(b, "box"), at)); return; }
+                                    if (a == "keep") { SendJson(s, Links.FormKeep(b)); return; }
+                                    if (a == "replied") { SendJson(s, Links.FormReplied(Str(b, "id"), b.ContainsKey("reply") ? b["reply"] as Dictionary<string, object> : null)); return; }
+                                    if (a == "deleteAll") { SendJson(s, new Dictionary<string, object> { { "count", Links.FormDeleteAll((b["ids"] as System.Collections.IEnumerable ?? new object[0]).Cast<object>().Select(x => Convert.ToString(x)).ToList()) } }); return; }
+                                    if (a == "zip") { SendJson(s, new Dictionary<string, object> { { "b64", WlForms.Zip(b["files"] as System.Collections.IEnumerable) } }); return; }
+                                    if (a == "unzip") { SendJson(s, new Dictionary<string, object> { { "text", WlForms.PackageIn(Str(b, "b64")) } }); return; }
                                     SendJson(s, new Dictionary<string, object> { { "error", "Unknown action" } }, 400); return;
                                 }
                                 catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; }
@@ -1255,8 +1264,8 @@ namespace CommsUnit
                 {
                     bool on = kv.Value is bool && (bool)kv.Value;
                     if (kv.Key == "runAtLogin") Startup.Enabled = on;
-                    else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart" || kv.Key == "clockUtc") Settings.Set(kv.Key, on ? "true" : "false");
-                    else if (kv.Key == "units" || kv.Key == "msgState" || kv.Key == "purpose") Settings.Set(kv.Key, Convert.ToString(kv.Value));
+                    else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart" || kv.Key == "clockUtc" || kv.Key == "showDemo") Settings.Set(kv.Key, on ? "true" : "false");
+                    else if (kv.Key == "units" || kv.Key == "msgState" || kv.Key == "purpose" || ((kv.Key == "formFavs" || kv.Key == "formInc") && Convert.ToString(kv.Value).Length < 100000)) Settings.Set(kv.Key, Convert.ToString(kv.Value));
                     else if (kv.Key == "clocks") { var c = Convert.ToString(kv.Value); if (c.Length <= 1000) Settings.Set("clocks", c); }   // 3.62.0: more time zones at the top, [{z,n}] as JSON; the page checks them
                     else if (kv.Key == "clock") { var c = Convert.ToString(kv.Value); Settings.Set("clock", c == "12" || c == "off" ? c : "24"); }
                 }
@@ -1265,7 +1274,7 @@ namespace CommsUnit
                 { "keepRunning", Settings.Get("keepRunning") == "true" }, { "autoStart", Settings.Get("autoStart") == "true" },
                 { "autoRestart", Jobs.AutoRestart }, { "dwLog", Jobs.DwLogPath ?? "" },
                 { "runAtLogin", Startup.Enabled }, { "background", Program.Background }, { "units", Settings.Get("units") ?? "mi" },
-                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }, { "clockUtc", ClockUtc }, { "clocks", Settings.Get("clocks") ?? "" }, { "purpose", Settings.Get("purpose") ?? "" }
+                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }, { "clockUtc", ClockUtc }, { "clocks", Settings.Get("clocks") ?? "" }, { "purpose", Settings.Get("purpose") ?? "" }, { "formFavs", Settings.Get("formFavs") ?? "" }, { "formInc", Settings.Get("formInc") ?? "" }, { "showDemo", Settings.Get("showDemo") == "true" }
             });
         }
 

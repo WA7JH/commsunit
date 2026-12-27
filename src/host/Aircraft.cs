@@ -388,6 +388,12 @@ namespace CommsUnit
             return "";
         }
 
+        // 3.73.0: what marked it, for its card: your own tag, a linked station's, the owner's name, or the callsign and address
+        public static string Why(string hex, string n, string owner, string call, string role)
+        {
+            if (OwnOverride(n, hex) != null) return "mine"; if (Override(n, hex) != null) return "shared";
+            return !string.IsNullOrEmpty(owner) && Role(hex, n, "", call, null) != role ? "owner" : "call";
+        }
         static string Override(string n, string hex)
         {
             var mine = OwnOverride(n, hex); if (mine != null) return mine;
@@ -424,7 +430,7 @@ namespace CommsUnit
         public int Alt = int.MinValue, Speed = -1, Track = -1;
         public DateTime Seen, PosTime, SentSeen;   // SentSeen: the last-heard time the map was given
         public bool Dirty;
-        public string Role = "", RoleCall; public bool RoleReg;
+        public string Role = "", RoleCall, RoleWhy = ""; public bool RoleReg;
         public DateTime[] BandTime = new DateTime[2];   // [0] 1090 MHz, [1] 978 MHz UAT
         public string FieldSrc = ""; public DateTime FieldTime;
         public string Cat = "";                         // ADS-B emitter category: A1 light ... A7 rotorcraft, B1 glider, B2 balloon...
@@ -1300,13 +1306,13 @@ namespace CommsUnit
                     bool icao = a.Hex.Length == 6;   // "~ABC123" = a non-ICAO (TIS-B) address: no registry entry
                     var reg = icao ? AcRegistry.Find(a.Hex) : null;
                     string n = reg != null ? reg[0] : icao ? AcRegistry.NNumber(a.Hex) : null;
-                    if (a.RoleCall != a.Call || a.RoleReg != (reg != null)) { a.Role = AcRegistry.Role(a.Hex, n, reg != null ? reg[1] : null, a.Call, reg != null ? reg[3] : null); a.RoleCall = a.Call; a.RoleReg = reg != null; }
+                    if (a.RoleCall != a.Call || a.RoleReg != (reg != null)) { a.Role = AcRegistry.Role(a.Hex, n, reg != null ? reg[1] : null, a.Call, reg != null ? reg[3] : null); a.RoleWhy = a.Role == "" ? "" : AcRegistry.Why(a.Hex, n, reg != null ? reg[1] : null, a.Call, a.Role); a.RoleCall = a.Call; a.RoleReg = reg != null; }
                     var ty = TypeOf(a); if ((ty == null || ty[1] == "") && icao && string.IsNullOrEmpty(a.TypeCode)) AcTypes.Want(a.Hex);
                     string k0 = KindOf(a.Cat, reg, a.Call), fam = FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0, ty != null && ty.Length > 2 ? ty[2] : "");
                     string mdl = reg != null ? reg[2] : null; fam = HeliRefine(fam, ty != null ? ty[0] : "", mdl); int blades = BladesOf(fam, ty != null ? ty[0] : "", mdl, a.Call);
                     History.Sample("ac:" + a.Hex, Jobs.Now(), 15000, new Dictionary<string, object> { { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track }, { "call", a.Call }, { "n", n } });
                     list.Add(a.Ev = new Dictionary<string, object> { { "hex", a.Hex }, { "last", Jobs.Epoch(a.Seen) }, { "call", a.Call }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) },
-                        { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role },
+                        { "n", n }, { "owner", reg != null ? reg[1] : null }, { "model", reg != null ? reg[2] : null }, { "role", a.Role }, { "why", a.RoleWhy },
                         { "alt", a.Alt == int.MinValue ? (object)null : a.Alt }, { "spd", a.Speed < 0 ? (object)null : a.Speed }, { "trk", a.Track < 0 ? (object)null : a.Track },
                         { "bands", Bands(a) }, { "rb", a.Rebroadcast }, { "sq", a.Squawk }, { "em", a.Emerg }, { "kind", KindFromFamily(fam, k0) }, { "fam", fam }, { "bl", blades },
                         { "vr", a.VRate != int.MinValue && (DateTime.UtcNow - a.VRateTime).TotalSeconds < 30 ? (object)a.VRate : null },

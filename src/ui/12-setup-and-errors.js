@@ -577,12 +577,14 @@ async function loadAppSettings(){
   $('#setClose').value = APPSET.keepRunning ? 'keep' : 'stop'; $('#setAuto').checked = APPSET.autoStart; $('#setRestart').checked = APPSET.autoRestart !== false; $('#setLogin').checked = APPSET.runAtLogin;
   UNITS = APPSET.units || 'mi'; $('#setUnits').value = UNITS;
   CLOCK.fmt = APPSET.clock || '24'; CLOCK.utc = APPSET.clockUtc !== false; CLOCK.load(APPSET.clocks); $('#setClock').value = CLOCK.fmt; $('#setUtc').checked = CLOCK.utc; CLOCK.tick(); PURPOSE.render();
+  INC.sync(APPSET.formInc); FMPICK.sync(APPSET.formFavs); $('#setDemo').checked = !!APPSET.showDemo; NAVM.demo(!!APPSET.showDemo);
 }
 async function saveAppSetting(o){ try { APPSET = await api('/api/settings', o); toast('Saved'); } catch(e){ toast(e.message, true); } }
 $('#setClose').onchange = () => saveAppSetting({keepRunning: $('#setClose').value==='keep'});
 $('#setAuto').onchange = () => saveAppSetting({autoStart: $('#setAuto').checked});
 $('#setRestart').onchange = () => saveAppSetting({autoRestart: $('#setRestart').checked});
 $('#setClock').onchange = () => { CLOCK.fmt = $('#setClock').value; CLOCK.tick(); saveAppSetting({clock: CLOCK.fmt}); };
+$('#setDemo').onchange = () => { NAVM.demo($('#setDemo').checked); saveAppSetting({showDemo: $('#setDemo').checked}); };
 $('#setUtc').onchange = () => { CLOCK.utc = $('#setUtc').checked; CLOCK.tick(); saveAppSetting({clockUtc: CLOCK.utc}); };
 // 3.48.0: a clock, local time, 24- or 12-hour (App behavior), at the top and on the map (useful in full screen)
 // 3.62.0: bigger, with UTC under it and up to three more time zones next to it, chosen in the menu it opens
