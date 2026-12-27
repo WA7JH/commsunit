@@ -546,9 +546,9 @@ def main(browser, a, b):
         if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + 'wlsent.png')
         ev('()=>{WLM.sessInfo=window.__si}'); pa.click('[data-wlback2]'); wait(lambda: ev('i=>FORMS.list.find(f=>f.id===i).dir', fid) == 'draft', 'not a draft again'); assert not os.path.exists(p)
         wait(lambda: pa.query_selector('#fmSend'), 'the draft did not open'); pa.select_option('#fmTo', 'wl:'); pa.fill('#fmWlTo', 'K7ABC'); pa.click('#fmSend'); wait(lambda: ev('i=>FORMS.list.find(f=>f.id===i).wlBox', fid) == 'out', 'not sent again'); g = ev('i=>FORMS.list.find(f=>f.id===i)', fid)
-        p = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'out', g['wlMid'] + '.b2f'); os.makedirs(p.replace('/out/', '/sent/').rsplit('/', 1)[0], exist_ok=True); os.replace(p, p.replace('/out/', '/sent/')); ev('()=>FORMS.wlCheck()'); wait(lambda: ev('i=>FORMS.list.find(f=>f.id===i).wlBox', fid) == 'sent', 'still says Outbox'); assert 'Sent by Winlink' in pa.inner_text('#fmPane .fwl')
+        p = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'out', g['wlMid'] + '.b2f'); sent = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'sent'); os.makedirs(sent, exist_ok=True); sent = os.path.join(sent, os.path.basename(p)); os.replace(p, sent); ev('()=>FORMS.wlCheck()'); wait(lambda: ev('i=>FORMS.list.find(f=>f.id===i).wlBox', fid) == 'sent', 'still says Outbox'); assert 'Sent by Winlink' in pa.inner_text('#fmPane .fwl')
         # what K7ABC would get, read on our own page; the same mail twice makes one form
-        raw = open(p.replace('/out/', '/sent/'), 'rb').read().replace(g['wlMid'].encode(), b'FORMINTEST01').replace(b'From: W7TST', b'From: K7ABC'); box = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'in'); os.makedirs(box, exist_ok=True)
+        raw = open(sent, 'rb').read().replace(g['wlMid'].encode(), b'FORMINTEST01').replace(b'From: W7TST', b'From: K7ABC'); box = os.path.join(a.dir, 'winlink', 'mailbox', 'W7TST', 'in'); os.makedirs(box, exist_ok=True)
         with open(os.path.join(box, 'FORMINTEST01.b2f'), 'wb') as f: f.write(raw)
         for _ in range(2):
             ev("()=>{go('winlink');return WLM.showList('in')}"); pa.click('[data-wlmid=FORMINTEST01]'); pa.click('[data-wlview]'); wait(lambda: ev("()=>!!FORMS.cur&&FORMS.cur.dir==='in'&&FORMS.cur.type==='205'"), 'not opened on our form')
