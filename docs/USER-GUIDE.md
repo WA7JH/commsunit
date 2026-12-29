@@ -563,7 +563,7 @@ With a radio picked, the button connects to the last gateway that worked on that
 
 **Over the internet,** **Send/receive** runs a session with the Winlink servers, and the timer runs them on the schedule you set.
 
-**By radio (3.25):** radios for Winlink are data connections in **Configuration > Connections**: packet (through Dire Wolf, on that radio's own channel), VARA FM and VARA HF. An ARDOP modem you run yourself can be added in Configuration > Winlink.
+**By radio (3.25):** radios for Winlink are data connections in **Configuration > Connections**: packet (through Dire Wolf, on that radio's own channel), VARA FM, VARA HF and ARDOP.
 
 1. On the Winlink page, choose the radio under **Send/receive by**, then click **Choose gateway**.
 2. CommsUnit shows the Winlink gateways for that mode, nearest first, with their dial frequency and how your last session with each went. The list comes from Winlink through Pat, is refreshed daily when you're online, and is kept for working offline. **Refresh list** gets a new one.
@@ -571,6 +571,12 @@ With a radio picked, the button connects to the last gateway that worked on that
 4. Pat sends your outbox and fetches your mail. The status line shows the session; radio sessions can take several minutes.
 
 - **VARA:** CommsUnit opens the VARA modem for the session, keys the radio, and passes Pat through to it. Afterwards it closes VARA, or leaves it listening if the connection keeps VARA running (3.47.1). VARA's license key is entered in VARA's own settings; the Winlink page says when VARA reports it's running unlicensed (slower).
+- **ARDOP (3.75)** is an HF modem like VARA HF, and free. On your HF radio's connection, press **Change** and tick **ARDOP** on the last step. CommsUnit opens it for each session, tunes and keys the radio, and closes it after.
+  - **The modem:** CommsUnit uses the one that comes with **Winlink Express**, from a copy of its own in its data folder, so Winlink Express's settings aren't touched. When Winlink Express is updated, the copy is too. Without Winlink Express, **Download ardopcf** gets a free one.
+  - **ARDOP Burst** is a newer, faster kind. It comes with Winlink Express from December 2026 (a beta), not with ardopcf. Nothing needs setting: it's used when both ends have it, and the session says so.
+  - **Bandwidth:** the widest it can, or 2000, 1000, 500 or 200 Hz. Narrower is slower but gets through on a weak or crowded band. The radio's filter has to be at least as wide.
+  - **Drive level:** set the sound level with **Transmit tone** first, then lower this if the ALC moves more than a little.
+  - It's for HF. ARDOP on FM isn't in CommsUnit yet.
 - **Packet** needs the TNC running.
 - Radio sessions you start with Connect run whatever the settings below say.
 

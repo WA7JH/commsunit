@@ -6158,7 +6158,9 @@ const CONN = {
   // 3.56.0: VARA FM's FM System
   FMHINT:'NARROW for a mic jack or a 1200 cable. WIDE only with a 9600 data port. A change applies the next time CommsUnit opens VARA FM.',
   fmOpts(v, now){ return `<option value=""${v ? '' : ' selected'}>As set in VARA${!v && now ? ' (' + now.toUpperCase() + ')' : ''}</option><option value="narrow"${v === 'narrow' ? ' selected' : ''}>NARROW</option><option value="wide"${v === 'wide' ? ' selected' : ''}>WIDE</option>`; },
-  MODES:{packet:'Packet', varafm:'VARA FM', varahf:'VARA HF'},
+  MODES:{packet:'Packet', varafm:'VARA FM', varahf:'VARA HF', ardop:'ARDOP'},
+  MK:[['fm', 'varafm'], ['hf', 'varahf'], ['ardop', 'ardop']],   // the modems of their own: the key in status, the mode
+  modem:m => /^vara/.test(m) || m === 'ardop',
   aprsName:'APRS radio',
   async load(){ const n = this.loadN = (this.loadN || 0) + 1; try { const r = await api('/api/connections'); if (n !== this.loadN) return; this.list = r.list || []; this.status = r.status || {}; this.vara = r.vara || {}; this.fmNow = r.varaFmNow || {}; this.fmBase = r.varaFmBase || ''; this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = r.aprsRadio || ''; this.aprsIfc = r.aprsIfc || ''; this.notice = r.notice || ''; this.dw = r.dw || {}; this.ports = r.ports || {}; this.lost = r.lost || {}; this.fresh = r.fresh || []; } catch(e){ return; } this.render(); try { await WLM.status(); this.render(); } catch(e){ QUIET(e); } },
   async share(o){ try { await api('/api/winlink', Object.assign({action:'settings'}, o)); await WLM.status(); this.render(); } catch(e){ toast(e.message, true); this.render(); } },
@@ -6179,7 +6181,7 @@ const CONN = {
   },
   cap(c){
     const l = this.lost[c.id]; if (l) return {why:`${l.port} isn't there. Plug it in and this connection starts by itself.${l.hint ? ` The same kind of device just showed up on ${l.hint}: if that's the one, press Change and pick it.` : ''}`};
-    const m = c.modes || [], d = (this.dw || {})[c.id] || {}, bad = [m.includes('packet') ? d.state === 'error' : null].concat(['fm', 'hf'].map(k => m.includes('vara' + k) ? (this.status[c.id + ':' + k] || {}).state === 'error' : null)).filter(x => x != null);
+    const m = c.modes || [], d = (this.dw || {})[c.id] || {}, bad = [m.includes('packet') ? d.state === 'error' : null].concat(this.MK.map(([k, md]) => m.includes(md) ? (this.status[c.id + ':' + k] || {}).state === 'error' : null)).filter(x => x != null);
     if (!bad.length || bad.every(x => x)) return {why:'Not working right now, so it can\'t receive or transmit.'};
     const why = this.noCall() || (c.iface === 'tnc' || (c.ptt && (c.adevOut || c.adevIn)) ? '' : 'Can\'t transmit: no push to talk is set. Press Change to set it.'); return {rx:true, tx:!why, why};
   },
@@ -6263,22 +6265,22 @@ const CONN = {
     const lines = [], cap = this.cap(c);
     if (this.lost[c.id]) lines.push(`<span class="bad">● Unplugged (${esc(this.lost[c.id].port)})</span>`);
     else if ((c.modes || []).includes('packet')) { const d = (this.dw || {})[c.id] || {}; if (c.iface === 'tnc') lines.push(d.ready ? '<span class="ok">● KISS TNC on ' + esc(c.tncCom || '') + ' ready</span>' : d.state === 'error' ? `<span class="bad">● TNC: ${esc(d.detail || 'not connected')}</span>` : '<span>○ TNC: ' + esc(d.state || 'starting') + '</span>'); else lines.push(d.ready ? `<span class="ok">● ${fns.includes('aprs') ? 'APRS' : 'Packet'}: ${c.baud || 1200} baud, its own Dire Wolf${(this.ports || {}).std === c.id ? ' (on the standard ports)' : ''}</span>` : d.state === 'error' ? `<span class="bad">● ${fns.includes('aprs') ? 'APRS' : 'Packet'}: ${esc(d.detail || 'Dire Wolf stopped')}</span>` : `<span>○ ${fns.includes('aprs') ? 'APRS' : 'Packet'}: Dire Wolf ${esc(d.state || 'starting')}</span>`); }
-    for (const k of ['fm', 'hf']) {
-      if (!(c.modes || []).includes('vara' + k) || this.lost[c.id]) continue;
-      const v = this.status[c.id + ':' + k] || {}, nm = 'VARA ' + k.toUpperCase();
+    for (const [k, md] of this.MK) {
+      if (!(c.modes || []).includes(md) || this.lost[c.id]) continue;
+      const v = this.status[c.id + ':' + k] || {}, nm = this.MODES[md];
       if (v.state === 'session') lines.push(`<span class="ok">● ${esc(v.detail)}${v.since ? ', ' + Math.max(1, Math.round((Date.now() - v.since) / 60000)) + ' min' : ''}${v.bitrate ? ' · ' + esc(v.bitrate) : ''}${v.snr != null ? ' · S/N ' + v.snr + ' dB' : ''}</span>`);
-      else if (v.state === 'ready') lines.push(`<span class="ok">● ${nm}: ${v.listening ? 'listening' : 'not answering (packet is busy)'}${v.busy ? ' · channel busy' : ''}</span>${v.detail && /free/.test(v.detail) ? `<span class="hint">${esc(v.detail)}</span>` : ''}`);
+      else if (v.state === 'ready') lines.push(`<span class="ok">● ${nm}: ${k === 'ardop' ? 'open' : v.listening ? 'listening' : 'not answering (packet is busy)'}${v.busy ? ' · channel busy' : ''}</span>${v.detail && /free/.test(v.detail) ? `<span class="hint">${esc(v.detail)}</span>` : ''}`);
       else if (v.state === 'error') lines.push(`<span class="bad">● ${nm}: ${esc(v.error || 'not running')}</span>`);
-      else if (v.state === 'idle') lines.push(`<span title="CommsUnit opens VARA for a Winlink session or a call, then closes it">○ ${nm}: opens when needed</span>`);
+      else if (v.state === 'idle') lines.push(`<span title="CommsUnit opens it for a Winlink session or a call, then closes it">○ ${nm}: opens when needed</span>`);
       else lines.push(`<span>○ ${nm}: ${esc(v.detail || v.state || 'stopped')}</span>`);
     }
-    const vk = (c.modes || []).filter(m => /^vara/.test(m)).map(m => m.slice(4));
-    const call = vk.length ? `<input class="mono" id="connTo_${c.id}" placeholder="Call a station" style="width:150px">` + vk.map(k => { const v = this.status[c.id + ':' + k] || {}; return v.connected ? `<button class="btn sm" data-cdisc="${c.id}:${k}">Disconnect ${k.toUpperCase()}</button>` : `<button class="btn sm" data-ccall="${c.id}:${k}" title="A test: call a station by VARA">Call by VARA ${k.toUpperCase()}</button>`; }).join('') : '';
+    const vk = this.MK.filter(x => (c.modes || []).includes(x[1])).map(x => x[0]), kn = k => k === 'ardop' ? 'ARDOP' : 'VARA ' + k.toUpperCase();
+    const call = vk.length ? `<input class="mono" id="connTo_${c.id}" placeholder="Call a station" style="width:150px">` + vk.map(k => { const v = this.status[c.id + ':' + k] || {}; return v.connected ? `<button class="btn sm" data-cdisc="${c.id}:${k}">Disconnect ${k === 'ardop' ? 'ARDOP' : k.toUpperCase()}</button>` : `<button class="btn sm" data-ccall="${c.id}:${k}" title="A test: call a station by ${kn(k)}. It transmits.">Call by ${kn(k)}</button>`; }).join('') : '';
     const log = this.logs[c.id] ? `<pre class="out" style="max-height:120px;margin-top:6px">${esc(this.logs[c.id].slice(-2000))}</pre>` : '';
     const kept = c.kept && !tun && fns.length > 1 ? `<p class="hint" style="margin:6px 0 0">Kept from before 3.32: Winlink and Packet share this radio on one frequency. CommsUnit now shares a radio only when it can tune it, so if you change this connection, pick one.</p>` : '';
     return `<div class="conn-card" data-conn="${c.id}" data-fn="${fns.join(' ')}"><div class="cc-top">${this.rxtx(c.id, cap)}<b>${esc(c.name || 'Data radio')}</b><div class="chips">${this.fnChips(fns, c)}${shared ? '<span class="chip shared" title="CommsUnit tunes this radio for each function">Shared radio</span>' : ''}</div></div>
       <div class="cc-sub cc-lines">${sub}</div><div class="cc-st">${lines.join('')}</div>${this.why(cap)}${kept}
-      <div class="cc-acts"><button class="btn sm ghost" data-cedit="${c.id}">Change</button><button class="btn sm ghost" data-cdel="${c.id}">Remove</button>${c.iface !== 'tnc' && c.adevIn && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" type="button" data-ctone="${c.id}" title="A steady tone to set this radio's transmit level and check power, SWR and ALC">Transmit tone</button>` : ''}${c.iface !== 'tnc' && !fns.includes('aprs') && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" data-cmkaprs="${c.id}" title="Move APRS to this connection. The connection APRS is on now takes this one's place as a data connection.">Use for APRS</button>` : ''}${vk.map(k => this.vara[k] || c[k + 'Exe'] ? `<button class="btn sm ghost" data-cvara="${c.id}:${k}">Open VARA ${k.toUpperCase()}</button>` : '').join('')}${call}</div>${log}</div>`;
+      <div class="cc-acts"><button class="btn sm ghost" data-cedit="${c.id}">Change</button><button class="btn sm ghost" data-cdel="${c.id}">Remove</button>${c.iface !== 'tnc' && c.adevIn && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" type="button" data-ctone="${c.id}" title="A steady tone to set this radio's transmit level and check power, SWR and ALC">Transmit tone</button>` : ''}${c.iface !== 'tnc' && !fns.includes('aprs') && ['rts', 'dtr', 'cat', 'vox'].includes(c.ptt || 'rts') ? `<button class="btn sm ghost" data-cmkaprs="${c.id}" title="Move APRS to this connection. The connection APRS is on now takes this one's place as a data connection.">Use for APRS</button>` : ''}${vk.filter(k => k !== 'ardop').map(k => this.vara[k] || c[k + 'Exe'] ? `<button class="btn sm ghost" data-cvara="${c.id}:${k}">Open VARA ${k.toUpperCase()}</button>` : '').join('')}${call}</div>${log}</div>`;
   },
   droneCard(){
     const c = typeof DRONES !== 'undefined' && DRONES.cfg; if (!c || !c.com) return '';
@@ -6410,8 +6412,8 @@ const CONN = {
   open(c){
     const fresh = !c;
     this.wiz = {step: 1, c: JSON.parse(JSON.stringify(c || {id:'c' + Date.now().toString(36), name:'', functions:['winlink'], modes:[], baud:'1200', ptt:'rts', fmPort:'', hfPort:'', iface:'sound'})), editing: !fresh, aprsPick:false, tests:{}, found:null, rq:''};
-    const w = this.wiz.c; if (!w.functions || !w.functions.length) w.functions = (w.modes || []).some(m => /^vara/.test(m)) ? ['winlink'] : ['packet'];
-    if (!w.wlModes) w.wlModes = (w.modes || []).filter(m => /^vara/.test(m) || (m === 'packet' && w.functions.includes('winlink')));
+    const w = this.wiz.c; if (!w.functions || !w.functions.length) w.functions = (w.modes || []).some(this.modem) ? ['winlink'] : ['packet'];
+    if (!w.wlModes) w.wlModes = (w.modes || []).filter(m => this.modem(m) || (m === 'packet' && w.functions.includes('winlink')));
     if (!fresh && !w.ifc) w.ifc = this.guessIfc(w);
     if (!fresh && !w.radio) w.radio = 'other';
     this.wiz.fns0 = w.functions.slice().sort().join(',');
@@ -6452,7 +6454,7 @@ const CONN = {
     } else if (step === 1) {
       h += `<div class="small" style="margin:0 0 6px"><b>What is this connection for?</b> <span class="muted">(tick one; Winlink can share only a radio CommsUnit can tune)</span></div>
         <label class="check"><input type="checkbox" name="cwFn" value="aprs"${c.functions.includes('aprs') ? ' checked' : ''}> APRS on another frequency <span class="muted">: a second APRS radio with its own map, for search and rescue or an event</span></label>
-        <label class="check"><input type="checkbox" name="cwFn" value="winlink"${c.functions.includes('winlink') ? ' checked' : ''}> Winlink <span class="muted">: mail through gateways and peer-to-peer, by packet or VARA</span></label>
+        <label class="check"><input type="checkbox" name="cwFn" value="winlink"${c.functions.includes('winlink') ? ' checked' : ''}> Winlink <span class="muted">: mail through gateways and peer-to-peer, by packet, VARA or ARDOP</span></label>
         <label class="check"><input type="checkbox" name="cwFn" value="packet"${c.functions.includes('packet') ? ' checked' : ''}> Packet <span class="muted">: the packet terminal, BBSes and nodes</span></label>
         <p class="hint" style="margin-top:8px">The main APRS radio has its own card: ${esc(this.aprsName)}. Aircraft, ships and SDR receivers are set up here too, under Feeds and links.</p>`;
     } else if (step === 2) {
@@ -6468,7 +6470,7 @@ const CONN = {
       const list = this.ifcList(P);
       h += `<div class="small" style="margin:0 0 6px"><b>How does the ${esc(P ? P.short : 'radio')} connect to this computer?</b></div>`;
       h += list.map(id => { const f = IFX[id], t = this.canTune(P, id); return `<label class="check ifx"><input type="radio" name="cwIfc" value="${id}"${c.ifc === id ? ' checked' : ''}> <span><b>${esc(f.name)}</b>${P && P.rec === id ? ' <span class="chip">Recommended</span>' : ''}${t ? ' <span class="chip shared">Can tune</span>' : ''}<span class="hint" style="display:block">${esc(f.desc)}${f.iface === 'tnc' ? '' : ''}</span></span></label>`; }).join('');
-      if (F && c.functions.includes('winlink') && F.iface === 'tnc') h += `<p class="hint">Winlink goes out by packet on a TNC (no VARA).</p>`;
+      if (F && c.functions.includes('winlink') && F.iface === 'tnc') h += `<p class="hint">Winlink goes out by packet on a TNC (no VARA or ARDOP).</p>`;
       const st = F ? this.stepsFor(P, c.ifc) : [];
       if (st.length) h += `<ol class="steps" style="margin-top:10px"><h3>Set up ${esc(P ? 'the ' + P.short : 'the radio')} and ${esc(F.name.replace(/^The radio's /, 'its '))}</h3>${st.map(x => `<li>${x}</li>`).join('')}</ol>`;
       if (P && P.quirks) h += `<p class="hint" style="margin-top:6px">${P.quirks.map(esc).join(' ')}</p>`;
@@ -6681,7 +6683,7 @@ const CONN = {
     if (!c.name) c.name = this.suggestName(c, P);
     let h = this.nameField(c, 'CommsUnit shows it everywhere: here, in Winlink, in the packet terminal, in the log and to linked stations.');
     if (c.functions.includes('winlink')) {
-      const modes = c.iface === 'tnc' ? ['packet'] : ['packet'].concat(vhf ? ['varafm'] : []).concat(hf ? ['varahf'] : []);
+      const modes = c.iface === 'tnc' ? ['packet'] : ['packet'].concat(vhf ? ['varafm'] : []).concat(hf ? ['varahf', 'ardop'] : []);
       c.wlModes = (c.wlModes || []).filter(m => modes.includes(m)); if (!c.wlModes.length) c.wlModes = [P && P.type === 'hf' && modes.includes('varahf') ? 'varahf' : modes.includes('varafm') ? 'varafm' : modes.includes('varahf') ? 'varahf' : 'packet'];
       h += `<div class="small" style="margin:10px 0 4px"><b>How Winlink goes out on this radio</b></div><div class="row" style="gap:14px;flex-wrap:wrap">${modes.map(k => `<label class="check"><input type="checkbox" data-cmode="${k}" ${c.wlModes.includes(k) ? 'checked' : ''}${c.iface === 'tnc' ? ' disabled' : ''}> ${this.MODES[k]}</label>`).join('')}</div>`;
     }
@@ -6711,7 +6713,20 @@ const CONN = {
         <details style="margin-top:6px"><summary class="small">Use a copy of ${nm} I made myself</summary><div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><input id="cwExe_${k}" class="mono" value="${esc(c[k + 'Exe'] || '')}" placeholder="Path to the copy's ${k === 'hf' ? 'VARA.exe' : 'VARAFM.exe'} (empty: CommsUnit makes one)" style="min-width:320px"><input id="cwPort_${k}" class="mono" value="${esc(c[k + 'Port'] || '')}" style="width:90px" placeholder="8300" title="Its TCP command port"></div></details>
         <div class="row" style="margin-top:6px;gap:6px">${st.exe ? `<button class="btn sm" type="button" data-cwopen="${k}">Open this connection's ${nm}</button>` : this.vara[k] ? '' : `<button class="btn sm" type="button" data-cwcheck>Check again</button>`}</div></div>`;
     }
+    if ((c.modes || []).includes('ardop')) h += this.ardopHtml(c);
     return h;
+  },
+  // 3.75.0: ARDOP on this connection. Which program is used: your own path, else Winlink Express's, else ardopcf.
+  ardopHtml(c){
+    const exe = c.ardopExe || this.vara.ardop, cf = /ardopcf[^\\/]*$/i.test(exe || ''), get = `<button class="btn sm" type="button" data-cwardop>Download ardopcf</button>`;
+    return `<div class="conn-vara"><b>ARDOP</b> ${!exe ? '<span class="small" style="color:var(--red)">There\'s no ARDOP modem on this computer yet.</span>' : `<span class="small muted">${cf ? 'ardopcf' : 'from Winlink Express'}, at ${esc(exe)}</span>`}
+      <p class="small" style="margin:6px 0 0">${!exe ? 'It comes with Winlink Express: install that, then press Check again. Or download ardopcf, a free ARDOP modem that works without it.'
+        : cf ? 'ardopcf does classic ARDOP. The faster ARDOP Burst comes only with Winlink Express.'
+        : 'CommsUnit runs its own copy of it, so Winlink Express stays as it is. ARDOP Burst, which is faster, comes with Winlink Express from December 2026 (a beta). It\'s used by itself when both ends have it.'} CommsUnit opens it for each session, with this radio's sound card (<b>${esc(c.adevIn || 'not chosen')}</b>), and keys the radio.</p>
+      <div class="fields roomy" style="margin-top:8px"><div class="field"><label class="l" for="cwArBw">Bandwidth</label><select id="cwArBw">${[['', 'The widest it can'], ['2000', '2000 Hz'], ['1000', '1000 Hz'], ['500', '500 Hz'], ['200', '200 Hz']].map(o => `<option value="${o[0]}"${(c.ardopBw || '') === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select><span class="hint">Narrower gets through on a weak or crowded band, more slowly. The radio's filter has to be at least as wide.</span></div>
+        <div class="field"><label class="l" for="cwArDrive">Drive level</label><input id="cwArDrive" inputmode="numeric" value="${esc(c.ardopDrive || '100')}"><span class="hint">1 to 100. Lower it if the ALC moves more than a little.</span></div></div>
+      <details style="margin-top:6px"${c.ardopExe ? ' open' : ''}><summary class="small">Use another ARDOP program</summary><div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><input id="cwArExe" class="mono" value="${esc(c.ardopExe || '')}" placeholder="Path to ARDOP_Win.exe or ardopcf.exe (empty: found for you)" style="min-width:320px"></div></details>
+      ${exe ? '' : `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">${get}<button class="btn sm ghost" type="button" data-cwcheck>Check again</button></div>`}</div>`;
   },
   // 3.66.0: a second APRS radio: its frequency, callsign, beacon and digipeating
   aprsStd(c){ const s = ARAD.std, f = +c.aprsFreq; return s ? Math.abs(f - +s) < 0.0006 : false; },
@@ -6769,6 +6784,7 @@ const CONN = {
       if ($('#cwTxd')) { c.txDelay = v('#cwTxd'); c.txTail = v('#cwTxt'); }
       if ($('#cwHomeFn')) c.homeFn = v('#cwHomeFn');
       if ($('#cwHomeFreq')) c.homeFreq = v('#cwHomeFreq');
+      if ($('#cwArBw')) { for (const [i, k] of [['#cwArBw', 'ardopBw'], ['#cwArDrive', 'ardopDrive'], ['#cwArExe', 'ardopExe']]) { if (v(i)) c[k] = v(i); else delete c[k]; } if (c.ardopDrive === '100') delete c.ardopDrive; }
       for (const k of ['fm', 'hf']) { if ($('#cwPort_' + k)) c[k + 'Port'] = v('#cwPort_' + k); if ($('#cwExe_' + k)) c[k + 'Exe'] = v('#cwExe_' + k); }
     }
     if (c.functions.slice().sort().join(',') !== w.fns0) delete c.kept;
@@ -6797,7 +6813,8 @@ const CONN = {
       if (!c.name.trim()) return 'Give the connection a name.';
       for (const [k, n] of [['txDelay', 'TX delay'], ['txTail', 'TX tail']]) if (c[k] && !(+c[k] >= 0 && +c[k] <= 2550)) return n + ' is in milliseconds, from 0 to 2550.';
       if ((!w.aprs && key(c.name) === key(this.aprsName)) || this.list.some(x => x.id !== c.id && key(x.name) === key(c.name))) return 'Another connection is already called ' + c.name.trim() + '.';
-      if (c.functions.includes('winlink') && !(c.wlModes || []).length) return 'Tick how Winlink goes out on this radio: packet, VARA FM or VARA HF.';
+      if (c.ardopDrive && !(+c.ardopDrive >= 1 && +c.ardopDrive <= 100)) return 'ARDOP\'s drive level is from 1 to 100.';
+      if (c.functions.includes('winlink') && !(c.wlModes || []).length) return 'Tick how Winlink goes out on this radio: packet, VARA FM, VARA HF or ARDOP.';
       if (!w.aprs && c.functions.includes('aprs')) {
         const f = +c.aprsFreq; if (!(f > 1 && f < 3000)) return 'Type the APRS frequency in MHz, for example 144.990.';
         if (ARAD.std && !this.aprsStd(c) && c.aprsOwn !== f.toFixed(3)) return f.toFixed(3) + ' isn\'t the standard APRS frequency here. Press Use the standard, or I want to pick my own.';
@@ -6896,7 +6913,7 @@ const CONN = {
   }
 };
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-aprstnc],[data-isopen],[data-isrm],[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck],[data-cwradio],[data-cwfind],[data-cwtest],[data-cwtone],[data-cwstd],[data-cwown],[data-ctone],[data-cwheard]');
+  const t = e.target.closest('[data-aprstnc],[data-isopen],[data-isrm],[data-cfor],[data-cwnext],[data-cwback],[data-cwcancel],[data-cwsave],[data-cedit],[data-cdel],[data-ccall],[data-cdisc],[data-cvara],[data-cwopen],[data-cwcheck],[data-cwardop],[data-cwradio],[data-cwfind],[data-cwtest],[data-cwtone],[data-cwstd],[data-cwown],[data-ctone],[data-cwheard]');
   if (!t || !t.closest('#connPanel')) return;
   const W = CONN.wiz;
   if (t.dataset.aprstnc) { const r = $$('[name=tncType]').find(x => x.value === t.dataset.aprstnc); if (r) { r.checked = true; r.dispatchEvent(new Event('change', {bubbles:true})); } CONN.close(); CFM.openSection(t.dataset.aprstnc === 'kiss' ? 'TNC' : 'Radio and interface'); return; }
@@ -6914,10 +6931,11 @@ document.addEventListener('click', async e => {
   if (t.dataset.ctone) { if (!devLoaded) await loadDevices(); if (t.dataset.ctone === 'aprs') CONN.openAprs(); else CONN.open(CONN.list.find(c => c.id === t.dataset.ctone)); if (CONN.wiz) { CONN.wiz.step = 5; CONN.wizRender(); const el = $('#cwTone'); if (el) el.scrollIntoView({block:'center'}); } return; }
   if (t.dataset.cwtest) { CONN.collect(); await CONN.runTest(t.dataset.cwtest); return; }
   if (t.dataset.cwheard) { const r = W.tests.ptt; if (r) { r.heard = t.dataset.cwheard === '1'; if (!r.heard) { r.ok = false; r.detail = 'The radio didn\'t transmit.'; } } CONN.wizRender(); return; }
-  if (t.hasAttribute('data-cwcheck')) { CONN.collect(); await CONN.load(); CONN.wizRender(); return; }
+  if (t.hasAttribute('data-cwardop')) { CONN.collect(); t.disabled = true; t.textContent = 'Downloading…'; try { await api('/api/connections', {action:'getArdopcf'}); toast('ardopcf is ready.'); } catch(err){ toast(err.message, true); } await CONN.load(); CONN.wizRender(); return; }
+  if (t.hasAttribute('data-cwcheck')) { CONN.collect(); await api('/api/connections', {action:'reload'}).catch(QUIET); await CONN.load(); CONN.wizRender(); return; }
   if (t.dataset.cwopen) { CONN.collect(); const st = CONN.status[W.c.id + ':' + t.dataset.cwopen] || {}, exe = st.exe || W.c[t.dataset.cwopen + 'Exe'] || CONN.vara[t.dataset.cwopen]; if (exe) openThing(exe); return; }
   if (t.dataset.cedit) { if (!devLoaded) await loadDevices(); CONN.open(CONN.list.find(c => c.id === t.dataset.cedit)); return; }
-  if (t.dataset.cdel) { const c = CONN.list.find(x => x.id === t.dataset.cdel); if (!c || !await ASK.yes('Remove ' + (c.name || 'this radio') + '? Its VARA modems stop and its packet channel comes out of ' + (CF.file || 'direwolf.conf') + '.')) return; await CONN.commit(CONN.list.filter(x => x.id !== c.id)); return; }
+  if (t.dataset.cdel) { const c = CONN.list.find(x => x.id === t.dataset.cdel); if (!c || !await ASK.yes('Remove ' + (c.name || 'this radio') + '? Its modems stop and its packet channel comes out of ' + (CF.file || 'direwolf.conf') + '.')) return; await CONN.commit(CONN.list.filter(x => x.id !== c.id)); return; }
   if (t.dataset.cvara) { const [id, k] = t.dataset.cvara.split(':'), c = CONN.list.find(x => x.id === id), st = CONN.status[id + ':' + k] || {}, exe = st.exe || (c && c[k + 'Exe']) || CONN.vara[k]; if (exe) openThing(exe); return; }
   if (t.dataset.ccall) { const [id] = t.dataset.ccall.split(':'), to = ($('#connTo_' + id) || {}).value || ''; if (!to.trim()) { toast('Type the callsign to call.', true); return; } try { await api('/api/connections', {action:'connect', key:t.dataset.ccall, to:to.trim()}); } catch(err){ toast(err.message, true); } return; }
   if (t.dataset.cdisc) { try { await api('/api/connections', {action:'disconnect', key:t.dataset.cdisc}); } catch(err){ toast(err.message, true); } return; }
@@ -9747,14 +9765,15 @@ var WLM = {
           <span class="hint">When the internet is down, HF gateways on the Hybrid network pass mail between themselves by radio and hold yours at these stations. Automatic then tries them radio-only. Changing them needs the internet. Choose them with your group (KARS).</span></label>
         <div class="hint" style="margin:0 0 8px">Only one radio? Let Winlink use the APRS radio: <a href="#" data-gotoconn>Configuration > Connections</a>, on the APRS card.</div>
         <label>Listen for peer-to-peer<select id="wsP2P"><option value="">Off</option>${(s.paths || []).filter(p => p.kind === 'packet' && !p.aprs).map(p => `<option value="${esc(p.id)}"${s.p2p === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><span class="hint">Other stations can connect straight to this one by packet and exchange messages addressed to each other. ${s.listening ? 'Listening now.' : ''} Paused during your own sessions.</span></label>
-        <label>Ways out<div class="small" style="display:grid;gap:4px">${(s.paths || []).map(p => `<span>${p.ready === false ? '○' : '●'} ${esc(p.name)}${p.kind === 'varahf' || p.kind === 'varafm' ? (p.licensed ? ' · licensed' : p.unlicensed ? ' · unlicensed (slower)' : '') : ''}${p.ready === false ? ' · not ready' : ''}</span>`).join('')}</div><span class="hint">Radios for Winlink are data connections in Configuration > Connections (packet, VARA FM, VARA HF). Choose one under Send/receive by on the Winlink page, then a gateway.</span></label>
-        <label>ARDOP modem (optional)<input id="wsArdop" value="${esc(s.ardop || '')}" placeholder="host:port of an ARDOP modem you run, like 127.0.0.1:8515"><span class="hint">For ARDOP HF sessions. Start ardopcf yourself with your radio's audio and push to talk.</span></label>
+        <label>Ways out<div class="small" style="display:grid;gap:4px">${(s.paths || []).map(p => `<span>${p.ready === false ? '○' : '●'} ${esc(p.name)}${p.kind === 'varahf' || p.kind === 'varafm' ? (p.licensed ? ' · licensed' : p.unlicensed ? ' · unlicensed (slower)' : '') : ''}${p.ready === false ? ' · not ready' : ''}</span>`).join('')}</div><span class="hint">Radios for Winlink are data connections in Configuration > Connections (packet, VARA FM, VARA HF, ARDOP). Choose one under Send/receive by on the Winlink page, then a gateway.</span></label>
+        ${s.ardop ? `<div class="hint" style="margin:0">The ARDOP modem you run yourself at <b>${esc(s.ardop)}</b> still works. ARDOP is a connection now: add it to your HF radio in Configuration > Connections, and CommsUnit runs the modem. <button class="btn sm ghost" type="button" id="wsArClr">Remove the old one</button></div>` : ''}
         <div class="wlpat"><b>Pat, the Winlink client</b><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span>${s.pat ? (s.ownPat ? 'Ready: your own copy' : 'Ready' + (s.patVersion ? ' (' + esc(s.patVersion) + ')' : '')) : s.patGone ? 'Missing' : 'Not installed yet'}</span>${s.pat ? '' : '<button class="btn sm" id="wsPat" type="button">Download Pat</button>'}</div>
           ${s.patGone ? `<span class="hint" style="color:var(--amber)">Windows Security may have removed Pat (pat.exe), most likely a false positive. Open Windows Security › Virus &amp; threat protection › Protection history, find pat.exe and choose Allow on device, or download it again here.</span>` : ''}<span class="hint">${s.ownPat ? 'You update your own copy yourself.' : 'Kept up to date by <b>Update everything</b> on the Network page, and included in the Go-kit.'} Free, open-source software by LA5NTA (github.com/la5nta/pat).</span>
           <details${s.ownPat ? ' open' : ''}><summary class="small">Use a pat.exe I already have</summary><input id="wsPatPath" aria-label="Where Pat is" value="${s.ownPat ? esc(s.patPath) : ''}" placeholder="The full path to pat.exe"></details></div>
         <div class="wlacts"><button class="btn primary save" id="wsSave" type="button">Save</button></div>
       </div>`;
     const ac = $('#wsApprClr'); if (ac) ac.onclick = async () => { try { await api('/api/winlink', {action:'settings', approved:''}); this.settings(); } catch(e){ toast(e.message, true); } };
+    const ar = $('#wsArClr'); if (ar) ar.onclick = async () => { try { await api('/api/winlink', {action:'settings', ardop:''}); this.settings(); } catch(e){ toast(e.message, true); } };
     $('#wsToWl').onclick = e => { e.preventDefault(); go('winlink'); };
     const mps = async (act) => { const b = $('#wsMpsList'); b.textContent = 'Asking Winlink…';
       try { const r = await this.call('mps', {act, call: $('#wsMpsAdd').value}); b.innerHTML = (r.mine || []).length ? 'Yours: <b>' + r.mine.map(esc).join(', ') + '</b>' : 'None set.'; if (r.hybrid) b.innerHTML += ` <span class="muted">· ${r.hybrid} Hybrid stations known</span>`; if (r.error) toast(r.error, true); if (act === 'add') $('#wsMpsAdd').value = ''; }
@@ -9763,7 +9782,7 @@ var WLM = {
     $('#wsPassSave').onclick = async () => { try { await api('/api/winlink', {action:'setPassword', password: $('#wsPass').value}); $('#wsPass').value = ''; toast('Winlink password saved.'); this.fixing = false; await this.settings(); const n = ((this.st || {}).counts || {}).out || 0; if (n && !(this.st || {}).remote && await ASK.yes('Password saved. Send the ' + n + ' message' + (n === 1 ? '' : 's') + ' waiting in the Outbox now?', 'Send now')) this.sendNow(); } catch(e){ toast(e.message, true); } };
     const clr = $('#wsPassClr'); if (clr) clr.onclick = async () => { if (!await ASK.yes('Forget the saved Winlink password?')) return; try { await api('/api/winlink', {action:'clear'}); this.settings(); } catch(e){ toast(e.message, true); } };
     if ($('#wsPat')) $('#wsPat').onclick = async () => { const b = $('#wsPat'); b.disabled = true; b.textContent = 'Downloading…'; try { await api('/api/winlink', {action:'installPat'}); toast('Pat is ready.'); this.settings(); } catch(e){ toast(e.message, true); b.disabled = false; b.textContent = 'Download Pat'; } };
-    $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, patPath: $('#wsPatPath').value, ardop: $('#wsArdop').value, postOffice: $('#wsPO').value,
+    $('#wsSave').onclick = async () => { try { this.st = await api('/api/winlink', {action:'settings', call: $('#wsCall').value, tactical: $('#wsTac').value, patPath: $('#wsPatPath').value, postOffice: $('#wsPO').value,
       p2p: $('#wsP2P').value}); toast('Winlink settings saved.'); this.settings(); } catch(e){ toast(e.message, true); } };
   },
   // 3.73.0: from a form: send what's waiting, or fix a password Winlink refused
@@ -11648,7 +11667,7 @@ document.addEventListener('click', async e => {
   else if (e.target.id === 'emgClear') { if (await ASK.yes('Clear the list of recent emergencies?', 'Clear')) { try { EMGLOG.list = (await api('/api/acemg', {clear:true})).list; EMGLOG.render(); } catch(x){ toast(x.message, true); } } }
   else if (e.target.id === 'emgPastLink') { e.preventDefault(); go('setup'); CFM.show('radio'); CFM.openSection('Aircraft (ADS-B)'); setTimeout(() => $('#emgPastH').scrollIntoView({block:'center'}), 300); }
 });
-setTimeout(() => EMGLOG.load(), 2500);
+setTimeout(() => EMGLOG.load(), 9000);
 
 /* ---- aircraft sent to APRS as objects */
 const ACS = {

@@ -614,7 +614,7 @@ document.addEventListener('click', async e => {
   else if (e.target.id === 'emgClear') { if (await ASK.yes('Clear the list of recent emergencies?', 'Clear')) { try { EMGLOG.list = (await api('/api/acemg', {clear:true})).list; EMGLOG.render(); } catch(x){ toast(x.message, true); } } }
   else if (e.target.id === 'emgPastLink') { e.preventDefault(); go('setup'); CFM.show('radio'); CFM.openSection('Aircraft (ADS-B)'); setTimeout(() => $('#emgPastH').scrollIntoView({block:'center'}), 300); }
 });
-setTimeout(() => EMGLOG.load(), 2500);
+setTimeout(() => EMGLOG.load(), 9000);
 
 /* ---- aircraft sent to APRS as objects */
 const ACS = {

@@ -216,6 +216,7 @@ namespace CommsUnit
                 if (!File.Exists(WlMail.PatExe)) WlMail.InstallPat(); else try { WlMail.UpdatePat(); } catch (Exception qx) { Noticed.Note(qx); }   // no internet: the one we have
                 string pk = Path.Combine(kit, "Pat", "pat.exe"); Copy(WlMail.PatExe, pk);
                 string inData = Path.Combine(data, "winlink", "pat", "pat.exe"); if (Directory.Exists(data)) Copy(WlMail.PatExe, inData);
+                if (File.Exists(ArdopCopy.CfPath) && Directory.Exists(data)) Copy(ArdopCopy.CfPath, Path.Combine(data, "winlink", "ardopcf", Path.GetFileName(ArdopCopy.CfPath)));
                 Thread.Sleep(2500);
                 if (!File.Exists(pk)) Item(m, "pat", "Pat (Winlink)", Settings.Get("wlPatVer"), "blocked", pk, "Windows Security removed pat.exe from the kit (a false positive). Allow it in Protection history, then rebuild.");
                 else Item(m, "pat", "Pat (Winlink)", Settings.Get("wlPatVer"), "ok", pk, "Also in the kit's station, so Winlink works from the kit.");

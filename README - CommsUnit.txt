@@ -1017,6 +1017,21 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.75.0
+--------------------
+- ARDOP is a connection now, like VARA HF. On an HF radio's connection, press Change
+  and tick ARDOP. CommsUnit opens the modem for each Winlink session, tunes and keys the
+  radio, and closes it after. You used to start and set up the modem yourself.
+- It uses the ARDOP that comes with Winlink Express, from a copy of its own, so Winlink
+  Express stays as it is. ARDOP Burst is used when your Winlink Express has it (a beta,
+  from December 2026) and the gateway does too. Without Winlink Express, CommsUnit
+  can download ardopcf, which does classic ARDOP.
+- ARDOP is new and hasn't been tried on the air yet. Start with a dummy load or low
+  power, and please send feedback.
+- The ARDOP box in the Winlink settings is gone. A modem you set up there keeps working
+  until you remove it.
+- Winlink: fetching the gateway list during a radio session could end the session.
+
 What's new in 3.74.0
 --------------------
 - Net Control is now called Control Station, everywhere on screen and in the guides.

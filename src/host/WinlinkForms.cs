@@ -34,6 +34,7 @@ namespace CommsUnit
         // ---- where they come from
         static string ReadVersion(string dir) { try { var f = Path.Combine(dir, "Standard_Forms_Version.dat"); return File.Exists(f) ? File.ReadAllText(f).Trim() : ""; } catch { return ""; } }
         // Winlink Express's folder: the one chosen here, or "RMS Express" at the top of a drive, where its setup puts it
+        public static string ExpressDir() { return Express(); }
         static string Express()
         {
             var l = new List<string>(); var own = Settings.Get("wlFormsFrom"); if (!string.IsNullOrEmpty(own)) l.Add(own);

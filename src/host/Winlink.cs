@@ -676,20 +676,23 @@ namespace CommsUnit
             lon %= 20; lat %= 10; sb.Append((int)(lon / 2)).Append((int)lat); lon %= 2; lat %= 1;
             sb.Append((char)('a' + (int)(lon * 12))).Append((char)('a' + (int)(lat * 24))); return sb.ToString();
         }
-        static void WriteConfig(string password, int agwChannel = 0, int varaPort = 8300, int agwPort = 0)
+        // 3.75.0: the gateway list and pickup stations have a settings file of their own. They used the session's, and one of them
+        // running during a session could take its password and modem away before Pat read them.
+        static string QuickConfig { get { return Path.Combine(Dir, "config-list.json"); } }
+        static void WriteConfig(string password, int agwChannel = 0, int varaPort = 8300, int agwPort = 0, bool ardop = false, string to = null)
         {
             Directory.CreateDirectory(Dir);
             var aux = Tacticals.Select(t => (object)t).ToList();
             var cfg = new Dictionary<string, object> { { "mycall", Call }, { "secure_login_password", password ?? "" }, { "auxiliary_addresses", aux }, { "locator", Grid() }, { "http_addr", "localhost:8099" },
                 { "connect_aliases", new Dictionary<string, object> { { "telnet", "telnet://{mycall}:CMSTelnet@cms.winlink.org:8772/wl2k" } } }, { "motd", new List<object>() },
                 // 3.25 radio paths: packet through Dire Wolf's AGW port on the data radio's own channel; VARA through
-                // CommsUnit's pass-through (CommsUnit keys the radio); ARDOP to the modem you run
+                // CommsUnit's pass-through (CommsUnit keys the radio), and ARDOP the same way (3.75.0)
                 { "ax25", new Dictionary<string, object> { { "engine", "agwpe" } } },
                 { "agwpe", new Dictionary<string, object> { { "addr", "127.0.0.1:" + (agwPort > 0 ? agwPort : Agw.Port > 0 ? Agw.Port : 8000) }, { "radio_port", agwChannel } } },
                 { "varafm", new Dictionary<string, object> { { "addr", "127.0.0.1:" + varaPort }, { "ptt_ctrl", false } } },
                 { "varahf", new Dictionary<string, object> { { "addr", "127.0.0.1:" + varaPort }, { "bandwidth", 2300 }, { "ptt_ctrl", false } } },
-                { "ardop", new Dictionary<string, object> { { "addr", ArdopAddr }, { "ptt_ctrl", false }, { "cwid_enabled", true } } } };
-            File.WriteAllText(ConfigPath, Program.Json.Serialize(cfg));
+                { "ardop", new Dictionary<string, object> { { "addr", ardop ? "127.0.0.1:" + varaPort : ArdopAddr }, { "ptt_ctrl", false }, { "cwid_enabled", true } } } };
+            File.WriteAllText(to ?? ConfigPath, Program.Json.Serialize(cfg));
         }
         public static string ArdopAddr { get { var a = (Settings.Get("wlArdop") ?? "").Trim(); return a.Length > 0 ? a : "127.0.0.1:8515"; } }
 
@@ -713,11 +716,11 @@ namespace CommsUnit
                 bool wl = Connections.HasFn(c, "winlink"), wlPk = wl && Connections.WlHas(c, "packet");
                 int pagw; string pdet; bool prdy = DataLinks.PacketReady(id, out pagw, out pdet);   // 3.33: its own Dire Wolf; 3.37: or its KISS TNC
                 if (wlPk && pagw > 0) l.Add(new Dictionary<string, object> { { "id", "packet:" + id }, { "kind", "packet" }, { "name", "Packet on " + nm }, { "ch", 0 }, { "agw", pagw }, { "ready", prdy }, { "conn", id }, { "cat", CanTuneConn(id) }, { "note", prdy ? "" : pdet } });
-                foreach (var k in new[] { "fm", "hf" })
-                    if (wl && Connections.Has(c, "vara" + k))
+                foreach (var k in new[] { "fm", "hf", "ardop" })
+                    if (wl && Connections.Has(c, k == "ardop" ? k : "vara" + k))
                     {
-                        var v = DataLinks.Get(id + ":" + k);
-                        l.Add(new Dictionary<string, object> { { "id", "vara" + k + ":" + id }, { "kind", "vara" + k }, { "name", "VARA " + k.ToUpper() + " on " + nm }, { "ready", v != null && (v.OnDemand ? v.CanOpen : v.Ready) }, { "why", v != null && !v.CanOpen ? "not installed" : "not running" },
+                        var v = DataLinks.Get(id + ":" + k); string kd = k == "ardop" ? k : "vara" + k;
+                        l.Add(new Dictionary<string, object> { { "id", kd + ":" + id }, { "kind", kd }, { "name", (k == "ardop" ? "ARDOP" : "VARA " + k.ToUpper()) + " on " + nm }, { "ready", v != null && (v.OnDemand ? v.CanOpen : v.Ready) }, { "why", v != null && !v.CanOpen ? "not installed" : "not running" },
                             { "conn", id }, { "cat", CanTuneConn(id) }, { "licensed", v != null && v.Lic.StartsWith("Licensed") }, { "unlicensed", v != null && v.Lic.Contains("free (slower) mode") }, { "note", v == null ? "not started" : v.LastError.Length > 0 ? v.LastError : v.Detail ?? "" } });
                     }
             }
@@ -731,8 +734,8 @@ namespace CommsUnit
         // ---- 3.27: run a short Pat command (gateway list, Message Pickup Stations) and get what it printed
         static string RunPat(string args, int ms)
         {
-            WriteConfig(null);
-            var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " " + args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Dir };
+            WriteConfig(null, to: QuickConfig);
+            var psi = new ProcessStartInfo(PatExe, "--config \"" + QuickConfig + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " " + args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Dir };
             using (var p = Process.Start(psi))
             {
                 var t = p.StandardError.ReadToEndAsync(); var o = p.StandardOutput.ReadToEnd();
@@ -887,8 +890,8 @@ namespace CommsUnit
         // `pat rmslist -s` prints one channel a line: callsign [grid] distance azimuth modes dial-freq center-freq quality url
         static List<object> FetchGateways(bool force)
         {
-            WriteConfig(null);
-            var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" rmslist -s" + (force ? " -d" : "")) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Dir };
+            WriteConfig(null, to: QuickConfig);
+            var psi = new ProcessStartInfo(PatExe, "--config \"" + QuickConfig + "\" --mbox \"" + MboxRoot + "\" rmslist -s" + (force ? " -d" : "")) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Dir };
             string outp, errp;
             using (var p = Process.Start(psi))
             {
@@ -1176,7 +1179,7 @@ namespace CommsUnit
                     Thread.Sleep(2500); var t = DataLinks.TncOf(Str(path, "conn")); var srv = path.ContainsKey("aprs") ? AgwKiss.Main : t == null ? null : t.Server;
                     if (srv != null) { for (int i = 0; i < 24 && srv.Closing; i++) Thread.Sleep(250); srv.DropClosing(); }
                 }
-                else if (vara != null) { vara.Hangup(); for (int i = 0; i < 40 && vara.Connected; i++) Thread.Sleep(250); Thread.Sleep(500); }
+                else if (vara != null) { vara.Hangup(); for (int i = 0; i < (kind == "ardop" ? 120 : 40) && vara.Connected; i++) Thread.Sleep(250); if (vara.Connected && kind == "ardop") vara.Send("ABORT"); Thread.Sleep(500); }
                 else if (kind == "ardop")   // Pat's gone, so tell the modem itself
                 {
                     var hp = ArdopAddr.Split(':');
@@ -1231,22 +1234,22 @@ namespace CommsUnit
             try
             {
                 if (pathId == "varafm:aprs") { shared = true; vara = RadioShare.Begin(tuneMhz, true); varaPort = vara.BeginProxy(); }
-                else if (kind == "varafm" || kind == "varahf")
+                else if (kind == "varafm" || kind == "varahf" || (kind == "ardop" && path.ContainsKey("conn")))
                 {
                     string connId = pathId.Substring(pathId.IndexOf(':') + 1);
-                    vara = DataLinks.Get(connId + ":" + kind.Substring(4)); if (vara == null) throw new Exception("That VARA modem isn't set up. Check Configuration > Connections.");
-                    if (vara.Connected) throw new Exception("VARA " + vara.Kind.ToUpper() + " on " + vara.Name + " is in a session with " + vara.Peer + ".");
+                    vara = DataLinks.Get(connId + ":" + (kind == "ardop" ? kind : kind.Substring(4))); if (vara == null) throw new Exception("That modem isn't set up. Check Configuration > Connections.");
+                    if (vara.Connected) throw new Exception(vara.Label + " on " + vara.Name + " is in a session with " + vara.Peer + ".");
                 }
                 WlSession.Start(gw, Call, kind, path.ContainsKey("aprs") ? "aprs" : Str(path, "conn"), vara);
                 WlSession.Add("me", "Calling " + gw + " by " + Str(path, "name") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : "") + ".");
                 if (vara != null && !shared)
                 {
-                    if (!vara.Ready) { WlSession.Add("me", "Opening VARA " + vara.Kind.ToUpper() + "…"); vara.Open(() => stopAsked); CheckStop(); }
+                    if (!vara.Ready) { WlSession.Add("me", "Opening " + vara.Label + "…"); vara.Open(() => stopAsked); CheckStop(); }
                     varaPort = vara.BeginProxy();
                 }
                 if (pathId == "packet:aprs") { shared = true; RadioShare.Begin(tuneMhz, false); WlSession.Add("me", "APRS paused; the radio is tuned to the gateway."); }
                 CheckStop();
-                WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort, path.ContainsKey("agw") ? Convert.ToInt32(path["agw"]) : 0);
+                WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort, path.ContainsKey("agw") ? Convert.ToInt32(path["agw"]) : 0, vara is ArdopLink);
                 if (path.ContainsKey("conn") && !shared)
                 {
                     var own = DataLinks.OwnerOf(Str(path, "conn"));
@@ -1365,6 +1368,7 @@ namespace CommsUnit
         // a detail line ("Show every packet"); the summary always shows.
         static readonly object vg = new object();
         static int vTx, vRefused; static long vOn, vLongest, vTotal, vBuf = -1; static double vSnLo, vSnHi; static bool vSnSeen; static string vRate = "", vSnLast = "";
+        static string Modem { get { var v = vlink; return v is ArdopLink ? "ARDOP" : "VARA"; } }
         static void VaraReset() { lock (vg) { vTx = vRefused = 0; vOn = vLongest = vTotal = 0; vBuf = -1; vSnSeen = false; vRate = vSnLast = ""; } }
         static string Sec(long ms) { return (ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s"; }
         public static void VaraPtt(bool on, bool keyed)
@@ -1372,7 +1376,7 @@ namespace CommsUnit
             string line = null;
             lock (vg)
             {
-                if (on) { if (keyed) { vTx++; vOn = Mono.Ms; } else { vRefused++; line = "VARA asked to transmit, but the radio wasn't keyed: something else is using it."; } }
+                if (on) { if (keyed) { vTx++; vOn = Mono.Ms; } else { vRefused++; line = Modem + " asked to transmit, but the radio wasn't keyed: something else is using it."; } }
                 else if (vOn > 0) { long d = Mono.Ms - vOn; vOn = 0; vTotal += d; if (d > vLongest) vLongest = d; line = "Transmitted for " + Sec(d) + (vRate.Length > 0 ? " at " + vRate : "") + (vBuf > 0 ? ", " + vBuf + " bytes waiting" : ""); }
             }
             if (line != null) Add(on ? "me" : "vr", line);
@@ -1393,7 +1397,7 @@ namespace CommsUnit
             {
                 if (vTx == 0 && vRefused == 0 && !vSnSeen) return;
                 Func<double, string> f = d => d.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-                t = "VARA: transmitted " + vTx + " time" + (vTx == 1 ? "" : "s") + (vTx > 0 ? ", longest " + Sec(vLongest) + ", " + Sec(vTotal) + " in all" : "")
+                t = Modem + ": transmitted " + vTx + " time" + (vTx == 1 ? "" : "s") + (vTx > 0 ? ", longest " + Sec(vLongest) + ", " + Sec(vTotal) + " in all" : "")
                     + (vSnSeen ? "; signal from the gateway S/N " + f(vSnLo) + (vSnHi > vSnLo ? " to " + f(vSnHi) : "") + " dB" : "; no signal report from the gateway")
                     + (vRate.Length > 0 ? "; last speed " + vRate : "") + (vRefused > 0 ? "; the radio wasn't keyed " + vRefused + " time" + (vRefused == 1 ? "" : "s") : "") + ".";
             }
@@ -1461,7 +1465,7 @@ namespace CommsUnit
             int before = dcd, vb = 0; bool was = false; Add("me", "Checking the channel for " + seconds + " seconds…");
             for (int i = 0; i < seconds * 10; i++) { if (quit()) return; if (v != null) { if (v.Busy && !was) vb++; was = v.Busy; } Thread.Sleep(100); }
             int busy = v != null ? vb : dcd - before; long lh = LastHeard(gw);
-            if (v != null) { Add("me", busy == 0 ? "The channel is quiet." : mode == "varahf" ? "Signal or noise on the channel. Listen before you call." : "Signal on the channel while listening; it may be busy."); return; }
+            if (v != null) { Add("me", busy == 0 ? "The channel is quiet." : mode == "varahf" || mode == "ardop" ? "Signal or noise on the channel. Listen before you call." : "Signal on the channel while listening; it may be busy."); return; }
             string heardTxt = lh > 0 ? gw + " was last decoded " + Ago(Mono.Ms - lh) + " ago." : gw + " hasn't been decoded by this station today.";
             Add("me", (busy == 0 ? "The channel is quiet. " : "Signal on the channel " + busy + " time" + (busy == 1 ? "" : "s") + " while listening; it may be busy. ") + heardTxt);
         }

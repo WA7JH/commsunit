@@ -49,6 +49,71 @@ def buoy():
     return nmea(bits([(21, 6), (0, 2), (993692000, 30), (14, 5)] + text('TEST BUOY', 20) + [(0, 1), (int(-122.4 * 600000), 28), (int(47.55 * 600000), 27), (0, 30), (1, 4), (60, 6), (0, 13)]))
 
 
+class ArdopModem:
+    """An ARDOP modem on two TCP ports (commands ending in CR; data as a length, ARQ, and bytes), with one gateway in range."""
+    def __init__(self, port, burst=False, gateway='W7GW-10'):
+        self.burst, self.gateway, self.log, self.sent = burst, gateway, [], b''; self.cmd = self.dat = None; self.up = False; self.ls = []; self.set = {}
+        for p, f in ((port, self._cmds), (port + 1, self._data)):
+            s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.1', p)); s.listen(1); self.ls.append(s); threading.Thread(target=f, args=(s,), daemon=True).start()
+
+    def close(self):
+        for s in self.ls + [self.cmd, self.dat]:
+            for f in (lambda: s.shutdown(socket.SHUT_RDWR), lambda: s.close()):
+                try: f()
+                except Exception: pass
+
+    def say(self, t):
+        try: self.cmd.sendall((t + '\r').encode())
+        except Exception: pass
+
+    def tell(self, b):
+        try: self.dat.sendall(struct.pack('>H', len(b) + 3) + b'ARQ' + b)
+        except Exception: pass
+
+    def _cmds(self, ls):
+        while True:
+            try: self.cmd, _ = ls.accept()
+            except OSError: return
+            b = b''
+            while True:
+                try: d = self.cmd.recv(4096)
+                except OSError: d = b''
+                if not d: break
+                b += d
+                while b'\r' in b: l, b = b.split(b'\r', 1); self._do(l.decode().strip())
+
+    def _do(self, l):
+        self.log.append(l); w, _, a = l.upper().partition(' ')
+        if w == 'VERSION': self.say('VERSION ' + ('ARDOP_WIN_1.9.5.614 ARQCALLMAX=30 BURSTCALL=1 DIGI=1' if self.burst else 'ARDOP_Win_1.0.2.9'))
+        elif w == 'CODEC': self.say('CODEC NOW TRUE' if a else 'CODEC TRUE')
+        elif w == 'STATE': self.say('STATE DISC')
+        elif w == 'ARQCALL': self.say(l); threading.Thread(target=self._dial, args=(a.split()[0],), daemon=True).start()
+        elif w in ('DISCONNECT', 'ABORT'): self.say('ABORT' if w == 'ABORT' else 'DISCONNECT NOW TRUE'); self.up = False; self.say('NEWSTATE DISC'); self.say('DISCONNECTED')
+        elif a: self.set[w] = a; self.say(w + ' NOW ' + a)
+        else: self.say(' '.join([w, self.set[w]]) if w in self.set else w)
+
+    def _dial(self, to):
+        self.say('NEWSTATE ISS'); self.say('PTT TRUE'); time.sleep(.6); self.say('PTT FALSE')
+        if to != self.gateway: time.sleep(30); self.say('NEWSTATE DISC'); return
+        self.up = True; self.say('CONNECTED ' + to + ' 500')
+        if self.burst: self.say('STATUS BURST-STREAM CONNECTED'); self.say('SPEED TX BURST 16QAM 2400')
+        self.tell(b'HELLO')
+
+    def _data(self, ls):
+        while True:
+            try: self.dat, _ = ls.accept()
+            except OSError: return
+            b = b''
+            while True:
+                try: d = self.dat.recv(65536)
+                except OSError: d = b''
+                if not d: break
+                b += d
+                while len(b) >= 2 and len(b) >= 2 + struct.unpack('>H', b[:2])[0]:
+                    n = struct.unpack('>H', b[:2])[0]; self.sent += b[2:2 + n]; b = b[2 + n:]
+                    self.say(f'BUFFER {n}'); self.say('PTT TRUE'); time.sleep(.2); self.say('PTT FALSE'); self.say('BUFFER 0'); self.tell(b'OK %d' % n)
+
+
 class Fakes:
     def __init__(self):
         self.kn = 12.0          # the ship's speed

@@ -958,16 +958,18 @@ namespace CommsUnit
                                 }
                                 if (b.ContainsKey("aprsName")) Connections.SetAprsName(Str(b, "aprsName"));
                                 if (b.ContainsKey("aprsRadio")) { Settings.Set("aprsRadio", Str(b, "aprsRadio") ?? ""); Settings.Set("aprsIfc", Str(b, "aprsIfc") ?? ""); SendJson(s, Connections.Get()); return; }   // 3.40: the APRS connection's radio and interface
+                                if (act == "reload") { DataLinks.Reload(); SendJson(s, Connections.Get()); return; }   // Check again: a modem installed since
+                                if (act == "getArdopcf") { ArdopCopy.GetCf(); SendJson(s, Connections.Get()); return; }
                                 if (b.ContainsKey("list")) Connections.Save(b["list"]);
                                 else if (act != null && !b.ContainsKey("aprsName"))
                                 {
-                                    var v = DataLinks.Get(Str(b, "key") ?? ""); if (v == null) throw new Exception("That VARA modem isn't running.");
+                                    var v = DataLinks.Get(Str(b, "key") ?? ""); if (v == null) throw new Exception("That modem isn't running.");
                                     if (act == "connect")
                                     {
                                         var to = Str(b, "to");
                                         if (v.Ready) v.Connect(to);
-                                        else if (!v.OnDemand) throw new Exception("That VARA modem isn't running.");
-                                        else if (!v.CanOpen) throw new Exception("VARA " + v.Kind.ToUpper() + " isn't installed (or CommsUnit can't find it).");
+                                        else if (!v.OnDemand) throw new Exception("That modem isn't running.");
+                                        else if (!v.CanOpen) throw new Exception(v.Label + " isn't installed (or CommsUnit can't find it).");
                                         else ThreadPool.QueueUserWorkItem(_ => { try { v.Open(null); v.Connect(to); } catch (Exception ex) { Events.Publish(new Dictionary<string, object> { { "type", "toast" }, { "text", ex.Message }, { "error", true } }); } });
                                     }
                                     else if (act == "disconnect") v.Disconnect();

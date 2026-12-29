@@ -11,13 +11,31 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fakes import Fakes, SHIP
+from fakes import ArdopModem, Fakes, SHIP
 
 EXE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'build/CommsUnit.exe')
 ONLY = sys.argv[2] if len(sys.argv) > 2 else ''
 work = tempfile.mkdtemp(prefix='commsunit-test-')
 fakes = Fakes()
 TOKEN = 'testtoken'
+# What Pat does with an ARDOP modem, in short: set it up, call, talk, hang up
+PAT_ARDOP = '''import json, socket, struct, sys
+a = sys.argv; cfg = json.load(open(a[a.index('--config') + 1]))
+if 'connect' not in a: sys.exit(0)
+h, p = cfg['ardop']['addr'].split(':'); c = socket.create_connection((h, int(p))); d = socket.create_connection((h, int(p) + 1)); f = c.makefile('r', newline='\\r')
+def ask(l, end=None):
+    c.sendall((l + '\\r').encode())
+    while True:
+        r = f.readline().strip()
+        if not r: sys.exit(1)
+        if r.startswith('FAULT'): print(r); sys.exit(1)
+        if r.split(' ')[0] == (end or l.split(' ')[0]): return r
+def data():
+    n = struct.unpack('>H', d.recv(2, socket.MSG_WAITALL))[0]; return d.recv(n, socket.MSG_WAITALL)
+for l in ('INITIALIZE', 'STATE', 'PROTOCOLMODE ARQ', 'ARQTIMEOUT 90', 'LISTEN false', 'MYCALL ' + cfg['mycall'], 'CWID true', 'VERSION'): ask(l)
+ask('ARQCALL ' + a[-1].split('///')[1].split('?')[0] + ' 10', 'CONNECTED'); print('Connected to gateway', flush=True)
+assert data() == b'ARQHELLO'; m = bytes(range(256)) * 12; d.sendall(struct.pack('>H', len(m)) + m); assert data() == b'ARQOK 3072'; ask('DISCONNECT', 'DISCONNECTED'); print('done')
+'''
 
 
 def free():
@@ -1023,6 +1041,50 @@ def main(browser, a, b):
                 c.api('/api/net', {'offline': True}); gwf(c.dir); star = lambda dial, on: c.api('/api/winlink', {'action': 'settings', 'star': 'W7FAR-10', 'starKind': 'packet', 'starDial': dial, 'starOn': on})['willGo']
                 assert c.api('/api/winlink')['willGo'] == '', c.api('/api/winlink')['willGo']; assert star('145.630 MHz', 'true') == 'Packet on Packet radio, W7FAR-10 (145.630 MHz)', c.api('/api/winlink')['willGo']; assert star('145.630 MHz', 'false') == ''
             finally: c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
+    @check('ARDOP is a connection: its own copy of Winlink\'s modem, with the sound card and ports filled in')
+    def _():
+        d = os.path.join(work, 'Other RMS Express'); os.makedirs(d); exe = os.path.join(d, 'ARDOP_Win.exe')
+        for f in ('ARDOP_Win.exe', 'Microsoft.DirectX.DirectSound.dll', 'RMS Express.exe', 'ARDOP_Win TNC.ini'): open(os.path.join(d, f), 'w').write(f)
+        old = a.api('/api/connections')['list']; hf = {'id': 'hf9', 'name': 'HF radio', 'radio': 'other', 'iface': 'sound', 'ptt': 'vox', 'adevIn': 'Microphone (2- USB PnP Sound De', 'adevOut': 'Speakers (2- USB PnP Sound Devi', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}
+        try:
+            a.api('/api/connections', {'list': old + [{**hf, 'ardopExe': exe, 'ardopDrive': '70'}]}); s = lambda: a.api('/api/connections')['status']['hf9:ardop']; wait(lambda: s()['state'] == 'idle', f'{s()}')
+            c = os.path.join(a.dir, 'ardop', 'hf9'); assert sorted(os.listdir(c)) == ['ARDOP_Win TNC.ini', 'ARDOP_Win.exe', 'Microsoft.DirectX.DirectSound.dll'], os.listdir(c)
+            ini = open(os.path.join(c, 'ARDOP_Win TNC.ini'), encoding='utf-8-sig').read(); assert open(os.path.join(d, 'ARDOP_Win TNC.ini')).read() == 'ARDOP_Win TNC.ini', 'Winlink Express\'s own settings were changed'
+            for l in ('[ARDOP_Win TNC]', f"TCPIP Port={s()['port']}", 'CaptureDevice=Microphone (2- USB PnP Sound Device)', 'PlaybackDevice=Speakers (2- USB PnP Sound Device)', 'DriveLevel=70', 'Enable Radio Control=False'): assert l in ini, (l, ini)
+            p = next(x for x in a.api('/api/winlink')['paths'] if x['id'] == 'ardop:hf9'); assert p['ready'] and p['name'] == 'ARDOP on HF radio', p
+            ev("()=>{go('setup');CFM.show('radio');void CONN.load()}"); wait(lambda: 'ARDOP: opens when needed' in (ev("()=>($(`[data-conn='hf9']`)||{}).textContent") or ''), 'not on its card')
+            ev("()=>{CONN.open(CONN.list.find(c=>c.id==='hf9'));CONN.wiz.step=6;CONN.wizRender()}"); assert 'from Winlink Express' in pa.inner_text('#connPanel') and ev("()=>$('#cwArDrive').value") == '70', 'not in its setup'
+            if os.environ.get('SHOT'): ev("()=>$('#cwArBw').scrollIntoView({block:'center'})"); pa.wait_for_timeout(300); pa.screenshot(path=os.environ['SHOT'] + 'ardop.png')
+            pa.select_option('#cwArBw', '500'); ev("()=>{$('#cwArExe').value='';CONN.collect()}"); assert ev("()=>[CONN.wiz.c.ardopBw,CONN.wiz.c.ardopExe||'',CONN.wiz.c.wlModes.join()]") == ['500', '', 'ardop']; ev("()=>CONN.close()")
+            a.api('/api/connections', {'list': old + [hf]}); wait(lambda: a.api('/api/connections')['status'].get('hf9:ardop'), 'gone')
+        finally: a.api('/api/connections', {'list': old})
+
+    if os.name != 'nt':   # its pretend Pat is a shell script
+        @check('ARDOP: a Winlink session through the modem, keyed by CommsUnit, and Stop')
+        def _():
+            c = Copy('ar', 'W7TST-1'); mo = []
+            try:
+                pat = os.path.join(c.dir, 'pat'); py = os.path.join(c.dir, 'pat.py')
+                with open(py, 'w') as f: f.write(PAT_ARDOP)
+                with open(pat, 'w') as f: f.write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n')
+                os.chmod(pat, 0o755)
+                conn = {'id': 'hf1', 'name': 'HF radio', 'radio': 'other', 'iface': 'sound', 'ptt': 'rts', 'pttPort': 'COM3', 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop'], 'ardopBw': '500', 'ardopDrive': '60'}
+                c.api('/api/connections', {'list': [conn]}); c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'patPath': pat, 'auto': '0'}); c.api('/api/winlink', {'action': 'setPassword', 'password': 'SECRET12'})
+                st = lambda: c.api('/api/connections')['status']['hf1:ardop']; wl = lambda: c.api('/api/winlink'); port = st()['port']; mo.append(ArdopModem(port)); m = mo[-1]
+                call = lambda gw: c.api('/api/winlink', {'action': 'mail', 'op': 'connect', 'args': {'path': 'ardop:hf1', 'url': 'ardop:///' + gw + '?freq=3590', 'gw': gw}})
+                call('W7GW-10'); wait(lambda: not wl()['busy'] and wl()['lastResult'], 'the session never ended', 60); assert 'via W7GW-10' in wl()['lastResult'], (wl()['lastResult'], wl().get('sessLog'))
+                assert m.sent == bytes(range(256)) * 12, len(m.sent); wait(lambda: 'CLOSE' in m.log and st()['state'] == 'idle', f'left open: {st()} {m.log[-4:]}', 30)
+                for l in ('RADIOCTRL FALSE', 'MYCALL W7TST-1', 'ARQBW 500MAX', 'DRIVELEVEL 60', 'LISTEN FALSE', 'ARQCALL W7GW-10 10'): assert l in m.log, (l, m.log)
+                x = ' | '.join(l['x'] for l in wl()['sessLog']); assert 'Opening ARDOP' in x and 'ARDOP: transmitted 2 times' in x and 'VARA' not in x, x
+                m.close(); time.sleep(.5); mo.append(ArdopModem(port, burst=True)); m = mo[-1]; conn.pop('ardopBw'); c.api('/api/connections', {'list': [conn]})
+                call('W7GW-10'); wait(lambda: m.sent and not wl()['busy'], 'no second session', 60); assert 'ARQBW 2400MAX' in m.log and 'Both ends have ARDOP Burst' in ' | '.join(l['x'] for l in wl()['sessLog']), m.log
+                wait(lambda: st()['state'] == 'idle', 'left open', 30); m.close(); time.sleep(.5); mo.append(ArdopModem(port)); m = mo[-1]
+                call('W7NONE-1'); wait(lambda: any(l.startswith('ARQCALL') for l in m.log), 'never called', 40); c.api('/api/winlink', {'action': 'mail', 'op': 'stop', 'args': {}}); wait(lambda: 'ABORT' in m.log and not wl()['busy'], f'Stop did not stop it: {m.log[-5:]}', 40)
+                wait(lambda: st()['state'] == 'idle', f'left open after Stop: {st()}', 30); assert not st()['keyed']
+            finally:
+                for m in mo: m.close()
+                c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
 
     # Needs the real Dire Wolf (apt install direwolf), so the release build on Windows leaves it out
     if os.name != 'nt' and shutil.which('direwolf'):
