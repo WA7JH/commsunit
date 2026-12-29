@@ -440,6 +440,7 @@ namespace CommsUnit
         public string Squawk = "", Emerg = "";              // Mode A code, and the ADS-B emergency state (general, unlawful, nordo, lifeguard, minfuel, downed) // which source last set callsign/altitude/speed, so two sources don't fight
         public DateTime DirectTime;                     // last heard from the aircraft itself (not a TIS-B / ADS-R rebroadcast)
         public bool Rebroadcast;                        // only known from ground rebroadcasts
+        public DateTime EmAt; public string EmSrc = ""; public Dictionary<string, object> EmRec;   // 3.74.0: when an emergency was last reported, by which source, and its line under Recent emergencies
         // raw CPR halves: [0] even, [1] odd
         public int[] CprLat = new int[2], CprLon = new int[2];
         public DateTime[] CprTime = new DateTime[2];
@@ -605,8 +606,8 @@ namespace CommsUnit
                 int vr; if (f.Length > 16 && int.TryParse(f[16].Trim(), out vr)) { if (vr != a.VRate) a.Dirty = true; a.VRate = vr; a.VRateTime = DateTime.UtcNow; }
                 if (f[1] == "2") SetGround(a, 1);
                 else if (f.Length > 21) { var g = f[21].Trim(); if (g == "-1" || g == "1") SetGround(a, 1); else if (g == "0" && (f[1] == "3" || f[1] == "4")) SetGround(a, 0); }
-                if (f.Length > 17) { var sq = f[17].Trim(); if (System.Text.RegularExpressions.Regex.IsMatch(sq, @"^[0-7]{4}$") && sq != a.Squawk) { a.Squawk = sq; a.Dirty = true; } }
-                if (f.Length > 19 && f[1] == "6") { var em = f[19].Trim(); string e2 = em == "-1" || em == "1" ? "general" : em == "0" ? "" : a.Emerg; if (e2 != a.Emerg) { a.Emerg = e2; a.Dirty = true; } }
+                var sbEm = f.Length > 19 && f[1] == "6" ? f[19].Trim() : "";
+                AcEmerg.Report(a, f.Length > 17 ? f[17].Trim() : null, sbEm == "-1" || sbEm == "1" ? "general" : sbEm == "0" ? "" : null, "sbs", true);
             }
         }
 
@@ -681,7 +682,7 @@ namespace CommsUnit
                     int A = bit(1) | bit(3) << 1 | bit(5) << 2, B = bit(7) | bit(9) << 1 | bit(11) << 2, C = bit(0) | bit(2) << 1 | bit(4) << 2, D = bit(8) | bit(10) << 1 | bit(12) << 2;
                     string sq = "" + A + B + C + D;
                     string em = new[] { "", "general", "lifeguard", "minfuel", "nordo", "unlawful", "downed", "" }[st];
-                    if (sq != ac.Squawk || em != ac.Emerg) { ac.Squawk = sq; ac.Emerg = em; ac.Dirty = true; }
+                    AcEmerg.Report(ac, sq, em, "raw", true);
                 }
                 else if (tc == 19)
                 {
@@ -787,19 +788,19 @@ namespace CommsUnit
                     if (heardAt > a.Seen) a.Seen = heardAt;
                     if (rebroadcast) { if (!a.Rebroadcast && (now - a.DirectTime).TotalSeconds >= 30) { a.Rebroadcast = true; a.Dirty = true; } }   // the ground station's band says nothing about the aircraft's own
                     else Heard(a, band, true, src);
-                    // An emergency is taken from any source; ordinary squawk changes follow the field-source rule below.
+                    // An emergency is taken from any source; ordinary squawk changes follow the field-source rule below, but the source that reported one can also end it.
                     object sqv; string jsq = d.TryGetValue("squawk", out sqv) && sqv != null ? sqv.ToString().Trim() : "";
                     object emv; string jem = d.TryGetValue("emergency", out emv) && emv != null ? emv.ToString().Trim().ToLowerInvariant() : null;
                     if (jem == "none" || jem == "reserved") jem = "";
                     bool urgent = jsq == "7500" || jsq == "7600" || jsq == "7700" || !string.IsNullOrEmpty(jem);
-                    if (urgent) { if (jsq.Length == 4 && jsq != a.Squawk) { a.Squawk = jsq; a.Dirty = true; } if (jem != null && jem != a.Emerg) { a.Emerg = jem; a.Dirty = true; } }
+                    if (urgent || a.EmSrc == src) AcEmerg.Report(a, jsq, jem, src, false);
                     object tcv; if (d.TryGetValue("t", out tcv) && tcv != null) { var t = tcv.ToString().Trim().ToUpperInvariant(); if (System.Text.RegularExpressions.Regex.IsMatch(t, @"^[A-Z0-9]{2,4}$") && t != a.TypeCode) { a.TypeCode = t; a.Dirty = true; } }
                     object dv; if (d.TryGetValue("desc", out dv) && dv != null) { var t = dv.ToString().Trim(); if (t.Length > 0 && t != a.TypeDesc) a.TypeDesc = t; }
                     object catv; if (d.TryGetValue("category", out catv) && catv != null) { var cat = catv.ToString().Trim().ToUpperInvariant(); if (System.Text.RegularExpressions.Regex.IsMatch(cat, @"^[A-D][1-7]$") && cat != a.Cat) { a.Cat = cat; a.Dirty = true; } }
                     // Callsign, altitude, speed and track come from one source at a time: keep the one already in use unless it has gone quiet.
                     if (a.FieldSrc != src && (now - a.FieldTime).TotalSeconds < 5) { PosOnly(a, d, num, now, seen, late, ref count); continue; }
                     a.FieldSrc = src; a.FieldTime = heardAt;
-                    if (!urgent) { if (System.Text.RegularExpressions.Regex.IsMatch(jsq, @"^[0-7]{4}$") && jsq != a.Squawk) { a.Squawk = jsq; a.Dirty = true; } if (jem != null && jem != a.Emerg) { a.Emerg = jem; a.Dirty = true; } }
+                    if (!urgent) AcEmerg.Report(a, jsq, jem, src, true);
                     object fv; if (d.TryGetValue("flight", out fv) && fv != null) { var c = fv.ToString().Trim(); if (c.Length > 0 && c != a.Call) { a.Call = c; a.Dirty = true; } }
                     object ab; double alt = num(d, "alt_baro");
                     if (double.IsNaN(alt) && d.TryGetValue("alt_baro", out ab) && "ground".Equals(ab)) alt = 0;
@@ -1299,7 +1300,8 @@ namespace CommsUnit
                 ClockBack(DateTime.UtcNow);
                 foreach (var a in planes.Values.ToList())
                 {
-                    if ((DateTime.UtcNow - a.Seen).TotalSeconds > 60) { planes.Remove(a.Hex); gone.Add(a.Hex); continue; }
+                    if ((DateTime.UtcNow - a.Seen).TotalSeconds > 60) { AcEmerg.End(a, true); planes.Remove(a.Hex); gone.Add(a.Hex); continue; }
+                    AcEmerg.Tick(a);
                     // 3.57.0: one that is still heard but hasn't changed (parked, for example) is sent every 5 seconds, so its last-heard time is right
                     if ((!a.Dirty && (a.Seen - a.SentSeen).TotalSeconds < 5) || double.IsNaN(a.Lat)) continue;
                     a.Dirty = false; a.SentSeen = a.Seen;

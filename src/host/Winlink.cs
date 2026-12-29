@@ -74,9 +74,9 @@ namespace CommsUnit
     // does the Winlink sessions; CommsUnit downloads and sets it up, keeps the mailbox, and shows it. Messages are files in Pat's
     // mailbox folders (in, out, sent, archive), in Winlink's own B2F format, which CommsUnit reads and writes. Phase 1 sends and
     // receives over the internet (telnet to the Winlink servers).
-    // While a linked station is Net Control, its mailbox is everyone's: linked stations read it, see who else has a message
+    // While a linked station is the Control Station, its mailbox is everyone's: linked stations read it, see who else has a message
     // open, claim a message to reply to it (one at a time; a claim lapses after 10 quiet minutes), and send messages that
-    // wait for Net Control's review before they go out under Net Control's callsign or tactical address.
+    // wait for the Control Station's review before they go out under the Control Station's callsign or tactical address.
     static class WlMail
     {
         static bool NetUp { get { return Net.Online && !Net.OfflineMode; } }   // 3.26: working offline means no internet sessions
@@ -283,7 +283,7 @@ namespace CommsUnit
             Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", st } });
             if (Links.On) Links.ShareWlState(st);
         }
-        // From a linked Net Control: its state, for this station's windows
+        // From a linked the Control Station: its state, for this station's windows
         public static void OnRemoteState(Dictionary<string, object> st) { Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", st }, { "remote", true } }); }
 
         // ---- the operations (the same for this station's windows and for linked stations through the links)
@@ -348,7 +348,7 @@ namespace CommsUnit
                     {
                         var to = Split(Str(a, "to")); var cc = Split(Str(a, "cc")); string subject = (Str(a, "subject") ?? "").Trim(), body = Str(a, "body") ?? "", replyTo = Str(a, "replyTo");
                         if (to.Count == 0) throw new Exception("Who is it to?"); if (subject.Length == 0) throw new Exception("Give it a subject."); if (subject.Length > 128) throw new Exception("The subject is too long (128 characters at most).");
-                        bool review = !local;   // from a linked station: Net Control reviews it first
+                        bool review = !local;   // from a linked station: The Control Station reviews it first
                         string from = local ? (Str(a, "from") ?? SendAs).ToUpperInvariant() : SendAs;
                         if (local && from != Call && !Tacticals.Contains(from)) throw new Exception(from + " isn't this station's callsign or one of its tactical addresses.");
                         string mid = NewMid();
@@ -381,7 +381,7 @@ namespace CommsUnit
                     }
                 case "approve":
                     {
-                        if (!local) throw new Exception("Only Net Control approves messages.");
+                        if (!local) throw new Exception("Only the Control Station approves messages.");
                         string mid = Str(a, "mid"); var m = Load("review", mid, true);
                         string from = (Str(a, "from") ?? SendAs).ToUpperInvariant(); if (from != Call && !Tacticals.Contains(from)) from = SendAs;
                         lock (gate)
@@ -394,9 +394,9 @@ namespace CommsUnit
                     }
                 case "decline":
                     {
-                        if (!local) throw new Exception("Only Net Control declines messages.");
+                        if (!local) throw new Exception("Only the Control Station declines messages.");
                         string mid = Str(a, "mid"), why = (Str(a, "why") ?? "").Trim();
-                        lock (gate) { File.Move(FileOf("review", mid), FileOf("archive", mid)); Sub("note")[mid] = "Declined by Net Control" + (why.Length > 0 ? ": " + why : ""); SaveMeta(); }
+                        lock (gate) { File.Move(FileOf("review", mid), FileOf("archive", mid)); Sub("note")[mid] = "Declined by the Control Station" + (why.Length > 0 ? ": " + why : ""); SaveMeta(); }
                         Changed("decline"); return "OK";
                     }
                 case "where":   // 3.73.0: which box each of these messages is in now, for the forms they carry
@@ -411,7 +411,7 @@ namespace CommsUnit
                 case "delete":
                     {
                         string box = Str(a, "box"), mid = Str(a, "mid"); var f = FileOf(box, mid);
-                        if (box == "review" && !local && Str(Sub("by"), mid) != fromName) throw new Exception("Only Net Control or the station that sent it can remove it.");
+                        if (box == "review" && !local && Str(Sub("by"), mid) != fromName) throw new Exception("Only the Control Station or the station that sent it can remove it.");
                         if (box == "out" && busy) throw new Exception("A Winlink session is running; try again when it's done.");
                         if (box.StartsWith("f-")) { Unfile(mid, box, "archive", fromName, local); return "OK"; }
                         lock (gate) { if (op == "delete" && box == "archive") File.Delete(f); else { Directory.CreateDirectory(BoxDir("archive")); File.Move(f, FileOf("archive", mid)); } }
@@ -596,7 +596,8 @@ namespace CommsUnit
         {
             Func<string, string> S = k => Str(b, k);
             if (S("call") != null) { var c = S("call").Trim().ToUpperInvariant(); if (c.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(c, @"^[A-Z0-9]{3,7}$")) throw new Exception("The Winlink account is a callsign without an SSID, like WA7JH."); Settings.Set("wlCall", c); }
-            if (S("tactical") != null) { var t = Split(S("tactical")).Select(x => x.ToUpperInvariant()).ToList(); foreach (var x in t) if (!System.Text.RegularExpressions.Regex.IsMatch(x, @"^[A-Z][A-Z0-9-]{2,11}$")) throw new Exception(x + " doesn't look like a Winlink tactical address (3 to 12 letters, numbers or dashes, starting with a letter)."); Settings.Set("wlTactical", string.Join(",", t)); }
+            if (S("tactical") != null) { var t = Split(S("tactical")).Select(x => x.ToUpperInvariant()).ToList(); foreach (var x in t) if (!Tacticals.Contains(x, StringComparer.OrdinalIgnoreCase) && (x.Length > 24 || !System.Text.RegularExpressions.Regex.IsMatch(x, @"^[A-Z]{3,}(-[A-Z0-9]+)?$"))) throw new Exception(x + " isn't a Winlink tactical address. Use 3 to 24 characters: at least 3 letters, then, if you like, a dash and letters or numbers, like KARS-EOC1."); /* 3.74.0: Winlink's own rule. One saved before stays. */ Settings.Set("wlTactical", string.Join(",", t)); }
+            if (S("route") != null) Settings.Set("wlRoute", S("route") == "fixed" || S("route") == "ask" ? S("route") : "auto");
             if (S("via") != null)
             {
                 var v = S("via"); if (v != "default" && v != "auto" && !Paths().Any(p => Str(p, "id") == v)) throw new Exception("That way out isn't set up any more.");
@@ -612,7 +613,7 @@ namespace CommsUnit
             if (S("aprsShare") != null) Settings.Set("wlAprsShare", S("aprsShare") == "True" || S("aprsShare") == "true" || S("aprsShare") == "1" ? "1" : null);
             if (S("aprsFreq") != null) { double f; if (S("aprsFreq").Trim().Length == 0) Settings.Set("wlAprsFreq", null); else if (double.TryParse(S("aprsFreq"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) && f >= 28 && f < 1300) Settings.Set("wlAprsFreq", f.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture)); else throw new Exception("The APRS frequency is in MHz, like 144.390."); }
             if (S("p2p") != null) { Settings.Set("wlP2P", S("p2p").StartsWith("packet:") ? S("p2p") : null); if (P2PPath.Length == 0) StopListener(); else ThreadPool.QueueUserWorkItem(_ => StartListener()); }
-            if (S("route") != null) Settings.Set("wlRoute", S("route") == "fixed" || S("route") == "ask" ? S("route") : "auto");
+            if (S("star") != null) { double m = Mhz(S("starDial")); var st = Stars; string sk = StarKey(S("star"), S("starKind"), m); if (S("starOn") == "true" || S("starOn") == "True") { if (m <= 0) throw new Exception("The list has no frequency for that gateway."); st.Add(sk); } else st.Remove(sk); Settings.Set("wlStars", string.Join("\n", st)); }
             if (S("approved") != null)
             {
                 var bad = S("approved").Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries).Where(t => { double f; return !double.TryParse(t.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) || f < 1 || f > 3000; }).ToList();
@@ -630,6 +631,9 @@ namespace CommsUnit
 
         // ---- Pat: download the newest Windows build from its GitHub releases
         static int patBusy;
+        // 3.74.0: Update everything, and building the Go-kit, bring Pat up to date too. Downloads only when there's a newer one.
+        public static string UpdatePat() { if (!string.IsNullOrEmpty(Settings.Get("wlPatPath"))) return "Your own copy of Pat is used, so it isn't updated."; onlyNewer = true; try { return InstallPat(); } finally { onlyNewer = false; } }
+        [ThreadStatic] static bool onlyNewer;
         public static string InstallPat()
         {
             if (Interlocked.CompareExchange(ref patBusy, 1, 0) != 0) throw new Exception("Pat is already downloading.");
@@ -642,6 +646,8 @@ namespace CommsUnit
             var rq = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/la5nta/pat/releases/latest"); rq.UserAgent = "CommsUnit"; rq.Accept = "application/vnd.github+json"; rq.Timeout = 20000;
             string json; using (var rs = rq.GetResponse()) using (var sr = new StreamReader(rs.GetResponseStream())) json = sr.ReadToEnd();
             var rel = Program.Json.DeserializeObject(json) as Dictionary<string, object>; if (rel == null) throw new Exception("GitHub didn't describe Pat's release.");
+            if (onlyNewer && File.Exists(PatExe) && Str(rel, "tag_name") == Settings.Get("wlPatVer")) return Str(rel, "tag_name");
+            if (busy) throw new Exception("A Winlink session is running. Update Pat afterwards.");
             var assets = ((rel.ContainsKey("assets") ? rel["assets"] : null) as object[] ?? new object[0]).OfType<Dictionary<string, object>>().ToList();
             Func<Dictionary<string, object>, string> nm = x => (Str(x, "name") ?? "").ToLowerInvariant();
             var pick = assets.FirstOrDefault(x => nm(x).Contains("windows") && (nm(x).Contains("amd64") || nm(x).Contains("x86_64") || nm(x).Contains("64")) && nm(x).EndsWith(".zip"))
@@ -821,8 +827,8 @@ namespace CommsUnit
             {
                 if (listener != null && !listener.HasExited) return;
                 var id = P2PPath; if (id.Length == 0 || busy || !Holder || !File.Exists(PatExe) || Call.Length == 0) return;
-                var p = Paths().FirstOrDefault(x => Str(x, "id") == id); if (p == null || Str(p, "kind") != "packet" || p.ContainsKey("aprs") || !Jobs.TncRunning) return;
-                WriteConfig(null, Convert.ToInt32(p["ch"]));
+                var p = Paths().FirstOrDefault(x => Str(x, "id") == id); if (p == null || Str(p, "kind") != "packet" || p.ContainsKey("aprs") || !(p["ready"] is bool && (bool)p["ready"])) return;
+                WriteConfig(null, Convert.ToInt32(p["ch"]), 8300, p.ContainsKey("agw") ? Convert.ToInt32(p["agw"]) : 0);   // 3.74.0: on that radio's own Dire Wolf, not the APRS radio's
                 var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " --listen ax25 http --addr 127.0.0.1:8099") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
                 try
                 {
@@ -871,10 +877,10 @@ namespace CommsUnit
                     catch (Exception ex) { err = ex.Message; Log.Write("Winlink: couldn't get the gateway list: " + ex.Message); }
                 }
                 else if (cache == null) err = !File.Exists(PatExe) ? "Download Pat first: it fetches the gateway list." : "No gateway list yet. It downloads the first time you're online.";
-                var hist = Sub("gwHist");
+                var hist = Sub("gwHist"); var stars = Stars;
                 var outl = new List<object>();
                 if (cache != null && cache["list"] is System.Collections.IEnumerable)
-                    foreach (var o in (System.Collections.IEnumerable)cache["list"]) { var g = o as Dictionary<string, object>; if (g == null) continue; var c = Str(g, "call") + "|" + Str(g, "kind"); g["hist"] = hist.ContainsKey(c) ? hist[c] : null; outl.Add(g); }
+                    foreach (var o in (System.Collections.IEnumerable)cache["list"]) { var g = o as Dictionary<string, object>; if (g == null) continue; var c = Str(g, "call") + "|" + Str(g, "kind"); g["hist"] = hist.ContainsKey(c) ? hist[c] : null; g["star"] = stars.Contains(StarKey(Str(g, "call"), Str(g, "kind"), Mhz(Str(g, "dial")))); outl.Add(g); }
                 return new Dictionary<string, object> { { "ts", ts == 0 && cache != null ? cache["ts"] : (object)ts }, { "list", outl }, { "error", err } };
             }
         }
@@ -981,6 +987,11 @@ namespace CommsUnit
             double f; if (!double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) return 0;
             return f > 3000 ? f / 1000.0 : f;
         }
+        // 3.74.0: starred gateways, one "CALL|kind|MHz" each. They come first in the list, and they're the ones CommsUnit may call by
+        // itself. Frequencies typed in before 3.74 (wlApproved) still count.
+        static HashSet<string> Stars { get { return new HashSet<string>((Settings.Get("wlStars") ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)); } }
+        static string StarKey(string call, string kind, double mhz) { return (call ?? "").ToUpperInvariant() + "|" + kind + "|" + mhz.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture); }
+        static bool Allowed(string call, string kind, string dial) { return IsApproved(dial) || Stars.Contains(StarKey(call, kind, Mhz(dial))); }
         static bool IsApproved(string dial) { double f = Mhz(dial); return f > 0 && Approved().Any(a => Math.Abs(a - f) < 0.0006); }
         static Dictionary<string, object> Cand(string path, string url, string gw, string label, bool auto, string dial, double km, string kind)
         {
@@ -1002,7 +1013,7 @@ namespace CommsUnit
                 {
                     string k = Str(p, "kind"), gwc = Str(f, "gw");
                     if (k == "telnet" || k == "po") plan.Add(Cand(pid, null, null, Str(p, "name"), k == "po" || NetUp, null, 0, k));
-                    else if (!string.IsNullOrEmpty(gwc)) plan.Add(Cand(pid, (k == "packet" ? "ax25" : k) + ":///" + gwc, gwc, Str(p, "name") + ", " + gwc, IsApproved(Str(f, "dial")), Str(f, "dial"), 0, k));
+                    else if (!string.IsNullOrEmpty(gwc)) plan.Add(Cand(pid, (k == "packet" ? "ax25" : k) + ":///" + gwc, gwc, Str(p, "name") + ", " + gwc, Allowed(gwc, k, Str(f, "dial")), Str(f, "dial"), 0, k));
                 }
                 return plan;
             }
@@ -1025,13 +1036,13 @@ namespace CommsUnit
                             if (h.ContainsKey("lastOk") && h["lastOk"] is bool && (bool)h["lastOk"]) sc -= 500;
                             sc += 40 * (h.ContainsKey("fail") ? Convert.ToDouble(h["fail"]) : 0) - 20 * (h.ContainsKey("ok") ? Convert.ToDouble(h["ok"]) : 0);
                         }
-                        if (IsApproved(Str(g, "dial"))) sc -= 2000;   // approved frequencies first: the radio sits there
+                        if (Allowed(Str(g, "call"), k, Str(g, "dial"))) sc -= 2000;   // starred ones first
                         return sc;
                     };
                     foreach (var g in gws.Where(g => Str(g, "kind") == k).OrderBy(score).Take(3))
                     {
                         double km = Convert.ToDouble(g.ContainsKey("km") ? g["km"] : 0);
-                        plan.Add(Cand(Str(p, "id"), Str(g, "url"), Str(g, "call"), Str(p, "name") + ", " + Str(g, "call"), IsApproved(Str(g, "dial")), Str(g, "dial"), km, k));
+                        plan.Add(Cand(Str(p, "id"), Str(g, "url"), Str(g, "call"), Str(p, "name") + ", " + Str(g, "call"), Allowed(Str(g, "call"), k, Str(g, "dial")), Str(g, "dial"), km, k));
                     }
                 }
             // 3.27: with no internet at all, the Hybrid network: radio-only to your Message Pickup Stations (or other Hybrid gateways)
@@ -1045,7 +1056,7 @@ namespace CommsUnit
                                              .OrderBy(g => mps.Contains(Str(g, "call").Split('-')[0]) ? 0 : 1).ThenBy(g => Convert.ToDouble(g.ContainsKey("km") ? g["km"] : 999)).Take(2))
                         {
                             var u = Str(g, "url"); u += (u.Contains("?") ? "&" : "?") + "radio_only=true";
-                            plan.Add(Cand(Str(p, "id"), u, Str(g, "call"), Str(p, "name") + ", " + Str(g, "call") + " (radio-only)", IsApproved(Str(g, "dial")), Str(g, "dial"), Convert.ToDouble(g.ContainsKey("km") ? g["km"] : 0), k));
+                            plan.Add(Cand(Str(p, "id"), u, Str(g, "call"), Str(p, "name") + ", " + Str(g, "call") + " (radio-only)", Allowed(Str(g, "call"), k, Str(g, "dial")), Str(g, "dial"), Convert.ToDouble(g.ContainsKey("km") ? g["km"] : 0), k));
                         }
             }
             return plan;
@@ -1068,14 +1079,14 @@ namespace CommsUnit
             id = Via; url = gw = null; string pid = id; var paths = Paths(); var p = paths.FirstOrDefault(x => Str(x, "id") == pid);
             if (p == null) return "that radio isn't set up any more.";
             if (p.ContainsKey("manual")) return "this radio is tuned by hand.";
-            if (Route == "ask" && !Program.Unattended) return "How mail goes out is set to ask before any radio session.";
+            if (Route == "ask" && !Program.Unattended) return "you picked Automatic, ask before radio. To allow it, pick Automatic once.";
             object o; LastGws(paths).TryGetValue(id, out o); var g = o as Dictionary<string, object>;
             if (g == null || string.IsNullOrEmpty(Str(g, "url"))) return "no gateway has worked on this radio yet. Connect to one first.";
             url = Str(g, "url"); gw = Str(g, "gw"); double f = 0; try { if (g.ContainsKey("mhz")) f = Convert.ToDouble(g["mhz"], System.Globalization.CultureInfo.InvariantCulture); } catch (Exception qx) { Noticed.Note(qx); }
             var m = System.Text.RegularExpressions.Regex.Match(url, @"[?&]freq=([0-9.]+)"); double khz;   // what the session will really tune to
             if (m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out khz)) f = khz / 1000.0;
             if (f <= 0) return "CommsUnit doesn't know " + gw + "'s frequency. Pick a gateway from the list.";
-            if (!Approved().Any(a => Math.Abs(a - f) < 0.0006)) return f.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz isn't on your list of frequencies approved for automatic radio sessions, in the Winlink settings.";
+            if (!Approved().Any(a => Math.Abs(a - f) < 0.0006) && !Stars.Contains(StarKey(gw, Str(p, "kind"), f))) return gw + " on " + f.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz isn't starred. Star it under Choose gateway to allow it.";
             if (p.ContainsKey("aprs") && RadioShare.Held != null) return "APRS is held off on that radio.";
             if (p["ready"] is bool && !(bool)p["ready"]) return "that radio isn't ready" + (string.IsNullOrEmpty(Str(p, "note")) ? "." : ": " + Str(p, "note"));
             return null;
@@ -1106,7 +1117,7 @@ namespace CommsUnit
                 if (Count("out") == 0) { nextTry = 0; return; }   // nothing waiting: just no check this time
                 var radio = plan.Where(c => Str(c, "kind") != "telnet" && Str(c, "kind") != "po").Take(3).ToList();
                 if (radio.Count > 0 && !Program.Unattended) { asking = radio; Log.Write("Winlink: no automatic way out for " + Count("out") + " message(s); asking which radio path to use"); Changed("ask"); }
-                lastResult = "Waiting: no way out right now (no internet" + (Approved().Count == 0 ? ", and no frequencies approved for automatic radio sessions" : ", and no gateway on an approved frequency") + ")";
+                lastResult = "Waiting: no way out right now (no internet" + ", and no starred gateway to call by itself" + ")";
                 nextTry = Jobs.Now() + 5 * 60000L; Changed("session"); return;
             }
             var pick = allowed[attempt % allowed.Count];
@@ -1178,7 +1189,7 @@ namespace CommsUnit
         public static Dictionary<string, object> SendReceive(string why, string pathId, string url, string gw)
         {
             pathId = string.IsNullOrEmpty(pathId) ? "telnet" : pathId; double tuneMhz = 0; string dialUrl = url;
-            if (!Holder) throw new Exception("Net Control holds the mailbox and runs the Winlink sessions.");
+            if (!Holder) throw new Exception("The Control Station holds the mailbox and runs the Winlink sessions.");
             if (Call.Length == 0) throw new Exception("Set this station's callsign first.");
             if (!File.Exists(PatExe)) throw new Exception("Pat isn't set up yet: click Download Pat in the Winlink settings.");
             string pw = Winlink.StoredPassword(); if (pw == null) throw new Exception("Save your Winlink password first (Winlink settings).");

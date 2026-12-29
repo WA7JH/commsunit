@@ -29,7 +29,7 @@ namespace CommsUnit
         static double[] obs; static long obsAt;            // latest obs_st values and when (ms)
         static double rwSpeed = double.NaN, rwDir = double.NaN; static long rwAt;
         static readonly List<double[]> hist = new List<double[]>();   // [ms, temp C, rh, wind avg, gust, dir, station mb, rain mm (that minute), lux, uv, solar, strikes]
-        static readonly List<double[]> strikes = new List<double[]>(); // [ms, km, energy]
+        static readonly List<double[]> strikes = new List<double[]>(); // [ms, km, energy, checked]: 1 NOAA has lightning nearby too, 0 it doesn't, -1 not known (yet)
         static string serial = "", hub = ""; static double battery = double.NaN;
         static long lastSent; public static long LastSent { get { return lastSent; } }
         public static string LastPacket = "";
@@ -118,14 +118,49 @@ namespace CommsUnit
                 else if (type == "evt_strike" && d.ContainsKey("evt"))
                 {
                     var o = Nums(d["evt"]); if (o == null || o.Length < 2) return;
-                    strikes.Add(new[] { (double)now, o[1], o.Length > 2 ? o[2] : 0 });
+                    strikes.Add(new[] { (double)now, o[1], o.Length > 2 ? o[2] : 0, -1 });
                     while (strikes.Count > 0 && now - strikes[0][0] > 3 * 3600000.0) strikes.RemoveAt(0);
-                    Events.Publish(new Dictionary<string, object> { { "type", "wxStrike" }, { "km", o[1] }, { "ts", now } });
+                    Events.Publish(new Dictionary<string, object> { { "type", "wxStrike" }, { "km", o[1] }, { "ts", now } }); CheckStrikes();
                 }
             }
         }
-        // Lightning the Tempest heard in the last 30 minutes: the closest strike (it gives distance only, not direction).
-        public static double[] NearStrike() { lock (gate) { long now = Jobs.Now(); var r = strikes.Where(x => now - x[0] < 30 * 60000.0).OrderBy(x => x[1]).FirstOrDefault(); return r; } }
+        // Lightning the Tempest heard in the last 30 minutes: the closest strike (it gives distance only, not direction). One that
+        // NOAA backs up comes first; one it doesn't is left out; one not checked is given as that ([3] is -1).
+        public static double[] NearStrike() { lock (gate) { long now = Jobs.Now(); return strikes.Where(x => x[3] >= 0 ? x[3] == 1 && now - x[0] < 30 * 60000.0 : now - x[0] < 30 * 60000.0).OrderByDescending(x => x[3]).ThenBy(x => x[1]).FirstOrDefault(); } }
+
+        // 3.74.0: the hub sends every strike its sensor thinks it heard, unfiltered: motors, dimmers and switches set it off too. Tempest's own
+        // app shows only strikes checked against a lightning network. So each one is checked against NOAA's 15-minute lightning map: lightning
+        // within 40 miles of the station (the sensor reaches about 25, and the map is coarse) backs it up; none in two looks, the last at least
+        // 10 minutes after it, doesn't. Without NOAA it stays "not checked".
+        static int checking; static long lookedAt; static readonly List<KeyValuePair<long, bool>> looks = new List<KeyValuePair<long, bool>>();
+        static void CheckStrikes()
+        {
+            long now = Jobs.Now(); lock (gate) { if (!On || !strikes.Any(x => x[3] < 0 && now - x[0] < 40 * 60000.0)) return; }
+            if (Interlocked.Exchange(ref checking, 1) == 1) return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    var p = WxPos(); if (p == null) return; double mi = Weather.LightningNear(Convert.ToDouble(p["lat"]), Convert.ToDouble(p["lon"])); long at = Weather.LtgNearLooked;
+                    if (!double.IsNaN(mi) && at != lookedAt) { lookedAt = at; Judge(at, mi <= 40); Events.Publish(new Dictionary<string, object> { { "type", "wxStatus" }, { "state", State }, { "detail", Detail } }); }
+                }
+                catch (Exception qx) { Noticed.Note(qx); }
+                finally { Interlocked.Exchange(ref checking, 0); }
+            });
+        }
+        // at: when NOAA's picture was fetched. It shows the 15 minutes before, a few minutes late.
+        public static void Judge(long at, bool near)
+        {
+            lock (gate)
+            {
+                looks.Add(new KeyValuePair<long, bool>(at, near)); looks.RemoveAll(l => at - l.Key > 3600000);
+                foreach (var x in strikes.Where(s => s[3] < 1))
+                {
+                    var seen = looks.Where(l => l.Key > x[0] - 5 * 60000 && l.Key < x[0] + 25 * 60000).ToList();
+                    if (seen.Any(l => l.Value)) x[3] = 1; else if (seen.Count >= 2 && seen.Max(l => l.Key) - x[0] >= 10 * 60000) x[3] = 0;
+                }
+            }
+        }
 
         static double RainSince(long t0) { lock (gate) return hist.Where(x => x[0] >= t0).Sum(x => x[7]); }
         static double SeaLevel(double stationMb, double tempC)
@@ -157,8 +192,8 @@ namespace CommsUnit
                 Func<double, string> amt = mm => us ? (mm / 25.4).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " in" : mm.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " mm";
                 double rate = double.IsNaN(obs[12]) ? 0 : obs[12] * 60;
                 string rainTxt = "Rain today " + amt(rain) + (rate <= 0 ? "" : ", now " + (amt(rate).StartsWith("0.0") && rate < (us ? 0.127 : 0.05) ? (us ? "under 0.01 in" : "under 0.1 mm") : amt(rate)) + "/hr");
-                var near = strikes.Where(x => now - x[0] < 30 * 60000.0).OrderBy(x => x[1]).FirstOrDefault();
-                string ltg = near == null ? "" : "Lightning " + (us ? Math.Round(near[1] * 0.621371) + " mi" : Math.Round(near[1]) + " km") + " away";
+                var near = NearStrike();
+                string ltg = near == null ? "" : "Lightning " + (us ? Math.Round(near[1] * 0.621371) + " mi" : Math.Round(near[1]) + " km") + (near[3] == 1 ? " away" : ", unconfirmed");
                 var parts = new List<string> { t(obs[7]), double.IsNaN(obs[8]) ? "" : Math.Round(obs[8]) + "% humidity", wind, rainTxt, ltg, pres }.Where(x => x.Length > 0).ToList();
                 string stale = ageMin >= 10 ? " (no reading for " + Math.Round(ageMin) + " min)" : "";
                 string text = "Weather: " + string.Join(" · ", parts) + stale;
@@ -195,7 +230,7 @@ namespace CommsUnit
                         { "battery", battery }, { "serial", serial }, { "hub", hub } };
                 }
                 if (!double.IsNaN(rwSpeed) && now - rwAt < 60000) r["rapid"] = new Dictionary<string, object> { { "speed", rwSpeed }, { "dir", rwDir }, { "at", rwAt } };
-                r["strikes"] = strikes.Select(x => new object[] { (long)x[0], x[1] }).ToList();
+                r["strikes"] = strikes.Select(x => new object[] { (long)x[0], x[1], (int)x[3] }).ToList();
                 // history every 5 minutes for the graphs
                 var h5 = new List<object>(); long bucket = -1;
                 foreach (var x in hist) { long b = (long)(x[0] / 300000); if (b == bucket) continue; bucket = b; h5.Add(new object[] { (long)x[0], x[1], x[2], x[3], x[4], x[5], Math.Round(SeaLevel(x[6], x[1]), 1), x[7], x[10] }); }
@@ -240,6 +275,7 @@ namespace CommsUnit
             try
             {
                 if (!On || Demo.Playing) return;
+                CheckStrikes();
                 string via = Cfg("wxVia", "off"); if (via == "off") return;
                 double every = Math.Max(5, Num("wxEvery", 10));
                 if (Mono.Since(lastSent) < every * 60000 - 15000) return;
@@ -648,6 +684,13 @@ namespace CommsUnit
                 return null;
             }
         }
+        // Miles to the nearest lightning on NOAA's map (999: none within about 55 miles), or NaN when it can't be read now
+        public static long LtgNearLooked;
+        public static double LightningNear(double lat, double lon)
+        {
+            double dLat = .8, dLon = .8 / Math.Max(.2, Math.Cos(lat * Math.PI / 180)); var v = LtgRead(lat - dLat, lon - dLon, lat + dLat, lon + dLon); if (v == null) return double.NaN;
+            LtgNearLooked = Jobs.Epoch(v.At); return v.Px.Count == 0 ? 999 : v.Px.Min(p => Miles(lat, lon, p[0], p[1]));
+        }
         public static Dictionary<string, object> LightningSpots(double s, double w, double n, double e, double lat, double lon)
         {
             LtgAt = Mono.Utc;
@@ -690,9 +733,9 @@ namespace CommsUnit
                 if (ts != null)
                 {
                     double mi = ts[1] * 0.621371;
-                    res["tempest"] = new Dictionary<string, object> { { "mi", Math.Round(mi, 1) }, { "at", (long)ts[0] } };
+                    res["tempest"] = new Dictionary<string, object> { { "mi", Math.Round(mi, 1) }, { "at", (long)ts[0] }, { "sure", ts[3] == 1 } };
                     var at = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(ts[0]);
-                    if (mi < 10 && at > ltgNearAt) ltgNearAt = at;
+                    if (mi < 10 && ts[3] == 1 && at > ltgNearAt) ltgNearAt = at;
                 }
                 if (ltgNearAt > DateTime.MinValue) res["within10At"] = Jobs.Epoch(ltgNearAt);
             }

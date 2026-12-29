@@ -1702,7 +1702,7 @@ namespace CommsUnit
     // ---------------------------------------------------------------- APRS-IS cache: the latest position packet per station or object
     // Saved to disk every minute and at exit, so the map comes back complete after a restart.
     // Changes to objects: who created, changed, removed or took over an object, with the object as it was before, so it
-    // can be restored. Shared with linked stations (7 days), so the owner, the station that made the change and Net Control all see it.
+    // can be restored. Shared with linked stations (7 days), so the owner, the station that made the change and the Control Station all see it.
     // Highlights shared by every linked CommsUnit: who highlighted what, when, and an optional note.
     // Cleared highlights are kept for a day so a station coming back online learns they were cleared, and by whom.
     // Packet terminal: connected-mode AX.25 through Dire Wolf's AGW port (AGWPE protocol). Several sessions at once;

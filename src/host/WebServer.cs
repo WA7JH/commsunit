@@ -196,7 +196,7 @@ namespace CommsUnit
                                 if (a == "clear") { Winlink.Clear(); SendJson(s, Winlink.Status()); return; }
                                 if (a == "answer") { try { SendJson(s, Winlink.Answer(Str(b, "challenge"))); } catch (Exception ex) { Log.Write("Winlink: couldn't answer WLNK-1's login: " + ex.Message); throw; } return; }
                                 if (a == "note") { var t = (Str(b, "text") ?? "").Replace("\r", " ").Replace("\n", " "); if (t.Length > 240) t = t.Substring(0, 240); Log.Write("Winlink (WLNK-1): " + t); SendJson(s, "OK"); return; }
-                                // the mailbox: this station's, or Net Control's shared one
+                                // the mailbox: this station's, or Control Station's shared one
                                 if (a == "mail")
                                 {
                                     string op = Str(b, "op") ?? ""; var args = b.ContainsKey("args") ? b["args"] as Dictionary<string, object> : null;
@@ -204,6 +204,7 @@ namespace CommsUnit
                                     SendJson(s, new Dictionary<string, object> { { "result", WlMail.Handle(op == "localStatus" ? "status" : op, args ?? new Dictionary<string, object>(), Links.MyIdPublic, Links.MyNamePublic) }, { "remote", false }, { "holder", Links.MyNamePublic } }); return;
                                 }
                                 if (a == "settings") { SendJson(s, WlMail.Configure(b)); return; }
+                                if (a == "updatePat") { WlMail.UpdatePat(); SendJson(s, WlMail.Status()); return; }
                                 if (a == "installPat") { WlMail.InstallPat(); SendJson(s, WlMail.Status()); return; }
                             }
                             { var st = WlMail.Status(); st["remote"] = WlMail.Remote; st["ncName"] = Links.NcNamePublic; SendJson(s, st); return; }
@@ -641,7 +642,7 @@ namespace CommsUnit
                                 else if (b.ContainsKey("delete") && Links.ObjectsGoToNc)
                                 {
                                     var o = ObjectBeacons.List().FirstOrDefault(x => Links.S2(x, "name") == Str(b, "delete"));
-                                    if (o != null && Links.S2(o, "nc") != "1") ObjectBeacons.Delete(Str(b, "delete"));   // this station's own, sent before Net Control
+                                    if (o != null && Links.S2(o, "nc") != "1") ObjectBeacons.Delete(Str(b, "delete"));   // this station's own, sent before the Control Station
                                     else { var rq = Links.RequestObject(o ?? new Dictionary<string, object> { { "name", Str(b, "delete") }, { "lat", b.ContainsKey("lat") ? b["lat"] : 0 }, { "lon", b.ContainsKey("lon") ? b["lon"] : 0 } }, true); SendJson(s, new Dictionary<string, object> { { "requested", rq }, { "objects", ObjectBeacons.List() } }); return; }
                                 }
                                 else if (b.ContainsKey("delete") && Links.NcPublishes && ObjectBeacons.List().Any(x => Links.S2(x, "name") == Str(b, "delete") && Links.S2(x, "nc") == "1"))
@@ -682,6 +683,7 @@ namespace CommsUnit
                             if (r.Q.ContainsKey("nc")) { var st = Links.ObjState(); st["objects"] = ObjectBeacons.List(); SendJson(s, st); return; }
                             SendJson(s, new Dictionary<string, object> { { "objects", ObjectBeacons.List() }, { "tnc", Jobs.TncRunning && ObjectBeacons.KissPort > 0 } }); return;
                         }
+                    case "/api/acemg": { if (r.Method == "POST" && Bool(Body(r), "clear")) AcEmerg.Clear(); SendJson(s, AcEmerg.Status()); return; }
                     case "/api/acreg":
                         {
                             if (r.Method == "POST")
@@ -997,6 +999,7 @@ namespace CommsUnit
                             }
                             SendJson(s, AprsRadios.Get()); return;
                         }
+                    case "/api/gpssky": SendJson(s, GpsSky.Get()); return;   // 3.74.0: the last 3 hours of satellites, and blocked sky
                     case "/api/gpsfeed":   // 3.65.0
                         {
                             if (r.Method == "POST")
@@ -1005,6 +1008,7 @@ namespace CommsUnit
                                 if (act == "setClock") GpsFeed.SetNow();
                                 else if (act == "gpx") { SendJson(s, new Dictionary<string, object> { { "text", GpsFeed.Gpx() } }); return; }
                                 else if (act == "newTrack") GpsFeed.NewTrack();
+                                else if (act == "fakeSky") GpsSky.FakeEvery(Convert.ToInt32(b["s"]));
                                 else if (act == "fakeSlow") GpsFeed.FakeSlow(Convert.ToDouble(b["ms"]));
                                 else if (act == "fakeSkew" && Devices.Fake) Mono.FakeSkew = Convert.ToInt64(b["ms"]);
                                 else
@@ -1050,6 +1054,7 @@ namespace CommsUnit
                     case "/api/write": WriteFile(r, s); return;
                     case "/api/list": ListDir(r, s); return;
                     case "/api/pick": Pick(r, s); return;
+                    case "/api/guide": { var g = Resource((r.Query ?? "").Contains("n=quick") ? "guide-quick.pdf" : "guide-user.pdf"); if (g == null) throw new Exception("The guide isn't in this copy of CommsUnit."); Send(s, 200, "application/pdf", g); return; }
                     case "/api/open": OpenThing(r, s); return;
                     case "/api/tooldir": SetToolDir(r, s); return;
                     case "/api/mkdir": { var b = Body(r); string p = Program.ResolvePath(Str(b, "path")); Directory.CreateDirectory(p); SendJson(s, new Dictionary<string, object> { { "ok", true }, { "path", p } }); return; }

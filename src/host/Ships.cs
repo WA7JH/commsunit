@@ -298,7 +298,7 @@ namespace CommsUnit
         // stations). Yours first, then one shared by a linked station; the older "Your own ship names" list fills in after those.
         public class Mine { public string Name = "", Kind = ""; public bool NameAlways, KindAlways, Private; }
         // The kinds to choose from: the map's icon for each, and the AIS type number that stands for it.
-        public static readonly Dictionary<string, int> Kinds = new Dictionary<string, int> { { "tug", 52 }, { "fish", 30 }, { "cargo", 70 }, { "tanker", 80 }, { "pass", 60 }, { "wsfA", 60 }, { "sail", 36 }, { "pleasure", 37 }, { "hsc", 40 }, { "pilot", 50 }, { "dredge", 33 },
+        public static readonly Dictionary<string, int> Kinds = new Dictionary<string, int> { { "tug", 52 }, { "fish", 30 }, { "cargo", 70 }, { "tanker", 80 }, { "pass", 60 }, { "wsfA", 60 }, { "sail", 36 }, { "pleasure", 37 }, { "hsc", 40 }, { "pilot", 50 }, { "wig", 20 }, { "dredge", 33 },
             { "sar", 51 }, { "law", 55 }, { "mil", 35 }, { "cg", 35 }, { "cgIce", 35 }, { "cgBuoy", 35 }, { "hosp", 58 }, { "other", 90 } };
         public static Mine ParseMine(string val)
         {

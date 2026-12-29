@@ -2,7 +2,7 @@
 // A GPS receiver on this computer: where the station is, the satellites, the time, the track, and sharing with linked CommsUnits.
 // The host does the work (src/host/GpsFeed.cs), so it goes on with the window closed; this shows it.
 const GPSF = {
-  d:null, pick:null, warned:false, t:null, layer:null, marks:{}, dragged:0, isLat:null,
+  d:null, warned:false, t:null, layer:null, marks:{}, dragged:0, isLat:null,
   SYS:{G:['GPS', '#69BE28'], R:['GLONASS', '#F0B03C'], E:['Galileo', '#62C6D3'], C:['BeiDou', '#C39BFF'], J:['QZSS', '#FF8FB1'], S:['SBAS', '#A3B5CE']},
   on(){ return !!(this.d && this.d.cfg.com); },
   shown(){ const p = $('#gpsPanel'); return !!(p && p.offsetParent); },
@@ -85,9 +85,9 @@ const GPSF = {
     s.value = was || (l[0] && like(l[0]) ? l[0].port : ''); if (!s.dataset.touched) $('#gpsBaud').value = String(this.d.cfg.baud || 0);
   },
   render(){
-    const d = this.d; if (!d || !$('#gpsPanel')) return; const on = this.on(), shared = this.peersWith(), c = d.clock, own = on && d.state === 'ok';
+    const d = this.d; if (!d || !$('#gpsPanel')) return; try { beaconVis(); } catch(e){ QUIET(e); } const on = this.on(), shared = this.peersWith(), c = d.clock, own = on && d.state === 'ok';
     if (!devLoaded && !this.dl) { this.dl = true; loadDevices().then(() => { this.dl = false; this.ports(); }); } else this.ports();
-    $('#gpsRemove').hidden = !on; $('#gpsLive').hidden = !on; $('#gpsBoth').hidden = !on && !shared.length; $('#gpsShareBox').hidden = !on;
+    $('#gpsRemove').hidden = !on; $('#gpsLive').hidden = $('#sky3').hidden = !on; $('#gpsBoth').hidden = !on && !shared.length; $('#gpsShareBox').hidden = !on;
     $('#gpsSrc').textContent = own ? `Receiver on ${d.cfg.com}, ${d.baud} baud. Updated every second.` : 'A USB GPS receiver gives CommsUnit your position and the exact time, with no internet needed.';
     const st = this.status(), note = on && st[0] === 'bad' ? (d.state === 'lost' ? d.cfg.com + ' isn\'t there. ' + (d.hint ? 'The same kind of device is on ' + d.hint + '. If that\'s the GPS, pick it below and press Save.' : 'Plug the receiver in and it starts by itself, on another COM port too if Windows can tell it\'s a GPS.') : d.state === 'ok' ? 'The GPS has no fix right now. Give the receiver a clear view of the sky; the first fix can take a few minutes.' : d.detail.charAt(0).toUpperCase() + d.detail.slice(1) + '.') + (d.lat != null && d.cfg.follow ? ' Your position stays at the last good one.' : '') : c.note;
     $('#gpsNote').hidden = !note; $('#gpsNote').textContent = note || '';
@@ -102,15 +102,7 @@ const GPSF = {
     const f = $('#gpsFrom'); $('#gpsFromBox').hidden = (on && d.cfg.follow) || (!shared.length && !d.cfg.posFrom); if (f !== document.activeElement) { f.innerHTML = '<option value="">No, use the place set under Station</option>' + shared.concat(d.cfg.posFrom && !shared.some(p => p.id === d.cfg.posFrom) ? [{id:d.cfg.posFrom, name:(d.peers.find(p => p.id === d.cfg.posFrom) || {}).name || 'A CommsUnit that isn\'t linked now'}] : []).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''); f.value = d.cfg.posFrom; }
   },
   live(d){
-    const mv = d.fix && d.spd > 0, all = d.sats.filter(s => s.el >= 0 && s.az >= 0), foc = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.sat;
-    const xy = s => { const r = 140 * (90 - s.el) / 90, a = s.az * Math.PI / 180; return [160 + r * Math.sin(a), 160 - r * Math.cos(a)]; };
-    $('#gpsSky').innerHTML = '<circle cx="160" cy="160" r="140" fill="#0E2036" stroke="#2E4A6F"/><circle cx="160" cy="160" r="93" fill="none" stroke="#233957"/><circle cx="160" cy="160" r="47" fill="none" stroke="#233957"/><path d="M160 20V300M20 160H300" stroke="#233957"/>' + [['N', 160, 14], ['E', 311, 164], ['S', 160, 316], ['W', 9, 164]].map(q => `<text x="${q[1]}" y="${q[2]}">${q[0]}</text>`).join('') + (mv ? `<path d="M160 146L169 172L160 166L151 172Z" fill="#fff" transform="rotate(${+d.crs} 160 160)"/>` : '')
-      + all.map(s => { const [x, y] = xy(s), k = s.s + s.n, [n, col] = this.SYS[s.s] || ['Satellite', '#A3B5CE']; return `<g class="sat ${s.use ? '' : 'off'}" data-sat="${k}" role="button" tabindex="0" aria-label="${n} ${s.n}${s.use ? ', in use' : ''}"><circle cx="${x}" cy="${y}" r="17" fill="transparent"/><circle cx="${x}" cy="${y}" r="11.5" fill="${s.use ? col : '#0E2036'}" stroke="${this.pick === k ? '#fff' : col}" stroke-width="${this.pick === k ? 3 : 2}"/><text x="${x}" y="${y + 4}">${s.n}</text></g>`; }).join('');
-    if (foc) { const e = $(`[data-sat="${foc}"]`); if (e) e.focus({preventScroll:true}); }
-    $('#gpsLeg').innerHTML = [...new Set(d.sats.map(s => s.s))].map(k => `<span><i style="background:${(this.SYS[k] || [])[1]}"></i>${(this.SYS[k] || [k])[0]}</span>`).join('') + '<span><i style="border:2px solid var(--muted)"></i>Seen, not used</span>';
-    const p = d.sats.find(s => s.s + s.n === this.pick);
-    $('#gpsInfo').textContent = p ? `${this.SYS[p.s][0]} ${p.n}: ${p.el}° above the horizon, toward the ${compass(p.az)}. ${p.db ? 'Signal ' + p.db + ' dB, ' : 'No signal, '}${p.use ? 'in use' : 'not used'}.` : d.sats.length ? 'The middle is straight up; the edge is the horizon. Click a satellite.' : 'No satellites yet.';
-    $('#gpsBars').innerHTML = d.sats.filter(s => s.db > 0).slice(0, 28).map(s => `<div title="${this.SYS[s.s][0]} ${s.n}"><span>${s.db}</span><i style="height:${Math.min(66, s.db * 1.25)}px;background:${s.use ? this.SYS[s.s][1] : '#33495f'}"></i>${s.n}</div>`).join('') || '<span class="hint">No signals yet.</span>';
+    const mv = d.fix && d.spd > 0; SKY.live(d);
     const c = d.clock, km = UNITS === 'km';
     $('#gpsKv').innerHTML = [['Position' + (d.fix ? '' : ' (last good)'), d.lat != null ? d.lat.toFixed(5) + ', ' + d.lon.toFixed(5) : '--', 1], ['Grid square', d.lat != null ? toGrid(d.lat, d.lon) : '--'], ['Altitude', d.alt != null ? (km ? Math.round(d.alt) + ' m' : Math.round(d.alt * 3.28084) + ' ft') : '--'], ['Speed', d.fix ? this.spdText(d.spd) : '--'], ['Direction', mv ? compass(d.crs) + ' ' + d.crs + '°' : d.fix ? 'Stopped' : '--'], ['Accuracy, about', d.acc != null ? '± ' + (km ? d.acc + ' m' : Math.round(d.acc * 3.28) + ' ft') : '--'], ['Satellites', d.sats.filter(s => s.use).length + ' of ' + d.sats.length + ' in use'], ['GPS time (UTC)', d.utc ? d.utc.slice(11, 19) : '--'], ['This PC\'s clock', c.off == null ? '--' : this.offText(c.off).replace(/^r/, 'R')]].map(q => `<div class="${q[2] ? 'wide' : ''}"><span>${esc(q[0])}</span><b>${esc(q[1])}</b></div>`).join('');
     $('#gpsBcn').textContent = !d.cfg.follow ? 'Needs Follow me on the map.' : !d.cfg.smart ? 'Off: beacons go out on the usual schedule, from where you are.' : (mv ? 'Moving: every 1½ to 10 minutes by speed, and at each turn.' : 'Parked: every 30 minutes. More often once you move.') + ' It uses your position beacon under APRS, so that has to be on.';
@@ -126,8 +118,6 @@ $('#gpsPanel').addEventListener('change', async e => {
   else if (e.target.name === 'gpsClock') await GPSF.set({clock:e.target.value});
   else if (e.target.id === 'gpsFrom') { const v = e.target.value; e.target.blur(); await GPSF.set({posFrom:v}); if (!v) try { readStation(CF.text || ''); } catch(x){ QUIET(x); } }
 });
-const gpsSat = e => { const s = e.target.closest('[data-sat]'); if (!s) return; GPSF.pick = GPSF.pick === s.dataset.sat ? null : s.dataset.sat; GPSF.live(GPSF.d); };
-$('#gpsSky').addEventListener('click', gpsSat); $('#gpsSky').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gpsSat(e); } });
 $('#gpsSetNow').onclick = async () => { if (await GPSF.set({action:'setClock'})) toast('The clock is set.'); };
 $('#gpsNew').onclick = async () => { if (await ASK.yes('Start a new track? Today\'s track so far is put aside on this computer. Save it as a GPX file first if you want it.')) await GPSF.set({action:'newTrack'}); };
 $('#gpsGpx').onclick = async () => {

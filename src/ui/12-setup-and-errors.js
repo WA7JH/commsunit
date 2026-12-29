@@ -289,6 +289,7 @@ function renderDocs(){
   docs.sort((a,b) => (b==='User-Guide.pdf') - (a==='User-Guide.pdf') || a.localeCompare(b));
   $('#docList').innerHTML = docs.map(d => `<button class="doc" data-doc="${esc(d)}"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg><span><b>${esc(d.replace(/\.(pdf|md)$/i,'').replace(/-/g,' '))}</b><span>${esc(DOCNAMES[d]||d)}</span></span></button>`).join('') || '<div class="empty">No documentation folder found next to Dire Wolf.</div>';
 }
+document.addEventListener('click', e => { const g = e.target.closest('[data-guide]'); if (g) window.open('/api/guide?n=' + g.dataset.guide + '&t=' + TOKEN, '_blank'); });
 document.addEventListener('click', e => { const d = e.target.closest('[data-doc]'); if (d) openThing(join('doc', d.dataset.doc)); });
 
 $('#changeDir').onclick = async () => {

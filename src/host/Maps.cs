@@ -1201,7 +1201,7 @@ namespace CommsUnit
                     { "lat", Math.Round(v.Lat, 5) }, { "lon", Math.Round(v.Lon, 5) }, { "crs", v.Cog < 0 ? (v.Heading >= 0 && v.Heading < 360 ? v.Heading : -1) : (int)v.Cog }, { "spd", v.Sog < 0 ? -1 : (int)Math.Round(v.Sog * 1.852) },
                     { "st", "/" }, { "sc", "s" }, { "ts", now }, { "last", Jobs.Epoch(v.Seen) }, { "icon", "ship-" + MapIcons.ShipKind(v) }, { "rot", v.Heading >= 0 && v.Heading < 360 ? v.Heading : v.Cog >= 0 ? (int)v.Cog : 0 }, { "e", v.Ev } });
                 if (!fences && v.Status != 5) { var nv = "shnv-" + MapIcons.ShipKind(v) + (v.Sog > 0.5 && v.Status != 1 ? "-way" : "-still"); if (MapIcons.Has(nv)) items[items.Count - 1]["ov"] = new List<object> { nv };
-                    if (nv.EndsWith("-way") && MapIcons.ShipKind(v) == "hosp" && MapIcons.Has("shhb-hosp")) items[items.Count - 1]["fl"] = new Dictionary<string, object> { { "wa", "shhb-hosp" } }; }
+                    string hb = nv == "shnv-hosp-way" ? "shhb-hosp" : nv == "shnv-wig-way" && v.Sog > 30 ? "shhb-wig" : ""; if (hb != "" && MapIcons.Has(hb)) items[items.Count - 1]["fl"] = new Dictionary<string, object> { { "wa", hb } }; }
             }
             if (!fences)
                 foreach (var a in Ais.AtonEvs())
@@ -1466,6 +1466,7 @@ namespace CommsUnit
             if (t >= 70 && t < 80) return "cargo"; if (t >= 80 && t < 90) return "tanker"; if (t >= 60 && t < 70) return "pass";
             if (t == 52 || t == 31 || t == 32) return "tug"; if (t == 30) return "fish"; if (t == 37) return "pleasure";
             if (t >= 40 && t < 50) return "hsc"; if (t == 50) return "pilot"; if (t == 35) return "mil"; if (t == 33) return "dredge";
+            if (t >= 20 && t < 30) return "wig";
             return "other";
         }
     }

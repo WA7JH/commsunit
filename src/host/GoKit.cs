@@ -213,7 +213,7 @@ namespace CommsUnit
             step = "Pat"; Pub();
             try
             {
-                if (!File.Exists(WlMail.PatExe)) WlMail.InstallPat();
+                if (!File.Exists(WlMail.PatExe)) WlMail.InstallPat(); else try { WlMail.UpdatePat(); } catch (Exception qx) { Noticed.Note(qx); }   // no internet: the one we have
                 string pk = Path.Combine(kit, "Pat", "pat.exe"); Copy(WlMail.PatExe, pk);
                 string inData = Path.Combine(data, "winlink", "pat", "pat.exe"); if (Directory.Exists(data)) Copy(WlMail.PatExe, inData);
                 Thread.Sleep(2500);

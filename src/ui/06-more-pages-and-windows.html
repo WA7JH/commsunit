@@ -171,13 +171,14 @@
       <p class="muted" id="offText" style="margin:0">Turn this on and CommsUnit makes no internet connections until you turn it off. Your radio, your Pi's aircraft and ship feeds, and saved maps keep working. CommsUnit remembers this setting after a restart.</p>
     </div>
   </div>
-  <div class="grid two" style="margin-bottom:16px">
+  <div class="grid g2" style="margin-bottom:16px">
     <div class="panel"><h2>Stops while offline</h2>
       <ul class="offlist"><li>APRS-IS: stations, objects and messages by internet</li><li>Weather radar and warnings (the last saved radar still shows)</li><li>Map areas you haven't viewed yet</li><li>FAA registry and Light List updates, address lookups</li><li>Dire Wolf's igate (Dire Wolf restarts for a few seconds without it)</li></ul></div>
     <div class="panel"><h2>Keeps working</h2>
       <ul class="offlist"><li>Radio: receiving, beacons, messages and objects over the air</li><li>Aircraft from your Pi (1090 and 978 MHz)</li><li>Ships and buoys from AIS</li><li>Saved map tiles, ship names, FAA registry and Light List</li><li>Airline colors, aircraft shapes and the ferry fleet (built in)</li></ul></div>
   </div>
   <div class="note tip" id="netSummary"></div>
+  <div class="row" style="margin:0 0 12px;gap:10px;align-items:center"><button class="btn primary" type="button" id="netAll">Update everything</button><span class="small muted" id="netAllOut" aria-live="polite">Gets the newest of all the internet data you use: weather, map, aircraft registry, Light List and Winlink gateways. Also looks for a newer CommsUnit.</span></div>
   <div class="panel"><h2>Internet services</h2>
     <table class="tbl"><thead><tr><th>Service</th><th>Status</th><th>Last worked</th><th>Saved for offline</th><th><span class="sr">Refresh</span></th></tr></thead><tbody id="netRows"></tbody></table>
     <p class="hint" style="margin-top:8px">CommsUnit watches the connections it already makes. Only when everything has been quiet for 2 minutes does it try one small connection a minute to see whether the internet is back. Map tiles are saved as you view them and kept at least 7 days; OpenStreetMap doesn't allow downloading areas ahead of time, so Refresh on map tiles reloads only the area in view.</p></div>
@@ -270,7 +271,13 @@
     <div class="row" style="justify-content:flex-end;gap:10px;margin-top:10px"><button class="btn" id="pwDlgNo" type="button">Cancel</button><button class="btn primary" id="pwDlgYes" type="submit">OK</button></div>
   </form>
 </dialog>
-<section data-page="docs" data-title="Documentation" data-sub="Guides that came with Dire Wolf">
+<section data-page="docs" data-title="Documentation" data-sub="CommsUnit's guides, and Dire Wolf's">
+  <div class="panel">
+    <h2>CommsUnit</h2>
+    <p class="hint" style="margin:0 0 10px">These are part of CommsUnit, so they open without internet.</p>
+    <div class="row"><button class="btn primary" type="button" data-guide="user">User guide</button><button class="btn" type="button" data-guide="quick">Quick start guides</button></div>
+  </div>
+  <h2 style="margin:16px 0 8px;font-size:16px">Dire Wolf</h2>
   <div class="doclist" id="docList"></div>
   <div class="panel" style="margin-top:16px">
     <h2>Online</h2>
@@ -491,7 +498,7 @@
           <label><input type="checkbox" value="aprs"> <b>APRS by radio</b><span>Stations, messages and objects on 144.390 MHz or your local frequency.</span></label>
           <label><input type="checkbox" value="winlink"> <b>Winlink email</b><span>Email by radio, or by internet while there is some.</span></label>
           <label><input type="checkbox" value="map"> <b>Map display</b><span>Aircraft, ships and weather on this screen, a wall screen or a Roku. No radio needed.</span></label>
-          <label><input type="checkbox" value="net"> <b>Emergency net</b><span>Linked CommsUnits, chat, ICS forms and Net Control.</span></label>
+          <label><input type="checkbox" value="net"> <b>Emergency net</b><span>Linked CommsUnits, chat, ICS forms and the Control Station.</span></label>
         </div>
       </div>
       <div class="wpage" data-w="6">

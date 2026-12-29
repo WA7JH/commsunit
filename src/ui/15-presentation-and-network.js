@@ -117,6 +117,26 @@ const NET = {
       setTimeout(() => this.load(), 4000);
     } catch(e){ toast(e.message, true); if (b) b.disabled = false; }
   },
+  // 3.74.0: everything that comes from the internet, with one click
+  async all(){
+    const b = $('#netAll'), out = $('#netAllOut'), done = [], bad = []; if (b.disabled) return;
+    if (this.offline) { out.textContent = 'CommsUnit is working offline because you chose it. Turn that off first.'; return; }
+    b.disabled = true; b.textContent = 'Updating…';
+    const step = async (name, f) => { out.textContent = name + '…'; try { await f(); done.push(name); } catch(e){ bad.push(name + ' (' + e.message + ')'); } };
+    try {
+      await this.load(); const use = k => ((this.st || {}).services || []).some(r => r.name === k && r.state !== 'unused'), act = k => () => api('/api/net', {act:k});
+      if (use('radar') || use('alerts')) await step('Weather', act('radar'));
+      if (use('tiles')) await step('Map', async () => { await act('tiles')(); if (MAP.tiles) MAP.tiles.setUrl('/tile/{z}/{x}/{y}.png?t=' + TOKEN + '&fresh=' + Date.now()); });
+      if (use('faa')) await step('Aircraft registry', act('faa'));
+      if (use('lightlist')) await step('Light List', act('lightlist'));
+      if (WLM.st && !WLM.st.remote && (WLM.st.hasPassword || WLM.st.pat) && !WLM.st.ownPat) await step('Pat, for Winlink', async () => { WLM.st = await api('/api/winlink', {action:'updatePat'}); WLM.renderStat(); });
+      if (WLM.st && WLM.st.pat && !WLM.st.remote) await step('Winlink gateways', async () => { const r = await WLM.call('gateways', {refresh:true}); if (r.error) throw new Error(r.error); });
+      await step('CommsUnit version', async () => { UPD.st = await api('/api/update', {action:'check'}); UPD.render(); if (UPD.st.error) throw new Error(UPD.st.error); });
+      setTimeout(() => { try { WX.stamp = -1; WX.refresh(); WX.alerts(); } catch(e){ QUIET(e); } }, 1500);
+      const say = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
+      out.textContent = (done.length ? 'Asked for the newest at ' + T24.at(new Date()) + ': ' + say(done) + '. Large ones finish in the background.' : '') + (bad.length ? ' Didn\'t work: ' + bad.join('; ') + '.' : '') + (UPD.st && UPD.st.available ? ' CommsUnit ' + UPD.st.available + ' is ready to install.' : '');
+    } finally { b.disabled = false; b.textContent = 'Update everything'; setTimeout(() => this.load(), 4000); }
+  },
   // Going offline asks first when it would restart Dire Wolf (its igate), and always from the top-bar pill.
   async toggle(fromPill){
     const off = !this.offline;
@@ -244,3 +264,5 @@ const radioName = id => { const p = PROFILE(id); if (p) return p.name; const r =
 
 // 3.41.4: a map tile that didn't load is asked for again (twice, a few seconds apart) rather than left blank.
 function tileRetry(layer){ layer.on('tileerror', e => { const t = e.tile, n = +(t.dataset.retry || 0); if (n >= 2) return; t.dataset.retry = n + 1; setTimeout(() => { t.src = t.src.replace(/[&?]r=\d+$/, '') + (t.src.includes('?') ? '&' : '?') + 'r=' + (n + 1); }, 2000 * (n + 1)); }); return layer; }
+
+$('#netAll').onclick = () => NET.all();

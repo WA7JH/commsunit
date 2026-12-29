@@ -194,6 +194,12 @@ const CONN = {
         <div class="field" style="min-width:260px"><label class="l" for="stdPorts">Share the standard ports (AGWPE 8000, KISS 8001) on</label><select id="stdPorts">${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === std ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
         <button class="btn primary save" type="button" id="portSave">Save</button></div>
       <p class="hint" style="margin-top:6px">Programs like YAAC and Winlink Express use the standard ports. One connection at a time can share them. <b>Winlink Express says a port is in use when you open a form?</b> Its forms need port 8001 too: pick <b>None</b> here, or fill in the form on CommsUnit's Winlink forms page instead.</p>
+      <details style="margin-top:8px"${$('#portHelp') && $('#portHelp').open ? ' open' : ''} id="portHelp"><summary class="small">How to use another program with CommsUnit's radio</summary>
+        <p class="hint" style="margin:6px 0">CommsUnit runs the modem for the radio you share above. Another program can use that same modem, so it doesn't need the sound card, the COM port or push to talk. Start the TNC first. Both hear everything, and what either one sends goes out on that radio under the callsign set in that program.</p>
+        <table class="tbl small"><thead><tr><th>In the other program, choose</th><th>Host</th><th>Port</th></tr></thead><tbody>
+        <tr><td><b>AGWPE</b>, or AGW Packet Engine: YAAC, Winlink Express (Packet), APRSIS32</td><td class="mono">127.0.0.1</td><td class="mono">8000</td></tr>
+        <tr><td><b>KISS over TCP</b>, or network KISS: for a program without AGWPE</td><td class="mono">127.0.0.1</td><td class="mono">8001</td></tr></tbody></table>
+        <p class="hint" style="margin:6px 0">127.0.0.1 means this computer. From another computer on your network, use this computer's name or address instead. Use one of the two ports, not both. VARA isn't shared this way: a program that uses VARA opens its own, and needs the radio to itself.</p></details>
       <details style="margin-top:8px"${this.advPorts ? ' open' : ''} id="portAdv"><summary class="small">Advanced: CommsUnit's own ports</summary>
         <p class="hint" style="margin:6px 0">CommsUnit uses these between its own parts, for every radio. Leave them alone unless another program on this computer already uses one.</p>
         <div class="field" style="width:190px"><label class="l" for="privBase">Dire Wolf links, from</label><input id="privBase" class="mono" value="${esc(String(base))}"></div>
@@ -891,7 +897,7 @@ const MESH = {
       const fresh = x.age < 90000;
       const net = x.internet ? 'Internet' + (x.latency != null ? ' ' + x.latency + ' ms' : '') : 'No internet';
       const what = [x.tnc ? (x.tncType || 'TNC') + ' running' : 'TNC stopped', x.radios ? x.radios + ' data radio' + (x.radios === 1 ? '' : 's') : '', x.aircraft ? 'aircraft' : '', x.ships ? 'ships' : '', x.wx ? 'weather station' : ''].filter(Boolean).join(' · ');
-      const gwTag = (d.hostChosen && d.hostChosen.id === x.id && !d.hostChosen.ok ? ' <span class="chip bad">host checks failing</span>' : '') + (d.nc && d.nc.id === x.id ? ' <span class="chip" style="border-color:#F0B03C;color:#F0B03C">Net Control</span>' : '') + (d.backup && d.backup.id === x.id ? ' <span class="chip">Backup Net Control</span>' : '') + (d.gateway && d.gateway.id === x.id ? ' <span class="chip">Services host</span>' : '');
+      const gwTag = (d.hostChosen && d.hostChosen.id === x.id && !d.hostChosen.ok ? ' <span class="chip bad">host checks failing</span>' : '') + (d.nc && d.nc.id === x.id ? ' <span class="chip" style="border-color:#F0B03C;color:#F0B03C">Control Station</span>' : '') + (d.backup && d.backup.id === x.id ? ' <span class="chip">Backup Control Station</span>' : '') + (d.gateway && d.gateway.id === x.id ? ' <span class="chip">Services host</span>' : '');
       return `<tr><td><b>${esc(x.name || x.call || 'CommsUnit')}</b>${gwTag}<div class="hint">${esc(x.call || '')}${x.ver ? ' · ' + esc(x.ver) : ''}</div></td><td>${reach}</td><td>${fresh ? '<span class="ok">●</span> ' : '○ '}${this.ago(x.age)}</td><td>${net}</td><td>${esc(what)}</td></tr>`;
     };
     el.innerHTML = `<h3 style="margin:16px 0 6px;font-size:14px">Linked stations <span class="hint" style="font-weight:400">every CommsUnit in this mesh, including ones reached through another</span></h3>
@@ -902,18 +908,18 @@ const MESH = {
   }
 };
 /* ---- APRS-IS gateway: one linked CommsUnit takes in APRS-IS and shares it; chosen automatically */
-/* ---- Net Control: one linked CommsUnit coordinates; any can claim it, it changes hands by request and release */
-/* ---- objects through Net Control: requests from this station, approvals on Net Control, the official objects */
+/* ---- The Control Station: one linked CommsUnit coordinates; any can claim it, it changes hands by request and release */
+/* ---- objects through the Control Station: requests from this station, approvals on the Control Station, the official objects */
 const OREQ = {
   st:null, marks:{},
   async load(){ try { this.st = await api('/api/objects?nc=1'); } catch(e){ return; } this.render(); (this.st.official || []).forEach(p => this.onPub(p, true)); },
   onEvent(ev){
     if (ev.new) toast(ev.from + ' asks to publish ' + ev.name + '. Approve or deny it on the map.');
-    if (ev.decided === 'approved') toast((ev.auto ? 'Published ' : 'Net Control approved ') + ev.name + '.');
-    if (ev.decided === 'denied') toast('Net Control denied ' + ev.name + (ev.note ? ': ' + ev.note : '') + '. Change it and send it again.', true);
+    if (ev.decided === 'approved') toast((ev.auto ? 'Published ' : 'The Control Station approved ') + ev.name + '.');
+    if (ev.decided === 'denied') toast('The Control Station denied ' + ev.name + (ev.note ? ': ' + ev.note : '') + '. Change it and send it again.', true);
     this.load();
   },
-  // the official version on every map, as an object labeled with Net Control
+  // the official version on every map, as an object labeled with the Control Station
   onPub(p, quiet){
     if (!p || !p.name || p.lat == null) return;
     const lat = +p.lat, lon = +p.lon, la = Math.abs(lat), lo = Math.abs(lon), d2 = (n, w) => String(Math.floor(n)).padStart(w, '0'), mm = n => ((n % 1) * 60).toFixed(2).padStart(5, '0');
@@ -921,25 +927,25 @@ const OREQ = {
     const t = new Date(+p.pts || Date.now()), ts = String(t.getUTCDate()).padStart(2, '0') + String(t.getUTCHours()).padStart(2, '0') + String(t.getUTCMinutes()).padStart(2, '0') + 'z';
     const line = 'NETCTL>APDW18:;' + String(p.name).padEnd(9).slice(0, 9) + (p.kill ? '_' : '*') + ts + pos + (p.comment || '');
     const ap = aprsParse(line); if (!ap) return;
-    MAP.feed(ap, 'rf', {ts:+p.pts || Date.now(), via:'Net Control (' + (p.by || '') + ')'});
+    MAP.feed(ap, 'rf', {ts:+p.pts || Date.now(), via:'Control Station (' + (p.by || '') + ')'});
   },
   settings(d){
     const st = this.st || {}, pol = st.policy || {}, stations = (d.stations || []);
     const rows = stations.map(x => `<div class="row" style="gap:8px;align-items:center"><span class="small" style="min-width:140px">${esc(x.name || x.call)}</span><select class="sm" data-objpol="${esc(x.id)}" style="width:auto"><option value="approve" ${pol[x.id] !== 'auto' ? 'selected' : ''}>Needs approval</option><option value="auto" ${pol[x.id] === 'auto' ? 'selected' : ''}>Publishes automatically</option></select></div>`).join('');
     return `<h4 style="margin:12px 0 4px;font-size:13px">Objects from linked stations</h4><div class="hint" style="margin-bottom:6px">Objects made at other stations come here first. Choose who needs your approval, and how published objects go out.</div>${rows || '<div class="hint">No linked stations yet.</div>'}
       <div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="pubVia">Publish objects</label><select id="pubVia" class="sm" style="width:auto">${[['rf','By radio'],['is','To APRS-IS (through the services host)'],['both','Both'],['map','Only on the linked maps']].map(([k, n]) => `<option value="${k}" ${st.pubVia === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <label class="small" for="pubTx">sent on the air by</label><select id="pubTx" class="sm" style="width:auto">${[['nearest','The station nearest the object (with its TNC running)'],['requester','The station that asked'],['nc','This station (Net Control)']].map(([k, n]) => `<option value="${k}" ${st.pubTx === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+      <label class="small" for="pubTx">sent on the air by</label><select id="pubTx" class="sm" style="width:auto">${[['nearest','The station nearest the object (with its TNC running)'],['requester','The station that asked'],['nc','This station (Control Station)']].map(([k, n]) => `<option value="${k}" ${st.pubTx === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
   },
   render(){
     const st = this.st; if (!st) return;
     const el = $('#objReqs'); const out = (st.reqs || []).filter(r => r.dir === 'out' && r.state !== 'cancelled').slice(-12).reverse();
-    const lbl = r => r.state === 'pending' ? '<span class="chip">Waiting for Net Control</span>' : r.state === 'approved' ? '<span class="chip ok">' + (r.auto ? 'Published' : 'Approved') + '</span>' : '<span class="chip bad">Denied</span>';
-    const top = st.toNc ? `<div class="note tip small" style="margin-bottom:8px">Net Control (${esc(st.ncName || '')}) publishes objects for every linked station. Objects you add or change go to it first.</div>` : '';
-    el.innerHTML = top + (out.length ? `<div style="margin-bottom:10px"><b class="small">Sent to Net Control</b>${out.map(r => `<div class="objrow"><span class="nm">${esc(r.name)}${r.kill ? ' (remove)' : ''}</span> ${lbl(r)}<span class="meta">${r.state === 'denied' && r.note ? 'Net Control: ' + esc(r.note) : ''}</span>${r.state === 'pending' ? `<button class="btn sm ghost" data-oreqcancel="${esc(r.id)}">Cancel</button>` : r.state === 'denied' && !r.kill ? `<button class="btn sm ghost" data-oreqedit="${esc(r.id)}">Change and resend</button>` : ''}</div>`).join('')}</div>` : '');
+    const lbl = r => r.state === 'pending' ? '<span class="chip">Waiting for the Control Station</span>' : r.state === 'approved' ? '<span class="chip ok">' + (r.auto ? 'Published' : 'Approved') + '</span>' : '<span class="chip bad">Denied</span>';
+    const top = st.toNc ? `<div class="note tip small" style="margin-bottom:8px">Control Station (${esc(st.ncName || '')}) publishes objects for every linked station. Objects you add or change go to it first.</div>` : '';
+    el.innerHTML = top + (out.length ? `<div style="margin-bottom:10px"><b class="small">Sent to the Control Station</b>${out.map(r => `<div class="objrow"><span class="nm">${esc(r.name)}${r.kill ? ' (remove)' : ''}</span> ${lbl(r)}<span class="meta">${r.state === 'denied' && r.note ? 'Control Station: ' + esc(r.note) : ''}</span>${r.state === 'pending' ? `<button class="btn sm ghost" data-oreqcancel="${esc(r.id)}">Cancel</button>` : r.state === 'denied' && !r.kill ? `<button class="btn sm ghost" data-oreqedit="${esc(r.id)}">Change and resend</button>` : ''}</div>`).join('')}</div>` : '');
     this.drawPending();
     if (typeof LINK !== 'undefined' && LINK.d && LINK.d.nc && LINK.d.nc.me) MESH.render(LINK.d);
   },
-  // Net Control: each request waiting for approval is a marker on the map with Approve and Deny
+  // the Control Station: each request waiting for approval is a marker on the map with Approve and Deny
   drawPending(){
     if (!MAP.map) return;
     const pend = ((this.st && this.st.reqs) || []).filter(r => r.dir === 'in' && r.state === 'pending');

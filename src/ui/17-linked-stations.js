@@ -7,33 +7,33 @@ const NC = {
     b.hidden = !(d && d.on) || (!linked && !(d.nc && d.nc.me));
     const n = d && d.nc;
     let text, cls = '', title;
-    if (n && n.me && d.ncRequest) { text = 'Release Net Control'; cls = 'release'; title = d.ncRequest + ' asks for Net Control. Click to hand it over.'; b.dataset.op = 'release'; }
-    else if (n && n.me) { text = '★ Net Control'; cls = 'held'; title = 'This station is Net Control.'; b.dataset.op = 'panel'; }
-    else if (n) { text = d.ncRequested ? 'Net Control requested…' : 'Request Net Control'; cls = 'req'; title = n.name + ' is Net Control. Click to ask for it.'; b.dataset.op = d.ncRequested ? 'panel' : 'request'; }
-    else { text = 'Become Net Control'; title = 'No linked CommsUnit is Net Control. Click to take it.'; b.dataset.op = 'become'; }
+    if (n && n.me && d.ncRequest) { text = 'Release Control Station'; cls = 'release'; title = d.ncRequest + ' asks to be the Control Station. Click to hand it over.'; b.dataset.op = 'release'; }
+    else if (n && n.me) { text = '★ Control Station'; cls = 'held'; title = 'This station is the Control Station.'; b.dataset.op = 'panel'; }
+    else if (n) { text = d.ncRequested ? 'Control Station requested…' : 'Request Control Station'; cls = 'req'; title = n.name + ' is the Control Station. Click to ask for it.'; b.dataset.op = d.ncRequested ? 'panel' : 'request'; }
+    else { text = 'Become Control Station'; title = 'No linked CommsUnit is the Control Station. Click to take it.'; b.dataset.op = 'become'; }
     b.textContent = text; b.className = 'chip ncbtn ' + cls; b.title = title;
   },
   panel(d){
     if (!d || !d.on) return '';
     const n = d.nc, bk = d.backup;
-    const who = n ? (n.me ? '<b>This station is Net Control.</b>' : '<b>' + esc(n.name) + '</b> is Net Control.') : 'No station is Net Control. Everything works without one; use <b>Become Net Control</b> at the top to coordinate.';
-    const bkTxt = n ? (bk ? (bk.me ? ' <b>This station</b> is the backup: it takes over if Net Control can\'t be reached for 2 minutes.' : ' Backup: <b>' + esc(bk.name) + '</b>.') : ' No backup yet: chosen automatically from the linked stations.') : '';
-    const acts = [n && n.me ? '<button class="btn sm ghost" data-ncop="stepDown">Stop being Net Control</button>' : '', d.bkDecline ? '<button class="btn sm ghost" data-ncbk="false">Let this station be the backup again</button>' : bk && bk.me ? '<button class="btn sm ghost" data-ncbk="true">Decline being the backup</button>' : ''].filter(Boolean).join('');
+    const who = n ? (n.me ? '<b>This station is the Control Station.</b>' : '<b>' + esc(n.name) + '</b> is the Control Station.') : 'No station is the Control Station. Everything works without one; use <b>Become Control Station</b> at the top to coordinate.';
+    const bkTxt = n ? (bk ? (bk.me ? ' <b>This station</b> is the backup: it takes over if the Control Station can\'t be reached for 2 minutes.' : ' Backup: <b>' + esc(bk.name) + '</b>.') : ' No backup yet: chosen automatically from the linked stations.') : '';
+    const acts = [n && n.me ? '<button class="btn sm ghost" data-ncop="stepDown">Stop being the Control Station</button>' : '', d.bkDecline ? '<button class="btn sm ghost" data-ncbk="false">Let this station be the backup again</button>' : bk && bk.me ? '<button class="btn sm ghost" data-ncbk="true">Decline being the backup</button>' : ''].filter(Boolean).join('');
     const callRow = n && n.me
       ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="ncCall">Objects from every station go out as</label><input id="ncCall" class="mono" style="width:130px" placeholder="each station's own" value="${esc(d.ncObjCall || '')}"><button class="btn sm" data-ncsetcall="nc">Set</button><span class="hint">A club or organization call such as KC7Z, or blank for each station's own.</span></div>`
-      : !n ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="ownCall">This station's objects go out as</label><input id="ownCall" class="mono" style="width:130px" placeholder="${esc(MY.call || 'your call')}" value="${esc(d.ownObjCall || '')}"><button class="btn sm" data-ncsetcall="own">Set</button><span class="hint">Your own call, or a club call you're authorized to use. Net Control's choice replaces this while there is one.</span></div>` : '';
-    return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><h4 style="margin:0 0 4px;font-size:13px">Net Control</h4><div class="small">${who}${bkTxt}</div>${acts ? `<div class="row" style="gap:8px;margin-top:6px">${acts}</div>` : ''}${callRow}${n && n.me ? OREQ.settings(d) : ''}</div>`;
+      : !n ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="ownCall">This station's objects go out as</label><input id="ownCall" class="mono" style="width:130px" placeholder="${esc(MY.call || 'your call')}" value="${esc(d.ownObjCall || '')}"><button class="btn sm" data-ncsetcall="own">Set</button><span class="hint">Your own call, or a club call you're authorized to use. The Control Station's choice replaces this while there is one.</span></div>` : '';
+    return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><h4 style="margin:0 0 4px;font-size:13px">Control Station</h4><div class="small">${who}${bkTxt}</div>${acts ? `<div class="row" style="gap:8px;margin-top:6px">${acts}</div>` : ''}${callRow}${n && n.me ? OREQ.settings(d) : ''}</div>`;
   },
-  // notices that need the operator: a request to this Net Control, or this station chosen as the backup
+  // notices that need the operator: a request to this Control Station, or this station chosen as the backup
   show(d){
     this.d = d; this.btn(d); this.callLine(d);
     const el = $('#ncNote'); if (!el || !d) return;
     if (d.nc && d.nc.me && d.ncRequest) {
       el.className = 'note tip ncnote'; el.hidden = false;
-      el.innerHTML = `<b>${esc(d.ncRequest)} asks for Net Control.</b> <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm primary" data-ncop="release">Release Net Control</button><button class="btn sm ghost" data-ncop="keep">Keep it</button></span>`;
+      el.innerHTML = `<b>${esc(d.ncRequest)} asks to be the Control Station.</b> <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm primary" data-ncop="release">Release Control Station</button><button class="btn sm ghost" data-ncop="keep">Keep it</button></span>`;
     } else if (d.backup && d.backup.me && sessionStorage.getItem('dws.bkSeen') !== '1' && !d.unattended) {
       el.className = 'note tip ncnote'; el.hidden = false;
-      el.innerHTML = `<b>This station is the Backup Net Control.</b> It was chosen automatically, as the linked station best placed to reach the others. If ${d.nc ? esc(d.nc.name) : 'Net Control'} can't be reached for 2 minutes, this station takes over. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-ncbkok>OK</button><button class="btn sm ghost" data-ncbk="true">Decline</button></span>`;
+      el.innerHTML = `<b>This station is the Backup Control Station.</b> It was chosen automatically, as the linked station best placed to reach the others. If ${d.nc ? esc(d.nc.name) : 'the Control Station'} can't be reached for 2 minutes, this station takes over. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-ncbkok>OK</button><button class="btn sm ghost" data-ncbk="true">Decline</button></span>`;
     } else el.hidden = true;
   },
   // "Your objects are being sent as …" on the object list
@@ -42,14 +42,14 @@ const NC = {
     if (d && d.objCall) {
       const oc = String(d.objCall).toUpperCase().split('-')[0], mine = String(MY.call || '').toUpperCase().split('-')[0], al = (typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.also) || {};
       const isNote = oc && oc !== mine && !(al.call === oc && al.hasPass) ? ` By radio they go out as usual; APRS-IS needs ${esc(oc)}'s passcode (Configuration, Internet (APRS-IS), Also send as).` : '';
-      el.hidden = false; el.innerHTML = `Your objects are being sent as <b>${esc(d.objCall)}</b>${d.objCallFrom === 'nc' ? ' (chosen by Net Control' + (d.nc && !d.nc.me ? ', ' + esc(d.nc.name) : '') + ')' : ''}.${isNote}`; }
+      el.hidden = false; el.innerHTML = `Your objects are being sent as <b>${esc(d.objCall)}</b>${d.objCallFrom === 'nc' ? ' (chosen by the Control Station' + (d.nc && !d.nc.me ? ', ' + esc(d.nc.name) : '') + ')' : ''}.${isNote}`; }
     else el.hidden = true;
   },
   onEvent(ev){
-    const m = {became:'This station is now Net Control.', requested:'Asked ' + (ev.to || 'Net Control') + ' for Net Control.', released:'Net Control handed to ' + (ev.to || 'the other station') + '.',
-      given:'This station is now Net Control (handed over by ' + (ev.from || 'the previous Net Control') + ').', denied:(ev.by || 'Net Control') + ' kept Net Control.',
-      tookOver:'This station took over Net Control: ' + (ev.from || 'Net Control') + ' couldn\'t be reached for 2 minutes.', takenOver:(ev.by || 'Another station') + ' took over Net Control while this station couldn\'t be reached. Use Request Net Control to take it back.',
-      yielded:(ev.by || 'Another station') + ' holds Net Control.', steppedDown:'This station stopped being Net Control.', backup:'This station is now the Backup Net Control.', request:(ev.from || 'A station') + ' asks for Net Control.',
+    const m = {became:'This station is now the Control Station.', requested:'Asked ' + (ev.to || 'the other station') + ' to hand over the Control Station.', released:(ev.to || 'The other station') + ' is the Control Station now.',
+      given:'This station is now the Control Station (handed over by ' + (ev.from || 'the previous Control Station') + ').', denied:(ev.by || 'The Control Station') + ' stays the Control Station.',
+      tookOver:'This station took over as the Control Station: ' + (ev.from || 'the one before') + ' couldn\'t be reached for 2 minutes.', takenOver:(ev.by || 'Another station') + ' took over as the Control Station while this station couldn\'t be reached. Use Request Control Station to take it back.',
+      yielded:(ev.by || 'Another station') + ' is the Control Station.', steppedDown:'This station stopped being the Control Station.', backup:'This station is now the Backup Control Station.', request:(ev.from || 'A station') + ' asks to be the Control Station.',
       call:ev.call ? 'Objects from every linked station now go out as ' + ev.call + '.' : 'Each station now sends objects under its own call.'}[ev.state];
     if (ev.state === 'backup') sessionStorage.removeItem('dws.bkSeen');
     if (m) toast(m, ev.state === 'takenOver' || ev.state === 'denied');
@@ -110,14 +110,14 @@ const GW = {
   d:null,
   panel(d){
     const g = d.gateway, hc = d.hostChosen;
-    const how = g && hc && hc.id === g.id && hc.ok ? (hc.by === 'nc' ? ' (assigned by Net Control)' : ' (volunteered)') : g ? ' (chosen automatically: fastest to the internet, then fewest hops)' : '';
+    const how = g && hc && hc.id === g.id && hc.ok ? (hc.by === 'nc' ? ' (assigned by the Control Station)' : ' (volunteered)') : g ? ' (chosen automatically: fastest to the internet, then fewest hops)' : '';
     const who = g ? (g.me ? '<b>This station</b> is the services host' : '<b>' + esc(g.name) + '</b> is the services host') + how + '. It takes in APRS-IS and shares it with every linked CommsUnit.'
       : d.gwAlone ? '<span class="bad">No services host: this station declined, and no other linked CommsUnit has internet.</span>' : 'No services host yet: chosen automatically once a linked station has internet.';
-    const fail = hc && !hc.ok ? `<div class="small bad" style="margin-top:4px">${esc(hc.name)} was ${hc.by === 'nc' ? 'assigned by Net Control' : 'volunteered'} but hasn't passed its checks, so the automatic choice hosts for now.</div>` : '';
+    const fail = hc && !hc.ok ? `<div class="small bad" style="margin-top:4px">${esc(hc.name)} was ${hc.by === 'nc' ? 'assigned by the Control Station' : 'volunteered'} but hasn't passed its checks, so the automatic choice hosts for now.</div>` : '';
     const checks = (d.hostSelf || (hc && hc.me)) && (d.hostChecks || []).length ? `<ul class="small" style="margin:6px 0 0 18px;padding:0">${d.hostChecks.map(c => `<li>${c.ok ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'} ${esc(c.what)}: ${esc(c.detail)}</li>`).join('')}</ul>` : (d.hostSelf ? '<div class="hint">Checking this station…</div>' : '');
     const self = `<label class="check small" style="margin-top:8px"><input type="checkbox" data-hostself ${d.hostSelf ? 'checked' : ''}> Host services here</label><span class="hint" style="margin-left:6px">This station asks to host. It must have internet, log in to APRS-IS and reach every linked CommsUnit; it's checked every minute.</span>`;
     const st = (d.stations || []).filter(x => x.reach != null);
-    const pick = d.nc && d.nc.me ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="hostPick">Net Control: services host</label><select id="hostPick" class="sm" style="width:auto"><option value="">Automatic</option><option value="${esc(d.id)}" ${d.hostPick === d.id ? 'selected' : ''}>This station (${esc(d.name)})</option>${st.map(x => `<option value="${esc(x.id)}" ${d.hostPick === x.id ? 'selected' : ''}>${esc(x.name || x.call)}</option>`).join('')}</select></div>` : '';
+    const pick = d.nc && d.nc.me ? `<div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="hostPick">Control Station: services host</label><select id="hostPick" class="sm" style="width:auto"><option value="">Automatic</option><option value="${esc(d.id)}" ${d.hostPick === d.id ? 'selected' : ''}>This station (${esc(d.name)})</option>${st.map(x => `<option value="${esc(x.id)}" ${d.hostPick === x.id ? 'selected' : ''}>${esc(x.name || x.call)}</option>`).join('')}</select></div>` : '';
     const act = d.gwDecline ? '<button class="btn sm ghost" data-gwallow>Let this station host again</button>' : g && g.me ? '<button class="btn sm ghost" data-gwdecline>Decline</button>' : '';
     return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><h4 style="margin:0 0 4px;font-size:13px">Services host</h4><div class="small">${who}</div>${fail}${act ? `<div class="row" style="margin-top:6px">${act}</div>` : ''}${self}${checks}${pick}</div>`;
   },
@@ -127,7 +127,7 @@ const GW = {
     const g = d.gateway, dismissed = sessionStorage.getItem('dws.gwSeen') === '1';
     if (g && g.me && !dismissed && false) {   // 3.24: no notice that waits for a click; the host chip shows it, and its section has Decline
       el.className = 'note tip gwnote'; el.hidden = false;
-      const hc = d.hostChosen, why = hc && hc.me && hc.ok ? (hc.by === 'nc' ? 'Net Control assigned it' : 'you asked to host here') : 'it was chosen automatically, because it reaches the internet fastest of the linked CommsUnits';
+      const hc = d.hostChosen, why = hc && hc.me && hc.ok ? (hc.by === 'nc' ? 'The Control Station assigned it' : 'you asked to host here') : 'it was chosen automatically, because it reaches the internet fastest of the linked CommsUnits';
       el.innerHTML = '<b>This station is the services host.</b> ' + why.charAt(0).toUpperCase() + why.slice(1) + '. It takes in APRS-IS and shares it with all the linked CommsUnits. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm" data-gwok>OK</button><button class="btn sm ghost" data-gwdecline>Decline</button></span>';
     } else if (d.gwAlone && sessionStorage.getItem('dws.gwAloneSeen') !== '1' && !d.unattended) {
       el.className = 'note warn gwnote'; el.hidden = false;
@@ -184,7 +184,7 @@ const CHAT = {
       const acks = e.acks || [];
       const st = e.dir === 'out' ? (acks.length ? `<small class="ok">✓ Delivered${this.cur === '*' ? ' to ' + esc(acks.join(', ')) : ''}</small>` : '<small>Waiting for delivery</small>') : '';
       return `<div class="bub${e.dir === 'out' ? ' me' : ''}">${e.dir === 'in' && this.cur === '*' ? `<b class="small">${esc(e.fromName)}</b><br>` : ''}${esc(e.text).replace(/\n/g, '<br>')}<small>${fmtTime(e.ts)}${e.dir === 'in' && e.fromCall ? ' · ' + esc(e.fromCall) : ''}</small>${st}</div>`; }).join('')
-      : '<div class="empty">No messages yet. Messages are kept for 7 days, and a station that was off or out of reach gets them when it links again.</div>';
+      : '<div class="empty">No messages yet. A station that was off or out of reach for up to 7 days gets what it missed when it links again.</div>';
     const b = $('#chatBubbles'); b.scrollTop = b.scrollHeight;
   },
   open(k){ this.cur = k || '*'; this.markRead(this.cur); if (!this.loaded) this.load(); else this.render(); },
@@ -219,7 +219,7 @@ const LINK = {
   },
   hm(t){ const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); },
   async signOff(){
-    const d = this.d || {}, roles = [d.nc && d.nc.me ? 'Net Control (it goes to ' + (d.backup && !d.backup.me ? d.backup.name : 'nobody: there is no backup') + ')' : '', d.backup && d.backup.me ? 'backup Net Control' : '', d.gateway && d.gateway.me ? 'the services host' : ''].filter(Boolean);
+    const d = this.d || {}, roles = [d.nc && d.nc.me ? 'Control Station (it goes to ' + (d.backup && !d.backup.me ? d.backup.name : 'nobody: there is no backup') + ')' : '', d.backup && d.backup.me ? 'backup Control Station' : '', d.gateway && d.gateway.me ? 'the services host' : ''].filter(Boolean);
     if (!await ASK.yes('Sign off from the linked network?\n\nUse this when you\'re leaving for somewhere off the network. ' + (roles.length ? 'This station hands on ' + roles.join(' and ') + ' first. ' : '') + 'The other stations see that you signed off. Your pairings stay; Rejoin brings you back and catches you up.')) return;
     try { const r = await api('/api/links', {action:'signoff'}); this.d = r; this.render(); toast('Signed off' + (r.handed ? ': ' + r.handed : '') + '.'); setTimeout(() => this.load(), 3500); } catch(e){ toast(e.message, true); }
   },

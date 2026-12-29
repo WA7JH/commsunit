@@ -54,7 +54,8 @@
 .acico.shico.sar > path:first-child{animation:ac-cg 1.2s ease-in-out infinite}
 .acico.shico.law > path:first-child{animation:ac-law 1.2s ease-in-out infinite}
 .acico .hb{animation:sh-hb 1s steps(1,end) infinite}
-@media (prefers-reduced-motion: reduce){.acico.shico > path:first-child{animation:none}}
+.acico .wake{animation:sh-wake .6s linear infinite}
+@media (prefers-reduced-motion: reduce){.acico.shico > path:first-child,.acico .wake{animation:none}}
 .acico{overflow:visible}
 .acico .rotor .blade{transform-box:view-box;animation:rotor-spin .5s linear infinite}
 .acico .rotor .blade.rev{animation-direction:reverse}
@@ -93,6 +94,7 @@
 #mapBox.nolabels .aprs.me .lab{display:none}
 .aprs.stale{opacity:.45}
 .fhead .st{font-size:12.5px;color:var(--muted)}
+.fper .fb{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 .wxlist .st{display:flex;flex-direction:column;gap:2px}
 .wxlist .st .c{font-family:var(--mono);font-weight:600}
 .wxlist .st .p{font-size:12px;font-weight:400;color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis}
@@ -108,6 +110,7 @@
 @keyframes ac-med{0%,100%{fill:#3B82F6}50%{fill:#FFFFFF}}
 @keyframes sh-sar{0%,100%{fill:#F97316}50%{fill:#FFFFFF}}
 @keyframes sh-hb{0%{opacity:1}50%{opacity:.06}}
+@keyframes sh-wake{to{stroke-dashoffset:-3}}
 @keyframes rotor-spin{to{transform:rotate(360deg)}}
 @keyframes ac-wigwag{0%{opacity:1}50%{opacity:.08}}
 @keyframes ac-strobe{0%,6%{opacity:1}6.1%,11%{opacity:0}11.1%,17%{opacity:1}17.1%,100%{opacity:0}}

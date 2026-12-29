@@ -8,7 +8,7 @@ const WLF = {
   look(){ const f = $('#fmPane iframe'); if (f) f.contentWindow.postMessage({wllook:1, full:this.full, dark:this.dark()}, '*'); const a = $('[data-wfpaper]'), b = $('[data-wffull]'); if (a) a.textContent = this.dark() ? 'White paper' : 'Dark'; if (b) b.textContent = this.full ? 'Fit the width' : 'Full size'; },
   frame(r, what, reply){
     this.key = r.key; this.title = r.title; this.full = false; FMPICK.on = false; FORMS.cur = null; FORMS.draft = null; $('.formwrap').classList.add('open'); const p = $('#fmPane'); p.classList.add('wide');
-    p.innerHTML = `<div class="fhead"><button class="btn sm" type="button" data-wfclose>← All forms</button><h2>${esc(r.title)}</h2><span class="st">${what}</span><span style="margin-left:auto" class="wlacts">${reply || ''}<button class="btn sm ghost" type="button" data-wffull>Full size</button><button class="btn sm ghost" type="button" data-wfpaper>White paper</button></span></div><iframe title="${esc(r.title)}" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads" src="/wlf/${r.key}/form"></iframe>`;
+    p.innerHTML = `<div class="fhead"><button class="btn sm" type="button" data-wfclose>← All forms</button><h2>${esc(r.title)}</h2><span class="st">${what}</span><span style="margin-left:auto" class="wlacts">${reply || ''}<button class="btn sm ghost" type="button" data-wffull>Full size</button><button class="btn sm ghost" type="button" data-wfpaper>White paper</button><button class="btn sm" type="button" data-wfclose>${this.viewing ? 'Close' : 'Cancel'}</button></span></div><iframe title="${esc(r.title)}" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads" src="/wlf/${r.key}/form"></iframe>`;
   },
   async start(id){
     if (!await this.leave()) return; const t = (this.st.list.find(f => f.id === id) || {});
@@ -63,6 +63,8 @@ const FMPICK = {
     return FORMORDER().map(t => ({k:'i:' + t, tag:formTag(t) === FORMDEFS[t].title ? '' : formTag(t), name:formTag(t) === FORMDEFS[t].title ? FORMDEFS[t].title : FORMDEFS[t].name, cat:FORMDEFS[t].group ? 'Nets and Washington State' : 'ICS forms', ours:true}))
       .concat(((WLF.st || {}).list || []).filter(f => both || !twice.has(f.name.toLowerCase()) || !/^(ICS USA Forms|General Forms|WA State Forms)$/.test(f.cat)).map(f => ({k:'w:' + f.id, tag:'', name:f.name, cat:f.cat})));
   },
+  // 3.74.0: our own groups roll up too, and stay that way
+  shut(){ try { return JSON.parse(localStorage.getItem('dws.fmShut') || '[]'); } catch(e){ return []; } },
   show(){ this.on = true; this.render(true); },
   render(fresh){
     if (!this.on) return; const p = $('#fmPane'); p.classList.remove('wide'); if (!$('#wfFind') || fresh && !$('.fpick')) p.innerHTML = '<div class="fpick"><div class="fq"><input id="wfFind" type="text" placeholder="Find a form" aria-label="Find a form"></div><div id="wfList" style="display:grid;gap:12px"></div><div id="wfSrc" class="wfsrc"></div></div>';
@@ -71,7 +73,7 @@ const FMPICK = {
     const flat = (n, l, drag) => l.length ? `<div><h3>${n}</h3><div class="fpl">${l.map(f => row(f, drag)).join('')}</div></div>` : '', grp = (n, l, open) => `<details data-cat="${esc(n)}"${open ? ' open' : ''}><summary>${esc(n)} <i>${l.length}</i></summary><div class="fpl">${l.map(f => row(f)).join('')}</div></details>`;
     const hit = all.filter(f => q.every(w => (f.tag + ' ' + f.name + ' ' + f.cat).toLowerCase().includes(w))), cats = new Map(); hit.forEach(f => { if (!cats.has(f.cat)) cats.set(f.cat, []); cats.get(f.cat).push(f); });
     const favs = q.length ? [] : this.favs.map(k => by.get(k)).filter(Boolean), rec = q.length ? [] : this.recent().filter(k => !this.favs.includes(k)).map(k => by.get(k)).filter(Boolean), own = [...cats].filter(([, l]) => l[0].ours), wl = [...cats].filter(([, l]) => !l[0].ours).sort((a, b) => a[0].localeCompare(b[0]));
-    $('#wfList').innerHTML = flat('Favorites', favs, true) + flat('Recent', rec) + own.map(([c, l]) => flat(esc(c), l)).join('') + (wl.length ? `<div style="display:grid;gap:6px"><h3 style="margin:0">Winlink's forms</h3>${wl.map(([c, l]) => grp(c, l, q.length > 0 || was.has(c))).join('')}</div>` : '') || '<div class="fempty" style="padding:18px">No form matches.</div>';
+    $('#wfList').innerHTML = flat('Favorites', favs, true) + flat('Recent', rec) + (own.length ? `<div style="display:grid;gap:6px">${own.map(([c, l]) => grp(c, l, q.length > 0 || !this.shut().includes(c))).join('')}</div>` : '') + (wl.length ? `<div style="display:grid;gap:6px"><h3 style="margin:0">Winlink's forms</h3>${wl.map(([c, l]) => grp(c, l, q.length > 0 || was.has(c))).join('')}</div>` : '') || '<div class="fempty" style="padding:18px">No form matches.</div>';
     const newer = s.express && s.expressVersion && s.expressVersion !== s.version, tick = `<label class="check small" style="margin-top:8px"><input type="checkbox" id="fmBoth"${localStorage.getItem('dws.fmBoth') === '1' ? ' checked' : ''}> Also list Winlink's version of the forms above</label>`;
     $('#wfSrc').innerHTML = s.busy ? esc(s.busy) + '…' : s.list.length ? `Winlink's forms: ${s.list.length}${s.version ? ', version ' + esc(s.version) : ''}, from ${esc(s.source || 'Winlink')}.${newer ? ` Winlink Express has ${esc(s.expressVersion)}.` : ''}<div class="row">${s.express ? `<button class="btn sm${newer ? ' primary' : ' ghost'}" type="button" data-wfget="import">Copy from Winlink Express again</button>` : ''}<button class="btn sm ghost" type="button" data-wfget="download">Download the newest</button></div>${tick}`
       : `<div class="wfget"><h2>Winlink's forms</h2><p style="margin:0">Add the forms Winlink Express uses: Red Cross, hospital, weather, radiograms and the states' own. They aren't part of CommsUnit, so get them once. After that they work without internet.</p>
@@ -86,6 +88,7 @@ const FMPICK = {
   }
 };
 $('#fmPane').addEventListener('input', e => { if (e.target.id === 'wfFind') FMPICK.render(); });
+$('#fmPane').addEventListener('click', e => { const s = e.target.closest('summary'), g = s && s.parentElement, c = g && g.dataset.cat; if (!c || !/^(ICS forms|Nets and Washington State)$/.test(c) || !$('#wfFind') || $('#wfFind').value.trim()) return; try { localStorage.setItem('dws.fmShut', JSON.stringify(FMPICK.shut().filter(x => x !== c).concat(g.open ? c : []))); } catch(x){ QUIET(x); } });   // before the browser rolls it, so open means it's about to close
 $('#fmPane').addEventListener('change', e => { if (e.target.id === 'fmBoth') { localStorage.setItem('dws.fmBoth', e.target.checked ? '1' : '0'); FMPICK.render(); } });
 $('#fmPane').addEventListener('click', e => {
   const t = e.target.closest('[data-start],[data-fav],[data-wfget],[data-wfclose],[data-wfreply],[data-wffull],[data-wfpaper]'); if (!t) return; e.preventDefault(); const d = t.dataset;

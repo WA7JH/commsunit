@@ -193,7 +193,7 @@ $('#drSave').onclick = async () => { try { await DRONES.save(); toast('Saved.');
 const WSF = ['CATHLAMET','CHELAN','CHETZEMOKA','CHIMACUM','ISSAQUAH','KALEETAN','KENNEWICK','KITSAP','KITTITAS','PUYALLUP','SALISH','SAMISH','SEALTH','SPOKANE','SUQUAMISH','TACOMA','TILLIKUM','TOKITAE','WALLA WALLA','WENATCHEE','YAKIMA'];
 const NAVSTAT = {0:'under way', 1:'at anchor', 2:'not under command', 3:'restricted in movement', 4:'constrained by draught', 5:'moored', 6:'aground', 7:'fishing', 8:'under way, sailing', 14:'emergency beacon (AIS-SART)'};
 // 3.59.0: your own type for a ship (e.mk), from its Name and type window: the map's icon for it, and what it's called.
-const SHIP_MINE = {tug:'Tug', fish:'Fishing', cargo:'Cargo', tanker:'Tanker', pass:'Passenger', wsfA:'Ferry', sail:'Sailing', pleasure:'Pleasure craft', hsc:'High-speed craft', pilot:'Pilot', dredge:'Dredger', sar:'Search and rescue', law:'Law enforcement', mil:'Military', cg:'Coast Guard cutter', cgIce:'Coast Guard icebreaker', cgBuoy:'Coast Guard buoy tender', hosp:'Hospital ship', other:'Other'};
+const SHIP_MINE = {tug:'Tug', fish:'Fishing', cargo:'Cargo', tanker:'Tanker', pass:'Passenger', wsfA:'Ferry', sail:'Sailing', pleasure:'Pleasure craft', hsc:'High-speed craft', pilot:'Pilot', wig:'Wing in ground craft', dredge:'Dredger', sar:'Search and rescue', law:'Law enforcement', mil:'Military', cg:'Coast Guard cutter', cgIce:'Coast Guard icebreaker', cgBuoy:'Coast Guard buoy tender', hosp:'Hospital ship', other:'Other'};
 function shipTypeName(e){
   const t = e.type;
   if (e.mk && SHIP_MINE[e.mk] && !(e.mk === 'wsfA' && (isWsf(e) || isKt(e)))) return SHIP_MINE[e.mk];
@@ -277,6 +277,8 @@ function isCg(e){
 function cgKind(e, tag){ return tag === 'cgIce' || tag === 'cgBuoy' ? tag : CG_MMSI[String(e.mmsi||'')] || CG_CLASS[cgName(e)] || 'cg'; }
 // WSF classes with two stacks (Issaquah, Super, Olympic); the rest have one.
 Object.assign(SHIP_ICONS, KT_ICONS);
+// 3.74.0: a wing in ground craft (an ekranoplan). Its lights and wake are its own (shipLights)
+SHIP_ICONS.wig = {n:'Wing in ground craft', fy:.6, ry:23.2, hw:9, sail:false, wig:true, b:'<path d="M10.6 14.2V9.6L4.2 11.2Q3 11.5 3 12.6V16.2Q3 17 3.9 16.9L10.6 16.4zM13.4 14.2V9.6L19.8 11.2Q21 11.5 21 12.6V16.2Q21 17 20.1 16.9L13.4 16.4z" fill="#E4ECF0" stroke="#10161B" stroke-width=".7" stroke-linejoin="round"/><path d="M3.4 14.9L10.4 14.5M20.6 14.9L13.6 14.5" stroke="#F97316" stroke-width="1.1"/><g fill="#6B7C88" stroke="#10161B" stroke-width=".35"><rect x="2.3" y="10.9" width="1.3" height="6.8" rx=".6"/><rect x="20.4" y="10.9" width="1.3" height="6.8" rx=".6"/><rect x="7.6" y="5.9" width="8.8" height="1.5" rx=".5"/><rect x="6.5" y="4.7" width="1.35" height="3.4" rx=".6"/><rect x="8.2" y="4.7" width="1.35" height="3.4" rx=".6"/><rect x="14.45" y="4.7" width="1.35" height="3.4" rx=".6"/><rect x="16.15" y="4.7" width="1.35" height="3.4" rx=".6"/></g><path d="M12 .6C13.3 1.7 13.9 3.6 13.9 5.4V15.6L12.9 22.2H11.1L10.1 15.6V5.4C10.1 3.6 10.7 1.7 12 .6z" fill="#F2F4F6" stroke="#10161B" stroke-width=".7"/><path d="M10.8 3.9Q12 2.9 13.2 3.9L13 5.1H11z" fill="#22303A"/><path d="M12 19.2L17.6 21.4V23.2L12 22.6L6.4 23.2V21.4z" fill="#F97316" stroke="#10161B" stroke-width=".6" stroke-linejoin="round"/><path d="M12 17.4V22.8" stroke="#10161B" stroke-width=".8" stroke-linecap="round"/>'};
 const WSF_TWO = new Set(['ISSAQUAH','KITTITAS','KITSAP','CATHLAMET','CHELAN','SEALTH','KALEETAN','YAKIMA','TOKITAE','SAMISH','CHIMACUM','SUQUAMISH']);
 function shipKind(e, role){
   if (e.mk && e.mk !== 'wsfA') return e.mk;
@@ -293,6 +295,7 @@ function shipKind(e, role){
   if (t >= 70 && t < 80) return 'cargo'; if (t >= 80 && t < 90) return 'tanker'; if (t >= 60 && t < 70) return 'pass';
   if (t === 52 || t === 31 || t === 32) return 'tug'; if (t === 30) return 'fish'; if (t === 37) return 'pleasure';
   if (t >= 40 && t < 50) return 'hsc'; if (t === 50) return 'pilot'; if (t === 35) return 'mil'; if (t === 33) return 'dredge';
+  if (t >= 20 && t < 30) return 'wig';
   return 'other';
 }
 // Ship lights (COLREGs), with the Running lights switch: under way = white masthead (forward; none under sail), red and green
@@ -306,13 +309,14 @@ function shipLights(e, still, v){
   const fy = v.fy, ry = v.ry, hw = v.hw;
   if (v.wsf) return `<g class="lt nv">${still || e.status === 1 ? lt(12, 5.4, ANCH, 1.3) + lt(12, 18.6, ANCH, 1.3) : lt(9.4, 5.4, '#ff3b3b', 1.1) + lt(14.6, 5.4, '#2bdc5a', 1.1) + lt(12, 18.6, '#fff', 1)}</g>`;
   if (still || e.status === 1) return `<g class="lt nv">${(e.len||0) >= 50 ? lt(12, fy+1.6, ANCH, 1.35) + lt(12, ry-.8, ANCH, 1.25) : lt(12, (fy+ry)/2, ANCH, 1.4)}</g>`;
+  if (v.wig) return `<path class="wake" d="M3 18.5Q2.4 23 .8 27.5M21 18.5Q21.6 23 23.2 27.5M5 19.5Q4.8 23 4 26M19 19.5Q19.2 23 20 26" fill="none" stroke="#fff" stroke-width=".8" stroke-dasharray="2 1" opacity=".8"/><g class="lt nv">${lt(3, 11.2, '#ff3b3b', .85) + lt(21, 11.2, '#2bdc5a', .85) + lt(12, 3.4, '#fff', .85) + lt(12, 22.4, '#fff', .75)}</g>` + (e.sog > 30 ? `<g class="hb">${lt(12, 12, '#ff3b3b', 1.3)}</g>` : '');   // flying low, as far as its speed can tell: a flashing red light
   let o = lt(12-hw+.5, fy+5.4, '#ff3b3b', .85) + lt(12+hw-.5, fy+5.4, '#2bdc5a', .85) + lt(12, ry-.5, '#fff', .75);
   if (v.hosp) return `<g class="lt nv">${o + lt(12, fy+3, '#fff', .85)}</g><g class="hb">${lt(12, fy+9.6, '#3B82F6', 1.1)}</g>`;   // a hospital ship under way: flashing blue (Geneva Conventions signal)
   if (!v.sail && !(e.status === 8)) o += lt(12, fy+3, '#fff', .85);
   if (e.type === 31 || e.type === 32) o += lt(12, fy+4.6, '#fff', .8) + lt(12, ry-2, '#FFD23A', .75);
   return `<g class="lt nv">${o}</g>`;
 }
-$('#shKey').innerHTML = [['wsfB','Washington State Ferries'],['cg','Coast Guard cutter'],['cgIce','Coast Guard icebreaker'],['cgBuoy','Coast Guard buoy tender'],['law','Law enforcement'],['hosp','Hospital ship'],['sar','Search and rescue'],['mil','Military'],['pass','Passenger'],['cargo','Cargo'],['tanker','Tanker'],['fish','Fishing'],['tug','Tug or towing'],['sail','Sailing'],['pleasure','Pleasure craft'],['hsc','High speed'],['pilot','Pilot'],['dredge','Dredging'],['other','Other or unknown']]
+$('#shKey').innerHTML = [['wsfB','Washington State Ferries'],['cg','Coast Guard cutter'],['cgIce','Coast Guard icebreaker'],['cgBuoy','Coast Guard buoy tender'],['law','Law enforcement'],['hosp','Hospital ship'],['sar','Search and rescue'],['mil','Military'],['pass','Passenger'],['cargo','Cargo'],['tanker','Tanker'],['fish','Fishing'],['tug','Tug or towing'],['sail','Sailing'],['pleasure','Pleasure craft'],['hsc','High speed'],['pilot','Pilot'],['wig','Wing in ground craft'],['dredge','Dredging'],['other','Other or unknown']]
   .map(([k,n]) => `<span><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">${SHIP_ICONS[k].b}</svg>${n}</span>`).join('') + '<span>Ships turn to their heading; stopped ships keep the last one. Coast Guard ships show their real colors (icebreakers red, buoy tenders black, cutters white), search and rescue hulls flash orange and white, law enforcement red and blue; hospital ships show a flashing blue light under way; ships you highlight get yellow rings.</span><span>With Running lights on: masthead, red and green sidelights and sternlight under way (WSF ferries: red and green on the leading bridge, white on the trailing one); white anchor lights at anchor or stopped; none when moored.</span>';
 const SHIPS = {
   cfg:null,

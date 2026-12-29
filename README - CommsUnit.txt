@@ -1017,6 +1017,41 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.74.0
+--------------------
+- Net Control is now called Control Station, everywhere on screen and in the guides.
+  Linking works with older versions as before.
+- Aircraft emergencies end by themselves when the aircraft stops sending the code. They
+  could stay on. A list of Recent emergencies keeps the last 30 days, also after a
+  restart (Configuration, Connections, Aircraft).
+- Lightning from a Tempest is checked against NOAA's lightning map before it counts.
+  Motors and switches set the sensor off too, so there could be hundreds of false ones.
+- The receive audio level moves for every packet. Those that came by way of a digipeater
+  that only says WIDE2 were left out.
+- Map pack: the command is for the area you last looked at on the map. It could come out
+  as a single point.
+- Winlink peer-to-peer listens on the radio you picked. It listened on the APRS radio.
+- Winlink page: Send as and Connect every are set here only, and How mail goes out is part
+  of Send/receive by. A gateway saved under Always use my gateway keeps working.
+- Winlink gateways: star the ones you use. They come first, and they're the only ones
+  CommsUnit connects to by itself. This replaces typing in approved frequencies;
+  those you typed before still count.
+- Pat, the Winlink program, is kept up to date by Update everything and by the Go-kit.
+- Tactical addresses follow Winlink's own rule (up to 24 characters).
+- Forms: the ICS forms group rolls up and stays that way, and every open form has a
+  Cancel or Close button.
+- ICS 309, Add this station's traffic: CommsUnit chat goes in without what was said.
+- GPS sky view in 3D: a dome over the station, or the Earth from space with each satellite
+  around it. Replay the last 3 hours, and see which parts of the sky are blocked.
+- Ships: an icon for a wing in ground craft, with a flashing red light above 30 knots.
+- The GPS is set up in one place, under Connections. Station uses it.
+- Network: Update everything gets the newest weather, map, aircraft registry, Light
+  List, Winlink gateways and Pat with one click.
+- Documentation has CommsUnit's own guides. They open without internet.
+- Ports for other programs says what to choose in the other program.
+- An aircraft marked because of who owns it says so, with the owner's name.
+- Traffic on the Station page is as tall as the left side, and narrow windows fit better.
+
 What's new in 3.73.0
 --------------------
 - Forms: ICS forms and Winlink's forms are one page now, called Forms. Start a form from

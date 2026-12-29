@@ -218,6 +218,19 @@ def main(browser, a, b):
         mine(nameAlways=True, kindAlways=True); wait(lambda: ship(pa) == ['PACIFIC HERON', 'Tug', 'tug'], 'yours did not win')
         a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': ''}); wait(lambda: ship(pa) == ['REAL NAME', 'Cargo', 'cargo'], 'back to AIS')
 
+    @check('a wing in ground craft has its own icon, and your own type wins')
+    def _():
+        kind = lambda: (ship(pa) or [])[1:]; ic = lambda: ev("()=>{const e=MAP.ents['sh:" + SHIP + "'];return e&&e.sog}")
+        try:
+            fakes.static = ('EKRANO', 22); wait(lambda: kind() == ['Wing in ground', 'wig'] and ic() == 12, f'slow: {ship(pa)}', 30)
+            fakes.kn = 62.0; wait(lambda: ic() == 62, f'fast: {ic()}', 30); assert kind() == ['Wing in ground', 'wig']
+            a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': 'tug', 'kindAlways': True}); wait(lambda: kind() == ['Tug', 'tug'], 'your own type did not win'); a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': ''})
+            assert ev("()=>{const v=SHIP_ICONS.wig,f=s=>shipLights({sog:s,status:0},s<.5,v);return [/class=\"hb\"/.test(f(62)),/class=\"hb\"/.test(f(12)),/class=\"wake\"/.test(f(12)),/class=\"wake\"/.test(f(0))]}") == [True, False, True, False]
+            fakes.static = ('REAL NAME', 70); wait(lambda: kind() == ['Cargo', 'cargo'], 'an ordinary ship', 30)
+            a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': 'wig', 'kindAlways': True}); wait(lambda: kind() == ['Wing in ground craft', 'wig'], 'picked by hand')
+        finally: fakes.kn = 12.0; fakes.static = ('REAL NAME', 70); a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': ''})
+        wait(lambda: kind() == ['Cargo', 'cargo'], 'back to AIS', 30)
+
     px = lambda d: Image.open(io.BytesIO(d)).convert('RGBA').getpixel((128, 128))
 
     @check('radar: rain keeps its colors, snow gets its own')
@@ -296,6 +309,76 @@ def main(browser, a, b):
         fakes.frozen = time.time(); t = time.time(); wait(lambda: st()['state'] == 'stale', 'a stopped list was not noticed', 45); assert time.time() - t > 25, 'too soon'
         wait(lambda: on() is None, 'old aircraft stayed on the map', 50); assert ev("()=>!!MAP.ents['ac:A11111']"), 'the aircraft from the other source went too'
         fakes.frozen = None; wait(lambda: st()['state'] == 'connected' and on() == 47.75, 'it did not come back'); a.api('/api/adsb', {**src, 'on': False, 'feeds': []})
+
+    @check('aircraft emergencies: over when the code stops, and kept in a list')
+    def _():
+        plane = lambda **k: {'hex': 'a33333', 'flight': 'TEST3', 'lat': 47.7, 'lon': -122.5, 'alt_baro': 9000, 'gs': 200, 'track': 90, 'seen': .2, 'seen_pos': .2, **k}
+        src = {'on': True, 'source': 'remote', 'host': '127.0.0.1', 'port': fakes.sbs, 'mode': 'sbs'}; ev("()=>{go('map');$('#mapAc').checked=true}")
+        bar = lambda: ev("()=>EMG.active.map(e=>e.label+' '+(acEmerg(e)||{}).text).join()"); log = lambda: a.api('/api/acemg')['list']
+        try:
+            fakes.planes = [plane(squawk='7700', emergency='general')]; a.api('/api/adsb', {**src, 'feeds': [{'id': 'j1', 'type': 'json', 'url': f'http://127.0.0.1:{fakes.web}/aircraft.json', 'on': True}]})
+            wait(lambda: bar() == 'TEST3 Emergency', 'no banner'); assert log()[0]['on'] and log()[0]['sq'] == '7700' and log()[0]['call'] == 'TEST3', log()
+            fakes.planes = [plane(squawk='1200')]; wait(lambda: bar() == '', 'a normal code did not end it', 10); wait(lambda: not log()[0]['on'], 'still listed as going on')      # the list leaves "emergency" out, as some feeders do
+            fakes.planes = [plane(squawk='7700')]; wait(lambda: bar() == 'TEST3 Emergency', 'no banner the second time'); assert len(log()) == 1, 'the same emergency twice'
+            fakes.planes = [plane()]; t = time.time(); wait(lambda: bar() == '', 'it stayed after the code stopped', 80); assert time.time() - t > 45, 'too soon'
+            r = wait(lambda: [x for x in log() if not x['on']], 'still going on')[0]; assert r['lat'] == 47.7 and r['alt'] == 9000 and not r['gone'], r
+            wait(lambda: ev("()=>/TEST3/.test($('#emgPast').textContent)&&!$('#emgPastLink').hidden"), 'not on the page'); assert os.path.exists(os.path.join(a.dir, 'aircraft-emergencies.json'))
+        finally: fakes.planes = []; a.api('/api/adsb', {**src, 'on': False, 'feeds': []})
+
+    @check('lightning from the Tempest is checked against NOAA')
+    def _():
+        a.api('/api/weather', {'wxOn': 'true', 'wxPort': str(free()), 'wxAtStation': 'false', 'wxLat': '47.6', 'wxLon': '-122.6'}); ev("()=>go('weather')")
+        st = lambda: a.api('/api/weather').get('strikes') or []; fakes.ltg = True
+        a.api('/api/weather', {'test': json.dumps({'type': 'evt_strike', 'evt': [int(time.time()), 9, 3848]})}); wait(lambda: st() and st()[-1][2] == 1, 'NOAA has lightning here, and it was not counted'); a.api('/api/weather', {'test': json.dumps({'type': 'obs_st', 'serial_number': 'ST-1', 'obs': [[int(time.time()), 0, 1, 2, 180, 3, 1010, 12, 70, 100, 1, 10, 0, 0, 9, 1, 2.6, 1]]})}); ev("()=>WXS.load(false)")
+        wait(lambda: ev("()=>/1 strike in 3 hours/.test($('#wxsCards').textContent)"), 'not on the page'); a.api('/api/weather', {'wxOn': 'false', 'wxAtStation': 'true', 'wxLat': '', 'wxLon': ''}); fakes.ltg = False
+
+    @check('Forms: groups roll up and stay so, search still finds, and Cancel asks only when something was typed')
+    def _():
+        ev("()=>{go('forms');FORMS.blank()}"); sel = '#wfList details[data-cat="ICS forms"]'; assert ev('s=>document.querySelector(s).open', sel)
+        pa.click(sel + ' summary'); wait(lambda: ev("()=>localStorage.getItem('dws.fmShut')") == '["ICS forms"]', 'not remembered'); ev('()=>FMPICK.render()'); assert not ev('s=>document.querySelector(s).open', sel)
+        pa.fill('#wfFind', '213 general'); assert pa.locator('#wfList [data-start="i:213"]').is_visible(); pa.fill('#wfFind', ''); assert not ev('s=>document.querySelector(s).open', sel); pa.click(sel + ' summary')
+        ev("()=>FORMS.newForm('213')"); pa.click('#fmCancel'); wait(lambda: ev('()=>!FORMS.cur&&FMPICK.on'), 'an untouched form did not close')
+        ev("()=>{FORMS.newForm('213');window.__yes=ASK.yes;window.__n=0;ASK.yes=async()=>{window.__n++;return window.__n>1}}"); pa.fill('#ff_7', 'typed'); pa.click('#fmCancel'); pa.wait_for_timeout(200); assert ev('()=>!!FORMS.cur&&window.__n===1'), 'what was typed is gone'
+        pa.click('#fmCancel'); wait(lambda: ev('()=>!FORMS.cur'), 'did not close'); ev('()=>{ASK.yes=window.__yes}')
+
+    @check('our guides open without internet, and a map pack is for the area last seen')
+    def _():
+        for n in ('user', 'quick'): assert a.raw('/api/guide?n=' + n)[:5] == b'%PDF-', n
+        ev("()=>go('map')"); pa.wait_for_function('()=>!!MAP.map'); ev("()=>MAP.map.setView([47.6,-122.6],10,{animate:false})"); pa.wait_for_timeout(500); ev("()=>go('setup')"); pa.wait_for_timeout(300); ev('()=>PACK.command()')
+        w, s_, e, n = [float(x) for x in ev("()=>$('#packCmd').textContent.split('--bbox=')[1]").split(',')]; assert w < -122.7 < -122.5 < e and s_ < 47.55 < 47.65 < n, (w, s_, e, n)
+
+    @check('Winlink page: Send as, how often and how mail goes out, and tactical addresses follow Winlink\'s rule')
+    def _():
+        a.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'tactical': ''}); opts = lambda: ev("()=>[...$('#wlAs').options].map(o=>o.text)"); redraw = lambda: ev("()=>{go('winlink');void WLM.status().then(()=>{WLM.st.pat=WLM.st.hasPassword=true;WLM.renderStat()})}"); redraw()
+        wait(lambda: opts() == ['W7TST (your callsign)', 'No tactical addresses set up'], 'not explained'); a.api('/api/winlink', {'action': 'settings', 'tactical': 'KARS-EOC'}); redraw(); wait(lambda: opts() == ['W7TST (your callsign)', 'KARS-EOC (tactical address)'], f'{opts()}')
+        ev("()=>{const e=$('#wlAs');e.value='KARS-EOC';e.dispatchEvent(new Event('change',{bubbles:true}))}"); wait(lambda: a.api('/api/winlink')['sendAs'] == 'KARS-EOC', 'Send as was not kept')
+        # one list for the way out: asking before a radio is in it, and a gateway saved by an older version stays until another way is picked
+        way = lambda: (lambda s: (s['via'], s['route']))(a.api('/api/winlink')); pick = lambda v: ev("v=>{const e=$('#wlVia');e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))}", v); ways = lambda: ev("()=>[...$('#wlVia').options].map(o=>o.value).slice(0,3)")
+        assert ways()[:2] == ['auto', 'ask'] and 'fixed' not in ways(), ways(); pick('ask'); wait(lambda: way() == ('default', 'ask'), f'ask: {way()}'); wait(lambda: ev("()=>$('#wlVia').value") == 'ask', 'ask is not shown')
+        a.api('/api/winlink', {'action': 'settings', 'route': 'fixed', 'fixedPath': 'telnet', 'fixedGw': 'K7KCR-10', 'fixedDial': ''}); redraw(); wait(lambda: ev("()=>[$('#wlVia').value,$('#wlVia').selectedOptions[0].text]") == ['fixed', 'Always K7KCR-10'], 'a saved gateway is gone')
+        pick('auto'); wait(lambda: way() == ('auto', 'auto'), f'auto: {way()}'); wait(lambda: 'fixed' not in ways(), 'still in the list')
+        ev("()=>WLM.goSettings()"); pa.wait_for_selector('#wsTac'); assert not ev("()=>!!($('#wsSendAs')||$('#wsAuto')||$('#wsRoute')||$('#wsFixedBox'))"), 'still in Configuration too'
+        a.api('/api/winlink', {'action': 'settings', 'tactical': 'KITSAPCOUNTY-SHELTER2'})
+        for bad in ('KAR5-EOC', 'AB', 'A' * 25):
+            try: a.api('/api/winlink', {'action': 'settings', 'tactical': bad}); raise AssertionError(bad + ' was taken')
+            except urllib.error.HTTPError: pass
+        pa.fill('#wsTac', ''); pa.click('#wsSave'); pa.wait_for_timeout(600)     # nothing left unsaved for the next check
+        a.api('/api/winlink', {'action': 'settings', 'call': '', 'tactical': ''})
+
+    gwf = lambda d: (os.makedirs(os.path.join(d, 'winlink'), exist_ok=True), open(os.path.join(d, 'winlink', 'gateways.json'), 'w').write(json.dumps({'ts': int(time.time() * 1000), 'list': [{'call': c, 'grid': 'CN87', 'km': km, 'az': '10', 'modes': 'Packet 1200', 'dial': dial, 'freq': dial, 'qual': '80', 'url': 'ax25:///' + c, 'kind': 'packet'} for c, km, dial in (('W7NEAR-10', 5, '145.050 MHz'), ('W7FAR-10', 40, '145.630 MHz'), ('W7FAR-10', 40, '145.690 MHz'))]})))
+
+    @check('Winlink gateways: a star puts one first in the list, on that frequency only')
+    def _():
+        gwf(a.dir)
+        lst = lambda: [(x['call'], x['dial'], x['star']) for x in a.api('/api/winlink', {'action': 'mail', 'op': 'gateways', 'args': {}})['result']['list']]; assert lst() and not any(x[2] for x in lst()), lst()
+        show = lambda: ev("()=>{go('winlink');WLM.st={...WLM.st,remote:false,via:'packet:t',paths:[{id:'packet:t',kind:'packet',name:'Test radio',ready:true}]};WLM.mode='gw';void WLM.gateways(false,true)}"); show(); rows = lambda: ev("()=>[...document.querySelectorAll('.wlgw tbody tr')].map(r=>[r.querySelector('.fs').textContent,r.children[1].querySelector('b').textContent,r.children[3].textContent.trim()])")
+        wait(lambda: len(rows()) == 3, f'the list: {rows()}'); assert rows()[0][:2] == ['☆', 'W7NEAR-10'], rows()
+        a.api('/api/winlink', {'action': 'settings', 'star': 'W7FAR-10', 'starKind': 'packet', 'starDial': '145.630 MHz', 'starOn': 'true'}); assert [x for x in lst() if x[2]] == [('W7FAR-10', '145.630 MHz', True)], lst()
+        pa.wait_for_timeout(700); show(); wait(lambda: rows()[0][:2] == ['★', 'W7FAR-10'] and '145.63' in rows()[0][2] and [r[0] for r in rows()[1:]] == ['☆', '☆'], f'not first: {rows()}')
+        a.api('/api/winlink', {'action': 'settings', 'star': 'W7FAR-10', 'starKind': 'packet', 'starDial': '145.630 MHz', 'starOn': 'false'}); assert not any(x[2] for x in lst()); ev("()=>{WLM.mode='';void WLM.status()}")
+        ev("()=>WLM.goSettings()"); pa.wait_for_selector('#wsTac'); assert not ev("()=>!!$('#wsApproved')"), 'still typed in'
+        a.api('/api/winlink', {'action': 'settings', 'approved': '145.050'}); ev("()=>WLM.settings()"); wait(lambda: pa.query_selector('#wsApprClr'), 'the older list is not mentioned'); ev("()=>$('#wsApprClr').click()"); wait(lambda: a.api('/api/winlink')['approved'] == '', 'not removed')
+        os.remove(os.path.join(a.dir, 'winlink', 'gateways.json'))
 
     @check('the shared map: PIN, items and weather')
     def _():
@@ -696,7 +779,7 @@ def main(browser, a, b):
         assert abs(x['lat'] - 47.6512) < 1e-4 and abs(x['lon'] + 122.6987) < 1e-4 and x['mode'] == 3 and x['inUse'] == 7, x
         assert {(s['s'], s['n']) for s in x['sats'] if s['use']} == {('G', 5), ('G', 12), ('G', 18), ('G', 25), ('R', 66), ('R', 76), ('R', 82)} and len(x['sats']) == 8, x['sats']
         p = a.api('/api/stationpos'); assert abs(p['lat'] - 47.6512) < 1e-4, ('the station did not move', p); wait(lambda: abs((ev('()=>MY.lat') or 0) - 47.6512) < 1e-4, 'the window did not follow')
-        ev("()=>{go('setup');CFM.show('radio');CONN.load();CFM.openSection('GPS')}"); wait(lambda: ev("()=>$$('#gpsSky .sat').length") == 8, 'no satellites drawn'); assert ev("()=>$('#gpsPanel').scrollWidth<=$('#gpsPanel').clientWidth+1"), 'too wide'
+        ev("()=>{go('setup');CFM.show('radio');CONN.load();CFM.openSection('GPS')}"); wait(lambda: ev("()=>$$('#skyBars [data-sat]').length") == 8, 'no satellites listed'); wait(lambda: ev("()=>SKY.drawn>2&&SKY.hits().length") == 8, 'no satellites drawn'); assert ev("()=>$('#gpsPanel').scrollWidth<=$('#gpsPanel').clientWidth+1"), 'too wide'
         # the small sky view in the top bar: the same satellites, and the bar is as tall as without it, on every page and width
         sky = lambda: ev("()=>{const b=$('#chipSky');return b.hidden?null:[b.innerHTML.replace(/<svg.*<\\/svg>/,'').replace(/<br>/g,' ').replace(/<[^>]*>/g,'').replace(/\\s+/g,' ').trim(),b.className.trim(),b.querySelectorAll('circle').length-2]}"); wait(lambda: sky() == ['3D fix 7 of 8', 'skyb', 8], f'the top bar: {sky()}')
         for w in (1920, 1366, 1100, 1000, 700, 390):
@@ -704,8 +787,14 @@ def main(browser, a, b):
             for g_ in ('station', 'map', 'setup', 'winlink'):
                 ev('p=>go(p)', g_); pa.wait_for_timeout(250); r = ev("()=>{const t=$('.top'),b=$('#chipSky'),x=b.getBoundingClientRect(),c=$('#chipClock').getBoundingClientRect(),m=t.getBoundingClientRect(),h=t.offsetHeight,k=t.className;b.hidden=true;t.className='top';const o=t.offsetHeight;b.hidden=false;t.className=k;return [h,o,x.width>0&&x.left>=m.left&&x.right<=m.right+1&&(x.right<=c.left+1||x.bottom<=c.top+7)]}"); assert r[0] <= r[1] and r[2], (w, g_, r)
                 if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + f'top-{w}-{g_}.png', clip={'x': 0, 'y': 0, 'width': w, 'height': 180})
-        pa.set_viewport_size({'width': 1366, 'height': 768}); ev("()=>go('station')"); pa.click('#chipSky'); wait(lambda: pa.is_visible('#gpsSky'), 'a click did not open the GPS window')
-        ev("()=>$('[data-sat=G12]').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); assert 'GPS 12: 55° above the horizon, toward the SE. Signal 44 dB, in use.' == pa.inner_text('#gpsInfo'), pa.inner_text('#gpsInfo')
+        pa.set_viewport_size({'width': 1366, 'height': 768}); ev("()=>go('station')"); pa.click('#chipSky'); wait(lambda: pa.is_visible('#skyCv'), 'a click did not open the GPS window')
+        pa.wait_for_selector('[data-sat=G12]'); ev("()=>$('[data-sat=G12]').click()"); say = lambda: (pa.inner_text('#skyWho').strip(), ev("()=>[...document.querySelectorAll('#skyKv dd')].map(x=>x.textContent)")); assert say()[0] == 'GPS 12' and say()[1][:4] == ['In use', '44 dB', '55°', 'SE 128°'], say()
+        # 3D: a click on one in the picture, all three views, the replay, the paths and blocked sky from what the host kept
+        ev("()=>{$('#skySpin').getAttribute('aria-pressed')==='true'&&$('#skySpin').click();SKY.view('flat')}"); pa.wait_for_timeout(1500); ev("()=>$('#skyCv').scrollIntoView({block:'center'})"); at = ev("()=>{const h=SKY.hits().find(x=>x[2]==='R82'),r=$('#skyCv').getBoundingClientRect();return [r.left+h[0],r.top+h[1]]}"); pa.mouse.click(*at); assert say()[0] == 'GLONASS 82', (at, say())
+        for v in ('space', 'dome'): ev('v=>SKY.view(v)', v); n = ev('()=>SKY.drawn'); wait(lambda: ev('()=>SKY.drawn') > n + 3, v + ' is not drawn'); assert len(ev('()=>SKY.hits()')) == 8
+        a.api('/api/gpsfeed', {'action': 'fakeSky', 's': 0}); wait(lambda: len(a.api('/api/gpssky')['shots']) > 12, 'nothing kept', 40); k = a.api('/api/gpssky'); assert [s[0] for s in k['shots'][-1]['s']][:2] == ['G5', 'G12'] and k['mins'] > 10
+        wait(lambda: a.api('/api/gpssky')['blocked'] == [[180, 10], [255, 10]] or a.api('/api/gpssky')['blocked'], 'a satellite with no signal is not noticed', 20); assert [180, 10] in a.api('/api/gpssky')['blocked'] and [120, 50] not in a.api('/api/gpssky')['blocked'], a.api('/api/gpssky')['blocked']
+        a.api('/api/gpsfeed', {'action': 'fakeSky', 's': 3600}); ev("()=>{void SKY.more();$('#skyBlock').click()}"); wait(lambda: 'Red: satellites' in pa.inner_text('#skyNote'), 'blocked sky does not say what it is'); ev("()=>$('#skyBlock').click()")
         wait(lambda: '7 satellites in use' in (ev("()=>($(`[data-conn='feed:GPS']`)||{}).textContent") or ''), 'no card')
         if os.environ.get('SHOT'): pa.set_viewport_size({'width': 1366, 'height': 1700}); pa.wait_for_timeout(500); pa.locator('#gpsPanel').screenshot(path=os.environ['SHOT'] + 'gps.png'); pa.set_viewport_size({'width': 1366, 'height': 768})
         # parked, the place holds still; on the move it follows, and the track grows
@@ -910,10 +999,29 @@ def main(browser, a, b):
                     with open(feed, 'a') as f: f.write(''.join(f'{s} audio level = {n}(20/20)   |||\n[0] {s}>APRS:>hi\n' for s, n in lv))
                 rec = rad()['rec']; mix = [('W7AA', 48), ('W7BB', 55), ('W7CC', 150), ('W7CC', 150), ('W7CC', 150), ('W7DD', 52), ('W7CC', 150), ('W7EE', 45), ('W7CC', 150), ('W7AA', 50)]
                 hear(*mix[:4], mix[5], *mix[6:]); wait(lambda: rad()['level'] == 50, 'no level'); time.sleep(1); assert rad()['rec'] == rec, 'one loud station moved it'
+                with open(feed, 'a') as f: f.write('Digipeater WIDE2 (probably BALDI) audio level = 61(14/14)    [NONE]   __|||____\n')     # the last hop was only a WIDEn: as the real Dire Wolf writes it
+                wait(lambda: rad()['level'] == 61, 'a packet by way of WIDE2 did not move the meter')
                 hear(('W7AA', 160), ('W7BB', 155), ('W7CC', 170)); wait(lambda: rad()['rec'] < rec, 'far too loud, and nothing happened'); assert 'went down' in rad()['note'], rad()
                 pc = c.page(browser); wait(lambda: ev("()=>$$('#trList .tag.rad').length>5", None, pc), 'its packets are not in Traffic'); assert ev("()=>$$('#rxRows .rrow').length", None, pc) == 2
                 hear(*[(s, 95) for s in ('W7AA', 'W7BB', 'W7CC', 'W7DD')]); wait(lambda: ev("()=>/only 1 bar/.test($('#rxRows').textContent)", None, pc), 'no word about the volume')
                 if os.environ.get('SHOT'): pc.click('#rh_ht1'); pc.screenshot(path=os.environ['SHOT'] + 'station.png')
+            finally: c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
+        @check('Winlink: peer-to-peer listens on the radio that was picked, and only a starred gateway is called by itself')
+        def _():
+            c = Copy('w', 'W7TST-1', conf='ADEVICE "USB One"\nCHANNEL 0\nMODEM 1200')
+            try:
+                dw, pat = os.path.join(c.dir, 'tools', 'direwolf'), os.path.join(c.dir, 'pat'); os.remove(dw)
+                with open(dw, 'w') as f: f.write('#!/bin/sh\nP=$(sed -n "s/^AGWPORT //p" "$(echo "$@" | sed "s/.*-c //;s/ .*//")")\necho "Ready to accept AGW client application 0 on port ${P:-8000}"\nexec sleep 600\n')
+                with open(pat, 'w') as f: f.write(f'#!/bin/sh\ncase "$*" in *--listen*) cp "$2" {c.dir}/seen.json; echo "$@" > {c.dir}/args; exec sleep 600;; esac\necho 0\n')
+                os.chmod(dw, 0o755); os.chmod(pat, 0o755)
+                c.api('/api/connections', {'list': [{'id': 'pk1', 'name': 'Packet radio', 'radio': 'd878', 'iface': 'sound', 'ptt': 'vox', 'adevIn': 'USB Two', 'adevOut': 'x', 'baud': '1200', 'functions': ['winlink'], 'modes': ['packet'], 'wlModes': ['packet']}]})
+                c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'patPath': pat, 'auto': '0'}); path = lambda: next((x for x in c.api('/api/winlink')['paths'] if x['id'] == 'packet:pk1' and x['ready']), None); p1 = wait(path, 'the packet radio never got ready', 30)
+                c.api('/api/winlink', {'action': 'settings', 'p2p': 'packet:pk1'}); seen = os.path.join(c.dir, 'seen.json'); wait(lambda: os.path.exists(seen) and os.path.getsize(seen) > 0, 'it never listened')     # the APRS TNC isn't running, and doesn't have to be
+                assert json.load(open(seen))['agwpe']['addr'] == f"127.0.0.1:{p1['agw']}", (json.load(open(seen))['agwpe'], p1['agw']); assert '--listen ax25' in open(os.path.join(c.dir, 'args')).read()
+                # by itself it calls only a starred gateway, on the frequency that was starred
+                c.api('/api/net', {'offline': True}); gwf(c.dir); star = lambda dial, on: c.api('/api/winlink', {'action': 'settings', 'star': 'W7FAR-10', 'starKind': 'packet', 'starDial': dial, 'starOn': on})['willGo']
+                assert c.api('/api/winlink')['willGo'] == '', c.api('/api/winlink')['willGo']; assert star('145.630 MHz', 'true') == 'Packet on Packet radio, W7FAR-10 (145.630 MHz)', c.api('/api/winlink')['willGo']; assert star('145.630 MHz', 'false') == ''
             finally: c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
 
     # Needs the real Dire Wolf (apt install direwolf), so the release build on Windows leaves it out

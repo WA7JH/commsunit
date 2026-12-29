@@ -10,7 +10,7 @@ Five short guides. The **[CommsUnit user guide](USER-GUIDE.md)** covers everythi
 
 1. [Set up your station](#1-set-up-your-station)
 2. [Link your stations](#2-link-your-stations)
-3. [Run Net Control](#3-run-net-control)
+3. [Run the Control Station](#3-run-the-control-station)
 4. [Send Winlink email](#4-send-winlink-email)
 5. [EOC staff: a one-page guide](#5-eoc-staff-a-one-page-guide)
 
@@ -121,7 +121,7 @@ Choose what each link shares, and in which direction, on its card.
 ![The top bar at Shelter 2: connected to the Kitsap EOC host](images/topbar-linked.jpg)
 
 - **Connected to: Kitsap EOC** is the services host: the one station that takes in APRS-IS and internet data for the rest. Green is good, amber means a problem, red means it can't be reached. It is chosen automatically.
-- **Become Net Control** takes charge of the net. See [Run Net Control](#3-run-net-control).
+- **Become Control Station** takes charge of the net. See [Run the Control Station](#3-run-the-control-station).
 - **Sign off** is for leaving the network. The others show when you signed off instead of a warning, and **Rejoin** catches you up on up to 7 days of forms, chat and changes.
 
 ### Good to know
@@ -132,40 +132,40 @@ Choose what each link shares, and in which direction, on its card.
 
 ---
 
-## 3. Run Net Control
+## 3. Run the Control Station
 
-Net Control is the one linked station in charge: it approves objects, holds the shared Winlink mailbox, and reviews what other stations send. Everything also works with no Net Control.
+The Control Station is the one linked station in charge: it approves objects, holds the shared Winlink mailbox, and reviews what other stations send. Everything also works with no Control Station.
 
-### Take Net Control
+### Take Control Station
 
 The button at the top of every page shows where it stands:
 
 | Button | Means |
 | --- | --- |
-| **Become Net Control** | Nobody holds it. Click to take it. |
-| **Request Net Control** | Another station holds it. Click to ask for it. |
-| **★ Net Control** | You hold it. |
-| **Release Net Control** | Someone asked. Release hands it over; **Keep it** says no. |
+| **Become Control Station** | Nobody holds it. Click to take it. |
+| **Request Control Station** | Another station holds it. Click to ask for it. |
+| **★ Control Station** | You hold it. |
+| **Release Control Station** | Someone asked. Release hands it over; **Keep it** says no. |
 
-![The top bar at Net Control](images/topbar-net-control.jpg)
+![The top bar at the Control Station](images/topbar-net-control.jpg)
 
-A **Backup Net Control** is chosen automatically. If Net Control can't be reached for 2 minutes, the backup takes over and every station is told.
+A **Backup Control Station** is chosen automatically. If the Control Station can't be reached for 2 minutes, the backup takes over and every station is told.
 
-### Your jobs at Net Control
+### Your jobs at the Control Station
 
-1. **Objects.** A shelter or road closure made at another station comes to you as a request: a pulsing marker on your map. Open it, then **Approve** or **Deny** with a note. In **Linked stations > Net Control**, set a trusted station to **publish automatically**.
+1. **Objects.** A shelter or road closure made at another station comes to you as a request: a pulsing marker on your map. Open it, then **Approve** or **Deny** with a note. In **Linked stations > Control Station**, set a trusted station to **publish automatically**.
 2. **Object callsign.** Set the call every station's objects go out under, such as the club call.
 3. **Winlink.** Your mailbox is everyone's. Messages from linked stations wait under **Winlink > Waiting for review**: **Approve and send**, or **Decline** with a note that goes back.
 4. **Stuck replies.** If a station claimed a Winlink message and walked away, **Release claim** frees it. Claims also end by themselves after 10 quiet minutes.
 
-![A message from Shelter 2 waiting for Net Control's review](images/winlink-review.jpg)
+![A message from Shelter 2 waiting for the Control Station's review](images/winlink-review.jpg)
 
 ### Hand it over
 
-- When someone requests it, click **Release Net Control**.
-- Leaving the network? **Sign off** passes Net Control to the backup.
-- Net Control is remembered across a restart. A Net Control that comes back after a takeover doesn't grab it back; it can request it.
-- An **unattended station** (Configuration > Station > Windows service) hands Net Control over by itself when another station asks.
+- When someone requests it, click **Release Control Station**.
+- Leaving the network? **Sign off** passes the Control Station to the backup.
+- The Control Station is remembered across a restart. A Control Station that comes back after a takeover doesn't grab it back; it can request it.
+- An **unattended station** (Configuration > Station > Windows service) hands the Control Station over by itself when another station asks.
 
 ---
 
@@ -179,8 +179,8 @@ A **Backup Net Control** is chosen automatically. If Net Control can't be reache
 2. **Winlink account:** your callsign with no SSID, such as `WA7JH`.
 3. **Password:** type it and **Save password**. It is encrypted on this computer and never shown, shared or backed up.
 4. **Tactical addresses:** your group's, such as `KARS-EOC`. Mail to them is fetched too.
-5. **Send as**, and **Connect every** (15 minutes is a good start).
-6. **Download Pat.** Then **Save**.
+5. **Download Pat.** Then **Save**.
+6. On the **Winlink** page: **Send as**, and **Connect every** (15 minutes is a good start).
 
 ![Configuration > Winlink](images/winlink-settings.jpg)
 
@@ -200,7 +200,7 @@ Packet needs the TNC running. CommsUnit keys the radio for VARA, as it does for 
 
 ### Let CommsUnit pick the way
 
-In **Configuration > Winlink**, **How mail goes out** is **Automatic** to start with: the internet first, then a post office, then VHF/UHF, then HF, trying the next way if one fails. List your **approved frequencies** (where the Winlink radio is left tuned and automatic control is allowed) and CommsUnit will use radio gateways there by itself. Otherwise it asks before any radio session. The Winlink page shows where waiting mail will go.
+On the Winlink page, **Send/receive by** is **Automatic** to start with: the internet first, then a post office, then VHF/UHF, then HF, trying the next way if one fails. Star a gateway under **Choose gateway** (only where automatic control is allowed for your license and band) and CommsUnit will use it by itself. Otherwise it asks before any radio session. The Winlink page shows where waiting mail will go.
 
 ### When the internet is down
 
@@ -208,15 +208,15 @@ Before an event, add your group's **Message Pickup Stations** in Configuration >
 
 Only one radio? In Configuration > Connections, on the APRS card, tick **Winlink packet too** or **Winlink VARA FM too**. On a KISS or Bluetooth TNC (UV-PRO, Mobilinkd, TH-D74/D75), **Winlink packet too** works with the radio tuned by hand: CommsUnit tells you when and where. CommsUnit pauses APRS for the session, tunes the radio to the gateway and back, then turns APRS on again.
 
-### When a Net Control is running
+### When a Control Station is running
 
-Every linked CommsUnit shares Net Control's mailbox:
+Every linked CommsUnit shares the Control Station's mailbox:
 
 - A green chip shows who else has a message open.
 - **Reply** claims the message. An **Owner** chip shows on every station, and Reply is locked for the others until you send, cancel, or go 10 minutes without typing.
-- Messages you write go to Net Control's **Waiting for review**, then out under its callsign or tactical address.
+- Messages you write go to the Control Station's **Waiting for review**, then out under its callsign or tactical address.
 
-![Net Control's shared Inbox: Shelter 2 owns the reply and the County EOC is reading](images/winlink-inbox.jpg)
+![The Control Station's shared Inbox: Shelter 2 owns the reply and the County EOC is reading](images/winlink-inbox.jpg)
 
 ### WLNK-1 from APRS
 
@@ -228,7 +228,7 @@ No internet or Pat? Open the **WLNK-1** conversation in **Messages**. The button
 
 ## 5. EOC staff: a one-page guide
 
-You don't need a license to use CommsUnit at the EOC. A licensed operator at Net Control checks and sends everything that goes out by radio or Winlink, under their call.
+You don't need a license to use CommsUnit at the EOC. A licensed operator at the Control Station checks and sends everything that goes out by radio or Winlink, under their call.
 
 ### What you can do
 
@@ -244,9 +244,9 @@ You don't need a license to use CommsUnit at the EOC. A licensed operator at Net
 
 1. **Winlink > New message.**
 2. **To:** an email address or a callsign. **Subject**, then the message.
-3. **Send to Net Control.** It waits under **Waiting for review** until the operator approves it. If it's declined, it comes back with a note saying why.
+3. **Send to the Control Station.** It waits under **Waiting for review** until the operator approves it. If it's declined, it comes back with a note saying why.
 
-![Writing a message at Shelter 2: it goes to Net Control for review](images/winlink-compose.jpg)
+![Writing a message at Shelter 2: it goes to the Control Station for review](images/winlink-compose.jpg)
 
 ### Answer a message without stepping on anyone
 
@@ -256,4 +256,4 @@ You don't need a license to use CommsUnit at the EOC. A licensed operator at Net
 
 ### Ask the operator
 
-Not sure who something should go to, or whether it's urgent? Use **CommsUnit chat** and send to Net Control.
+Not sure who something should go to, or whether it's urgent? Use **CommsUnit chat** and send to the Control Station.

@@ -33,12 +33,14 @@
         <div class="gpsbox" id="bGps" style="margin-bottom:12px"></div>
       </div>
       <div class="bm-gps">
-        <div class="fields roomy" style="margin-bottom:12px">
+        <div class="note tip" id="gGpsHave" hidden></div>
+        <div class="row" id="gGpsNone" style="margin-bottom:12px" hidden><button class="btn" type="button" id="gGpsAdd">Set up the GPS</button><span class="small muted">It's set up once, under Connections, and used here, on the map and for the clock.</span></div>
+        <div id="gGpsOld"><div class="fields roomy" style="margin-bottom:12px">
           <div class="field"><label class="l" for="gGpsPort">GPS receiver's COM port</label><select id="gGpsPort"></select></div>
           <div class="field"><label class="l" for="gGpsBaud">GPS speed</label><select id="gGpsBaud"><option value="">4800 (most GPS receivers)</option><option>9600</option><option>38400</option><option>115200</option></select></div>
         </div>
         <div class="gpsbox" id="gGpsCheck" style="margin-bottom:12px"></div>
-        <p class="hint" style="margin:-4px 0 12px">While the TNC runs, Dire Wolf reads this GPS itself, so other programs can't use the same COM port. Windows location can't feed Dire Wolf; live mode needs a GPS on a COM port.</p>
+        <p class="hint" style="margin:-4px 0 12px">While the TNC runs, Dire Wolf reads this GPS itself, so other programs can't use the same COM port. Windows location can't feed Dire Wolf; live mode needs a GPS on a COM port. <a href="#" id="gGpsMove">Set it up under Connections instead</a>, and CommsUnit shares it with the map, the clock and linked stations.</p></div>
       </div>
       <div class="fields" id="posFields">
         <div class="field bm-fixed"><label class="l" for="bLat">Latitude</label><input id="bLat" placeholder="47.5650"></div>
@@ -77,7 +79,7 @@
         <label class="check" id="svcTrayBox" hidden style="margin-top:10px"><input type="checkbox" id="svcTray"> Show a tray icon when I sign in</label>
         <label class="check" id="svcSignInBox" hidden style="margin-top:6px"><input type="checkbox" id="svcSignIn"> Open the window when I sign in, minimized</label>
         <label class="check" style="margin-top:6px"><input type="checkbox" id="svcUnatt"> Unattended station: nobody watches this screen</label>
-        <p class="hint" style="margin:2px 0 0 26px">Nothing waits for a click. It never becomes the Backup Net Control, hands Net Control over when another station asks, and shows no notices that need an answer. Every choice it makes goes in the log.</p>
+        <p class="hint" style="margin:2px 0 0 26px">Nothing waits for a click. It never becomes the Backup Control Station, hands the Control Station over when another station asks, and shows no notices that need an answer. Every choice it makes goes in the log.</p>
         <p class="hint" style="margin-top:8px">Windows asks an administrator to allow it. Closing the window leaves the station running; the tray icon or the CommsUnit shortcut opens it again.</p>
       </div>
       <div class="panel" id="sharePanel">
@@ -152,7 +154,7 @@
       <details style="margin-top:12px" id="packHow"><summary class="small">Make one for the area on the Map page</summary>
         <ol class="small" style="margin:8px 0 0;padding-left:20px;line-height:1.6"><li>Get the free <b>pmtiles</b> program for Windows from <a href="#" data-url="https://github.com/protomaps/go-pmtiles/releases">its download page</a> and unzip it. Pick the file with <b>Windows_x86_64</b> in its name; the ones with Darwin are for Macs and have no pmtiles.exe.</li>
         <li>On the Map page, zoom to the area you want, then come back here.</li>
-        <li>In the folder with pmtiles.exe, right-click, choose <b>Open in Terminal</b>, and paste this:<pre class="out" id="packCmd" style="margin:6px 0;white-space:pre-wrap;user-select:all"></pre><button class="btn sm" id="packCopy" type="button">Copy</button></li>
+        <li>In the folder with pmtiles.exe, right-click, choose <b>Open in Terminal</b>, and paste this:<div class="hint" id="packArea" style="margin-top:4px"></div><pre class="out" id="packCmd" style="margin:6px 0;white-space:pre-wrap;user-select:all"></pre><button class="btn sm" id="packCopy" type="button">Copy</button></li>
         <li>Choose the finished file above. If the date isn't found, use a newer one from <a href="#" data-url="https://maps.protomaps.com/builds">the list of maps</a>.</li></ol>
         <p class="hint" style="margin:6px 0 0">Map data is from OpenStreetMap, prepared by Protomaps. It's only downloaded when you run the command.</p></details>
     </div>
@@ -222,13 +224,15 @@
     <label class="check" style="margin-top:12px"><input type="checkbox" id="acTypeLookup" checked> Look up each aircraft's type online (hexdb.io) so it's drawn with the right shape</label>
     <p class="hint" style="margin:2px 0 0 26px">Each aircraft is looked up once and the answer is saved, so shapes work offline afterwards. Your feeder's own type codes (readsb or tar1090 aircraft lists) are used first. A Pi SkyHarbor Feeder (2.6.0 or newer) has types too, and they work without internet, also with this unticked. <span id="acTypeCount"></span></p>
     <h3 style="margin:16px 0 4px;font-size:14px">Emergency squawks</h3>
-    <p class="hint" style="margin:0 0 8px">Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700 (emergency), or broadcasting an ADS-B emergency, flash red on the map and raise a red banner at the top of CommsUnit with an alarm. Silence stops the sound for that aircraft; it keeps flashing until the code changes. While <b>Aircraft</b> is unticked on the Map page, there's no banner and no alarm.</p>
+    <p class="hint" style="margin:0 0 8px">Aircraft squawking 7500 (hijack), 7600 (radio failure) or 7700 (emergency), or broadcasting an ADS-B emergency, flash red on the map and raise a red banner at the top of CommsUnit with an alarm. Silence stops the sound for that aircraft; it keeps flashing until the aircraft stops sending the code: at once when it sends another, or a minute after the last time it was heard. While <b>Aircraft</b> is unticked on the Map page, there's no banner and no alarm.</p>
     <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
       <label class="check"><input type="checkbox" id="emgSound" checked> Sound the alarm</label>
       <label class="small" style="display:flex;align-items:center;gap:8px">Volume <input type="range" id="emgVol" min="0.05" max="1" step="0.05" value="0.6" style="width:140px"></label>
       <label class="check"><input type="checkbox" id="emgSkip7600"> No sound for 7600 (radio failure)</label>
       <button class="btn sm" id="emgTest">Test alarm</button>
     </div>
+    <h4 style="margin:12px 0 4px;font-size:13px" id="emgPastH">Recent emergencies</h4>
+    <div id="emgPast" class="small"></div>
     <h3 style="margin:16px 0 4px;font-size:14px">Send aircraft to APRS</h3>
     <p class="hint" style="margin:0 0 8px">Any aircraft can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the aircraft turns, climbs, descends or changes speed; parked aircraft slow down to every 30 minutes. At most 10 aircraft and ships are sent at once, and each counts toward the usual transmit limits.</p>
     <label class="check"><input type="checkbox" id="acsAuto"> Automatically send law enforcement, firefighting, medical and Coast Guard aircraft</label>
@@ -288,19 +292,28 @@
     <h2>GPS</h2>
     <p class="hint" id="gpsSrc" style="margin-top:-4px"></p>
     <div class="note warn" id="gpsNote" hidden></div>
-    <div class="fields" id="gpsPick" style="grid-template-columns:2fr 1fr auto auto;align-items:end">
+    <div class="fields" id="gpsPick">
       <div class="field"><label class="l" for="gpsCom">GPS receiver on this computer</label><select id="gpsCom"></select></div>
       <div class="field"><label class="l" for="gpsBaud">Speed</label><select id="gpsBaud"><option value="0">Find it</option><option>4800</option><option>9600</option><option>38400</option><option>115200</option></select></div>
       <button class="btn primary save" type="button" id="gpsSave">Save</button><button class="btn ghost" type="button" id="gpsRemove">Remove</button>
     </div>
-    <div class="gpsg" id="gpsLive">
-      <div class="gstack">
-        <div class="gb"><h3>Sky view</h3><svg class="gsky" id="gpsSky" viewBox="0 0 320 320" role="group" aria-label="Satellites overhead, north at the top"></svg>
-          <div class="gleg" id="gpsLeg"></div><div class="ginfo" id="gpsInfo" aria-live="polite"></div></div>
-        <div class="gb"><h3>Signal strength</h3><div class="gbars" id="gpsBars"></div></div>
-      </div>
+    <div class="sk3" id="sky3">
+      <section class="sk3m">
+        <div class="sk3c"><canvas id="skyCv" tabindex="0" role="img" aria-label="Satellites above the station, in 3D. Arrow keys turn the view, plus and minus zoom. The list beside it has every satellite."></canvas>
+          <div class="sk3v" id="skyViews" role="group" aria-label="View"><button type="button" data-v="dome">Sky dome</button><button type="button" data-v="space">From space</button><button type="button" data-v="flat">Flat</button></div>
+          <div class="sk3f"><b id="skyFix"></b><span id="skyUse"></span></div>
+          <div class="sk3z"><button type="button" id="skyIn" aria-label="Zoom in">+</button><button type="button" id="skyOut" aria-label="Zoom out">&minus;</button></div></div>
+        <div class="sk3b"><button class="btn" type="button" id="skyPlay">Replay</button><label class="sk3t"><input type="range" id="skyTm" min="-180" max="0" value="0" step="1" aria-label="Time" data-nosave><output id="skyTo">Now</output></label></div>
+        <div class="sk3b"><span id="skySys"></span><button class="btn" type="button" id="skyPaths">Paths</button><button class="btn" type="button" id="skyBlock">Blocked sky</button><button class="btn" type="button" id="skySpin">Turn slowly</button><button class="btn ghost" type="button" id="skyReset">Reset view</button></div>
+        <p class="hint" id="skyNote" hidden></p>
+      </section>
+      <aside><div class="gb"><div class="sk3w" id="skyWho"></div><dl id="skyKv"></dl></div><div class="gb"><h3>Signal strength</h3><div class="sk3l" id="skyBars"></div></div></aside>
+    </div>
+    <div class="gpsg even" id="gpsLive">
       <div class="gstack">
         <div class="gkv" id="gpsKv"></div>
+      </div>
+      <div class="gstack">
         <div class="gb"><h3>What to do with it</h3>
           <label class="gsw"><input type="checkbox" data-gps="follow" data-nosave><span><b>Follow me on the map</b><span class="hint">The station moves with the GPS. The grid square for Winlink and HF moves too.</span></span></label>
           <label class="gsw"><input type="checkbox" data-gps="smart" data-nosave><span><b>Smart beaconing</b><span class="hint" id="gpsBcn"></span></span></label>

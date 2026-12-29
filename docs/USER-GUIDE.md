@@ -6,7 +6,7 @@
 
 *Imagined by WA7JH · Built by Claude*
 
-CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.46. New to CommsUnit? The **[quick start guides](QUICK-START.md)** get you on the air in a few minutes, and cover linking stations, Net Control, Winlink and EOC staff.
+CommsUnit is a Windows program that runs the [Dire Wolf](https://github.com/wb2osz/direwolf) software TNC for you. Around it, it adds a station console: a live map with APRS stations, aircraft, ships, weather and lightning; APRS messaging and services; objects; APRS-IS; and the Dire Wolf tools. This guide covers version 3.46. New to CommsUnit? The **[quick start guides](QUICK-START.md)** get you on the air in a few minutes, and cover linking stations, the Control Station, Winlink and EOC staff.
 
 ![CommsUnit's map over Puget Sound](map.png)
 
@@ -131,7 +131,7 @@ Across the top of the window:
 - **A transmit indicator,** which lights while the radio is keyed.
 - **The Online pill (the globe):** gray while the internet works, amber with "Offline - using saved data" when it doesn't. Click it to open the Network page.
 - **The Local pill:** amber when a local source such as your aircraft feeder goes quiet, red when it can't be reached.
-- **When linked to other CommsUnits:** **Connected to: _host_** (the services host; click for details), **Sign off** (or **Rejoin** after signing off), and the Net Control button.
+- **When linked to other CommsUnits:** **Connected to: _host_** (the services host; click for details), **Sign off** (or **Rejoin** after signing off), and the Control Station button.
 - **Service:** green when this window is connected to CommsUnit running as a Windows service.
 - **TNC:** whether the TNC is running; click to start or stop it.
 - **A red emergency banner,** shown whenever an aircraft is squawking an emergency (see [Emergencies](#emergencies)).
@@ -202,7 +202,7 @@ The packet terminal's **Connection** list shows each radio by its connection nam
 
 - **Packet** on a connection runs in that connection's own copy of Dire Wolf (3.33), which CommsUnit writes the settings for, starts, and starts again if it stops. Changing one connection restarts only its own Dire Wolf, and there's no longer a limit of two packet radios besides APRS. If its sound card isn't plugged in, only that connection waits; APRS isn't affected. (Before 3.33 data radios were channels in direwolf.conf; the first save on the Connections page takes that section out of the file.)
 - **VARA** is EA5HVK's modem, installed separately. Since 3.33 CommsUnit makes each connection its own copy of VARA from the one you installed, in CommsUnit's own folder, with its own ports (28200 and up since 3.46.3, because VARA can't keep a port above 32767) and the connection's sound card. The copy's settings start from yours, so your registration and callsign carry over (on this computer; CommsUnit never reads them out or sends them anywhere), and VARA's own push to talk is turned off: CommsUnit keys the radio when VARA asks. VARA HF and VARA FM both default to the same ports, so every copy gets its own command, data, KISS and (VARA FM) scan ports. **Use a copy I made myself** in the editor still takes a copy you made by hand, with its port, set up in its own window as before. CommsUnit opens VARA, minimized, for a Winlink session or a call, and closes it after (3.47.1). For VARA FM, choose **FM System** (NARROW or WIDE) in **Name and save** too (3.56); a copy you made yourself keeps its own. To let other stations call you by VARA, open the connection with **Change**, go to **Name and save**, and tick **Keep VARA running so other stations can call me**.
-- **Ports for other programs** (3.33): one connection at a time shares the standard ports (AGWPE 8000, KISS 8001), for programs like YAAC or Winlink Express: the APRS connection unless you pick another, or none. CommsUnit's own links use private ports, under **Advanced: CommsUnit's own ports** (3.46.3): Dire Wolf links from 47100 and VARA copies from 28200. Leave those alone unless another program uses one. The ports of the VARA you installed (8300, 8301) are never used by CommsUnit's copies.
+- **Ports for other programs** (3.33): one connection at a time shares the standard ports (AGWPE 8000, KISS 8001), for programs like YAAC or Winlink Express (**How to use another program with CommsUnit's radio**, there, says what to choose in the other program): the APRS connection unless you pick another, or none. CommsUnit's own links use private ports, under **Advanced: CommsUnit's own ports** (3.46.3): Dire Wolf links from 47100 and VARA copies from 28200. Leave those alone unless another program uses one. The ports of the VARA you installed (8300, 8301) are never used by CommsUnit's copies.
 - **Transmit tone** (3.46.3): on a connection's card, or on the editor's **Test** step. It keys the radio and plays a steady 1500 Hz tone for up to 10 seconds, so you can check power, SWR and ALC and set the level. Put the radio on a clear frequency, into an antenna or dummy load, and tick the box first. The **Transmit level** slider works while the tone plays; it's the sound card's level in Windows, which is what packet transmits through. VARA has its own **Drive Level** in its settings, on top of it. On Icom radios the power, SWR and ALC show in CommsUnit, and the tone stops by itself if SWR reaches 3. On other radios, watch the radio's own meter. Aim for little or no ALC.
 - **The radio's data mode** (3.46.3): on Icom radios with CAT, CommsUnit notes the radio's mode, filter and frequency before a Winlink session or a transmit test, sets USB-D (VARA HF, ARDOP, 300 baud packet) or FM-D (VARA FM, 1200 and 9600 baud), and puts everything back after, also after **Stop** or a failure. If the radio doesn't go to the data mode, nothing is transmitted. On other radios, set the data mode yourself.
 - **TX delay and TX tail** (3.46.3): per radio, in the editor's last step. TX delay is the time the radio gets to start transmitting before the packet begins (300 ms unless you change it); TX tail is how long it keeps transmitting after. APRS and Winlink packet on one radio share one pair. VARA has its own.
@@ -258,18 +258,18 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **Linked stations.** The table under Other CommsUnits lists every CommsUnit in the mesh, including ones reached through another: how it's reached (direct, or via which station and how many hops), when it was last heard from, its internet (and how quickly it reaches the internet), and what it's running. Stations share this every 30 seconds.
 - **3.0 and newer only.** Linking changed in 3.0. A station on an older version is refused, and its card says both need 3.0 or newer.
 - **Services host (3.1, 3.2).** Exactly one linked CommsUnit hosts what's shared between CommsUnits; today that's APRS-IS: it takes in APRS-IS and shares it with the rest, so it never arrives twice. It's chosen automatically: the station that reaches the internet fastest (within 20% counts as a tie), then the one with the fewest hops to every other station, then a fixed station ID. The chosen station shows a notice with **Decline**; another station with internet then takes over. If nobody else has internet, the station that declined is warned that the linked stations get no APRS-IS. A gateway stays until it goes away, declines, or another station has been clearly better for 5 minutes. The Linked stations table marks the gateway, and on the map APRS-IS shows as "From APRS-IS (through Field 1)". The gateway runs an APRS-IS feed even if its own Internet connection is off. No other station shares APRS-IS.
-- **CommsUnit chat (3.1; called Station chat before 3.22).** Typed messages between the operators at linked CommsUnits, on its own page (it appears once linking is on). Send to **Everyone** or to one station, even one reached through another. Each message shows when it's delivered, and to whom. Messages are kept for 7 days, so a station that was off or out of reach gets them when it links again.
-  - **Choosing the host yourself (3.2).** A station can tick **Host services here**, or Net Control can assign one (Net Control's choice wins). The chosen station checks itself every minute: internet works, an APRS-IS login works, it can reach every linked CommsUnit, and its location is set. While it passes, it hosts; if a check fails, the automatic choice takes over and the Linked stations table says the chosen host's checks are failing.
-- **Net Control (3.2).** The button at the top of every page shows where Net Control stands: **Become Net Control** while nobody holds it, **Request Net Control** when another station does, and **★ Net Control** on the station that holds it. When someone asks, Net Control's button turns into **Release Net Control** (with **Keep it** in a notice); releasing hands it over. A **Backup Net Control** is chosen automatically (the station that reaches the others in the fewest hops) and can decline. If Net Control can't be reached for 2 minutes, the backup takes over, every station is told, and a new backup is chosen. A Net Control that comes back after a takeover doesn't take it back; it can request it. Net Control is remembered across a restart.
-- **Object callsign (3.2).** Net Control can set the callsign every station's objects go out under, such as the club call KC7Z; each station's object list then says "Your objects are being sent as KC7Z". It carries over when Net Control changes hands. With no Net Control, each station can choose its own (Linked stations, Net Control). Sending to APRS-IS still needs the station's own callsign and passcode, so objects sent there under another call are refused by APRS-IS.
+- **CommsUnit chat (3.1; called Station chat before 3.22).** Typed messages between the operators at linked CommsUnits, on its own page (it appears once linking is on). Send to **Everyone** or to one station, even one reached through another. Each message shows when it's delivered, and to whom. A station that was off or out of reach for up to 7 days gets what it missed when it links again. On your own computer the last 3,000 messages stay in the list. A message to one station shows only at the two ends, but the stations that pass it along keep a copy for up to 7 days.
+  - **Choosing the host yourself (3.2).** A station can tick **Host services here**, or Control Station can assign one (the Control Station's choice wins). The chosen station checks itself every minute: internet works, an APRS-IS login works, it can reach every linked CommsUnit, and its location is set. While it passes, it hosts; if a check fails, the automatic choice takes over and the Linked stations table says the chosen host's checks are failing.
+- **Control Station (3.2).** The button at the top of every page shows where the Control Station stands: **Become Control Station** while nobody holds it, **Request Control Station** when another station does, and **★ Control Station** on the station that holds it. When someone asks, the Control Station's button turns into **Release Control Station** (with **Keep it** in a notice); releasing hands it over. A **Backup Control Station** is chosen automatically (the station that reaches the others in the fewest hops) and can decline. If the Control Station can't be reached for 2 minutes, the backup takes over, every station is told, and a new backup is chosen. A Control Station that comes back after a takeover doesn't take it back; it can request it. The Control Station is remembered across a restart.
+- **Object callsign (3.2).** The Control Station can set the callsign every station's objects go out under, such as the club call KC7Z; each station's object list then says "Your objects are being sent as KC7Z". It carries over when the Control Station changes hands. With no Control Station, each station can choose its own (Linked stations, Control Station). Sending to APRS-IS still needs the station's own callsign and passcode, so objects sent there under another call are refused by APRS-IS.
 - **Objects to APRS-IS through the services host (3.5).** A linked station that can't reach APRS-IS itself (no internet, or not logged in) hands its APRS-IS objects to the services host. If the host has a club or group call under **Also send as**, they go out under that call. Otherwise they go out under the station's own call, using the passcode saved in that station's Internet (APRS-IS) section; without one, the station gets a message asking for it. Radio isn't affected.
-- **Objects through Net Control (3.3).** While a station is Net Control, an object made or changed at any other station goes to Net Control as a request, and the object list says so. Net Control chooses, per station (Linked stations, Net Control), whether that station's objects **publish automatically** or **need approval**. A request needing approval shows on Net Control's map as a pulsing marker at the object's spot: open it to **Approve** or **Deny** (with a note saying what to change). A denied object comes back to the station that sent it with the note and a **Change and resend** button; a waiting one can be **cancelled**. Removing a published object is a request too. Net Control also chooses how published objects go out (by radio, to APRS-IS through the services host, both, or only on the linked maps) and which station sends them on the air: the station nearest the object with its TNC running, the station that asked, or Net Control itself. Every linked map shows the published object as Net Control's. Requests and published objects are kept for 7 days and catch up after an outage; if Net Control changes, waiting requests go to the new one. With no Net Control, objects work as before.
+- **Objects through the Control Station (3.3).** While a station is the Control Station, an object made or changed at any other station goes to the Control Station as a request, and the object list says so. The Control Station chooses, per station (Linked stations, Control Station), whether that station's objects **publish automatically** or **need approval**. A request needing approval shows on the Control Station's map as a pulsing marker at the object's spot: open it to **Approve** or **Deny** (with a note saying what to change). A denied object comes back to the station that sent it with the note and a **Change and resend** button; a waiting one can be **cancelled**. Removing a published object is a request too. The Control Station also chooses how published objects go out (by radio, to APRS-IS through the services host, both, or only on the linked maps) and which station sends them on the air: the station nearest the object with its TNC running, the station that asked, or Control Station itself. Every linked map shows the published object as the Control Station's. Requests and published objects are kept for 7 days and catch up after an outage; if the Control Station changes, waiting requests go to the new one. With no Control Station, objects work as before.
 - **APRS messages across linked stations (3.6).** A message addressed to a linked station reaches it wherever it was heard: by its own radio, by another linked station's radio, or from APRS-IS through the services host (which adds the linked stations' calls to its APRS-IS filter). The ack goes back the way the message came: by radio from the linked station that heard it (as third-party traffic from that station's own call, carrying yours inside), or to APRS-IS through the host (under your call with your passcode, or as third-party traffic). Replies in that conversation go back the same way; if that route goes away, they fall back to your own radio, then APRS-IS.
 - **Services host chip (3.6).** The top bar on every linked station shows the host: **Connected to: WA7JH** (green when reachable, amber when its last answer was a problem, red when it can't be reached or nobody can host), or **Hosting for 2 stations** on the host. An arrow flashes when data goes to (or arrives at) the host; hovering shows what was sent last, how much in the last 10 minutes, and the last answer. Clicking it opens the Services host section. Since 3.24 the host gets no notice that waits for a click: a message says it's now the host, and **Decline** is in the Services host section the chip opens.
 - **Internet data through the services host (3.8).** A linked station without internet gets map tiles, weather radar, lightning and warnings through the services host, over the links. The Online pill says **Internet through HOSTNAME**, and the Network page shows how much came through. Only those services are fetched for other stations, never other websites. Working offline (your choice) turns this off too.
 - **FAA registry and Light List from the services host (3.9).** A linked station without them, or with an older copy, gets the host's copy over the links in the background, compressed and in pieces; if the copy is interrupted, it picks up where it stopped. Map, chat, forms and messages go first. The Network page shows the progress ("FAA registry from Kitsap EOC: 40%") and the date of the copy. The Light List comes over only when the host's covers this station's Coast Guard districts.
 - **Shared tags and tactical names (3.9).** Aircraft tags, ship tags, ship names and types (3.59) and tactical names are shared with linked CommsUnits. Your own lists stay as they are (**My tags**); under each list, **Shared tags** shows the other stations' entries, who made them and when. **Change** or **Remove** on a shared entry changes it on every station, including the one that made it. End a line with `private` to keep it on your station only. If your tag and a shared tag disagree, yours shows on your map. A station that was offline gets the current lists when it reconnects.
-- **Signing off (3.9).** **Sign off** in the top bar (shown only while linked), or **Sign off…** under Linked stations, is for an operator leaving for somewhere off the network. If this station is Net Control, Net Control goes to the backup (or is released when there's none); a backup declines, and a services host hands on. The other stations show **Signed off at 09:15 by WA7JH** instead of a "not reachable" warning, and leave it out of the elections. Pairings stay. **Rejoin** brings it back and catches it up on forms, chat, highlights, tags and object changes from up to 7 days; the map picture covers the usual 2 hours. A signed-off station stays signed off after a restart.
+- **Signing off (3.9).** **Sign off** in the top bar (shown only while linked), or **Sign off…** under Linked stations, is for an operator leaving for somewhere off the network. If this station is the Control Station, the role goes to the backup (or is released when there's none); a backup declines, and a services host hands on. The other stations show **Signed off at 09:15 by WA7JH** instead of a "not reachable" warning, and leave it out of the elections. Pairings stay. **Rejoin** brings it back and catches it up on forms, chat, highlights, tags and object changes from up to 7 days; the map picture covers the usual 2 hours. A signed-off station stays signed off after a restart.
 - **Forms (3.8).** See [Forms](#forms).
 
 ### Your radio and interface
@@ -351,7 +351,7 @@ The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't 
 Your location is set under **Station**, with your callsign. It can come from:
 
 - **A fixed location:** typed in, a grid square, an address, read once from a GPS, or **Pick on the map** (3.36): click the map or drag the pin, then **Use this spot**. It shows the latitude, longitude and grid square as you go, and works on saved map tiles without the internet.
-- **For a mobile station,** live from a GPS receiver on a COM port. CommsUnit then sends tracker beacons (Dire Wolf did before 3.29), with SmartBeaconing or on a fixed schedule. Dire Wolf needs that COM port to itself while the TNC runs.
+- **For a mobile station,** live from a GPS receiver on a COM port. CommsUnit then sends tracker beacons (Dire Wolf did before 3.29), with SmartBeaconing or on a fixed schedule. The GPS is set up once, under Connections, and used here too (3.74). If you had set a COM port here before, it still works.
 
 **Read position** works with Windows location, or with a GPS receiver on a COM port such as a USB GPS puck.
 
@@ -413,7 +413,9 @@ A USB GPS receiver gives CommsUnit your position and the exact time, with no int
 
 - **In the top bar (3.69):** a small sky view, left of the clock, with the fix and the satellites in use out of those in view. Filled dots are in use. It has an amber ring when there's no fix and a red one when the GPS is unplugged or not working. Click it for the GPS window. In a narrow window it shows without the words. It's only for a GPS on this computer, not one shared by a linked CommsUnit.
 - **Unplugged (3.68.1):** plug the GPS back in and it starts by itself. In another USB socket Windows usually gives it another COM port; CommsUnit finds it there and moves to it. Some GPS receivers use a USB chip that radio cables use too. CommsUnit won't open such a port by itself, because that could key a radio: press **Use COM…** on the GPS card if it's the right one. With two of the same kind plugged in, pick it yourself.
-- **Sky view:** every satellite the receiver sees, with north at the top. The middle is straight up and the edge is the horizon. Filled ones are in use. Click one for its height, direction and signal.
+- **Sky view (3D since 3.74):** every satellite the receiver sees. **Sky dome** shows them over the station, **From space** shows the Earth with each satellite around it, and **Flat** has straight up in the middle and the horizon at the edge. Filled ones are in use. Drag to turn it, or use the arrow keys; **+** and **−** zoom. Click a satellite, or its line under Signal strength, for its height, direction, signal and distance. The distance is worked out from the usual height of its orbit, so it's approximate.
+- **Replay and Paths:** CommsUnit keeps the last 3 hours, one reading a minute, while it runs. **Replay** plays them back; **Paths** draws the last 2 hours behind each satellite. After a restart it starts over.
+- **Blocked sky:** marks in red where satellites have had little or no signal most of the time, often a building, trees or a hill. It takes an hour or more at one place, gets better the longer it listens, and starts over when the station moves more than 100 meters.
 - **Follow me on the map:** the station moves with the GPS, everywhere CommsUnit uses its position: the map, beacons, distances, and the grid square for Winlink and HF. Parked, it holds still instead of wandering. If the fix is lost, the last good place stays. While you drive, the map moves to keep you in view, unless you've just dragged it.
 - **Smart beaconing:** your position beacon goes out by speed (every 1½ minutes at 60 mph, up to 10 minutes when slow), at each turn, and every 30 minutes when parked. It uses the position beacon under **APRS**, by radio or internet, so that has to be on. Off, the beacon keeps its usual schedule, still from where you are.
 - **Record my track:** off at first. **Save my track** writes a GPX file, which nearly every mapping program can open. Tracks stay on this computer for 30 days.
@@ -514,7 +516,7 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 ### Winlink email
 
-![The shared Winlink mailbox at Net Control, with Owner and Reading chips](images/winlink-inbox.jpg)
+![The shared Winlink mailbox at the Control Station, with Owner and Reading chips](images/winlink-inbox.jpg)
 
 **Winlink**, in the side menu, is a Winlink mailbox. **Pat**, the free Winlink client by LA5NTA, does the Winlink sessions; CommsUnit downloads it, sets it up and runs it for you.
 
@@ -522,15 +524,13 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 - **Winlink account:** your callsign, with no SSID.
 - **Password:** saved encrypted on this computer. It's never shown again and never sent to linked stations. It goes only into full backups and Go Mobile files, which are locked with your password. Pat gets it only while a session runs.
-- **Tactical addresses:** for example `KARS-EOC`. Mail to them is fetched too, and you can send as them.
-- **Send as:** the address your messages go out under.
-- **Connect every:** how often CommsUnit connects by itself to get and send mail, from 5 minutes to 2 hours, or **Only when I click**. It's also on the Winlink page, under the button (3.49).
-- **Download Pat:** gets the newest Windows build of Pat from its GitHub page. Or type the path to a `pat.exe` you already have.
+- **Tactical addresses:** for example `KARS-EOC`. Mail to them is fetched too, and you can send as them. Winlink's rule (3.74): 3 to 24 characters, at least 3 letters first, then, if you like, a dash and letters or numbers. Register each one with Winlink first.
+- **Pat:** **Download Pat** gets the newest Windows build from its GitHub page. After that, **Update everything** on the Network page keeps it up to date, and the Go-kit carries it (3.74). **Use a pat.exe I already have** is for your own copy, which you update yourself.
 
 **Folders:**
 
 - **Inbox:** mail you received. Unread mail is gold.
-- **Waiting for review:** messages from linked stations, waiting for Net Control.
+- **Waiting for review:** messages from linked stations, waiting for the Control Station.
 - **Outbox:** goes out with the next session. **Send/receive** runs one now.
 - **Sent** and **Archive**.
 
@@ -542,22 +542,24 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 **Send/receive by** decides for everything: the button, new mail and the timer.
 
-- **Default** follows **How mail goes out** in Configuration > Winlink.
+- **Automatic** tries the ways out in order (below). **Automatic, ask before radio** does too, but asks you before a radio transmits.
 - **Automatic**, **Internet** or **Post office** send by themselves that way. New mail goes out within a minute when the timer is on.
 - **One of your radios:** nothing goes by the internet. Mail waits in the Outbox until you connect, or until the timer does (below).
 - A way that can't be used right now is gray and says why.
+
+**Send as,** in the same box, is the address a new message comes from: your callsign, or one of your tactical addresses. You can pick another one while writing. Use a tactical address when replies should go to a place, like an EOC, whoever is on duty there.
 
 **Connect every (3.49),** under the button, is the timer. Pick how often to connect to get and send mail; the line below it shows when the next connection is. Changing the time, or the way under Send/receive by, starts the wait again. With **Only when I click**, new mail waits in the Outbox too.
 
 With a radio picked, the timer calls the last gateway that worked on that radio, and only when all of this is true. Otherwise it doesn't transmit, and the line says why:
 
-- The gateway's frequency is under **Frequencies approved for automatic radio sessions** in **Configuration > Winlink**.
-- **How mail goes out** isn't set to ask before any radio session (an unattended station doesn't ask).
+- The gateway is starred under **Choose gateway**.
+- **Automatic, ask before radio** wasn't the last automatic way picked (an unattended station doesn't ask).
 - CommsUnit can use the radio now, and it isn't a TNC radio you tune by hand.
 
-It makes one call each time; if the call fails, it waits for the next time. A station using Net Control's shared mailbox doesn't show the timer, because Net Control runs the sessions.
+It makes one call each time; if the call fails, it waits for the next time. A station using the Control Station's shared mailbox doesn't show the timer, because the Control Station runs the sessions.
 
-With a radio picked, the button connects to the last gateway that worked on that radio and names it, such as **Connect to KD7WDG**. **Choose gateway** opens the list. Until a gateway has worked, the button opens the list too. With **Default** or **Automatic** and no internet, the button offers the last gateway that worked on any of your radios.
+With a radio picked, the button connects to the last gateway that worked on that radio and names it, such as **Connect to KD7WDG**. **Choose gateway** opens the list. Until a gateway has worked, the button opens the list too. With **Automatic** and no internet, the button offers the last gateway that worked on any of your radios.
 
 **Over the internet,** **Send/receive** runs a session with the Winlink servers, and the timer runs them on the schedule you set.
 
@@ -572,16 +574,17 @@ With a radio picked, the button connects to the last gateway that worked on that
 - **Packet** needs the TNC running.
 - Radio sessions you start with Connect run whatever the settings below say.
 
-**How mail goes out (3.26),** in Configuration > Winlink:
+**How mail goes out (3.26).** Until 3.74 this was a setting in Configuration > Winlink. It's now part of **Send/receive by** on the Winlink page:
 
 - **Automatic:** CommsUnit tries the ways out in order: the internet, a post office on your LAN or mesh, VHF/UHF gateways (packet, then VARA FM), then HF (VARA HF, ARDOP). Gateways are ranked by distance and by how your sessions with them went. If a way fails, the mail waits in the outbox and CommsUnit tries the next way a few minutes later (3 to 15 minutes, growing each time).
-- **Always use my post office or gateway:** for groups that assign one. Pick the way out, the gateway and its frequency.
-- **Ask me before any radio session:** the internet and a post office are used by themselves; before a radio session the Winlink page asks you to tune the radio and choose a gateway.
-- **Frequencies approved for automatic radio sessions:** a radio session that nobody started by clicking Connect runs only on a frequency listed here, where the Winlink radio is left tuned. List only frequencies where you've checked that automatic control is allowed for your license and band. With none listed, CommsUnit asks instead (an unattended station just waits).
-- **Post office:** the address of an RMS Relay set up as a local post office (host:port). Automatic tries it right after the internet.
+- **Automatic, ask before radio:** the internet and a post office are used by themselves; before a radio session the Winlink page asks you to tune the radio and choose a gateway.
+- **Stars (3.74):** a radio session that nobody started by clicking Connect goes only to a gateway you've starred. On the Winlink page, pick a radio, click **Choose gateway**, and click the ☆ beside a gateway. Starred ones come first in the list. Star only gateways where you've checked that automatic control is allowed for your license and band; if CommsUnit can't tune the radio, leave it tuned to that gateway. With none starred, CommsUnit asks instead (an unattended station just waits). Before 3.74 you typed in approved frequencies: those still count, and Configuration > Winlink has a button to remove them.
+- **Post office,** in Configuration > Winlink: the address of an RMS Relay set up as a local post office (host:port). Automatic tries it right after the internet.
 - **Working offline** (the Network page) also stops Winlink's internet sessions.
 
-On the Winlink page, **Default** under **Send/receive by** uses this setting, and the line above the button says how many messages are waiting and where they will go. When only a radio path is left and nothing is approved, a question at the top of the page offers the gateways to use.
+If your group assigns one gateway, pick that radio under Send/receive by and connect to the gateway once: the button remembers it. A gateway saved before 3.74 under "Always use my post office or gateway" stays in the list until you pick another way.
+
+The line above the button says how many messages are waiting and where they will go. When only a radio path is left and no gateway is starred, a question at the top of the page offers the gateways to use.
 
 **When the internet is down: radio-only and Message Pickup Stations (3.27).** HF gateways on Winlink's Hybrid network pass mail between themselves by radio when the internet is gone, and hold yours at the gateways you pick as your **Message Pickup Stations** (MPS).
 
@@ -611,16 +614,16 @@ On the Winlink page, **Default** under **Send/receive by** uses this setting, an
 
 **If something goes wrong:** before a session CommsUnit notes that it started. If CommsUnit or the PC stops mid-session, the next start keeps APRS off, closes the VARA copy and puts the radio back on the APRS frequency by itself. If the radio can't be put back, APRS transmitting stays off, even across restarts, the chip turns to **APRS off: radio not back**, and the Winlink page says why: put the radio back yourself or fix its CAT connection, then click **Try again**. Only gateways from the list are offered on the APRS radio (no typed callsigns or peer-to-peer). Automatic uses it only on your approved frequencies.
 
-#### Sharing the mailbox through Net Control
+#### Sharing the mailbox through the Control Station
 
-While a linked station is **Net Control**, its mailbox is every linked station's mailbox:
+While a linked station is **Control Station**, its mailbox is every linked station's mailbox:
 
 - **Everyone sees the same folders.** A green chip shows who else has a message open.
 - **One reply at a time.** Clicking **Reply** claims the message: an **Owner** chip shows who is replying, and **Reply** is off at the other stations.
-- **The claim ends** when the reply is sent, when it's cancelled, or after 10 minutes with no typing. Net Control can also **Release claim** on a stuck one.
+- **The claim ends** when the reply is sent, when it's cancelled, or after 10 minutes with no typing. The Control Station can also **Release claim** on a stuck one.
 - **After a reply is sent,** every station sees it under the message, and anyone can reply again the same way.
-- **Any linked station can send.** Its messages wait under **Waiting for review** until Net Control clicks **Approve and send** or **Decline** (the note goes back with it). Approved messages go out under Net Control's callsign or tactical address. This lets EOC staff without a license send through Net Control.
-- **Net Control's computer holds the mailbox and runs the sessions.** If Net Control moves to another station, that station's mailbox becomes the shared one.
+- **Any linked station can send.** Its messages wait under **Waiting for review** until the Control Station clicks **Approve and send** or **Decline** (the note goes back with it). Approved messages go out under the Control Station's callsign or tactical address. This lets EOC staff without a license send through the Control Station.
+- **The Control Station's computer holds the mailbox and runs the sessions.** If the Control Station moves to another station, that station's mailbox becomes the shared one.
 
 ---
 
@@ -834,7 +837,7 @@ The List window shows stations by callsign, aircraft by tail number, and ships b
 
 1. Download the **pmtiles** program for Windows from [its download page](https://github.com/protomaps/go-pmtiles/releases) and unzip it. Pick the file with **Windows_x86_64** in its name. The ones with Darwin in the name are for Macs and have no pmtiles.exe.
 2. On CommsUnit's Map page, zoom to the area you want.
-3. Under **Configuration > Station > Map pack**, open **Make one for the area on the Map page** and press **Copy**.
+3. Look at the area on the Map page first. Then, under **Configuration > Station > Map pack**, open **Make one for the area on the Map page** and press **Copy**. The command is for the area you last looked at (3.74).
 4. In the folder with pmtiles.exe, right-click, choose **Open in Terminal**, paste, and press Enter.
 5. Choose the finished **my-area.pmtiles** in Map pack.
 
@@ -962,7 +965,7 @@ What happens after that:
 - **Sending:** objects go out with your callsign by **radio**, **internet** or **both**. They repeat on the schedule you pick, even with the window closed. Internet objects repeat even with the radio and TNC off.
 - **Schedule:** after you create or change an object, it's sent right away, then after 2, 4, 8 and 16 minutes, then at the rate you chose.
 - **Rolling it up:** click the **My objects** heading to roll the panel up or open it; it stays the way you left it.
-- **Send now:** each object in My objects, and the object's own window, has **Send now** to send it right away instead of waiting for its schedule. **Send all now** sends every object, 3 seconds apart. Each object can be sent at most once every 30 seconds. With Net Control, Send now asks Net Control to send it.
+- **Send now:** each object in My objects, and the object's own window, has **Send now** to send it right away instead of waiting for its schedule. **Send all now** sends every object, 3 seconds apart. Each object can be sent at most once every 30 seconds. With the Control Station, Send now asks the Control Station to send it.
 - **Moving:** drag an object on the map to move it. An object sent by a linked CommsUnit can be dragged too (3.59): CommsUnit asks first, then the station that sends it makes the move. See [Changing other stations' objects](#changing-other-stations-objects).
 - **Export CSV and Import CSV:** back up your objects or build a set for an event in a spreadsheet. The columns are Name, Latitude, Longitude, Symbol, Comment, Every (minutes), Path and Send by. Imported objects with the same name as one you have update it, and they go out one a minute rather than all at once.
 - **Deleting or renaming:** CommsUnit sends the removal three times: right away, after about 1 minute and after about 5 minutes. If the TNC is stopped, radio removals wait and go out when it starts.
@@ -976,10 +979,10 @@ Any station can update or remove any object, for example to mark a blocked road 
 
 - **Edit** in the object's window changes its comment, symbol, position or schedule. **Remove everywhere** takes it off every map, with an optional note for the log; one last update with "CLEARED" in front of the comment goes out first, for maps such as aprs.fi that keep showing a killed object for a while, then the kill.
 - **A linked CommsUnit's object:** the change goes to that station over the links, and it sends it under its own callsign. If it's offline, the change waits and is sent when it comes back; until then the object's window says the change is pending.
-- **Anything else (heard on the air or from APRS-IS):** this station takes the object over and sends it under your callsign (or the object callsign Net Control set), with the same name. APRS allows this: the last station to send an object owns it. Other programs vary in whether they stop sending their own version.
+- **Anything else (heard on the air or from APRS-IS):** this station takes the object over and sends it under your callsign (or the object callsign the Control Station set), with the same name. APRS allows this: the last station to send an object owns it. Other programs vary in whether they stop sending their own version.
 - **When someone takes over one of yours:** a CommsUnit that hears another station (not a linked one) send or kill one of its objects nearby stops sending it, so the two don't fight. The object shows "Taken over by …, not being sent" in My objects. A same-name object far away (frequency objects are reused) doesn't count.
 - **The log:** **Changes and removed objects** in My objects lists who created, changed, removed or took over each object in the last 7 days, and what changed ("comment 'Road blocked' → 'Cleared 07:10'"). It's shared with linked stations.
-- **Restore** puts an object back the way it was before a change, and sends it. The owner, the station that made the change and Net Control can restore.
+- **Restore** puts an object back the way it was before a change, and sends it. The owner, the station that made the change and the Control Station can restore.
 
 ### Digipeaters, weather stations and EOCs
 
@@ -1069,6 +1072,8 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 - **At the top of CommsUnit:** a red banner lists them with distance and bearing. Click a name to go to it.
 - **Alarm:** a two-tone alarm repeats. **Silence alarm** stops it for those aircraft, and a new emergency sounds again.
 - **Settings,** under **Configuration > Connections > Aircraft (ADS-B) > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.
+
+**When it ends (3.74):** as soon as the aircraft sends a normal code, or one minute after the last time its emergency was heard. **Recent emergencies**, under **Configuration > Connections > Aircraft (ADS-B)**, keeps the last 30 days: the aircraft, what it sent, from when to when, and where it was last. The list is still there after a restart.
 
 ### Sending aircraft to APRS
 
@@ -1174,6 +1179,7 @@ Washington State Ferries show their sidelights on the bridge at the front and a 
   - On your own receiver, AIS-catcher's web view has to be turned on: `-N 8100` on its command line, or the web server section of its configuration.
 - **Remembered names:** CommsUnit remembers every name it decodes, so ships heard before are named right away, even after a restart. Ships not heard for 90 days are forgotten.
 - **Your own names and types (3.59):** click a ship, then **Name and type**. Give it a name, a type (tug, fishing, ferry, Coast Guard icebreaker and so on) or both. The type sets its picture and color.
+- **Wing in ground craft (3.74)** fly just above the water. A ship that reports this type gets its own picture, with a flashing red light above 30 knots. Some ordinary ships send the type by mistake; pick the right one under **Name and type**.
   - For each one, choose **Fill in until AIS sends it** (what the ship sends takes over when it arrives) or **Always use mine**.
   - The ship's window keeps showing what AIS says. **Use what the ship sends** clears yours.
   - Linked CommsUnits get them too, unless you check **Keep on this station only**.
@@ -1259,6 +1265,7 @@ CommsUnit reads a **Tempest** weather station straight from its hub on your netw
 - **APRS weather reports:** choose **By radio**, **By internet** or **Both**, how often, the callsign (left blank, reports go out as your callsign with SSID 13, such as WA7JH-13, so the weather station is its own station and your main callsign stays your regular station), path and comment. **Send a report now** sends one immediately, and the page shows exactly what goes out.
 - **Where it is** (3.38): **At the station** uses your station's position, so there's nothing to enter. Choose **Somewhere else** only if the Tempest is mounted away from the station, then **Look up** a grid square or address, **Pick on the map**, or type the latitude and longitude. Your weather station shows on the map and in APRS weather reports at that position.
 - **Lightning:** strikes the Tempest detects also feed **Lightning distance** on the map. The Tempest gives distance only, not direction.
+- **Checked against NOAA (3.74):** the Tempest's hub sends every strike its sensor thinks it heard, and motors, switches and dimmers can set it off. So CommsUnit counts a strike only when NOAA's lightning map has lightning within about 40 miles too. That takes 10 to 20 minutes and the internet. Until then, and without internet, it says **Not checked yet** or **unconfirmed**. When you're outdoors, treat an unconfirmed strike as real.
 
 ### Weather labels
 
@@ -1358,6 +1365,8 @@ Once it's verified:
 
 ## 13. The Network page and working offline
 
+**Update everything (3.74)** on the Network page gets the newest of all the internet data you use with one click: weather, map, aircraft registry, Light List, Winlink gateways and Pat, the Winlink program. It also looks for a newer CommsUnit.
+
 **Network**, under More in the side bar, shows each internet service, its status, when it last worked and what's saved. The services are APRS-IS, Dire Wolf's IGate, map tiles, radar, rain or snow type, snow on the ground, warnings, lightning, the FAA registry, aircraft types, the Light List and GitHub (for SDR tools).
 
 - **Buttons:** **Reconnect**, **Refresh** or **Check now**, as fits each service.
@@ -1423,6 +1432,8 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 
 ### Forms
 
+**The list (3.74):** click **ICS forms** to roll the group up or open it again; CommsUnit remembers which. Favorites stay at the top, and **Find a form** also finds forms in a rolled-up group. **Cancel** on an open form, or **Close** on one you're only reading, goes back to the list. It asks first if you've typed something.
+
 **Forms**, in the side menu (**ICS forms** before 3.73.0), fills in forms and sends them to linked CommsUnits or by Winlink. It has every FEMA NIMS ICS form except the 219 T-cards, plus the ICS 217A and 309, a radio net log and Washington's EMD-078. For the forms Winlink Express uses, see [Winlink forms](#winlink-forms). **Send to** (3.34) lists linked CommsUnits and **Winlink: to callsigns or addresses**, which shows a To box and puts the form in the Winlink Outbox:
 
 - **Incident Action Plan:** 201 Incident Briefing, 202 Incident Objectives, 203 Organization Assignment List, 204 Assignment List, 205 Incident Radio Communications Plan, 205A Communications List, 217A Communications Resource Availability Worksheet (3.32), 206 Medical Plan, 207 Incident Organization Chart, 208 Safety Message/Plan, 215 Operational Planning Worksheet and 215A Incident Action Plan Safety Analysis.
@@ -1443,7 +1454,7 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 - **Send** to one linked station or to everyone. **Save draft** keeps it on this station only; ✕ in the list deletes a draft, with **Undo**.
 - **Receipts:** a sent form shows **Delivered** (it reached the station) and **Read** (an operator opened it), with the stations' names. A station that's offline gets it when it reconnects; nothing is sent twice.
 - **ICS 213 reply:** a received ICS 213 has the reply section (blocks 9 and 10). **Send reply** sends it back; the sender sees it under the message.
-- **By Winlink** (3.73.0): the form moves to **Sent** and says where it is: in the Outbox, waiting for Net Control's review, or sent and when. **Send now** connects right away, **Fix the password** shows when Winlink refused it, and **Take it back** makes it a draft again. Winlink Express opens the ICS 201 to 206, 208, 210, 213, 213RR, 214, 215A, 217A and 309, the net log and the EMD-078 as forms; the rest arrive as text, and as a form on another CommsUnit. The map or sketch on the 201 and the aviation assets on the 206 have no box on Winlink's form, so they're in the message text.
+- **By Winlink** (3.73.0): the form moves to **Sent** and says where it is: in the Outbox, waiting for the Control Station's review, or sent and when. **Send now** connects right away, **Fix the password** shows when Winlink refused it, and **Take it back** makes it a draft again. Winlink Express opens the ICS 201 to 206, 208, 210, 213, 213RR, 214, 215A, 217A and 309, the net log and the EMD-078 as forms; the rest arrive as text, and as a form on another CommsUnit. The map or sketch on the 201 and the aviation assets on the 206 have no box on Winlink's form, so they're in the message text.
 - **ICS 309:** **Add this station's traffic** fills the log with this station's APRS messages, CommsUnit chat and ICS forms in the operational period (the last 12 hours if it's blank).
 - **Print** opens the form laid out like the paper form, to print or save as PDF. **Copy to a new form** starts a draft with the same entries (handy for the next operational period's 205).
 - **Position lists come filled in:** the 201, 203, 207, 220 and others start with the form's positions (Safety Officer, Supply Unit and so on), so you only type the names.
@@ -1492,7 +1503,7 @@ After that they work without internet. The bottom of the list shows the version,
 | **Coordinates** | ll2utm and utm2ll: convert between latitude/longitude, UTM, MGRS and USNG. Also takes grid squares (such as CN87tn), with **Show on map**. |
 | **Track export** | log2gpx: turn Dire Wolf's daily logs into GPX for maps and GPS software. |
 | **Command line** | Run any Dire Wolf program with your own options. |
-| **Documentation** | The guides that came with Dire Wolf. |
+| **Documentation** | This guide and the quick start guides, which open without internet (3.74), and the guides that came with Dire Wolf. |
 
 ### Running as a Windows service (unattended stations)
 
@@ -1512,7 +1523,7 @@ Things to know:
 - **Open the window when I sign in, minimized** (shown once the service is installed) puts a shortcut in your Startup folder, so the window opens on the taskbar when you sign in to Windows. The station runs either way.
 - With the service installed, starting CommsUnit from its shortcut, the tray icon or at sign-in never starts a second station: it waits for the service and opens its window or tray icon. Installing the service also turns off the older **Start in the tray when you sign in**.
 - **Stop running as a service…** removes the service, and the station stops for a moment. With the tray icon running, CommsUnit then starts again as an ordinary program on the same address, and the window you had open reconnects to it. Otherwise start CommsUnit from its shortcut.
-- **Unattended station (3.24):** for a server nobody watches. Nothing waits for a click: the station never becomes the Backup Net Control, hands Net Control over when another station asks for it, and shows no notices that need an answer. Every choice it makes goes in the log.
+- **Unattended station (3.24):** for a server nobody watches. Nothing waits for a click: the station never becomes the Backup Control Station, hands the Control Station over when another station asks for it, and shows no notices that need an answer. Every choice it makes goes in the log.
 - **Web pages and folders (3.24):** a service has no desktop of its own, so links such as MarineTraffic open in a new tab of the CommsUnit window, and **Show in folder** is opened on your desktop by the tray icon.
 - **Screen saver (3.24):** set it as usual under Share the map; the tray icon sets it in the signed-in person's own Windows settings within a few seconds.
 
@@ -1620,6 +1631,7 @@ CommsUnit builds on these:
 Data sources:
 
 - **Map data:** © OpenStreetMap contributors.
+- **Coastlines in the GPS sky view:** Natural Earth, public domain.
 - **Radar:** National Weather Service, through the Iowa Environmental Mesonet.
 - **Rain or snow:** NOAA Multi-Radar Multi-Sensor (MRMS) precipitation type.
 - **Snow on the ground:** NOAA National Operational Hydrologic Remote Sensing Center (NOHRSC).

@@ -127,7 +127,7 @@ const MAP = {
       { const a = L.DomUtil.create('a', '', document.querySelector('.mapfull-ctl')); a.href = '#'; a.setAttribute('role', 'button'); a.id = 'mapWinCtl'; a.innerHTML = FULL_ICON.win; L.DomEvent.on(a, 'click', ev => { L.DomEvent.stop(ev); FULLWIN.set(!FULLWIN.on); }); FULLWIN.label(); }
       if (FULLWIN.saved()) setTimeout(() => FULLWIN.set(true), 0);
       try { GEO.ctl(); } catch(e){ QUIET(e); }
-      this.map.on('moveend', () => { clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); }, 800); });
+      this.map.on('moveend', () => { PACK.look(); clearTimeout(this.wxt); this.wxt = setTimeout(() => { WX.alerts(); }, 800); });
       setTimeout(() => { WX.apply(); try { MLIST.init(); } catch(err){ QUIET(err); } try { WXLIST.init(); } catch(err){ console.error(err); } try { ADDR.init(); } catch(err){ console.error(err); } }, 0);
       let errs = 0; tiles.on('tileerror', () => { if (++errs === 3) this.note('Map tiles aren\'t loading. Check the internet connection. Stations still plot on a blank map.'); });
       this.map.on('click', e => { if (DRAWTOOL.active) { DRAWTOOL.click(e.latlng); return; } if (this.placing) { this.placing = false; $('#mapBox').classList.remove('placing'); this.note(''); OBJ.open(null, e.latlng.lat, e.latlng.lng); } });
@@ -358,7 +358,7 @@ const MAP = {
             + (e.vr != null && Math.abs(e.vr) >= 200 ? ` <span class="pp-u">${e.vr > 0 ? 'climbing' : 'descending'} ${Math.abs(e.vr).toLocaleString()} ft/min</span>` : e.vr != null ? ' <span class="pp-u">level</span>' : '') : '')
         + row('Speed', spd) + row('Heading', e.course!=null ? e.course+'° '+compass(e.course) : '') + row('Distance', dist)
         + row('Heard on', (e.bands||[]).length ? e.bands.map(b => b==='uat' ? '978 MHz UAT' : '1090 MHz').join(' and ') : e.rb ? 'Ground rebroadcast (TIS-B / ADS-R)' : '')
-        + row('Marked by', !em && e.role && e.role !== 'hl' && e.why ? {mine:'Your tag <a href="#" data-acuntag="' + esc(e.hex) + '">Remove</a>', shared:'A linked station\'s tag', owner:'The owner\'s name', call:'Its callsign or address'}[e.why] || '' : '')
+        + row(e.why === 'owner' ? 'Why ' + role.charAt(0).toLowerCase() + role.slice(1) : 'Marked by', !em && e.role && e.role !== 'hl' && e.why ? {mine:'Your tag <a href="#" data-acuntag="' + esc(e.hex) + '">Remove</a>', shared:'A linked station\'s tag', owner:'The owner is ' + (e.owner ? esc(titleCase(e.owner)) : 'one we know'), call:'Its callsign or address'}[e.why] || '' : '')
         + row('Airline', al && role ? esc(al) : '')
         + row('Squawk', e.sq ? esc(e.sq) + (SQ_MEAN[e.sq] ? ` <span class="pp-u">${SQ_MEAN[e.sq]}</span>` : '') : '')
         + row('Tail', e.n && e.n!==e.label ? esc(e.n) : '') + row('Aircraft', e.model ? esc(titleCase(e.model)) : '')

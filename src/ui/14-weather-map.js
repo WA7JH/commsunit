@@ -63,13 +63,14 @@ const WX = {
       icon:L.divIcon({className:'ltgbolt', iconSize:[26,26], iconAnchor:[13,13], html:`<svg viewBox="-8 -8 16 16" width="26" height="26" style="animation-delay:${-((i*700 + (p.n%5)*310) % 2400)}ms"><circle r="7" fill="#FFF6C0" opacity=".45"/><path d="M1.2 -6 L-2.6 .8 H-.4 L-1.4 6 L2.8 -1.2 H.6 Z" fill="#FFF04D" stroke="#1A1200" stroke-width=".8"/></svg>`})})));
     this.ltgNear.clearLayers();
     if (!near) { this.ltgNote(null); return; }
-    const me = [MY.lat, MY.lon], hold = r.within10At && Date.now() - r.within10At < 30*60e3, red = (r.near && r.near.mi < 10) || (r.tempest && r.tempest.mi < 10) || hold;
+    const me = [MY.lat, MY.lon], hold = r.within10At && Date.now() - r.within10At < 30*60e3, red = (r.near && r.near.mi < 10) || (r.tempest && r.tempest.sure && r.tempest.mi < 10) || hold;
     [[16093, '#FF6B5A', '6 5', '10 mi'], [48280, '#F0B03C', '2 5', '30 mi']].forEach(([m, c, d, t]) => this.ltgNear.addLayer(L.circle(me, {radius:m, color:c, weight:1.6, dashArray:d, fill:false, interactive:false})));
     if (r.near && r.near.mi <= 40) this.ltgNear.addLayer(L.polyline([me, [r.near.lat, r.near.lon]], {color:'#FFE34D', weight:1.5, dashArray:'4 4', interactive:false}));
     const dir = d => ['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45) % 8];
     let txt;
     const tp = r.tempest, tpMin = tp ? Math.max(1, Math.round((Date.now() - tp.at) / 60e3)) : 0;
-    if (tp && tp.mi < 10 && !(r.near && r.near.mi < tp.mi)) txt = `Lightning about ${Math.max(1, Math.round(tp.mi))} mi from your Tempest, ${tpMin} min ago`;
+    if (tp && !tp.sure && !(r.near && r.near.mi <= 40) && !hold) txt = `Your Tempest heard a strike about ${Math.max(1, Math.round(tp.mi))} mi away ${tpMin} min ago. ${r.checked == null ? 'Not checked: NOAA can\'t be reached' : 'Not confirmed by NOAA yet'}`;
+    else if (tp && tp.sure && tp.mi < 10 && !(r.near && r.near.mi < tp.mi)) txt = `Lightning about ${Math.max(1, Math.round(tp.mi))} mi from your Tempest, ${tpMin} min ago`;
     else if (r.checked == null && tp) txt = `Lightning about ${Math.round(tp.mi)} mi from your Tempest, ${tpMin} min ago`;
     else if (r.checked == null) txt = 'Lightning distance: waiting for NOAA';
     else if (r.near && r.near.mi < 10) txt = `Lightning ${Math.max(1, Math.round(r.near.mi))} mi ${dir(r.near.brg)} of you (last 15 min)`;

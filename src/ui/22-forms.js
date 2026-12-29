@@ -391,7 +391,7 @@ const FORMS = {
       || `<div class="fempty" style="padding:18px">${{in:'No forms received yet.', out:'No forms sent yet.', draft:'No drafts.', all:'No forms yet.'}[this.box]}</div>`;
   },
   tag(f){ return f.type === 'WINLNK' ? 'Winlink' : formTag(f.type); },
-  wlSay(f){ return {out:'In the Winlink Outbox', review:'Waiting for Net Control\'s review', sent:'Sent by Winlink ' + this.when(f.wlAt), withdrawn:'Withdrawn, not sent'}[f.wlBox] || 'By Winlink'; },
+  wlSay(f){ return {out:'In the Winlink Outbox', review:'Waiting for the Control Station\'s review', sent:'Sent by Winlink ' + this.when(f.wlAt), withdrawn:'Withdrawn, not sent'}[f.wlBox] || 'By Winlink'; },
   rcptShort(f){ if (f.wlMid) return this.wlSay(f) + ((f.replies || []).length ? ', replied' : ''); const a = (f.acks || []).length, r = (f.reads || []).length, rp = (f.replies || []).length; return rp ? 'Replied' : r ? 'Read' + (f.to === '*' ? ' by ' + r : '') : a ? 'Delivered' + (f.to === '*' ? ' to ' + a : '') : 'Sent, not delivered yet'; },
   stations(){ try { return CHAT.stations(); } catch(e){ return []; } },
   newForm(type, from){
@@ -402,11 +402,11 @@ const FORMS = {
     def.fields.filter(f => f.t === 'table' && f.pre).forEach(f => { d[f.k] = f.pre.map(p => Array.isArray(p) ? p.slice() : [p].concat(Array(f.cols.length - 1).fill(''))); });
     if (type === '309') d['4c'] = MY.call || ''; if (type === 'NETLOG') { d['3'] = MY.call || ''; d['2tf'] = ts; } if (type === 'EMD078') d.df = d.d1 = ds; if (inc) INC.perFill(type, d, true);
     if (from) Object.assign(d, JSON.parse(JSON.stringify(from)));
-    this.cur = {id:null, type, dir:'draft', data:d}; this.draft = true; this.box = 'draft'; this.render(); this.pane();
+    this.asWas = null; this.cur = {id:null, type, dir:'draft', data:d}; this.draft = true; this.box = 'draft'; this.render(); this.pane();
   },
   async open(id, keep){
     const f = this.list.find(x => x.id === id); if (!f) return; WLF.drop(); if (f.type === 'WINLNK' && (f.data || {}).xml && !keep) { this.cur = null; this.draft = null; this.render(); try { await WLF.show(f); return; } catch(e){ QUIET(e); } }
-    this.cur = JSON.parse(JSON.stringify(f)); this.draft = f.dir === 'draft'; if (this.draft) INC.fill(f.type, this.cur.data = this.cur.data || {}); this.render(); this.pane();
+    this.asWas = null; this.cur = JSON.parse(JSON.stringify(f)); this.draft = f.dir === 'draft'; if (this.draft) INC.fill(f.type, this.cur.data = this.cur.data || {}); this.render(); this.pane();
     if (f.dir === 'in' && !f.readAt && !keep) try { const r = await api('/api/forms', {action:'read', id}); this.onEvent(r); } catch(e){ QUIET(e); }
   },
   // one field, editable or not
@@ -431,7 +431,7 @@ const FORMS = {
   pane(){
     const f = this.cur, p = $('#fmPane');
     if (!f) { FMPICK.show(); return; } p.classList.remove('wide'); FMPICK.on = false;
-    if (f.type === 'WINLNK') { p.innerHTML = `<div class="fhead"><h2>${esc((f.data || {}).name || 'Winlink form')}</h2><span class="st">${f.dir === 'in' ? 'From <b>' + esc(f.fromName) : 'To <b>' + esc(f.toName)}</b> · ${this.when(f.ts)}</span></div>${this.wlBar(f)}<div class="fbody"><div class="ro" style="white-space:pre-wrap">${esc((f.data || {}).body || '')}</div></div><div class="ffoot"><span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button><button class="btn ghost" id="fmDel" type="button">Delete</button></div>`; return; }
+    if (f.type === 'WINLNK') { p.innerHTML = `<div class="fhead"><h2>${esc((f.data || {}).name || 'Winlink form')}</h2><span class="st">${f.dir === 'in' ? 'From <b>' + esc(f.fromName) : 'To <b>' + esc(f.toName)}</b> · ${this.when(f.ts)}</span></div>${this.wlBar(f)}<div class="fbody"><div class="ro" style="white-space:pre-wrap">${esc((f.data || {}).body || '')}</div></div><div class="ffoot"><span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button><button class="btn ghost" id="fmDel" type="button">Delete</button><button class="btn" id="fmCancel" type="button">Close</button></div>`; return; }
     const def = FORMDEFS[f.type]; if (!def) { p.innerHTML = `<div class="fempty">${esc(formTag(f.type))} isn't a form this version knows. Update CommsUnit to open it.</div>`; return; }
     const edit = f.dir === 'draft', st = this.stations();
     const status = f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
@@ -447,19 +447,22 @@ const FORMS = {
     p.innerHTML = `<div class="fhead"><h2>${esc(def.title)}</h2><span class="st">${status}</span></div>${rc}<div class="fbody">${this.grid(def.fields, f.data || {}, edit)}${def.chart && !edit ? '<div class="fsec">Organization chart</div>' + orgChart((f.data || {})[def.chart]) : ''}${reply}</div>
       <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup><optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:240px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn primary save" id="fmSave" type="button">Save draft</button>` : ''}
         ${f.dir === 'in' && def.reply && !f.reply ? '<button class="btn primary" id="fmReply" type="button">Send reply</button>' : ''}
-        <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}${edit ? `<div class="fwlnote" id="fmWlNote" hidden>${WLX.has(f.type) ? 'Winlink Express opens this one as a form.' : 'Winlink has no form like this one. Another CommsUnit opens it as a form; everyone else gets it as text.'}</div>` : ''}</div>`;
+        <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}<button class="btn" id="fmCancel" type="button">${edit ? 'Cancel' : 'Close'}</button>${edit ? `<div class="fwlnote" id="fmWlNote" hidden>${WLX.has(f.type) ? 'Winlink Express opens this one as a form.' : 'Winlink has no form like this one. Another CommsUnit opens it as a form; everyone else gets it as text.'}</div>` : ''}</div>`;
     if (edit && f.to) $('#fmTo').value = f.to;
+    if (edit && this.asWas == null) this.asWas = JSON.stringify(this.collect());
     if (edit) $('#fmTo').onchange = () => { const w = $('#fmTo').value === 'wl:', h = $('#fmPane .ffoot').offsetHeight; $('#fmWlTo').hidden = !w; $('#fmWlNote').hidden = !w; p.scrollTop += $('#fmPane .ffoot').offsetHeight - h; if (w) $('#fmWlTo').focus({preventScroll:true}); };   // the taller row doesn't cover the last boxes
   },
+  // 3.74.0: Cancel, or Close on a form that can't be changed
+  async cancel(){ if (this.cur && this.draft && JSON.stringify(this.collect()) !== this.asWas && !await ASK.yes(this.cur.id ? 'Close without saving? What you changed since the last save is lost.' : 'Close without saving? What you filled in is lost.', 'Close without saving')) return; this.blank(); },
   blank(){ this.cur = null; this.draft = null; this.pane(); this.render(); },
   // what became of a form that went by Winlink, with what to do next
   wlBar(f){
     if (f.dir === 'in') return `<div class="frcpt">Came by ${f.via === 'pkg' ? 'a package' : 'Winlink'}. ${(f.data || {})._more ? `Winlink's form has more on it than fits here (${esc((f.data || {})._more)}). ` : ''}${(f.data || {})._xml ? '<button class="btn sm ghost" type="button" data-wlown>See Winlink\'s layout</button>' : ''}</div>`;
     const s = WLM.st || {}, si = WLM.sessInfo ? WLM.sessInfo() : null, wait = f.wlBox === 'out', err = wait && !s.busy && si && si.err && (s.lastRun || 0) >= f.ts ? si.err : '', pw = /password/i.test(err);
     if (f.wlBox === 'sent') return `<div class="fwl ok"><span>Sent by Winlink to <b>${esc(f.toName)}</b> · ${this.when(f.wlAt)}</span></div>`;
-    if (f.wlBox === 'review') return `<div class="fwl"><span>Waiting for Net Control's review. It goes out after that.</span></div>`;
+    if (f.wlBox === 'review') return `<div class="fwl"><span>Waiting for the Control Station's review. It goes out after that.</span></div>`;
     if (!wait) return `<div class="fwl"><span>${esc(this.wlSay(f))}</span></div>`;
-    const next = s.busy ? 'A Winlink session is running.' : err ? '' : s.remote ? 'It goes out with Net Control\'s next session.' : s.auto && !s.timerNo ? 'It goes out by itself, within ' + (WLM.viaPath() ? 'the next connection' : 'a minute or so') + '.' : 'It waits until you connect.';
+    const next = s.busy ? 'A Winlink session is running.' : err ? '' : s.remote ? 'It goes out with the Control Station\'s next session.' : s.auto && !s.timerNo ? 'It goes out by itself, within ' + (WLM.viaPath() ? 'the next connection' : 'a minute or so') + '.' : 'It waits until you connect.';
     return `<div class="fwl${err ? ' bad' : ''}"><span>In the Winlink Outbox, to <b>${esc(f.toName)}</b>. ${err ? 'It hasn\'t gone out: ' + esc(err) : next}</span>${pw ? '<button class="btn sm primary" type="button" data-wlpw>Fix the password</button>' : ''}${s.busy || s.remote ? '' : `<button class="btn sm${pw ? '' : ' primary'}" type="button" data-wlnow>${err ? 'Try again' : 'Send now'}</button>`}<button class="btn sm ghost" type="button" data-wlback2 title="Takes it out of the Outbox. It's a draft again.">Take it back</button></div>`;
   },
   // asks the mailbox where the messages of the forms still waiting are now
@@ -516,7 +519,7 @@ const FORMS = {
       if (d[INC.key(f.type)]) { INC.cur = d[INC.key(f.type)]; INC.keep(); }
       const g = await api('/api/forms', {action:'winlink', id:f.id || '', type:f.type, subject:this.subject(f.type, d), data:d, to, mid:r.mid, box:r.review ? 'review' : 'out'});
       this.onEvent(g); this.box = 'out'; await this.open(g.id, true); WLM.status().then(() => this.wlRedraw());
-      toast(r.review ? 'Sent to Net Control for review.' : 'In the Winlink Outbox.' + (m.left.length ? ' Winlink\'s form has no box for: ' + m.left.join(', ') + '. It\'s in the message text.' : ''));
+      toast(r.review ? 'Sent to the Control Station for review.' : 'In the Winlink Outbox.' + (m.left.length ? ' Winlink\'s form has no box for: ' + m.left.join(', ') + '. It\'s in the message text.' : ''));
     } catch(e){ toast(e.message, true); if ($('#fmSend')) $('#fmSend').disabled = false; }
   },
   subject(type, d){ const def = FORMDEFS[type]; let s = (d[def.subj] || '').trim(); if (type === '213') s = s || (d['7'] || '').trim().slice(0, 60); return s.slice(0, 120); },
@@ -555,7 +558,7 @@ const FORMS = {
     const d = this.collect(), parse = s => { const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)/.exec(s || ''); return m ? new Date(m[1] + 'T' + m[2]).getTime() : null; };
     const from = parse(d['2f']) || Date.now() - 12 * 3600e3, to = parse(d['2t']) || Date.now() + 60e3, me = MY.call || 'Me', rows = [];
     Object.values(MSG.convs || {}).forEach(c => { if (/^ans:/.test(c.call)) return; (c.items || []).forEach(it => { if (!it.ts || it.ts < from || it.ts > to) return; rows.push([it.ts, it.dir === 'out' ? me : (it.from || c.call), it.dir === 'out' ? (it.no || '') : '', it.dir === 'out' ? c.call : me, it.dir === 'in' ? (it.no || '') : '', it.text || '']); }); });
-    (CHAT.list || []).forEach(e => { if (!e.ts || e.ts < from || e.ts > to) return; rows.push([e.ts, e.dir === 'out' ? me : (e.fromCall || e.fromName), '', e.dir === 'out' ? (e.to === '*' ? 'All stations' : e.toName) : me, '', 'Chat: ' + e.text]); });
+    (CHAT.list || []).forEach(e => { if (!e.ts || e.ts < from || e.ts > to) return; rows.push([e.ts, e.dir === 'out' ? me : (e.fromCall || e.fromName), '', e.dir === 'out' ? (e.to === '*' ? 'All stations' : e.toName) : me, '', 'CommsUnit chat message']); });   // 3.74.0: who, when and to whom, not what was said
     this.list.filter(f => f.dir !== 'draft' && f.ts >= from && f.ts <= to).forEach(f => rows.push([f.ts, f.dir === 'out' ? me : (f.fromCall || f.fromName), '', f.dir === 'out' ? f.toName : me, '', formTag(f.type) + ': ' + (f.subject || '')]));
     rows.sort((a, b) => a[0] - b[0]);
     const have = new Set((d['5'] || []).map(r => r.join('|')));
@@ -660,7 +663,8 @@ $('#fmPane').addEventListener('click', async e => {
   else if (t.closest('[data-wlback2]')) { try { await WLM.call('archive', {box:'out', mid:FORMS.cur.wlMid}); const id = FORMS.cur.id; await FORMS.wlCheck(); if (FORMS.list.some(f => f.id === id)) FORMS.open(id); toast('Out of the Outbox. It\'s a draft again.'); } catch(x){ toast(x.message, true); } }
 });
 setInterval(() => FORMS.wlCheck(), 60000);
+$('#fmPane').addEventListener('click', e => { if (e.target.id === 'fmCancel') FORMS.cancel(); });
 $('#fmIap').onclick = () => FORMS.printIap();
 { const st = document.createElement('style'); st.textContent = OCHART_CSS.replace(/#888/g, 'var(--line2)') + '.fbody .ochart{overflow-x:auto}'; document.head.appendChild(st); }
-/* ------------------------------------------------ Winlink mail (3.23): Pat does the sessions; with a Net Control, its mailbox is shared */
+/* ------------------------------------------------ Winlink mail (3.23): Pat does the sessions; with a Control Station, its mailbox is shared */
 function wlEvery(cur){ const l = [0, 5, 10, 15, 30, 60, 120]; if (cur > 0 && !l.includes(cur)) l.push(cur); return l.sort((a, b) => a - b).map(m => `<option value="${m}"${m === cur ? ' selected' : ''}>${m ? m + ' minutes' : 'Only when I click'}</option>`).join(''); }

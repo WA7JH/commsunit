@@ -60,7 +60,7 @@ const WXS = {
     if (!o) { $('#wxsCards').innerHTML = '<div class="empty">No readings yet.</div>'; $('#wxsCharts').innerHTML = ''; return; }
     const r = d.rapid || {}, ws = r.speed != null ? r.speed : o.wind, wd = r.dir != null ? r.dir : o.dir, dp = this.dew(o.tempC, o.rh), fl = this.feels(o.tempC, o.rh, o.wind);
     const tr = o.trend3h == null ? '' : o.trend3h > 1 ? ' rising' : o.trend3h < -1 ? ' falling' : ' steady';
-    const st = d.strikes || [], last = st.length ? st[st.length-1] : null, near = st.length ? Math.min(...st.map(x => x[1])) : null;
+    const all = d.strikes || [], st = all.filter(x => x[2] === 1), no = all.filter(x => x[2] === 0).length, unk = all.filter(x => x[2] !== 1 && x[2] !== 0), last = st.length ? st[st.length-1] : null, near = st.length ? Math.min(...st.map(x => x[1])) : null;   // 3.74.0: checked against NOAA
     const rateIn = o.rainMin != null ? o.rainMin * 60 : null;
     $('#wxsCards').innerHTML =
       this.card('Temperature', this.t(o.tempC), [['Feels like', this.t(fl)], ['Dew point', this.t(dp)], ['Humidity', o.rh != null ? Math.round(o.rh) + '%' : null]]) +
@@ -68,7 +68,8 @@ const WXS = {
       this.card('Rain', this.rain(o.rainToday) + '<span class="wxsm"> today</span>', [['Rate', rateIn ? this.rain(rateIn) + ' per hour' : 'None now'], ['Last hour', this.rain(o.rain1h)], ['Last 24 hours', this.rain(o.rain24h)], ['Type', ['', 'Rain', 'Hail', 'Rain and hail'][o.precip] || '']]) +
       this.card('Pressure', this.pr(o.slpMb), [['Trend (3 hours)', o.trend3h == null ? 'Needs 3 hours of readings' : (o.trend3h > 0 ? '+' : '') + (this.imp() ? (o.trend3h * 0.02953).toFixed(2) + ' inHg' : o.trend3h.toFixed(1) + ' hPa') + tr], ['At the station', this.pr(o.stationMb)], ['Sea level correction', +(d.wxElevFt||0) ? 'For ' + d.wxElevFt + ' ft' : 'Set your height below']]) +
       this.card('Sun', o.uv != null ? 'UV ' + (+o.uv).toFixed(1) : '–', [['Solar radiation', o.solar != null ? Math.round(o.solar) + ' W/m²' : null], ['Brightness', o.lux != null ? Math.round(o.lux).toLocaleString() + ' lux' : null]]) +
-      this.card('Lightning', st.length ? st.length + ' strike' + (st.length === 1 ? '' : 's') + '<span class="wxsm"> in 3 hours</span>' : 'None', [['Closest', near != null ? 'About ' + this.dist(near) : null], ['Last strike', last ? fmtTime(last[0]) + ', about ' + this.dist(last[1]) : null], ['', st.length ? 'The Tempest gives distance only, not direction.' : 'Within about 25 miles, in the last 3 hours.']]) +
+      this.card('Lightning', st.length ? st.length + ' strike' + (st.length === 1 ? '' : 's') + '<span class="wxsm"> in 3 hours</span>' : all.length ? 'None confirmed' : 'None', [['Closest', near != null ? 'About ' + this.dist(near) : null], ['Last strike', last ? fmtTime(last[0]) + ', about ' + this.dist(last[1]) : null], ['Not checked yet', unk.length ? unk.length + ', closest about ' + this.dist(Math.min(...unk.map(x => x[1]))) : null], ['Not real, most likely', no ? no + ': NOAA has no lightning near you' : null],
+        ['', no || unk.length ? 'Motors and switches can set it off too, so NOAA\'s map is checked. Takes 10 to 20 min.' : st.length ? 'The Tempest gives distance only, not direction.' : 'Within about 25 miles, in the last 3 hours.']]) +
       this.card('Station', o.battery != null ? (+o.battery).toFixed(2) + ' V' : '–', [['Tempest', o.serial], ['Hub', o.hub], ['Battery', o.battery == null ? null : o.battery >= 2.455 ? 'Good' : o.battery >= 2.39 ? 'OK, saving power' : 'Low']]);
     this.charts();
   },
@@ -126,6 +127,7 @@ $('#gGpsCheck button').onclick = async e => {
   }
   if (r) { CF.text = setLocationTag(CF.text, r.lat, r.lon); $('#cfText').value = CF.text; cfDirty(); readStationPreview(r.lat, r.lon); }
 };
+document.addEventListener('click', e => { if (['gGpsAdd', 'gGpsGo', 'gGpsMove'].includes(e.target.id)) { e.preventDefault(); GPSF.add($('#gGpsPort').value); } });
 function readStationPreview(lat, lon){ MY.lat = lat; MY.lon = lon; try { MAP.mine(); } catch(e){ QUIET(e); } }
 $('#bMode').addEventListener('change', () => {
   const v = $('#bSym').value;
@@ -138,7 +140,11 @@ function beaconVis(){
   $$('.bm-gps').forEach(e => e.style.display = gps ? '' : 'none');
   $$('.bm-every').forEach(e => e.style.display = gps && $('#gSmart').value==='smart' ? 'none' : '');
   $('#bcnHint').textContent = gps ? 'Writes the GPSNMEA, TBEACON and SMARTBEACONING lines and turns off any fixed PBEACON.' : 'Edits the first PBEACON line. Add more beacons in File text.';
-  $('#gGpsPort').style.borderColor = gps && !$('#gGpsPort').value ? 'var(--red)' : '';
+  // 3.74.0: one place to set the GPS up. This page uses the one under Connections; a port of its own shows only where one was set here before.
+  const own = GPSF.on() ? GPSF.d.cfg.com : '', old = $('#gGpsPort').dataset.value || '';
+  $('#gGpsHave').hidden = !own; $('#gGpsHave').innerHTML = own ? 'Uses the GPS on <b>' + esc(own) + '</b>, set up under Connections. <a href="#" id="gGpsGo">GPS settings</a>' : '';
+  $('#gGpsNone').hidden = !!(own || old); $('#gGpsOld').hidden = !!own || !old;
+  if (gps && own && old !== own) { $('#gGpsPort').dataset.value = own; $('#gGpsBaud').value = ''; fillGpsPort(); }
 }
 
 

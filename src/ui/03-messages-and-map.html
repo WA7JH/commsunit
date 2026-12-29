@@ -24,17 +24,18 @@
     <div class="thread fpane" id="fmPane"></div>
   </div>
 </section>
-<section data-page="winlink" data-title="Winlink" data-sub="Winlink email through Pat. With a Net Control, every linked CommsUnit shares its mailbox.">
+<section data-page="winlink" data-title="Winlink" data-sub="Winlink email through Pat. With a Control Station, every linked CommsUnit shares its mailbox.">
   <div id="wlBanner" class="note tip" hidden></div>
   <div class="msgwrap formwrap wlwrap">
     <div class="convs wlside">
       <button class="btn primary" id="wlNew" type="button">New message</button>
       <div class="wlcard">
-        <div class="wlvia"><label class="small muted" for="wlVia">Send/receive by</label><select id="wlVia"><option value="default">Default</option></select></div>
+        <div class="wlvia"><label class="small muted" for="wlVia">Send/receive by</label><select id="wlVia"><option value="auto">Automatic</option></select></div>
         <div class="small" id="wlStat" aria-live="polite"></div>
         <button class="btn wlgo" id="wlSync" type="button">Send/receive</button>
         <button class="btn" id="wlPick" type="button" hidden>Choose gateway</button>
-        <div class="wltimer" id="wlTimer" hidden><label class="small muted" for="wlEvery">Connect every</label><select id="wlEvery"></select><div class="small muted" id="wlNext"></div></div>
+        <div class="wltimer" id="wlTimer" hidden><label class="small muted" for="wlEvery">Connect every</label><select id="wlEvery"></select><div class="small muted" id="wlNext"></div>
+          <label class="small muted" for="wlAs" title="The address a new message comes from. You can pick another one while writing it. Use a tactical address when replies should go to a place, like an EOC, whoever is on duty there.">Send as</label><select id="wlAs"></select></div>
         <button class="wllast" id="wlSess" type="button" hidden></button>
       </div>
       <div class="wlboxes" role="group" aria-label="Folders">
@@ -93,7 +94,7 @@
     <div class="mapstack">
     <div class="mapview mapsec small" data-tab="Aircraft" role="group" aria-labelledby="msAir">
       <h4 id="msAir">Aircraft</h4>
-      <label class="check small" title="Show or hide aircraft. They keep being collected while hidden. While this is off there's no emergency banner or alarm either. Set up where they come from on the Configuration page."><input type="checkbox" id="mapAc" checked> Aircraft</label>
+      <label class="check small" title="Show or hide aircraft. They keep being collected while hidden. While this is off there's no emergency banner or alarm either. Set up where they come from on the Configuration page."><input type="checkbox" id="mapAc" checked> Aircraft</label><a href="#" class="small" id="emgPastLink" hidden>Recent emergencies</a>
       <label class="check small" title="Flight or tail number, and altitude, next to aircraft. Emergencies and tagged aircraft always show theirs."><input type="checkbox" id="mapAcNames" data-of="mapAc" aria-label="Aircraft names" checked> Names</label>
       <label class="check small" title="Flashing wingtip strobes and red anti-collision beacon on aircraft"><input type="checkbox" id="mapLights" checked> Aircraft lights</label>
       <label class="small" title="How bright and large the strobes and red beacon are">Light brightness <input type="range" id="mapAcLightBr" min="15" max="100" step="5" value="70" aria-label="Aircraft light brightness"></label>

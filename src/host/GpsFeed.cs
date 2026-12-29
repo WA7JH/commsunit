@@ -44,7 +44,7 @@ namespace CommsUnit
         }
         static string V(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) ? Convert.ToString(v) : ""; }
         // A port picked by hand: forget the last receiver.
-        public static void Picked(string com) { if (Same(com, Com)) return; Settings.Set("gpsUsb", ""); Settings.Set("gpsComWas", ""); }
+        public static void Picked(string com) { if (Same(com, Com)) return; GpsSky.Off(); Settings.Set("gpsUsb", ""); Settings.Set("gpsComWas", ""); }
         // Once it's heard: which USB device it is.
         static void Learn(string port, int g)
         {
@@ -294,7 +294,7 @@ namespace CommsUnit
             if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) return;
             try
             {
-                ticks++; ClockTick(); bool fix; double la, lo; lock (gate) { fix = HasFix; la = posLat; lo = posLon; if (!fix && state == "ok") { good = 0; } }
+                ticks++; ClockTick(); Keep(); bool fix; double la, lo; lock (gate) { fix = HasFix; la = posLat; lo = posLon; if (!fix && state == "ok") { good = 0; } }
                 // linked CommsUnits hear about a move within 10 seconds, and at once when the fix comes or goes
                 if (On && Share && Links.Linked && (fix != sentFix && (Mono.Utc - sentAt).TotalSeconds > 3 || fix && (Mono.Utc - sentAt).TotalSeconds >= 10 && (double.IsNaN(sentLat) || Airports.Km(sentLat, sentLon, la, lo) > .03))) { sentFix = fix; sentLat = la; sentLon = lo; sentAt = Mono.Utc; ThreadPool.QueueUserWorkItem(_ => Links.StatusNow()); }
                 if (double.IsNaN(OwnOff) && (Mono.Utc - asked).TotalSeconds > (double.IsNaN(peerOff) || (Mono.Utc - peerAt).TotalSeconds > 200 ? 10 : 60)) { asked = Mono.Utc; Links.AskTime(); }
@@ -311,12 +311,20 @@ namespace CommsUnit
             lock (gate) { d["has"] = On && Share; if (On && Share) { bool f = HasFix; d["fix"] = f; d["mode"] = mode; d["sats"] = inUse; d["spd"] = f && spd >= 2 ? Math.Round(spd, 1) : 0.0; d["crs"] = Math.Round(crs); d["time"] = ShareTime && f; d["lat"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLat, 6); d["lon"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLon, 6); } }
             return d;
         }
+        // Each satellite once, with its best signal when the receiver hears it on two bands
+        static Dictionary<string, Sat> Overhead() { var sats = new Dictionary<string, Sat>(); foreach (var s in sky.Values.SelectMany(x => x)) { Sat q; if (!sats.TryGetValue(s.Sys + s.Prn, out q) || q.Snr < s.Snr) sats[s.Sys + s.Prn] = s; } return sats; }
+        static void Keep()
+        {
+            List<GpsSky.Sat> l; bool f, mv; int m; double la, lo;
+            lock (gate) { if (state != "ok") return; l = Overhead().Values.Select(s => new GpsSky.Sat { K = s.Sys + s.Prn, El = s.El, Az = s.Az, Db = s.Snr, Use = used.Contains(s.Sys + s.Prn) }).ToList(); f = HasFix; m = mode; la = posLat; lo = posLon; mv = spd >= 2; }
+            GpsSky.Sample(l, m, f, la, lo, mv);
+        }
         public static Dictionary<string, object> Get()
         {
             string src; double o = Off(out src); Func<double, int, object> N = (v, n) => double.IsNaN(v) ? null : (object)Math.Round(v, n);
             lock (gate)
             {
-                bool f = HasFix; var sats = new Dictionary<string, Sat>(); foreach (var s in sky.Values.SelectMany(x => x)) { Sat q; if (!sats.TryGetValue(s.Sys + s.Prn, out q) || q.Snr < s.Snr) sats[s.Sys + s.Prn] = s; }
+                bool f = HasFix; var sats = Overhead();
                 return new Dictionary<string, object> {
                     { "cfg", new Dictionary<string, object> { { "com", Com }, { "baud", BaudSet }, { "follow", Flag("gpsFollow", true) }, { "smart", Smart }, { "track", Tracks }, { "clock", SetClock ? "set" : "warn" }, { "share", Share }, { "shareTime", Flag("gpsShareTime", true) }, { "posFrom", PosFrom } } },
                     { "state", state }, { "detail", detail }, { "hint", state == "lost" ? hint : "" }, { "baud", baud }, { "fix", f }, { "mode", mode }, { "inUse", inUse }, { "lat", N(posLat, 6) }, { "lon", N(posLon, 6) }, { "alt", f ? N(alt, 1) : null }, { "spd", f ? (object)(spd >= 2 ? Math.Round(spd, 1) : 0.0) : null }, { "crs", Math.Round(crs) }, { "acc", f && !double.IsNaN(hdop) ? (object)Math.Round(hdop * 5) : null },

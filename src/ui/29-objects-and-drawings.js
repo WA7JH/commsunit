@@ -105,7 +105,7 @@ const OBJ = {
       const r = await api('/api/objects', Object.assign({from:MY.call||''}, o));
       MAP.objs = r.objects; this.render(); MAP.drawObjs();
       if (!quiet) this.close();
-      if (r.requested) { toast('Sent ' + o.name + ' to Net Control (' + (r.requested.toName || 'Net Control') + '). It goes out once Net Control publishes it.'); OREQ.load(); return; }
+      if (r.requested) { toast('Sent ' + o.name + ' to the Control Station (' + (r.requested.toName || 'another station') + '). It goes out once the Control Station publishes it.'); OREQ.load(); return; }
       if (r.published) { toast('Published ' + o.name + ' to every linked CommsUnit.'); OREQ.load(); return; }
       toast(r.tnc ? 'Sent '+o.name : 'Saved '+o.name+'. It goes out when the TNC is running.');
     } catch(e){ if (quiet) { toast(e.message, true); MAP.drawObjs(); } else { $('#objState').className = 'state bad'; $('#objState').textContent = e.message; } }
@@ -171,7 +171,7 @@ $('#objHist').onclick = () => { if (!OBJ.cur) return; const n = OBJ.cur.name; OB
 $('#objSendAll').onclick = async () => { if (!await ASK.yes('Send all ' + MAP.objs.length + ' objects now, 3 seconds apart?')) return; try { const r = await api('/api/objects', {sendNow:'*'}); toast(r.message); setTimeout(() => OBJ.load(), 4000); } catch(e){ toast(e.message, true); } };
 $('#objDelete').onclick = async () => {
   const o = OBJ.cur; if (!o) return;
-  try { const r = await api('/api/objects', {delete:o.name, lat:o.lat, lon:o.lon}); MAP.objs = r.objects; OBJ.render(); MAP.drawObjs(); OBJ.close(); if (r.requested) { toast('Asked Net Control to remove ' + o.name + '.'); OREQ.load(); return; } toast(r.tnc ? 'Deleted '+o.name+' and told other stations to remove it' : 'Deleted '+o.name+'. Start the TNC next time first so other maps remove it too.'); }
+  try { const r = await api('/api/objects', {delete:o.name, lat:o.lat, lon:o.lon}); MAP.objs = r.objects; OBJ.render(); MAP.drawObjs(); OBJ.close(); if (r.requested) { toast('Asked the Control Station to remove ' + o.name + '.'); OREQ.load(); return; } toast(r.tnc ? 'Deleted '+o.name+' and told other stations to remove it' : 'Deleted '+o.name+'. Start the TNC next time first so other maps remove it too.'); }
   catch(e){ $('#objState').className='state bad'; $('#objState').textContent = e.message; }
 };
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#objDlg').classList.contains('show')) OBJ.close(); });

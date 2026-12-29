@@ -21,7 +21,8 @@ namespace CommsUnit
         }
         static readonly Dictionary<string, R> all = new Dictionary<string, R>();
         static readonly Regex Ansi = new Regex(@"\x1b\[[0-9;?]*[ -/]*[@-~]");
-        static readonly Regex LevelLine = new Regex(@"^(?:Digipeater\s+)?([A-Z0-9\-]+)\s+audio level = (\d+)\(", RegexOptions.IgnoreCase);
+        // 3.74.0: "Digipeater WIDE2 (probably BALDI) audio level = 50(14/14)" counts too: Dire Wolf writes that when the last hop is only a WIDEn
+        static readonly Regex LevelLine = new Regex(@"^(?:Digipeater\s+)?([A-Z0-9\-]+)(?:\s+\(probably ([A-Z0-9\-]+)\))?\s+audio level = (\d+)\(", RegexOptions.IgnoreCase);
         static readonly Regex Header = new Regex(@"^\[([^\]]+)\]\s+(?:\d\d:\d\d:\d\d\s+)?([A-Z0-9\-]+\*?>[^:]+:.*)$", RegexOptions.IgnoreCase);
         static readonly Dictionary<string, int> pending = new Dictionary<string, int>();
         static string aprsDev = ""; static bool inList;
@@ -133,7 +134,7 @@ namespace CommsUnit
                 if (inList) { var d = Regex.Match(t, @"^\s*(\*?)\s*(\*?)\s*\d+:\s+(.*?)\s*(\(channel[^)]*\))?$"); if (d.Success) { if (d.Groups[1].Length + d.Groups[2].Length > 0) aprsDev = d.Groups[3].Value; } else inList = false; }
             }
             var m = LevelLine.Match(t);
-            if (m.Success) { int lv = int.Parse(m.Groups[2].Value); Level(id, m.Groups[1].Value, lv); lock (pending) pending[id] = lv; return; }
+            if (m.Success) { int lv = int.Parse(m.Groups[3].Value); Level(id, m.Groups[2].Success ? m.Groups[2].Value : m.Groups[1].Value, lv); lock (pending) pending[id] = lv; return; }
             if (id == "aprs") return;
             m = Header.Match(t); if (!m.Success) return;
             string tag = m.Groups[1].Value; int lev = -1; bool tx = Regex.IsMatch(tag, "[LHR>]"); lock (pending) { if (!tx && pending.TryGetValue(id, out lev)) pending.Remove(id); else lev = -1; }

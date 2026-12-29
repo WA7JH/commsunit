@@ -37,8 +37,8 @@ def nmea(b):
 SHIP = '366123456'
 
 
-def ship_position():
-    return nmea(bits([(1, 6), (0, 2), (int(SHIP), 30), (0, 4), (0, 8), (120, 10), (0, 1), (int(-122.45 * 600000), 28), (int(47.6 * 600000), 27), (900, 12), (90, 9), (10, 6), (0, 25)]))
+def ship_position(kn=12.0):
+    return nmea(bits([(1, 6), (0, 2), (int(SHIP), 30), (0, 4), (0, 8), (int(kn * 10), 10), (0, 1), (int(-122.45 * 600000), 28), (int(47.6 * 600000), 27), (900, 12), (90, 9), (10, 6), (0, 25)]))
 
 
 def ship_static(name, kind):
@@ -51,9 +51,11 @@ def buoy():
 
 class Fakes:
     def __init__(self):
+        self.kn = 12.0          # the ship's speed
         self.static = None      # (name, type) the ship sends, once a test sets it
         self.stale = 0          # minutes to backdate NOAA's precipitation type
         self.asked = []
+        self.ltg = False     # lightning on NOAA's map, everywhere
         self.planes, self.frozen = [], None     # aircraft.json: its aircraft, and once a test sets it, the time its list stopped at
         self.grib = self._grib()
         self.sbs, self.ais = self._lines(self._sbs), self._lines(self._ais)
@@ -86,7 +88,7 @@ class Fakes:
 
     def _ais(self):
         while True:
-            yield from ship_position(); yield from buoy()
+            yield from ship_position(self.kn); yield from buoy()
             if self.static: yield from ship_static(*self.static)
             time.sleep(1)
 
@@ -115,6 +117,7 @@ class Fakes:
                     c = RAMP[20]; return self.out(200, png(Image.new('RGBA', (256, 256), tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,))))
                 if p.startswith('/tile/'):
                     im = Image.new('RGB', (256, 256), (242, 239, 233)); im.paste((40, 40, 40), (100, 100, 140, 103)); return self.out(200, png(im))
+                if p.startswith('/ltg'): return self.out(200, png(Image.new('RGBA', (512, 512), (255, 220, 0, 255) if me.ltg else (0, 0, 0, 0))), 'image/png') if 'GetMap' in self.path else self.out(200, b'<Name>ldn_lightning_strike_density</Name>', 'application/xml')
                 if p.startswith('/aircraft.json'): return self.out(200, json.dumps({'now': me.frozen or time.time(), 'aircraft': me.planes}).encode(), 'application/json')
                 if p.startswith('/type/'): return self.out(200, me._grib() if me.stale else me.grib, 'application/x-gzip')
                 if p.startswith('/snow'): return self.out(200, png(Image.new('RGBA', (256, 256), (99, 169, 205, 255))))

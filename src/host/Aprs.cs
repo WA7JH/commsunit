@@ -1112,7 +1112,7 @@ namespace CommsUnit
             // 3.66.0: an object on a second APRS radio stays on it when a linked station edits it (that station doesn't know this one's radios)
             if (S(o, "routed") == "1") { var ex = List().FirstOrDefault(x => S(x, "name") == (old.Length > 0 ? old : name)); if (ex != null && AprsRadios.IsVia(S(ex, "via"))) rec["via"] = S(ex, "via"); }
             if (AprsRadios.IsVia(S(rec, "via")) && !AprsRadios.Known(S(rec, "via"))) throw new Exception("The radio this object goes out on isn't set up any more. Pick another under Send by.");
-            if (S(o, "nc") == "1") rec["nc"] = "1";   // sent for Net Control
+            if (S(o, "nc") == "1") rec["nc"] = "1";   // sent for the Control Station
             if (S(o, "taken").Length > 0) rec["taken"] = S(o, "taken");   // taken over from another station's object
             Dictionary<string, object> killed = null;
             KillQueue.Cancel(name);
@@ -1238,7 +1238,7 @@ namespace CommsUnit
             Dictionary<string, object> o; lock (gate) o = List().FirstOrDefault(x => S(x, "name") == name);
             if (o == null) throw new Exception("There's no object named " + name + ".");
             lock (sentNow) { DateTime t; if (sentNow.TryGetValue(name, out t) && (Mono.Utc - t).TotalSeconds < 30) return name + " was sent " + (int)(Mono.Utc - t).TotalSeconds + " seconds ago; it can go again in " + (30 - (int)(Mono.Utc - t).TotalSeconds) + " seconds."; sentNow[name] = Mono.Utc; }
-            if (Links.ObjectsGoToNc && S(o, "nc") != "1" && !AprsRadios.IsVia(S(o, "via"))) { Links.RequestObject(o, false); return "Asked Net Control to send " + name + "."; }
+            if (Links.ObjectsGoToNc && S(o, "nc") != "1" && !AprsRadios.IsVia(S(o, "via"))) { Links.RequestObject(o, false); return "Asked the Control Station to send " + name + "."; }
             string via = S(o, "via");
             bool ok = Send(o, false);
             string how = via == "is" ? "to APRS-IS" : via == "both" ? "by radio and APRS-IS" : "by radio";
@@ -1261,7 +1261,7 @@ namespace CommsUnit
         static bool Send(Dictionary<string, object> o, bool kill)
         {
             if (Demo.Playing) return false;   // presentation mode: nothing is transmitted
-            string from = Links.ObjectCall() ?? S(o, "from"), path = S(o, "path"), via = S(o, "via");   // Net Control's (or this station's) object callsign
+            string from = Links.ObjectCall() ?? S(o, "from"), path = S(o, "path"), via = S(o, "via");   // the Control Station's (or this station's) object callsign
             string info = Info(o, kill);
             bool toIs = via == "is" || via == "both", toRf = via != "is";
             bool isOk = false;
