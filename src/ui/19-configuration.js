@@ -81,8 +81,8 @@ const CFM = {
       'Tactical names':{opt:true, set:typeof TACT !== 'undefined' && !!(TACT.text || '').trim(), sum:() => (TACT.text || '').trim().split(/\r?\n/).length + ' names', add:'Tactical names'},
       'Digipeater':{hideIf:rx, opt:true, set:typeof DG !== 'undefined' && DG.d && !!DG.d.digiMode, sum:() => (DG.d.digiMode === 'wide' ? 'Wide area' : 'Fill-in') + (DG.d.digiCount ? ' · ' + DG.d.digiCount + ' repeated' : ''), add:'Digipeater'},
       'Internet gateway (IGate)':{opt:true, set:typeof DG !== 'undefined' && DG.d && DG.d.igOn, sum:() => 'Gating' + (DG.d.igUp ? ' · ' + DG.d.igUp + ' up' : '') + (DG.d.igTx ? ' · messages to radio on' : ''), add:'Internet gateway (IGate)'},
-      'Aircraft (ADS-B)':{opt:true, set:!!adsbOn, sum:() => ADSB.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (ADSB.cfg.host || 'the network') + ((ADSB.cfg.feeds || []).length ? ' + ' + ADSB.cfg.feeds.length + ' more' : ''), add:'Aircraft (ADS-B)'},
-      'Ships (AIS)':{opt:true, set:!!aisOn, sum:() => SHIPS.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From the network', add:'Ships (AIS)'},
+      'Aircraft (ADS-B)':{opt:true, rm:true, set:!!adsbOn, sum:() => ADSB.cfg.source === 'off' && !(ADSB.cfg.feeds || []).length ? 'Off' : ADSB.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (ADSB.cfg.host || 'the network') + ((ADSB.cfg.feeds || []).length ? ' + ' + ADSB.cfg.feeds.length + ' more' : ''), add:'Aircraft (ADS-B)'},
+      'Ships (AIS)':{opt:true, rm:true, set:!!aisOn, sum:() => SHIPS.cfg.source === 'off' ? 'Off' : SHIPS.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (SHIPS.cfg.host || 'the network'), add:'Ships (AIS)'},
       'Drones (Remote ID)':{opt:true, set:typeof DRONES !== 'undefined' && !!(DRONES.cfg && DRONES.cfg.on), sum:() => DRONES.sources(), add:'Drones (Remote ID)'},
       'GPS':{opt:true, set:typeof GPSF !== 'undefined' && GPSF.on(), sum:() => GPSF.status()[1].replace(/^. /, ''), add:'GPS receiver'},
       'APRS from an SDR':{opt:true, set:rx, sum:() => { const a = SDRUI.st.aprs; return 'Receive only · SDR ' + (a.index + 1) + ' on ' + a.freq + ' MHz' + (a.running ? ' · listening' : ''); }, add:'APRS, receive only, from an SDR'},
@@ -107,9 +107,9 @@ const CFM = {
       sm.textContent = sumText; sm.hidden = !rolled;
       const h = p.querySelector('h2'); h.classList.toggle('cfg-tog', !r.noroll);
       // A section being added and not set up yet gets a Remove button to put it back behind Add.
-      let cx = h.querySelector(':scope > .cfg-cancel'); const adding = visible && r.opt && !r.set;
+      let cx = h.querySelector(':scope > .cfg-cancel'); const adding = visible && r.opt && (!r.set || r.rm);
       if (adding && !cx) { cx = document.createElement('button'); cx.type = 'button'; cx.className = 'btn sm ghost cfg-cancel'; cx.textContent = 'Remove'; cx.title = 'Take this section away; add it again any time'; cx.dataset.cfgcancel = k; h.appendChild(cx); }
-      if (cx) cx.hidden = !adding;
+      if (cx) { cx.hidden = !adding; cx.dataset.on = r.set ? '1' : ''; if (r.rm) cx.title = r.set ? 'Stop this feed and take it away; add it again any time' : 'Take this section away; add it again any time'; }
     });
     // the "by hand" fold-out follows the Dire Wolf radio panels
     $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length && ps.some(p => p.dataset.cfg === this.cur)) d.style.display = (R['Radio and interface'] || {}).show ? '' : 'none'; });

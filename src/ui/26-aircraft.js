@@ -4,8 +4,7 @@ const ADSB = {
     try { this.cfg = await api('/api/adsb'); } catch(e){ return; }
     $('#acHost').value = this.cfg.host; $('#acMode').value = this.cfg.mode; $('#acPort').value = this.cfg.port;
     $('#acPortSel').value = +this.cfg.port === stdPort() ? 'std' : 'custom'; acPortUi(); acRegLoad();
-    $$('[name=acSrc]').forEach(r => r.checked = r.value === (this.cfg.source || 'remote')); srcVis();
-    this.status(this.cfg);
+    this.status(this.cfg); AIRSRC.show();
     // 2.7.3: the map switch only shows and hides. Turn collection back on where a source is set up, and keep the map as it was.
     try { if (!localStorage.getItem('dws.acView')) { localStorage.setItem('dws.acView', '1'); if (!this.cfg.on && this.cfg.source && this.cfg.source !== 'off') { $('#mapAc').checked = false; saveMapPrefs(); this.save(true); } } } catch(e){ QUIET(e); }
     this.feeds = (this.cfg.feeds || []).map(f => Object.assign({}, f)); this.renderFeeds(); this.feedStatus(this.cfg.feeds || []);
@@ -84,21 +83,21 @@ const ADSB = {
     const port = $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort();
     try {
       this.cfg = await api('/api/adsb', {on, source:src, host:$('#acHost').value.trim() || '127.0.0.1', port, mode:$('#acMode').value, feeds:feeds.map(f => ({id:f.id||'', type:f.type, url:f.url, host:f.host, port:f.port, uat:!!f.uat, on:true}))});
-      this.feeds = (this.cfg.feeds||[]).map(f => Object.assign({}, f)); this.renderFeeds(); this.feedStatus(this.cfg.feeds); this.status(this.cfg);
+      this.feeds = (this.cfg.feeds||[]).map(f => Object.assign({}, f)); this.renderFeeds(); this.feedStatus(this.cfg.feeds); this.status(this.cfg); AIRSRC.show();
       MAP.applyView(); MAP.redrawAll();
       toast(feeds.length ? 'Saved. Reading ' + feeds.length + ' extra source' + (feeds.length>1?'s':'') + '.' : 'Saved.');
     } catch(e){ toast(e.message, true); }
   },
   async save(on){
     const port = $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort();
-    try { this.cfg = await api('/api/adsb', {on, source:($$('[name=acSrc]').find(r => r.checked) || {}).value || 'remote', host:$('#acHost').value.trim() || '127.0.0.1', port, mode:$('#acMode').value}); this.status(this.cfg); }
+    try { this.cfg = await api('/api/adsb', {on, source:($$('[name=acSrc]').find(r => r.checked) || {}).value || 'remote', host:$('#acHost').value.trim() || '127.0.0.1', port, mode:$('#acMode').value}); this.status(this.cfg); AIRSRC.show(); }
     catch(e){ toast(e.message, true); }
     if (!on) { Object.keys(MAP.ents).filter(k => k.startsWith('ac:')).forEach(k => this.drop(k)); }   // collection stopped in Configuration
   },
   status(ev){
     const st = $('#acState');
     st.className = 'state' + (ev.state==='connected' ? ' ok' : ev.state==='error' ? ' bad' : '');
-    st.textContent = ev.state==='connected' ? 'Receiving from '+ev.detail+'.' : ev.state==='connecting' ? 'Connecting to '+ev.detail+'…' : ev.state==='error' ? 'Can\'t reach the receiver: '+ev.detail+'. Trying again.' : 'Off. Press Connect.';
+    st.textContent = ev.state==='connected' ? 'Receiving from '+ev.detail+'.' : ev.state==='connecting' ? 'Connecting to '+ev.detail+'…' : ev.state==='error' ? 'Can\'t reach the receiver: '+ev.detail+'. Trying again.' : this.cfg && this.cfg.source === 'off' ? 'Off.' : 'Off. Press Connect.';
     $('#acSave').textContent = ev.state==='off' ? 'Connect' : 'Reconnect';
   },
   drop(key){ MAP.unmark(key); const l = MAP.lines[key]; if (l) { l.remove(); delete MAP.lines[key]; } delete MAP.ents[key]; if (MAP.follow===key) MAP.setFollow(key); },

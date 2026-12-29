@@ -784,6 +784,66 @@ def main(browser, a, b):
         pb.wait_for_selector('.leaflet-popup [data-y]'); assert 'Move SHELTER 1 for Field 1?' in pb.inner_text('.leaflet-popup-content'); pb.click('.leaflet-popup [data-y]')
         wait(lambda: abs(a.api('/api/objects')['objects'][0]['lat'] - 47.6) > .001, 'the owner did not move it')
 
+    @check('a link form keeps what is typed, a name stays, and either station can call')
+    def _():
+        c, d = Copy('la', 'W7TST-7'), Copy('lb', 'W7TST-8'); copies.extend([c, d]); lc, ld = free(), free(); state = lambda x: x.api('/api/links')['peers'][0]
+        # the names sort the calling order: c calls first
+        for x, i, p in ((c, '0' * 16, lc), (d, 'f' * 16, ld)): x.api('/api/links', {'action': 'on', 'on': 'true', 'name': x.name, 'port': p})
+        ids = sorted([(x.api('/api/links')['id'], x) for x in (c, d)], key=lambda t: t[0]); first, second = ids[0][1], ids[1][1]; port = {c: lc, d: ld}
+        pf = first.page(browser); ef = lambda s, arg=None: ev(s, arg, pf); ef("()=>{const f=LINK.showCode.bind(LINK);LINK.showCode=e=>{window.__code=e.code;f(e)}}")
+        tok = second.api('/api/links', {'action': 'pair', 'addr': 'localhost', 'port': port[first], 'network': 'internet'})['token']; code = wait(lambda: ef('()=>window.__code'), 'no pairing code')
+        second.api('/api/links', {'action': 'code', 'token': tok, 'code': code}); p = state(first); assert p['network'] == 'internet' and p['encrypt'], ('the asked station kept it as a local link', p)
+        # the station that calls first can't reach the other: a closed port. The other one gets through by itself.
+        first.api('/api/links', {'action': 'update', 'id': p['id'], 'addr': 'nowhere.invalid', 'port': free(), 'network': 'internet', 'encrypt': 'true'})
+        wait(lambda: state(first)['state'] == 'connected' and state(second)['state'] == 'connected', 'only one end could call', 90)
+        assert state(first)['addr'] == 'nowhere.invalid' and state(second)['addr'] == 'localhost', 'the name was replaced'
+        first.api('/api/links', {'action': 'update', 'id': p['id'], 'network': 'lan'}); time.sleep(12); assert state(first)['addr'] == 'nowhere.invalid', 'the name was replaced on the same network'
+        # both ends calling at once settle on one link that stays up
+        for x, y in ((first, second), (second, first)): x.api('/api/links', {'action': 'update', 'id': state(x)['id'], 'addr': 'localhost', 'port': port[y]})
+        second.api('/api/links', {'action': 'on', 'on': 'false', 'name': second.name, 'port': port[second]}); wait(lambda: state(first)['state'] != 'connected', 'still up'); second.api('/api/links', {'action': 'on', 'on': 'true', 'name': second.name, 'port': port[second]})
+        th = [threading.Thread(target=lambda x=x: x.api('/api/links', {'action': 'update', 'id': state(x)['id'], 'network': 'vpn'})) for x in (first, second)]; [t.start() for t in th]; [t.join() for t in th]
+        wait(lambda: state(first)['state'] == 'connected' and state(second)['state'] == 'connected', 'did not come back', 60); time.sleep(20); assert state(first)['state'] == state(second)['state'] == 'connected', 'the two calls knocked each other out'
+        # typing survives the list being read again, with the status still following
+        ef("()=>go('setup')"); pf.wait_for_timeout(1200); ef("()=>{CFM.show('link');CFM.openSection('Other CommsUnits')}"); pf.click('[data-lkedit]'); pf.fill('#lkeAddr', 'my-stat'); pf.focus('#lkeAddr'); pf.keyboard.press('End'); pf.fill('#lkAddr', 'other.example'); pf.focus('#lkeAddr')
+        second.api('/api/links', {'action': 'on', 'on': 'false', 'name': second.name, 'port': port[second]}); wait(lambda: 'Connected over' not in pf.inner_text('[data-lkform] .cc-st'), 'the status line stood still')
+        ef("()=>LINK.load()"); pf.wait_for_timeout(600); pf.keyboard.type('ion.example'); assert pf.input_value('#lkeAddr') == 'my-station.example' and pf.input_value('#lkAddr') == 'other.example', (pf.input_value('#lkeAddr'), pf.input_value('#lkAddr'))
+        pf.click('[data-lksave]'); wait(lambda: state(first)['addr'] == 'my-station.example', 'not saved'); pf.wait_for_selector('[data-lkedit]')
+
+    @check('the APRS radio can be removed, and APRS-IS and Winlink over the internet stay')
+    def _():
+        for name, extra, conf in (('rk', {'tncType': 'kiss', 'kissCom': 'COM3', 'kissBaud': '9600', 'kissCatPort': 'COM8', 'wlAprsShare': '1', 'wlAprsHeld': 'not back', 'aprsRadio': 'thd75', 'aprsName': 'APRS-D75-2'}, 'PBEACON delay=1 every=30 lat=47.565 long=-122.624'),
+                                  ('rs', {}, '# CommsUnit radio setup: radio=ic7300 connection=scu17\nADEVICE "USB One" "USB One"\nCHANNEL 0\nMODEM 1200\nPTT COM5 RTS\nPBEACON delay=1 every=30 lat=47.565 long=-122.624')):
+            c = Copy(name, 'W7TST-3', {**extra, 'aprsis': 'true', 'aprsisServer': '127.0.0.1:9', 'aprsisFilter': 'W7TST-3|47.626|-122.62|50', 'wlCall': 'W7TST'}, conf); copies.append(c)
+            pc = c.page(browser); ec = lambda s, arg=None: ev(s, arg, pc); ec("()=>{go('setup');CFM.show('radio');CONN.load()}"); wait(lambda: ec("()=>!!$('#connList [data-aprsrm]')"), 'no Remove on the APRS radio')
+            ec("()=>{ASK.yes=async t=>{window.__asked=t;return true};$('#connList [data-aprsrm]').click()}"); wait(lambda: ec("()=>!$('#connList [data-conn=aprs]')"), 'still in the list')
+            assert 'APRS-IS, Winlink over the internet' in ec('()=>window.__asked'); pc.wait_for_timeout(500)
+            text = open(os.path.join(c.dir, 'tools', 'direwolf.conf'), encoding='utf-8').read(); act = [l for l in text.splitlines() if l.strip() and not l.startswith('#')]
+            assert not any(l.startswith(('ADEVICE', 'PTT')) for l in act) and any(l.startswith('PBEACON') for l in act) and any(l.startswith('MYCALL W7TST-3') for l in act), text
+            assert c.api('/api/kisstnc')['type'] == 'direwolf' and not any(c.api('/api/winlink')['aprsShare'].get(k) for k in ('on', 'held', 'quiet')), 'still set up'
+            assert ec("()=>!!$('#feedList [data-conn=\"feed:is\"]')"), 'APRS-IS went too'; w = c.api('/api/winlink'); assert w['call'] == 'W7TST' and any(p['id'] == 'telnet' for p in w['paths']), ('Winlink over the internet went too', w.get('paths'))
+            pc.reload(); pc.wait_for_timeout(3000); ec("()=>{go('setup');CFM.show('radio');CONN.load()}"); pc.wait_for_timeout(1000); assert ec("()=>!$('#connList [data-conn=aprs]')&&!!$('#connAdd option[value=aprs]:not([hidden])')"), ('came back, or cannot be added again', ec("()=>({run:TNC.running,job:TNC.job,cards:$$('#connList .conn-card').length,tnc:$('#chipTnc').textContent,opt:$('#connAdd option[value=aprs]').hidden})"), c.tail()[-1800:])
+
+    @check('aircraft and ship feeds: Off stays off, and Remove removes')
+    def _():
+        c = Copy('of', 'W7TST-9', {'adsb': 'true', 'adsbSource': 'remote', 'adsbHost': '127.0.0.1', 'adsbPort': str(free()), 'aisSource': 'remote', 'aisHost': '127.0.0.1', 'aisPort': str(free()), 'aisShow': 'true'}); copies.append(c)
+        pc = c.page(browser); ec = lambda s, arg=None: ev(s, arg, pc); src = lambda: (c.api('/api/adsb')['source'], c.api('/api/ais')['source']); shown = lambda: tuple(ec("()=>['acSrc','shSrc'].map(n=>(document.querySelector('[name='+n+']:checked')||{}).value)"))
+        wait(lambda: ec("()=>!$('#chipLocal').hidden&&/down/.test($('#chipLocal').textContent)"), 'no warning to begin with', 40)
+        ec("()=>{go('setup');CFM.show('radio');CFM.openSection('Aircraft (ADS-B)');CFM.openSection('Ships (AIS)')}"); pc.wait_for_timeout(1500)
+        pc.click('[name=acSrc][value=off]'); pc.click('[name=shSrc][value=off]'); wait(lambda: src() == ('off', 'off'), 'Off was not kept'); wait(lambda: pc.inner_text('#acState') == 'Off.' and pc.inner_text('#shState') == 'Off.', 'the lines do not say Off')
+        assert pc.is_disabled('#cfSave'), 'Off is waiting for the Save at the top'
+        ec("()=>PEND.saveAll()"); pc.wait_for_timeout(1500); assert src() == ('off', 'off') == shown(), ('turned back on by Save', src(), shown())
+        wait(lambda: ec("()=>$('#chipLocal').hidden"), 'the warning stayed', 40)
+        # an address typed first, then Off: Save doesn't press Connect
+        pc.click('[name=acSrc][value=remote]'); wait(lambda: src()[0] == 'remote', 'not on'); pc.fill('#acHost', '127.0.0.2'); pc.click('[name=acSrc][value=off]'); wait(lambda: src()[0] == 'off', 'not off'); ec("()=>PEND.saveAll()"); pc.wait_for_timeout(1000); assert src()[0] == 'off', 'Connect was pressed'
+        # Connect shows what it did, and Remove takes both away, extra sources too
+        pc.click('[name=acSrc][value=remote]'); pc.click('[name=shSrc][value=remote]'); wait(lambda: src() == ('remote', 'remote') == shown(), 'not on again')
+        c.api('/api/adsb', {'on': True, 'source': 'remote', 'host': '127.0.0.1', 'feeds': [{'id': 'j1', 'type': 'json', 'url': 'http://127.0.0.1:9/aircraft.json', 'on': True}]}); ec("()=>ADSB.load()"); pc.wait_for_timeout(500)
+        assert ec("()=>$$('#feedList [data-feedrm]').length") == 2, 'no Remove on the cards'
+        ec("()=>{ASK.yes=async t=>{(window.__asked=window.__asked||[]).push(t);return true};$('#feedList [data-feedrm=ac]').click()}"); wait(lambda: src()[0] == 'off' and not c.api('/api/adsb')['feeds'], 'aircraft not removed'); assert 'extra source' in ec("()=>window.__asked[0]")
+        ec("()=>$('[data-cfgcancel=\"Ships (AIS)\"]').click()"); wait(lambda: src() == ('off', 'off'), 'ships not removed')
+        wait(lambda: ec("()=>!$('#feedList [data-feedrm]')&&$('#acPanel').style.display==='none'&&$('#shState').closest('.panel').style.display==='none'"), 'still shown')
+        ec("()=>PEND.saveAll()"); pc.reload(); pc.wait_for_timeout(3000); assert src() == ('off', 'off') == shown(), 'came back'
+
     @check('GPS: sky, place, clock, track, and sharing with a linked copy')
     def _():
         nmea = os.path.join(work, 'gps.txt')

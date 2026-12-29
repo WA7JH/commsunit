@@ -957,6 +957,7 @@ namespace CommsUnit
                                     SendJson(s, Connections.Get()); return;
                                 }
                                 if (b.ContainsKey("aprsName")) Connections.SetAprsName(Str(b, "aprsName"));
+                                if (act == "aprsRemoved") { Jobs.StopTnc(); RadioShare.Forget(); }   // also a start waiting to be tried again
                                 if (b.ContainsKey("aprsRadio")) { Settings.Set("aprsRadio", Str(b, "aprsRadio") ?? ""); Settings.Set("aprsIfc", Str(b, "aprsIfc") ?? ""); SendJson(s, Connections.Get()); return; }   // 3.40: the APRS connection's radio and interface
                                 if (act == "reload") { DataLinks.Reload(); SendJson(s, Connections.Get()); return; }   // Check again: a modem installed since
                                 if (act == "getArdopcf") { ArdopCopy.GetCf(); SendJson(s, Connections.Get()); return; }

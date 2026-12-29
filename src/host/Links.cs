@@ -34,6 +34,9 @@ namespace CommsUnit
             public long PairedAt;
             [System.Web.Script.Serialization.ScriptIgnore] public Session Sess;
             [System.Web.Script.Serialization.ScriptIgnore] public string State = "offline", Error = ""; [System.Web.Script.Serialization.ScriptIgnore] public long Rtt = -1, Since, In, Out;
+            [System.Web.Script.Serialization.ScriptIgnore] public int Missed;   // checks in a row without a link
+            // 3.75.1: a name (DDNS) typed for a station is kept; only a numeric address follows the station around
+            public bool ByName { get { IPAddress ip; return !string.IsNullOrEmpty(Addr) && !IPAddress.TryParse(Addr, out ip); } }
         }
         public class Found { public string Id, Call, Name, Addr; public int Port; public long Seen; }
         static readonly object gate = new object();
@@ -117,8 +120,9 @@ namespace CommsUnit
             List<Peer> ps; lock (gate) ps = peers.Values.ToList();
             foreach (var p in ps)
             {
-                if (p.Sess != null) { p.Sess.Ping(); continue; }
-                if (string.CompareOrdinal(MyId, p.Id) < 0 && !string.IsNullOrEmpty(p.Addr)) { var pp = p; ThreadPool.QueueUserWorkItem(_ => Dial(pp)); }   // one side dials
+                if (p.Sess != null) { p.Missed = 0; p.Sess.Ping(); continue; }
+                // One side calls first. The other calls too when that hasn't worked for a while (3.75.1), so only one end has to be reachable.
+                if ((First(p) || ++p.Missed > 2) && !string.IsNullOrEmpty(p.Addr)) { var pp = p; ThreadPool.QueueUserWorkItem(_ => Dial(pp)); }   // one side dials
             }
             lock (gate) foreach (var k in found.Where(f => Mono.Ms - f.Value.Seen > 60000).Select(f => f.Key).ToList()) found.Remove(k);
             // your Tempest, as an APRS weather report, once a minute; latency to the internet, once a minute
@@ -180,7 +184,7 @@ namespace CommsUnit
                     {
                         isNew = !found.ContainsKey(id);
                         found[id] = new Found { Id = id, Call = Convert.ToString(d["call"]), Name = Convert.ToString(d["name"]), Addr = ep.Address.ToString(), Port = port > 0 ? port : 7373, Seen = Mono.Ms };
-                        Peer p; if (peers.TryGetValue(id, out p) && p.Network == "lan" && p.Addr != ep.Address.ToString()) { p.Addr = ep.Address.ToString(); p.Port = found[id].Port; }   // its LAN address changed
+                        Peer p; if (peers.TryGetValue(id, out p) && p.Network == "lan" && !p.ByName && p.Addr != ep.Address.ToString()) { p.Addr = ep.Address.ToString(); p.Port = found[id].Port; }   // its LAN address changed
                     }
                     if (isNew) Changed();
                 }
@@ -222,7 +226,7 @@ namespace CommsUnit
             if (!ar.AsyncWaitHandle.WaitOne(5000) || !c.Connected) { try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("No CommsUnit answered at " + addr + ":" + port + ". Check the address, and that links are turned on there."); }
             c.EndConnect(ar);
             var st = c.GetStream(); c.ReceiveTimeout = 30000;
-            WriteJson(st, new Dictionary<string, object> { { "op", "pair" }, { "id", MyId }, { "call", Station.Call() ?? "" }, { "name", MyName }, { "port", MyPort } });
+            WriteJson(st, new Dictionary<string, object> { { "op", "pair" }, { "id", MyId }, { "call", Station.Call() ?? "" }, { "name", MyName }, { "port", MyPort }, { "network", network ?? "lan" } });
             var r = ReadJson(st); if (r == null || J(r, "op") != "pairKey") { c.Close(); throw new Exception(J(r, "error") ?? "The other station didn't answer the pairing request."); }
             var secret = new byte[32]; using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(secret);
             byte[] enc; using (var rsa = new System.Security.Cryptography.RSACryptoServiceProvider()) { rsa.FromXmlString(J(r, "rsa")); enc = rsa.Encrypt(secret, true); }
@@ -254,7 +258,7 @@ namespace CommsUnit
             var h = ReadJson(st); if (h == null) { c.Close(); return; }
             if (J(h, "op") == "pair") { AnswerPair(c, st, h); return; }
             if (J(h, "op") == "hello") { Peer p; lock (gate) peers.TryGetValue(J(h, "id") ?? "", out p); if (p == null) { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "not paired" } }); c.Close(); return; }
-                if (p.Network == "lan" || p.Network == "amateur") { var ep = c.Client.RemoteEndPoint as IPEndPoint; if (ep != null) p.Addr = ep.Address.ToString(); }
+                if ((p.Network == "lan" || p.Network == "amateur") && !p.ByName) { var ep = c.Client.RemoteEndPoint as IPEndPoint; if (ep != null) p.Addr = ep.Address.ToString(); }
                 new Session(p, c, false, h).Run(); return; }
             c.Close();
         }
@@ -275,6 +279,8 @@ namespace CommsUnit
                 { try { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "The code didn't match." } }); } catch (Exception qx) { Noticed.Note(qx); } c.Close(); Log.Write("Links: pairing from " + who + " failed (wrong code)"); return; }
                 var ep = c.Client.RemoteEndPoint as IPEndPoint; int port; int.TryParse(J(h, "port"), out port);
                 var p = new Peer { Id = J(h, "id"), Call = J(h, "call") ?? "", Name = J(h, "name") ?? "", Addr = ep != null ? ep.Address.ToString() : "", Port = port > 0 ? port : 7373, Network = "lan" };
+                // 3.75.1: the kind of network, and so whether to encrypt, is the one picked on the station that asked
+                string nw = J(h, "network"); if (nw == "amateur" || nw == "vpn" || nw == "internet") { p.Network = nw; p.Encrypt = nw != "amateur"; }
                 Found f; lock (gate) if (!found.TryGetValue(p.Id, out f)) f = null;
                 p.Key = Convert.ToBase64String(Hmac(sec, U(code), U("commsunit-link-key"))); p.PairedAt = Jobs.Now();
                 lock (gate) peers[p.Id] = p; SavePeers();
@@ -283,23 +289,34 @@ namespace CommsUnit
                 Changed(); c.Close();
             }
         }
+        static bool First(Peer p) { return string.CompareOrdinal(MyId, p.Id) < 0; }
         static void Dial(Peer p)
         {
             lock (p) { if (p.Sess != null || p.State == "connecting") return; p.State = "connecting"; }
             try
             {
-                var c = new TcpClient(); var ar = c.BeginConnect(p.Addr, p.Port, null, null);
-                if (!ar.AsyncWaitHandle.WaitOne(5000) || !c.Connected) { try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } p.State = "offline"; p.Error = "no answer at " + p.Addr + ":" + p.Port; Changed(); return; }
-                c.EndConnect(ar); new Session(p, c, true, null).Run();
+                // a station known by name that's on this network right now is called here: many routers can't reach their own public address
+                Found f = null; if (p.ByName) lock (gate) found.TryGetValue(p.Id, out f);
+                var c = f != null ? Reach(f.Addr, f.Port) : null; if (c == null) c = Reach(p.Addr, p.Port);
+                if (c == null) { lock (p) { if (p.Sess != null) return; p.State = "offline"; p.Error = "no answer at " + p.Addr + ":" + p.Port; } Changed(); return; }
+                new Session(p, c, true, null).Run();
             }
-            catch (Exception ex) { p.State = "offline"; p.Error = ex.Message; Changed(); }
+            catch (Exception ex) { lock (p) { if (p.Sess != null) return; p.State = "offline"; p.Error = ex.Message; } Changed(); }
+        }
+        static TcpClient Reach(string addr, int port)
+        {
+            var c = new TcpClient();
+            try { var ar = c.BeginConnect(addr, port, null, null); if (ar.AsyncWaitHandle.WaitOne(5000) && c.Connected) { c.EndConnect(ar); return c; } }
+            catch (Exception ex) { Noticed.Note(ex); }   // a name that can't be looked up, for one
+            try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); }
+            return null;
         }
 
         // ---- a running link
         public class Session
         {
             readonly Peer p; readonly TcpClient c; readonly Stream st; readonly bool dialer; Dictionary<string, object> hello;
-            byte[] mac, enc; long sendSeq, recvSeq = -1; long pingAt; volatile bool closed; readonly object sendLock = new object(); ulong recvWin;
+            byte[] mac, enc; long sendSeq, recvSeq = -1; long pingAt; volatile bool closed; bool lead; long upAt; readonly object sendLock = new object(); ulong recvWin;
             public Session(Peer p, TcpClient c, bool dialer, Dictionary<string, object> hello) { this.p = p; this.c = c; st = c.GetStream(); this.dialer = dialer; this.hello = hello; }
             public void Run()
             {
@@ -324,7 +341,13 @@ namespace CommsUnit
                         var r = ReadJson(st); if (r == null || J(r, "m") != Convert.ToBase64String(Hmac(key, nA, nB, U("A")))) throw new Exception("the other station couldn't prove it holds the link key (pair again)");
                     }
                     var sk = Hmac(key, nA, nB, U("session")); mac = Hmac(sk, U("mac")); enc = Hmac(sk, U("enc"));
-                    lock (p) { if (p.Sess != null) { p.Sess.Close("replaced by a new connection"); } p.Sess = this; p.State = "connected"; p.Error = ""; p.Since = Jobs.Now(); p.In = p.Out = 0; }
+                    lock (p)
+                    {
+                        // Both stations called at once: both keep the call from the one that goes first. An older link is replaced, since the other end wouldn't call again if it still had it.
+                        bool mine = dialer == First(p);
+                        if (p.Sess != null && !mine && p.Sess.lead && Mono.Ms - p.Sess.upAt < 10000) { closed = true; try { c.Close(); } catch (Exception qx) { Noticed.Note(qx); } return; }
+                        if (p.Sess != null) { p.Sess.Close("replaced by a new connection"); }
+                        lead = mine; upAt = Mono.Ms; p.Missed = 0; p.Sess = this; p.State = "connected"; p.Error = ""; p.Since = Jobs.Now(); p.In = p.Out = 0; }
                     Changed(); Log.Write("Link to " + p.Name + " up (" + (p.Encrypt ? "signed and encrypted" : "signed") + ")");
                     c.ReceiveTimeout = 60000; Ping();
                     var me = this; ThreadPool.QueueUserWorkItem(_ => { SendStatus(); SyncTo(p, me); });
@@ -1905,6 +1928,7 @@ namespace CommsUnit
             if (b.ContainsKey("name")) p.Name = J(b, "name");
             var sh = b.ContainsKey("share") ? b["share"] as Dictionary<string, object> : null; if (sh != null) foreach (var kv in sh) p.Share[kv.Key] = Convert.ToString(kv.Value);
             SavePeers(); Changed();
+            if (on && p.Sess == null && !string.IsNullOrEmpty(p.Addr)) ThreadPool.QueueUserWorkItem(_ => Dial(p));   // a new address is tried right away
         }
         public static void Unpair(string id) { Peer p; lock (gate) { peers.TryGetValue(id ?? "", out p); peers.Remove(id ?? ""); } if (p != null && p.Sess != null) p.Sess.Close("unpaired"); SavePeers(); Changed(); }
         static long lastChanged;

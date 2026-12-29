@@ -378,6 +378,7 @@ $('#wlPick').onclick = () => WLM.gateways(false);
 $('#wlPane').addEventListener('click', e => { const b = e.target.closest('[data-wla]'); if (b && !b.disabled) WLM.act(b.dataset.wla); });
 // 3.30: name the APRS connection; move APRS onto another (sound card) connection
 document.addEventListener('click', async e => {
+  if (e.target.closest('[data-aprsrm]')) { CONN.removeAprs(); return; }
   if (e.target.closest('[data-aprsren]')) {
     const n = await ASK.text('Name for the APRS connection:', CONN.aprsName); if (n == null || !n.trim()) return;
     try { const r = await api('/api/connections', {aprsName:n.trim()}); CONN.aprsName = r.aprsName; CONN.render(); WLM.status && WLM.status(); toast('Renamed to ' + r.aprsName); } catch(x){ toast(x.message, true); }

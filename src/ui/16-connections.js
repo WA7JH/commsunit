@@ -92,7 +92,7 @@ const CONN = {
     const fns = ['aprs'].concat(shared ? ['winlink'] : []), cap = this.capAprs();
     return `<div class="conn-card" data-conn="aprs" data-fn="${fns.join(' ')}"><div class="cc-top">${this.rxtx('aprs', cap)}<b>${esc(this.aprsName)}</b><div class="chips">${fns.map(f => `<span class="chip fn-${f}">${this.FN[f]}</span>`).join('')}${shared ? '<span class="chip shared" title="Winlink borrows this radio, then CommsUnit tunes it back">Shared radio</span>' : ''}</div></div>
       <div class="cc-sub cc-lines">${this.aprsLines(kiss, sh)}</div><div class="cc-st">${st}</div>${this.why(cap)}${share}
-      <div class="cc-acts"><button class="btn sm ghost" type="button" data-aprsedit>Change</button><button class="btn sm ghost" type="button" data-aprsren>Rename</button>${!kiss ? '<button class="btn sm ghost" type="button" data-aprscal title="A steady tone for setting the radio\'s deviation, with the TNC stopped">Calibrate transmit level</button>' : ''}<button class="btn sm ghost" type="button" data-aprshand aria-pressed="${!!CFM.byHand}">${CFM.byHand ? 'Hide settings by hand' : 'Settings by hand'}</button></div></div>`;
+      <div class="cc-acts"><button class="btn sm ghost" type="button" data-aprsedit>Change</button><button class="btn sm ghost" type="button" data-aprsren>Rename</button>${!kiss ? '<button class="btn sm ghost" type="button" data-aprscal title="A steady tone for setting the radio\'s deviation, with the TNC stopped">Calibrate transmit level</button>' : ''}<button class="btn sm ghost" type="button" data-aprshand aria-pressed="${!!CFM.byHand}">${CFM.byHand ? 'Hide settings by hand' : 'Settings by hand'}</button><button class="btn sm ghost" type="button" data-aprsrm>Remove</button></div></div>`;
   },
   aprsLines(kiss, sh){
     let c; try { c = this.aprsConn(); } catch(e){ c = {}; }
@@ -143,12 +143,12 @@ const CONN = {
       <div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="radio:${ap && !a && !s ? 'APRS from an SDR' : 'SDR receivers'}">Change</button></div></div>`;
   },
   feedCards(){
-    const out = [], card = (name, chip, sub, go, st, bad) => `<div class="conn-card feed" data-conn="feed:${name}"><div class="cc-top">${this.rxtx('', {rx:!bad})}<b>${name}</b><div class="chips"><span class="chip">${chip}</span></div></div><div class="cc-sub">${sub}</div>${st ? `<div class="cc-st">${st}</div>` : ''}<div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="${go}">Change</button></div></div>`;
+    const out = [], card = (name, chip, sub, go, st, bad, rm) => `<div class="conn-card feed" data-conn="feed:${name}"><div class="cc-top">${this.rxtx('', {rx:!bad})}<b>${name}</b><div class="chips"><span class="chip">${chip}</span></div></div><div class="cc-sub">${sub}</div>${st ? `<div class="cc-st">${st}</div>` : ''}<div class="cc-acts"><button class="btn sm ghost" type="button" data-feedgo="${go}">Change</button>${rm ? `<button class="btn sm ghost" type="button" data-feedrm="${rm}">Remove</button>` : ''}</div></div>`;
     const is = this.isCard(); if (is) out.push(is);
     const ac = typeof ADSB !== 'undefined' && ADSB.cfg;
-    if (ac && ((ac.on && ac.source !== 'sdr') || (ac.feeds || []).length)) { const n = (ac.on && ac.source !== 'sdr' ? 1 : 0) + (ac.feeds || []).length; out.push(card('Aircraft', 'ADS-B', (ac.on && ac.source !== 'sdr' ? 'From ' + esc(ac.host || 'the network') : '') + ((ac.feeds || []).length ? (ac.on && ac.source !== 'sdr' ? ' + ' : 'From ') + ac.feeds.length + ' feed' + (ac.feeds.length > 1 ? 's' : '') : '') + ' · ' + n + ' source' + (n > 1 ? 's' : ''), 'radio:Aircraft (ADS-B)')); }
+    if (ac && ((ac.on && ac.source !== 'sdr') || (ac.feeds || []).length)) { const n = (ac.on && ac.source !== 'sdr' ? 1 : 0) + (ac.feeds || []).length; out.push(card('Aircraft', 'ADS-B', (ac.on && ac.source !== 'sdr' ? 'From ' + esc(ac.host || 'the network') : '') + ((ac.feeds || []).length ? (ac.on && ac.source !== 'sdr' ? ' + ' : 'From ') + ac.feeds.length + ' feed' + (ac.feeds.length > 1 ? 's' : '') : '') + ' · ' + n + ' source' + (n > 1 ? 's' : ''), 'radio:Aircraft (ADS-B)', '', false, 'ac')); }
     const sh = typeof SHIPS !== 'undefined' && SHIPS.cfg;
-    if (sh && (sh.on || (sh.source && sh.source !== 'off')) && sh.source !== 'sdr') out.push(card('Ships', 'AIS', 'From ' + esc((sh.aisHost || 'the network') + (sh.aisPort ? ':' + sh.aisPort : '')), 'radio:Ships (AIS)'));
+    if (sh && (sh.on || (sh.source && sh.source !== 'off')) && sh.source !== 'sdr') out.push(card('Ships', 'AIS', 'From ' + esc((sh.host || 'the network') + (sh.port ? ':' + sh.port : '')), 'radio:Ships (AIS)', '', false, 'sh'));
     if (typeof DRONES !== 'undefined' && DRONES.cfg && DRONES.cfg.url) { const c = DRONES.cfg; out.push(card('Drones', 'Remote ID', 'From ' + esc(DRONES.listHost()), 'radio:Drones (Remote ID)', c.netState === 'error' ? `<span class="bad">● ${esc(c.netDetail)}</span>` : c.netState === 'connected' ? `<span class="ok">● Connected</span> <span>${DRONES.heard('Network list')}</span>` : '<span>○ Connecting…</span>', c.netState === 'error')); }
     if (typeof GPSF !== 'undefined') out.push(GPSF.card(card));
     if ($('#wxsOn') && $('#wxsOn').checked) out.push(card('Weather', 'Tempest', 'Your Tempest, read over your own network', 'page:weather'));
@@ -690,6 +690,26 @@ const CONN = {
     if (!kiss && !c.adevIn && c.ptt === 'vox' && !tag && !PROFILE(this.aprsRadio)) { c.radio = ''; c.ifc = ''; }   // nothing set up yet: start from the radio
     return c;
   },
+  // 3.75.1: take the APRS radio out. What isn't about the radio stays: callsign, beacon, digipeater and IGate settings, APRS-IS, and Winlink over the internet.
+  async removeAprs(){
+    if (!CF.loaded) await CF.load();
+    const w = (typeof WLM !== 'undefined' && WLM.st) || {}, sh = w.aprsShare || {};
+    if (sh.quiet && !sh.held) { toast('Winlink is using this radio now. Try again when the session is over.', true); return; }
+    if (!await ASK.yes('Remove ' + this.aprsName + '? The TNC stops, and APRS no longer goes out or comes in by radio.' + (sh.on || sh.vara ? ' Winlink can\'t borrow this radio any more.' : '')
+      + '\n\nAPRS-IS, Winlink over the internet and your other connections keep working. Your callsign, beacon and digipeater settings are kept. To put a radio back, use Add a connection.')) return;
+    try {
+      await stopTnc();
+      const r = await api('/api/connections', {action:'aprsRemoved', aprsName:'APRS radio', aprsRadio:'', aprsIfc:''}); this.aprsName = r.aprsName || 'APRS radio'; this.aprsRadio = this.aprsIfc = '';
+      if (sh.on || sh.vara) await api('/api/winlink', {action:'settings', aprsShare:'0', aprsVara:'0'});
+      KTNC.cfg = await api('/api/kisstnc', {tncType:'direwolf', kissCom:'', kissCatPort:''});
+      let t = CF.text; for (const k of ['ADEVICE', 'PTT']) for (let i = 0; i < 20 && getDirective(t, k) != null; i++) t = setDirective(t, k, '');
+      t = setCatTag(t, null).split('\n').filter(l => !/^# (?:CommsUnit|Dire Wolf Studio) radio setup:/.test(l)).join('\n');
+      if (t !== CF.text) { CF.text = t; $('#cfText').value = t; await CF.saveFile(); cfToForm(); }
+    } catch(e){ toast(e.message, true); return; }
+    CFM.byHand = false; ['APRS', 'TNC', 'Radio and interface', 'Sound card', 'Push to talk'].forEach(k => CFM.opened.delete(k));
+    KTNC.show(); $$('[name=tncType]').forEach(r => r.checked = false); KTNC.vis();
+    if (typeof WLM !== 'undefined') await WLM.status(); CFM.roll(); this.render(); toast('Radio removed.');
+  },
   openAprs(){
     if (!CF.loaded) { toast('Configuration is still loading direwolf.conf. Try again in a moment.', true); return; }
     const c = this.aprsConn();
@@ -820,6 +840,7 @@ $('#connPanel').addEventListener('click', async e => {
   if (e.target.id === 'portSave') { try { const r = await api('/api/connections', {stdPorts:$('#stdPorts').value, privPortBase:$('#privBase').value.trim()}); CONN.ports = r.ports || {}; CONN.dw = r.dw || {}; toast('Ports saved.'); } catch(x){ toast(x.message, true); } CONN.render(); return; }
   const top = e.target.closest('#connList .cc-top, #feedList .cc-top'); if (top) { const card = top.closest('.conn-card'), id = card.dataset.conn; if (id) { CONN.cardOpen[id] = card.classList.contains('rolled'); CONN.render(); const b = $$('#connPanel .cc-roll').find(x => x.dataset.ccroll === id); if (b) b.focus(); return; } }
   const f = e.target.closest('[data-cfilt]'); if (f) { CONN.filt = f.dataset.cfilt; CONN.render(); return; }
+  const rm = e.target.closest('[data-feedrm]'); if (rm) { AIRSRC.remove(rm.dataset.feedrm); return; }
   const g = e.target.closest('[data-feedgo]'); if (g) { const [where, what] = g.dataset.feedgo.split(':'); if (where === 'page') go(what); else { CFM.show(where); CFM.openSection(what); } return; }
   if (e.target.closest('[data-cnotice]')) { try { await api('/api/connections', {action:'dismiss'}); } catch(x){ QUIET(x); } CONN.notice = ''; CONN.render(); }
 });
@@ -882,7 +903,9 @@ document.addEventListener('click', e => {
   else { if (CFM.closed.has(k)) CFM.closed.delete(k); else CFM.closed.add(k); }
   CFM.roll();
 });
-document.addEventListener('click', e => { const b = e.target.closest('[data-cfgcancel]'); if (!b) return; e.preventDefault(); const k = b.dataset.cfgcancel; CFM.opened.delete(k); CFM.closed.delete(k); CFM.roll(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-cfgcancel]'); if (!b) return; e.preventDefault(); const k = b.dataset.cfgcancel, air = Object.keys(AIRSRC.K).find(x => AIRSRC.K[x].panel === k);
+  if (air && b.dataset.on) { AIRSRC.remove(air); return; }   // 3.75.1: a feed in use is really removed, not only hidden
+  CFM.opened.delete(k); CFM.closed.delete(k); CFM.roll(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'cfgAdd' && e.target.value) { CFM.openSection(e.target.value); e.target.value = ''; }
   if (e.target.name === 'tncType') { const k = 'TNC'; CFM.opened.add(k); ['Radio and interface', 'Sound card', 'Push to talk'].forEach(x => CFM.opened.add(x)); CFM.roll(); }

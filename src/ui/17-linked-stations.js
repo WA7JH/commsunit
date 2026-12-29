@@ -208,13 +208,21 @@ const LINK = {
     const d = this.d; if (!d || !$('#lkList')) return;
     // 3.48.0: Other CommsUnits has its own page now, so its settings always show there
     if (typeof CONN !== 'undefined') CONN.render();
-    if (document.activeElement && !document.activeElement.closest('#lkName,#lkPort')) { $('#lkOn').checked = d.on; $('#lkName').value = d.name || ''; $('#lkPort').value = d.port || ''; }
+    if (!PEND.btns.has($('#lkSave')) && !(document.activeElement && document.activeElement.closest('#lkName,#lkPort'))) { $('#lkOn').checked = d.on; $('#lkName').value = d.name || ''; $('#lkPort').value = d.port || ''; }
     let h = d.signedOff ? `<div class="note tip" style="margin:0 0 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span><b>You signed off</b> from the linked network at ${this.hm(d.signedOff)}. Your pairings are kept; this station works on its own until you rejoin.</span><button class="btn sm primary" type="button" id="lkRejoin">Rejoin</button></div>` : '';
     h += d.peers.map(p => this.card(p)).join('');
     if (d.on) h += d.found.map(f => `<div class="conn-card"><div class="cc-top"><b>${esc(f.name || f.call || 'CommsUnit')}</b><span class="hint">${esc(f.call || '')} · found on this network at ${esc(f.addr)}</span><div class="chips"><button class="btn sm" data-lkpair="${esc(f.addr)}:${f.port}">Pair</button></div></div></div>`).join('');
-    if (d.on) h += `<div class="conn-card"><div class="cc-top"><b>Add a CommsUnit by address</b></div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="lkAddr" class="mono" placeholder="Address or name, e.g. 10.54.12.7" style="flex:1;min-width:200px"><input id="lkAPort" class="mono" placeholder="7373" style="width:80px"><select id="lkNet">${Object.entries(this.NETS).filter(([k]) => k !== 'lan').map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button class="btn sm" id="lkGo" type="button">Pair</button></div></div>`;
-    else if (!d.peers.length) h += '<p class="hint" style="margin:0">Turn on linking above to find other CommsUnits.</p>';
-    $('#lkList').innerHTML = h;
+    const add = !d.on ? '' : `<div class="conn-card"><div class="cc-top"><b>Add a CommsUnit by address</b></div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="lkAddr" class="mono" placeholder="Address or name, e.g. 10.54.12.7" style="flex:1;min-width:200px"><input id="lkAPort" class="mono" placeholder="7373" style="width:80px"><select id="lkNet">${Object.entries(this.NETS).filter(([k]) => k !== 'lan').map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button class="btn sm" id="lkGo" type="button">Pair</button></div></div>`;
+    if (!d.on && !d.peers.length) h += '<p class="hint" style="margin:0">Turn on linking above to find other CommsUnits.</p>';
+    // 3.75.1: what's being typed is never redrawn. An open form keeps its fields and only its status line follows; the box for
+    // adding a station is drawn once.
+    if (!$('#lkCards')) $('#lkList').innerHTML = '<div id="lkCards"></div><div id="lkAdd"></div>';
+    const form = $('#lkCards [data-lkform]');
+    if (form && form.dataset.lkform === this.editing && d.peers.some(p => p.id === this.editing)) {
+      const t = document.createElement('template'); t.innerHTML = h;
+      ['.cc-top', '.cc-st'].forEach(c => { form.querySelector(c).innerHTML = t.content.querySelector('[data-lkform] ' + c).innerHTML; });
+    } else $('#lkCards').innerHTML = h;
+    if (!!add !== !!$('#lkAdd').innerHTML) $('#lkAdd').innerHTML = add;
     MESH.render(d); CHAT.render();
   },
   hm(t){ const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); },
@@ -241,7 +249,7 @@ const LINK = {
         <label class="check" style="margin-top:6px;align-items:flex-start"><input type="checkbox" id="lkeEnc" ${p.encrypt ? 'checked' : ''}><span><b style="font-size:13px">Encrypt this connection</b><span class="hint" style="display:block">Off by default on amateur data networks: Part 97 doesn't allow encrypting traffic sent on amateur frequencies. Turn it on when this link runs on Part 15 channels or a tunnel. On by default for VPN and internet.</span></span></label>
         <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary save" data-lksave="${p.id}">Save</button><button class="btn sm ghost" data-lkcancel>Cancel</button></div>`;
     }
-    return `<div class="conn-card"><div class="cc-top"><b>${esc(p.name || p.call)}</b><span class="hint">${esc(p.call || '')}</span><div class="chips"><span class="chip">CommsUnit</span><span class="chip">${esc(net)}</span>${p.encrypt ? '<span class="chip">Encrypted</span>' : '<span class="chip">Signed</span>'}</div></div>
+    return `<div class="conn-card"${ed ? ` data-lkform="${esc(p.id)}"` : ''}><div class="cc-top"><b>${esc(p.name || p.call)}</b><span class="hint">${esc(p.call || '')}</span><div class="chips"><span class="chip">CommsUnit</span><span class="chip">${esc(net)}</span>${p.encrypt ? '<span class="chip">Encrypted</span>' : '<span class="chip">Signed</span>'}</div></div>
       <div class="cc-st">${st}<span class="hint">Security code ${esc(p.fingerprint)}</span>${live ? `<span class="hint">${p.in} in · ${p.out} out</span>` : ''}</div>
       ${ed ? edit : `<div class="cc-acts"><button class="btn sm ghost" data-lkedit="${p.id}">Change</button><button class="btn sm ghost" data-lkunpair="${p.id}">Unpair</button></div>`}</div>`;
   },
@@ -254,7 +262,7 @@ const LINK = {
   },
   async code(){
     const c = $('#lkCode').value.trim(); if (!c) return;
-    try { const r = await api('/api/links', {action:'code', token:this.pairing.token, code:c}); this.d = r; this.render();
+    try { const r = await api('/api/links', {action:'code', token:this.pairing.token, code:c}); this.d = r; $('#lkAdd').innerHTML = ''; this.render();
       $('#lkPair').innerHTML = `<b class="ok" style="color:var(--green)">Paired with ${esc(r.paired.name)}.</b><p class="hint" style="margin:4px 0 0">Security code <b class="mono">${esc(r.paired.fingerprint)}</b>. It should match the code shown for this station on ${esc(r.paired.name)}. If it doesn't, unpair and pair again.</p><button class="btn sm" style="margin-top:8px" id="lkCodeX" type="button">Done</button>`; }
     catch(e){ toast(e.message, true); $('#lkPair').hidden = true; }
     this.pairing = null;

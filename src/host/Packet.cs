@@ -1373,6 +1373,8 @@ namespace CommsUnit
                 Pub(); return null;
             }
         }
+        // 3.75.1: the radio was taken out, so there's nothing left to put back on the APRS frequency
+        public static void Forget() { lock (gate) { if (InSession) return; Held = null; Quiet = false; } Pub(); }
         static int autoTries;
         public static void OnCatReady()
         {

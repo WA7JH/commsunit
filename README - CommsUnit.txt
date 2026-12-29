@@ -1017,6 +1017,24 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.75.1
+---------------------
+- Off stays off for aircraft and ships. The Save at the top of Configuration used to
+  press Connect and turn the feed back on, and Ships could show Off while it was still
+  trying to connect.
+- Aircraft, Ships and the APRS radio have a Remove button on their cards. Removing the
+  APRS radio leaves APRS-IS, Winlink over the internet, your other radios, and your
+  callsign, beacon and digipeater settings as they are.
+- Other CommsUnits: the form no longer forgets what you're typing when it tries to
+  connect. A name you type for a station, such as a DDNS name, is kept. It used to be
+  replaced with the station's IP address.
+- Either linked station can make the connection, so only one end needs its port open
+  (TCP 7373). Both ends need 3.75.1 for this.
+- The station you pair with now uses the kind of network you picked, and encrypts what
+  it sends on a VPN or internet link. It used to treat every link as local. For links
+  paired before 3.75.1, press Change on both stations and check it.
+- If Dire Wolf can't be started, the TNC no longer shows as running.
+
 What's new in 3.75.0
 --------------------
 - ARDOP is a connection now, like VARA HF. On an HF radio's connection, press Change

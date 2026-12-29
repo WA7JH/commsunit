@@ -343,10 +343,9 @@ const SHIPS = {
     try { this.cfg = await api('/api/ais'); } catch(e){ return; }
     SHTAGS.set(this.cfg.roles); if (document.activeElement !== $('#shRoles')) $('#shRoles').value = this.cfg.roles || '';
     if (document.activeElement !== $('#shNames')) $('#shNames').value = this.cfg.names || ''; SHNAME.list();
-    $$('[name=shSrc]').forEach(r => r.checked = r.value === this.cfg.source);
     $('#shHost').value = this.cfg.host; $('#shPort').value = this.cfg.port; $('#shProto').value = this.cfg.proto;
     try { if (!localStorage.getItem('dws.shView')) { localStorage.setItem('dws.shView', '1'); if (!this.cfg.show && this.cfg.source && this.cfg.source !== 'off') { $('#mapShips').checked = false; saveMapPrefs(); this.save({aisShow:'true'}); } } } catch(e){ QUIET(e); }
-    srcVis(); this.status(this.cfg);
+    this.status(this.cfg); AIRSRC.show();
     $('#shWebOn').checked = this.cfg.webOn !== false;
     if (document.activeElement !== $('#shWeb')) $('#shWeb').value = this.cfg.web || this.cfg.webDefault || '';
     $('#shWeb').placeholder = this.cfg.webDefault || 'http://127.0.0.1:8100';
@@ -363,7 +362,7 @@ const SHIPS = {
       : 'Reads the list once ships are connected.';
   },
   async save(extra){
-    try { this.cfg = await api('/api/ais', Object.assign({aisHost:$('#shHost').value.trim()||'127.0.0.1', aisPort:+$('#shPort').value||10110, aisProto:$('#shProto').value}, extra||{})); this.status(this.cfg); }
+    try { this.cfg = await api('/api/ais', Object.assign({aisHost:$('#shHost').value.trim()||'127.0.0.1', aisPort:+$('#shPort').value||10110, aisProto:$('#shProto').value}, extra||{})); this.status(this.cfg); AIRSRC.show(); }
     catch(e){ toast(e.message, true); }
   }
 };
@@ -384,25 +383,43 @@ function srcVis(){
   $('#shRemoteBox').style.display = sh==='remote' ? '' : 'none'; $('#shSdrBox').style.display = sh==='sdr' ? '' : 'none';
   if (a==='sdr' || sh==='sdr') SDRUI.load();
 }
-$$('[name=acSrc]').forEach(r => r.onchange = async () => {
-  const v = r.value; srcVis();
-  try {
-    if (v !== 'sdr') await api('/api/sdr', {action:'stop', which:'adsb'});
-    ADSB.cfg = await api('/api/adsb', {source:v, on: v !== 'off', host:$('#acHost').value.trim()||'127.0.0.1', port: $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort(), mode:$('#acMode').value});
-    if (v !== 'off') { $('#mapAc').checked = true; saveMapPrefs(); } if (v === 'sdr') SDRUI.autoStart('adsb');
-    ADSB.status(ADSB.cfg); MAP.applyView();
-  } catch(e){ toast(e.message, true); }
-});
-$$('[name=shSrc]').forEach(r => r.onchange = async () => {
-  const v = r.value; srcVis();
-  try {
-    if (v !== 'sdr') await api('/api/sdr', {action:'stop', which:'ais'});
-    await SHIPS.save({aisSource:v, aisShow: v === 'off' ? 'false' : 'true'});
-    if (v !== 'off') { $('#mapShips').checked = true; saveMapPrefs(); }
-    if (v === 'sdr') SDRUI.autoStart('ais');
-    MAP.applyView();
-  } catch(e){ toast(e.message, true); }
-});
+// 3.75.1: one place that sets, removes and shows where aircraft and ships come from, so the page always shows what CommsUnit is doing.
+const AIRSRC = {
+  K:{ac:{panel:'Aircraft (ADS-B)', sdr:'adsb', box:'#mapAc', save:'#acSave', what:'aircraft'}, sh:{panel:'Ships (AIS)', sdr:'ais', box:'#mapShips', save:'#shSave', what:'ships'}},
+  show(){
+    if (ADSB.cfg) $$('[name=acSrc]').forEach(r => r.checked = r.value === (ADSB.cfg.source || 'remote'));
+    if (SHIPS.cfg) $$('[name=shSrc]').forEach(r => r.checked = r.value === SHIPS.cfg.source);
+    srcVis();
+    try { if (CFM.ready) { CONN.render(); CFM.roll(); } } catch(e){ QUIET(e); }
+  },
+  put(k, v, feeds){
+    if (k === 'sh') return api('/api/ais', {aisSource:v, aisShow: v === 'off' ? 'false' : 'true', aisHost:$('#shHost').value.trim()||'127.0.0.1', aisPort:+$('#shPort').value||10110, aisProto:$('#shProto').value});
+    return api('/api/adsb', Object.assign({source:v, on: v !== 'off', host:$('#acHost').value.trim()||'127.0.0.1', port: $('#acPortSel').value==='custom' ? (+$('#acPort').value || stdPort()) : stdPort(), mode:$('#acMode').value}, feeds ? {feeds} : {}));
+  },
+  async set(k, v, feeds){
+    const w = this.K[k], o = k === 'ac' ? ADSB : SHIPS; srcVis();
+    PEND.done($(w.save));   // an address typed before picking another source isn't waiting for the Save at the top any more
+    try {
+      if (v === 'remote') await api('/api/sdr', {action:'stop', which:w.sdr});   // frees the port the decoder here was using
+      o.cfg = await this.put(k, v, feeds);
+      if (v === 'off') api('/api/sdr', {action:'stop', which:w.sdr}).catch(QUIET);   // Off is kept first: looking for SDRs can take a while
+      if (v !== 'off') { $(w.box).checked = true; saveMapPrefs(); }
+      if (v === 'sdr') SDRUI.autoStart(w.sdr);
+      if (v === 'off' && k === 'ac') Object.keys(MAP.ents).filter(x => x.startsWith('ac:')).forEach(x => ADSB.drop(x));
+      if (feeds) { ADSB.feeds = []; ADSB.renderFeeds(); PEND.done($('#acFeedSave')); }
+      o.status(o.cfg); this.show(); MAP.applyView(); NET.load();
+      return true;
+    } catch(e){ toast(e.message, true); o.load(); return false; }
+  },
+  async remove(k){
+    const w = this.K[k], n = k === 'ac' && ADSB.cfg ? (ADSB.cfg.feeds || []).length : 0;
+    if (!await ASK.yes('Remove the ' + (k === 'ac' ? 'aircraft' : 'ship') + ' feed? CommsUnit stops collecting ' + w.what + (n ? ', and the ' + (n === 1 ? 'extra source is' : n + ' extra sources are') + ' removed too' : '') + '. Your tags are kept, and what linked stations share still shows. You can add the feed again any time.')) return;
+    if (!await this.set(k, 'off', k === 'ac' ? [] : null)) return;
+    CFM.opened.delete(w.panel); CFM.closed.delete(w.panel); this.show(); toast(k === 'ac' ? 'Aircraft feed removed.' : 'Ship feed removed.');
+  }
+};
+$$('[name=acSrc]').forEach(r => r.onchange = () => AIRSRC.set('ac', r.value));
+$$('[name=shSrc]').forEach(r => r.onchange = () => AIRSRC.set('sh', r.value));
 
 /* ---- SDR receivers: list, drivers, decoders */
 // 3.48.0: is this station's APRS receive only, from an SDR? (callable before SDRUI is set up)

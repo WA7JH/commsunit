@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.75.0.0")]
+[assembly: AssemblyVersion("3.75.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.75.0.0")]
+[assembly: AssemblyFileVersion("3.75.1.0")]
 
 namespace CommsUnit
 {
@@ -1626,7 +1626,8 @@ namespace CommsUnit
                     finish(code);
                 });
             };
-            p.Start();
+            // 3.75.1: a program that can't be started (blocked, or not a program) was left on the list, so the TNC showed as running
+            try { p.Start(); } catch { job.StopRequested = true; if (cat != null) { cat.Close(); if (AprsCat == cat) AprsCat = null; } finish(-1); throw; }
             Log.Write("Started " + tool + " (job " + job.Id + ", pid " + p.Id + "): " + psi.Arguments + (auto ? " [automatic restart]" : ""));
             if (sdrAprs) { try { SdrAprs.Feed(p, job.Id); } catch { try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw; } }
             if (tool == "direwolf") DwLog("--- Started direwolf " + psi.Arguments + (auto ? " (automatic restart)" : ""));

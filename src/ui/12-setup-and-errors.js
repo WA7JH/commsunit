@@ -41,6 +41,7 @@ var PEND = {
     if (!el || el.closest('[data-key]') || el.dataset.key || el.id === 'cfText' || el.id === 'cfgFind' || el.type === 'file' || el.type === 'search') return;
     if (el.closest('#connWiz, .conn-card, #connAdd, #connPanel .cc-acts')) return;   // 3.46.2: the connection editor and cards save themselves
     if (!el.closest('#cfForm .panel')) return;
+    if (['acSrc', 'shSrc'].includes(el.name) || el.id === 'shWebOn') return;   // 3.75.1: these save themselves. Off used to wait for the Save at the top, which pressed Connect and turned the feed back on
     const b = this.buttonFor(el); if (!b) return;
     this.btns.add(b); cfDirty();
   },
