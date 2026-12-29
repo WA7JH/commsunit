@@ -121,7 +121,7 @@ Choose what each link shares, and in which direction, on its card.
 ![The top bar at Shelter 2: connected to the Kitsap EOC host](images/topbar-linked.jpg)
 
 - **Connected to: Kitsap EOC** is the services host: the one station that takes in APRS-IS and internet data for the rest. Green is good, amber means a problem, red means it can't be reached. It is chosen automatically.
-- **Become Control Station** takes charge of the net. See [Run the Control Station](#3-run-the-control-station).
+- **Become the Control Station** takes charge of the net. See [Run the Control Station](#3-run-the-control-station).
 - **Sign off** is for leaving the network. The others show when you signed off instead of a warning, and **Rejoin** catches you up on up to 7 days of forms, chat and changes.
 
 ### Good to know
@@ -142,7 +142,7 @@ The button at the top of every page shows where it stands:
 
 | Button | Means |
 | --- | --- |
-| **Become Control Station** | Nobody holds it. Click to take it. |
+| **Become the Control Station** | Nobody holds it. Click to take it. |
 | **Request Control Station** | Another station holds it. Click to ask for it. |
 | **★ Control Station** | You hold it. |
 | **Release Control Station** | Someone asked. Release hands it over; **Keep it** says no. |

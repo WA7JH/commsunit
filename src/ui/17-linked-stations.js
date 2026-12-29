@@ -10,13 +10,13 @@ const NC = {
     if (n && n.me && d.ncRequest) { text = 'Release Control Station'; cls = 'release'; title = d.ncRequest + ' asks to be the Control Station. Click to hand it over.'; b.dataset.op = 'release'; }
     else if (n && n.me) { text = '★ Control Station'; cls = 'held'; title = 'This station is the Control Station.'; b.dataset.op = 'panel'; }
     else if (n) { text = d.ncRequested ? 'Control Station requested…' : 'Request Control Station'; cls = 'req'; title = n.name + ' is the Control Station. Click to ask for it.'; b.dataset.op = d.ncRequested ? 'panel' : 'request'; }
-    else { text = 'Become Control Station'; title = 'No linked CommsUnit is the Control Station. Click to take it.'; b.dataset.op = 'become'; }
+    else { text = 'Become the Control Station'; title = 'No linked CommsUnit is the Control Station. Click to take it.'; b.dataset.op = 'become'; }
     b.textContent = text; b.className = 'chip ncbtn ' + cls; b.title = title;
   },
   panel(d){
     if (!d || !d.on) return '';
     const n = d.nc, bk = d.backup;
-    const who = n ? (n.me ? '<b>This station is the Control Station.</b>' : '<b>' + esc(n.name) + '</b> is the Control Station.') : 'No station is the Control Station. Everything works without one; use <b>Become Control Station</b> at the top to coordinate.';
+    const who = n ? (n.me ? '<b>This station is the Control Station.</b>' : '<b>' + esc(n.name) + '</b> is the Control Station.') : 'No station is the Control Station. Everything works without one; use <b>Become the Control Station</b> at the top to coordinate.';
     const bkTxt = n ? (bk ? (bk.me ? ' <b>This station</b> is the backup: it takes over if the Control Station can\'t be reached for 2 minutes.' : ' Backup: <b>' + esc(bk.name) + '</b>.') : ' No backup yet: chosen automatically from the linked stations.') : '';
     const acts = [n && n.me ? '<button class="btn sm ghost" data-ncop="stepDown">Stop being the Control Station</button>' : '', d.bkDecline ? '<button class="btn sm ghost" data-ncbk="false">Let this station be the backup again</button>' : bk && bk.me ? '<button class="btn sm ghost" data-ncbk="true">Decline being the backup</button>' : ''].filter(Boolean).join('');
     const callRow = n && n.me

@@ -1034,6 +1034,7 @@ What's new in 3.75.1
   it sends on a VPN or internet link. It used to treat every link as local. For links
   paired before 3.75.1, press Change on both stations and check it.
 - If Dire Wolf can't be started, the TNC no longer shows as running.
+- The button at the top now reads Become the Control Station.
 
 What's new in 3.75.0
 --------------------
