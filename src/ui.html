@@ -70,10 +70,10 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px 14px;padding:14px 24px;border-bottom:1px solid var(--line);min-height:62px}
 .top .sub{color:var(--muted);font-size:13px}
 .top .tl{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;min-width:0}.top .tl>div{min-width:0}
-.skyb{flex:none;display:flex;align-items:center;gap:9px;margin:-4px 0;padding:2px 10px 2px 4px;background:none;border:1px solid transparent;border-radius:10px;color:var(--ink);font:600 12.5px/1.35 var(--body);text-align:left;white-space:nowrap;cursor:pointer}.skyb[hidden]{display:none}
-.skyb:hover{background:var(--raised);border-color:var(--line2)}.skyb svg{display:block;flex:none}.skyb small{font-size:inherit;font-weight:400;color:#A9BAD2}.skyb.warn b{color:#F0B03C}.skyb.bad b{color:var(--red)}
+.skyb{flex:none;display:flex;align-items:center;gap:9px;margin:-8px 0;padding:2px 10px 2px 4px;background:none;border:1px solid transparent;border-radius:10px;color:var(--ink);font:600 12.5px/1.35 var(--body);text-align:left;white-space:nowrap;cursor:pointer}.skyb[hidden]{display:none}
+.skyb:hover{background:var(--raised);border-color:var(--line2)}.skyb svg{display:block;flex:none}.skyb small{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;font-size:inherit;font-weight:400;color:#A9BAD2}.skyb.warn b{color:#F0B03C}.skyb.bad b{color:var(--red)}
 .top.sky1 .skyb>span,.top.sky2 .skyb>span,.top.sky3 .skyb>span{display:none}.top.sky1 .skyb,.top.sky2 .skyb,.top.sky3 .skyb{padding-right:4px}
-.top.sky2 .sub,.top.sky3 .sub{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.top.sky3 .sub{-webkit-line-clamp:1}
+.top.sky2 .sub,.top.sky3 .sub{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.top.sky3 .sub{-webkit-line-clamp:1}.top.sky4 .sub,.top.sky5 .sub{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.top.sky5 .sub{-webkit-line-clamp:1}
 .top>*{grid-row:1}.top #chipClock{grid-column:2;margin:0}
 .top .right{grid-column:3;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;align-items:center}
 /* 3.63.0: the chips up here in the map chips' colors: green is working or on, gray is off or something to click; amber and red stay */
@@ -192,7 +192,9 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .sk3{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;margin-top:14px;align-items:stretch}.sk3m{background:#060D18;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;align-self:start}
 .sk3c{position:relative}.sk3 canvas{display:block;width:100%;height:clamp(340px,56vh,600px);touch-action:pan-y;cursor:grab}.sk3 canvas.drag{cursor:grabbing}.sk3 canvas:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 .sk3v{position:absolute;left:12px;top:12px;display:flex;background:#14243A;border:1px solid #2E4A6F;border-radius:8px;overflow:hidden}.sk3v button{border:0;background:none;min-height:38px;padding:0 13px;color:#93A7C3;font:inherit;cursor:pointer}.sk3v button[aria-pressed=true]{background:var(--accent);color:#0B1A04;font-weight:600}
-.sk3f{position:absolute;right:14px;top:12px;text-align:right;pointer-events:none;font-size:13px;color:#93A7C3}.sk3f b{display:block;font:600 20px var(--display);color:#E6EDF5}
+.sk3f{position:absolute;right:14px;top:12px;text-align:right;pointer-events:none;font-size:13px;color:#93A7C3}.sk3f b{display:block;font:600 20px var(--display);color:#E6EDF5}#skyFrom{display:block;color:#fff;font-weight:600;margin-top:3px}
+.gsrc{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.gsrc button{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center;text-align:left;background:var(--well);border:1px solid var(--line2);border-radius:10px;padding:9px 16px 9px 12px;color:inherit;font:inherit;min-width:min(200px,100%);max-width:100%;cursor:pointer}.gsrc button[aria-pressed=true]{border:2px solid var(--accent);background:var(--raised);padding:8px 15px 8px 11px}.gsrc button:hover{background:var(--raised)}
+.gsrc i{width:11px;height:11px;border-radius:50%;background:var(--accent);grid-row:1/3}.gsrc i.nofix{background:#F0B03C}.gsrc i.old{background:none;border:2px solid var(--muted)}.gsrc small{color:var(--ink2);font-size:13px}.gsrc b{overflow-wrap:anywhere}.gsrc .add{border-style:dashed;grid-template-columns:minmax(0,1fr);min-width:0}
 .sk3z{position:absolute;right:12px;bottom:12px;display:grid;gap:4px}.sk3z button{width:36px;height:36px;border-radius:7px;border:1px solid #2E4A6F;background:#14243A;color:#E6EDF5;font:600 18px/1 var(--body);cursor:pointer}
 .sk3b{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);background:var(--panel)}#skySys{display:contents}.sk3b .btn[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.sk3b .sy[aria-pressed=false]{opacity:.5}.sk3b .sy i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px}
 .sk3t{flex:1 1 240px;display:flex;gap:10px;align-items:center;font-size:13.5px;color:var(--muted)}.sk3t input{flex:1;min-width:0;height:32px;accent-color:var(--accent)}.sk3t output{min-width:104px;font-variant-numeric:tabular-nums}#skyNote{margin:0;padding:9px 12px;border-top:1px solid var(--line);background:var(--panel)}
@@ -1863,11 +1865,12 @@ section[data-page="map"].on{margin:-10px -12px 0}
       <div class="field"><label class="l" for="gpsBaud">Speed</label><select id="gpsBaud"><option value="0">Find it</option><option>4800</option><option>9600</option><option>38400</option><option>115200</option></select></div>
       <button class="btn primary save" type="button" id="gpsSave">Save</button><button class="btn ghost" type="button" id="gpsRemove">Remove</button>
     </div>
+    <div class="gsrc" id="gpsFrom3" role="group" aria-label="Whose GPS to show" hidden></div>
     <div class="sk3" id="sky3">
       <section class="sk3m">
         <div class="sk3c"><canvas id="skyCv" tabindex="0" role="img" aria-label="Satellites above the station, in 3D. Arrow keys turn the view, plus and minus zoom. The list beside it has every satellite."></canvas>
           <div class="sk3v" id="skyViews" role="group" aria-label="View"><button type="button" data-v="dome">Sky dome</button><button type="button" data-v="space">From space</button><button type="button" data-v="flat">Flat</button></div>
-          <div class="sk3f"><b id="skyFix"></b><span id="skyUse"></span></div>
+          <div class="sk3f"><b id="skyFix"></b><span id="skyUse"></span><span id="skyFrom"></span></div>
           <div class="sk3z"><button type="button" id="skyIn" aria-label="Zoom in">+</button><button type="button" id="skyOut" aria-label="Zoom out">&minus;</button></div></div>
         <div class="sk3b"><button class="btn" type="button" id="skyPlay">Replay</button><label class="sk3t"><input type="range" id="skyTm" min="-180" max="0" value="0" step="1" aria-label="Time" data-nosave><output id="skyTo">Now</output></label></div>
         <div class="sk3b"><span id="skySys"></span><button class="btn" type="button" id="skyPaths">Paths</button><button class="btn" type="button" id="skyBlock">Blocked sky</button><button class="btn" type="button" id="skySpin">Turn slowly</button><button class="btn ghost" type="button" id="skyReset">Reset view</button></div>
@@ -4303,7 +4306,7 @@ var PEND = {
     if (!el || el.closest('[data-key]') || el.dataset.key || el.id === 'cfText' || el.id === 'cfgFind' || el.type === 'file' || el.type === 'search') return;
     if (el.closest('#connWiz, .conn-card, #connAdd, #connPanel .cc-acts')) return;   // 3.46.2: the connection editor and cards save themselves
     if (!el.closest('#cfForm .panel')) return;
-    if (['acSrc', 'shSrc'].includes(el.name) || el.id === 'shWebOn') return;   // 3.75.1: these save themselves. Off used to wait for the Save at the top, which pressed Connect and turned the feed back on
+    if (['acSrc', 'shSrc'].includes(el.name) || el.id === 'shWebOn') return;   // 3.76.0: these save themselves. Off used to wait for the Save at the top, which pressed Connect and turned the feed back on
     const b = this.buttonFor(el); if (!b) return;
     this.btns.add(b); cfDirty();
   },
@@ -6846,7 +6849,7 @@ const CONN = {
     if (!kiss && !c.adevIn && c.ptt === 'vox' && !tag && !PROFILE(this.aprsRadio)) { c.radio = ''; c.ifc = ''; }   // nothing set up yet: start from the radio
     return c;
   },
-  // 3.75.1: take the APRS radio out. What isn't about the radio stays: callsign, beacon, digipeater and IGate settings, APRS-IS, and Winlink over the internet.
+  // 3.76.0: take the APRS radio out. What isn't about the radio stays: callsign, beacon, digipeater and IGate settings, APRS-IS, and Winlink over the internet.
   async removeAprs(){
     if (!CF.loaded) await CF.load();
     const w = (typeof WLM !== 'undefined' && WLM.st) || {}, sh = w.aprsShare || {};
@@ -7060,7 +7063,7 @@ document.addEventListener('click', e => {
   CFM.roll();
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-cfgcancel]'); if (!b) return; e.preventDefault(); const k = b.dataset.cfgcancel, air = Object.keys(AIRSRC.K).find(x => AIRSRC.K[x].panel === k);
-  if (air && b.dataset.on) { AIRSRC.remove(air); return; }   // 3.75.1: a feed in use is really removed, not only hidden
+  if (air && b.dataset.on) { AIRSRC.remove(air); return; }   // 3.76.0: a feed in use is really removed, not only hidden
   CFM.opened.delete(k); CFM.closed.delete(k); CFM.roll(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'cfgAdd' && e.target.value) { CFM.openSection(e.target.value); e.target.value = ''; }
@@ -7386,7 +7389,7 @@ const LINK = {
     if (d.on) h += d.found.map(f => `<div class="conn-card"><div class="cc-top"><b>${esc(f.name || f.call || 'CommsUnit')}</b><span class="hint">${esc(f.call || '')} · found on this network at ${esc(f.addr)}</span><div class="chips"><button class="btn sm" data-lkpair="${esc(f.addr)}:${f.port}">Pair</button></div></div></div>`).join('');
     const add = !d.on ? '' : `<div class="conn-card"><div class="cc-top"><b>Add a CommsUnit by address</b></div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="lkAddr" class="mono" placeholder="Address or name, e.g. 10.54.12.7" style="flex:1;min-width:200px"><input id="lkAPort" class="mono" placeholder="7373" style="width:80px"><select id="lkNet">${Object.entries(this.NETS).filter(([k]) => k !== 'lan').map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button class="btn sm" id="lkGo" type="button">Pair</button></div></div>`;
     if (!d.on && !d.peers.length) h += '<p class="hint" style="margin:0">Turn on linking above to find other CommsUnits.</p>';
-    // 3.75.1: what's being typed is never redrawn. An open form keeps its fields and only its status line follows; the box for
+    // 3.76.0: what's being typed is never redrawn. An open form keeps its fields and only its status line follows; the box for
     // adding a station is drawn once.
     if (!$('#lkCards')) $('#lkList').innerHTML = '<div id="lkCards"></div><div id="lkAdd"></div>';
     const form = $('#lkCards [data-lkform]');
@@ -10054,7 +10057,7 @@ const FMPICK = {
     return FORMORDER().map(t => ({k:'i:' + t, tag:formTag(t) === FORMDEFS[t].title ? '' : formTag(t), name:formTag(t) === FORMDEFS[t].title ? FORMDEFS[t].title : FORMDEFS[t].name, cat:FORMDEFS[t].group ? 'Nets and Washington State' : 'ICS forms', ours:true}))
       .concat(((WLF.st || {}).list || []).filter(f => both || !twice.has(f.name.toLowerCase()) || !/^(ICS USA Forms|General Forms|WA State Forms)$/.test(f.cat)).map(f => ({k:'w:' + f.id, tag:'', name:f.name, cat:f.cat})));
   },
-  // 3.74.0: our own groups roll up too, and stay that way
+  // 3.74.0: our own groups roll up too, and stay that way; all of Winlink's together since 3.76.0
   shut(){ try { return JSON.parse(localStorage.getItem('dws.fmShut') || '[]'); } catch(e){ return []; } },
   show(){ this.on = true; this.render(true); },
   render(fresh){
@@ -10064,7 +10067,7 @@ const FMPICK = {
     const flat = (n, l, drag) => l.length ? `<div><h3>${n}</h3><div class="fpl">${l.map(f => row(f, drag)).join('')}</div></div>` : '', grp = (n, l, open) => `<details data-cat="${esc(n)}"${open ? ' open' : ''}><summary>${esc(n)} <i>${l.length}</i></summary><div class="fpl">${l.map(f => row(f)).join('')}</div></details>`;
     const hit = all.filter(f => q.every(w => (f.tag + ' ' + f.name + ' ' + f.cat).toLowerCase().includes(w))), cats = new Map(); hit.forEach(f => { if (!cats.has(f.cat)) cats.set(f.cat, []); cats.get(f.cat).push(f); });
     const favs = q.length ? [] : this.favs.map(k => by.get(k)).filter(Boolean), rec = q.length ? [] : this.recent().filter(k => !this.favs.includes(k)).map(k => by.get(k)).filter(Boolean), own = [...cats].filter(([, l]) => l[0].ours), wl = [...cats].filter(([, l]) => !l[0].ours).sort((a, b) => a[0].localeCompare(b[0]));
-    $('#wfList').innerHTML = flat('Favorites', favs, true) + flat('Recent', rec) + (own.length ? `<div style="display:grid;gap:6px">${own.map(([c, l]) => grp(c, l, q.length > 0 || !this.shut().includes(c))).join('')}</div>` : '') + (wl.length ? `<div style="display:grid;gap:6px"><h3 style="margin:0">Winlink's forms</h3>${wl.map(([c, l]) => grp(c, l, q.length > 0 || was.has(c))).join('')}</div>` : '') || '<div class="fempty" style="padding:18px">No form matches.</div>';
+    $('#wfList').innerHTML = flat('Favorites', favs, true) + flat('Recent', rec) + (own.length ? `<div style="display:grid;gap:6px">${own.map(([c, l]) => grp(c, l, q.length > 0 || !this.shut().includes(c))).join('')}</div>` : '') + (wl.length ? `<details data-cat="Winlink's forms"${q.length > 0 || !this.shut().includes("Winlink's forms") ? ' open' : ''}><summary>Winlink's forms <i>${wl.reduce((n, [, l]) => n + l.length, 0)}</i></summary><div style="display:grid;gap:6px;padding:0 8px 8px">${wl.map(([c, l]) => grp(c, l, q.length > 0 || was.has(c))).join('')}</div></details>` : '') || '<div class="fempty" style="padding:18px">No form matches.</div>';
     const newer = s.express && s.expressVersion && s.expressVersion !== s.version, tick = `<label class="check small" style="margin-top:8px"><input type="checkbox" id="fmBoth"${localStorage.getItem('dws.fmBoth') === '1' ? ' checked' : ''}> Also list Winlink's version of the forms above</label>`;
     $('#wfSrc').innerHTML = s.busy ? esc(s.busy) + '…' : s.list.length ? `Winlink's forms: ${s.list.length}${s.version ? ', version ' + esc(s.version) : ''}, from ${esc(s.source || 'Winlink')}.${newer ? ` Winlink Express has ${esc(s.expressVersion)}.` : ''}<div class="row">${s.express ? `<button class="btn sm${newer ? ' primary' : ' ghost'}" type="button" data-wfget="import">Copy from Winlink Express again</button>` : ''}<button class="btn sm ghost" type="button" data-wfget="download">Download the newest</button></div>${tick}`
       : `<div class="wfget"><h2>Winlink's forms</h2><p style="margin:0">Add the forms Winlink Express uses: Red Cross, hospital, weather, radiograms and the states' own. They aren't part of CommsUnit, so get them once. After that they work without internet.</p>
@@ -10079,7 +10082,7 @@ const FMPICK = {
   }
 };
 $('#fmPane').addEventListener('input', e => { if (e.target.id === 'wfFind') FMPICK.render(); });
-$('#fmPane').addEventListener('click', e => { const s = e.target.closest('summary'), g = s && s.parentElement, c = g && g.dataset.cat; if (!c || !/^(ICS forms|Nets and Washington State)$/.test(c) || !$('#wfFind') || $('#wfFind').value.trim()) return; try { localStorage.setItem('dws.fmShut', JSON.stringify(FMPICK.shut().filter(x => x !== c).concat(g.open ? c : []))); } catch(x){ QUIET(x); } });   // before the browser rolls it, so open means it's about to close
+$('#fmPane').addEventListener('click', e => { const s = e.target.closest('summary'), g = s && s.parentElement, c = g && g.dataset.cat; if (!c || !/^(ICS forms|Nets and Washington State|Winlink's forms)$/.test(c) || !$('#wfFind') || $('#wfFind').value.trim()) return; try { localStorage.setItem('dws.fmShut', JSON.stringify(FMPICK.shut().filter(x => x !== c).concat(g.open ? c : []))); } catch(x){ QUIET(x); } });   // before the browser rolls it, so open means it's about to close
 $('#fmPane').addEventListener('change', e => { if (e.target.id === 'fmBoth') { localStorage.setItem('dws.fmBoth', e.target.checked ? '1' : '0'); FMPICK.render(); } });
 $('#fmPane').addEventListener('click', e => {
   const t = e.target.closest('[data-start],[data-fav],[data-wfget],[data-wfclose],[data-wfreply],[data-wffull],[data-wfpaper]'); if (!t) return; e.preventDefault(); const d = t.dataset;
@@ -12483,7 +12486,7 @@ function srcVis(){
   $('#shRemoteBox').style.display = sh==='remote' ? '' : 'none'; $('#shSdrBox').style.display = sh==='sdr' ? '' : 'none';
   if (a==='sdr' || sh==='sdr') SDRUI.load();
 }
-// 3.75.1: one place that sets, removes and shows where aircraft and ships come from, so the page always shows what CommsUnit is doing.
+// 3.76.0: one place that sets, removes and shows where aircraft and ships come from, so the page always shows what CommsUnit is doing.
 const AIRSRC = {
   K:{ac:{panel:'Aircraft (ADS-B)', sdr:'adsb', box:'#mapAc', save:'#acSave', what:'aircraft'}, sh:{panel:'Ships (AIS)', sdr:'ais', box:'#mapShips', save:'#shSave', what:'ships'}},
   show(){
@@ -12532,7 +12535,7 @@ const GPSF = {
   SYS:{G:['GPS', '#69BE28'], R:['GLONASS', '#F0B03C'], E:['Galileo', '#62C6D3'], C:['BeiDou', '#C39BFF'], J:['QZSS', '#FF8FB1'], S:['SBAS', '#A3B5CE']},
   on(){ return !!(this.d && this.d.cfg.com); },
   shown(){ const p = $('#gpsPanel'); return !!(p && p.offsetParent); },
-  peersWith(){ return ((this.d || {}).peers || []).filter(p => p.gps && p.gps.has && p.age < 150000); },
+  peersWith(){ return ((this.d || {}).peers || []).filter(p => p.gps && p.gps.has && !p.gone && p.age < 150000); },
   async load(){ let r; try { r = await api('/api/gpsfeed'); } catch(e){ return; } this.take(r); },
   take(r){
     const was = this.said, now = JSON.stringify([this.status.call({d:r}), r.hint]); this.d = r; this.said = now; this.apply(); if (this.shown()) this.render();
@@ -12586,22 +12589,39 @@ const GPSF = {
     else this.peersWith().slice(0, 1).forEach(p => out.push(card('GPS from ' + esc(p.name), 'Position and time', 'Shared by a linked CommsUnit', 'radio:GPS', `<span class="${p.gps.fix ? 'ok' : 'bad'}">● ${esc(this.peerLine(p))}</span>`, !p.gps.fix)));
     return out.join('');
   },
-  // ---- 3.69.0: the small sky view in the top bar, left of the clock. Only for a GPS on this computer: a linked one doesn't send its satellites.
-  mini(){
-    const b = $('#chipSky'), d = this.d; if (!b) return; if (!this.on()) { if (!b.hidden) { b.hidden = true; this.fit(); } return; }
-    const ok = d.state === 'ok', sats = ok ? d.sats.filter(s => s.el >= 0 && s.az >= 0) : [], n = d.sats.length, use = d.sats.filter(s => s.use).length;
-    const [k, a, t] = d.state === 'lost' ? ['bad', '⚠ Unplugged', d.cfg.com] : d.state === 'starting' ? ['', 'GPS', 'Starting…'] : !ok ? ['bad', '⚠ GPS', 'Not working'] : !d.fix ? ['warn', '⚠ No fix', n + ' in view'] : ['', d.mode === 3 ? '3D fix' : d.mode === 2 ? '2D fix' : 'Fix', use + ' of ' + n];
-    const tip = 'GPS: ' + (d.state === 'lost' ? 'unplugged (' + d.cfg.com + ')' : d.state === 'starting' ? 'starting' : !ok ? d.detail : !d.fix ? 'no fix, ' + n + ' satellites in view' : a + ', ' + use + ' of ' + n + ' satellites in use') + '. Click for the GPS window.';
-    const h = `<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="${k ? 21.5 : 22}" fill="#0E2036" stroke="${k === 'bad' ? '#F26B5B' : k ? '#F0B03C' : '#4A6C99'}" stroke-width="${k ? 2 : 1}"/><circle cx="23" cy="23" r="11" fill="none" stroke="#2E4A6F"/><path d="M23 1V45M1 23H45" stroke="#2E4A6F"/>`
-      + sats.map(s => { const r = 19.5 * (90 - s.el) / 90, z = s.az * Math.PI / 180, c = (this.SYS[s.s] || [0, '#A3B5CE'])[1]; return `<circle cx="${(23 + r * Math.sin(z)).toFixed(1)}" cy="${(23 - r * Math.cos(z)).toFixed(1)}" r="2.6" fill="${s.use && d.fix ? c : '#0E2036'}" stroke="${c}"/>`; }).join('') + `</svg><span><b>${esc(a)}</b><br><small>${esc(t)}</small></span>`;
-    if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; b.className = 'skyb ' + k; } if (b.title !== tip) { b.title = tip; b.setAttribute('aria-label', tip); }
-    const w = a + t.length; if (b.hidden || this.fitW !== w) { b.hidden = false; this.fitW = w; this.fit(); }
+  // ---- 3.76.0: whose sky it is. Every linked CommsUnit that shares its GPS can be looked at; it's only looking, this station stays where it is.
+  pickSrc:(() => { try { return localStorage.getItem('dws.skyFrom') || ''; } catch(e){ return ''; } })(), away:false,
+  sources(){
+    const d = this.d; if (!d) return []; const own = this.on() ? [{id:'', name:'This computer', gps:{has:true, fix:d.state === 'ok' && d.fix, mode:d.mode, sats:d.inUse, spd:d.spd, crs:d.crs}}] : [];
+    return own.concat(d.peers.filter(p => p.gps && p.gps.has));
   },
-  // The top bar stays as tall as it is without the sky view: its words go first, then the line under the page's name is shortened
+  old(p){ return !!p.id && (p.gone || p.age > 150000); },
+  src(){ const l = this.sources(); return l.find(p => p.id === this.pickSrc) || l.find(p => !p.id) || l.find(p => !this.old(p)) || l[0] || null; },
+  setSrc(id){ this.pickSrc = id; try { localStorage.setItem('dws.skyFrom', id); } catch(e){ QUIET(e); } this.render(); this.mini(); },
+  ago(ms){ const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; },
+  // A linked GPS the way this computer's own is described
+  far(p){
+    const g = p.gps, sats = (g.sky || '').split(';').filter(Boolean).map(x => { const [k, el, az, db, use] = x.split(' '); return {s:k[0], n:+k.slice(1), el:+el, az:+az, db:+db, use:use === '1'}; });
+    return {far:p.id, name:p.name || p.call || 'A linked CommsUnit', state:'ok', fix:!!g.fix, mode:g.mode, sats, inUse:g.sats, spd:g.spd || 0, crs:g.crs || 0, lat:g.lat, lon:g.lon, old:this.old(p), age:p.age, noSky:g.sky == null};
+  },
+  srcLine(p){ return !p.id && this.d.state !== 'ok' ? this.status()[1].replace(/^\S /, '') : this.old(p) ? 'Last heard ' + this.ago(p.age) : this.peerLine(p); },
+  // ---- 3.69.0: the small sky view in the top bar, left of the clock: this computer's GPS, else the linked one picked. Drawn like the view picked in the GPS window (3.76.0).
+  mini(){
+    const b = $('#chipSky'), me = this.d; if (!b || !me) return; const p = this.on() ? null : this.src(); if (!this.on() && !p) { if (!b.hidden) { b.hidden = true; this.fit(); } return; }
+    const d = p ? this.far(p) : me, ok = d.state === 'ok', sats = ok ? d.sats.filter(s => s.el >= 0 && s.az >= 0) : [], n = d.sats.length, use = d.sats.filter(s => s.use).length, kind = d.mode === 3 ? '3D fix' : d.mode === 2 ? '2D fix' : 'Fix';
+    const [k, a, t] = p ? (d.old ? ['warn', '⚠ ' + this.ago(d.age), d.name] : !d.fix ? ['warn', '⚠ No fix', d.name] : ['', kind, d.name]) : d.state === 'lost' ? ['bad', '⚠ Unplugged', d.cfg.com] : d.state === 'starting' ? ['', 'GPS', 'Starting…'] : !ok ? ['bad', '⚠ GPS', 'Not working'] : !d.fix ? ['warn', '⚠ No fix', n + ' in view'] : ['', kind, use + ' of ' + n];
+    const tip = p ? 'GPS at ' + d.name + ': ' + (d.old ? 'last heard ' + this.ago(d.age) : !d.fix ? 'no fix, ' + n + ' satellites in view' : kind + ', ' + (d.noSky ? d.inUse + ' satellites in use' : use + ' of ' + n + ' satellites in use')) + '. Click for the GPS window.'
+      : 'GPS: ' + (d.state === 'lost' ? 'unplugged (' + d.cfg.com + ')' : d.state === 'starting' ? 'starting' : !ok ? d.detail : !d.fix ? 'no fix, ' + n + ' satellites in view' : a + ', ' + use + ' of ' + n + ' satellites in use') + '. Click for the GPS window.';
+    const h = SKY.small(sats, k, d.fix && !d.old, p ? d : {lat:MY.lat != null ? MY.lat : d.lat, lon:MY.lon != null ? MY.lon : d.lon}) + `<span><b>${esc(a)}</b><br><small>${esc(t)}</small></span>`;
+    if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; b.className = 'skyb ' + k; } if (b.title !== tip) { b.title = tip; b.setAttribute('aria-label', tip); }
+    const w = a + (p ? t : t.length); if (b.hidden || this.fitW !== w) { b.hidden = false; this.fitW = w; this.away = !!p; this.fit(); }
+  },
+  // The top bar stays as tall as it is without the sky view: its words go first, then the line under the page's name is shortened.
+  // With a linked GPS the words say which station, so that line gives way first.
   fit(){
-    const b = $('#chipSky'), e = $('.top'), sub = $('#pageSub'); if (!b || !e.offsetHeight) return; const step = i => { [1, 2, 3].forEach(j => e.classList.toggle('sky' + j, j === i)); };
+    const b = $('#chipSky'), e = $('.top'), sub = $('#pageSub'); if (!b || !e.offsetHeight) return; const step = i => { [1, 2, 3, 4, 5].forEach(j => e.classList.toggle('sky' + j, j === i)); };
     step(0); sub.title = ''; if (b.hidden) return; b.hidden = true; const tall = e.offsetHeight; b.hidden = false;
-    for (let i = 0; i < 4; i++) { step(i); if (e.offsetHeight <= tall) break; } if (sub.scrollHeight > sub.clientHeight + 2) sub.title = sub.textContent;
+    for (const i of this.away ? [0, 4, 5, 1, 2, 3] : [0, 1, 2, 3]) { step(i); if (e.offsetHeight <= tall) break; } if (sub.scrollHeight > sub.clientHeight + 2) sub.title = sub.textContent;
   },
   // ---- its window
   ports(){
@@ -12611,20 +12631,23 @@ const GPSF = {
     s.value = was || (l[0] && like(l[0]) ? l[0].port : ''); if (!s.dataset.touched) $('#gpsBaud').value = String(this.d.cfg.baud || 0);
   },
   render(){
-    const d = this.d; if (!d || !$('#gpsPanel')) return; try { beaconVis(); } catch(e){ QUIET(e); } const on = this.on(), shared = this.peersWith(), c = d.clock, own = on && d.state === 'ok';
+    const d = this.d; if (!d || !$('#gpsPanel')) return; try { beaconVis(); } catch(e){ QUIET(e); } const on = this.on(), shared = this.peersWith(), c = d.clock, own = on && d.state === 'ok', from = this.sources(), p = this.src(), x = p && p.id ? this.far(p) : null;
     if (!devLoaded && !this.dl) { this.dl = true; loadDevices().then(() => { this.dl = false; this.ports(); }); } else this.ports();
-    $('#gpsRemove').hidden = !on; $('#gpsLive').hidden = $('#sky3').hidden = !on; $('#gpsBoth').hidden = !on && !shared.length; $('#gpsShareBox').hidden = !on;
-    $('#gpsSrc').textContent = own ? `Receiver on ${d.cfg.com}, ${d.baud} baud. Updated every second.` : 'A USB GPS receiver gives CommsUnit your position and the exact time, with no internet needed.';
-    const st = this.status(), note = on && st[0] === 'bad' ? (d.state === 'lost' ? d.cfg.com + ' isn\'t there. ' + (d.hint ? 'The same kind of device is on ' + d.hint + '. If that\'s the GPS, pick it below and press Save.' : 'Plug the receiver in and it starts by itself, on another COM port too if Windows can tell it\'s a GPS.') : d.state === 'ok' ? 'The GPS has no fix right now. Give the receiver a clear view of the sky; the first fix can take a few minutes.' : d.detail.charAt(0).toUpperCase() + d.detail.slice(1) + '.') + (d.lat != null && d.cfg.follow ? ' Your position stays at the last good one.' : '') : c.note;
+    $('#gpsRemove').hidden = !on; $('#gpsLive').hidden = !on || !!x; $('#sky3').hidden = !p; if (on) this.adding = false; $('#gpsPick').hidden = !on && !!p && !this.adding;
+    const sb = $('#gpsFrom3'), sh = !p || (on && from.length < 2) ? '' : from.map(q => `<button type="button" data-skyfrom="${esc(q.id)}" aria-pressed="${q === p}"><i class="${this.old(q) ? 'old' : q.gps.fix ? '' : 'nofix'}"></i><b>${esc(q.name || q.call)}</b><small>${esc(this.srcLine(q))}</small></button>`).join('') + (on || this.adding ? '' : '<button type="button" class="add" data-skyadd><b>Add a GPS here</b><small>To this computer</small></button>');
+    sb.hidden = !sh; if (sb._h !== sh) { const f = sb.contains(document.activeElement) ? document.activeElement.dataset : null; sb._h = sh; sb.innerHTML = sh; if (f) { const e = f.skyfrom != null ? [...sb.children].find(q => q.dataset.skyfrom === f.skyfrom) : sb.querySelector('[data-skyadd]'); if (e) e.focus(); } }
+    const say = !p || !sh ? '' : x ? 'From ' + x.name + (x.old ? ', ' + this.ago(x.age) : '') : 'From this computer'; if ($('#skyFrom').textContent !== say) $('#skyFrom').textContent = say; $('#gpsBoth').hidden = !on && !shared.length; $('#gpsShareBox').hidden = !on;
+    $('#gpsSrc').textContent = x ? (on ? 'You\'re seeing the sky over ' + x.name + ', from its GPS. This computer\'s own GPS keeps running.' : 'This station has no GPS of its own. You\'re seeing the sky over ' + x.name + ', from its GPS.') : own ? `Receiver on ${d.cfg.com}, ${d.baud} baud. Updated every second.` : 'A USB GPS receiver gives CommsUnit your position and the exact time, with no internet needed.';
+    const st = this.status(), note = x ? (x.old ? 'Nothing heard from ' + x.name + ' since ' + this.ago(x.age) + '. This is the last it sent.' : x.noSky ? x.name + ' runs an older CommsUnit. Update it to 3.76.0 or newer to see its satellites.' : '') : on && st[0] === 'bad' ? (d.state === 'lost' ? d.cfg.com + ' isn\'t there. ' + (d.hint ? 'The same kind of device is on ' + d.hint + '. If that\'s the GPS, pick it below and press Save.' : 'Plug the receiver in and it starts by itself, on another COM port too if Windows can tell it\'s a GPS.') : d.state === 'ok' ? 'The GPS has no fix right now. Give the receiver a clear view of the sky; the first fix can take a few minutes.' : d.detail.charAt(0).toUpperCase() + d.detail.slice(1) + '.') + (d.lat != null && d.cfg.follow ? ' Your position stays at the last good one.' : '') : c.note;
     $('#gpsNote').hidden = !note; $('#gpsNote').textContent = note || '';
     $$('[data-gps]').forEach(i => { if (i !== document.activeElement || !i.dataset.busy) i.checked = !!d.cfg[i.dataset.gps]; }); $('[data-gps=shareTime]').disabled = !d.cfg.share; $$('[name=gpsClock]').forEach(i => i.checked = i.value === d.cfg.clock);
-    if (on) this.live(d);
+    if (x) SKY.live(x); else if (on) this.live(d);
     $('#gpsClk').textContent = c.off == null ? 'No GPS time to go by yet.' : 'Now ' + this.offText(c.off) + ', by ' + (c.src === 'this GPS' ? 'this GPS' : 'the GPS at ' + c.src) + '.' + (c.set && Date.now() - c.set < 864e5 ? ' Last set at ' + fmtTime(c.set) + '.' : '');
     $('#gpsSetT').textContent = on ? 'Set it from the GPS' : 'Set it from the shared GPS';
     $('#gpsClkSet').innerHTML = c.admin && d.cfg.clock === 'set' ? '<span style="color:var(--warn)">Windows didn\'t allow it: that takes administrator rights. CommsUnit has them when it runs as a Windows service. Otherwise, press Set the clock now and Windows asks you.</span>' : 'By itself, when it\'s more than half a second off. Needs administrator rights, which CommsUnit has as a Windows service.';
     $('#gpsSetNow').disabled = c.off == null;
     $('#gpsShS').textContent = d.cfg.share ? 'They see where you are, live, with your speed and fix.' : 'Off: linked CommsUnits see only the place set under Station.';
-    $('#gpsPeers').innerHTML = d.peers.length ? d.peers.map(p => { const g = p.gps, k = g && g.clk; return `<div class="gpeer"><b>${esc(p.name || p.call)}</b><span class="${k != null && Math.abs(k) > 1000 ? 'bad' : ''}">${k == null ? '' : 'Clock ' + this.offText(k)}</span><span>${g ? esc(this.peerLine(p)) : 'Runs an older CommsUnit'}</span><span>${g && k != null ? (g.clkSrc === 'own' ? 'By its own GPS' : 'By the GPS at ' + esc(g.clkSrc)) : ''}</span></div>`; }).join('') : '<p class="hint" style="margin:6px 0 0">No linked CommsUnits right now.</p>';
+    const near = d.peers.filter(q => !q.gone); $('#gpsPeers').innerHTML = near.length ? near.map(p => { const g = p.gps, k = g && g.clk; return `<div class="gpeer"><b>${esc(p.name || p.call)}</b><span class="${k != null && Math.abs(k) > 1000 ? 'bad' : ''}">${k == null ? '' : 'Clock ' + this.offText(k)}</span><span>${g ? esc(this.peerLine(p)) : 'Runs an older CommsUnit'}</span><span>${g && k != null ? (g.clkSrc === 'own' ? 'By its own GPS' : 'By the GPS at ' + esc(g.clkSrc)) : ''}</span></div>`; }).join('') : '<p class="hint" style="margin:6px 0 0">No linked CommsUnits right now.</p>';
     const f = $('#gpsFrom'); $('#gpsFromBox').hidden = (on && d.cfg.follow) || (!shared.length && !d.cfg.posFrom); if (f !== document.activeElement) { f.innerHTML = '<option value="">No, use the place set under Station</option>' + shared.concat(d.cfg.posFrom && !shared.some(p => p.id === d.cfg.posFrom) ? [{id:d.cfg.posFrom, name:(d.peers.find(p => p.id === d.cfg.posFrom) || {}).name || 'A CommsUnit that isn\'t linked now'}] : []).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''); f.value = d.cfg.posFrom; }
   },
   live(d){
@@ -12634,7 +12657,7 @@ const GPSF = {
     $('#gpsBcn').textContent = !d.cfg.follow ? 'Needs Follow me on the map.' : !d.cfg.smart ? 'Off: beacons go out on the usual schedule, from where you are.' : (mv ? 'Moving: every 1½ to 10 minutes by speed, and at each turn.' : 'Parked: every 30 minutes. More often once you move.') + ' It uses your position beacon under APRS, so that has to be on.';
     $('#gpsTrk').textContent = (d.cfg.track ? 'Recording' : 'Off') + (d.track.pts ? ': ' + fmtDist(d.track.km) + ', ' + d.track.pts + (d.track.pts === 1 ? ' point' : ' points') + ' today.' : '.') + ' Kept on this computer for 30 days.';
   },
-  add(port){ CFM.show('radio'); CFM.openSection('GPS'); this.load().then(() => { this.render(); const s = $('#gpsCom'); if (port && [...s.options].some(o => o.value === port)) { s.value = port; s.dataset.touched = '1'; } s.focus(); }); }
+  add(port){ this.adding = true; CFM.show('radio'); CFM.openSection('GPS'); this.load().then(() => { this.render(); const s = $('#gpsCom'); if (port && [...s.options].some(o => o.value === port)) { s.value = port; s.dataset.touched = '1'; } s.focus(); }); }
 };
 $('#gpsCom').addEventListener('change', e => { e.target.dataset.touched = '1'; }); $('#gpsBaud').addEventListener('change', () => { $('#gpsCom').dataset.touched = '1'; });
 $('#gpsSave').onclick = async () => { const com = $('#gpsCom').value; if (!com) { toast('Pick the GPS\'s COM port first.', true); return; } if (await GPSF.set({com, baud:$('#gpsBaud').value})) { delete $('#gpsCom').dataset.touched; toast('GPS saved. The first fix can take a few minutes.'); GPSF.loop(); } };
@@ -12652,6 +12675,7 @@ $('#gpsGpx').onclick = async () => {
     const path = r.unsupported ? 'track.gpx' : r.path; if (!path) return; await api('/api/write', {path, text:t.text}); toast('Saved ' + path);
   } catch(e){ toast(e.message, true); }
 };
+$('#gpsFrom3').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('skyadd' in b.dataset) GPSF.add(); else GPSF.setSrc(b.dataset.skyfrom); };
 $('#chipSky').onclick = () => { go('setup'); CFM.show('radio'); CFM.openSection('GPS'); GPSF.load(); };
 new MutationObserver(() => GPSF.fit()).observe($('#pageSub'), {childList:true, characterData:true, subtree:true});
 { let w = ''; new ResizeObserver(() => { const n = [$('.top'), $('#topChips'), $('#chipClock')].map(e => e.offsetWidth).join(); if (n !== w) { w = n; GPSF.fit(); } }).observe($('.top')); new ResizeObserver(() => GPSF.fit()).observe($('#chipClock')); }
@@ -12668,7 +12692,7 @@ const SKY = (() => {
   const st = {v:'dome', name:'dome', m:0, goal:0, t:0, pick:null, hide:{}, paths:true, block:false, spin:!quiet.matches, play:false, cam:{y:-.5, p:.42, z:1}, to:null};
   try { const o = JSON.parse(localStorage.getItem('dws.sky') || '{}'); ['paths', 'block', 'spin'].forEach(k => { if (typeof o[k] === 'boolean') st[k] = o[k]; }); if (['dome', 'space', 'flat'].includes(o.view)) st.name = o.view; } catch(e){ QUIET(e); }
   const keep = () => { try { localStorage.setItem('dws.sky', JSON.stringify({view:st.name, paths:st.paths, block:st.block, spin:st.spin})); } catch(e){ QUIET(e); } };
-  let d = null, hist = {shots:[], blocked:[], known:0, mins:0}, got = 0, list = [], drawn = 0, dirty = true, W = 0, H = 0, D = 1, hits = [], UP = [1, 0, 0], EA = [0, 1, 0], NO = [0, 0, 1], sysHtml = '';
+  let from = '', asked = 0, d = null, hist = {shots:[], blocked:[], known:0, mins:0}, got = 0, list = [], drawn = 0, dirty = true, W = 0, H = 0, D = 1, hits = [], UP = [1, 0, 0], EA = [0, 1, 0], NO = [0, 0, 1], sysHtml = '';
   const cv = $('#skyCv'), g = cv.getContext('2d'), col = k => (GPSF.SYS[k] || [0, '#A3B5CE'])[1], nm = k => (GPSF.SYS[k] || ['Satellite'])[0];
   const coast = COAST.split('|').map(r => { const a = r.split(' ').map(Number), o = []; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; const f = y / 5 * R, l = x / 5 * R; o.push([cos(f) * cos(l), cos(f) * sin(l), sin(f)]); } return o; });
   const stars = Array.from({length:170}, (_, i) => { const a = (i * 137.5) % 360 * R, z = 1 - 2 * ((i * .7548) % 1), c = Math.sqrt(1 - z * z); return [c * cos(a), c * sin(a), z, .25 + .6 * ((i * 7919) % 97) / 97]; });
@@ -12734,7 +12758,7 @@ const SKY = (() => {
     const vis = v => dot(v, CAM) > 1, runs = (pts, c, w) => { let run = []; for (const v of pts) { if (vis(v)) run.push(P(v)); else { if (run.length > 1) line(run, c, w); run = []; } } if (run.length > 1) line(run, c, w); };
     for (let i = 0; i < 12; i++) runs(Array.from({length:31}, (_, j) => { const f = (j * 6 - 90) * R, l = i * 30 * R; return [cos(f) * cos(l), cos(f) * sin(l), sin(f)]; }), '#A3D8F022', 1);
     for (const c of coast) runs(c, '#BFF08A', 1.25);
-    const rx = P(UP); birds(now, inSpace, rx, z => .72 * DIST / z); if (vis(UP)) station(rx, 4.5); text('Your station', rx[0], rx[1] + 19, '#fff', '600 13px ' + FD);
+    const rx = P(UP); birds(now, inSpace, rx, z => .72 * DIST / z); if (vis(UP)) station(rx, 4.5); text(d.far ? d.name : 'Your station', rx[0], rx[1] + 19, '#fff', '600 13px ' + FD);
   }
   function dome(now){
     const ring = el => Array.from({length:73}, (_, i) => P(domeAt(el, i * 5 * R))), rim = ring(0), c = P([0, 0, 0]), fade = 1 - st.m;
@@ -12776,7 +12800,25 @@ const SKY = (() => {
   function view(v){
     const was = st.v; st.v = v === 'space' ? 'space' : 'dome'; st.goal = v === 'flat' ? 1 : 0; st.name = v; const h = HOME(v);
     if (st.v !== was || quiet.matches || !drawn) { st.cam = {...h}; st.m = st.goal; st.to = null; } else { st.cam.y = atan2(sin(st.cam.y), cos(st.cam.y)); st.to = {...h}; }
-    $$('#skyViews button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); keep(); dirty = true;
+    $$('#skyViews button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); keep(); dirty = true; GPSF.mini();
+  }
+  // ---- 3.76.0: the small one in the top bar, drawn like the view picked here. It holds still, and has no names: there's no room.
+  let globe = '', globeAt = '';
+  function small(sats, k, fix, at){
+    const f = x => x.toFixed(1), off = k === 'warn' || k === 'bad', edge = k === 'bad' ? '#F26B5B' : '#F0B03C', v = st.name; let h = '';
+    const l = sats.map(s => ({c:col(s.s), use:s.use && fix, el:s.el * R, az:s.az * R})), dt = (x, y, e, r) => `<circle class="sat" cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${e.use ? e.c : '#0E2036'}" stroke="${e.c}" stroke-width=".9"/>`, ray = (x, y, a, b, e) => `<path d="M${f(x)} ${f(y)}L${f(a)} ${f(b)}" stroke="${e.c}" stroke-opacity=".35" stroke-width=".7"/>`;
+    if (v === 'dome') {
+      const y = -.5, p = .42, Q = (el, az) => { const X = cos(el) * sin(az), Y = cos(el) * cos(az), a = X * cos(y) - Y * sin(y), b = X * sin(y) + Y * cos(y); return [30 + 27 * a, 42 - 27 * (b * sin(p) + sin(el) * cos(p)), b]; }, ring = el => 'M' + Array.from({length:36}, (_, i) => { const q = Q(el, i * 10 * R); return f(q[0]) + ' ' + f(q[1]); }).join('L') + 'Z', a = l.map(e => ({e, q:Q(e.el, e.az)})).sort((m, n) => n.q[2] - m.q[2]);
+      h = `<path d="M3 42A27 27 0 0 1 57 42" fill="#0E2036" stroke="${off ? edge : '#4A6C99'}" stroke-width="${off ? 2.2 : 1.1}"/><path d="${ring(0)}" fill="#17395C" stroke="${off ? edge : '#7FB0E0'}" stroke-width="${off ? 2 : 1.3}"/><path d="${ring(35 * R)}" fill="none" stroke="#3A5F8A" stroke-width=".8"/>`
+        + a.filter(x => x.e.use).map(({e, q}) => ray(30, 40, q[0], q[1], e)).join('') + a.map(({e, q}) => dt(q[0], q[1], e, 2.6)).join('') + '<circle cx="30" cy="40" r="2" fill="#fff"/>';
+    } else if (v === 'space') {
+      const la = at && at.lat != null ? at.lat : 45, lo = at && at.lon != null ? at.lon : -100, a = max(-80, la - 10) * R, o = (lo - 6) * R, U = [cos(a) * cos(o), cos(a) * sin(o), sin(a)], E = [-sin(o), cos(o), 0], N = [-sin(a) * cos(o), -sin(a) * sin(o), cos(a)], pt = q => [30 + 14 * dot(q, E), 30 - 14 * dot(q, N)], key = Math.round(la) + ',' + Math.round(lo);
+      if (key !== globeAt) { globeAt = key; globe = coast.filter(c => c.length > 7).map(c => { let s = '', on = false, was = ''; for (const q of c) { if (dot(q, U) < .05) { on = false; continue; } const [x, y] = pt(q), t = f(x) + ' ' + f(y); if (on && t === was) continue; s += (on ? 'L' : 'M') + t; on = true; was = t; } return s; }).join(''); }
+      const b = la * R, c = lo * R, me = pt([cos(b) * cos(c), cos(b) * sin(c), sin(b)]), w = l.map(e => { const r = 8 + 18.5 * (PI / 2 - e.el) / (PI / 2); return {e, x:30 + r * sin(e.az), y:30 - r * cos(e.az)}; });
+      h = `<circle cx="30" cy="30" r="17" fill="#62C6D3" fill-opacity=".22"/><circle cx="30" cy="30" r="14" fill="#174E80" stroke="${off ? edge : '#62C6D3'}" stroke-width="${off ? 2.4 : 1}"/><path d="${globe}" fill="none" stroke="#BFF08A" stroke-width=".7"/>`
+        + w.filter(q => q.e.use).map(q => ray(me[0], me[1], q.x, q.y, q.e)).join('') + w.map(q => dt(q.x, q.y, q.e, 2.4)).join('') + `<circle cx="${f(me[0])}" cy="${f(me[1])}" r="1.9" fill="#fff" stroke="#69BE28" stroke-width=".9"/>`;
+    } else h = `<circle cx="30" cy="30" r="28" fill="#0E2036" stroke="${off ? edge : '#4A6C99'}" stroke-width="${off ? 2.4 : 1.2}"/><circle cx="30" cy="30" r="14" fill="none" stroke="#2E4A6F"/><path d="M30 2V58M2 30H58" stroke="#2E4A6F"/>` + l.map(e => { const r = 25 * (PI / 2 - e.el) / (PI / 2); return dt(30 + r * sin(e.az), 30 - r * cos(e.az), e, 2.7); }).join('');
+    return `<svg width="54" height="54" viewBox="0 0 60 60" data-view="${v}" aria-hidden="true">${h}</svg>`;
   }
   const time = t => { st.t = t > -.4 ? 0 : max(-back(), t); calc(); }, pick = id => { st.pick = id; st.auto = false; side(); dirty = true; }, zoom = k => { st.cam.z = min(3, max(.6, st.cam.z * k)); dirty = true; };
   const turn = (x, y) => { if (st.name === 'flat') return; st.to = null; if (st.spin) { st.spin = false; keep(); side(); } st.cam.y += x; st.cam.p = min(1.5, max(st.v === 'space' ? -1.4 : .04, st.cam.p + y)); dirty = true; };
@@ -12808,11 +12850,14 @@ const SKY = (() => {
   }
   $$('#skyViews button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === st.name));
   return {
-    st, get drawn(){ return drawn; }, get list(){ return list; }, get hist(){ return hist; }, time, view, pick, hits:() => hits,
-    async more(){ got = Date.now(); try { hist = await api('/api/gpssky'); if (d) calc(); } catch(e){ QUIET(e); } },
+    st, get drawn(){ return drawn; }, get list(){ return list; }, get hist(){ return hist; }, time, view, pick, small, hits:() => hits,
+    async more(){ got = Date.now(); const id = from; try { const h = await api('/api/gpssky' + (id ? '?from=' + encodeURIComponent(id) : '')); if (id !== from) return; hist = h; if (d) calc(); } catch(e){ QUIET(e); } },
     live(x){
-      d = x; const la = MY.lat != null ? MY.lat : x.lat, lo = MY.lat != null ? MY.lon : x.lon; if (la != null) { const a = la * R, l = lo * R; UP = [cos(a) * cos(l), cos(a) * sin(l), sin(a)]; EA = [-sin(l), cos(l), 0]; NO = [-sin(a) * cos(l), -sin(a) * sin(l), cos(a)]; }
-      if (!this.ready) { this.ready = true; view(st.name); } if (Date.now() - got > 30000) this.more(); if (!st.t) calc(); if (W) wake();
+      const id = x.far || ''; if (id !== from) { from = id; hist = {shots:[], blocked:[], known:0, mins:0}; got = asked = 0; st.t = 0; st.play = false; st.auto = true; this.ready = false; }
+      // Looking at a linked GPS: ask it for the newest every 5 seconds, only while this is on screen
+      if (id && !x.old && !x.noSky && !document.hidden && Date.now() - asked > 5000) { asked = Date.now(); api('/api/gpssky?ask=1&from=' + encodeURIComponent(id)).catch(QUIET); if (!hist.shots.length) { got = Date.now(); setTimeout(() => { if (id === from) void this.more(); }, 1500); } }
+      d = x; const mine = !id && MY.lat != null, la = mine ? MY.lat : x.lat, lo = mine ? MY.lon : x.lon; if (la != null) { const a = la * R, l = lo * R; UP = [cos(a) * cos(l), cos(a) * sin(l), sin(a)]; EA = [-sin(l), cos(l), 0]; NO = [-sin(a) * cos(l), -sin(a) * sin(l), cos(a)]; }
+      if (!this.ready) { this.ready = true; view(st.name); } if (!x.noSky && Date.now() - got > 30000) this.more(); if (!st.t) calc(); if (W) wake();
     }
   };
 })();

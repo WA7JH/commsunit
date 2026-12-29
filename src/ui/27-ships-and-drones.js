@@ -383,7 +383,7 @@ function srcVis(){
   $('#shRemoteBox').style.display = sh==='remote' ? '' : 'none'; $('#shSdrBox').style.display = sh==='sdr' ? '' : 'none';
   if (a==='sdr' || sh==='sdr') SDRUI.load();
 }
-// 3.75.1: one place that sets, removes and shows where aircraft and ships come from, so the page always shows what CommsUnit is doing.
+// 3.76.0: one place that sets, removes and shows where aircraft and ships come from, so the page always shows what CommsUnit is doing.
 const AIRSRC = {
   K:{ac:{panel:'Aircraft (ADS-B)', sdr:'adsb', box:'#mapAc', save:'#acSave', what:'aircraft'}, sh:{panel:'Ships (AIS)', sdr:'ais', box:'#mapShips', save:'#shSave', what:'ships'}},
   show(){

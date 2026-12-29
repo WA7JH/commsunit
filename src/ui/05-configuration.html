@@ -297,11 +297,12 @@
       <div class="field"><label class="l" for="gpsBaud">Speed</label><select id="gpsBaud"><option value="0">Find it</option><option>4800</option><option>9600</option><option>38400</option><option>115200</option></select></div>
       <button class="btn primary save" type="button" id="gpsSave">Save</button><button class="btn ghost" type="button" id="gpsRemove">Remove</button>
     </div>
+    <div class="gsrc" id="gpsFrom3" role="group" aria-label="Whose GPS to show" hidden></div>
     <div class="sk3" id="sky3">
       <section class="sk3m">
         <div class="sk3c"><canvas id="skyCv" tabindex="0" role="img" aria-label="Satellites above the station, in 3D. Arrow keys turn the view, plus and minus zoom. The list beside it has every satellite."></canvas>
           <div class="sk3v" id="skyViews" role="group" aria-label="View"><button type="button" data-v="dome">Sky dome</button><button type="button" data-v="space">From space</button><button type="button" data-v="flat">Flat</button></div>
-          <div class="sk3f"><b id="skyFix"></b><span id="skyUse"></span></div>
+          <div class="sk3f"><b id="skyFix"></b><span id="skyUse"></span><span id="skyFrom"></span></div>
           <div class="sk3z"><button type="button" id="skyIn" aria-label="Zoom in">+</button><button type="button" id="skyOut" aria-label="Zoom out">&minus;</button></div></div>
         <div class="sk3b"><button class="btn" type="button" id="skyPlay">Replay</button><label class="sk3t"><input type="range" id="skyTm" min="-180" max="0" value="0" step="1" aria-label="Time" data-nosave><output id="skyTo">Now</output></label></div>
         <div class="sk3b"><span id="skySys"></span><button class="btn" type="button" id="skyPaths">Paths</button><button class="btn" type="button" id="skyBlock">Blocked sky</button><button class="btn" type="button" id="skySpin">Turn slowly</button><button class="btn ghost" type="button" id="skyReset">Reset view</button></div>

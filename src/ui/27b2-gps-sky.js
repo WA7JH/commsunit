@@ -9,7 +9,7 @@ const SKY = (() => {
   const st = {v:'dome', name:'dome', m:0, goal:0, t:0, pick:null, hide:{}, paths:true, block:false, spin:!quiet.matches, play:false, cam:{y:-.5, p:.42, z:1}, to:null};
   try { const o = JSON.parse(localStorage.getItem('dws.sky') || '{}'); ['paths', 'block', 'spin'].forEach(k => { if (typeof o[k] === 'boolean') st[k] = o[k]; }); if (['dome', 'space', 'flat'].includes(o.view)) st.name = o.view; } catch(e){ QUIET(e); }
   const keep = () => { try { localStorage.setItem('dws.sky', JSON.stringify({view:st.name, paths:st.paths, block:st.block, spin:st.spin})); } catch(e){ QUIET(e); } };
-  let d = null, hist = {shots:[], blocked:[], known:0, mins:0}, got = 0, list = [], drawn = 0, dirty = true, W = 0, H = 0, D = 1, hits = [], UP = [1, 0, 0], EA = [0, 1, 0], NO = [0, 0, 1], sysHtml = '';
+  let from = '', asked = 0, d = null, hist = {shots:[], blocked:[], known:0, mins:0}, got = 0, list = [], drawn = 0, dirty = true, W = 0, H = 0, D = 1, hits = [], UP = [1, 0, 0], EA = [0, 1, 0], NO = [0, 0, 1], sysHtml = '';
   const cv = $('#skyCv'), g = cv.getContext('2d'), col = k => (GPSF.SYS[k] || [0, '#A3B5CE'])[1], nm = k => (GPSF.SYS[k] || ['Satellite'])[0];
   const coast = COAST.split('|').map(r => { const a = r.split(' ').map(Number), o = []; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; const f = y / 5 * R, l = x / 5 * R; o.push([cos(f) * cos(l), cos(f) * sin(l), sin(f)]); } return o; });
   const stars = Array.from({length:170}, (_, i) => { const a = (i * 137.5) % 360 * R, z = 1 - 2 * ((i * .7548) % 1), c = Math.sqrt(1 - z * z); return [c * cos(a), c * sin(a), z, .25 + .6 * ((i * 7919) % 97) / 97]; });
@@ -75,7 +75,7 @@ const SKY = (() => {
     const vis = v => dot(v, CAM) > 1, runs = (pts, c, w) => { let run = []; for (const v of pts) { if (vis(v)) run.push(P(v)); else { if (run.length > 1) line(run, c, w); run = []; } } if (run.length > 1) line(run, c, w); };
     for (let i = 0; i < 12; i++) runs(Array.from({length:31}, (_, j) => { const f = (j * 6 - 90) * R, l = i * 30 * R; return [cos(f) * cos(l), cos(f) * sin(l), sin(f)]; }), '#A3D8F022', 1);
     for (const c of coast) runs(c, '#BFF08A', 1.25);
-    const rx = P(UP); birds(now, inSpace, rx, z => .72 * DIST / z); if (vis(UP)) station(rx, 4.5); text('Your station', rx[0], rx[1] + 19, '#fff', '600 13px ' + FD);
+    const rx = P(UP); birds(now, inSpace, rx, z => .72 * DIST / z); if (vis(UP)) station(rx, 4.5); text(d.far ? d.name : 'Your station', rx[0], rx[1] + 19, '#fff', '600 13px ' + FD);
   }
   function dome(now){
     const ring = el => Array.from({length:73}, (_, i) => P(domeAt(el, i * 5 * R))), rim = ring(0), c = P([0, 0, 0]), fade = 1 - st.m;
@@ -117,7 +117,25 @@ const SKY = (() => {
   function view(v){
     const was = st.v; st.v = v === 'space' ? 'space' : 'dome'; st.goal = v === 'flat' ? 1 : 0; st.name = v; const h = HOME(v);
     if (st.v !== was || quiet.matches || !drawn) { st.cam = {...h}; st.m = st.goal; st.to = null; } else { st.cam.y = atan2(sin(st.cam.y), cos(st.cam.y)); st.to = {...h}; }
-    $$('#skyViews button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); keep(); dirty = true;
+    $$('#skyViews button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); keep(); dirty = true; GPSF.mini();
+  }
+  // ---- 3.76.0: the small one in the top bar, drawn like the view picked here. It holds still, and has no names: there's no room.
+  let globe = '', globeAt = '';
+  function small(sats, k, fix, at){
+    const f = x => x.toFixed(1), off = k === 'warn' || k === 'bad', edge = k === 'bad' ? '#F26B5B' : '#F0B03C', v = st.name; let h = '';
+    const l = sats.map(s => ({c:col(s.s), use:s.use && fix, el:s.el * R, az:s.az * R})), dt = (x, y, e, r) => `<circle class="sat" cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${e.use ? e.c : '#0E2036'}" stroke="${e.c}" stroke-width=".9"/>`, ray = (x, y, a, b, e) => `<path d="M${f(x)} ${f(y)}L${f(a)} ${f(b)}" stroke="${e.c}" stroke-opacity=".35" stroke-width=".7"/>`;
+    if (v === 'dome') {
+      const y = -.5, p = .42, Q = (el, az) => { const X = cos(el) * sin(az), Y = cos(el) * cos(az), a = X * cos(y) - Y * sin(y), b = X * sin(y) + Y * cos(y); return [30 + 27 * a, 42 - 27 * (b * sin(p) + sin(el) * cos(p)), b]; }, ring = el => 'M' + Array.from({length:36}, (_, i) => { const q = Q(el, i * 10 * R); return f(q[0]) + ' ' + f(q[1]); }).join('L') + 'Z', a = l.map(e => ({e, q:Q(e.el, e.az)})).sort((m, n) => n.q[2] - m.q[2]);
+      h = `<path d="M3 42A27 27 0 0 1 57 42" fill="#0E2036" stroke="${off ? edge : '#4A6C99'}" stroke-width="${off ? 2.2 : 1.1}"/><path d="${ring(0)}" fill="#17395C" stroke="${off ? edge : '#7FB0E0'}" stroke-width="${off ? 2 : 1.3}"/><path d="${ring(35 * R)}" fill="none" stroke="#3A5F8A" stroke-width=".8"/>`
+        + a.filter(x => x.e.use).map(({e, q}) => ray(30, 40, q[0], q[1], e)).join('') + a.map(({e, q}) => dt(q[0], q[1], e, 2.6)).join('') + '<circle cx="30" cy="40" r="2" fill="#fff"/>';
+    } else if (v === 'space') {
+      const la = at && at.lat != null ? at.lat : 45, lo = at && at.lon != null ? at.lon : -100, a = max(-80, la - 10) * R, o = (lo - 6) * R, U = [cos(a) * cos(o), cos(a) * sin(o), sin(a)], E = [-sin(o), cos(o), 0], N = [-sin(a) * cos(o), -sin(a) * sin(o), cos(a)], pt = q => [30 + 14 * dot(q, E), 30 - 14 * dot(q, N)], key = Math.round(la) + ',' + Math.round(lo);
+      if (key !== globeAt) { globeAt = key; globe = coast.filter(c => c.length > 7).map(c => { let s = '', on = false, was = ''; for (const q of c) { if (dot(q, U) < .05) { on = false; continue; } const [x, y] = pt(q), t = f(x) + ' ' + f(y); if (on && t === was) continue; s += (on ? 'L' : 'M') + t; on = true; was = t; } return s; }).join(''); }
+      const b = la * R, c = lo * R, me = pt([cos(b) * cos(c), cos(b) * sin(c), sin(b)]), w = l.map(e => { const r = 8 + 18.5 * (PI / 2 - e.el) / (PI / 2); return {e, x:30 + r * sin(e.az), y:30 - r * cos(e.az)}; });
+      h = `<circle cx="30" cy="30" r="17" fill="#62C6D3" fill-opacity=".22"/><circle cx="30" cy="30" r="14" fill="#174E80" stroke="${off ? edge : '#62C6D3'}" stroke-width="${off ? 2.4 : 1}"/><path d="${globe}" fill="none" stroke="#BFF08A" stroke-width=".7"/>`
+        + w.filter(q => q.e.use).map(q => ray(me[0], me[1], q.x, q.y, q.e)).join('') + w.map(q => dt(q.x, q.y, q.e, 2.4)).join('') + `<circle cx="${f(me[0])}" cy="${f(me[1])}" r="1.9" fill="#fff" stroke="#69BE28" stroke-width=".9"/>`;
+    } else h = `<circle cx="30" cy="30" r="28" fill="#0E2036" stroke="${off ? edge : '#4A6C99'}" stroke-width="${off ? 2.4 : 1.2}"/><circle cx="30" cy="30" r="14" fill="none" stroke="#2E4A6F"/><path d="M30 2V58M2 30H58" stroke="#2E4A6F"/>` + l.map(e => { const r = 25 * (PI / 2 - e.el) / (PI / 2); return dt(30 + r * sin(e.az), 30 - r * cos(e.az), e, 2.7); }).join('');
+    return `<svg width="54" height="54" viewBox="0 0 60 60" data-view="${v}" aria-hidden="true">${h}</svg>`;
   }
   const time = t => { st.t = t > -.4 ? 0 : max(-back(), t); calc(); }, pick = id => { st.pick = id; st.auto = false; side(); dirty = true; }, zoom = k => { st.cam.z = min(3, max(.6, st.cam.z * k)); dirty = true; };
   const turn = (x, y) => { if (st.name === 'flat') return; st.to = null; if (st.spin) { st.spin = false; keep(); side(); } st.cam.y += x; st.cam.p = min(1.5, max(st.v === 'space' ? -1.4 : .04, st.cam.p + y)); dirty = true; };
@@ -149,11 +167,14 @@ const SKY = (() => {
   }
   $$('#skyViews button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === st.name));
   return {
-    st, get drawn(){ return drawn; }, get list(){ return list; }, get hist(){ return hist; }, time, view, pick, hits:() => hits,
-    async more(){ got = Date.now(); try { hist = await api('/api/gpssky'); if (d) calc(); } catch(e){ QUIET(e); } },
+    st, get drawn(){ return drawn; }, get list(){ return list; }, get hist(){ return hist; }, time, view, pick, small, hits:() => hits,
+    async more(){ got = Date.now(); const id = from; try { const h = await api('/api/gpssky' + (id ? '?from=' + encodeURIComponent(id) : '')); if (id !== from) return; hist = h; if (d) calc(); } catch(e){ QUIET(e); } },
     live(x){
-      d = x; const la = MY.lat != null ? MY.lat : x.lat, lo = MY.lat != null ? MY.lon : x.lon; if (la != null) { const a = la * R, l = lo * R; UP = [cos(a) * cos(l), cos(a) * sin(l), sin(a)]; EA = [-sin(l), cos(l), 0]; NO = [-sin(a) * cos(l), -sin(a) * sin(l), cos(a)]; }
-      if (!this.ready) { this.ready = true; view(st.name); } if (Date.now() - got > 30000) this.more(); if (!st.t) calc(); if (W) wake();
+      const id = x.far || ''; if (id !== from) { from = id; hist = {shots:[], blocked:[], known:0, mins:0}; got = asked = 0; st.t = 0; st.play = false; st.auto = true; this.ready = false; }
+      // Looking at a linked GPS: ask it for the newest every 5 seconds, only while this is on screen
+      if (id && !x.old && !x.noSky && !document.hidden && Date.now() - asked > 5000) { asked = Date.now(); api('/api/gpssky?ask=1&from=' + encodeURIComponent(id)).catch(QUIET); if (!hist.shots.length) { got = Date.now(); setTimeout(() => { if (id === from) void this.more(); }, 1500); } }
+      d = x; const mine = !id && MY.lat != null, la = mine ? MY.lat : x.lat, lo = mine ? MY.lon : x.lon; if (la != null) { const a = la * R, l = lo * R; UP = [cos(a) * cos(l), cos(a) * sin(l), sin(a)]; EA = [-sin(l), cos(l), 0]; NO = [-sin(a) * cos(l), -sin(a) * sin(l), cos(a)]; }
+      if (!this.ready) { this.ready = true; view(st.name); } if (!x.noSky && Date.now() - got > 30000) this.more(); if (!st.t) calc(); if (W) wake();
     }
   };
 })();

@@ -35,7 +35,7 @@ namespace CommsUnit
             [System.Web.Script.Serialization.ScriptIgnore] public Session Sess;
             [System.Web.Script.Serialization.ScriptIgnore] public string State = "offline", Error = ""; [System.Web.Script.Serialization.ScriptIgnore] public long Rtt = -1, Since, In, Out;
             [System.Web.Script.Serialization.ScriptIgnore] public int Missed;   // checks in a row without a link
-            // 3.75.1: a name (DDNS) typed for a station is kept; only a numeric address follows the station around
+            // 3.76.0: a name (DDNS) typed for a station is kept; only a numeric address follows the station around
             public bool ByName { get { IPAddress ip; return !string.IsNullOrEmpty(Addr) && !IPAddress.TryParse(Addr, out ip); } }
         }
         public class Found { public string Id, Call, Name, Addr; public int Port; public long Seen; }
@@ -121,7 +121,7 @@ namespace CommsUnit
             foreach (var p in ps)
             {
                 if (p.Sess != null) { p.Missed = 0; p.Sess.Ping(); continue; }
-                // One side calls first. The other calls too when that hasn't worked for a while (3.75.1), so only one end has to be reachable.
+                // One side calls first. The other calls too when that hasn't worked for a while (3.76.0), so only one end has to be reachable.
                 if ((First(p) || ++p.Missed > 2) && !string.IsNullOrEmpty(p.Addr)) { var pp = p; ThreadPool.QueueUserWorkItem(_ => Dial(pp)); }   // one side dials
             }
             lock (gate) foreach (var k in found.Where(f => Mono.Ms - f.Value.Seen > 60000).Select(f => f.Key).ToList()) found.Remove(k);
@@ -279,7 +279,7 @@ namespace CommsUnit
                 { try { WriteJson(st, new Dictionary<string, object> { { "op", "error" }, { "error", "The code didn't match." } }); } catch (Exception qx) { Noticed.Note(qx); } c.Close(); Log.Write("Links: pairing from " + who + " failed (wrong code)"); return; }
                 var ep = c.Client.RemoteEndPoint as IPEndPoint; int port; int.TryParse(J(h, "port"), out port);
                 var p = new Peer { Id = J(h, "id"), Call = J(h, "call") ?? "", Name = J(h, "name") ?? "", Addr = ep != null ? ep.Address.ToString() : "", Port = port > 0 ? port : 7373, Network = "lan" };
-                // 3.75.1: the kind of network, and so whether to encrypt, is the one picked on the station that asked
+                // 3.76.0: the kind of network, and so whether to encrypt, is the one picked on the station that asked
                 string nw = J(h, "network"); if (nw == "amateur" || nw == "vpn" || nw == "internet") { p.Network = nw; p.Encrypt = nw != "amateur"; }
                 Found f; lock (gate) if (!found.TryGetValue(p.Id, out f)) f = null;
                 p.Key = Convert.ToBase64String(Hmac(sec, U(code), U("commsunit-link-key"))); p.PairedAt = Jobs.Now();
@@ -418,7 +418,7 @@ namespace CommsUnit
         static bool Sends(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "send"; }
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
-        static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
+        static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR" || k == "skyQ" || k == "skyA"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
         static bool Chatty(string k) { return k == "wlFile" || k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
@@ -434,7 +434,7 @@ namespace CommsUnit
             FirstTime(J(env, "id"), kind);
             if (key != null) Keep(env, key.EndsWith(":") ? key + J(env, "id") : key);
             Forward(null, env);
-            if (kind != "status" && kind != "isRelAck") HostAct(true, kind, data != null ? (J(data, "what") ?? J(data, "name")) : null, null);
+            if (kind != "status" && kind != "isRelAck" && kind != "skyQ" && kind != "skyA") HostAct(true, kind, data != null ? (J(data, "what") ?? J(data, "name")) : null, null);
             return env;
         }
         // ---- what this station sends to the services host (or, on the host, receives): shown on the top-bar chip.
@@ -531,11 +531,28 @@ namespace CommsUnit
         {
             lock (stations) { Dictionary<string, object> s; if (!stations.TryGetValue(id, out s)) return null; var g = GpsField(s); return g != null && J(g, "has") == "True" && g.ContainsKey("lat") && g["lat"] != null && Jobs.Now() - L(s, "heard") < 150000 ? g : null; }
         }
+        // 3.76.0: the sky over a linked station with a GPS. Its satellites come with its status; somebody looking at them asks for
+        // the newest and for what they've missed of the last 3 hours.
+        public static void AskSky(string id, long since) { if (on) Originate("skyQ", "map", null, new Dictionary<string, object> { { "to", id }, { "since", since } }, null); }
+        static void OnSky(Dictionary<string, object> msg, string kind, string origin)
+        {
+            var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
+            if (kind == "skyQ")
+            {
+                long since = L(d, "since"); if (!GpsFeed.On || !GpsFeed.Share) return;
+                ThreadPool.QueueUserWorkItem(_ => { try { var a = GpsSky.ForLink(since); a["to"] = origin; a["gps"] = GpsFeed.ForLinks(); Originate("skyA", "map", null, a, null); } catch (Exception ex) { Log.Write("GPS: couldn't send the sky to a linked station: " + ex.Message); } });
+                return;
+            }
+            var g = d.ContainsKey("gps") ? d["gps"] as Dictionary<string, object> : null; if (g == null || J(g, "has") != "True") return;
+            lock (stations) { Dictionary<string, object> s; if (stations.TryGetValue(origin, out s)) { s["gps"] = g; s["heard"] = L(msg, "ts"); } }
+            GpsSky.FromLink(origin, d);
+        }
         public static List<object> GpsPeers()
         {
             var hops = on ? Hops() : new Dictionary<string, int>(); var res = new List<object>();
-            lock (stations) foreach (var s in stations.Values.Where(x => J(x, "id") != MyId && hops.ContainsKey(J(x, "id"))).OrderBy(x => J(x, "name")))
-                res.Add(new Dictionary<string, object> { { "id", J(s, "id") }, { "name", J(s, "name") }, { "call", J(s, "call") }, { "age", Jobs.Now() - L(s, "heard") }, { "gps", GpsField(s) } });
+            // one with a GPS that went out of reach stays listed for 2 hours (3.76.0), marked as gone
+            lock (stations) foreach (var s in stations.Values.Where(x => J(x, "id") != MyId && (hops.ContainsKey(J(x, "id")) || on && L(x, "signedOff") == 0 && J(GpsField(x), "has") == "True" && Jobs.Now() - L(x, "heard") < 7200000)).OrderBy(x => J(x, "name")))
+                res.Add(new Dictionary<string, object> { { "gone", !hops.ContainsKey(J(s, "id")) }, { "id", J(s, "id") }, { "name", J(s, "name") }, { "call", J(s, "call") }, { "age", Jobs.Now() - L(s, "heard") }, { "gps", GpsField(s) } });
             return res;
         }
         class TimeTry { public double Rtt, Off; } static readonly Dictionary<string, List<TimeTry>> tries = new Dictionary<string, List<TimeTry>>();
@@ -603,7 +620,7 @@ namespace CommsUnit
             int hops; int.TryParse(J(msg, "h"), out hops); hops++; if (hops > MaxHops) return;
             if (!Takes(p, share)) return;
             msg["h"] = hops;
-            if (kind != "status") HostAct(false, kind, null, NameOf(origin));
+            if (kind != "status" && kind != "skyQ" && kind != "skyA") HostAct(false, kind, null, NameOf(origin));
             Deliver(p, msg, kind, origin);
             if (kind == "is") { string l = J(msg, "l") ?? ""; int gt = l.IndexOf('>'), cc = l.IndexOf(':'); bool im = cc >= 0 && l.Substring(cc + 1).StartsWith(":"); Keep(msg, im ? "im:" + id : "i:" + (gt > 0 ? l.Substring(0, gt) : id)); }
             else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
@@ -648,6 +665,7 @@ namespace CommsUnit
                 case "addrListR": OnAddrListR(msg); return;
                 case "formAck": case "formRead": case "formReply": OnFormReceipt(msg, kind); return;
                 case "netResp": OnNetResp(msg); return;
+                case "skyQ": case "skyA": OnSky(msg, kind, origin); return;
                 case "isRelAck": OnIsRelAck(msg); return;
                 case "msgVia": OnMsgVia(msg, origin); return;
                 case "objEdit": OnObjEdit(msg, origin); return;

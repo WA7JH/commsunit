@@ -354,6 +354,10 @@ def main(browser, a, b):
     def _():
         ev("()=>{go('forms');FORMS.blank()}"); sel = '#wfList details[data-cat="ICS forms"]'; assert ev('s=>document.querySelector(s).open', sel)
         pa.click(sel + ' summary'); wait(lambda: ev("()=>localStorage.getItem('dws.fmShut')") == '["ICS forms"]', 'not remembered'); ev('()=>FMPICK.render()'); assert not ev('s=>document.querySelector(s).open', sel)
+        # all of Winlink's forms roll up together, and stay rolled up; a search opens them
+        ev("()=>{window.__wf=WLF.st;WLF.st={list:[{id:'t1',name:'Quick Test',cat:'Red Cross Forms'},{id:'t2',name:'Other Test',cat:'Weather'}],version:'1',source:'a test'};FMPICK.render()}"); wl = '#wfList details[data-cat="Winlink\'s forms"]'
+        assert ev('s=>{const d=document.querySelector(s);return [d.open,d.querySelector("summary i").textContent,d.querySelectorAll("details").length]}', wl) == [True, '2', 2]; pa.click(wl + ' > summary'); wait(lambda: "Winlink's forms" in ev("()=>localStorage.getItem('dws.fmShut')"), 'not remembered'); ev('()=>FMPICK.render()'); assert not ev('s=>document.querySelector(s).open', wl)
+        pa.fill('#wfFind', 'quick test'); assert ev('s=>document.querySelector(s).open', wl), 'a search does not open them'; pa.fill('#wfFind', ''); ev("()=>{WLF.st=window.__wf;localStorage.setItem('dws.fmShut','[\"ICS forms\"]');FMPICK.render()}")
         pa.fill('#wfFind', '213 general'); assert pa.locator('#wfList [data-start="i:213"]').is_visible(); pa.fill('#wfFind', ''); assert not ev('s=>document.querySelector(s).open', sel); pa.click(sel + ' summary')
         ev("()=>FORMS.newForm('213')"); pa.click('#fmCancel'); wait(lambda: ev('()=>!FORMS.cur&&FMPICK.on'), 'an untouched form did not close')
         ev("()=>{FORMS.newForm('213');window.__yes=ASK.yes;window.__n=0;ASK.yes=async()=>{window.__n++;return window.__n>1}}"); pa.fill('#ff_7', 'typed'); pa.click('#fmCancel'); pa.wait_for_timeout(200); assert ev('()=>!!FORMS.cur&&window.__n===1'), 'what was typed is gone'
@@ -859,7 +863,7 @@ def main(browser, a, b):
         p = a.api('/api/stationpos'); assert abs(p['lat'] - 47.6512) < 1e-4, ('the station did not move', p); wait(lambda: abs((ev('()=>MY.lat') or 0) - 47.6512) < 1e-4, 'the window did not follow')
         ev("()=>{go('setup');CFM.show('radio');CONN.load();CFM.openSection('GPS')}"); wait(lambda: ev("()=>$$('#skyBars [data-sat]').length") == 8, 'no satellites listed'); wait(lambda: ev("()=>SKY.drawn>2&&SKY.hits().length") == 8, 'no satellites drawn'); assert ev("()=>$('#gpsPanel').scrollWidth<=$('#gpsPanel').clientWidth+1"), 'too wide'
         # the small sky view in the top bar: the same satellites, and the bar is as tall as without it, on every page and width
-        sky = lambda: ev("()=>{const b=$('#chipSky');return b.hidden?null:[b.innerHTML.replace(/<svg.*<\\/svg>/,'').replace(/<br>/g,' ').replace(/<[^>]*>/g,'').replace(/\\s+/g,' ').trim(),b.className.trim(),b.querySelectorAll('circle').length-2]}"); wait(lambda: sky() == ['3D fix 7 of 8', 'skyb', 8], f'the top bar: {sky()}')
+        sky = lambda: ev("()=>{const b=$('#chipSky');return b.hidden?null:[b.innerHTML.replace(/<svg.*<\\/svg>/,'').replace(/<br>/g,' ').replace(/<[^>]*>/g,'').replace(/\\s+/g,' ').trim(),b.className.trim(),b.querySelectorAll('.sat').length]}"); wait(lambda: sky() == ['3D fix 7 of 8', 'skyb', 8], f'the top bar: {sky()}')
         for w in (1920, 1366, 1100, 1000, 700, 390):
             pa.set_viewport_size({'width': w, 'height': 768})
             for g_ in ('station', 'map', 'setup', 'winlink'):
@@ -875,6 +879,8 @@ def main(browser, a, b):
         a.api('/api/gpsfeed', {'action': 'fakeSky', 's': 3600}); ev("()=>{void SKY.more();$('#skyBlock').click()}"); wait(lambda: 'Red: satellites' in pa.inner_text('#skyNote'), 'blocked sky does not say what it is'); ev("()=>$('#skyBlock').click()")
         wait(lambda: '7 satellites in use' in (ev("()=>($(`[data-conn='feed:GPS']`)||{}).textContent") or ''), 'no card')
         if os.environ.get('SHOT'): pa.set_viewport_size({'width': 1366, 'height': 1700}); pa.wait_for_timeout(500); pa.locator('#gpsPanel').screenshot(path=os.environ['SHOT'] + 'gps.png'); pa.set_viewport_size({'width': 1366, 'height': 768})
+        # the small one is drawn like the view picked, and the bar stays as tall with each
+        for v in ('space', 'flat', 'dome'): ev('v=>SKY.view(v)', v); assert ev("()=>[$('#chipSky svg').dataset.view,$$('#chipSky .sat').length]") == [v, 8], v
         # parked, the place holds still; on the move it follows, and the track grows
         put(47.65121, -122.69871); time.sleep(2.5); assert g()['lat'] == x['lat'], 'it wanders while parked'
         for i in range(1, 4): put(47.6512 + i * .001, -122.6987, 25.0, 1.0); time.sleep(1.3)
@@ -887,10 +893,28 @@ def main(browser, a, b):
         pm.context.close(); wait(lambda: g(b)['clock']['off'] is not None and g(b)['clock']['src'], 'no shared time', 40); assert abs(g(b)['clock']['off']) < 400, g(b)['clock']
         a.api('/api/gpsfeed', {'action': 'fakeSlow', 'ms': 2400}); wait(lambda: 2000 < (g()['clock']['off'] or 0) < 2500, 'a slow clock was not noticed', 30); wait(lambda: 2000 < (g(b)['clock']['off'] or 0) < 2600, 'the shared time did not carry it', 90)
         a.api('/api/gpsfeed', {'clock': 'set'}); wait(lambda: g()['clock']['set'] and g()['clock']['off'] is not None and abs(g()['clock']['off']) < 400, 'the clock was not set', 60)
+        # the linked copy, with no GPS, sees the same sky: in its top bar with this station's name, and in full with the last hours, asked for only while it's looked at
+        pm = b.page(browser); em = lambda s, arg=None: ev(s, arg, pm); chip = lambda: em("()=>{const b=$('#chipSky');return b.hidden?null:[b.querySelector('b').textContent,b.querySelector('small').textContent,b.querySelectorAll('.sat').length,b.className.trim()]}")
+        wait(lambda: chip() == ['3D fix', 'Field 1', 8, 'skyb'], f'not in the linked top bar: {chip()}', 40); assert em("()=>$('#chipSky').title").startswith('GPS at Field 1: 3D fix, 7 of 8'), em("()=>$('#chipSky').title")
+        for w in (1920, 1366, 1000, 390):
+            pm.set_viewport_size({'width': w, 'height': 768})
+            for g_ in ('map', 'setup'): em('p=>go(p)', g_); pm.wait_for_timeout(250); r = em("()=>{const t=$('.top'),b=$('#chipSky'),x=b.getBoundingClientRect(),m=t.getBoundingClientRect(),h=t.offsetHeight,k=t.className;b.hidden=true;t.className='top';const o=t.offsetHeight;b.hidden=false;t.className=k;return [h,o,x.width>0&&x.left>=m.left&&x.right<=m.right+1]}"); assert r[0] <= r[1] and r[2], ('linked', w, g_, r)
+        pm.set_viewport_size({'width': 1366, 'height': 768}); pm.click('#chipSky'); wait(lambda: pm.is_visible('#skyCv'), 'the linked sky does not open'); wait(lambda: em("()=>$$('#skyBars [data-sat]').length") == 8, 'no linked satellites listed')
+        assert pm.inner_text('#skyFrom') == 'From Field 1' and 'the sky over Field 1' in pm.inner_text('#gpsSrc') and not pm.is_visible('#gpsPick') and not pm.is_visible('#gpsLive'), pm.inner_text('#gpsSrc')
+        sent = a.api('/api/gpssky')['shots']; wait(lambda: em("()=>SKY.hist.shots.length") >= len(sent) > 12, 'the last hours did not come', 45); assert em("()=>SKY.hist.shots.at(-1).s.find(s=>s[0]==='G12')") == ['G12', 55, 128, 44, 1] and [180, 10] in em('()=>SKY.hist.blocked')
+        assert em("()=>Math.abs(Date.now()-SKY.hist.shots.at(-1).t)<900000"), 'its times are off'; em("()=>SKY.view('space')"); pm.wait_for_timeout(600); assert em("()=>$('#chipSky svg').dataset.view") == 'space'; em("()=>SKY.view('dome')")
+        assert g(b)['cfg']['posFrom'] == '' and abs((em('()=>MY.lat') or 0) - 47.6542) > 1e-3, 'looking moved the station'
+        if os.environ.get('SHOT'): pm.set_viewport_size({'width': 1366, 'height': 1000}); pm.locator('#gpsPanel').screenshot(path=os.environ['SHOT'] + 'gpslinked.png')
+        pm.click('[data-skyadd]'); assert pm.is_visible('#gpsPick'), 'no way to add a GPS here'
+        # a station with its own GPS sees its own first, and can look at the other; the top bar keeps to its own
+        own = os.path.join(work, 'gps2.txt'); shutil.copy(nmea, own); text = open(own).read().replace('1,1,03,66,48,330,40,76,27,150,34,82,11,265,19,', '1,1,02,66,48,330,40,76,27,150,34,').replace(',66,76,82,', ',66,76,,'); assert '1,1,02' in text; open(own, 'w').write(text); b.api('/api/gpsfeed', {'com': 'file:' + own, 'baud': '0', 'follow': False}); wait(lambda: g(b)['fix'], 'no fix on the second', 20)
+        em('()=>GPSF.load()'); wait(lambda: em("()=>$$('#gpsFrom3 button').map(b=>b.querySelector('b').textContent)") == ['This computer', 'Field 1'], 'not both to pick from'); wait(lambda: pm.inner_text('#skyFrom') == 'From this computer' and em("()=>SKY.list.length") == 7, 'its own is not first')
+        pm.click('#gpsFrom3 button:nth-child(2)'); wait(lambda: pm.inner_text('#skyFrom') == 'From Field 1' and em("()=>SKY.list.length") == 8, 'the other one does not show'); assert chip()[0] == '3D fix' and chip()[1] == '6 of 7', chip()
+        b.api('/api/gpsfeed', {'com': '', 'follow': True})
         # no fix: no time goes out, and the last good place stays
-        put(47.1, -122.1, fix=False); wait(lambda: not g()['fix'], 'still a fix', 20); assert abs(a.api('/api/stationpos')['lat'] - 47.6542) < 1e-3; wait(lambda: not gb().get('time'), 'time still offered', 40)
+        put(47.1, -122.1, fix=False); wait(lambda: not g()['fix'], 'still a fix', 20); assert abs(a.api('/api/stationpos')['lat'] - 47.6542) < 1e-3; wait(lambda: not gb().get('time'), 'time still offered', 40); wait(lambda: (chip() or [])[:2] == ['⚠ No fix', 'Field 1'] and chip()[3] == 'skyb warn', f'the linked top bar does not say there is no fix: {chip()}', 40)
         # not shared: the linked copy has only the fixed place
-        a.api('/api/gpsfeed', {'share': False}); wait(lambda: not gb().get('has') and 'lat' not in gb(), 'still shared', 40)
+        a.api('/api/gpsfeed', {'share': False}); wait(lambda: not gb().get('has') and 'lat' not in gb() and 'sky' not in gb(), 'still shared', 40); wait(lambda: chip() is None and not pm.is_visible('#sky3'), 'still showing after sharing stopped', 40); pm.context.close()
         wait(lambda: sky()[:2] == ['⚠ No fix 8 in view', 'skyb warn'], f'no fix: {sky()}'); os.remove(nmea); wait(lambda: g()['state'] == 'lost', 'unplugged was not noticed', 20); wait(lambda: sky()[1:] == ['skyb bad', 0] and 'Unplugged' in sky()[0], f'unplugged: {sky()}')
         a.api('/api/gpsfeed', {'com': '', 'share': True, 'clock': 'warn'}); assert a.api('/api/stationpos') == home, 'the station did not go back'; wait(lambda: sky() is None, 'still in the top bar')
 

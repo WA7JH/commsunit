@@ -1017,8 +1017,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
-What's new in 3.75.1
+What's new in 3.76.0
 ---------------------
+- A linked CommsUnit's GPS shows on every linked station: the 3D sky view, the signal
+  strengths, Replay, Paths and Blocked sky, marked with the station it comes from. With
+  more than one GPS among your stations, pick whose sky to see. It's only for looking:
+  your station stays where it is. The station with the GPS decides, with Share this GPS
+  with linked CommsUnits. Both stations need 3.76.0.
+- The small sky in the top bar is drawn like the view you picked: Sky dome, From space
+  or Flat. Without a GPS here, it shows a linked station's, with that station's name.
+- Forms: all of Winlink's forms roll up under one arrow, and stay that way.
 - Off stays off for aircraft and ships. The Save at the top of Configuration used to
   press Connect and turn the feed back on, and Ships could show Off while it was still
   trying to connect.
@@ -1029,10 +1037,10 @@ What's new in 3.75.1
   connect. A name you type for a station, such as a DDNS name, is kept. It used to be
   replaced with the station's IP address.
 - Either linked station can make the connection, so only one end needs its port open
-  (TCP 7373). Both ends need 3.75.1 for this.
+  (TCP 7373). Both ends need 3.76.0 for this.
 - The station you pair with now uses the kind of network you picked, and encrypts what
   it sends on a VPN or internet link. It used to treat every link as local. For links
-  paired before 3.75.1, press Change on both stations and check it.
+  paired before 3.76.0, press Change on both stations and check it.
 - If Dire Wolf can't be started, the TNC no longer shows as running.
 - The button at the top now reads Become the Control Station.
 

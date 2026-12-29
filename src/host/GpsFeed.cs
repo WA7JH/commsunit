@@ -308,9 +308,11 @@ namespace CommsUnit
         public static Dictionary<string, object> ForLinks()
         {
             string src; double o = Off(out src); var d = new Dictionary<string, object> { { "clk", double.IsNaN(o) ? null : (object)Math.Round(o) }, { "clkSrc", src == "this GPS" ? "own" : src }, { "clkSet", SetClock } };
-            lock (gate) { d["has"] = On && Share; if (On && Share) { bool f = HasFix; d["fix"] = f; d["mode"] = mode; d["sats"] = inUse; d["spd"] = f && spd >= 2 ? Math.Round(spd, 1) : 0.0; d["crs"] = Math.Round(crs); d["time"] = ShareTime && f; d["lat"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLat, 6); d["lon"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLon, 6); } }
+            lock (gate) { d["has"] = On && Share; if (On && Share) { bool f = HasFix; d["fix"] = f; d["mode"] = mode; d["sats"] = inUse; d["spd"] = f && spd >= 2 ? Math.Round(spd, 1) : 0.0; d["crs"] = Math.Round(crs); d["time"] = ShareTime && f; d["lat"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLat, 6); d["lon"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLon, 6); d["sky"] = SkyText(); } }
             return d;
         }
+        // 3.76.0: the satellites, short enough for the link: "G5 71 40 46 1;..." is GPS 5, 71 degrees up, bearing 40, 46 dB, in use
+        static string SkyText() { return string.Join(";", Overhead().Values.OrderBy(s => s.Sys).ThenBy(s => s.Prn).Select(s => s.Sys + s.Prn + " " + s.El + " " + s.Az + " " + s.Snr + " " + (used.Contains(s.Sys + s.Prn) ? 1 : 0))); }
         // Each satellite once, with its best signal when the receiver hears it on two bands
         static Dictionary<string, Sat> Overhead() { var sats = new Dictionary<string, Sat>(); foreach (var s in sky.Values.SelectMany(x => x)) { Sat q; if (!sats.TryGetValue(s.Sys + s.Prn, out q) || q.Snr < s.Snr) sats[s.Sys + s.Prn] = s; } return sats; }
         static void Keep()

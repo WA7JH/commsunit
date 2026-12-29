@@ -1002,7 +1002,7 @@ namespace CommsUnit
                             }
                             SendJson(s, AprsRadios.Get()); return;
                         }
-                    case "/api/gpssky": SendJson(s, GpsSky.Get()); return;   // 3.74.0: the last 3 hours of satellites, and blocked sky
+                    case "/api/gpssky": SendJson(s, r.Q.ContainsKey("from") ? GpsSky.GetFar(r.Q["from"], !r.Q.ContainsKey("ask")) : GpsSky.Get()); return;   // 3.74.0: the last 3 hours of satellites, and blocked sky
                     case "/api/gpsfeed":   // 3.65.0
                         {
                             if (r.Method == "POST")

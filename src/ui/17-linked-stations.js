@@ -214,7 +214,7 @@ const LINK = {
     if (d.on) h += d.found.map(f => `<div class="conn-card"><div class="cc-top"><b>${esc(f.name || f.call || 'CommsUnit')}</b><span class="hint">${esc(f.call || '')} · found on this network at ${esc(f.addr)}</span><div class="chips"><button class="btn sm" data-lkpair="${esc(f.addr)}:${f.port}">Pair</button></div></div></div>`).join('');
     const add = !d.on ? '' : `<div class="conn-card"><div class="cc-top"><b>Add a CommsUnit by address</b></div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="lkAddr" class="mono" placeholder="Address or name, e.g. 10.54.12.7" style="flex:1;min-width:200px"><input id="lkAPort" class="mono" placeholder="7373" style="width:80px"><select id="lkNet">${Object.entries(this.NETS).filter(([k]) => k !== 'lan').map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button class="btn sm" id="lkGo" type="button">Pair</button></div></div>`;
     if (!d.on && !d.peers.length) h += '<p class="hint" style="margin:0">Turn on linking above to find other CommsUnits.</p>';
-    // 3.75.1: what's being typed is never redrawn. An open form keeps its fields and only its status line follows; the box for
+    // 3.76.0: what's being typed is never redrawn. An open form keeps its fields and only its status line follows; the box for
     // adding a station is drawn once.
     if (!$('#lkCards')) $('#lkList').innerHTML = '<div id="lkCards"></div><div id="lkAdd"></div>';
     const form = $('#lkCards [data-lkform]');

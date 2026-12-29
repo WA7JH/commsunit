@@ -690,7 +690,7 @@ const CONN = {
     if (!kiss && !c.adevIn && c.ptt === 'vox' && !tag && !PROFILE(this.aprsRadio)) { c.radio = ''; c.ifc = ''; }   // nothing set up yet: start from the radio
     return c;
   },
-  // 3.75.1: take the APRS radio out. What isn't about the radio stays: callsign, beacon, digipeater and IGate settings, APRS-IS, and Winlink over the internet.
+  // 3.76.0: take the APRS radio out. What isn't about the radio stays: callsign, beacon, digipeater and IGate settings, APRS-IS, and Winlink over the internet.
   async removeAprs(){
     if (!CF.loaded) await CF.load();
     const w = (typeof WLM !== 'undefined' && WLM.st) || {}, sh = w.aprsShare || {};
@@ -904,7 +904,7 @@ document.addEventListener('click', e => {
   CFM.roll();
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-cfgcancel]'); if (!b) return; e.preventDefault(); const k = b.dataset.cfgcancel, air = Object.keys(AIRSRC.K).find(x => AIRSRC.K[x].panel === k);
-  if (air && b.dataset.on) { AIRSRC.remove(air); return; }   // 3.75.1: a feed in use is really removed, not only hidden
+  if (air && b.dataset.on) { AIRSRC.remove(air); return; }   // 3.76.0: a feed in use is really removed, not only hidden
   CFM.opened.delete(k); CFM.closed.delete(k); CFM.roll(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'cfgAdd' && e.target.value) { CFM.openSection(e.target.value); e.target.value = ''; }
