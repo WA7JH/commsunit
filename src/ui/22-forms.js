@@ -392,7 +392,7 @@ const FORMS = {
   },
   tag(f){ return f.type === 'WINLNK' ? 'Winlink' : formTag(f.type); },
   wlSay(f){ return {out:'In the Winlink Outbox', review:'Waiting for the Control Station\'s review', sent:'Sent by Winlink ' + this.when(f.wlAt), withdrawn:'Withdrawn, not sent'}[f.wlBox] || 'By Winlink'; },
-  rcptShort(f){ if (f.wlMid) return this.wlSay(f) + ((f.replies || []).length ? ', replied' : ''); const a = (f.acks || []).length, r = (f.reads || []).length, rp = (f.replies || []).length; return rp ? 'Replied' : r ? 'Read' + (f.to === '*' ? ' by ' + r : '') : a ? 'Delivered' + (f.to === '*' ? ' to ' + a : '') : 'Sent, not delivered yet'; },
+  rcptShort(f){ if (f.via === 'sh') return f.shState === 'sent' ? 'Sent on SHARES' : f.shState === 'sending' ? 'Going out on SHARES' : 'Waiting for the SHARES Control Station'; if (f.wlMid) return this.wlSay(f) + ((f.replies || []).length ? ', replied' : ''); const a = (f.acks || []).length, r = (f.reads || []).length, rp = (f.replies || []).length; return rp ? 'Replied' : r ? 'Read' + (f.to === '*' ? ' by ' + r : '') : a ? 'Delivered' + (f.to === '*' ? ' to ' + a : '') : 'Sent, not delivered yet'; },
   stations(){ try { return CHAT.stations(); } catch(e){ return []; } },
   newForm(type, from){
     const def = FORMDEFS[type]; if (!def) return; WLF.drop();
@@ -437,7 +437,7 @@ const FORMS = {
     const status = f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
       : f.dir === 'out' ? `To <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}` : 'Draft: only on this station until you send it';
     let rc = '';
-    if (f.via === 'sh') rc = SHR.bar(f); else if (f.wlMid || f.via === 'wl') rc = this.wlBar(f); else if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
+    if (f.via === 'sh') rc = SHR.bar(f); else if (f.dir === 'draft' && f.shNote) rc = `<div class="fwl bad"><span>Sent back by the SHARES Control Station: <b>${esc(f.shNote)}</b></span></div>`; else if (f.wlMid || f.via === 'wl') rc = this.wlBar(f); else if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
     let reply = '';
     if (def.reply) {
       const rs = f.dir === 'out' ? (f.replies || []) : f.reply ? [{by:f.replyBy, at:f.replyAt, reply:f.reply}] : [];

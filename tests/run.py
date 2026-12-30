@@ -1297,6 +1297,59 @@ def main(browser, a, b):
                 for m in mo: m.close()
                 for c in (x, y): c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
 
+    @check('license warning: Hold for higher class goes to a Control Station with that class')
+    def _():
+        lp = free(); x = Copy('ha', 'W7GEN-1', {'fccListUrl': 'x'}); y = Copy('hb', 'W7TEC-1', {'offlineMode': 'true'})
+        try:
+            for c, call in ((x, 'W7GEN'), (y, 'W7TEC')): c.api('/api/winlink', {'action': 'settings', 'call': call, 'auto': '0'})
+            px, py_ = x.page(browser), y.page(browser); ev("()=>{const f=LINK.showCode.bind(LINK);LINK.showCode=e=>{window.__code=e.code;f(e)}}", None, px); x.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'EOC', 'port': lp}); y.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Shelter 2', 'port': free()}); time.sleep(1.5)
+            tok = y.api('/api/links', {'action': 'pair', 'addr': '127.0.0.1', 'port': lp})['token']; code = wait(lambda: ev('()=>window.__code', None, px), 'no pairing code'); y.api('/api/links', {'action': 'code', 'token': tok, 'code': code}); wait(lambda: y.api('/api/links').get('linkedCount') == 1, 'not linked'); ev("()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close())", None, px)
+            y.api('/api/operator', {'action': 'in', 'kind': 'radio', 'call': 'W7TEC', 'cls': 'Technician', 'name': 'Robin', 'pos': 'RADO'}); x.api('/api/operator', {'action': 'in', 'kind': 'radio', 'call': 'W7GEN', 'cls': 'General', 'name': 'Pat', 'pos': 'COML'})
+            mail = lambda c, o, **a: c.api('/api/winlink', {'action': 'mail', 'op': o, 'args': a})['result']; mid = mail(y, 'compose', to='W7AAA', subject='Cots', body='Need 20 cots.', who='Robin, RADO')['mid']
+            y.api('/api/connections', {'list': [{'id': 'hf1', 'name': 'HF radio', 'radio': 'other', 'iface': 'sound', 'ptt': 'rts', 'pttPort': 'COM3', 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}]})
+            ev("()=>{go('winlink');void WLM.status().then(()=>WLM.connect('ardop:///W7GW-10?freq=7103','W7GW-10','ardop:hf1'))}", None, py_); wait(lambda: py_.is_visible('#txDlg'), 'no warning before a session'); assert '7.103 MHz' in py_.inner_text('#txL') and 'General' in py_.inner_text('#txL'); py_.click('[data-tx=hold]')
+            wait(lambda: mail(y, 'where', mids=[mid])[mid]['box'] == 'review', 'not held'); assert not y.api('/api/winlink')['busy']; wait(lambda: px.is_visible('#heldBar') and '1 message needs your license class' in px.inner_text('#heldBar'), 'the General was not told', 40)
+            if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'held.png')
+            px.click('[data-opnc]'); got = lambda: next((z for z in mail(x, 'list', box='review')['list'] if z['subject'] == 'Cots'), None); r = wait(got, 'it was not handed over', 90); assert r['mid'] == mid and r['held']['need'] == 'General' and 'Robin' in r['who'], r
+            mail(x, 'approve', mid=mid); assert mail(y, 'where', mids=[mid])[mid]['box'] == 'out', 'the writer lost track of it'; px.close(); py_.close()
+        finally:
+            for c in (x, y): c.proc.terminate(); c.proc.wait(); c.log.close()
+
+    @check('one sender: linked stations send each aircraft once, unless they are out of each other\'s range')
+    def _():
+        # the rule itself, on pretend neighbors: who sends, by which way
+        T = lambda **k: a.api('/api/lend', {'action': 'testOne', **k})['how']
+        near = {'id': '0000', 'name': 'EOC', 'call': 'W7EOC', 'one': {'tx': 5, 'rx': True, 'hears': ['W7TST-1'], 'acs': {'A1': 'rf'}}}
+        assert T(st=near, hex='A1', via='rf') == '', 'both sent, though they hear each other'; assert T(st=near, hex='A2', via='rf') == 'rf', 'one the other does not have was left out'
+        assert T(st={**near, 'id': 'zzzz'}, hex='A1', via='rf') == 'rf', 'nobody sent it'; far = {**near, 'one': {**near['one'], 'hears': [], 'tx': 0}}
+        assert T(st=far, hex='A1', via='rf') == '', 'both sent before it was known whether they hear each other'
+        assert T(st={**far, 'one': {**far['one'], 'tx': 4}}, hex='A1', via='rf', heard='W7OTHER>APRS:>x') == 'rf', 'out of range, but it was not sent here'
+        assert T(st={**near, 'one': {**near['one'], 'acs': {'A1': 'is'}}}, hex='A1', via='both') == 'rf', 'two copies to APRS-IS'
+
+    if os.name != 'nt':   # its pretend Pat is a shell script
+        @check('shared radio: a linked station connects through it, with permission, and Stop')
+        def _():
+            lp = free(); x = Copy('ra', 'W7RAD-1', {'lendNoCat': 'true'}); y = Copy('rb', 'W7TST-1'); mo = []
+            try:
+                pat = os.path.join(y.dir, 'pat'); py = os.path.join(y.dir, 'pat.py'); open(py, 'w').write(PAT_ARDOP); open(pat, 'w').write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(pat, 0o755)
+                x.api('/api/connections', {'list': [{'id': 'hf1', 'name': 'HF radio', 'radio': 'other', 'iface': 'sound', 'ptt': 'rts', 'pttPort': 'COM3', 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}]}); y.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'patPath': pat, 'auto': '0'}); y.api('/api/winlink', {'action': 'setPassword', 'password': 'SECRET12'})
+                m = ArdopModem(x.api('/api/connections')['status']['hf1:ardop']['port']); m.quiet = 20; mo.append(m); px = x.page(browser)
+                ev("()=>{const f=LINK.showCode.bind(LINK);LINK.showCode=e=>{window.__code=e.code;f(e)}}", None, px); x.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Shelter 2', 'port': lp}); y.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'EOC', 'port': free()}); time.sleep(1.5)
+                tok = y.api('/api/links', {'action': 'pair', 'addr': '127.0.0.1', 'port': lp})['token']; code = wait(lambda: ev('()=>window.__code', None, px), 'no pairing code'); y.api('/api/links', {'action': 'code', 'token': tok, 'code': code})
+                wl = lambda: y.api('/api/winlink'); far = lambda: next((p for p in wl()['paths'] if p.get('far')), None); time.sleep(3); assert not far(), 'shared before anyone said so'
+                x.api('/api/lend', {'action': 'share', 'conn': 'hf1', 'share': 'ask'}); p = wait(far, 'the shared radio never showed', 40); assert p['name'] == 'ARDOP on HF radio at Shelter 2' and 'asked' in p['note'], p
+                call = lambda gw: y.api('/api/winlink', {'action': 'mail', 'op': 'connect', 'args': {'path': p['id'], 'url': 'ardop:///' + gw + '?freq=3590', 'gw': gw}}); loan = lambda: x.api('/api/lend')['loan']; ev("()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close())", None, px)
+                call('W7GW-10'); wait(lambda: loan(), 'never asked', 30); wait(lambda: px.is_visible('[data-lend=allow]'), 'no question on screen'); assert 'EOC wants to use your HF radio' in px.inner_text('#lendBar') and not m.log, m.log
+                if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'lend.png')
+                px.click('[data-lend=allow]'); wait(lambda: m.sent and not wl()['busy'], f"no session: {wl()['lastResult']}", 90); assert m.sent == bytes(range(256)) * 12, len(m.sent); assert 'MYCALL W7TST' in m.log and 'via W7GW-10' in wl()['lastResult'], wl()['lastResult']
+                wait(lambda: loan() is None and not x.api('/api/winlink')['busy'], 'the radio was not given back', 30); assert 'started using' in json.dumps(x.api('/api/operator')['log'])
+                call('W7GW-10'); wait(lambda: loan(), 'never asked again', 30); x.api('/api/lend', {'action': 'deny'}); wait(lambda: 'not now' in wl()['lastResult'], f"{wl()['lastResult']}", 30)
+                x.api('/api/lend', {'action': 'share', 'conn': 'hf1', 'share': 'on'}); wait(lambda: far() and far()['ready'] and 'asked' not in far()['note'], 'still asks', 30); n = len(m.log); call('W7NONE-1'); wait(lambda: any('ARQCALL' in l for l in m.log[n:]), f'never called: {wl()["lastResult"]}', 60)
+                x.api('/api/lend', {'action': 'stop'}); wait(lambda: 'ABORT' in m.log[n:] or 'DISCONNECT' in m.log[n:], 'the modem was not stopped', 20); wait(lambda: not wl()['busy'], 'the other station still waits', 40); assert 'stopped it' in wl()['lastResult'], wl()['lastResult']; px.close()
+            finally:
+                for m in mo: m.close()
+                for c in (x, y): c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors
 

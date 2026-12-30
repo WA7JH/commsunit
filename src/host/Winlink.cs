@@ -127,7 +127,7 @@ namespace CommsUnit
         public static void Init()
         {
             try { foreach (var b in Boxes) if (Call.Length > 0) Directory.CreateDirectory(BoxDir(b)); } catch (Exception qx) { Noticed.Note(qx); }
-            timer = new Timer(_ => { Auto(); ListenTick(); HandOver(); }, null, 90000, 60000);
+            timer = new Timer(_ => { Auto(); ListenTick(); }, null, 90000, 60000); handTimer = new Timer(_ => HandOver(), null, 10000, 8000);
         }
 
         // ---- who holds the mailbox
@@ -592,7 +592,7 @@ namespace CommsUnit
             try { if (!Holder || !Directory.Exists(ReviewDir)) return null; var l = Directory.GetFiles(ReviewDir, "*.b2f").Select(f => Str(HeldOf(Path.GetFileNameWithoutExtension(f)), "need") ?? "").Where(x => x.Length > 0).ToList(); return l.Count == 0 ? null : new Dictionary<string, object> { { "n", l.Count }, { "need", l.OrderByDescending(HamBands.Rank).First() } }; } catch (Exception qx) { Noticed.Note(qx); return null; }
         }
         // Messages held here go to a Control Station whose operator may approve them
-        static int handing;
+        static int handing; static Timer handTimer;
         static void HandOver()
         {
             if (!Remote || !Directory.Exists(ReviewDir) || Interlocked.Exchange(ref handing, 1) != 0) return;
@@ -770,6 +770,7 @@ namespace CommsUnit
                             { "conn", id }, { "cat", CanTuneConn(id) }, { "licensed", v != null && v.Lic.StartsWith("Licensed") }, { "unlicensed", v != null && v.Lic.Contains("free (slower) mode") }, { "note", v == null ? "not started" : v.LastError.Length > 0 ? v.LastError : v.Detail ?? "" } });
                     }
             }
+            try { l.AddRange(Lend.Paths()); } catch (Exception qx) { Noticed.Note(qx); }   // 3.77.0: radios linked stations share
             if (!string.IsNullOrEmpty(Settings.Get("wlPostOffice"))) l.Insert(1, new Dictionary<string, object> { { "id", "po" }, { "kind", "po" }, { "name", "Post office at " + Settings.Get("wlPostOffice") }, { "ready", true } });
             if (!string.IsNullOrEmpty(Settings.Get("wlArdop"))) l.Add(new Dictionary<string, object> { { "id", "ardop" }, { "kind", "ardop" }, { "name", "ARDOP modem at " + ArdopAddr }, { "ready", true } });
             return l;
@@ -1049,7 +1050,7 @@ namespace CommsUnit
         public static List<Dictionary<string, object>> Plan()
         {
             var plan = new List<Dictionary<string, object>>();
-            var paths = Paths().Where(x => !x.ContainsKey("manual")).ToList();   // a radio tuned by hand needs someone there
+            var paths = Paths().Where(x => !x.ContainsKey("manual") && !x.ContainsKey("far")).ToList();   // a radio tuned by hand needs someone there, and a linked station's radio is used only when it's picked
             string via = Via;
             if (via == "telnet") { if (NetUp) plan.Add(Cand("telnet", null, null, "Internet", true, null, 0, "telnet")); return plan; }
             if (via == "po") { var pp = paths.FirstOrDefault(x => Str(x, "id") == "po"); if (pp != null) plan.Add(Cand("po", null, null, Str(pp, "name"), true, null, 0, "po")); return plan; }
@@ -1127,7 +1128,7 @@ namespace CommsUnit
         {
             id = Via; url = gw = null; string pid = id; var paths = Paths(); var p = paths.FirstOrDefault(x => Str(x, "id") == pid);
             if (p == null) return "that radio isn't set up any more.";
-            if (p.ContainsKey("manual")) return "this radio is tuned by hand.";
+            if (p.ContainsKey("manual")) return "this radio is tuned by hand."; if (p.ContainsKey("far")) return "it's a linked station's radio, so it's used only when you connect.";
             if (Route == "ask" && !Program.Unattended) return "you picked Automatic, ask before radio. To allow it, pick Automatic once.";
             object o; LastGws(paths).TryGetValue(id, out o); var g = o as Dictionary<string, object>;
             if (g == null || string.IsNullOrEmpty(Str(g, "url"))) return "no gateway has worked on this radio yet. Connect to one first.";
@@ -1234,6 +1235,9 @@ namespace CommsUnit
             }
             catch (Exception ex) { Log.Write("Winlink: signing off after Stop: " + ex.Message); }
         }
+        // 3.77.0: a linked station borrows this one's radio: nothing here uses it meanwhile
+        public static bool TakeRadio() { lock (sessGate) { if (busy) return false; busy = true; stopAsked = false; return true; } }
+        public static void FreeRadio() { busy = false; Changed("session"); }
         static string KindName(string k) { return k == "varahf" ? "VARA HF" : k == "varafm" ? "VARA FM" : k == "ardop" ? "ARDOP" : k; }
         // where a radio that's tuned by hand is now, if it says
         static double DialMhz(Dictionary<string, object> path) { try { var own = path.ContainsKey("conn") ? DataLinks.OwnerOf(Str(path, "conn")) : null; return own != null && own.Cat != null && (own.Proto == "icom" || own.Proto == "kenwood" || own.Proto == "yaesu") ? own.Cat.ReadFreq() : 0; } catch (Exception qx) { Noticed.Note(qx); return 0; } }
@@ -1313,18 +1317,20 @@ namespace CommsUnit
             }
             if (ConnTest.ToneOn) throw new Exception("A transmit test tone is running. Stop it first.");
             lock (sessGate) { if (busy) throw new Exception("A Winlink session is already running."); busy = true; stopAsked = false; }
-            VaraLink vara = null; int varaPort = 8300; bool shared = false, cut = false; DataLinks.PttOwner tunedOwn = null; double homeMhz = 0; CatPtt.RigMode wasMode = null;
+            Lend.Lease lease = null; VaraLink vara = null; int varaPort = 8300; bool shared = false, cut = false; DataLinks.PttOwner tunedOwn = null; double homeMhz = 0; CatPtt.RigMode wasMode = null;
             lastRun = Jobs.Now(); int inBefore = Count("in"), outBefore = Count("out"); string output = "";
             Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true } } } });
             try
             {
                 if (pathId == "varafm:aprs") { shared = true; vara = RadioShare.Begin(tuneMhz, true); varaPort = vara.BeginProxy(); }
+                else if (path.ContainsKey("far")) { }
                 else if (kind == "varafm" || kind == "varahf" || (kind == "ardop" && path.ContainsKey("conn")))
                 {
                     string connId = pathId.Substring(pathId.IndexOf(':') + 1);
                     vara = DataLinks.Get(connId + ":" + (kind == "ardop" ? kind : kind.Substring(4))); if (vara == null) throw new Exception("That modem isn't set up. Check Configuration > Connections.");
                     if (vara.Connected) throw new Exception(vara.Label + " on " + vara.Name + " is in a session with " + vara.Peer + ".");
                 }
+                if (path.ContainsKey("far") && tuneMhz <= 0) throw new Exception("Choose a gateway from the list: the station with the radio needs its frequency.");
                 WlSession.Start(gw, Call, kind, path.ContainsKey("aprs") ? "aprs" : Str(path, "conn"), vara);
                 WlSession.Add("me", "Calling " + gw + " by " + Str(path, "name") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : "") + ".");
                 if (vara != null && !shared)
@@ -1334,7 +1340,8 @@ namespace CommsUnit
                 }
                 if (pathId == "packet:aprs") { shared = true; RadioShare.Begin(tuneMhz, false); WlSession.Add("me", "APRS paused; the radio is tuned to the gateway."); }
                 CheckStop();
-                WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort, path.ContainsKey("agw") ? Convert.ToInt32(path["agw"]) : 0, vara is ArdopLink);
+                if (path.ContainsKey("far")) { lease = Lend.Borrow(path, tuneMhz, () => stopAsked); varaPort = lease.Port; }
+                WriteConfig(pw, kind == "packet" ? Convert.ToInt32(path["ch"]) : 0, varaPort, path.ContainsKey("agw") ? Convert.ToInt32(path["agw"]) : 0, vara is ArdopLink || (lease != null && kind == "ardop"));
                 if (path.ContainsKey("conn") && !shared)
                 {
                     var own = DataLinks.OwnerOf(Str(path, "conn"));
@@ -1389,7 +1396,7 @@ namespace CommsUnit
                         if (Mono.Ms - Math.Max(linkUp, WlSession.GwHeard) > quietMs) { cut = true; try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("Connected to " + gw + ", but nothing was heard from it for " + (quietMs >= 60000 ? quietMs / 60000 + " minutes" : quietMs / 1000 + " seconds") + ", so the call was ended. Anything not sent is still in the Outbox."); }
                     }
                     p.WaitForExit(); lock (ol) output = sb.ToString(); lock (patGate) patNow = null;
-                    if (p.ExitCode != 0) CheckStop();
+                    if (p.ExitCode != 0) { CheckStop(); if (lease != null && lease.Ended != null) throw new Exception("The session ended. " + lease.Ended); }
                     int got = Count("in") - inBefore, sent = outBefore - Count("out");
                     if (p.ExitCode != 0)
                     {
@@ -1411,7 +1418,7 @@ namespace CommsUnit
             {
                 lock (patGate) patNow = null;
                 if (vara != null) try { WlSession.VaraSummary(); } catch (Exception qx) { Noticed.Note(qx); }
-                if (stopAsked || cut) SignOff(kind, path, vara);
+                if (lease != null) Lend.Return(lease); else if (stopAsked || cut) SignOff(kind, path, vara);
                 try { WriteConfig(null); } catch (Exception qx) { Noticed.Note(qx); }   // the password stays in CommsUnit's encrypted store, not in Pat's file
                 if (vara != null) try { vara.EndProxy(); if (!shared) vara.Release(); } catch (Exception qx) { Noticed.Note(qx); }
                 if (shared) try { RadioShare.End(); } catch (Exception ex) { Log.Write("Winlink on the APRS radio: " + ex.Message); }

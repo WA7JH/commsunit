@@ -128,6 +128,7 @@ function connectEvents(){
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'wl'){ WLM.onEvent(ev); return; }
     if (ev.type === 'operator'){ OPR.onState(ev.state); return; }
+    if (ev.type === 'lend'){ LENDR.on(ev.lend); return; }
     if (ev.type === 'fcc'){ OPR.onFcc(ev.fcc); return; }
     if (ev.type === 'oplog'){ if (OPR.st) (OPR.st.log = OPR.st.log || []).unshift(ev.e); return; }
     if (ev.type === 'shares'){ clearTimeout(SHR.t); SHR.t = setTimeout(() => SHR.load(), 150); return; }

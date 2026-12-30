@@ -266,6 +266,7 @@ namespace CommsUnit
                             }
                             var os = Operator.Get(); os["msgCheck"] = MsgCheck.On; SendJson(s, os); return;
                         }
+                    case "/api/lend": SendJson(s, r.Method == "POST" ? Lend.Do(Body(r)) : Lend.Get()); return;
                     case "/api/shares":
                         {
                             if (r.Method == "POST") { SendJson(s, Shares.Do(Body(r))); return; }

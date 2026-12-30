@@ -14,7 +14,7 @@ const SHR = {
   render(force){
     const s = this.st, p = $('#sharesPage'); if (!s || !p) return; if (typeof CONN !== 'undefined' && $('#feedList') && this.sig !== s.set + '|' + s.open + '|' + s.radio) { this.sig = s.set + '|' + s.open + '|' + s.radio; CONN.render(); }
     if (!force && p.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
-    const warn = '<div class="note bad" style="font-weight:700">SHARES is for authorized users only!</div>', chan = c => esc(c.name) + (c.when ? ', ' + esc(c.when) : '');
+    const warn = '<div class="note" style="font-weight:700;background:#7A1712;border-color:#F26B5B;color:#fff">SHARES is for authorized users only!</div>', chan = c => esc(c.name) + (c.when ? ', ' + esc(c.when) : '');
     if (!s.started) { p.innerHTML = warn + this.setupForm(s); return; }
     if (s.set && !s.open) {
       const w = (s.queue || []).filter(q => q.state === 'review' || q.state === 'ready');

@@ -834,6 +834,12 @@ namespace CommsUnit
             }
             Kill(e, "stopped");
         }
+        // For linked stations: what this one could send right now, and how
+        public static Dictionary<string, object> Offers()
+        {
+            bool rf = Jobs.TncRunning && !RadioShare.Quiet, inet = (AprsIs.Verified && AprsIs.TxEnabled) || Links.CanRelayIs; var d = new Dictionary<string, object>();
+            foreach (var e in List()) { string v = S(e, "via"); bool r = v != "is" && rf, i = v != "rf" && inet; if (r || i) d[S(e, "hex")] = r && i ? "both" : r ? "rf" : "is"; } return d;
+        }
         static HashSet<string> SkipList() { return new HashSet<string>((Settings.Get("acSendSkip") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)); }
         static List<Adsb.Snap> All() { var l = Adsb.All(); l.AddRange(Ais.Snaps()); return l; }
         static bool AutoRole(Adsb.Snap a, bool ships, bool wsf)
@@ -910,6 +916,10 @@ namespace CommsUnit
                 foreach (var t in toSend)
                 {
                     var rec = Rec(t.Item1, t.Item2);
+                    // 3.77.0: linked stations with the same one: it goes out once on each channel, and once to APRS-IS
+                    string by, how = OneSender.Mine(S(t.Item1, "hex"), S(t.Item1, "via"), out by);
+                    lock (gate) { var l0 = List(); var e0 = l0.FirstOrDefault(x => S(x, "hex") == S(t.Item1, "hex")); if (e0 != null && S(e0, "by") != by) { e0["by"] = by; SaveList(l0); } }
+                    if (how.Length == 0) continue; rec["via"] = how;
                     bool ok = ObjectBeacons.SendRaw(rec);
                     lock (gate)
                     {
@@ -1164,7 +1174,7 @@ namespace CommsUnit
                     var st = c.GetStream(); var frame = Kiss(Ax25(from, "APDW18", path, info));
                     st.Write(frame, 0, frame.Length); st.Flush(); Thread.Sleep(200);
                 }
-                Log.Write("Sent " + from + ">APDW18" + (path.Length > 0 ? "," + path : "") + ":" + info);
+                OneSender.Sent(); Log.Write("Sent " + from + ">APDW18" + (path.Length > 0 ? "," + path : "") + ":" + info);
                 return true;
             }
             catch (Exception ex) { Log.Write("Couldn't send by radio: " + ex.Message); return false; }
