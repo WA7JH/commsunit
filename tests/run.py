@@ -5,7 +5,7 @@ The release build runs this on Windows before anything is published.
 Usage:  python tests/run.py build/CommsUnit.exe        (on Linux it's started with mono)
 Needs:  pip install playwright numpy pillow pyyaml, and Google Chrome
 """
-import io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.request
+import io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.request, zipfile
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -28,13 +28,17 @@ def ask(l, end=None):
     while True:
         r = f.readline().strip()
         if not r: sys.exit(1)
-        if r.startswith('FAULT'): print(r); sys.exit(1)
+        if r.startswith('FAULT') or (end == 'CONNECTED' and r == 'NEWSTATE DISC'): print(r); sys.exit(1)
         if r.split(' ')[0] == (end or l.split(' ')[0]): return r
 def data():
     n = struct.unpack('>H', d.recv(2, socket.MSG_WAITALL))[0]; return d.recv(n, socket.MSG_WAITALL)
 for l in ('INITIALIZE', 'STATE', 'PROTOCOLMODE ARQ', 'ARQTIMEOUT 90', 'LISTEN false', 'MYCALL ' + cfg['mycall'], 'CWID true', 'VERSION'): ask(l)
 ask('ARQCALL ' + a[-1].split('///')[1].split('?')[0] + ' 10', 'CONNECTED'); print('Connected to gateway', flush=True)
-assert data() == b'ARQHELLO'; m = bytes(range(256)) * 12; d.sendall(struct.pack('>H', len(m)) + m); assert data() == b'ARQOK 3072'; ask('DISCONNECT', 'DISCONNECTED'); print('done')
+assert data() == b'ARQHELLO'; m = bytes(range(256)) * 12; d.sendall(struct.pack('>H', len(m)) + m); assert data() == b'ARQOK 3072'; ask('DISCONNECT', 'DISCONNECTED')
+import glob, os
+box = os.path.join(a[a.index('--mbox') + 1], a[a.index('--mycall') + 1])   # the Outbox was taken
+for x in glob.glob(os.path.join(box, 'out', '*.b2f')): os.replace(x, x.replace(os.sep + 'out' + os.sep, os.sep + 'sent' + os.sep))
+print('done')
 '''
 
 
@@ -49,7 +53,7 @@ class Copy:
         tools = os.path.join(self.dir, 'tools'); os.makedirs(tools)
         with open(os.path.join(tools, 'direwolf.conf'), 'w') as f: f.write(f'MYCALL {call}\n{conf}\n')
         for f in ('direwolf', 'direwolf.exe'): open(os.path.join(tools, f), 'w').close()     # never started: autoStart is off
-        with open(os.path.join(self.dir, 'settings.json'), 'w') as f: json.dump({**fakes.settings(), 'autoStart': 'false', **(extra or {})}, f)
+        with open(os.path.join(self.dir, 'settings.json'), 'w') as f: json.dump({**fakes.settings(), 'autoStart': 'false', 'signAsk': 'false', **(extra or {})}, f)
         self.log = open(os.path.join(self.dir, 'out.txt'), 'wb')
         cmd = ([] if os.name == 'nt' else ['mono']) + [EXE, '--no-browser', '--port', str(self.port), '--token', TOKEN, '--fake-devices', '--service', '--tools', tools, '--data', self.dir]
         self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=self.log)
@@ -1210,6 +1214,88 @@ def main(browser, a, b):
                 wait(lambda: c.api('/api/aprsradios')['radios'][0]['ready'], 'never ready', 40)
                 c.api('/api/aprsradios', {'conn': 'sar', 'info': '>Testing'}); wait(lambda: ev("()=>TNC.packets.some(p=>p.rad==='sar'&&p.dir==='tx'&&p.raw==='W7TST-5>APDW18,WIDE1-1,WIDE2-1:>Testing')", None, pc), 'it was not transmitted', 30)
             finally: c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
+    @check('sign-in: the FCC list on this computer, classes, Support and the message check')
+    def _():
+        z = os.path.join(work, 'l_amat.zip'); L = [('1', 'W7TST', 'E', 'PAT', 'SAMPLE', '01/02/2035', 'A'), ('2', 'KJ7TST', 'T', 'ROBIN', 'SAMPLE', '03/04/2034', 'A'), ('3', 'W7GEN', 'G', 'LEE', 'SAMPLE', '03/04/2034', 'A'), ('4', 'W7OLD', 'G', 'OLD', 'SAMPLE', '03/04/2014', 'E')] + [(str(100 + i), f'K{i % 10}{chr(65 + i // 676 % 26)}{chr(65 + i // 26 % 26)}{chr(65 + i % 26)}', 'T', 'A', f'PERSON{i}', '05/06/2033', 'A') for i in range(3000)]
+        with zipfile.ZipFile(z, 'w') as f:
+            f.writestr('HD.dat', ''.join('|'.join(['HD', i, '', '', c, st, 'HA', '01/02/2025', x, '', '', '']) + '\r\n' for i, c, k, n, m, x, st in L)); f.writestr('EN.dat', ''.join('|'.join(['EN', i, '', '', c, 'L', 'L1', f'{m}, {n}', n, '', m, '', '']) + '\r\n' for i, c, k, n, m, x, st in L)); f.writestr('AM.dat', ''.join('|'.join(['AM', i, '', '', c, k, 'D', '7', '', '']) + '\r\n' for i, c, k, n, m, x, st in L))
+        c = Copy('op', 'W7TST-1', {'fccListUrl': 'file:' + z, 'offlineMode': 'true'}); op = lambda **b: c.api('/api/operator', b or None)
+        try:
+            op(action='list'); wait(lambda: op()['fcc']['state'] == 'ready', f"{op()['fcc']}")
+            for call, cls in (('W7TST', 'Extra'), ('kj7tst-9', 'Technician'), ('W7GEN', 'General'), ('K0AAA', 'Technician'), ('K9ELJ', 'Technician')):
+                r = op(action='lookup', call=call); assert r['found'] and r['cls'] == cls, r
+            assert op(action='lookup', call='KJ7TST')['name'] == 'Robin Sample'; assert not op(action='lookup', call='W7OLD')['found'] and not op(action='lookup', call='W7ZZZ')['found']
+            pc = c.page(browser); pe = lambda s, arg=None: ev(s, arg, pc); pc.click('#chipOp'); pc.fill('#opCall', 'KJ7TST'); wait(lambda: 'Technician class' in pc.inner_text('#opForm'), 'no class shown'); assert pc.input_value('#opName') == 'Robin Sample' and pc.is_disabled('#opGo')
+            pc.fill('#opPos', 'Shelter Manager'); pc.click('#opGo'); wait(lambda: 'Robin Sample' in pc.inner_text('#chipOp'), 'not signed in')
+            g = lambda f, m='VARA HF': (op(action='gate', mhz=str(f), mode=m)['gate'] or {}).get('why')
+            assert [g(x) for x in (7.103, 28.12, 145.05, 6.9, 3.59, 28.4, 446.0)] == ['class', None, None, 'band', 'class', 'class', None], [g(x) for x in (7.103, 28.12, 145.05, 6.9, 3.59, 28.4, 446.0)]
+            v = pe("()=>{window.__v=0;OPR.warn({why:'class',at:'7.103 MHz, VARA HF',cls:'Technician',need:'General'}).then(x=>window.__v=x)}"); wait(lambda: pc.is_visible('#txDlg'), 'no warning'); assert 'Technician' in pc.inner_text('#txL') and pc.is_visible('[data-tx=any]') and pe("()=>document.activeElement.dataset.tx") == 'hold'
+            if os.environ.get('SHOT'): pc.screenshot(path=os.environ['SHOT'] + 'stop.png')
+            pc.keyboard.press('Escape'); wait(lambda: pe('()=>window.__v') == 'dont', 'Escape did not mean Don\'t TX')
+            pe("()=>{OPR.warn({why:'band',at:'6.9 MHz'})}"); assert not pc.is_visible('[data-tx=any]'), 'TX anyway outside the ham bands'; pc.click('[data-tx=dont]')
+            op(action='in', kind='radio', call='W7GEN', name='Lee', pos='RADO'); assert g(7.103) is None and g(7.01) == 'class' and g(14.2) == 'class'
+            try: op(action='in', kind='radio', call='W7ZZZ', name='Z', pos='RADO'); raise AssertionError('no class was asked for')
+            except urllib.error.HTTPError as e: assert 'class' in json.load(e)['error']
+            op(action='in', kind='radio', call='W7ZZZ', cls='General', name='Z', pos='RADO'); assert 'not checked' in op()['log'][0]['what']
+            c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'auto': '0'}); mail = lambda o, **a: c.api('/api/winlink', {'action': 'mail', 'op': o, 'args': a})['result']
+            op(action='in', kind='support', name='Sam Sample', pos='Shelter Manager'); r = mail('compose', to='W7AAA', subject='Cots', body='Need 20 cots.', who='Sam Sample, Shelter Manager', reason='The nurse asked'); assert r['review'], r
+            for path, b in (('/api/agw', {'action': 'connect', 'call': 'W7AAA'}), ('/api/istx', {'send': '>x'}), ('/api/tone', {'conn': 'x'}), ('/api/groups', {'action': 'post', 'name': 'x', 'text': 'y'})):
+                try: c.api(path, b); raise AssertionError(path + ' let Support transmit')
+                except urllib.error.HTTPError as e: assert 'Support' in json.load(e)['error'], path
+            try: mail('approve', mid=r['mid']); raise AssertionError('Support approved a message')
+            except urllib.error.HTTPError as e: assert 'radio operator' in json.load(e)['error'].lower()
+            f = lambda t: [x['t'] for x in op(action='check', text=t)['finds']]
+            assert f('We have a patient, John Sample, born 4/12/1972, with chest pain.') == ['A birth date', 'A name with a medical condition'], f('We have a patient, John Sample, born 4/12/1972, with chest pain.')
+            assert not f('Shelter 2 is at 43 people. We need 20 more cots by 22:00. Oxygen is low. Male, 54, chest pain.') and f('SSN 123-45-6789') and f('They give us a discount.')
+            op(action='in', kind='radio', call='W7GEN', name='Lee', pos='RADO'); pe("()=>{go('winlink');WLM.showList('review')}"); pc.click(f"[data-wlmid='{r['mid']}']"); wait(lambda: pc.is_visible('.mcbox'), 'no review'); t = pc.inner_text('.mcbox'); assert 'Sam Sample' in t and 'The nurse asked' in t and 'Nothing found' in t, t
+            pc.click('[data-wla=approve]'); wait(lambda: mail('where', mids=[r['mid']])[r['mid']]['box'] == 'out', 'not approved'); assert 'Approved' in op()['log'][0]['what']; pc.close()
+        finally: c.proc.terminate(); c.proc.wait(); c.log.close()
+
+    if os.name != 'nt':   # its pretend Pat is a shell script
+        @check('SHARES: a form from a linked station, reviewed or always allowed, sent on its channels')
+        def _():
+            CALL, GW, FQ = 'NCS999', 'NCS111', '5.7771'; lp = free(); x = Copy('sha', 'W7SHA-1', {'sharesNoCat': 'true'}); y = Copy('shb', 'W7SHB-1'); mo = []
+            try:
+                pat = os.path.join(x.dir, 'pat'); py = os.path.join(x.dir, 'pat.py'); open(py, 'w').write(PAT_ARDOP); open(pat, 'w').write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(pat, 0o755)
+                x.api('/api/connections', {'list': [{'id': 'hf1', 'name': 'HF radio', 'radio': 'other', 'iface': 'sound', 'ptt': 'rts', 'pttPort': 'COM3', 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}]}); x.api('/api/winlink', {'action': 'settings', 'patPath': pat, 'auto': '0'})
+                port = x.api('/api/connections')['status']['hf1:ardop']['port']; m = ArdopModem(port, gateway=GW); m.quiet = 2; mo.append(m); sh = lambda **b: x.api('/api/shares', b or None)
+                sh(action='setup', call=CALL, conn='hf1', org='Test', ok=True); row = {'when': 'Day', 'mhz': FQ, 'sb': 'USB', 'mode': 'ardop', 'gw': 'NCS222'}
+                sh(action='plan', plan=[{**row, 'name': 'State EOC'}, {**row, 'name': 'State EOC', 'when': 'Night', 'gw': GW}, {**row, 'name': 'Logistics', 'gw': GW}])
+                px, py_ = x.page(browser), y.page(browser); ex = lambda s, arg=None: ev(s, arg, px); ey = lambda s, arg=None: ev(s, arg, py_)
+                ex("()=>{const f=LINK.showCode.bind(LINK);LINK.showCode=e=>{window.__code=e.code;f(e)}}"); x.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Radio Room', 'port': lp}); y.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Shelter 2', 'port': free()}); time.sleep(1.5)
+                tok = y.api('/api/links', {'action': 'pair', 'addr': '127.0.0.1', 'port': lp})['token']; code = wait(lambda: ex('()=>window.__code'), 'no pairing code'); y.api('/api/links', {'action': 'code', 'token': tok, 'code': code})
+                far = wait(lambda: y.api('/api/shares')['far'], 'the other station never heard about the channels', 40)[0]; assert far['open'] and far['chans'] == ['State EOC', 'Logistics'], far; sid = y.api('/api/links')['id']
+                y.api('/api/operator', {'action': 'in', 'kind': 'support', 'name': 'Robin Sample', 'pos': 'Shelter Manager'})
+                def hand(ch, subj):
+                    ey("()=>SHR.load()"); py_.wait_for_timeout(400); ey("s=>{go('forms');FORMS.newForm('213');}", subj); wait(lambda: py_.is_visible('#fmTo'), 'no form'); ey("([c,s])=>{$('#fmPane [data-k=\"4\"]').value=s;$('#fmPane [data-k=\"7\"]').value='Request 200 gallons.';$('#fmTo').value='sh:'+c;$('#fmTo').onchange()}", [ch, subj]); assert py_.inner_text('#fmSend') == 'Hand it to the SHARES Control Station'; py_.click('#fmSend')
+                    i = wait(lambda: next((z['id'] for z in y.api('/api/forms')['list'] if z.get('via') == 'sh' and subj in z['subject']), None), 'not kept as sent'); wait(lambda: any(z['id'] == i for z in sh()['queue']), 'it never got there'); return i
+                q = lambda i: next(z for z in sh()['queue'] if z['id'] == i); f = lambda i: next(z for z in y.api('/api/forms')['list'] if z['id'] == i)
+                i = hand('Logistics', 'Fuel'); assert q(i)['state'] == 'review' and 'Robin Sample' in q(i)['by']; wait(lambda: 'review it first' in py_.inner_text('#fmPane .fwl'), 'the writer is not told')
+                try: sh(action='send', id=i, chan=sh()['plan'][2]['id']); raise AssertionError('sent before it was approved')
+                except urllib.error.HTTPError as e: assert 'Approve' in json.load(e)['error']
+                sh(action='back', id=i, note='Add a phone number'); wait(lambda: f(i)['dir'] == 'draft' and f(i)['shNote'] == 'Add a phone number', 'not a draft again')
+                i = hand('Logistics', 'Cots'); sh(action='move', id=i, ch='State EOC', station=''); wait(lambda: f(i)['sh_ch'] == 'State EOC', 'the writer was not told of the move'); sh(action='approve', id=i); p = sh()['plan']
+                sh(action='send', id=i, chan=p[0]['id']); wait(lambda: q(i)['state'] == 'ready' and q(i)['tries'], 'no result', 60); assert q(i)['tries'][0]['why'] == 'No answer.', q(i)['tries']
+                sh(action='send', id=i, chan=p[1]['id']); wait(lambda: q(i)['state'] == 'sent', f"not sent: {q(i)['tries']}", 60); wait(lambda: f(i)['shState'] == 'sent', 'the writer was not told')
+                sh(action='options', station=sid, rv='always'); i = hand('State EOC', 'Water'); wait(lambda: q(i)['state'] == 'sent', f"did not go by itself: {q(i)}", 90); assert [t['ok'] for t in q(i)['tries']] == [False, True] and 'always allowed' in ' '.join(l['what'] for l in x.api('/api/operator')['log'])
+                if os.environ.get('SHOT'): ex("()=>go('shares')"); px.wait_for_timeout(1200); px.screenshot(path=os.environ['SHOT'] + 'shares.png', full_page=True); py_.screenshot(path=os.environ['SHOT'] + 'shform.png')
+                x.api('/api/operator', {'action': 'in', 'kind': 'radio', 'name': 'Pat', 'pos': 'RADO'}); s = sh(); assert not s['open'] and 'mhz' not in json.dumps(s['plan']) and not s['inbox'], 'signing in as someone else left SHARES open'
+                i = hand('Logistics', 'Later'); time.sleep(2); assert q(i)['state'] == 'ready' and 'subject' not in q(i), q(i)
+                try: sh(action='unlock', call='NCS000'); raise AssertionError('a wrong call sign opened it')
+                except urllib.error.HTTPError as e: assert 'call sign' in json.load(e)['error']
+                sh(action='unlock', call=CALL.lower()); wait(lambda: q(i)['state'] == 'sent', 'it did not go once SHARES was opened', 60)
+                # nothing from the plan leaves this computer or shows in the log
+                hide = [CALL, GW, 'NCS222', FQ, '5777.1']; seen = {'the log': open(os.path.join(x.dir, 'studio.log'), encoding='utf-8', errors='replace').read(), 'the report': x.api('/api/report')['text'], 'the operators log': json.dumps(x.api('/api/operator')), 'the session details': json.dumps(x.api('/api/winlink')), 'the other station': y.tail() + json.dumps(y.api('/api/links')) + json.dumps(y.api('/api/forms')) + json.dumps(y.api('/api/shares')), 'a backup': json.dumps(json.load(open(os.path.join(x.dir, 'settings.json'))))}
+                for where, t in seen.items():
+                    for h in hide: assert h not in t, f'{h} is in {where}: ...{t[max(0, t.find(h) - 120):t.find(h) + 40]}'
+                for d, _, fs in os.walk(os.path.join(y.dir)):
+                    for n in fs:
+                        t = open(os.path.join(d, n), 'rb').read(); assert not any(h.encode() in t for h in hide), n
+                px.close(); py_.close()
+            finally:
+                for m in mo: m.close()
+                for c in (x, y): c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
 
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors

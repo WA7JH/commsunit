@@ -98,14 +98,19 @@ namespace CommsUnit
                 return Path.Combine(PatDir, Program.IsWindows ? "pat.exe" : "pat");
             }
         }
-        static string ConfigPath { get { return Path.Combine(Dir, "pat-config.json"); } }
-        static string MboxRoot { get { return Path.Combine(Dir, "mailbox"); } }
+        // 3.77.0: SHARES mail has a call sign, password and mailbox of its own. While a SHARES session runs, its thread uses these.
+        public class Box { public string Call, Pw, Dir, Ch; public bool Lsb; }
+        public class NoTxException : Exception { public NoTxException(string m) : base(m) { } }
+        [ThreadStatic] static Box box_; [ThreadStatic] static bool txAny;
+        static string ConfigPath { get { return Path.Combine(box_ != null ? box_.Dir : Dir, "pat-config.json"); } }
+        static string MboxRoot { get { return Path.Combine(box_ != null ? box_.Dir : Dir, "mailbox"); } }
         static string ReviewDir { get { return Path.Combine(Dir, "review"); } }
         static string MetaPath { get { return Path.Combine(Dir, "meta.json"); } }
         public static string Call
         {
             get
             {
+                if (box_ != null) return box_.Call;
                 var c = (Settings.Get("wlCall") ?? "").Trim().ToUpperInvariant();
                 if (c.Length == 0) c = (Station.Call() ?? "").Split('-')[0];
                 return c;
@@ -122,7 +127,7 @@ namespace CommsUnit
         public static void Init()
         {
             try { foreach (var b in Boxes) if (Call.Length > 0) Directory.CreateDirectory(BoxDir(b)); } catch (Exception qx) { Noticed.Note(qx); }
-            timer = new Timer(_ => { Auto(); ListenTick(); }, null, 90000, 60000);
+            timer = new Timer(_ => { Auto(); ListenTick(); HandOver(); }, null, 90000, 60000);
         }
 
         // ---- who holds the mailbox
@@ -277,7 +282,8 @@ namespace CommsUnit
             }
         }
         // Something changed: tell this station's windows and the linked stations.
-        static void Changed(string what)
+        static void Changed(string what) { var keep = box_; box_ = null; try { Changed_(what); } finally { box_ = keep; } }
+        static void Changed_(string what)
         {
             var st = Presence(); st["what"] = what; st["holder"] = Links.MyNamePublic;
             Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", st } });
@@ -317,7 +323,7 @@ namespace CommsUnit
                         var rep = new List<object>();
                         var ids = (s["replies"] as System.Collections.IEnumerable)?.Cast<object>().Select(x => Convert.ToString(x)).ToList() ?? new List<string>();
                         foreach (var id in ids) foreach (var b in new[] { "sent", "out", "review", "archive" }) { try { if (File.Exists(FileOf(b, id))) { var r = Load(b, id, true); var rs = Summary(r); rs["body"] = BodyText(r); rep.Add(rs); break; } } catch (Exception qx) { Noticed.Note(qx); } }
-                        s["thread"] = rep;
+                        s["thread"] = rep; if (m.Box == "review") { s["finds"] = MsgCheck.Find(s["subject"] + "\n" + s["body"]); s["cant"] = Operator.CantApprove(Str(HeldOf(m.Mid), "need")) ?? ""; }
                         return s;
                     }
                 case "reading":
@@ -348,10 +354,10 @@ namespace CommsUnit
                     {
                         var to = Split(Str(a, "to")); var cc = Split(Str(a, "cc")); string subject = (Str(a, "subject") ?? "").Trim(), body = Str(a, "body") ?? "", replyTo = Str(a, "replyTo");
                         if (to.Count == 0) throw new Exception("Who is it to?"); if (subject.Length == 0) throw new Exception("Give it a subject."); if (subject.Length > 128) throw new Exception("The subject is too long (128 characters at most).");
-                        bool review = !local;   // from a linked station: The Control Station reviews it first
+                        bool sup = local && Operator.Deny() != null, review = !local || sup;   // 3.77.0: written by Support: a radio operator sends it. From a linked station: The Control Station reviews it first
                         string from = local ? (Str(a, "from") ?? SendAs).ToUpperInvariant() : SendAs;
                         if (local && from != Call && !Tacticals.Contains(from)) throw new Exception(from + " isn't this station's callsign or one of its tactical addresses.");
-                        string mid = NewMid();
+                        string mid = Str(a, "mid") ?? "", held = Str(a, "need") ?? ""; if (local || !System.Text.RegularExpressions.Regex.IsMatch(mid, "^[A-Z0-9]{12}$") || new[] { "review", "out", "sent" }.Any(x => File.Exists(FileOf(x, mid)))) mid = NewMid();   // a held message handed on keeps its number, so its form still follows it
                         // 3.27: attachments (an ICS form from the ICS forms page), base64, 120 KB in all
                         var files = new List<Tuple<string, byte[]>>(); long fsz = 0;
                         if (a != null && a.ContainsKey("files") && a["files"] is System.Collections.IEnumerable)
@@ -366,7 +372,7 @@ namespace CommsUnit
                             if (!string.IsNullOrEmpty(replyTo)) { Claim c; if (claims.TryGetValue(replyTo, out c) && c.Id != fromId) throw new Exception(c.Name + " is replying to this message."); }
                             Directory.CreateDirectory(BoxDir(review ? "review" : "out"));
                             File.WriteAllBytes(FileOf(review ? "review" : "out", mid), Build(mid, from, to, cc, subject, body, files));
-                            Sub("by")[mid] = fromName;
+                            string who = Str(a, "who") ?? (local ? Operator.Who : ""); Sub("by")[mid] = fromName; if (who.Length > 0) Sub("who")[mid] = who; if (!string.IsNullOrEmpty(Str(a, "reason"))) Sub("reason")[mid] = Str(a, "reason"); if (held.Length > 0) Sub("held")[mid] = new Dictionary<string, object> { { "need", held }, { "at", Str(a, "at") ?? "" } };
                             if (!string.IsNullOrEmpty(replyTo))
                             {
                                 var rp = Sub("replies"); var l = (rp.ContainsKey(replyTo) ? (rp[replyTo] as System.Collections.IEnumerable)?.Cast<object>().ToList() : null) ?? new List<object>(); l.Add(mid); rp[replyTo] = l;
@@ -375,6 +381,7 @@ namespace CommsUnit
                             SaveMeta();
                         }
                         Log.Write("Winlink: " + fromName + (review ? " sent a message for review: " : " put a message in the outbox: ") + subject);
+                        if (!string.IsNullOrEmpty(Str(a, "reason"))) OpLog.Add("flag", "Submitted a flagged message. Reason: " + Str(a, "reason"), 0, "", Str(a, "who") ?? fromName);
                         Changed("compose");
                         if (!review) Kick();
                         return new Dictionary<string, object> { { "mid", mid }, { "review", review } };
@@ -382,7 +389,7 @@ namespace CommsUnit
                 case "approve":
                     {
                         if (!local) throw new Exception("Only the Control Station approves messages.");
-                        string mid = Str(a, "mid"); var m = Load("review", mid, true);
+                        string mid = Str(a, "mid"), no = Operator.CantApprove(Str(HeldOf(mid), "need")); if (no != null) throw new Exception(no); var m = Load("review", mid, true); bool life = Str(a, "life") == "True" || Str(a, "life") == "true";
                         string from = (Str(a, "from") ?? SendAs).ToUpperInvariant(); if (from != Call && !Tacticals.Contains(from)) from = SendAs;
                         lock (gate)
                         {
@@ -390,13 +397,16 @@ namespace CommsUnit
                             File.Delete(FileOf("review", mid));
                         }
                         Log.Write("Winlink: approved a message from " + (Str(Sub("by"), mid) ?? "a linked station") + ": " + DecodeWords(m.Get("Subject")));
-                        Changed("approve"); Kick(); return "OK";
+                        var fl = MsgCheck.Find(DecodeWords(m.Get("Subject")) + "\n" + BodyText(m)).Select(x => Str((Dictionary<string, object>)x, "t")).ToList(); lock (gate) { Sub("held").Remove(mid); SaveMeta(); }
+                        OpLog.Add("approve", (life ? "Life safety: sent a message from " : "Approved a message from ") + (Str(Sub("who"), mid) ?? Str(Sub("by"), mid) ?? "a linked station") + (fl.Count > 0 ? ". Flagged: " + string.Join(", ", fl).ToLowerInvariant() : ""), 0, "");
+                        Changed("approve"); if (life && NetUp && !busy) ThreadPool.QueueUserWorkItem(_ => { try { SendReceive("life safety"); } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } }); else Kick(); return "OK";
                     }
                 case "decline":
                     {
                         if (!local) throw new Exception("Only the Control Station declines messages.");
-                        string mid = Str(a, "mid"), why = (Str(a, "why") ?? "").Trim();
-                        lock (gate) { File.Move(FileOf("review", mid), FileOf("archive", mid)); Sub("note")[mid] = "Declined by the Control Station" + (why.Length > 0 ? ": " + why : ""); SaveMeta(); }
+                        string mid = Str(a, "mid"), why = (Str(a, "why") ?? "").Trim(), no = Operator.CantApprove(""); if (no != null) throw new Exception(no);
+                        OpLog.Add("back", "Sent a message back to " + (Str(Sub("who"), mid) ?? Str(Sub("by"), mid) ?? "a linked station"), 0, "");
+                        lock (gate) { Sub("held").Remove(mid); File.Move(FileOf("review", mid), FileOf("archive", mid)); Sub("note")[mid] = "Sent back" + (why.Length > 0 ? ": " + why : ""); SaveMeta(); }
                         Changed("decline"); return "OK";
                     }
                 case "where":   // 3.73.0: which box each of these messages is in now, for the forms they carry
@@ -493,12 +503,21 @@ namespace CommsUnit
                 case "aprsRetry": { if (busy) throw new Exception("A Winlink session is running."); var e = RadioShare.Retry(); if (e != null) throw new Exception(e); Changed("session"); return RadioShare.Status(); }
                 case "file": { string nm; int i; int.TryParse(Str(a, "i"), out i); var data = File_(Str(a, "box"), Str(a, "mid"), i, out nm); if (data.Length > 200000) throw new Exception("That attachment is too big to pass over the links."); return new Dictionary<string, object> { { "name", nm }, { "b64", Convert.ToBase64String(data) } }; }
                 case "gateways": return Gateways(Str(a, "refresh") == "True" || Str(a, "refresh") == "true");
+                case "gate": return GateFor(Str(a, "path"), Str(a, "url"));
+                case "hold":   // 3.77.0: Hold for higher class: what's in the Outbox waits for someone whose license covers it
+                    {
+                        if (!local) throw new Exception("Only this station can hold its messages."); int n = 0; string need = Str(a, "need") ?? "", at = Str(a, "at") ?? ""; Directory.CreateDirectory(ReviewDir);
+                        lock (gate) { var d = BoxDir("out"); if (Directory.Exists(d)) foreach (var f in Directory.GetFiles(d, "*.b2f")) { var id = Path.GetFileNameWithoutExtension(f); File.Move(f, FileOf("review", id)); Sub("held")[id] = new Dictionary<string, object> { { "need", need }, { "at", at } }; if (!Sub("who").ContainsKey(id) && Operator.In) Sub("who")[id] = Operator.Who; n++; } SaveMeta(); }
+                        OpLog.Add("hold", "Held " + n + " message" + (n == 1 ? "" : "s") + " for " + (need.Length > 0 ? need + " class" : "an amateur frequency") + (at.Length > 0 ? " (" + at + ")" : ""), 0, ""); Changed("hold"); Links.StatusNow(); HandOver(); return new Dictionary<string, object> { { "held", n } };
+                    }
+                case "dontTx": if (local) OpLog.Add("dont", "Don't TX" + (Str(a, "at") != null ? " (" + Str(a, "at") + ")" : ""), 0, ""); return "OK";
                 case "connect":
                     {
+                        bool any = local && (Str(a, "any") == "True" || Str(a, "any") == "true"); if (!local) { var g0 = GateFor(Str(a, "path"), Str(a, "url")); if (g0 != null) throw new Exception(GateText(g0)); }
                         string path = Str(a, "path") ?? "telnet", url = Str(a, "url"), gw = Str(a, "gw");
                         if ((Str(a, "radioOnly") == "True" || Str(a, "radioOnly") == "true") && url != null && !url.Contains("radio_only")) url += (url.Contains("?") ? "&" : "?") + "radio_only=true";
                         if (busy) return new Dictionary<string, object> { { "busy", true } };
-                        ThreadPool.QueueUserWorkItem(_ => { try { SendReceive(fromName, path, url, gw); asking = null; attempt = 0; nextTry = 0; } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } });
+                        ThreadPool.QueueUserWorkItem(_ => { txAny = any; try { SendReceive(fromName, path, url, gw); asking = null; attempt = 0; nextTry = 0; } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } finally { txAny = false; } });
                         return new Dictionary<string, object> { { "started", true } };
                     }
                 case "stop":
@@ -566,7 +585,34 @@ namespace CommsUnit
             }
             Changed("move");
         }
-        static Dictionary<string, object> WithFiled(Dictionary<string, object> s) { var rec = Sub("filed").ContainsKey(Str(s, "mid") ?? "") ? Sub("filed")[Str(s, "mid")] as Dictionary<string, object> : null; if (rec != null) { s["filedBy"] = Str(rec, "by"); s["filedAt"] = rec["at"]; } return s; }
+        static Dictionary<string, object> HeldOf(string mid) { return Sub("held").ContainsKey(mid ?? "") ? Sub("held")[mid] as Dictionary<string, object> : null; }
+        // For linked stations: how many wait here for a higher class, and which one is enough for all of them
+        public static Dictionary<string, object> HeldForLinks()
+        {
+            try { if (!Holder || !Directory.Exists(ReviewDir)) return null; var l = Directory.GetFiles(ReviewDir, "*.b2f").Select(f => Str(HeldOf(Path.GetFileNameWithoutExtension(f)), "need") ?? "").Where(x => x.Length > 0).ToList(); return l.Count == 0 ? null : new Dictionary<string, object> { { "n", l.Count }, { "need", l.OrderByDescending(HamBands.Rank).First() } }; } catch (Exception qx) { Noticed.Note(qx); return null; }
+        }
+        // Messages held here go to a Control Station whose operator may approve them
+        static int handing;
+        static void HandOver()
+        {
+            if (!Remote || !Directory.Exists(ReviewDir) || Interlocked.Exchange(ref handing, 1) != 0) return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    int rank = Links.NcClass(); if (rank < -1) return;
+                    foreach (var f in Directory.GetFiles(ReviewDir, "*.b2f"))
+                    {
+                        string mid = Path.GetFileNameWithoutExtension(f); var h = HeldOf(mid); if (h == null || HamBands.Rank(Str(h, "need")) > rank) continue; var m = Load("review", mid, true);
+                        Links.WlCall("compose", new Dictionary<string, object> { { "mid", mid }, { "to", string.Join(" ", m.All("To").Select(Addr)) }, { "cc", string.Join(" ", m.All("Cc").Select(Addr)) }, { "subject", DecodeWords(m.Get("Subject")) }, { "body", BodyText(m) }, { "who", Str(Sub("who"), mid) ?? "" }, { "reason", Str(Sub("reason"), mid) ?? "" }, { "need", Str(h, "need") }, { "at", Str(h, "at") },
+                            { "files", m.Files.Select(x => (object)new Dictionary<string, object> { { "name", x.Item1 }, { "b64", Convert.ToBase64String(x.Item2) } }).ToList() } });
+                        lock (gate) { File.Move(f, FileOf("archive", mid)); Sub("note")[mid] = "Handed to the Control Station (" + Links.NcNamePublic + ")"; Sub("held").Remove(mid); SaveMeta(); } OpLog.Add("hold", "Handed a held message to the Control Station (" + Links.NcNamePublic + ")", 0, "");
+                    }
+                }
+                catch (Exception ex) { Log.Write("Winlink: held messages stay here for now (" + ex.Message + ")"); } finally { handing = 0; }
+            });
+        }
+        static Dictionary<string, object> WithFiled(Dictionary<string, object> s) { var mid0 = Str(s, "mid") ?? ""; if (Sub("who").ContainsKey(mid0)) s["who"] = Sub("who")[mid0]; if (Sub("reason").ContainsKey(mid0)) s["reason"] = Sub("reason")[mid0]; if (Sub("held").ContainsKey(mid0)) s["held"] = Sub("held")[mid0]; var rec = Sub("filed").ContainsKey(Str(s, "mid") ?? "") ? Sub("filed")[Str(s, "mid")] as Dictionary<string, object> : null; if (rec != null) { s["filedBy"] = Str(rec, "by"); s["filedAt"] = rec["at"]; } return s; }
         static int Count(string box) { try { var d = BoxDir(box); return Directory.Exists(d) ? Directory.GetFiles(d, "*.b2f").Length : 0; } catch { return 0; } }
         static int UnreadCount() { try { var read = Sub("read"); var d = BoxDir("in"); return Directory.Exists(d) ? Directory.GetFiles(d, "*.b2f").Count(f => !read.ContainsKey(Path.GetFileNameWithoutExtension(f))) : 0; } catch { return 0; } }
 
@@ -682,7 +728,7 @@ namespace CommsUnit
         static void WriteConfig(string password, int agwChannel = 0, int varaPort = 8300, int agwPort = 0, bool ardop = false, string to = null)
         {
             Directory.CreateDirectory(Dir);
-            var aux = Tacticals.Select(t => (object)t).ToList();
+            var aux = box_ != null ? new List<object>() : Tacticals.Select(t => (object)t).ToList();
             var cfg = new Dictionary<string, object> { { "mycall", Call }, { "secure_login_password", password ?? "" }, { "auxiliary_addresses", aux }, { "locator", Grid() }, { "http_addr", "localhost:8099" },
                 { "connect_aliases", new Dictionary<string, object> { { "telnet", "telnet://{mycall}:CMSTelnet@cms.winlink.org:8772/wl2k" } } }, { "motd", new List<object>() },
                 // 3.25 radio paths: packet through Dire Wolf's AGW port on the data radio's own channel; VARA through
@@ -1114,7 +1160,7 @@ namespace CommsUnit
             if (ViaRadio) { asking = null; if (why == "schedule") RadioTimer(); else nextTry = 0; return; }
             var plan = Plan();
             bool ask = EffRoute == "ask" && !Program.Unattended;
-            var allowed = plan.Where(c => (bool)c["auto"] && !(ask && Str(c, "kind") != "telnet" && Str(c, "kind") != "po")).ToList();
+            var allowed = plan.Where(c => (bool)c["auto"] && !(ask && Str(c, "kind") != "telnet" && Str(c, "kind") != "po") && GateFor(Str(c, "path"), Str(c, "url")) == null).ToList();
             if (allowed.Count == 0)
             {
                 if (Count("out") == 0) { nextTry = 0; return; }   // nothing waiting: just no check this time
@@ -1188,14 +1234,46 @@ namespace CommsUnit
             }
             catch (Exception ex) { Log.Write("Winlink: signing off after Stop: " + ex.Message); }
         }
+        static string KindName(string k) { return k == "varahf" ? "VARA HF" : k == "varafm" ? "VARA FM" : k == "ardop" ? "ARDOP" : k; }
+        // where a radio that's tuned by hand is now, if it says
+        static double DialMhz(Dictionary<string, object> path) { try { var own = path.ContainsKey("conn") ? DataLinks.OwnerOf(Str(path, "conn")) : null; return own != null && own.Cat != null && (own.Proto == "icom" || own.Proto == "kenwood" || own.Proto == "yaesu") ? own.Cat.ReadFreq() : 0; } catch (Exception qx) { Noticed.Note(qx); return 0; } }
+        public static string GateText(Dictionary<string, object> g) { string w = Str(g, "why"); return w == "band" ? Str(g, "at") + " isn't an amateur frequency, so nothing was sent." : w == "class" ? Str(g, "at") + " needs " + Str(g, "need") + " class, and " + Operator.Name + " is " + Str(g, "cls") + ". Nothing was sent." : Str(g, "text"); }
+        // For the window, before it connects: null, or what to ask
+        static Dictionary<string, object> GateFor(string pathId, string url)
+        {
+            if (string.IsNullOrEmpty(pathId) || pathId == "telnet" || pathId == "po") return null; var path = PathOf(pathId); double f = 0; var m = System.Text.RegularExpressions.Regex.Match(url ?? "", @"[?&]freq=([0-9.]+)");
+            if (m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) f /= 1000; else f = DialMhz(path);
+            return Operator.Gate(f, KindName(Str(path, "kind")));
+        }
+        // One SHARES call: one form (or none, for a test), one channel, on SHARES' own call sign and mailbox
+        public static Dictionary<string, object> SharesSession(Box b, Tuple<string, string, string, string, List<Tuple<string, byte[]>>> m, string kind, string conn, string gw, double mhz, bool lsb)
+        {
+            // never on a frequency CommsUnit didn't set itself: a radio it can't tune could be anywhere
+            if (!CanTuneConn(conn) && !(Devices.Fake && Settings.Get("sharesNoCat") == "true")) throw new NoTxException("The radio has to be one that CommsUnit can tune (CAT), so nothing was sent.");
+            var own = DataLinks.OwnerOf(conn); if (lsb && !(own != null && own.Cat != null && own.Cat.CanMode) && !Devices.Fake) throw new NoTxException("The radio can't be put on lower sideband by CommsUnit, so nothing was sent. An Icom with CI-V can.");
+            long run = lastRun, ok = lastOk; string res = lastResult, lp = lastPath; b.Lsb = lsb; box_ = b;
+            try
+            {
+                foreach (var x in new[] { "in", "out", "sent", "archive" }) Directory.CreateDirectory(BoxDir(x)); foreach (var f in Directory.GetFiles(BoxDir("out"), "*.b2f")) File.Delete(f);
+                if (m != null) { string mid = NewMid(); File.WriteAllBytes(FileOf("out", mid), Build(mid, Call, new[] { m.Item2 }, new string[0], m.Item3, m.Item4, m.Item5)); }
+                return SendReceive("SHARES", kind + ":" + conn, (kind == "packet" ? "ax25" : kind) + ":///" + gw + "?freq=" + (mhz * 1000).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), "the SHARES channel " + b.Ch);
+            }
+            finally { box_ = null; lastRun = run; lastOk = ok; lastResult = res; lastPath = lp; Changed("session"); }
+        }
+        public static List<object> SharesInbox(Box b)
+        {
+            box_ = b; try { var d = BoxDir("in"); return !Directory.Exists(d) ? new List<object>() : Directory.GetFiles(d, "*.b2f").Select(f => { var m = Parse(File.ReadAllBytes(f), false); m.Box = "in"; m.Mid = Path.GetFileNameWithoutExtension(f); m.Mtime = File.GetLastWriteTimeUtc(f); return Summary(m); }).OrderByDescending(x => (long)x["ts"]).Take(100).Cast<object>().ToList(); }
+            catch (Exception qx) { Noticed.Note(qx); return new List<object>(); } finally { box_ = null; }
+        }
+        public static Dictionary<string, object> SharesRead(Box b, string mid) { box_ = b; try { var m = Load("in", mid, true); var s = Summary(m); s["body"] = BodyText(m); s["fileNames"] = m.Files.Select(f => (object)f.Item1).ToList(); return s; } finally { box_ = null; } }
         public static Dictionary<string, object> SendReceive(string why) { return SendReceive(why, "telnet", null, null); }
         public static Dictionary<string, object> SendReceive(string why, string pathId, string url, string gw)
         {
             pathId = string.IsNullOrEmpty(pathId) ? "telnet" : pathId; double tuneMhz = 0; string dialUrl = url;
-            if (!Holder) throw new Exception("The Control Station holds the mailbox and runs the Winlink sessions.");
+            if (!Holder && box_ == null) throw new Exception("The Control Station holds the mailbox and runs the Winlink sessions.");
             if (Call.Length == 0) throw new Exception("Set this station's callsign first.");
             if (!File.Exists(PatExe)) throw new Exception("Pat isn't set up yet: click Download Pat in the Winlink settings.");
-            string pw = Winlink.StoredPassword(); if (pw == null) throw new Exception("Save your Winlink password first (Winlink settings).");
+            string pw = box_ != null ? box_.Pw : Winlink.StoredPassword(); if (pw == null) throw new Exception("Save your Winlink password first (Winlink settings).");
             var path = PathOf(pathId); string kind = Str(path, "kind");
             if (kind == "telnet") { if (!NetUp) throw new Exception("No internet right now. Choose one of your radios under Send/receive."); url = "telnet"; gw = "CMS (internet)"; }
             else if (kind == "po") { url = "telnet://" + Call + ":CMSTelnet@" + Settings.Get("wlPostOffice") + "/wl2k"; gw = "the post office at " + Settings.Get("wlPostOffice"); }
@@ -1225,6 +1303,13 @@ namespace CommsUnit
                     if (tuneMhz <= 0) throw new Exception("On the APRS radio, choose a gateway from the list: CommsUnit needs its frequency to tune the radio off the APRS frequency. Peer-to-peer and typed callsigns aren't offered on the APRS radio.");
                 }
                 if (string.IsNullOrEmpty(gw)) gw = um.Groups[2].Value.ToUpperInvariant();
+            }
+            // 3.77.0: a frequency outside the amateur bands, or outside the operator's class. The window asks before it gets here.
+            bool byRadio = kind != "telnet" && kind != "po", over = false;
+            if (byRadio && box_ == null)
+            {
+                var g = Operator.Gate(tuneMhz > 0 ? tuneMhz : DialMhz(path), KindName(kind));
+                if (g != null) { if (!txAny || Str(g, "why") != "class") throw new NoTxException(GateText(g)); over = true; OpLog.Add("over", "TX anyway, outside license class", Convert.ToDouble(g["mhz"]), KindName(kind)); }
             }
             if (ConnTest.ToneOn) throw new Exception("A transmit test tone is running. Stop it first.");
             lock (sessGate) { if (busy) throw new Exception("A Winlink session is already running."); busy = true; stopAsked = false; }
@@ -1271,14 +1356,16 @@ namespace CommsUnit
                     {
                         var cn = Connections.List().FirstOrDefault(c => Connections.S(c, "id") == Str(path, "conn")); double at = tuneMhz > 0 ? tuneMhz : homeMhz;
                         bool fm = kind == "varafm" || (kind == "packet" && Connections.S(cn, "baud") != "300" && !(at > 0 && at < 28));
-                        var me = own.Cat.DataMode(fm, wasMode); if (me != null) throw new Exception("Nothing was sent: " + me + " Check the radio and try again.");
-                        WlSession.Add("me", "The radio is in " + (fm ? "FM-D" : "USB-D") + (wasMode.Data > 0 && wasMode.Mode == (fm ? 5 : 1) ? "." : " for this session; it goes back to " + wasMode.Name + " after."));
+                        var me = own.Cat.DataMode(fm, wasMode, box_ != null && box_.Lsb); if (me != null) throw new Exception("Nothing was sent: " + me + " Check the radio and try again.");
+                        WlSession.Add("me", "The radio is in " + (fm ? "FM-D" : box_ != null && box_.Lsb ? "LSB-D" : "USB-D") + (wasMode.Data > 0 && wasMode.Mode == (fm ? 5 : box_ != null && box_.Lsb ? 0 : 1) ? "." : " for this session; it goes back to " + wasMode.Name + " after."));
                     }
                 }
                 StopListener();   // a peer-to-peer listener shares the mailbox and the radio: paused for the session
                 CheckStop();
                 if (kind != "telnet" && kind != "po") try { WlSession.ChannelCheck(gw, 4, () => stopAsked); } catch (Exception qx) { Noticed.Note(qx); }
                 CheckStop();
+                if (box_ != null && vara != null) { WlSession.Add("me", "Listening first."); Thread.Sleep(Devices.Fake ? 200 : 4000); for (int i = 0; i < (Devices.Fake ? 5 : 60) && vara.Busy; i++) { Thread.Sleep(1000); CheckStop(); } if (vara.Busy) throw new NoTxException("The channel is busy, so nothing was sent."); }
+                if (over) Operator.Over((tuneMhz > 0 ? tuneMhz : DialMhz(path)).ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz");
                 Log.Write("Winlink: connecting to " + gw + " by " + Str(path, "name") + (url.Contains("radio_only=true") ? " (radio-only)" : "") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : ""));
                 Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true }, { "via", Str(path, "name") }, { "gw", gw } } } });
                 var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " connect " + url) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
@@ -1286,7 +1373,7 @@ namespace CommsUnit
                 using (var p = p0)
                 {
                     var sb = new StringBuilder(); object ol = new object();
-                    Action<string> pat = d => { var x = System.Text.RegularExpressions.Regex.Replace(d, @"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d ", "").Trim(); if (x.Length > 0) WlSession.Add("pat", x); };
+                    var sh = box_; Action<string> pat = d => { if (sh != null) { if (d.IndexOf("Connected to", StringComparison.OrdinalIgnoreCase) >= 0) WlSession.Add("pat", "Connected."); return; } var x = System.Text.RegularExpressions.Regex.Replace(d, @"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d ", "").Trim(); if (x.Length > 0) WlSession.Add("pat", x); };
                     p.OutputDataReceived += (s, e) => { if (e.Data != null) { lock (ol) sb.AppendLine(e.Data); pat(e.Data); } };
                     p.ErrorDataReceived += (s, e) => { if (e.Data != null) { lock (ol) sb.AppendLine(e.Data); pat(e.Data); } };
                     p.BeginOutputReadLine(); p.BeginErrorReadLine(); try { p.StandardInput.Close(); } catch (Exception qx) { Noticed.Note(qx); }
@@ -1315,11 +1402,11 @@ namespace CommsUnit
                     lastPath = kind == "telnet" ? "Internet" : Str(path, "name") + (kind == "po" ? "" : ", " + gw);
                     try { WlSession.Add("ok", lastResult + "."); } catch (Exception qx) { Noticed.Note(qx); }
                     Log.Write("Winlink: session " + (kind == "telnet" ? "over the internet" : "with " + gw + " by " + Str(path, "name")) + " (" + why + "): " + lastResult);
-                    if (kind != "telnet" && kind != "po") { History(gw, true, kind); if (tuneMhz > 0) LastGood(pathId, gw, dialUrl, tuneMhz); }
+                    if (kind != "telnet" && kind != "po" && box_ == null) { History(gw, true, kind); if (tuneMhz > 0) LastGood(pathId, gw, dialUrl, tuneMhz); }
                     return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
                 }
             }
-            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch (Exception qx) { Noticed.Note(qx); } lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po" && !(ex is StoppedException)) History(gw, false, kind); if (!string.IsNullOrEmpty(output)) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch (Exception qx) { Noticed.Note(qx); } lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po" && box_ == null && !(ex is StoppedException) && !(ex is NoTxException)) History(gw, false, kind); if (!string.IsNullOrEmpty(output) && box_ == null) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
             finally
             {
                 lock (patGate) patNow = null;
@@ -1335,6 +1422,7 @@ namespace CommsUnit
                 if (tunedOwn != null && homeMhz > 0) try { back = tunedOwn.Tune(homeMhz); if (!back) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch (Exception qx) { Noticed.Note(qx); }
                 ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2000); try { StartListener(); } catch (Exception qx) { Noticed.Note(qx); } });
                 try { WlSession.Free(Str(path, "conn"), back); } catch (Exception qx) { Noticed.Note(qx); }
+                if (over) Operator.Over("");
                 busy = false; stopAsked = false; Changed("session");
             }
         }
@@ -1405,6 +1493,7 @@ namespace CommsUnit
         }
         public static void Add(string kind, string text)
         {
+            text = Shares.Mask(text);
             // 3.46.3: progress ("subject: 35%") is one line, updated in place
             string prog = null;
             if (kind == "pat")

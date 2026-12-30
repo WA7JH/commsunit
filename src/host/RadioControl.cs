@@ -230,10 +230,10 @@ namespace CommsUnit
         }
         // Puts the radio in its data mode and reads it back. Returns null when it's there (or the radio can't be asked: then
         // the mode is left as it was set by hand), or why not.
-        public string DataMode(bool fm, RigMode was)
+        public string DataMode(bool fm, RigMode was, bool lsb = false)
         {
             if (!CanMode || was == null) return null;
-            var w = new RigMode { Mode = (byte)(fm ? 5 : 1), Data = 1, Filt = 1, Cmd26 = was.Cmd26 };
+            var w = new RigMode { Mode = (byte)(fm ? 5 : lsb ? 0 : 1), Data = 1, Filt = 1, Cmd26 = was.Cmd26 };
             if (was.Mode == w.Mode && was.Data > 0) return null;   // already there: keep the operator's filter
             SetMode(w); Thread.Sleep(60); var now = ReadMode();
             if (now == null || now.Mode != w.Mode || now.Data == 0) return "the radio didn't go to " + w.Name + (now == null ? "." : "; it's in " + now.Name + ".");

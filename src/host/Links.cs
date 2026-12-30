@@ -591,7 +591,8 @@ namespace CommsUnit
                 { "gw", IsGateway }, { "gwDecline", GwDeclined },
                 { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" || Program.Unattended },
                 { "objCall", IsNc ? (Settings.Get("ncObjCall") ?? "") : "" }, { "myObjCall", ObjectCall() ?? "" },
-                { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" }, { "gps", GpsFeed.ForLinks() } };
+                { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" }, { "gps", GpsFeed.ForLinks() },
+                { "op", Operator.ForLinks() }, { "held", WlMail.HeldForLinks() }, { "shares", Shares.ForLinks() } };
             Originate("status", "status", null, d, "s:" + MyId);
         }
         static Dictionary<string, object> Status(Dictionary<string, object> env, Dictionary<string, object> d, string via, int hops)
@@ -651,6 +652,7 @@ namespace CommsUnit
                 case "chatAck": OnChatAck(msg); return;
                 case "wlReq": OnWlReq(msg, origin); return;
                 case "wlResp": OnWlResp(msg); return;
+                case "shState": { var sd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (sd != null && J(sd, "to") == MyId && sd["args"] is Dictionary<string, object>) FormShares((Dictionary<string, object>)sd["args"]); return; }
                 case "wlFile": { var fd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (fd != null && origin != MyId) WlMail.OnSharedFile(fd, origin, J(msg, "on") ?? NameOf(origin)); return; }
                 case "wlState": { var wd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var ws = wd != null && wd.ContainsKey("state") ? wd["state"] as Dictionary<string, object> : null; if (ws != null && origin == NcId) WlMail.OnRemoteState(ws); return; }
                 case "isRel": OnIsRel(msg, origin); return;
@@ -1619,15 +1621,39 @@ namespace CommsUnit
         // ---- the shared Winlink mailbox (3.23): requests to the station holding it (Control Station), and its state to everyone
         static readonly Dictionary<string, ManualResetEventSlim> wlWait = new Dictionary<string, ManualResetEventSlim>();
         static readonly Dictionary<string, object> wlGot = new Dictionary<string, object>();
-        public static object WlCall(string op, Dictionary<string, object> args)
+        public static object WlCall(string op, Dictionary<string, object> args) { string to = NcId; if (!on || to == null || to == MyId) throw new Exception("No Control Station holds the mailbox."); return Ask(to, op, args, "Control Station (" + NameOf(to) + ")", null); }
+        // 3.77.0: SHARES requests go to the station that has the channel, the same way
+        public static object SvcCall(string to, string op, Dictionary<string, object> args) { if (!on || string.IsNullOrEmpty(to)) throw new Exception("Linking is off."); return Ask(to, op, args, NameOf(to), "shares"); }
+        public static void SvcTell(string to, string op, Dictionary<string, object> args) { if (on && !string.IsNullOrEmpty(to)) Originate("shState", "chat", null, new Dictionary<string, object> { { "to", to }, { "what", "a form's SHARES status" }, { "args", args } }, "sh:" + J(args, "id")); }
+        // Linked stations with SHARES set up, with their channel names
+        public static List<object> SharesStations()
         {
-            string to = NcId; if (!on || to == null || to == MyId) throw new Exception("No Control Station holds the mailbox.");
+            var hops = Hops(); var l = new List<object>(); lock (stations) foreach (var s in stations.Values) { object v; var x = s.TryGetValue("shares", out v) ? v as Dictionary<string, object> : null; if (x == null || J(s, "id") == MyId || L(s, "signedOff") > 0 || !hops.ContainsKey(J(s, "id"))) continue; l.Add(new Dictionary<string, object> { { "id", J(s, "id") }, { "name", J(s, "name") }, { "open", J(x, "open") == "True" }, { "only", J(x, "only") != "False" }, { "chans", (x["chans"] as System.Collections.IEnumerable ?? new object[0]).Cast<object>().ToList() } }); } return l;
+        }
+        public static Dictionary<string, string> StationNames() { var d = new Dictionary<string, string>(); lock (gate) foreach (var p in peers.Values) d[p.Id] = p.Name; lock (stations) foreach (var s in stations.Values) if (J(s, "id") != MyId) d[J(s, "id")] = J(s, "name") ?? J(s, "id"); return d; }
+        // The class of whoever is signed in at the Control Station: its rank, -1 when nobody signed in (the station's own license), -2 when nothing can be approved there
+        public static int NcClass() { Dictionary<string, object> s; lock (stations) if (NcId == null || !stations.TryGetValue(NcId, out s) || !s.ContainsKey("op")) return -2; var o = s["op"] as Dictionary<string, object>; return o == null ? -1 : J(o, "kind") == "support" || string.IsNullOrEmpty(J(o, "cls")) ? -2 : HamBands.Rank(J(o, "cls")); }
+        // 3.77.0: what became of a form that went to SHARES. Sent back, it's a draft again with the note.
+        public static Dictionary<string, object> FormShares(Dictionary<string, object> b)
+        {
+            string id = J(b, "id"), st = J(b, "state"); var f = FormById(id); if (f == null) return null; if (st == null) return f;
+            lock (formGate)
+            {
+                if (b.ContainsKey("data")) { f["dir"] = "out"; f["via"] = "sh"; f["from"] = MyId; f["fromName"] = MyName; f["ts"] = Jobs.Now(); f["type"] = J(b, "type"); f["subject"] = J(b, "subject") ?? ""; f["data"] = b["data"]; f["to"] = "sh:" + J(b, "ch"); f["toName"] = "SHARES, " + J(b, "ch"); f["acks"] = new List<string>(); f["reads"] = new List<string>(); f.Remove("shNote"); f.Remove("shAt"); }
+                else if (J(f, "via") != "sh") return f;
+                if (st == "back") { f["dir"] = "draft"; f["shNote"] = J(b, "note") ?? ""; f["to"] = ""; f["toName"] = ""; f.Remove("via"); f.Remove("shState"); }
+                else { f["shState"] = st; foreach (var k in new[] { "station", "stationName", "ch", "auto", "moved", "only", "tried" }) if (b.ContainsKey(k) && b[k] != null) f["sh_" + k] = b[k]; f["toName"] = "SHARES, " + J(b, "ch"); if (st == "sent") f["shAt"] = b.ContainsKey("at") ? b["at"] : Jobs.Now(); }
+            }
+            SaveForms(); FormEvent(f); return f;
+        }
+        static object Ask(string to, string op, Dictionary<string, object> args, string who, string svc)
+        {
             string rid = Guid.NewGuid().ToString("N").Substring(0, 12); var w = new ManualResetEventSlim(false);
             lock (wlWait) wlWait[rid] = w;
             try
             {
-                Originate("wlReq", "chat", null, new Dictionary<string, object> { { "to", to }, { "rid", rid }, { "op", op }, { "args", args ?? new Dictionary<string, object>() }, { "name", MyName } }, null);
-                if (!w.Wait(25000)) throw new Exception("Control Station (" + NameOf(to) + ") didn't answer. Check the link to it.");
+                Originate("wlReq", "chat", null, new Dictionary<string, object> { { "to", to }, { "rid", rid }, { "op", op }, { "args", args ?? new Dictionary<string, object>() }, { "name", MyName }, { "svc", svc } }, null);
+                if (!w.Wait(25000)) throw new Exception(who + " didn't answer. Check the link to it.");
                 object r; lock (wlWait) wlGot.TryGetValue(rid, out r);
                 var d = r as Dictionary<string, object>; object err;
                 if (d != null && d.TryGetValue("error", out err) && err != null) throw new Exception(Convert.ToString(err));
@@ -1642,7 +1668,7 @@ namespace CommsUnit
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Dictionary<string, object> res;
-                try { if (!WlMail.Holder) throw new Exception("This station doesn't hold the shared mailbox."); res = new Dictionary<string, object> { { "result", WlMail.Handle(op, args ?? new Dictionary<string, object>(), origin, name) } }; }
+                try { if (J(d, "svc") == "shares") res = new Dictionary<string, object> { { "result", Shares.From(op, args ?? new Dictionary<string, object>(), origin, name) } }; else if (!WlMail.Holder) throw new Exception("This station doesn't hold the shared mailbox."); else res = new Dictionary<string, object> { { "result", WlMail.Handle(op, args ?? new Dictionary<string, object>(), origin, name) } }; }
                 catch (Exception ex) { res = new Dictionary<string, object> { { "error", ex.Message } }; }
                 res["to"] = origin; res["rid"] = rid;
                 Originate("wlResp", "chat", null, res, null);

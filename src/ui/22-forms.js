@@ -437,7 +437,7 @@ const FORMS = {
     const status = f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
       : f.dir === 'out' ? `To <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}` : 'Draft: only on this station until you send it';
     let rc = '';
-    if (f.wlMid || f.via === 'wl') rc = this.wlBar(f); else if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
+    if (f.via === 'sh') rc = SHR.bar(f); else if (f.wlMid || f.via === 'wl') rc = this.wlBar(f); else if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
     let reply = '';
     if (def.reply) {
       const rs = f.dir === 'out' ? (f.replies || []) : f.reply ? [{by:f.replyBy, at:f.replyAt, reply:f.reply}] : [];
@@ -445,12 +445,12 @@ const FORMS = {
       else if (f.dir === 'in') { const now = new Date(); const rd = {'10n':this.myName || '', '10dt':localDay(now) + ' ' + now.toTimeString().slice(0, 5)}; reply = `<div class="fsec">Reply</div>` + this.grid(def.reply, rd, true, 'rp'); }
     }
     p.innerHTML = `<div class="fhead"><h2>${esc(def.title)}</h2><span class="st">${status}</span></div>${rc}<div class="fbody">${this.grid(def.fields, f.data || {}, edit)}${def.chart && !edit ? '<div class="fsec">Organization chart</div>' + orgChart((f.data || {})[def.chart]) : ''}${reply}</div>
-      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup><optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:240px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn primary save" id="fmSave" type="button">Save draft</button>` : ''}
+      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup>${SHR.options()}<optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:240px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn primary save" id="fmSave" type="button">Save draft</button>` : ''}
         ${f.dir === 'in' && def.reply && !f.reply ? '<button class="btn primary" id="fmReply" type="button">Send reply</button>' : ''}
         <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}<button class="btn" id="fmCancel" type="button">${edit ? 'Cancel' : 'Close'}</button>${edit ? `<div class="fwlnote" id="fmWlNote" hidden>${WLX.has(f.type) ? 'Winlink Express opens this one as a form.' : 'Winlink has no form like this one. Another CommsUnit opens it as a form; everyone else gets it as text.'}</div>` : ''}</div>`;
     if (edit && f.to) $('#fmTo').value = f.to;
     if (edit && this.asWas == null) this.asWas = JSON.stringify(this.collect());
-    if (edit) $('#fmTo').onchange = () => { const w = $('#fmTo').value === 'wl:', h = $('#fmPane .ffoot').offsetHeight; $('#fmWlTo').hidden = !w; $('#fmWlNote').hidden = !w; p.scrollTop += $('#fmPane .ffoot').offsetHeight - h; if (w) $('#fmWlTo').focus({preventScroll:true}); };   // the taller row doesn't cover the last boxes
+    if (edit) $('#fmTo').onchange = () => { $('#fmSend').textContent = /^sh:/.test($('#fmTo').value) ? 'Hand it to the SHARES Control Station' : 'Send'; const w = $('#fmTo').value === 'wl:', h = $('#fmPane .ffoot').offsetHeight; $('#fmWlTo').hidden = !w; $('#fmWlNote').hidden = !w; p.scrollTop += $('#fmPane .ffoot').offsetHeight - h; if (w) $('#fmWlTo').focus({preventScroll:true}); };   // the taller row doesn't cover the last boxes
   },
   // 3.74.0: Cancel, or Close on a form that can't be changed
   async cancel(){ if (this.cur && this.draft && JSON.stringify(this.collect()) !== this.asWas && !await ASK.yes(this.cur.id ? 'Close without saving? What you changed since the last save is lost.' : 'Close without saving? What you filled in is lost.', 'Close without saving')) return; this.blank(); },
@@ -531,6 +531,7 @@ const FORMS = {
   async save(send){
     const d = this.collect(), to = send ? $('#fmTo').value : '';
     if (send && !to) { toast('Choose who it goes to.', true); $('#fmTo').focus(); return; }
+    if (send && /^sh:/.test(to)) { await this.perAsk(d); return SHR.sendForm(d, to.slice(3)); }
     if (send && to === 'wl:') { await this.perAsk(d); return this.sendWinlink(d); }
     if (this.cur.type === '213' && send && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; }
     await this.perAsk(d);

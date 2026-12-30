@@ -178,6 +178,7 @@ namespace CommsUnit
                 if (r.Path.StartsWith("/wx/") || r.Path.StartsWith("/wxs/")) { Weather.Tile(r.Path, s); return; }
                 if (r.Path.StartsWith("/wxg/")) { Weather.SnowTile(r.Path, s); return; }
                 if (r.Path.StartsWith("/wxl/")) { Weather.LightningTile(r.Path, s); return; }
+                if (r.Method == "POST" && Operator.In) { var no = Operator.Deny() == null || r.Path == "/api/write" ? null : Operator.Blocks(r.Path, Body(r)); if (no != null) { SendJson(s, new Dictionary<string, object> { { "error", no } }, 400); return; } }
                 switch (r.Path)
                 {
                     case "/": Interlocked.Increment(ref Ui.PageLoads); Log.Write("Window loaded the page"); ServeIndex(s); return;
@@ -252,6 +253,24 @@ namespace CommsUnit
                     case "/api/trayjobs":
                         if (r.Method == "POST") { var ab = Body(r); TrayJobs.Answer(Str(ab, "id"), Str(ab, "path"), Str(ab, "error")); SendJson(s, Ok()); return; }
                         SendJson(s, new Dictionary<string, object> { { "jobs", TrayJobs.Take() }, { "saver", Saver.Wanted() } }); return;
+                    case "/api/operator":   // 3.77.0: who's at the keyboard
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); string a = Str(b, "action");
+                                if (a == "lookup") { SendJson(s, Operator.Lookup(Str(b, "call"))); return; }
+                                if (a == "in") Operator.SignIn(b); else if (a == "out") Operator.SignOut(); else if (a == "list") FccList.Download(); else if (a == "ask") Settings.Set("signAsk", Bool(b, "on") ? "true" : "false");
+                                else if (a == "gate") { double f; double.TryParse(Str(b, "mhz"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f); SendJson(s, new Dictionary<string, object> { { "gate", Operator.Gate(f, Str(b, "mode")) } }); return; }
+                                else if (a == "check") { SendJson(s, new Dictionary<string, object> { { "finds", MsgCheck.On ? MsgCheck.Find(Str(b, "text")) : new List<object>() } }); return; }
+                                else if (a == "msgCheck") Settings.Set("msgCheck", Bool(b, "on") ? "true" : "false");
+                            }
+                            var os = Operator.Get(); os["msgCheck"] = MsgCheck.On; SendJson(s, os); return;
+                        }
+                    case "/api/shares":
+                        {
+                            if (r.Method == "POST") { SendJson(s, Shares.Do(Body(r))); return; }
+                            SendJson(s, Shares.Get()); return;
+                        }
                     case "/api/ping": { var pong = Ok(); pong["boot"] = Program.BootId; SendJson(s, pong); return; }
                     case "/api/geofences":
                         {
@@ -896,6 +915,7 @@ namespace CommsUnit
                                     if (a == "delete") { Links.FormDelete(Str(b, "id")); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; }
                                     if (a == "winlink") { SendJson(s, Links.FormWinlink(b)); return; }
                                     if (a == "wlstate") { long at; long.TryParse(Str(b, "at"), out at); SendJson(s, Links.FormWlState(Str(b, "id"), Str(b, "box"), at)); return; }
+                                    if (a == "shares") { SendJson(s, Links.FormShares(b)); return; }
                                     if (a == "keep") { SendJson(s, Links.FormKeep(b)); return; }
                                     if (a == "replied") { SendJson(s, Links.FormReplied(Str(b, "id"), b.ContainsKey("reply") ? b["reply"] as Dictionary<string, object> : null)); return; }
                                     if (a == "deleteAll") { SendJson(s, new Dictionary<string, object> { { "count", Links.FormDeleteAll((b["ids"] as System.Collections.IEnumerable ?? new object[0]).Cast<object>().Select(x => Convert.ToString(x)).ToList()) } }); return; }

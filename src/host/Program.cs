@@ -240,7 +240,7 @@ namespace CommsUnit
             IsBeacon.Init();
             AprsIs.AutoStart();
             Adsb.AutoStart();
-            AcRegistry.Init();
+            AcRegistry.Init(); Shares.Init();
             Ais.AutoStart();
             Drones.AutoStart();
             Sdr.AutoStart();
@@ -368,6 +368,7 @@ namespace CommsUnit
         }
         public static void Write(string msg)
         {
+            msg = Shares.Mask(msg);
             try { lock (gate) File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "  " + msg + Environment.NewLine); } catch { }
             try { Console.WriteLine(msg); } catch { }
         }

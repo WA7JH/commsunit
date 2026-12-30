@@ -53,7 +53,7 @@ namespace CommsUnit
         // The buttons on the Network page.
         public static string Act(string what)
         {
-            bool needsNet = what == "aprsis" || what == "radar" || what == "alerts" || what == "faa" || what == "lightlist" || what == "igate" || what == "tiles";
+            bool needsNet = what == "aprsis" || what == "radar" || what == "alerts" || what == "faa" || what == "fcc" || what == "lightlist" || what == "igate" || what == "tiles";
             if (needsNet && OfflineMode) throw new Exception("Not available while you're working offline.");
             switch (what)
             {
@@ -61,6 +61,7 @@ namespace CommsUnit
                 case "radar": case "alerts": Weather.ForceRefresh(); return "Getting the latest weather";
                 case "tiles": return "Refreshing the map in view";
                 case "faa": AcRegistry.CheckNow(); return "Checking for a newer FAA registry";
+                case "fcc": FccList.Download(); return "Getting the FCC license list";
                 case "lightlist": ThreadPool.QueueUserWorkItem(_ => LightList.Refresh()); return "Checking for a newer Light List";
                 case "igate":
                     if (!Jobs.TncRunning) throw new Exception("Start the TNC first: Dire Wolf runs the igate.");
@@ -146,6 +147,7 @@ namespace CommsUnit
             rows.Add(Row("snow", "Snow on the ground (NOAA NOHRSC)", Svc2("snow", snUsed), snUsed ? "" : "Snow on the ground is off on the map", ""));
             rows.Add(Row("alerts", "Weather warnings (National Weather Service)", Svc2("alerts", Weather.AlertsUsed), Weather.AlertsUsed ? "" : "Warnings are off on the map", Weather.AlertsSaved()));
             var faa = Path.Combine(Program.AppDataDir, "faa-registry.tsv");
+            rows.Add(Row("fcc", "FCC license list", Svc2("fcc", FccList.Have || FccList.State == "downloading"), FccList.State == "downloading" ? "Downloading " + FccList.Detail : "For checking callsigns offline", FccList.Have ? "Dated " + FccList.Date : "Not downloaded"));
             rows.Add(Row("faa", "FAA aircraft registry", Svc2("faa", AcRegistry.State == "downloading" || File.Exists(faa)), AcRegistry.State == "downloading" ? "Downloading" : "Checked monthly", File.Exists(faa) ? "Saved " + Age(File.GetLastWriteTimeUtc(faa)) + ", " + (new FileInfo(faa).Length / 1048576.0).ToString("0") + " MB" : ""));
             rows.Add(Row("lightlist", "Coast Guard Light List (buoys and lights)", Svc2("lightlist", LightList.Count > 0 || LightList.State == "downloading"), LightList.State == "downloading" ? "Downloading " + LightList.Detail : LightList.Districts.Length > 0 ? "District " + LightList.Districts + ", checked weekly" : "", LightList.Count > 0 ? LightList.Count.ToString("N0") + " aids, saved " + Age(LightList.Fetched) : ""));
             foreach (var nm in Links.XferNames())

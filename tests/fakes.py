@@ -52,7 +52,7 @@ def buoy():
 class ArdopModem:
     """An ARDOP modem on two TCP ports (commands ending in CR; data as a length, ARQ, and bytes), with one gateway in range."""
     def __init__(self, port, burst=False, gateway='W7GW-10'):
-        self.burst, self.gateway, self.log, self.sent = burst, gateway, [], b''; self.cmd = self.dat = None; self.up = False; self.ls = []; self.set = {}
+        self.burst, self.gateway, self.log, self.sent = burst, gateway, [], b''; self.cmd = self.dat = None; self.up = False; self.ls = []; self.set = {}; self.quiet = 30
         for p, f in ((port, self._cmds), (port + 1, self._data)):
             s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.1', p)); s.listen(1); self.ls.append(s); threading.Thread(target=f, args=(s,), daemon=True).start()
 
@@ -94,7 +94,7 @@ class ArdopModem:
 
     def _dial(self, to):
         self.say('NEWSTATE ISS'); self.say('PTT TRUE'); time.sleep(.6); self.say('PTT FALSE')
-        if to != self.gateway: time.sleep(30); self.say('NEWSTATE DISC'); return
+        if to != self.gateway: time.sleep(self.quiet); self.say('NEWSTATE DISC'); return
         self.up = True; self.say('CONNECTED ' + to + ' 500')
         if self.burst: self.say('STATUS BURST-STREAM CONNECTED'); self.say('SPEED TX BURST 16QAM 2400')
         self.tell(b'HELLO')

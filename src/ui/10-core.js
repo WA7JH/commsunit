@@ -127,6 +127,12 @@ function connectEvents(){
     if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'wl'){ WLM.onEvent(ev); return; }
+    if (ev.type === 'operator'){ OPR.onState(ev.state); return; }
+    if (ev.type === 'fcc'){ OPR.onFcc(ev.fcc); return; }
+    if (ev.type === 'oplog'){ if (OPR.st) (OPR.st.log = OPR.st.log || []).unshift(ev.e); return; }
+    if (ev.type === 'shares'){ clearTimeout(SHR.t); SHR.t = setTimeout(() => SHR.load(), 150); return; }
+    if (ev.type === 'sharesSaid'){ SHR.onSaid(ev); return; }
+    if (ev.type === 'sharesNew'){ SHR.onNew(ev); return; }
     if (ev.type === 'wlsess'){ WLM.sessLine(ev.line); return; }
     if (ev.type === 'aprsShare'){ APRSP.show(ev); WLM.status && WLM.status().then(() => { WLM.renderStat(); if (typeof CONN !== 'undefined') CONN.render(); }).catch(() => {}); return; }
     if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
@@ -354,6 +360,7 @@ function go(page, sure){
   if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); GOKIT.load(); PACK.load(); }
   if (page==='gpx') gxRefresh();
   if (page==='net') NET.load();
+  if (page==='shares') SHR.load();
   if (page==='packet') api('/api/agw', {action:'open'}).then(() => PT.load(), QUIET);   // links to the radios, so the page can list them
   if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);
   if (page==='heard') renderHeard();

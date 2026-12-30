@@ -361,6 +361,10 @@ td .call{font-family:var(--display);font-weight:600;font-size:14.5px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .offdlg{background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:12px;padding:22px 24px;max-width:480px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 .offdlg::backdrop{background:rgba(0,0,0,.45)}
+.opdlg{max-width:620px;width:94vw}.opdlg h2{margin:0 0 12px}.opkinds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.opkinds button{text-align:left;padding:12px 14px;border-radius:9px;border:2px solid var(--line2);background:var(--raised);color:var(--ink);font:inherit;cursor:pointer;display:grid;gap:2px}.opkinds button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-tint)}.opkinds span{color:var(--muted);font-size:13px}.oplog{max-height:220px;overflow:auto;font-size:13px;margin-top:8px}.oplog div{padding:3px 0}
+.txdlg{max-width:620px;width:94vw;background:#8E1B14;color:#fff;border:3px solid #fff}.txdlg::backdrop{background:rgba(60,0,0,.7)}.txstop{display:flex;align-items:center;gap:14px;font:700 40px var(--display);letter-spacing:.06em}.txdlg h2{margin:10px 0 6px;font-size:23px;color:#fff}#txL{font-size:18px;font-weight:600}#txD{margin-top:6px;font-size:16px}.txdlg .btn{background:#fff;color:#5E0F0A;border-color:#fff;font-weight:700}.txdlg .btn.ghost{background:transparent;color:#fff}.txdlg .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.mcf{border-left:4px solid var(--warn);padding:4px 0 4px 12px;margin:10px 0}.mcf.stop{border-color:var(--red)}mark{background:#6B4A12;color:#FFE7B0;border-radius:3px;padding:0 3px}.mcbox{margin:0 18px 18px;padding:12px 14px;border:1px solid var(--line2);border-radius:8px}.mcbox h3{margin:0 0 6px;font-size:15px}
+.shitem{border:1px solid var(--line2);border-radius:10px;padding:12px 14px;margin:0 0 10px;display:grid;gap:10px}.shbody{white-space:pre-wrap;background:var(--well);padding:10px 12px;border-radius:8px;margin:0;font:13px/1.45 var(--mono);max-height:300px;overflow:auto}.shrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}.shrow select{width:auto}.shform{display:grid;gap:12px;max-width:620px}.shform .hint{margin:4px 0 0}.shplan th{text-align:left;font-size:12.5px;color:var(--muted);padding:4px}.shplan td{padding:3px 4px}#sharesPage{display:grid;gap:14px}#sharesPage .panel{margin:0}
 .simcap{position:absolute;left:50%;top:var(--mtop,12px);transform:translateX(-50%);z-index:1200;max-width:min(860px,86%);background:rgba(10,15,19,.88);color:#F4F7F9;border:1px solid rgba(105,190,40,.55);border-radius:12px;padding:12px 18px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;text-align:center}
 .simcap b{display:block;font:600 13px/1.3 var(--display);color:var(--accent);margin-bottom:4px;letter-spacing:.02em}
 .simcap span{font:500 18px/1.4 var(--body)}
@@ -1028,6 +1032,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
   <button class="nav" data-go="chat" hidden id="navChat"><svg viewBox="0 0 24 24"><path d="M4 6h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2.5h-6v-1"/></svg><span>CommsUnit chat</span><i class="badge" id="chatBadge"></i></button>
   <button class="nav" data-go="forms"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span>Forms</span><i class="badge" id="formBadge"></i></button>
   <button class="nav" data-go="winlink"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/></svg><span>Winlink</span><i class="badge" id="wlBadge"></i></button>
+  <button class="nav" data-go="shares" hidden id="navShares"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 10a4 4 0 0 1 6 0M10.5 12.5a2 2 0 0 1 3 0"/></svg><span>SHARES</span><i class="badge" id="shBadge"></i></button>
   <button class="nav" data-go="messages"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Messages</span><i class="badge" id="msgBadge"></i></button>
   <button class="nav" data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4l6 2 5-2v14l-5 2-6-2-5 2V6z"/><path d="M9 4v14M15 6v14"/></svg><span>Map</span></button>
   <button class="nav" data-go="weather"><svg viewBox="0 0 24 24"><path d="M12 3v11"/><circle cx="12" cy="17" r="3.2"/><path d="M15 6h3M15 9h2M15 12h3"/></svg><span>Weather station</span></button>
@@ -1728,7 +1733,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
     </div>
 
     <div class="panel" id="connPanel">
-      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option><option value="dronesusb">Drone receiver (Remote ID, ESP32-S3)</option><option value="aprssdr">APRS, receive only, from an SDR (no license needed)</option></optgroup><optgroup label="A feed or link"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="drones">Drones feed (Remote ID)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option><option value="gps">GPS receiver (position and time)</option></optgroup></select></span></h2>
+      <h2>Connections <span class="act"><select id="connAdd" aria-label="Add a connection" style="width:auto;min-width:210px;font-weight:600"><option value="">＋ Add a connection…</option><optgroup label="A radio on this computer"><option value="aprs">APRS</option><option value="data">Winlink or Packet</option><option value="sdr">SDR receiver (ADS-B, AIS)</option><option value="dronesusb">Drone receiver (Remote ID, ESP32-S3)</option><option value="aprssdr">APRS, receive only, from an SDR (no license needed)</option></optgroup><optgroup label="Not amateur radio"><option value="shares">SHARES (authorized users only)</option></optgroup><optgroup label="A feed or link"><option value="isrx">APRS-IS, receive only (no license needed)</option><option value="internet">APRS-IS, send and receive (amateur license)</option><option value="adsb">Aircraft feed (ADS-B)</option><option value="ais">Ships feed (AIS)</option><option value="drones">Drones feed (Remote ID)</option><option value="link">Another CommsUnit</option><option value="wx">Weather station</option><option value="gps">GPS receiver (position and time)</option></optgroup></select></span></h2>
       <p class="muted small" id="connIntro" style="margin:-4px 0 10px">A connection is a radio, how it connects (a radio sound modem, a TNC, or direct to the radio) and what it's for: APRS, Winlink or Packet; ADS-B or AIS for an SDR; Remote ID for a drone receiver. A radio CommsUnit can tune can share functions; any other radio has one.</p>
       <div id="connNotice" class="note" hidden style="margin-bottom:10px"></div>
       <div id="connFresh" role="status"></div>
@@ -2354,6 +2359,8 @@ section[data-page="map"].on{margin:-10px -12px 0}
     </ul>
   </div>
 </section>
+<section data-page="shares" data-title="SHARES" data-sub="HF for national security and emergency preparedness, apart from amateur radio"><div id="sharesPage"></div></section>
+
 <section data-page="net" data-title="Network" data-sub="Your internet and local connections, and what's saved for when the internet is down">
   <div class="panel offcard" id="offCard">
     <button type="button" class="switch" id="offSwitch" role="switch" aria-checked="false" aria-labelledby="offTitle"><span></span></button>
@@ -2882,6 +2889,12 @@ function connectEvents(){
     if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
     if (ev.type === 'wl'){ WLM.onEvent(ev); return; }
+    if (ev.type === 'operator'){ OPR.onState(ev.state); return; }
+    if (ev.type === 'fcc'){ OPR.onFcc(ev.fcc); return; }
+    if (ev.type === 'oplog'){ if (OPR.st) (OPR.st.log = OPR.st.log || []).unshift(ev.e); return; }
+    if (ev.type === 'shares'){ clearTimeout(SHR.t); SHR.t = setTimeout(() => SHR.load(), 150); return; }
+    if (ev.type === 'sharesSaid'){ SHR.onSaid(ev); return; }
+    if (ev.type === 'sharesNew'){ SHR.onNew(ev); return; }
     if (ev.type === 'wlsess'){ WLM.sessLine(ev.line); return; }
     if (ev.type === 'aprsShare'){ APRSP.show(ev); WLM.status && WLM.status().then(() => { WLM.renderStat(); if (typeof CONN !== 'undefined') CONN.render(); }).catch(() => {}); return; }
     if (ev.type === 'hl'){ HL.onEntry(ev.entry, !!ev.remote); return; }
@@ -3109,6 +3122,7 @@ function go(page, sure){
   if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); GOKIT.load(); PACK.load(); }
   if (page==='gpx') gxRefresh();
   if (page==='net') NET.load();
+  if (page==='shares') SHR.load();
   if (page==='packet') api('/api/agw', {action:'open'}).then(() => PT.load(), QUIET);   // links to the radios, so the page can list them
   if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);
   if (page==='heard') renderHeard();
@@ -6311,6 +6325,7 @@ const CONN = {
     if (typeof DRONES !== 'undefined' && DRONES.cfg && DRONES.cfg.url) { const c = DRONES.cfg; out.push(card('Drones', 'Remote ID', 'From ' + esc(DRONES.listHost()), 'radio:Drones (Remote ID)', c.netState === 'error' ? `<span class="bad">● ${esc(c.netDetail)}</span>` : c.netState === 'connected' ? `<span class="ok">● Connected</span> <span>${DRONES.heard('Network list')}</span>` : '<span>○ Connecting…</span>', c.netState === 'error')); }
     if (typeof GPSF !== 'undefined') out.push(GPSF.card(card));
     if ($('#wxsOn') && $('#wxsOn').checked) out.push(card('Weather', 'Tempest', 'Your Tempest, read over your own network', 'page:weather'));
+    const sr = typeof SHR !== 'undefined' && SHR.st; if (sr && sr.started) out.push(card('SHARES', 'SHARES', esc(sr.radio || 'No radio picked') + ' · ' + sr.chans.length + ' channel name' + (sr.chans.length === 1 ? '' : 's'), 'page:shares', sr.open ? '<span class="ok">● Open</span>' : '<span>○ Closed until someone enters the SHARES call sign</span>'));
     return out.join('');
   },
   render(){
@@ -6976,6 +6991,7 @@ $('#connPanel').addEventListener('change', e => {
 });
 $('#connAdd').onchange = async () => {
   const v = $('#connAdd').value; $('#connAdd').value = '';
+  if (v === 'shares') { SHR.want = true; $('#navShares').hidden = false; go('shares'); return; }
   if (v === 'sdr' || v === 'adsb') { CFM.show('radio'); CFM.openSection(v === 'sdr' ? 'SDR receivers' : 'Aircraft (ADS-B)'); return; }
   if (v === 'aprssdr') { CFM.show('radio'); CFM.openSection('APRS from an SDR'); SDRUI.load(); return; }
   if (v === 'ais') { CFM.show('radio'); CFM.openSection('Ships (AIS)'); return; }
@@ -9148,7 +9164,7 @@ const FORMS = {
     const status = f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
       : f.dir === 'out' ? `To <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}` : 'Draft: only on this station until you send it';
     let rc = '';
-    if (f.wlMid || f.via === 'wl') rc = this.wlBar(f); else if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
+    if (f.via === 'sh') rc = SHR.bar(f); else if (f.wlMid || f.via === 'wl') rc = this.wlBar(f); else if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
     let reply = '';
     if (def.reply) {
       const rs = f.dir === 'out' ? (f.replies || []) : f.reply ? [{by:f.replyBy, at:f.replyAt, reply:f.reply}] : [];
@@ -9156,12 +9172,12 @@ const FORMS = {
       else if (f.dir === 'in') { const now = new Date(); const rd = {'10n':this.myName || '', '10dt':localDay(now) + ' ' + now.toTimeString().slice(0, 5)}; reply = `<div class="fsec">Reply</div>` + this.grid(def.reply, rd, true, 'rp'); }
     }
     p.innerHTML = `<div class="fhead"><h2>${esc(def.title)}</h2><span class="st">${status}</span></div>${rc}<div class="fbody">${this.grid(def.fields, f.data || {}, edit)}${def.chart && !edit ? '<div class="fsec">Organization chart</div>' + orgChart((f.data || {})[def.chart]) : ''}${reply}</div>
-      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup><optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:240px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn primary save" id="fmSave" type="button">Save draft</button>` : ''}
+      <div class="ffoot">${edit ? `<label class="small" style="display:flex;gap:6px;align-items:center">Send to <select id="fmTo"><option value="">Choose…</option><optgroup label="Linked CommsUnits"><option value="*">Everyone (every linked CommsUnit)</option>${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.call ? ' (' + esc(s.call) + ')' : ''}${s.reach == null ? ' · not reachable now' : ''}</option>`).join('')}</optgroup>${SHR.options()}<optgroup label="Winlink"><option value="wl:">Winlink: to callsigns or addresses…</option></optgroup></select></label><input id="fmWlTo" class="mono" placeholder="Callsigns or addresses, comma between" style="width:240px" hidden aria-label="Winlink: to"><button class="btn primary" id="fmSend" type="button">Send</button><button class="btn primary save" id="fmSave" type="button">Save draft</button>` : ''}
         ${f.dir === 'in' && def.reply && !f.reply ? '<button class="btn primary" id="fmReply" type="button">Send reply</button>' : ''}
         <span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button>${!edit ? '<button class="btn ghost" id="fmCopy" type="button" title="Start a new draft with the same entries">Copy to a new form</button>' : ''}${f.id ? `<button class="btn ghost" id="fmDel" type="button">Delete</button>` : ''}<button class="btn" id="fmCancel" type="button">${edit ? 'Cancel' : 'Close'}</button>${edit ? `<div class="fwlnote" id="fmWlNote" hidden>${WLX.has(f.type) ? 'Winlink Express opens this one as a form.' : 'Winlink has no form like this one. Another CommsUnit opens it as a form; everyone else gets it as text.'}</div>` : ''}</div>`;
     if (edit && f.to) $('#fmTo').value = f.to;
     if (edit && this.asWas == null) this.asWas = JSON.stringify(this.collect());
-    if (edit) $('#fmTo').onchange = () => { const w = $('#fmTo').value === 'wl:', h = $('#fmPane .ffoot').offsetHeight; $('#fmWlTo').hidden = !w; $('#fmWlNote').hidden = !w; p.scrollTop += $('#fmPane .ffoot').offsetHeight - h; if (w) $('#fmWlTo').focus({preventScroll:true}); };   // the taller row doesn't cover the last boxes
+    if (edit) $('#fmTo').onchange = () => { $('#fmSend').textContent = /^sh:/.test($('#fmTo').value) ? 'Hand it to the SHARES Control Station' : 'Send'; const w = $('#fmTo').value === 'wl:', h = $('#fmPane .ffoot').offsetHeight; $('#fmWlTo').hidden = !w; $('#fmWlNote').hidden = !w; p.scrollTop += $('#fmPane .ffoot').offsetHeight - h; if (w) $('#fmWlTo').focus({preventScroll:true}); };   // the taller row doesn't cover the last boxes
   },
   // 3.74.0: Cancel, or Close on a form that can't be changed
   async cancel(){ if (this.cur && this.draft && JSON.stringify(this.collect()) !== this.asWas && !await ASK.yes(this.cur.id ? 'Close without saving? What you changed since the last save is lost.' : 'Close without saving? What you filled in is lost.', 'Close without saving')) return; this.blank(); },
@@ -9242,6 +9258,7 @@ const FORMS = {
   async save(send){
     const d = this.collect(), to = send ? $('#fmTo').value : '';
     if (send && !to) { toast('Choose who it goes to.', true); $('#fmTo').focus(); return; }
+    if (send && /^sh:/.test(to)) { await this.perAsk(d); return SHR.sendForm(d, to.slice(3)); }
     if (send && to === 'wl:') { await this.perAsk(d); return this.sendWinlink(d); }
     if (this.cur.type === '213' && send && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; }
     await this.perAsk(d);
@@ -14188,6 +14205,245 @@ async function listenTick(){
   $$('[data-lv]').forEach(b => b.onclick = () => { useSound(b.dataset.lv, null); finderClose(); loadAdapters(); });
 }
 
+/* ---- 3.77.0: who's at the keyboard, the license warning, and the message check */
+const OPR = {
+  st:null, kind:'radio', lic:null, own:'', auto:'',
+  get op(){ return (this.st || {}).op || null; },
+  POS:['Communications Unit Leader', 'Communications Technician', 'Radio Operator', 'Message Center Manager', 'Incident Commander', 'Planning Section Chief', 'Logistics Section Chief', 'Operations Section Chief', 'Shelter Manager', 'Public Information Officer', 'Safety Officer', 'Liaison Officer'],
+  init(){
+    $('#nightBtn').insertAdjacentHTML('beforebegin', '<button class="chip" id="chipOp" type="button" title="Who is at the keyboard"><i></i><span>Sign in</span></button>');
+    $('#clockMenu').insertAdjacentHTML('beforebegin', '<div class="note bad" id="overBar" role="status" hidden style="margin:0;border-radius:0;font-weight:700;text-align:center;background:#7A1712;color:#fff"></div><div class="note warn" id="heldBar" role="status" hidden style="margin:0;border-radius:0"></div>');
+    document.body.insertAdjacentHTML('beforeend', `<dialog id="opDlg" class="offdlg opdlg" aria-labelledby="opT"><form id="opForm" method="dialog"></form></dialog>
+      <dialog id="txDlg" class="offdlg txdlg" aria-labelledby="txT" aria-describedby="txD"><div class="txstop"><svg width="50" height="45" viewBox="0 0 56 50" aria-hidden="true"><path d="M28 3 54 47H2Z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M28 18v14" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="28" cy="40" r="3" fill="#fff"/></svg><span>STOP</span></div><h2 id="txT"></h2><div id="txL"></div><div id="txD"></div><div class="row" style="gap:10px;margin-top:18px;flex-wrap:wrap"><button class="btn" type="button" data-tx="dont">Don't TX</button><button class="btn" type="button" data-tx="hold"></button><button class="btn ghost" type="button" data-tx="any">TX anyway</button></div></dialog>
+      <dialog id="mcDlg" class="offdlg" aria-labelledby="mcT" style="max-width:600px;width:92vw"><h2 id="mcT" style="margin:0 0 4px">Look at this before it goes</h2><p class="hint" style="margin:0 0 12px">CommsUnit looks for common problems and can miss some. You decide.</p><div id="mcL"></div><label class="l" for="mcWhy" style="margin-top:12px">Why it should go as it is</label><input id="mcWhy" type="text" maxlength="200" data-nosave autocomplete="off" style="width:100%"><div class="row" style="justify-content:flex-end;gap:10px;margin-top:14px"><button class="btn" id="mcGo" type="button">Submit it anyway</button><button class="btn primary" id="mcBack" type="button">Go back and change it</button></div></dialog>`);
+    $('#chipOp').onclick = () => this.open(); $('#opForm').onsubmit = e => { e.preventDefault(); this.signIn(); };
+    $('#opForm').addEventListener('click', e => this.click(e)); $('#opForm').addEventListener('input', e => this.input(e));
+    $('#heldBar').onclick = async e => { if (e.target.closest('[data-opnc]')) { await NC.act('become', true); go('winlink'); setTimeout(() => WLM.showList('review'), 1500); } else if (e.target.closest('[data-oprev]')) { go('winlink'); WLM.showList('review'); } else if (e.target.closest('[data-opno]')) { this.later = this.heldSig; this.held(); } };
+    this.load().then(() => { if (this.st && this.st.ask && !this.op) setTimeout(() => { if (!document.querySelector('dialog[open]') && !$('#wizard.show')) this.open(); }, 1200); }); setInterval(() => this.held(), 5000);
+  },
+  async load(){ try { this.st = await api('/api/operator'); } catch(e){ QUIET(e); } this.paint(); },
+  onState(s){ this.st = Object.assign(this.st || {}, s); this.paint(); if ($('#opDlg').open) this.render(); if (typeof WLM !== 'undefined' && WLM.on()) WLM.load(); },
+  paint(){
+    const o = this.op, c = $('#chipOp'); if (!c) return; c.querySelector('span').textContent = o ? o.name : 'Sign in'; c.classList.toggle('ok', !!o);
+    c.title = o ? o.name + ', ' + o.pos + '. ' + (o.kind === 'support' ? 'Support' : 'Radio operator' + (o.call ? ', ' + o.call + ', ' + o.cls : ', no amateur callsign')) + '. Click to sign out or change.' : 'Nobody is signed in. Click to sign in.';
+    const b = $('#overBar'), v = (this.st || {}).over; b.hidden = !v; b.textContent = v ? 'Transmitting outside your license: ' + v : ''; this.held();
+  },
+  // messages that wait for a class this operator has, here or at a linked station
+  held(){
+    const b = $('#heldBar'); if (!b) return; const o = this.op, R = ['Novice', 'Technician', 'General', 'Advanced', 'Extra'], r = o && o.kind === 'radio' ? R.indexOf(o.cls) : -1, d = (typeof LINK !== 'undefined' && LINK.d) || {}, nc = d.nc;
+    const l = r < 0 || (nc && nc.me) ? [] : (d.stations || []).filter(s => s.held && s.reach != null && R.indexOf(s.held.need) <= r && !(nc && R.indexOf(((d.stations.find(x => x.id === nc.id) || {}).op || {}).cls) >= R.indexOf(s.held.need))), s = l[0];
+    this.heldSig = s ? s.id + s.held.n : ''; b.hidden = !s || this.later === this.heldSig; if (b.hidden) { b.dataset.h = ''; return; }
+    const h = `<b>${s.held.n} message${s.held.n === 1 ? ' needs' : 's need'} your license class.</b> ${esc((s.op && s.op.name) || 'The operator')} at ${esc(s.name)} is holding ${s.held.n === 1 ? 'it' : 'them'} for ${esc(s.held.need)} class. ${nc ? 'Ask ' + esc(nc.name) + ' for the Control Station to check and send ' + (s.held.n === 1 ? 'it' : 'them') + '.' : 'Become the Control Station, and you check and send ' + (s.held.n === 1 ? 'it' : 'them') + `. They keep working. <button class="btn sm primary" type="button" data-opnc>Become the Control Station</button>`} <button class="btn sm ghost" type="button" data-opno>Not now</button>`;
+    if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
+  },
+  open(){ this.kind = 'radio'; this.lic = null; this.own = ''; this.auto = ''; this.render(); if (!$('#opDlg').open) $('#opDlg').showModal(); const f = $('#opCall'); if (f) f.focus(); },
+  render(){
+    const o = this.op, f = $('#opForm'), s = this.st || {}, fcc = s.fcc || {};
+    if (o) {
+      const can = o.kind === 'support' ? 'Write any message or form. A radio operator checks it and sends it.' : !o.call ? 'Ham connections are off. Other connections, such as SHARES, follow their own rules.' : o.cls === 'Technician' || o.cls === 'Novice' ? 'VHF and UHF, and data on part of 10 meters. For most HF, CommsUnit stops you first and offers to hold the message.' : o.cls === 'Extra' ? 'Every amateur band.' : 'Most of the amateur bands. CommsUnit stops you first outside your class.';
+      f.innerHTML = `<h2 id="opT">Signed in: ${esc(o.name)}</h2><p style="margin:0 0 4px">${esc(o.pos)}. ${o.kind === 'support' ? 'Support' : 'Radio operator'}${o.call ? ', ' + esc(o.call) + ', ' + esc(o.cls) : ''}</p><p class="muted" style="margin:0 0 14px">${can}</p>
+        <details style="margin-bottom:14px"><summary>Operators log</summary><div class="oplog">${(s.log || []).map(l => `<div><span class="mono muted">${esc(new Date(l.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}))}</span> <b>${esc(l.who)}</b> ${esc(l.what)}${l.at ? ' <span class="muted">(' + esc(l.at) + ')</span>' : ''}</div>`).join('') || 'Nothing yet.'}</div></details>
+        <div class="row" style="justify-content:flex-end;gap:10px"><button class="btn" type="button" data-op="out">Sign out</button><button class="btn primary" type="button" data-op="close">Close</button></div>`; return;
+    }
+    const k = this.kind, L = this.lic, v = id => ($('#' + id) || {}).value || '', keep = {c:v('opCall'), n:v('opName'), p:v('opPos')}, foc = document.activeElement && document.activeElement.id;
+    f.innerHTML = `<h2 id="opT">Who's at the keyboard?</h2>
+      <div class="opkinds" role="group" aria-label="How you're operating"><button type="button" data-kind="radio" aria-pressed="${k === 'radio'}"><b>Radio operator (RADO)</b><span>You run the radios</span></button><button type="button" data-kind="support" aria-pressed="${k === 'support'}"><b>Support</b><span>You write, and a radio operator sends</span></button></div>
+      ${k === 'radio' ? `<label class="l" for="opCall">Amateur callsign</label><input id="opCall" autocomplete="off" data-nosave placeholder="Like W7ABC" style="text-transform:uppercase;max-width:220px"><p class="hint" style="margin:4px 0 10px">No amateur license? Leave it empty. Ham connections stay off while you're signed in.</p>
+        ${L && L.found && L.cls && !L.expired ? `<div class="note tip"><b>${esc(L.cls)} class</b>${L.exp ? ', good until ' + esc(L.exp) : ''}. ${L.src === 'list' ? 'From the FCC list on this computer, dated ' + esc(L.listDate) + '.' : 'Looked up online.'}</div>` : L && L.looks ? `<div class="note warn"><b>${L.expired ? 'The license expired ' + esc(L.exp) : L.found ? 'No operator class on this license' : L.listDate ? 'Not on the FCC list from ' + esc(L.listDate) : 'It couldn\'t be looked up'}</b><div style="margin:4px 0 8px">${L.found ? '' : 'It may be new, or from another country. Check the spelling, then pick'}${L.found ? 'Pick' : ''} your license class.</div><div class="row" role="group" aria-label="License class" style="gap:6px;flex-wrap:wrap">${['Technician', 'General', 'Advanced', 'Extra'].map(c => `<button type="button" class="btn sm${this.own === c ? ' primary' : ''}" data-cls="${c}" aria-pressed="${this.own === c}">${c}</button>`).join('')}</div><div class="hint" style="margin-top:8px">On your honor. The log says you gave it, and CommsUnit checks it when the list is updated.</div></div>` : ''}` : '<p class="hint" style="margin:0 0 10px">You can write anything. A radio operator checks it and sends it.</p>'}
+      <div class="grid g2" style="gap:12px;margin-top:10px"><div><label class="l" for="opName">Name</label><input id="opName" autocomplete="off" data-nosave maxlength="60"></div><div><label class="l" for="opPos">Position</label><input id="opPos" list="opPosL" autocomplete="off" data-nosave maxlength="60" placeholder="Pick one or type it"><datalist id="opPosL">${this.POS.map(p => `<option value="${p}"></option>`).join('')}</datalist></div></div>
+      ${k === 'radio' ? `<p class="hint" id="opFcc" style="margin:12px 0 0">${this.fccLine(fcc)}</p>` : ''}
+      <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn ghost" type="button" data-op="close">Not now</button><button class="btn primary" type="submit" id="opGo">Sign in</button></div>`;
+    if ($('#opCall')) $('#opCall').value = keep.c; $('#opName').value = keep.n; $('#opPos').value = keep.p; const el = foc && $('#' + foc); if (el && el.closest('#opForm')) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } this.ready();
+  },
+  fccLine(f){ return f.state === 'downloading' ? 'Getting the FCC license list: ' + esc(f.detail || '') : f.have ? `FCC license list on this computer: ${esc(f.date)}. <a href="#" data-op="list">Get a newer one</a>` : `${f.state === 'error' ? esc(f.detail) + ' ' : 'To check callsigns without internet, get the FCC license list ahead of time. It\'s a large download. '}<a href="#" data-op="list">Get the FCC list</a>`; },
+  onFcc(f){ if (this.st) this.st.fcc = f; const el = $('#opFcc'); if (el) el.innerHTML = this.fccLine(f); if (f.state === 'ready' && $('#opCall') && $('#opCall').value) this.look(); },
+  ready(){ const g = $('#opGo'); if (!g) return; const c = $('#opCall') ? $('#opCall').value.trim() : '', L = this.lic, ok = !c || (L && L.looks && L.call === c.toUpperCase().split('-')[0] && ((L.found && L.cls && !L.expired) || this.own)); g.disabled = !(ok && $('#opName').value.trim() && $('#opPos').value.trim()); },
+  input(e){ if (e.target.id === 'opCall') { clearTimeout(this.t); this.own = ''; this.t = setTimeout(() => this.look(), 450); } this.ready(); },
+  async look(){
+    const c = ($('#opCall') || {value:''}).value.trim().toUpperCase(); if (!c) { if (this.lic) { this.lic = null; this.render(); } return; }
+    let r; try { r = await api('/api/operator', {action:'lookup', call:c}); } catch(e){ return; } if (!$('#opCall') || $('#opCall').value.trim().toUpperCase() !== c) return;
+    const n = $('#opName'); if (!n.value || n.value === this.auto) { n.value = r.found && !r.club ? r.name : ''; this.auto = n.value; } this.lic = r; this.render();
+  },
+  async click(e){
+    const k = e.target.closest('[data-kind]'), c = e.target.closest('[data-cls]'), o = e.target.closest('[data-op]');
+    if (k) { this.kind = k.dataset.kind; this.lic = null; this.own = ''; this.render(); if (this.kind === 'radio' && $('#opCall').value) this.look(); }
+    else if (c) { this.own = c.dataset.cls; this.render(); }
+    else if (o) { e.preventDefault(); const a = o.dataset.op; if (a === 'close') $('#opDlg').close(); else try { this.st = await api('/api/operator', {action:a}); this.paint(); if (a === 'out') this.open(); } catch(x){ toast(x.message, true); } }
+  },
+  async signIn(){
+    try { this.st = await api('/api/operator', {action:'in', kind:this.kind, call:$('#opCall') ? $('#opCall').value : '', cls:this.own, name:$('#opName').value, pos:$('#opPos').value}); this.paint(); $('#opDlg').close(); toast('Signed in: ' + this.op.name + '.'); if (typeof WLM !== 'undefined') WLM.status(); }
+    catch(e){ toast(e.message, true); }
+  },
+  // ---- the license warning. Resolves to dont, hold or any.
+  warn(g){
+    return new Promise(res => {
+      const d = $('#txDlg'), band = g.why === 'band'; $('#txT').textContent = band ? 'This isn\'t an amateur frequency' : 'Your license doesn\'t cover this frequency';
+      $('#txL').textContent = g.at + (band ? '' : '. You are ' + (/^[AE]/.test(g.cls) ? 'an ' : 'a ') + g.cls + '. It needs ' + g.need + '.'); $('#txD').textContent = band ? 'No ham license covers it. On SHARES? Use the SHARES page.' : 'Transmit only in an emergency. This will be logged.';
+      const b = k => d.querySelector(`[data-tx="${k}"]`); b('hold').textContent = band ? 'Hold' : 'Hold for higher class'; b('any').hidden = band; let done = false; const end = v => { if (done) return; done = true; d.onclose = null; if (d.open) d.close(); res(v); };
+      ['dont', 'hold', 'any'].forEach(k => { b(k).onclick = () => end(k); }); d.onclose = () => end('dont'); d.showModal(); b('hold').focus();
+    });
+  },
+  // Before a radio session: nothing to ask, or what the operator chose
+  async gate(args){
+    const g = await WLM.call0('gate', {path:args.path, url:args.url}); if (!g) return args; if (g.why !== 'class' && g.why !== 'band') throw new Error(g.text);
+    const v = await this.warn(g); if (v === 'any') return Object.assign({}, args, {any:true});
+    if (v === 'hold') { const r = await WLM.call0('hold', {need:g.need || '', at:g.at}); WLM.load(); WLM.status(); throw new Error(r.held ? `Held: ${r.held} message${r.held === 1 ? '' : 's'}. Find ${r.held === 1 ? 'it' : 'them'} under Waiting for review.` : 'Nothing was sent. The Outbox is empty.'); }
+    WLM.call0('dontTx', {at:g.at}).catch(() => {}); throw new Error('Not sent. It\'s still in the Outbox.');
+  },
+  // ---- the message check, before a message is submitted. Resolves to the reason, or throws when they go back to change it.
+  finds(l, hits){ return l.map(f => `<div class="mcf${f.stop ? ' stop' : ''}"><b>${esc(f.t)}</b>${hits !== false && (f.hits || []).length ? ': <mark>' + f.hits.map(esc).join('</mark>, <mark>') + '</mark>' : ''}<div>${esc(f.why)}</div><div class="muted">Try: ${esc(f.fix)}</div></div>`).join(''); },
+  async check(text){
+    let r; try { r = await api('/api/operator', {action:'check', text}); } catch(e){ QUIET(e); return ''; } if (!(r.finds || []).length) return '';
+    return new Promise((res, rej) => {
+      const d = $('#mcDlg'), y = $('#mcWhy'); $('#mcL').innerHTML = this.finds(r.finds); y.value = ''; $('#mcGo').disabled = true; y.oninput = () => { $('#mcGo').disabled = !y.value.trim(); }; let done = false;
+      const end = ok => { if (done) return; done = true; d.onclose = null; if (d.open) d.close(); ok ? res(y.value.trim()) : rej(new Error('Not sent. Change it, then send it again.')); };
+      $('#mcGo').onclick = () => end(true); $('#mcBack').onclick = () => end(false); d.onclose = () => end(false); d.showModal(); $('#mcBack').focus();
+    });
+  },
+  mark(text, finds){ let h = esc(text); const all = [...new Set((finds || []).flatMap(f => f.hits || []))].filter(x => x.length > 2).sort((a, b) => b.length - a.length); if (!all.length) return h; return h.replace(new RegExp(all.map(x => esc(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'), m => '<mark>' + m + '</mark>'); }
+};
+// Every message this station writes goes by the check, and every radio session by the license warning.
+WLM.call0 = WLM.call;
+WLM.call = async function(op, args){
+  if (op === 'compose') { const reason = await OPR.check((args.subject || '') + '\n' + (args.body || '')); args = Object.assign({}, args, {reason, who:OPR.op ? OPR.op.name + ', ' + OPR.op.pos : ''}); }
+  if (op === 'connect' && !this.remote) args = await OPR.gate(args);
+  return this.call0(op, args);
+};
+// The Control Station's review: what was found, who wrote it and why, and Life safety
+const WLREAD0 = WLM.renderRead;
+WLM.renderRead = function(){
+  WLREAD0.call(this); const m = this.cur; if (!m || m.box !== 'review') return; const b = $('#wlPane .wlbody'); if (!b) return; b.innerHTML = OPR.mark(m.body || '', m.finds);
+  const h = m.held && m.held.need ? `<div class="note warn wlnote">Held for ${esc(m.held.need)} class or higher${m.held.at ? ': ' + esc(m.held.at) : ''}.</div>` : '';
+  b.insertAdjacentHTML('afterend', `<div class="mcbox">${m.who ? `<p style="margin:0 0 8px">Written by <b>${esc(m.who)}</b></p>` : ''}${(m.finds || []).length ? '<h3>Look at this before it goes</h3>' + OPR.finds(m.finds, false) : '<b>Nothing found. You decide.</b><div class="hint">CommsUnit looks for common problems and can miss some.</div>'}${m.reason ? `<p style="margin:10px 0 0"><b>Writer's reason:</b> ${esc(m.reason)}</p>` : ''}</div>`); if (h) b.insertAdjacentHTML('beforebegin', h);
+};
+const WLACTS0 = WLM.renderActs;
+WLM.renderActs = function(){
+  WLACTS0.call(this); const m = this.cur, el = $('#wlActs'); if (!m || !el || m.box !== 'review' || !this.st || this.st.remote) return; const a = el.querySelector('[data-wla="approve"]'), d = el.querySelector('[data-wla="decline"]'); if (!a) return;
+  d.textContent = 'Send back with a note'; if (!el.querySelector('[data-wla="life"]')) d.insertAdjacentHTML('afterend', '<button class="btn sm danger" data-wla="life" title="For immediate safety of life or property. It goes right away when the internet is up, and the log says so.">Life safety: send now</button>');
+  if (m.cant) { a.disabled = true; a.title = m.cant; const l = el.querySelector('[data-wla="life"]'); l.disabled = true; l.title = m.cant; }
+};
+const WLACT0 = WLM.act;
+WLM.act = async function(a){
+  if (a === 'life') { if (!await ASK.yes('Send this for life safety? It skips the wait. The log will say so.', 'Send now')) return; try { await this.call('approve', {mid:this.cur.mid, life:true}); toast('Sent on its way, for life safety.'); await this.showList(); } catch(e){ toast(e.message, true); } return; }
+  if (a === 'decline') { const why = await ASK.text('What should they change? They see this note.', ''); if (why === null) return; try { await this.call('decline', {mid:this.cur.mid, why}); await this.showList(); } catch(e){ toast(e.message, true); } return; }
+  return WLACT0.call(this, a);
+};
+/* ---- 3.77.0: SHARES: a connection with its own call sign and channel plan */
+const SHR = {
+  st:null, edit:null, freq:false, open_:{}, pick:{}, MODES:[['varahf', 'VARA HF'], ['ardop', 'ARDOP'], ['varafm', 'VARA FM'], ['packet', 'Packet']],
+  on(){ return $('section[data-page="shares"]').classList.contains('on'); },
+  init(){
+    const p = $('#sharesPage'); p.addEventListener('click', e => this.click(e)); p.addEventListener('change', e => this.change(e)); p.addEventListener('submit', e => { e.preventDefault(); this.submit(e.target); });
+    this.load(); setInterval(() => { if (this.on()) this.load(); }, 15000);
+  },
+  async load(){ try { this.st = await api('/api/shares'); } catch(e){ QUIET(e); return; } $('#navShares').hidden = !(this.st.set || this.st.started) && !this.want; const n = (this.st.queue || []).filter(q => q.state === 'review' || (q.state === 'ready' && q.held)).length; $('#shBadge').textContent = n || ''; this.render(); },
+  async run(b, ok){ try { this.st = await api('/api/shares', b); if (ok) toast(ok); this.render(true); return true; } catch(e){ toast(e.message, true); this.load(); return false; } },
+  onSaid(ev){ if (this.st) { this.st.said = ev.text; this.st.sending = ev.sending; } const s = $('#shSaid'); if (s) s.textContent = ev.text; },
+  onNew(ev){ toast(ev.failed ? 'SHARES: no answer for the form from ' + ev.from + '. It\'s waiting for you.' : 'SHARES: a form from ' + ev.from + ', for ' + ev.ch + (ev.review ? '. Review it on the SHARES page.' : '.'), !!ev.failed); this.load(); },
+  // ---- the page
+  render(force){
+    const s = this.st, p = $('#sharesPage'); if (!s || !p) return; if (typeof CONN !== 'undefined' && $('#feedList') && this.sig !== s.set + '|' + s.open + '|' + s.radio) { this.sig = s.set + '|' + s.open + '|' + s.radio; CONN.render(); }
+    if (!force && p.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+    const warn = '<div class="note bad" style="font-weight:700">SHARES is for authorized users only!</div>', chan = c => esc(c.name) + (c.when ? ', ' + esc(c.when) : '');
+    if (!s.started) { p.innerHTML = warn + this.setupForm(s); return; }
+    if (s.set && !s.open) {
+      const w = (s.queue || []).filter(q => q.state === 'review' || q.state === 'ready');
+      p.innerHTML = warn + `<div class="panel"><h2>SHARES is closed</h2><p style="margin:0 0 12px">${w.length ? w.length + (w.length === 1 ? ' form is' : ' forms are') + ' waiting. ' : ''}Enter this station's SHARES call sign to open it. It stays open until you sign out.</p><form data-f="unlock" class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div><label class="l" for="shKey">SHARES call sign</label><input id="shKey" type="password" autocomplete="off" data-nosave></div><button class="btn primary" type="submit">Open SHARES</button></form>${s.help ? `<p class="hint" style="margin:12px 0 0">Need help? ${esc(s.help)}</p>` : ''}</div>`; return;
+    }
+    const plan = s.plan || [], busy = !!s.sending, q = (s.queue || []).filter(x => ['review', 'ready', 'sending'].includes(x.state)), done = (s.queue || []).filter(x => ['sent', 'back', 'moved'].includes(x.state)).slice(0, 12);
+    const tries = x => (x.tries || []).slice(-4).map(t => { const c = plan.find(y => y.id === t.chan); return `<div class="small muted">${esc(t.at)} ${c ? chan(c) : ''}: ${t.ok ? 'sent' : esc(t.why)}</div>`; }).join('');
+    const item = x => {
+      const mine = plan.filter(c => c.name.toLowerCase() === x.ch.toLowerCase()), tried = (x.tries || []).map(t => t.chan), next = mine.find(c => !tried.includes(c.id)) || mine[0], cur = mine.find(c => c.id === this.pick[x.id]) || next, rd = x.id in this.open_ ? this.open_[x.id] : x.state === 'review', far = (s.far || []).filter(f => f.open);
+      return `<div class="shitem" data-id="${esc(x.id)}"><div class="row" style="gap:10px;flex-wrap:wrap"><div style="flex:1 1 260px"><b>${esc(x.subject)}</b><div class="small muted">From ${esc(x.fromName)}${x.by ? ' (' + esc(x.by) + ')' : ''}, for ${esc(x.ch)}${x.movedFrom ? ', moved here by ' + esc(x.movedFrom) : ''}</div></div><span class="chip">${x.state === 'review' ? 'Review it' : x.state === 'sending' ? 'Going out' : x.held ? 'Not sent yet' : 'Ready'}</span><button class="btn sm ghost" type="button" data-a="read" aria-expanded="${rd}">${rd ? 'Close it' : 'Read it'}</button></div>
+        ${rd ? `<pre class="shbody">${OPR.mark(x.body || '', x.finds)}</pre>${(x.finds || []).length ? OPR.finds(x.finds, false) : ''}` : ''}
+        ${x.state === 'review' ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" data-a="approve">Approve</button><button class="btn" type="button" data-a="back">Send back</button></div>` : ''}
+        ${x.state === 'ready' ? `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><div><label class="l" for="shc_${x.id}">Frequency for ${esc(x.ch)}</label><select id="shc_${x.id}" data-pick>${mine.map(c => `<option value="${c.id}"${cur && c.id === cur.id ? ' selected' : ''}>${chan(c)}${tried.includes(c.id) ? ' (tried)' : ''}</option>`).join('')}</select></div><button class="btn" type="button" data-a="listen"${busy ? ' disabled' : ''}>Listen</button><button class="btn primary" type="button" data-a="send"${busy || !cur ? ' disabled' : ''}>Send on ${cur ? chan(cur) : 'SHARES'}</button></div>` : ''}
+        ${x.state === 'sending' ? '' : `<details><summary class="small">Move it to another channel or station</summary><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px;align-items:flex-end"><div><label class="l" for="shm_${x.id}">Channel</label><select id="shm_${x.id}">${s.chans.filter(c => c !== x.ch).map(c => `<option value="|${esc(c)}">${esc(c)}, this station</option>`).join('')}${far.map(f => f.chans.map(c => `<option value="${esc(f.id)}|${esc(c)}">${esc(c)}, ${esc(f.name)}</option>`).join('')).join('')}</select></div><button class="btn sm" type="button" data-a="move">Move it</button></div>${(s.far || []).some(f => !f.open) ? `<p class="hint" style="margin:6px 0 0">Nobody has SHARES open at ${(s.far || []).filter(f => !f.open).map(f => esc(f.name)).join(', ')}.</p>` : ''}</details>`}${tries(x)}</div>`;
+    };
+    p.innerHTML = warn + `<div class="panel"><h2>Forms to send <span class="act"><button class="btn sm ghost" type="button" data-a="lock">Close SHARES</button></span></h2>
+        <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:10px"><div class="note tip" id="shSaid" role="status" style="flex:1 1 300px;margin:0">${esc(s.said || 'SHARES is open.')}</div>${busy ? '<button class="btn danger" type="button" data-a="stop">Stop</button>' : s.listening ? '<button class="btn" type="button" data-a="unlisten">Stop listening</button>' : ''}</div>
+        ${s.note ? `<div class="note warn"><b>From whoever set this up:</b> <span style="white-space:pre-line">${esc(s.note)}</span></div>` : ''}${q.map(item).join('') || '<p class="muted" style="margin:0">Nothing is waiting. To send a form, fill it in on the Forms page and pick a SHARES channel under Send to.</p>'}
+        ${done.length ? `<details style="margin-top:12px"><summary class="small">Earlier</summary>${done.map(x => `<div class="small" style="padding:4px 0">${esc(x.subject)}, from ${esc(x.fromName)}: ${x.state === 'sent' ? 'sent on ' + esc(x.ch) + ', ' + new Date(x.sentAt).toLocaleString() : x.state === 'back' ? 'sent back' : 'moved to ' + esc(x.movedTo || '')} <a href="#" data-forget="${esc(x.id)}">Remove</a></div>`).join('')}</details>` : ''}</div>
+      ${(s.inbox || []).length ? `<div class="panel"><h2>Received on SHARES</h2>${s.inbox.map(m => `<details data-mid="${esc(m.mid)}"><summary>${esc(m.subject || '(no subject)')} <span class="small muted">from ${esc(m.from)}, ${new Date(m.ts).toLocaleString()}</span></summary><pre class="shbody">Opening…</pre></details>`).join('')}</div>` : ''}
+      <div class="grid g2" style="align-items:start"><div class="panel"><h2>Forms from linked CommsUnits</h2>${(s.stations || []).map(x => `<div class="shrow"><span>${esc(x.name)}</span><select data-rv="${esc(x.id)}" aria-label="Forms from ${esc(x.name)}"><option value="each">Review each one first</option><option value="always"${x.rv === 'always' ? ' selected' : ''}>Always allow</option></select></div>`).join('') || '<p class="muted" style="margin:0">No linked CommsUnits yet.</p>'}
+        <p class="hint">Always allow: CommsUnit listens, then sends by itself, trying each frequency for that channel once. You can stop it. A CommsUnit you link later starts at Review each one first.</p><label class="check"><input type="checkbox" data-only${s.only ? ' checked' : ''}> <span><b>Only this station can change the channel</b></span></label><p class="hint" style="margin:4px 0 0">${s.only ? 'Linked stations can ask for a channel by name. They can\'t change it after that.' : 'A linked operator who enters the SHARES call sign can move their own form to another channel.'}</p></div>
+      ${this.readyBox(s, plan, chan, busy)}</div>${this.planBox(s, plan, chan)}
+      <details class="panel" id="shSetup"><summary><b>Radio and call sign</b></summary>${this.setupForm(s)}<button class="btn sm danger" type="button" data-a="remove" style="margin-top:12px">Remove SHARES from this computer</button></details>`;
+  },
+  setupForm(s){
+    const w = [...new Map((s.ways || []).map(x => [x.conn, x])).values()], kinds = c => (s.ways || []).filter(x => x.conn === c).map(x => ({varahf:'VARA HF', varafm:'VARA FM', ardop:'ARDOP', packet:'packet'}[x.kind])).join(', ');
+    return `<div class="${s.started ? '' : 'panel'}">${s.started ? '' : '<h2>Set up SHARES</h2>'}<form data-f="setup" class="shform"><p class="muted" style="margin:0">Your organization gives you the call sign, the frequencies and who to call. They stay encrypted on this computer. Linked CommsUnits see channel names only.</p>
+      <div><label class="l" for="shCall">This station's SHARES call sign</label><input id="shCall" type="password" autocomplete="off" data-nosave placeholder="${s.started ? 'Leave empty to keep it' : ''}"><p class="hint">It's also the key: whoever enters it at this station can use SHARES. It goes out over the air, so it keeps people from wandering in but isn't a real password.</p></div>
+      <div><label class="l" for="shOrg">Organization</label><input id="shOrg" autocomplete="off" data-nosave maxlength="80" value="${esc(s.org || '')}"></div>
+      <div><label class="l" for="shConn">Radio</label><select id="shConn" data-nosave><option value="">Choose…</option>${w.map(x => `<option value="${esc(x.conn)}"${x.conn === s.conn ? ' selected' : ''}>${esc(x.name.replace(/^.*? on /, ''))} (${esc(kinds(x.conn))})</option>`).join('')}</select><p class="hint">${w.length ? 'A radio that\'s set up for Winlink under Connections. CommsUnit tunes it for each call and puts it back after.' : 'No radio is ready for this. Under Connections, set one up for Winlink by VARA HF or ARDOP first.'} The radio has to be able to transmit on your SHARES frequencies.</p></div>
+      <div><label class="l" for="shPw">Winlink password for the SHARES call sign, if it has one</label><input id="shPw" type="password" autocomplete="off" data-nosave></div>
+      <label class="check"><input type="checkbox" id="shOk" data-nosave${s.started ? ' checked' : ''}> My organization is authorized for SHARES</label><div><button class="btn primary" type="submit">${s.started ? 'Save' : 'Next: the channel plan'}</button></div></form></div>`;
+  },
+  planBox(s, plan, chan){
+    const e = this.edit || (plan.length ? null : [{}]);
+    if (e) { this.edit = e; const td = (k, v, w, ph) => `<td><input data-k="${k}" value="${esc(v == null ? '' : v)}" data-nosave autocomplete="off" aria-label="${ph}" placeholder="${ph}" style="width:${w}px"></td>`;
+      return `<div class="panel"><h2>Channel plan</h2><form data-f="plan"><p class="hint" style="margin-top:0">From your SHARES ICS 217 or 205. Name each channel for its purpose, like State EOC. For a day and a night frequency, use the same name twice.</p><div style="overflow:auto"><table class="shplan"><thead><tr><th>Name</th><th>When</th><th>MHz</th><th>Sideband</th><th>Data mode</th><th>Station to call</th><th>Send mail to</th><th></th></tr></thead><tbody>${e.map((c, i) => `<tr data-i="${i}" data-id="${esc(c.id || '')}">${td('name', c.name, 130, 'State EOC')}${td('when', c.when, 70, 'Day')}${td('mhz', c.mhz, 90, 'MHz')}<td><select data-k="sb" data-nosave aria-label="Sideband"><option>USB</option><option${c.sb === 'LSB' ? ' selected' : ''}>LSB</option></select></td><td><select data-k="mode" data-nosave aria-label="Data mode">${this.MODES.map(([k, n]) => `<option value="${k}"${c.mode === k ? ' selected' : ''}>${n}</option>`).join('')}</select></td>${td('gw', c.gw, 100, 'Call sign')}${td('to', c.to && c.to !== c.gw ? c.to : '', 150, 'Same station')}<td><button class="btn sm ghost" type="button" data-prm="${i}" aria-label="Remove this row">✕</button></td></tr>`).join('')}</tbody></table></div><div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" type="button" data-a="padd">Add a channel</button><span style="flex:1"></span>${plan.length ? '<button class="btn" type="button" data-a="pcancel">Cancel</button>' : ''}<button class="btn primary" type="submit">Save the plan</button></div></form></div>`; }
+    return `<div class="panel"><h2>Channel plan <span class="act"><button class="btn sm ghost" type="button" data-a="freq" aria-pressed="${this.freq}">${this.freq ? 'Hide' : 'Show'} frequencies</button> <button class="btn sm" type="button" data-a="pedit">Change</button></span></h2>${plan.map(c => `<div class="shrow"><span><b>${chan(c)}</b>${this.freq ? ` <span class="mono">${esc(Number(c.mhz).toFixed(4))} MHz ${esc(c.sb)}</span>` : ''} <span class="small muted">${esc((this.MODES.find(m => m[0] === c.mode) || [])[1] || '')}</span></span><span class="small ${c.test ? (c.testOk ? 'ok' : 'bad') : 'muted'}">${c.test ? (c.testOk ? '✓ Answered ' : '✕ No answer ') + esc(c.test) : 'Not tested'}</span></div>`).join('')}</div>`;
+  },
+  // so it works on a day when whoever set it up isn't there
+  readyBox(s, plan, chan, busy){
+    const un = plan.filter(c => !c.testOk).length, days = s.tested ? Math.floor((Date.now() - new Date(s.tested + 'T00:00').getTime()) / 864e5) : -1;
+    return `<div class="panel"><h2>Leave it ready for others</h2><p class="hint" style="margin-top:0">For a day when you aren't here.</p><b>1. Test each channel</b><p class="hint" style="margin:2px 0 6px">It connects and sends nothing.${days > 30 ? ` <span class="bad">The last good test was ${days} days ago. Test again.</span>` : ''}</p><div class="row" style="gap:6px;flex-wrap:wrap">${plan.map(c => `<button class="btn sm${c.testOk ? ' ghost' : ''}" type="button" data-test="${c.id}"${busy ? ' disabled' : ''}>${c.testOk ? '✓ ' : ''}${chan(c)}</button>`).join('')}</div>
+      <form data-f="note" class="shform" style="margin-top:14px"><div><label class="l" for="shNote">2. What to do if nothing works</label><textarea id="shNote" rows="3" data-nosave>${esc(s.note || '')}</textarea></div><div><label class="l" for="shHelp">Who to call for help</label><input id="shHelp" data-nosave autocomplete="off" value="${esc(s.help || '')}"></div><div><button class="btn sm" type="submit">Save</button></div></form>
+      <div style="margin-top:14px"><b>3. Print the card</b><p class="hint" style="margin:2px 0 6px">Steps for the desk. No frequencies and no call sign.</p><button class="btn sm" type="button" data-a="card">Print the card</button></div><div style="margin-top:14px"><b>4. Close it</b><p class="hint" style="margin:2px 0 6px">${un ? un + ' channel' + (un === 1 ? ' hasn\'t' : 's haven\'t') + ' answered yet. ' : ''}The next operator opens it with the SHARES call sign.</p><button class="btn sm" type="button" data-a="lock">Close SHARES</button></div></div>`;
+  },
+  card(){
+    const s = this.st, w = window.open('', '_blank'); if (!w) { toast('The window was blocked. Allow pop-ups for CommsUnit.', true); return; } const st = [['Turn on the power supply, then the radio.', 'Leave the radio\'s knobs alone. CommsUnit sets them.'], ['Open CommsUnit and sign in.', 'Pick <b>Radio operator</b>. Type your name and position. No ham callsign? Leave it empty.'], ['Click <b>Forms</b>, then the form you need.', 'Usually ICS 213. Fill it in. Under <b>Send to</b>, pick the SHARES channel by name, then send it.'], ['On the SHARES page, enter the SHARES call sign.', 'It asks once. Your supervisor has it.'], ['Click <b>Send</b> and watch the screen.', 'If it says "No answer", pick the next one and send again. That\'s normal.'], ['When it says <b>Sent</b>, you\'re done.', 'Write the time on your ICS 214.']];
+    w.document.write(`<!doctype html><title>Send a form on SHARES</title><style>body{font:16px/1.4 Arial,sans-serif;margin:40px auto;max-width:680px;color:#111}h1{margin:0 0 4px}.r{border:3px solid #A32018;color:#A32018;font-weight:700;padding:10px 14px;margin:18px 0}ol{padding-left:28px}li{margin:0 0 12px;font-size:18px;font-weight:600}li div{font-size:15px;font-weight:400}.b{border:2px solid #111;padding:12px 14px;white-space:pre-line}</style><h1>Send a form on SHARES</h1><div>${esc(LINKNAME())}${s.radio ? ', ' + esc(s.radio) : ''}</div><div class="r">SHARES is for authorized users only!</div><ol>${st.map(x => `<li>${x[0]}<div>${x[1]}</div></li>`).join('')}</ol><div class="b"><b>If nothing works</b>\n${esc(s.note || 'Try again later. Bands change through the day.')}</div><p><b>Call for help:</b> ${esc(s.help || '____________________________')}</p><p style="font-size:13px">Don't write the SHARES call sign or any frequency on this card.<br>Printed ${new Date().toLocaleDateString()}.${s.tested ? ' Last good test ' + esc(s.tested) + '.' : ''}</p>`); w.document.close(); setTimeout(() => w.print(), 300);
+  },
+  grab(){ return $$('#sharesPage .shplan tbody tr').map(r => { const o = {id:r.dataset.id}; r.querySelectorAll('[data-k]').forEach(i => { o[i.dataset.k] = i.value.trim(); }); return o; }); },
+  async click(e){
+    const t = e.target, id = (t.closest('[data-id]') || {dataset:{}}).dataset.id, f = t.closest('[data-forget]'), x = t.closest('[data-test]'), r = t.closest('[data-prm]'), sum = t.closest('details[data-mid] > summary');
+    if (f) { e.preventDefault(); return this.run({action:'forget', id:f.dataset.forget}); } if (x) return this.run({action:'test', chan:x.dataset.test}); if (r) { this.edit = this.grab().filter((_, i) => i !== +r.dataset.prm); if (!this.edit.length) this.edit = [{}]; return this.render(true); }
+    if (sum) { const d = sum.parentNode; try { const m = await api('/api/shares', {action:'read', mid:d.dataset.mid}); d.querySelector('pre').textContent = m.body; } catch(x2){ toast(x2.message, true); } return; }
+    const b = t.closest('[data-a]'); if (!b) return; const a = b.dataset.a, chan = () => ($('#shc_' + id) || {}).value;
+    if (a === 'read') { const q = this.st.queue.find(y => y.id === id); this.open_[id] = !(id in this.open_ ? this.open_[id] : q.state === 'review'); return this.render(true); }
+    if (a === 'freq') { this.freq = !this.freq; return this.render(true); } if (a === 'pedit') { this.edit = this.st.plan.map(c => ({...c})); return this.render(true); } if (a === 'pcancel') { this.edit = null; return this.render(true); } if (a === 'padd') { this.edit = this.grab().concat({}); return this.render(true); }
+    if (a === 'card') return this.card(); if (a === 'approve') { this.open_[id] = false; return this.run({action:a, id}, 'Approved. Listen, then send.'); }
+    if (a === 'back') { const note = await ASK.text('What should they change? They see this note.', ''); if (note === null) return; return this.run({action:a, id, note}, 'Sent back.'); }
+    if (a === 'move') { const v = ($('#shm_' + id) || {}).value || ''; if (!v) { toast('There\'s no other channel to move it to.', true); return; } const [station, ch] = v.split('|'); return this.run({action:a, id, station, ch}, 'Moved.'); }
+    if (a === 'send' || a === 'listen') return this.run({action:a, id, chan:chan()});
+    if (a === 'remove') { if (!await ASK.yes('Remove SHARES from this computer? The channel plan and the call sign are deleted. Forms already sent stay on the Forms page.', 'Remove SHARES')) return; this.edit = null; return this.run({action:a}); }
+    return this.run({action:a});
+  },
+  change(e){ const t = e.target; if (t.dataset.rv) this.run({action:'options', station:t.dataset.rv, rv:t.value}); else if (t.hasAttribute('data-only')) this.run({action:'options', only:t.checked}); else if (t.hasAttribute('data-pick')) { this.pick[t.closest('[data-id]').dataset.id] = t.value; t.blur(); this.render(true); } },
+  async submit(f){
+    const k = f.dataset.f; if (k === 'unlock') { if (await this.run({action:'unlock', call:$('#shKey').value}, 'SHARES is open.')) return; const i = $('#shKey'); if (i) { i.value = ''; i.focus(); } }
+    if (k === 'setup') this.run({action:'setup', call:$('#shCall').value, org:$('#shOrg').value, conn:$('#shConn').value, pw:$('#shPw').value, ok:$('#shOk').checked}, 'Saved.');
+    if (k === 'plan') { const l = this.grab().filter(c => c.name || c.mhz || c.gw); this.edit = l.length ? l : [{}]; if (await this.run({action:'plan', plan:l}, 'Channel plan saved.')) { this.edit = null; this.render(true); } }
+    if (k === 'note') this.run({action:'options', note:$('#shNote').value, help:$('#shHelp').value}, 'Saved.');
+  },
+  // ---- the Forms page: SHARES channels in the Send to list, by name
+  chans(){ const s = this.st || {}, m = new Map(); if (s.set) s.chans.forEach(c => m.set(c.toLowerCase(), {ch:c, at:'this station', open:s.open})); (s.far || []).forEach(f => f.chans.forEach(c => { const k = c.toLowerCase(), o = m.get(k); if (!o || (!o.open && f.open)) m.set(k, {ch:c, at:f.name, open:f.open}); })); return [...m.values()].sort((a, b) => a.ch.localeCompare(b.ch)); },
+  options(){ const l = this.chans(); return l.length ? `<optgroup label="SHARES channels">${l.map(c => `<option value="sh:${esc(c.ch)}">${esc(c.ch)}${c.open ? '' : ' · SHARES not open yet'}</option>`).join('')}</optgroup>` : ''; },
+  async sendForm(d, ch){
+    const F = FORMS, f = F.cur; if (f.type === '213' && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; } const b = $('#fmSend'); if (b.disabled) return; b.disabled = true;
+    try {
+      const m = await F.wlMessage(f.type, d), subject = F.subject(f.type, d); if (d[INC.key(f.type)]) { INC.cur = d[INC.key(f.type)]; INC.keep(); }
+      const reason = await OPR.check(m.subject + '\n' + m.body), r = await api('/api/forms', {action:'save', id:f.id || '', type:f.type, subject, data:d, to:''}); await api('/api/forms', {action:'shares', id:r.id, type:f.type, subject, data:d, ch, state:'review'});
+      let g; try { g = await api('/api/shares', {action:'submit', id:r.id, ch, subject:m.subject, body:m.body + (reason ? '\n\n[Flagged. Reason: ' + reason + ']' : ''), files:m.files}); } catch(e){ await api('/api/forms', {action:'shares', id:r.id, state:'back', note:''}); throw e; }
+      const l = (await api('/api/forms')).list.find(x => x.id === r.id); F.onEvent(l); F.box = 'out'; F.open(r.id, true); const here = g.station === (this.st || {}).me; toast(here ? 'It\'s on the SHARES page.' : 'Handed to the SHARES Control Station at ' + g.name + '.'); if (here && !(OPR.op && OPR.op.kind === 'support')) { await this.load(); go('shares'); }
+    } catch(e){ toast(e.message, true); b.disabled = false; }
+  },
+  bar(f){
+    const s = f.shState, w = f.sh_stationName ? esc(f.sh_stationName) : 'the SHARES Control Station', at = f.shAt ? new Date(f.shAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12:false}) : '';
+    if (s === 'sent') return `<div class="fwl ok"><span>Sent on SHARES at <b>${at}</b>, to <b>${esc(f.sh_ch || '')}</b>${f.sh_auto ? '' : ', by ' + w}.</span></div>`; if (f.dir !== 'out') return '';
+    const t = s === 'sending' ? 'Going out on SHARES now.' : s === 'review' ? 'Waiting for the SHARES Control Station (' + w + '). They\'ll review it first.' : 'Waiting for the SHARES Control Station (' + w + '). They pick the frequency and send it.';
+    return `<div class="fwl"><span>${f.sh_moved ? 'Moved to <b>' + esc(f.sh_ch) + '</b>, ' + w + '. ' : ''}${t} Channel: <b>${esc(f.sh_ch || f.toName || '')}</b>.${f.sh_tried ? ' Last try, ' + esc(f.sh_tried) : ''}</span>${s === 'sending' ? '' : `${f.sh_only === false ? '<button class="btn sm" type="button" data-shre>Change the channel</button>' : ''}<button class="btn sm ghost" type="button" data-shback title="It's a draft again.">Take it back</button>`}</div>`;
+  },
+  async formClick(e){
+    const f = FORMS.cur; if (!f) return; if (e.target.closest('[data-shback]')) { try { FORMS.onEvent(await api('/api/shares', {action:'takeBack', id:f.id, station:f.sh_station || ''})); FORMS.box = 'draft'; FORMS.open(f.id, true); toast('It\'s a draft again.'); } catch(x){ toast(x.message, true); } }
+    if (e.target.closest('[data-shre]')) { const st = (this.st.far || []).find(x => x.id === f.sh_station), l = (st ? st.chans : this.st.chans || []).filter(c => c !== f.sh_ch), ch = await ASK.text('Which channel? ' + l.join(', '), l[0] || ''); if (!ch) return; const call = await ASK.text('Enter the SHARES call sign for ' + (f.sh_stationName || 'that station') + '.', ''); if (!call) return; try { await api('/api/shares', {action:'rechan', id:f.id, station:f.sh_station, ch, call}); toast('Moved to ' + ch + '.'); } catch(x){ toast(x.message, true); } }
+  }
+};
+function LINKNAME(){ return ((typeof LINK !== 'undefined' && LINK.d) || {}).name || MY.call || 'CommsUnit'; }
+$('#fmPane').addEventListener('click', e => SHR.formClick(e));
+OPR.init(); SHR.init();
 /* ================================================ FIRST-RUN SETUP */
 // 3.60.0: what the station is for (setting "purpose"), picked in first-time setup or under Configuration. Empty shows everything.
 const PURPOSE = {
