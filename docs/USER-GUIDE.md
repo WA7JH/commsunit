@@ -147,7 +147,7 @@ Clicking a callsign almost anywhere opens it on the map.
 Click **Sign in** at the top. There's no password: people sign in on their honor, and the operators log keeps who was here. If nobody signs in, CommsUnit works under the station's own callsign, as before.
 
 - **Radio operator (RADO):** type your amateur callsign. Your name and license class are filled in from the FCC list on this computer, or looked up online. If your callsign isn't found, pick your class; the log says you gave it, and CommsUnit checks it when the list is updated. Without a callsign, ham connections are off while you're signed in.
-- **Support:** you write messages and forms, and a radio operator checks and sends them. You can't transmit. Beacons, digipeating and other things that run by themselves keep going under the station's license.
+- **Support:** you write messages and forms, and a radio operator checks and sends them. You can also add objects to the map, and a licensed station sends them. You can't transmit. Beacons, digipeating and other things that run by themselves keep going under the station's license.
 - **The FCC license list** lets this work without internet. Get it ahead of time from the sign-in window or the Network page. It's a large download.
 - **Outside your license class**, a red window stops a Winlink radio session before it starts: **Don't TX** leaves the mail in the Outbox, **Hold for higher class** keeps it for someone whose license covers the frequency, and **TX anyway** sends it and logs it. A red line stays at the top while it transmits. Outside the amateur bands there's no TX anyway. CommsUnit goes by the class only (47 CFR 97.301, US callsigns). It doesn't check which modes a band allows.
 - **Held messages:** when someone with that class signs in at a linked CommsUnit, they see how many are waiting and can become the Control Station. The messages go to them to check and send. If you change operators at the same computer, they're under **Winlink > Waiting for review**.
@@ -299,9 +299,17 @@ A linked CommsUnit can run its Winlink session through your radio by VARA or ARD
 **APRS radios are shared by everyone (3.77).** An APRS message, bulletin or object goes out like this, with nothing to pick:
 
 - **One APRS radio among the linked CommsUnits:** everyone sends through it, also from a station with no radio.
-- **More than one:** it goes out on every one that can't hear the others. Of those that can hear each other, even through a digipeater, one sends. Until CommsUnit has heard enough to tell, it counts them as hearing each other.
+- **More than one:** it goes out on every one that can't hear the others. Of those that can hear each other, even through a digipeater, one sends. This works for any number of stations: each one either sends, or its radio hears one that does. Several low stations that can't hear each other all send.
+- Until one station has heard another, CommsUnit counts them as out of range, so a new station can cause an extra copy. They take turns, and a station whose radio hears the packet while it waits leaves it out.
+- When a lot comes in at once, each station sends one at a time with a pause between. Nothing is dropped until 300 are waiting.
 - The packet keeps the writer's callsign, and the sending station's callsign is in its path, the way a digipeater does it. Answers come back over the link.
 - To keep a radio for its own station, untick **Linked CommsUnits can send APRS messages and objects through this radio** on the APRS card under Connections. Your station's own position beacon isn't sent through other radios.
+
+**Anyone can add objects (3.77).** People without a license, signed in as Support or at a CommsUnit with no callsign, can put objects on the map: a closed road, a tree down, a shelter.
+
+- **With a Control Station:** the object goes there as a request. It's published once approved, or at once for stations set to **Publishes automatically**.
+- **Without one:** it shows on every linked map at once, and the nearest station with an APRS radio sends it under its own callsign. If that station goes away, another takes over.
+- The licensed station that sends an object is responsible for it. To look at each one first, become the Control Station and leave stations on **Needs approval**.
 
 **Aircraft and ships sent to APRS go out once (3.77).** When several linked stations send the same ones, one station sends for all, and another takes over if it stops. Two stations that can't hear each other, even through a digipeater, both send. Only one copy goes to APRS-IS.
 

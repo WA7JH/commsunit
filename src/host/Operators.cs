@@ -238,7 +238,7 @@ namespace CommsUnit
             switch (path)
             {
                 case "/api/agw": return a == "connect" || a == "send" ? d : null;
-                case "/api/objects": return Links.ObjectsGoToNc ? null : d;          // the Control Station approves those
+                // objects aren't held back: anyone can report damage or a closed road, and a licensed station sends it
                 case "/api/acsend": return a == "start" || (on && a.StartsWith("auto")) ? d : null;
                 case "/api/groups": return a == "post" ? d : null;
                 case "/api/bulletins": return b.ContainsKey("text") ? d : null;

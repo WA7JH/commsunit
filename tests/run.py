@@ -1316,15 +1316,11 @@ def main(browser, a, b):
             for c in (x, y): c.proc.terminate(); c.proc.wait(); c.log.close()
 
     @check('one sender: linked stations send each aircraft once, unless they are out of each other\'s range')
-    def _():
-        # the rule itself, on pretend neighbors: who sends, by which way
-        T = lambda **k: a.api('/api/lend', {'action': 'testOne', **k})['how']
-        near = {'id': '0000', 'name': 'EOC', 'call': 'W7EOC', 'one': {'tx': 5, 'rx': True, 'hears': ['W7TST-1'], 'acs': {'A1': 'rf'}}}
-        assert T(st=near, hex='A1', via='rf') == '', 'both sent, though they hear each other'; assert T(st=near, hex='A2', via='rf') == 'rf', 'one the other does not have was left out'
-        assert T(st={**near, 'id': 'zzzz'}, hex='A1', via='rf') == 'rf', 'nobody sent it'; far = {**near, 'one': {**near['one'], 'hears': [], 'tx': 0}}
-        assert T(st=far, hex='A1', via='rf') == '', 'both sent before it was known whether they hear each other'
-        assert T(st={**far, 'one': {**far['one'], 'tx': 4}}, hex='A1', via='rf', heard='W7OTHER>APRS:>x') == 'rf', 'out of range, but it was not sent here'
-        assert T(st={**near, 'one': {**near['one'], 'acs': {'A1': 'is'}}}, hex='A1', via='both') == 'rf', 'two copies to APRS-IS'
+    def _():   # the rule itself, on pretend neighbors: who sends, by which way
+        T = lambda **k: a.api('/api/lend', {'action': 'testOne', **k})['how']; me = a.api('/api/links')['id']; a.api('/api/lend', {'action': 'testOne', 'heard': 'W7EOC>APRS:>x', 'st': {'id': 'x', 'one': {}}, 'hex': 'z', 'via': 'rf'})   # this station hears W7EOC
+        near = {'id': '0000', 'name': 'EOC', 'call': 'W7EOC', 'one': {'tx': 5, 'rx': True, 'hears': [], 'acs': {'A1': 'rf'}}}
+        assert T(st=near, hex='A1', via='rf') == '', 'both sent, though this station hears it'; assert T(st=near, hex='A2', via='rf') == 'rf', 'one the other does not have was left out'
+        assert T(st={**near, 'call': 'W7FAR'}, hex='A1', via='rf') == 'rf', 'out of range, but it was not sent here'; assert T(st={**near, 'one': {**near['one'], 'acs': {'A1': 'is'}}}, hex='A1', via='both') == 'rf', 'two copies to APRS-IS'
 
     @check('an aircraft leaves the map even when the window missed that it was gone')
     def _():
@@ -1332,13 +1328,20 @@ def main(browser, a, b):
         ev("()=>LEFTOVER.sweep()"); assert ev("()=>['ac:A0359B','ac:A0359C','sh:366000111'].map(k=>!!MAP.ents[k])") == [False, True, True], ev("()=>Object.keys(MAP.ents)")
         ev("()=>LEFTOVER.sweep(Date.now()+26*60e3)"); assert not ev("()=>Object.values(MAP.ents).some(e=>e.ac||e.ship)")
 
-    @check('APRS radios are shared: one sends for those that hear each other, and each one that is out of range sends too')
+    @check('APRS radios are shared, for any number of stations: each one sends, or hears one that does')
     def _():
-        n = lambda id, call, hears=(), tx=5: {'id': id, 'name': id, 'call': call, 'one': {'tx': tx, 'rx': True, 'hears': list(hears), 'acs': {}}}
-        who = lambda *l: a.api('/api/lend', {'action': 'testNet', 'l': list(l)})['who']
-        assert who(n('A', 'W7A')) == ['A']; assert who(n('A', 'W7A', ['W7B']), n('B', 'W7B')) == ['A'], 'both sent, though they hear each other'; assert who(n('A', 'W7A'), n('B', 'W7B')) == ['A', 'B'], 'out of range, but only one sent'
-        assert who(n('A', 'W7A', ['W7B']), n('B', 'W7B', ['W7C']), n('C', 'W7C'), n('D', 'W7D')) == ['A', 'D'], 'a chain of stations that hear each other counts as one area'; assert who(n('A', 'W7A', tx=0), n('B', 'W7B', tx=1)) == ['A'], 'both sent before it was known'
-        assert who() == []
+        import random
+        n = lambda id, hears=(), tx=5, rx=True: {'id': id, 'name': id, 'call': 'W' + id, 'one': {'tx': tx, 'rx': rx, 'hears': ['W' + h for h in hears], 'acs': {}}}
+        T = lambda *l: a.api('/api/lend', {'action': 'testNet', 'l': list(l)}); who = lambda *l: T(*l)['who']
+        assert who() == [] and who(n('A')) == ['A'], 'one radio: everybody uses it'; assert who(n('A', 'B'), n('B', 'A')) == ['A'], 'both sent, though they hear each other'; assert who(n('A'), n('B')) == ['A', 'B'], 'out of range, but only one sent'
+        assert who(n('A', 'B'), n('B', 'AC'), n('C', 'BD'), n('D', 'C')) == ['B', 'D'], 'a chain: the far end was missed'; assert who(n('A', 'B'), n('B')) == ['B'], 'only one way: the one that is heard sends'
+        t = T(*[n(f'S{i}') for i in range(12)]); assert len(t['who']) == 12 and set(t['turns']) == {0}, 'a dozen low stations in separate valleys all send, at once'; t = T(*[n(f'S{i}', tx=0) for i in range(4)]); assert t['turns'] == [0, 1, 2, 3], 'not known yet: they take turns'
+        assert T(n('A'), n('B', 'AC'), n('C'))['turns'] != [0, 0] and len(who(n('A'), n('X', 'AC'), n('C'))) == 2, 'two that one in between hears sent at once'
+        r = random.Random(7)
+        for size in (5, 40, 120):   # stations scattered over 100 by 100 miles, each heard as far as its height allows
+            P = {f'N{i}': (r.random() * 100, r.random() * 100, r.choice([8, 8, 8, 15, 45])) for i in range(size)}; hears = lambda x, y: x != y and ((P[x][0] - P[y][0]) ** 2 + (P[x][1] - P[y][1]) ** 2) ** .5 <= P[y][2]
+            t0 = time.time(); go = who(*[n(x, [y for y in P if hears(x, y)]) for x in P]); took = time.time() - t0
+            assert all(x in go or any(hears(x, y) for y in go) for x in P), f'{size}: somebody was missed'; assert len(go) < size or size == 5; assert not any(hears(go[k], go[m]) for k in range(len(go)) for m in range(k)), f'{size}: one sent although it hears an earlier sender'; assert took < 2, f'{size} stations took {took:.1f} s'
 
     if os.name != 'nt' and shutil.which('direwolf'):
         @check('a station with no radio sends APRS through a linked one, under its own callsign')
@@ -1349,10 +1352,24 @@ def main(browser, a, b):
                 ev("()=>{const f=LINK.showCode.bind(LINK);LINK.showCode=e=>{window.__code=e.code;f(e)}}", None, px); x.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'EOC', 'port': lp}); y.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Shelter 2', 'port': free()}); time.sleep(1.5)
                 tok = y.api('/api/links', {'action': 'pair', 'addr': '127.0.0.1', 'port': lp})['token']; code = wait(lambda: ev('()=>window.__code', None, px), 'no pairing code'); y.api('/api/links', {'action': 'code', 'token': tok, 'code': code}); wait(lambda: y.api('/api/links').get('linkedCount') == 1, 'not linked')
                 rf = lambda: [p for p in ev("()=>TNC.packets.filter(p=>p.dir==='tx').map(p=>p.raw)", None, px)]; assert not ev("()=>RFON()", None, py_); ev("()=>{go('messages');MSG.conv('W7AAA').via='rf';MSG.cur='W7AAA';MSG.send('W7AAA','Hello')}", None, py_); py_.wait_for_timeout(800); assert not ev("()=>MSG.convs['W7AAA'].items.length", None, py_), f"sent with no radio anywhere: {ev('()=>[MSG.via(MSG.cur),JSON.stringify(MSG.convs[MSG.cur].items)]', None, py_)}"
+                x.api('/api/aprsnet', {'share': False}); wait(lambda: not y.api('/api/aprsnet')['any'], 'still shared', 40)
+                y.api('/api/operator', {'action': 'in', 'kind': 'support', 'name': 'Sam Sample', 'pos': 'EOC'}); r = y.api('/api/objects', {'name': 'EARLY', 'lat': 47.62, 'lon': -122.6, 'sym': '/!', 'comment': 'Slide', 'every': 30, 'path': 'WIDE2-1', 'via': 'rf'}); assert r['published'] and r['onAir'] is False, r; y.api('/api/operator', {'action': 'out'}); time.sleep(3); x.api('/api/aprsnet', {'share': True})
                 x.api('/api/run', {'tool': 'direwolf', 'args': ['-t', '0', '-c', os.path.join(x.dir, 'tools', 'direwolf.conf')]}); wait(lambda: ev('()=>RFON()', None, py_), 'the linked radio never showed', 60); wait(lambda: y.api('/api/aprsnet')['any'], 'the program does not see it')
                 ev("()=>{MSG.send('W7AAA','Need cots')}", None, py_); wait(lambda: any(l.startswith('W7TST-3>APDW18,W7RAD-1*,WIDE1-1,WIDE2-1::W7AAA    :Need cots{') for l in rf()), f'not transmitted: {rf()}', 30); assert 'through EOC' in ev("()=>MSG.convs['W7AAA'].items[0].note", None, py_)
                 y.api('/api/objects', {'name': 'SHELTER2', 'lat': 47.5, 'lon': -122.6, 'sym': '/h', 'comment': 'Open', 'every': 30, 'via': 'rf', 'path': 'WIDE2-1', 'from': 'W7TST-3'}); wait(lambda: any('W7RAD-1*' in l and ';SHELTER2 *' in l for l in rf()), f'the object was not transmitted: {rf()}', 40); assert sum(';SHELTER2 *' in l for l in rf()) == 1, rf()
-                n = len(rf()); x.api('/api/aprsnet', {'share': False}); wait(lambda: not y.api('/api/aprsnet')['any'], 'still shared', 40)
+                
+                wait(lambda: any(l.startswith('W7RAD-1>') and ';EARLY    *' in l for l in rf()), f'an object added before there was a radio never went out: {rf()}', 120)
+                y.api('/api/operator', {'action': 'in', 'kind': 'support', 'name': 'Sam Sample', 'pos': 'EOC'}); wait(lambda: y.api('/api/links')['nc'] is None, 'there is a Control Station')
+                ev("()=>{go('map');OBJ.open(null,47.61,-122.65);$('#oName').value='ROAD1';$('#oComment').value='Closed, tree down'}", None, py_); assert 'under its callsign' in py_.inner_text('#objWhere'); ev("()=>OBJ.save({name:'ROAD1',lat:47.61,lon:-122.65,sym:'/!',comment:'Closed, tree down',every:30,via:'rf',path:'WIDE2-1'})", None, py_)
+                on = lambda g, nm='ROAD1': ev("n=>Object.values(MAP.ents).some(e=>e.obj&&e.label===n&&!e.dead)", nm, g); wait(lambda: on(px) and on(py_), 'not on both maps', 20); wait(lambda: any(l.startswith('W7RAD-1>') and ';ROAD1    *' in l for l in rf()), f'not on the air under the radio station\'s callsign: {rf()}', 40)
+                y.api('/api/objects', {'delete': 'ROAD1'}); wait(lambda: any(';ROAD1    _' in l for l in rf()), 'its removal did not go out', 40); wait(lambda: not on(px), 'still on the map')
+                y.api('/api/objects', {'import': [{'name': f'TREE{i}', 'lat': 47.6 + i / 100, 'lon': -122.6, 'sym': '/!', 'comment': 'Down', 'every': 0, 'path': '', 'via': 'rf'} for i in range(3)]}); wait(lambda: all(on(px, f'TREE{i}') for i in range(3)), 'a list from Support is not on the maps', 20)
+                P = lambda info, **k: x.api('/api/lend', {'action': 'testPass', 'src': 'W7FAR', 'path': 'WIDE2-1', 'info': info, **k}); P(':W7AAA    :first', turn=2); P(':W7AAA    :second', turn=2); x.api('/api/lend', {'action': 'testOne', 'heard': 'W7FAR>APRS,W7UP-1*::W7AAA    :first', 'st': {'id': 'x', 'one': {}}, 'hex': 'z', 'via': 'rf'})
+                wait(lambda: any(l.endswith(' :second') for l in rf()), 'the waiting packet was not sent', 40); assert not any(l.endswith(' :first') for l in rf()), 'sent again, though the radio heard it from another station'
+                [P(f':W7AAA    :pile {i}') for i in range(12)]; wait(lambda: sum(' :pile' in l for l in rf()) == 12, f'some of a pile were dropped: {rf()[-12:]}', 90)
+                try: y.api('/api/aprsnet', {'info': ':W7AAA    :Hi{9'}); raise AssertionError('Support sent an APRS message')
+                except urllib.error.HTTPError as e: assert 'Support' in json.load(e)['error']
+                y.api('/api/operator', {'action': 'out'}); n = len(rf()); x.api('/api/aprsnet', {'share': False}); wait(lambda: not y.api('/api/aprsnet')['any'], 'still shared', 40)
                 try: y.api('/api/aprsnet', {'info': ':W7AAA    :Again{9'}); raise AssertionError('sent through a radio that is not shared')
                 except urllib.error.HTTPError as e: assert 'No APRS radio' in json.load(e)['error']
                 assert len(rf()) == n; px.close(); py_.close()

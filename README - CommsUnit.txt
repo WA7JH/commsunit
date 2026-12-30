@@ -1035,7 +1035,11 @@ What's new in 3.77.0
 - Share a radio: a linked CommsUnit can run its Winlink session through your radio by VARA
   or ARDOP, with your permission. You can stop it at any time.
 - APRS radios are shared: with one among the linked CommsUnits, everyone sends messages and
-  objects through it. With more, they go out on each one that can't hear the others.
+  objects through it. With more, they go out on each one that can't hear the others, for any
+  number of stations.
+- Anyone can add objects to the map, also Support and people without a license. A Control
+  Station approves them if there is one. A station with an APRS radio sends them under its
+  own callsign.
 - Fixed: an aircraft could stay on the map for hours when the window missed that it was
   gone, for example after the computer slept. The same for ships and drones.
 - Aircraft and ships sent to APRS by several linked stations go out once, unless the

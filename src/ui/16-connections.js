@@ -970,7 +970,7 @@ const OREQ = {
     const t = new Date(+p.pts || Date.now()), ts = String(t.getUTCDate()).padStart(2, '0') + String(t.getUTCHours()).padStart(2, '0') + String(t.getUTCMinutes()).padStart(2, '0') + 'z';
     const line = 'NETCTL>APDW18:;' + String(p.name).padEnd(9).slice(0, 9) + (p.kill ? '_' : '*') + ts + pos + (p.comment || '');
     const ap = aprsParse(line); if (!ap) return;
-    MAP.feed(ap, 'rf', {ts:+p.pts || Date.now(), via:'Control Station (' + (p.by || '') + ')'});
+    MAP.feed(ap, 'rf', {ts:+p.pts || Date.now(), via:(p.open ? 'CommsUnit (' : 'Control Station (') + (p.by || '') + ')'});
   },
   settings(d){
     const st = this.st || {}, pol = st.policy || {}, stations = (d.stations || []);

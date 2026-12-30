@@ -618,6 +618,19 @@ namespace CommsUnit
                             if (r.Method == "POST")
                             {
                                 var b = Body(r);
+                                // 3.77.0: from somebody who can't transmit, with no Control Station: onto every map, and a station with an APRS radio sends it
+                                // The same for changing one of those, whoever does it, so there's only ever one version
+                                if ((Links.OpenObjects || (Links.On && !Links.ObjectsGoToNc && !Links.IsNc && Links.Official((Str(b, "delete") ?? Str(b, "target") ?? Str(b, "oldName") ?? Str(b, "name") ?? "").Trim()) != null)) && !b.ContainsKey("objRequest") && !b.ContainsKey("sendNow") && !b.ContainsKey("restore") && !b.ContainsKey("killName") && !b.ContainsKey("import"))
+                                {
+                                    string tn = (Str(b, "delete") ?? Str(b, "target") ?? (string.IsNullOrEmpty(Str(b, "oldName")) ? Str(b, "name") : Str(b, "oldName")) ?? "").Trim(); bool gone = b.ContainsKey("delete") || Str(b, "foreign") == "remove"; var was = Links.Official(tn);
+                                    if (was != null || !(b.ContainsKey("delete") || b.ContainsKey("foreign")))
+                                    {
+                                        var o = new Dictionary<string, object>(was ?? new Dictionary<string, object>()); if (!gone) foreach (var k in new[] { "name", "oldName", "lat", "lon", "sym", "comment", "every", "path" }) if (b.ContainsKey(k)) o[k] = b[k];
+                                        if (!o.ContainsKey("every")) o["every"] = 10; var clean = Links.PubOf(o); if (Links.S2(clean, "oldName").Length > 0 && Links.S2(clean, "oldName") != Links.S2(clean, "name") && Links.Official(Links.S2(clean, "oldName")) != null) { var ko = Links.PubOf(Links.Official(Links.S2(clean, "oldName"))); Links.Publish(ko, null, true); }
+                                        Links.Publish(clean, null, gone); ObjLog.Add(gone ? "removed" : was == null ? "created" : "changed", tn, was, gone ? null : clean, Links.MyNamePublic, Operator.Tag, Links.MyIdPublic, "", "", "");
+                                        SendJson(s, new Dictionary<string, object> { { "published", true }, { "onAir", AprsNet.Any }, { "objects", ObjectBeacons.List() } }); return;
+                                    }
+                                }
                                 if (b.ContainsKey("foreign"))
                                 {
                                     // Edit or remove another station's object. A linked owner applies it and sends it under its own call;
@@ -699,6 +712,11 @@ namespace CommsUnit
                                 else if (b.ContainsKey("import"))
                                 {
                                     var rows = ((System.Collections.IEnumerable)b["import"]).Cast<object>().OfType<Dictionary<string, object>>().ToList();
+                                    if (Links.ObjectsGoToNc || Links.OpenObjects)   // the same way as adding them one at a time
+                                    {
+                                        bool ask = Links.ObjectsGoToNc; int added = 0; var bad = new List<string>(); foreach (var o in rows) try { if (ask) Links.RequestObject(Links.PubOf(o), false); else { var c = Links.PubOf(o); Links.Publish(c, null, false); ObjLog.Add("created", Links.S2(c, "name"), null, c, Links.MyNamePublic, Operator.Tag, Links.MyIdPublic, "", "", ""); } added++; } catch (Exception ex) { bad.Add(Links.S2(o, "name") + ": " + ex.Message); }
+                                        SendJson(s, new Dictionary<string, object> { { "added", added }, { "errors", bad }, { "requested", ask }, { "objects", ObjectBeacons.List() } }); return;
+                                    }
                                     var res = ObjectBeacons.Import(rows, Bool(b, "replace"));
                                     res["objects"] = ObjectBeacons.List(); res["tnc"] = Jobs.TncRunning && ObjectBeacons.KissPort > 0;
                                     SendJson(s, res); return;

@@ -7146,7 +7146,7 @@ const OREQ = {
     const t = new Date(+p.pts || Date.now()), ts = String(t.getUTCDate()).padStart(2, '0') + String(t.getUTCHours()).padStart(2, '0') + String(t.getUTCMinutes()).padStart(2, '0') + 'z';
     const line = 'NETCTL>APDW18:;' + String(p.name).padEnd(9).slice(0, 9) + (p.kill ? '_' : '*') + ts + pos + (p.comment || '');
     const ap = aprsParse(line); if (!ap) return;
-    MAP.feed(ap, 'rf', {ts:+p.pts || Date.now(), via:'Control Station (' + (p.by || '') + ')'});
+    MAP.feed(ap, 'rf', {ts:+p.pts || Date.now(), via:(p.open ? 'CommsUnit (' : 'Control Station (') + (p.by || '') + ')'});
   },
   settings(d){
     const st = this.st || {}, pol = st.policy || {}, stations = (d.stations || []);
@@ -13283,13 +13283,14 @@ const OBJ = {
   async importCsv(text){
     let rows = this.parseCsv(text); if (rows.length && /^\s*name\s*$/i.test(rows[0][0])) rows = rows.slice(1);
     if (!rows.length) { toast('No objects found in that file.', true); return; }
-    if (!MY.call) { toast('Set your callsign in Configuration first.', true); return; }
+    if (!MY.call && !(LINK.d && (LINK.d.stations || []).some(s => s.reach != null))) { toast('Link this CommsUnit to others, or set a callsign in Configuration first.', true); return; }
     const list = rows.map(r => ({name:(r[0]||'').trim(), oldName:(r[0]||'').trim(), lat:parseCoord((r[1]||'').trim(), true), lon:parseCoord((r[2]||'').trim(), false), sym:(r[3]||'').trim() || '/o',
-      comment:(r[4]||'').trim(), every:+(r[5]||10) || 0, path:(r[6]||'WIDE2-1').trim(), via:['rf','is','both'].includes((r[7]||'').trim().toLowerCase()) ? (r[7]||'').trim().toLowerCase() : 'rf', from:MY.call}));
+      comment:(r[4]||'').trim(), every:+(r[5]||10) || 0, path:(r[6]||'WIDE2-1').trim(), via:['rf','is','both'].includes((r[7]||'').trim().toLowerCase()) ? (r[7]||'').trim().toLowerCase() : 'rf', from:MY.call || ''}));
+    if (OPR.op && OPR.op.kind === 'support') try { await OPR.check(list.map(o => o.name + ' ' + o.comment).join('\n')); } catch(e){ toast(e.message, true); return; }
     if (!await ASK.yes('Add ' + list.length + ' object' + (list.length === 1 ? '' : 's') + ' from this file? Objects with the same name are updated. They go out one a minute, so ' + list.length + ' take about ' + list.length + ' minute' + (list.length === 1 ? '' : 's') + '.')) return;
     try {
       const r = await api('/api/objects', {import:list}); MAP.objs = r.objects || []; this.render(); MAP.drawObjs();
-      toast('Added ' + r.added + ' object' + (r.added === 1 ? '' : 's') + '.' + (r.errors.length ? ' Skipped ' + r.errors.length + ': ' + r.errors.slice(0, 3).join('; ') : ''), r.errors.length > 0);
+      OREQ.load(); toast((r.requested ? 'Sent the Control Station ' : 'Added ') + r.added + ' object' + (r.added === 1 ? '' : 's') + '.' + (r.errors.length ? ' Skipped ' + r.errors.length + ': ' + r.errors.slice(0, 3).join('; ') : ''), r.errors.length > 0);
     } catch(e){ toast(e.message, true); }
   },
   byName(n){ return MAP.objs.find(o => o.name===n); },
@@ -13341,7 +13342,7 @@ const OBJ = {
     $('#oSymFind').value = '';
     this.setSym(o ? o.sym : '/o'); this.sentLine();
     $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none'; this.hlBtn();
-    $('#objWhere').textContent = (MY.call ? 'Sent as '+MY.call+' through the TNC.' : 'Set your callsign in Configuration first.') + (this.drawCode ? ' Drawing: ' + this.drawCode.what + '.' : '');
+    $('#objWhere').textContent = ((OPR.op && OPR.op.kind === 'support') || !MY.call ? (LINK.d && (LINK.d.stations || []).some(s => s.reach != null) ? 'It goes on every linked map, and a station with an APRS radio sends it under its callsign.' : MY.call ? 'Sent under this station\'s callsign, ' + MY.call + '.' : 'Link this CommsUnit to others, or set a callsign in Configuration first.') : 'Sent as ' + MY.call + '.') + (this.drawCode ? ' Drawing: ' + this.drawCode.what + '.' : '');
     if (this.drawCode) $('#oComment').maxLength = Math.max(0, (this.drawCode.suffix ? 200 : 43) - this.drawCode.prefix.length - this.drawCode.suffix.length);
     $('#objState').className = 'state'; $('#objState').textContent = '';
     $('#objDlg').classList.add('show'); setTimeout(() => $('#oName').focus(), 50);
@@ -13363,11 +13364,12 @@ const OBJ = {
   },
   async save(o, quiet){
     try {
+      if (OPR.op && OPR.op.kind === 'support' && !quiet) await OPR.check(o.name + '\n' + (o.comment || ''));
       const r = await api('/api/objects', Object.assign({from:MY.call||''}, o));
       MAP.objs = r.objects; this.render(); MAP.drawObjs();
       if (!quiet) this.close();
       if (r.requested) { toast('Sent ' + o.name + ' to the Control Station (' + (r.requested.toName || 'another station') + '). It goes out once the Control Station publishes it.'); OREQ.load(); return; }
-      if (r.published) { toast('Published ' + o.name + ' to every linked CommsUnit.'); OREQ.load(); return; }
+      if (r.published) { toast(o.name + ' is on every linked CommsUnit\'s map.' + (r.onAir === false ? ' It goes out on APRS when a station with an APRS radio is running.' : '')); OREQ.load(); return; }
       toast(r.tnc ? 'Sent '+o.name : 'Saved '+o.name+'. It goes out when the TNC is running.');
     } catch(e){ if (quiet) { toast(e.message, true); MAP.drawObjs(); } else { $('#objState').className = 'state bad'; $('#objState').textContent = e.message; } }
   }

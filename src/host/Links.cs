@@ -133,7 +133,7 @@ namespace CommsUnit
             }
             if (Mono.Ms - lastStatus > 28000) SendStatus();
             if ((HostSelf || HostChosen == MyId) && (Mono.Ms - hostCheckedAt > 55000)) { try { CheckHost(); } catch (Exception ex) { Log.Write("Services host check: " + ex.Message); } }
-            Elect(); ElectNc();
+            Elect(); ElectNc(); try { Adopt(); } catch (Exception qx) { Noticed.Note(qx); }
             Expire(); SaveStore();
         }
         // Round trip to the APRS-IS servers: how close this station is to the internet (smoothed). -1: no internet.
@@ -505,7 +505,7 @@ namespace CommsUnit
         static readonly System.Text.RegularExpressions.Regex RfLine = new System.Text.RegularExpressions.Regex(@"^\[0(L|\.\d+)?\]\s+(\S+>\S+?:.*)$");
         public static void OnRf(string text)
         {
-            var m = RfLine.Match(text); if (!m.Success) return; OneSender.Heard(m.Groups[2].Value);
+            var m = RfLine.Match(text); if (!m.Success) return; if (m.Groups[1].Value != "L") OneSender.Heard(m.Groups[2].Value);   // "0L" is one this station sent
             if (!on) return;
             string pkt = m.Groups[2].Value.TrimEnd(); int c = pkt.IndexOf(':'); string info = c >= 0 ? pkt.Substring(c + 1) : "";
             bool msg = info.StartsWith(":");
@@ -1034,6 +1034,7 @@ namespace CommsUnit
         public static bool CanRelayIs { get { if (!on || IsGateway) return false; string gw = GatewayId; return !string.IsNullOrEmpty(gw) && gw != MyId && Hops().ContainsKey(gw); } }
         public static bool ObjectsGoToNc { get { return on && NcId != null && NcId != MyId && !IsNc; } }
         public static bool NcPublishes { get { bool linked; lock (gate) linked = peers.Values.Any(x => x.Sess != null); return IsNc && linked; } }
+        public static Dictionary<string, object> PubOf(Dictionary<string, object> o) { double la = Convert.ToDouble(o["lat"], System.Globalization.CultureInfo.InvariantCulture), lo = Convert.ToDouble(o["lon"], System.Globalization.CultureInfo.InvariantCulture); if (Math.Abs(la) > 90 || Math.Abs(lo) > 180) throw new Exception("That position isn't valid."); var d = ObjOf(o); if (S2(d, "comment").Length > 200) throw new Exception("The comment is too long."); return d; }
         static Dictionary<string, object> ObjOf(Dictionary<string, object> o)
         {
             var keys = new[] { "name", "oldName", "lat", "lon", "sym", "comment", "path", "every", "via" }; var d = new Dictionary<string, object>();
@@ -1042,9 +1043,10 @@ namespace CommsUnit
             d["name"] = n; return d;
         }
         // From this station's object window, while another station is the Control Station.
+        static int reqNo;
         public static Dictionary<string, object> RequestObject(Dictionary<string, object> o, bool kill)
         {
-            var obj = ObjOf(o); string id = MyId + ":r" + Jobs.Now().ToString("x");
+            var obj = ObjOf(o); string id = MyId + ":r" + Jobs.Now().ToString("x") + "." + Interlocked.Increment(ref reqNo).ToString("x");
             var req = new Dictionary<string, object> { { "id", id }, { "dir", "out" }, { "name", J(obj, "name") }, { "obj", obj }, { "kill", kill }, { "state", "pending" }, { "ts", Jobs.Now() }, { "to", NcId }, { "toName", NameOf(NcId) } };
             lock (objGate) { Reqs().RemoveAll(x => J(x, "dir") == "out" && J(x, "name") == J(obj, "name") && J(x, "state") == "pending"); Reqs().Add(req); } SaveReqs();
             Originate("objReq", "status", null, new Dictionary<string, object> { { "to", NcId }, { "id", id }, { "obj", obj }, { "kill", kill }, { "name", MyName } }, "q:");
@@ -1115,25 +1117,43 @@ namespace CommsUnit
             else ReqEvent();
         }
         // the Control Station publishes: decides how it goes out and which station transmits it, and tells every station.
+        // 3.77.0: with no Control Station, somebody who can't transmit (Support, or no callsign on this computer) still puts
+        // objects on every map. A station with an APRS radio sends them under its own callsign.
+        public static bool OpenObjects { get { return on && !ObjectsGoToNc && !IsNc && AnyReach && (Operator.Deny() != null || string.IsNullOrEmpty(Station.Call())); } }
+        public static Dictionary<string, object> Official(string name) { lock (store) return store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).FirstOrDefault(x => x != null && J(x, "name") == name && J(x, "kill") != "True"); }
+        // An object whose sender went away, or that nobody could send, is taken on by the first station with an APRS radio.
+        static long adoptAt;
+        static void Adopt()
+        {
+            if (!on || !AprsNet.Here || !AprsNet.Shared || string.IsNullOrEmpty(Station.Call()) || Mono.Ms - onSince < 60000 || Mono.Ms - adoptAt < 20000) return; adoptAt = Mono.Ms;
+            var live = LiveStations(); if (live.Any(st => string.CompareOrdinal(J(st, "id"), MyId) < 0 && st.ContainsKey("one") && S2(st["one"] as Dictionary<string, object>, "radio") == "True")) return;
+            List<Dictionary<string, object>> l; lock (store) l = store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).Where(x => x != null && J(x, "kill") != "True" && (J(x, "pubVia") == "rf" || J(x, "pubVia") == "both")).ToList();
+            foreach (var p in l)
+            {
+                string tx = J(p, "tx") ?? ""; if (tx == MyId || live.Any(st => J(st, "id") == tx)) continue; Dictionary<string, object> was; lock (stations) stations.TryGetValue(tx, out was); if (was != null && L(was, "signedOff") == 0 && Fresh(was, 300000)) continue;
+                var n = new Dictionary<string, object>(p); n["tx"] = MyId; n["pts"] = Jobs.Now(); Log.Write("Objects: this station sends " + J(p, "name") + " now" + (tx.Length > 0 ? ", since " + NameOf(tx) + " can't be reached" : "")); Originate("objPub", "status", null, n, "p:" + J(p, "name")); ApplyPub(n);
+            }
+        }
         public static void Publish(Dictionary<string, object> obj, string requester, bool kill)
         {
-            string via = Settings.Get("ncPubVia") ?? "rf", txRule = Settings.Get("ncPubTx") ?? "nearest";
-            string name = J(obj, "name"), tx = MyId;
+            string via = Settings.Get("ncPubVia") ?? "rf", txRule = Settings.Get("ncPubTx") ?? "nearest"; bool open = !IsNc; if (open) { txRule = "nearest"; via = J(obj, "via"); if (via != "is" && via != "both") via = "rf"; }   // those two are the Control Station's settings
+            string name = J(obj, "name"), tx = AprsNet.Here && !string.IsNullOrEmpty(Station.Call()) ? MyId : "";
             if (txRule == "requester" && !string.IsNullOrEmpty(requester)) tx = requester;
             else if (txRule == "nearest")
             {
                 double la = Convert.ToDouble(obj["lat"], System.Globalization.CultureInfo.InvariantCulture), lo = Convert.ToDouble(obj["lon"], System.Globalization.CultureInfo.InvariantCulture);
                 Func<double, double, double> dist = (a, b) => { double dx = (b - lo) * Math.Cos(la * Math.PI / 180), dy = a - la; return dx * dx + dy * dy; };
                 double best = double.MaxValue; var mp = Station.Pos();
-                if (mp != null && Jobs.TncRunning) { best = dist(Convert.ToDouble(mp["lat"]), Convert.ToDouble(mp["lon"])); tx = MyId; }
+                if (mp != null && (open ? tx.Length > 0 : Jobs.TncRunning)) { best = dist(Convert.ToDouble(mp["lat"]), Convert.ToDouble(mp["lon"])); tx = MyId; }
                 lock (stations) foreach (var st in stations.Values)
                 {
-                    if (!Fresh(st, 120000) || J(st, "tnc") != "True" || st["lat"] == null) continue;
+                    if (!Fresh(st, 120000) || J(st, "tnc") != "True" || st["lat"] == null || (open && (!st.ContainsKey("one") || S2(st["one"] as Dictionary<string, object>, "radio") != "True"))) continue;
                     double dd = dist(Convert.ToDouble(st["lat"], System.Globalization.CultureInfo.InvariantCulture), Convert.ToDouble(st["lon"], System.Globalization.CultureInfo.InvariantCulture));
                     if (dd < best) { best = dd; tx = J(st, "id"); }
                 }
             }
-            var pub = new Dictionary<string, object>(obj); pub["kill"] = kill; pub["pubVia"] = via; pub["tx"] = tx; pub["host"] = GatewayId ?? ""; pub["by"] = MyName; pub["requester"] = requester ?? MyId; pub["pts"] = Jobs.Now();
+            if (tx == "") tx = LiveStations().Where(st => st.ContainsKey("one") && S2(st["one"] as Dictionary<string, object>, "radio") == "True").Select(st => J(st, "id")).OrderBy(x => x, StringComparer.Ordinal).FirstOrDefault() ?? "";   // its place isn't known, but it has a radio
+            var pub = new Dictionary<string, object>(obj); pub["kill"] = kill; pub["open"] = !IsNc; pub["pubVia"] = via; pub["tx"] = tx; pub["host"] = GatewayId ?? ""; pub["by"] = MyName; pub["requester"] = requester ?? MyId; pub["pts"] = Jobs.Now();
             Originate("objPub", "status", null, pub, "p:" + name);
             ApplyPub(pub);
         }
