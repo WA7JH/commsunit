@@ -1172,7 +1172,7 @@ namespace CommsUnit
                 {
                     c.Connect(IPAddress.Loopback, KissPort);
                     var st = c.GetStream(); var frame = Kiss(Ax25(from, "APDW18", path, info));
-                    st.Write(frame, 0, frame.Length); st.Flush(); Thread.Sleep(200);
+                    st.Write(frame, 0, frame.Length); st.Flush(); Thread.Sleep(200); if (info.Length > 0 && ":;)>=!@".IndexOf(info[0]) >= 0) Operator.IdAfter();
                 }
                 OneSender.Sent(); Log.Write("Sent " + from + ">APDW18" + (path.Length > 0 ? "," + path : "") + ":" + info);
                 return true;

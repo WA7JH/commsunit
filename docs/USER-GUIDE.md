@@ -142,6 +142,40 @@ Clicking a callsign almost anywhere opens it on the map.
 
 ---
 
+### Home and Incident (3.78)
+
+The switch at the top right says what CommsUnit is being used for. It's the same program, with the same radios, links and messages.
+
+- **Home** is your own station. It never asks who you are and works under the station's callsign. You can still sign in.
+- **Incident** asks for the incident's name and operational period, then who's at the keyboard. Both go on every new form. A bar under the top shows the incident, the period, and who is on duty. Tick **Always start this computer in Incident** for a computer that lives at an EOC.
+- **Pages:** each one keeps its own pages at the top of the side menu. The rest are under **More**, and the stars change them.
+- **Linked CommsUnits** are asked if they want to join. Those that join follow the operational period when somebody starts the next one.
+- **Going Home** offers to package the incident's forms and sign out. Nothing is deleted, and other stations stay in the incident until they switch.
+
+### Changing operators (3.78)
+
+When your shift is over, click **Change operator** on the incident bar, or click your name at the top right and pick it there.
+
+1. **You hand over.** You see what isn't finished, and you can leave a note. A form you were filling in is saved as a draft.
+2. **They sign in** with their own name and call. The work stays on the computer.
+3. **They carry on.** They see your note, the open work, and anything they can't do, such as approving messages as Support.
+
+If nobody is there yet, **Sign out and leave the note** keeps it for whoever signs in next. If someone leaves without doing this, CommsUnit asks **Still you?** once when the operational period ends. SHARES closes when the operator changes.
+
+### A club call and the control operator (3.78)
+
+Use the club's call as the station's callsign, and let everyone sign in with their own. **Who is on duty** shows three things:
+
+- **Station call:** whose station it is. A club call has no license class.
+- **At the keyboard:** who is typing.
+- **Control operator:** who is responsible. Their class decides what may be sent (47 CFR 97.105). It's the person at the keyboard, unless someone with a higher class takes it: they have to be here, watching, and able to stop the transmitter. Take them off duty when they leave. After a restart they have to say so again.
+
+With Support at the keyboard, a control operator can approve and send their messages at the same computer.
+
+**What to say on the air:** when the control operator's class is higher than the station licensee's, their call is added after the station's, like W7CLB/WA7JH (47 CFR 97.119(e)). For a club, CommsUnit compares with the trustee's class, which you pick once. The rule doesn't mention clubs, so check with your trustee or ARRL. On APRS a status packet says it, every 10 minutes while the station is sending. Winlink by radio doesn't carry it.
+
+**The operators log** keeps the role, the station's call, the control operator, and how each radio session ended. After **TX anyway** you can add why it was needed. The first entry stays as it was written.
+
 ### Who's at the keyboard (3.77)
 
 Click **Sign in** at the top. There's no password: people sign in on their honor, and the operators log keeps who was here. If nobody signs in, CommsUnit works under the station's own callsign, as before.

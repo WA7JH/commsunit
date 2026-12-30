@@ -253,13 +253,14 @@ namespace CommsUnit
                     case "/api/trayjobs":
                         if (r.Method == "POST") { var ab = Body(r); TrayJobs.Answer(Str(ab, "id"), Str(ab, "path"), Str(ab, "error")); SendJson(s, Ok()); return; }
                         SendJson(s, new Dictionary<string, object> { { "jobs", TrayJobs.Take() }, { "saver", Saver.Wanted() } }); return;
+                    case "/api/incident": SendJson(s, r.Method == "POST" ? Incident.Do(Body(r)) : Incident.Get()); return;   // 3.78.0: Home or Incident
                     case "/api/operator":   // 3.77.0: who's at the keyboard
                         {
                             if (r.Method == "POST")
                             {
                                 var b = Body(r); string a = Str(b, "action");
                                 if (a == "lookup") { SendJson(s, Operator.Lookup(Str(b, "call"))); return; }
-                                if (a == "in") Operator.SignIn(b); else if (a == "out") Operator.SignOut(); else if (a == "list") FccList.Download(); else if (a == "ask") Settings.Set("signAsk", Bool(b, "on") ? "true" : "false");
+                                if (a == "in") Operator.SignIn(b); else if (a == "out") Operator.SignOut(); else if (a == "leave") Operator.Leave(Str(b, "note")); else if (a == "handDone") Operator.HandDone(); else if (a == "ctl") Operator.CtlOn(b); else if (a == "ctlOff") Operator.CtlOff(); else if (a == "station") Operator.StationSet(b); else if (a == "reason") OpLog.Reason(Str(b, "id"), Str(b, "text")); else if (a == "list") FccList.Download(); else if (a == "ask") Settings.Set("signAsk", Bool(b, "on") ? "true" : "false");
                                 else if (a == "gate") { double f; double.TryParse(Str(b, "mhz"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f); SendJson(s, new Dictionary<string, object> { { "gate", Operator.Gate(f, Str(b, "mode")) } }); return; }
                                 else if (a == "check") { SendJson(s, new Dictionary<string, object> { { "finds", MsgCheck.On ? MsgCheck.Find(Str(b, "text")) : new List<object>() } }); return; }
                                 else if (a == "msgCheck") Settings.Set("msgCheck", Bool(b, "on") ? "true" : "false");

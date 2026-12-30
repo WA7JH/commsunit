@@ -101,7 +101,7 @@ namespace CommsUnit
         // 3.77.0: SHARES mail has a call sign, password and mailbox of its own. While a SHARES session runs, its thread uses these.
         public class Box { public string Call, Pw, Dir, Ch; public bool Lsb; }
         public class NoTxException : Exception { public NoTxException(string m) : base(m) { } }
-        [ThreadStatic] static Box box_; [ThreadStatic] static bool txAny;
+        [ThreadStatic] static Box box_; [ThreadStatic] static bool txAny, byHand;
         static string ConfigPath { get { return Path.Combine(box_ != null ? box_.Dir : Dir, "pat-config.json"); } }
         static string MboxRoot { get { return Path.Combine(box_ != null ? box_.Dir : Dir, "mailbox"); } }
         static string ReviewDir { get { return Path.Combine(Dir, "review"); } }
@@ -510,14 +510,14 @@ namespace CommsUnit
                         lock (gate) { var d = BoxDir("out"); if (Directory.Exists(d)) foreach (var f in Directory.GetFiles(d, "*.b2f")) { var id = Path.GetFileNameWithoutExtension(f); File.Move(f, FileOf("review", id)); Sub("held")[id] = new Dictionary<string, object> { { "need", need }, { "at", at } }; if (!Sub("who").ContainsKey(id) && Operator.In) Sub("who")[id] = Operator.Who; n++; } SaveMeta(); }
                         OpLog.Add("hold", "Held " + n + " message" + (n == 1 ? "" : "s") + " for " + (need.Length > 0 ? need + " class" : "an amateur frequency") + (at.Length > 0 ? " (" + at + ")" : ""), 0, ""); Changed("hold"); Links.StatusNow(); HandOver(); return new Dictionary<string, object> { { "held", n } };
                     }
-                case "dontTx": if (local) OpLog.Add("dont", "Don't TX" + (Str(a, "at") != null ? " (" + Str(a, "at") + ")" : ""), 0, ""); return "OK";
+                case "dontTx": if (local) OpLog.Add("dont", "Don't TX" + (string.IsNullOrEmpty(Str(a, "need")) ? "" : ": needs " + Str(a, "need") + " class") + (Str(a, "at") != null ? " (" + Str(a, "at") + ")" : ""), 0, ""); return "OK";
                 case "connect":
                     {
                         bool any = local && (Str(a, "any") == "True" || Str(a, "any") == "true"); if (!local) { var g0 = GateFor(Str(a, "path"), Str(a, "url")); if (g0 != null) throw new Exception(GateText(g0)); }
                         string path = Str(a, "path") ?? "telnet", url = Str(a, "url"), gw = Str(a, "gw");
                         if ((Str(a, "radioOnly") == "True" || Str(a, "radioOnly") == "true") && url != null && !url.Contains("radio_only")) url += (url.Contains("?") ? "&" : "?") + "radio_only=true";
                         if (busy) return new Dictionary<string, object> { { "busy", true } };
-                        ThreadPool.QueueUserWorkItem(_ => { txAny = any; try { SendReceive(fromName, path, url, gw); asking = null; attempt = 0; nextTry = 0; } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } finally { txAny = false; } });
+                        ThreadPool.QueueUserWorkItem(_ => { txAny = any; byHand = true; try { SendReceive(fromName, path, url, gw); asking = null; attempt = 0; nextTry = 0; } catch (Exception ex) { Log.Write("Winlink: " + ex.Message); } finally { txAny = false; byHand = false; } });
                         return new Dictionary<string, object> { { "started", true } };
                     }
                 case "stop":
@@ -1309,14 +1309,15 @@ namespace CommsUnit
                 if (string.IsNullOrEmpty(gw)) gw = um.Groups[2].Value.ToUpperInvariant();
             }
             // 3.77.0: a frequency outside the amateur bands, or outside the operator's class. The window asks before it gets here.
-            bool byRadio = kind != "telnet" && kind != "po", over = false;
+            bool byRadio = kind != "telnet" && kind != "po", over = false; string opId = null;
             if (byRadio && box_ == null)
             {
                 var g = Operator.Gate(tuneMhz > 0 ? tuneMhz : DialMhz(path), KindName(kind));
-                if (g != null) { if (!txAny || Str(g, "why") != "class") throw new NoTxException(GateText(g)); over = true; OpLog.Add("over", "TX anyway, outside license class", Convert.ToDouble(g["mhz"]), KindName(kind)); }
+                if (g != null) { if (!txAny || Str(g, "why") != "class") throw new NoTxException(GateText(g)); over = true; opId = OpLog.Add("over", "TX ANYWAY, OUTSIDE LICENSE CLASS: needs " + Str(g, "need"), Convert.ToDouble(g["mhz"]), KindName(kind)); }
+                else if (Operator.In) { double at = tuneMhz > 0 ? tuneMhz : DialMhz(path); opId = OpLog.Add("tx", "Winlink by radio" + (byHand ? "" : ", automatic") + (at > 0 ? "" : ", " + KindName(kind)), at, KindName(kind), byHand ? null : Links.MyNamePublic); }
             }
-            if (ConnTest.ToneOn) throw new Exception("A transmit test tone is running. Stop it first.");
-            lock (sessGate) { if (busy) throw new Exception("A Winlink session is already running."); busy = true; stopAsked = false; }
+            if (ConnTest.ToneOn) { OpLog.Result(opId, "not sent"); throw new Exception("A transmit test tone is running. Stop it first."); }
+            lock (sessGate) { if (busy) { OpLog.Result(opId, "not sent"); throw new Exception("A Winlink session is already running."); } busy = true; stopAsked = false; }
             Lend.Lease lease = null; VaraLink vara = null; int varaPort = 8300; bool shared = false, cut = false; DataLinks.PttOwner tunedOwn = null; double homeMhz = 0; CatPtt.RigMode wasMode = null;
             lastRun = Jobs.Now(); int inBefore = Count("in"), outBefore = Count("out"); string output = "";
             Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true } } } });
@@ -1406,6 +1407,7 @@ namespace CommsUnit
                     }
                     lastOk = Jobs.Now();
                     lastResult = (sent > 0 ? sent + " sent" : "nothing to send") + ", " + (got > 0 ? got + " received" : "no new mail") + (kind == "telnet" ? "" : ", via " + gw);
+                    OpLog.Result(opId, lastResult); opId = null;
                     lastPath = kind == "telnet" ? "Internet" : Str(path, "name") + (kind == "po" ? "" : ", " + gw);
                     try { WlSession.Add("ok", lastResult + "."); } catch (Exception qx) { Noticed.Note(qx); }
                     Log.Write("Winlink: session " + (kind == "telnet" ? "over the internet" : "with " + gw + " by " + Str(path, "name")) + " (" + why + "): " + lastResult);
@@ -1413,7 +1415,7 @@ namespace CommsUnit
                     return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
                 }
             }
-            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch (Exception qx) { Noticed.Note(qx); } lastResult = Blocked(ex.Message) ?? ex.Message; if (kind != "telnet" && kind != "po" && box_ == null && !(ex is StoppedException) && !(ex is NoTxException)) History(gw, false, kind); if (!string.IsNullOrEmpty(output) && box_ == null) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch (Exception qx) { Noticed.Note(qx); } lastResult = Blocked(ex.Message) ?? ex.Message; OpLog.Result(opId, ex is StoppedException ? "stopped" : lastResult); opId = null; if (kind != "telnet" && kind != "po" && box_ == null && !(ex is StoppedException) && !(ex is NoTxException)) History(gw, false, kind); if (!string.IsNullOrEmpty(output) && box_ == null) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
             finally
             {
                 lock (patGate) patNow = null;

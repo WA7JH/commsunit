@@ -133,7 +133,7 @@ namespace CommsUnit
             }
             if (Mono.Ms - lastStatus > 28000) SendStatus();
             if ((HostSelf || HostChosen == MyId) && (Mono.Ms - hostCheckedAt > 55000)) { try { CheckHost(); } catch (Exception ex) { Log.Write("Services host check: " + ex.Message); } }
-            Elect(); ElectNc(); try { Adopt(); } catch (Exception qx) { Noticed.Note(qx); }
+            Elect(); ElectNc(); try { Adopt(); Incident.Follow(); } catch (Exception qx) { Noticed.Note(qx); }
             Expire(); SaveStore();
         }
         // Round trip to the APRS-IS servers: how close this station is to the internet (smoothed). -1: no internet.
@@ -592,7 +592,7 @@ namespace CommsUnit
                 { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" || Program.Unattended },
                 { "objCall", IsNc ? (Settings.Get("ncObjCall") ?? "") : "" }, { "myObjCall", ObjectCall() ?? "" },
                 { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" }, { "gps", GpsFeed.ForLinks() },
-                { "op", Operator.ForLinks() }, { "held", WlMail.HeldForLinks() }, { "shares", Shares.ForLinks() }, { "lend", Lend.ForLinks() }, { "one", OneSender.ForLinks(StationCalls()) } };
+                { "op", Operator.ForLinks() }, { "inc", Incident.ForLinks() }, { "held", WlMail.HeldForLinks() }, { "shares", Shares.ForLinks() }, { "lend", Lend.ForLinks() }, { "one", OneSender.ForLinks(StationCalls()) } };
             Originate("status", "status", null, d, "s:" + MyId);
         }
         static Dictionary<string, object> Status(Dictionary<string, object> env, Dictionary<string, object> d, string via, int hops)
@@ -963,6 +963,9 @@ namespace CommsUnit
                         Originate("nc", "status", null, new Dictionary<string, object> { { "op", "give" }, { "to", to }, { "term", ncTerm + 1 }, { "call", Settings.Get("ncObjCall") ?? "" } }, null);
                         Log.Write("Links: handed the Control Station to " + NameOf(to));
                         NcNotice("released", new Dictionary<string, object> { { "to", NameOf(to) } }); break;
+                    case "give":   // 3.78.0: to a station picked here, at a change of operators
+                        if (!iAmNc) throw new Exception("This station isn't the Control Station."); if (!LiveStations().Any(x => J(x, "id") == note)) throw new Exception("That station can't be reached now.");
+                        pendingReq = note; NcAction("release", null); return;
                     case "keep":
                         if (!iAmNc || pendingReq == null) return;
                         Originate("nc", "status", null, new Dictionary<string, object> { { "op", "deny" }, { "to", pendingReq }, { "name", MyName } }, null);

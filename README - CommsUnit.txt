@@ -1017,6 +1017,27 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.78.0
+--------------------
+- Home or Incident, at the top right. Home is your own station: it never asks who you are.
+  Incident asks for the incident's name and operational period, puts them on every new
+  form, asks who's at the keyboard, and brings Winlink, chat and Forms to the front. Each
+  one keeps its own pages at the top of the side menu.
+- Linked CommsUnits are asked if they want to join an incident. Those that join follow its
+  operational period.
+- Change operator, for the end of a shift: see what isn't finished, leave a note, and the
+  next person signs in as themselves and sees both. If somebody forgets, CommsUnit asks
+  "Still you?" when an operational period ends.
+- A club call: everyone signs in with their own name and call. A club call can't be used to
+  sign in, and it has no license class.
+- A control operator: someone with a higher class who is here, watching, and can stop the
+  transmitter. Their class decides what may be sent. CommsUnit shows when their call has
+  to be added, like W7CLB/WA7JH, and sends it on APRS in a status packet.
+- The operators log writes Radio Operator (RADO), the station call, the control operator,
+  and how a radio session ended. After TX anyway you can add why it was needed.
+- New forms are filled in with the name and position of whoever is signed in.
+- Checked on pretend equipment only, not on the air.
+
 What's new in 3.77.0
 --------------------
 - Sign in as a Radio operator or as Support, on your honor. Callsigns are checked against

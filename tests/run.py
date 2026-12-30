@@ -161,8 +161,8 @@ def main(browser, a, b):
 
     @check('side menu: pages can be put in your own order')
     def _():
-        top = lambda: ev("()=>$$('#navMain .nav').filter(x=>x.offsetParent).map(x=>x.dataset.go)"); first = top(); assert first[0] == 'station', first
-        pa.locator('[data-go=map]').drag_to(pa.locator('[data-go=station]'), target_position={'x': 30, 'y': 3}); assert top() == ['map'] + [x for x in first if x != 'map'], top()
+        top = lambda: ev("()=>$$('#navMain .nav').filter(x=>x.offsetParent).map(x=>x.dataset.go)"); first = top(); assert first[0] == 'map', first
+        ev("()=>{NAVM.seq=['station','map'];NAVM.place()}"); first2 = top(); pa.locator('[data-go=map]').drag_to(pa.locator('[data-go=station]'), target_position={'x': 30, 'y': 3}); assert top() == ['map'] + [x for x in first2 if x != 'map'], top()
         assert ev("()=>$('section[data-page].on').dataset.page") == 'station', 'dragging opened a page'
         pa.focus('[data-go=map]'); pa.keyboard.press('Alt+ArrowDown'); assert top()[:2] == ['station', 'map'], top(); assert ev("()=>document.activeElement.dataset.go") == 'map', 'the keyboard lost its place'
         pa.click('#navMoreBtn'); pa.locator('[data-go=ref]').drag_to(pa.locator('[data-go=station]'), target_position={'x': 30, 'y': 3}); mine = top(); assert mine[0] == 'ref' and ev("()=>NAVM.now().includes('ref')"), mine
@@ -1170,6 +1170,14 @@ def main(browser, a, b):
                 wait(lambda: st()['state'] == 'idle', 'left open', 30); m.close(); time.sleep(.5); mo.append(ArdopModem(port)); m = mo[-1]
                 call('W7NONE-1'); wait(lambda: any(l.startswith('ARQCALL') for l in m.log), 'never called', 40); c.api('/api/winlink', {'action': 'mail', 'op': 'stop', 'args': {}}); wait(lambda: 'ABORT' in m.log and not wl()['busy'], f'Stop did not stop it: {m.log[-5:]}', 40)
                 wait(lambda: st()['state'] == 'idle', f'left open after Stop: {st()}', 30); assert not st()['keyed']
+                # 3.78.0: outside the license class, the log says who, what it needed, how it ended, and why, once
+                op = lambda **b: c.api('/api/operator', b or None); op(action='in', kind='radio', call='W7TEC', cls='Technician', name='Robin Sample', pos='RADO'); n = len([l for l in m.log if l.startswith('ARQCALL')]); call('W7GW-10'); time.sleep(3); assert len([l for l in m.log if l.startswith('ARQCALL')]) == n, 'transmitted without asking'
+                pc = c.page(browser); c.api('/api/winlink', {'action': 'mail', 'op': 'connect', 'args': {'path': 'ardop:hf1', 'url': 'ardop:///W7GW-10?freq=3590', 'gw': 'W7GW-10', 'any': True}}); e = wait(lambda: next((x for x in op()['log'] if x['k'] == 'over' and x.get('res')), None), f"no result in the log: {op()['log'][:3]}", 60)
+                assert 'TX ANYWAY, OUTSIDE LICENSE CLASS: needs General' in e['what'] and e['at'].startswith('3.59') and e['role'] == 'Radio Operator (RADO), Technician' and e['stn'] == 'W7TST-1' and e['ctl'] == 'Robin Sample (W7TEC)' and 'via W7GW-10' in e['res']['text'], e
+                wait(lambda: pc.is_visible('#whyBar'), 'the reason was not asked for'); op(action='reason', id=e['id'], text='Ambulance needed, no other way out'); wait(lambda: not pc.is_visible('#whyBar'), 'still asking'); w = next(x for x in op()['log'] if x.get('id') == e['id']); assert w['why']['text'].startswith('Ambulance') and w['what'] == e['what'], w
+                try: op(action='reason', id=e['id'], text='Changed my mind'); raise AssertionError('the reason was changed')
+                except urllib.error.HTTPError as er: assert 'already' in json.load(er)['error']
+                pc.close(); op(action='in', kind='radio', call='W7GEN', cls='General', name='Lee', pos='RADO'); wait(lambda: not wl()['busy'] and st()['state'] == 'idle', 'busy'); call('W7GW-10'); wait(lambda: next((x for x in op()['log'] if x['k'] == 'tx' and x.get('res')), None), f"an ordinary session isn't logged: {op()['log'][:2]}", 60)
             finally:
                 for m in mo: m.close()
                 c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
@@ -1251,6 +1259,54 @@ def main(browser, a, b):
             op(action='in', kind='radio', call='W7GEN', name='Lee', pos='RADO'); pe("()=>{go('winlink');WLM.showList('review')}"); pc.click(f"[data-wlmid='{r['mid']}']"); wait(lambda: pc.is_visible('.mcbox'), 'no review'); t = pc.inner_text('.mcbox'); assert 'Sam Sample' in t and 'The nurse asked' in t and 'Nothing found' in t, t
             pc.click('[data-wla=approve]'); wait(lambda: mail('where', mids=[r['mid']])[r['mid']]['box'] == 'out', 'not approved'); assert 'Approved' in op()['log'][0]['what']; pc.close()
         finally: c.proc.terminate(); c.proc.wait(); c.log.close()
+
+    @check('Home and Incident, changing operators, a club call and a control operator')
+    def _():
+        import datetime as dt
+        z = os.path.join(work, 'club.zip'); L = [('1', 'W7TST', 'G', 'DANA', 'SAMPLE'), ('2', 'KJ7TST', 'T', 'ROBIN', 'SAMPLE'), ('3', 'W7EXT', 'E', 'ALEX', 'SAMPLE'), ('4', 'W7CLB', '', '', 'SAMPLE RADIO CLUB')]
+        with zipfile.ZipFile(z, 'w') as g_:
+            g_.writestr('HD.dat', ''.join('|'.join(['HD', i, '', '', c, 'A', 'HA', '01/02/2025', '01/02/2035', '', '', '']) + '\r\n' for i, c, k, n, m in L)); g_.writestr('EN.dat', ''.join('|'.join(['EN', i, '', '', c, 'L', 'L1', f'{m}, {n}' if n else m, n, '', m if n else '', '', '']) + '\r\n' for i, c, k, n, m in L)); g_.writestr('AM.dat', ''.join('|'.join(['AM', i, '', '', c, k, 'D', '7', '', '']) + '\r\n' for i, c, k, n, m in L))
+        lp = free(); x = Copy('inca', 'W7CLB', {'fccListUrl': 'file:' + z, 'offlineMode': 'true'}); y = Copy('incb', 'W7EXT-3', {'offlineMode': 'true'}); op = lambda **b: x.api('/api/operator', b or None); shot = lambda p, n: p.screenshot(path=os.environ['SHOT'] + n + '.png') if os.environ.get('SHOT') else None
+        def no(want, **b):
+            try: op(**b); raise AssertionError(f'{b} went through')
+            except urllib.error.HTTPError as e: t = json.load(e)['error']; assert want in t, t
+        try:
+            op(action='list'); wait(lambda: op()['fcc']['state'] == 'ready', 'no FCC list'); px = x.page(browser); e = lambda q, arg=None: ev(q, arg, px); px.wait_for_timeout(2500)
+            top = lambda: e("()=>$$('#navMain .nav').filter(x=>x.offsetParent).map(x=>x.dataset.go)"); assert not px.is_visible('#opDlg') and not px.is_visible('#incBar') and not px.is_visible('[data-incb=change]'), 'Home asked who is there'; assert 'weather' in top() and 'forms' not in top(), top()
+            # an incident: its name and period on every form, who's there, its own pages
+            px.click('[data-mode=incident]'); shot(px, 'inc1'); px.fill('#incName', 'Cedar Flood'); px.click('#incForm [type=submit]'); wait(lambda: px.is_visible('#opCall'), 'did not ask who is there'); assert 'winlink' in top() and 'forms' in top() and 'weather' not in top(), top()
+            px.fill('#opCall', 'W7CLB'); wait(lambda: 'club call' in px.inner_text('#opForm'), 'a club call was taken'); assert px.is_disabled('#opGo'); no('club call', action='in', kind='radio', call='W7CLB', name='A', pos='B', cls='General')
+            px.fill('#opCall', 'W7TST'); wait(lambda: 'General class' in px.inner_text('#opForm'), 'no class'); px.fill('#opPos', 'Communications Unit Leader'); px.click('#opGo'); wait(lambda: 'Dana Sample' in px.inner_text('#incBar'), 'not on the bar'); t = px.inner_text('#incBar'); assert 'Cedar Flood' in t and 'Period 1' in t and 'W7CLB' in t, t
+            assert op()['log'][0]['what'].startswith('Signed in as Radio Operator (RADO), General'), op()['log'][0]; shot(px, 'inc2')
+            d = e("()=>{go('forms');FORMS.newForm('214');return FORMS.cur.data}"); assert d['1'] == 'Cedar Flood' and d['3'] == 'Dana Sample' and d['8n'] == 'Dana Sample' and d['8p'] == 'Communications Unit Leader', d; assert e("()=>{FORMS.newForm('205');return [FORMS.cur.data['5n'],FORMS.cur.data['6n']]}").count('Dana Sample') == 1; assert not e("()=>{FORMS.newForm('206');return Object.values(FORMS.cur.data).includes('Dana Sample')}"), 'signed a form meant for another position'
+            # end of the shift: what's open is saved and listed, and the next person sees the note
+            e("()=>{FORMS.newForm('213');$('[data-k=\"7\"]').value='Send 40 cots'}"); px.click('[data-incb=change]'); wait(lambda: px.is_visible('#hvNote'), 'no handover'); assert 'Not finished and not saved' in px.inner_text('#opForm'); shot(px, 'inc3'); px.fill('#hvNote', 'Shelter 2 is waiting on cots.'); px.click('[data-op=next]')
+            wait(lambda: px.is_visible('#opCall'), 'no sign-in'); assert op()['op']['name'] == 'Dana Sample', 'signed out before the next person was in'; px.fill('#opCall', 'KJ7TST'); wait(lambda: 'Technician class' in px.inner_text('#opForm'), 'no class'); px.fill('#opPos', 'Radio Operator'); px.click('#opGo')
+            wait(lambda: 'on duty, Robin' in px.inner_text('#opForm'), 'the next person was not told'); t = px.inner_text('#opForm'); assert 'waiting on cots' in t and '1 form not sent yet' in t, t; shot(px, 'inc4'); px.click('[data-op=got]'); wait(lambda: op()['hand'] is None, 'the note stayed'); assert 'Took over from Dana Sample (W7TST)' in op()['log'][0]['what'], op()['log'][0]
+            # the control operator's class counts, only while they're here
+            g = lambda f: (op(action='gate', mhz=str(f), mode='VARA HF')['gate'] or {}).get('why'); assert g(7.103) == 'class'; no('has to be here', action='ctl', call='W7EXT', name='Alex Sample'); no('club call', action='ctl', call='W7CLB', name='X', here=True, cls='Extra')
+            px.click('[data-incb=duty]'); px.click('[data-duty=add]'); px.fill('#dtCall', 'W7EXT'); wait(lambda: 'Extra class' in px.inner_text('#dutyForm'), 'no class'); assert px.input_value('#dtName') == 'Alex Sample' and px.is_disabled('#dtOn'); px.check('#dtHere'); px.click('#dtOn'); wait(lambda: op()['ctl'], 'not on duty'); assert g(7.103) is None and g(14.01) is None and g(6.9) == 'band'
+            # a club has no class: the trustee's says whether a second call is added
+            assert op()['ident']['club'] and op()['ident']['need'] == 'trustee', op()['ident']; px.select_option('#dtTrustee', 'General'); wait(lambda: op()['ident']['say'] == 'W7CLB/W7EXT', op()['ident']); wait(lambda: 'W7CLB/W7EXT' in px.inner_text('#dutyForm'), 'not shown'); assert 'Alex Sample, W7EXT' in px.inner_text('#incBar'); shot(px, 'inc5'); op(action='station', trustee='Extra'); assert op()['ident']['say'] == 'W7CLB'; px.click('[data-duty=close]')
+            # Support writes, and the control operator approves it at the same computer
+            x.api('/api/winlink', {'action': 'settings', 'call': 'W7CLB', 'auto': '0'}); mail = lambda o, **a: x.api('/api/winlink', {'action': 'mail', 'op': o, 'args': a})['result']
+            op(action='in', kind='support', name='Sam Sample', pos='Shelter Manager'); assert op()['ctl'], 'the control operator went with the operator'; r = mail('compose', to='W7AAA', subject='Cots', body='Need 20.'); assert r['review']; mail('approve', mid=r['mid']); lg = op()['log'][0]; assert 'Approved' in lg['what'] and lg['ctl'] == 'Alex Sample (W7EXT)' and lg['role'] == 'Support', lg
+            op(action='ctlOff'); r = mail('compose', to='W7AAA', subject='Water', body='Need 20.')
+            try: mail('approve', mid=r['mid']); raise AssertionError('Support approved it alone')
+            except urllib.error.HTTPError as er: assert 'radio operator' in json.load(er)['error'].lower()
+            # left without a relief: the note waits, and a full sign-in shows it
+            op(action='leave', note='Back at 20:00'); assert op()['op'] is None and op()['wait'] and op()['hand'] is None; op(action='in', kind='radio', call='W7TST', name='Dana', pos='RADO'); assert op()['hand']['text'] == 'Back at 20:00'; op(action='handDone')
+            # linked: asked to join, follows the period, takes the Control Station
+            py_ = y.page(browser); y2 = lambda q, arg=None: ev(q, arg, py_); e("()=>{const f=LINK.showCode.bind(LINK);LINK.showCode=c=>{window.__code=c.code;f(c)}}"); x.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'EOC', 'port': lp}); y.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Shelter 2', 'port': free()}); time.sleep(1.5)
+            tok = y.api('/api/links', {'action': 'pair', 'addr': '127.0.0.1', 'port': lp})['token']; code = wait(lambda: e('()=>window.__code'), 'no pairing code'); y.api('/api/links', {'action': 'code', 'token': tok, 'code': code}); wait(lambda: y.api('/api/links').get('linkedCount') == 1, 'not linked')
+            wait(lambda: py_.is_visible('#incAsk'), 'the linked station was not asked', 60); assert 'Cedar Flood' in py_.inner_text('#incAsk'); shot(py_, 'inc6'); py_.click('[data-inca=join]'); wait(lambda: y.api('/api/incident')['mode'] == 'incident', 'did not join'); assert y.api('/api/incident')['inc']['name'] == 'Cedar Flood'
+            now = dt.datetime.now(); D = lambda h: (now + dt.timedelta(hours=h)); per = {'df': D(-3).strftime('%Y-%m-%d'), 'tf': D(-3).strftime('%H:%M'), 'dt': D(5).strftime('%Y-%m-%d'), 'tt': D(5).strftime('%H:%M')}; x.api('/api/incident', {'action': 'period', 'per': per}); wait(lambda: y.api('/api/incident')['inc']['n'] == 2 and y.api('/api/incident')['inc']['per'] == per, 'did not follow the period', 60)
+            x.api('/api/links', {'action': 'nc', 'op': 'become', 'on': 'true'}); wait(lambda: (x.api('/api/links')['nc'] or {}).get('me'), 'not the Control Station'); yid = y.api('/api/links')['id']; x.api('/api/links', {'action': 'nc', 'op': 'give', 'on': yid}); wait(lambda: (y.api('/api/links')['nc'] or {}).get('me'), 'not handed over', 60)
+            # a period that ended asks whether it's still the same person, once
+            per.update(dt=D(-1).strftime('%Y-%m-%d'), tt=D(-1).strftime('%H:%M')); x.api('/api/incident', {'action': 'period', 'per': per}); e("()=>{OPR.st.op.since=Date.now()-7*36e5}"); wait(lambda: px.is_visible('#opDlg') and 'Still you, Dana' in px.inner_text('#opForm'), 'nobody asked', 30); shot(px, 'inc7'); px.click('[data-op=mine]'); assert px.is_visible('[data-incb=next]'); px.wait_for_timeout(6000); assert not px.is_visible('#opDlg'), 'asked twice'
+            px.click('[data-mode=home]'); wait(lambda: px.is_visible('#incDlg'), 'no question'); px.uncheck('#incPack'); px.click('#incForm [type=submit]'); wait(lambda: x.api('/api/incident')['mode'] == 'home' and op()['op'] is None, 'not Home'); assert y.api('/api/incident')['mode'] == 'incident', 'the linked station was pulled along'; wait(lambda: not px.is_visible('#incBar'), 'the bar stayed')
+        finally:
+            for c in (x, y): c.proc.terminate(); c.proc.wait(); c.log.close()
 
     if os.name != 'nt':   # its pretend Pat is a shell script
         @check('SHARES: a form from a linked station, reviewed or always allowed, sent on its channels')

@@ -401,8 +401,16 @@ const FORMS = {
     def.fields.forEach(f => { if (f.t === 'date' && /^(5|2df|3df)$/.test(f.k)) d[f.k] = ds; if (f.t === 'time' && f.k === '6') d[f.k] = ts; if (f.t === 'dt' && /^(2|4|7)$/.test(f.k)) d[f.k] = ds + ' ' + ts; });
     def.fields.filter(f => f.t === 'table' && f.pre).forEach(f => { d[f.k] = f.pre.map(p => Array.isArray(p) ? p.slice() : [p].concat(Array(f.cols.length - 1).fill(''))); });
     if (type === '309') d['4c'] = MY.call || ''; if (type === 'NETLOG') { d['3'] = MY.call || ''; d['2tf'] = ts; } if (type === 'EMD078') d.df = d.d1 = ds; if (inc) INC.perFill(type, d, true);
-    if (from) Object.assign(d, JSON.parse(JSON.stringify(from)));
+    if (from) Object.assign(d, JSON.parse(JSON.stringify(from))); this.signed(type, def, d);
     this.asWas = null; this.cur = {id:null, type, dir:'draft', data:d}; this.draft = true; this.box = 'draft'; this.render(); this.pane();
+  },
+  // 3.78.0: a new form is prepared by whoever is signed in. A box meant for a certain position is filled only for that position.
+  signed(type, def, d){
+    const o = OPR.op; if (!o) return; const pos = (o.pos || '').toLowerCase();
+    def.fields.forEach((f, i) => {
+      const m = /^\d+\. Prepared by(?: \((.+)\))?: Name$/i.exec(f.l || ''); if (!m || (m[1] && m[1].toLowerCase() !== pos)) return; d[f.k] = o.name; const p = def.fields[i + 1]; if (p && /^Position/.test(p.l || '')) d[p.k] = o.pos;
+    });
+    if (type === '214') { d['3'] = o.name; d['4'] = o.pos; } if (type === '309') { d['6'] = o.name + ', ' + o.pos; if (o.kind === 'radio') d['4n'] = o.name; }
   },
   async open(id, keep){
     const f = this.list.find(x => x.id === id); if (!f) return; WLF.drop(); if (f.type === 'WINLNK' && (f.data || {}).xml && !keep) { this.cur = null; this.draft = null; this.render(); try { await WLF.show(f); return; } catch(e){ QUIET(e); } }

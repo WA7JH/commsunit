@@ -130,7 +130,8 @@ function connectEvents(){
     if (ev.type === 'operator'){ OPR.onState(ev.state); return; }
     if (ev.type === 'lend'){ LENDR.on(ev.lend); return; }
     if (ev.type === 'fcc'){ OPR.onFcc(ev.fcc); return; }
-    if (ev.type === 'oplog'){ if (OPR.st) (OPR.st.log = OPR.st.log || []).unshift(ev.e); return; }
+    if (ev.type === 'oplog'){ OPR.onLog(ev.e); return; }
+    if (ev.type === 'incident'){ INCM.set(ev.state); return; }
     if (ev.type === 'shares'){ clearTimeout(SHR.t); SHR.t = setTimeout(() => SHR.load(), 150); return; }
     if (ev.type === 'sharesSaid'){ SHR.onSaid(ev); return; }
     if (ev.type === 'sharesNew'){ SHR.onNew(ev); return; }
@@ -375,14 +376,15 @@ function go(page, sure){
 }
 // 3.60.0: your pages at the top, the rest under More. The star next to a page (Choose your pages) moves it.
 const NAVM = {
-  DEF:['station', 'map', 'messages', 'winlink', 'chat', 'forms', 'setup'], pins:null, open:false, order:[], base:[], seq:null, held:null,
+  // 3.78.0: Home and Incident each keep their own pages at the top
+  HOME:['map', 'messages', 'weather', 'station', 'setup'], DEF:['map', 'messages', 'winlink', 'chat', 'forms', 'station', 'setup'], inc:false, pinsInc:null, pins:null, open:false, order:[], base:[], seq:null, held:null,
   init(){
     this.order = $$('#navAll .nav').map(b => { const w = document.createElement('div'); w.className = 'navrow'; const p = document.createElement('button'); p.type = 'button'; p.className = 'navpin'; p.dataset.navpin = b.dataset.go; b.before(w); w.append(b, p); w.draggable = true; return w; });
     this.base = this.order.map(w => this.id(w));
-    try { const v = JSON.parse(localStorage.getItem('dws.nav') || 'null'); if (v && Array.isArray(v.pins)) this.pins = v.pins; this.open = !!(v && v.open); if (v && Array.isArray(v.seq)) this.seq = v.seq;
+    try { const v = JSON.parse(localStorage.getItem('dws.nav') || 'null'); if (v && Array.isArray(v.pins)) this.pins = v.pins; if (v && Array.isArray(v.pinsInc)) this.pinsInc = v.pinsInc; this.inc = localStorage.getItem('dws.mode') === 'incident'; this.open = !!(v && v.open); if (v && Array.isArray(v.seq)) this.seq = v.seq;
       if (this.pins && this.pins.includes('wlforms')) { this.pins = this.pins.filter(x => x !== 'wlforms'); if (!this.pins.includes('forms')) this.pins.push('forms'); this.save(); } } catch(e){ QUIET(e); }   // 3.73.0: Winlink forms and ICS forms are one page, Forms
     $('#navMoreBtn').onclick = () => { this.open = !this.open; this.save(); this.place(); };
-    $('.rail').addEventListener('click', e => { const p = e.target.closest('[data-navpin]'); if (!p) return; const id = p.dataset.navpin; this.pins = this.now().includes(id) ? this.now().filter(x => x !== id) : this.now().concat(id); this.save(); this.place(); const b = $(`[data-navpin="${id}"]`); if (b) b.focus(); });
+    $('.rail').addEventListener('click', e => { const p = e.target.closest('[data-navpin]'); if (!p) return; const id = p.dataset.navpin; this.pin(this.now().includes(id) ? this.now().filter(x => x !== id) : this.now().concat(id)); this.save(); this.place(); const b = $(`[data-navpin="${id}"]`); if (b) b.focus(); });
     this.moves(); this.place(); setInterval(() => this.dot(), 3000);
   },
   id(w){ return w.querySelector('.nav').dataset.go; },
@@ -391,13 +393,16 @@ const NAVM = {
   // 3.68.0: your own order. Drag a page up or down (into or out of More too), or Alt and the up and down arrows.
   list(){   // every page in your order; one that's new in this version goes after the page it normally follows
     const l = (this.seq || []).filter((x, i, a) => this.base.includes(x) && a.indexOf(x) === i);
+    if (!l.length) return this.usual();
     this.base.forEach((x, i) => { if (!l.includes(x)) l.splice(i ? l.indexOf(this.base[i - 1]) + 1 : 0, 0, x); });
     return l;
   },
+  usual(){ const d = this.inc ? this.DEF : this.HOME; return d.concat(this.base.filter(x => !d.includes(x))); },
+  pin(l){ if (this.inc) this.pinsInc = l; else this.pins = l; },
   move(id, to, after){   // next to the page "to", and in the same part of the menu
     if (id === to) return;
     const l = this.list().filter(x => x !== id), top = this.now().includes(to); l.splice(l.indexOf(to) + (after ? 1 : 0), 0, id);
-    this.seq = l; if (top !== this.now().includes(id)) this.pins = top ? this.now().concat(id) : this.now().filter(x => x !== id);
+    this.seq = l; if (top !== this.now().includes(id)) this.pin(top ? this.now().concat(id) : this.now().filter(x => x !== id));
     this.save(); this.place();
   },
   moves(){
@@ -414,14 +419,14 @@ const NAVM = {
     });
     $('#navReset').onclick = () => { this.seq = null; this.save(); this.place(); $('#navMoreBtn').focus(); };
   },
-  now(){ return this.pins || this.DEF; },
-  save(){ try { localStorage.setItem('dws.nav', JSON.stringify({pins:this.pins, open:this.open, seq:this.seq})); } catch(e){ QUIET(e); } },
+  now(){ return this.inc ? this.pinsInc || this.DEF : this.pins || this.HOME; },
+  save(){ try { localStorage.setItem('dws.nav', JSON.stringify({pins:this.pins, pinsInc:this.pinsInc, open:this.open, seq:this.seq})); } catch(e){ QUIET(e); } },
   place(){
     const pins = this.now(), cur = ($('section[data-page].on') || {dataset:{}}).dataset.page;
     const l = this.list(); this.order.sort((a, b) => l.indexOf(this.id(a)) - l.indexOf(this.id(b)));
     this.order.forEach(w => { const id = w.querySelector('.nav').dataset.go, on = pins.includes(id), p = w.querySelector('.navpin'), t = w.querySelector('.nav span').textContent; $(on || (id === cur && !this.open) ? '#navMain' : '#navMore').appendChild(w);   // the page you're on always shows
       p.textContent = on ? '★' : '☆'; p.setAttribute('aria-pressed', String(on)); p.title = on ? 'Move ' + t + ' to More' : 'Keep ' + t + ' at the top'; p.setAttribute('aria-label', p.title); });
-    $('#navTip').hidden = !this.open; $('#navReset').hidden = l.join() === this.base.join();
+    $('#navTip').hidden = !this.open; $('#navReset').hidden = l.join() === this.usual().join();
     $('#navMore').hidden = !this.open; $('.rail').classList.toggle('stars', this.open);   // 3.62.3: the stars show whenever More is open
     $('#navMoreBtn').setAttribute('aria-expanded', String(this.open)); this.dot();
   },
