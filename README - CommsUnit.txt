@@ -1017,6 +1017,28 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.77.0
+--------------------
+- Sign in as a Radio operator or as Support, on your honor. Callsigns are checked against
+  the FCC's license list on this computer, so it works without internet. Support writes
+  messages and forms, and a radio operator sends them.
+- License class: outside yours, a red window stops a Winlink radio session first, with
+  Don't TX, Hold for higher class, or TX anyway. Held messages go to a linked Control
+  Station whose operator has the class.
+- Message check: before a message goes to Winlink or SHARES, CommsUnit points out names with
+  medical details, birth dates, Social Security numbers, business and the like. Send it
+  anyway with a reason. The Control Station sees both, and can approve, send back, or
+  send at once for life safety.
+- SHARES, for authorized users only: a connection with its own call sign and channel plan,
+  kept encrypted on this computer. Send any form to a SHARES channel from any linked
+  CommsUnit. The SHARES Control Station reviews each one, or always allows a station.
+- Share a radio: a linked CommsUnit can run its Winlink session through your radio by VARA
+  or ARDOP, with your permission. You can stop it at any time.
+- Aircraft and ships sent to APRS by several linked stations go out once, unless the
+  stations can't hear each other.
+- An operators log keeps sign-ins, warnings, approvals and SHARES, without message text.
+- All of this is new and hasn't been used on the air yet. Both stations need 3.77.0.
+
 What's new in 3.76.0
 ---------------------
 - A linked CommsUnit's GPS shows on every linked station: the 3D sky view, the signal

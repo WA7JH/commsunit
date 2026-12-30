@@ -142,6 +142,20 @@ Clicking a callsign almost anywhere opens it on the map.
 
 ---
 
+### Who's at the keyboard (3.77)
+
+Click **Sign in** at the top. There's no password: people sign in on their honor, and the operators log keeps who was here. If nobody signs in, CommsUnit works under the station's own callsign, as before.
+
+- **Radio operator (RADO):** type your amateur callsign. Your name and license class are filled in from the FCC list on this computer, or looked up online. If your callsign isn't found, pick your class; the log says you gave it, and CommsUnit checks it when the list is updated. Without a callsign, ham connections are off while you're signed in.
+- **Support:** you write messages and forms, and a radio operator checks and sends them. You can't transmit. Beacons, digipeating and other things that run by themselves keep going under the station's license.
+- **The FCC license list** lets this work without internet. Get it ahead of time from the sign-in window or the Network page. It's a large download.
+- **Outside your license class**, a red window stops a Winlink radio session before it starts: **Don't TX** leaves the mail in the Outbox, **Hold for higher class** keeps it for someone whose license covers the frequency, and **TX anyway** sends it and logs it. A red line stays at the top while it transmits. Outside the amateur bands there's no TX anyway. CommsUnit goes by the class only (47 CFR 97.301, US callsigns). It doesn't check which modes a band allows.
+- **Held messages:** when someone with that class signs in at a linked CommsUnit, they see how many are waiting and can become the Control Station. The messages go to them to check and send. If you change operators at the same computer, they're under **Winlink > Waiting for review**.
+
+### The message check (3.77)
+
+Before a message or form goes to Winlink or SHARES, CommsUnit looks for things that may not belong on the air: a name with a medical condition, a birth date, a Social Security or record number, business, profanity, and text that looks encoded. Change it, or say why it should go as it is. Whoever reviews it sees the same list, with your reason, and can approve it, send it back with a note, or use **Life safety: send now**. It works from word lists on this computer, so it can miss things and flag things that are fine. It never says a message is allowed: you decide.
+
 ## 3. Configuration
 
 **Configuration** has a menu on the left: **Station, Connections, Other CommsUnits, APRS, Winlink** and **Address search**. **Connections** holds your radios; feeds and links (Internet (APRS-IS), Aircraft (ADS-B), Ships (AIS) and SDR receivers); and ports for other programs (3.48). Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
@@ -273,6 +287,30 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **Shared tags and tactical names (3.9).** Aircraft tags, ship tags, ship names and types (3.59) and tactical names are shared with linked CommsUnits. Your own lists stay as they are (**My tags**); under each list, **Shared tags** shows the other stations' entries, who made them and when. **Change** or **Remove** on a shared entry changes it on every station, including the one that made it. End a line with `private` to keep it on your station only. If your tag and a shared tag disagree, yours shows on your map. A station that was offline gets the current lists when it reconnects.
 - **Signing off (3.9).** **Sign off** in the top bar (shown only while linked), or **Sign off…** under Linked stations, is for an operator leaving for somewhere off the network. If this station is the Control Station, the role goes to the backup (or is released when there's none); a backup declines, and a services host hands on. The other stations show **Signed off at 09:15 by WA7JH** instead of a "not reachable" warning, and leave it out of the elections. Pairings stay. **Rejoin** brings it back and catches it up on forms, chat, highlights, tags and object changes from up to 7 days; the map picture covers the usual 2 hours. A signed-off station stays signed off after a restart.
 - **Forms (3.8).** See [Forms](#forms).
+
+### Sharing a radio between CommsUnits (3.77)
+
+A linked CommsUnit can run its Winlink session through your radio by VARA or ARDOP. On the radio's card under Connections, set **Share with linked CommsUnits**: **Off** (at first), **Ask me each time**, or **Allow**. CommsUnit has to be able to tune the radio (CAT), and both stations need 3.77.0.
+
+- The other station picks it under **Send/receive by** ("VARA HF on IC-7300 at Shelter 2"), then a gateway from the list. Automatic never uses a shared radio.
+- You see who is using it and on what frequency. **Stop it now** ends it at once. When they finish, or if the link drops, the radio goes back where it was.
+- Their callsign, password and mail stay at their station. Both operators logs show each use.
+
+**Aircraft and ships sent to APRS go out once (3.77).** When several linked stations send the same ones, one station sends for all, and another takes over if it stops. Two stations that can't hear each other, even through a digipeater, both send. Only one copy goes to APRS-IS.
+
+### SHARES (3.77)
+
+SHARES is for authorized users only! It isn't amateur radio. Your organization gives you the call sign, the frequencies and who to call. Pick **SHARES** under **Add a connection**.
+
+1. Enter the station's SHARES call sign, your organization and the radio: one that's set up for Winlink and that CommsUnit can tune. The radio also has to be able to transmit on your SHARES frequencies.
+2. Fill in the **channel plan**: a name for its purpose (State EOC), day or night, frequency, sideband, data mode and the station to call. Use the same name twice for a day and a night frequency.
+3. Test each channel. The test connects and sends nothing.
+
+- **The SHARES call sign is the key.** Whoever enters it at that station can use SHARES until they sign out. It goes out over the air, so it isn't a real password.
+- **To send a form,** pick a SHARES channel under **Send to** on the Forms page. From a linked CommsUnit it goes to the SHARES Control Station, the one with the SHARES radio, and the form shows what became of it.
+- **At the SHARES Control Station,** the SHARES page lists what's waiting. For each linked CommsUnit, choose **Review each one first** or **Always allow**. Always allowed forms go out by themselves: CommsUnit listens, then tries each frequency with that name once. **Stop** is always there. You can move a form to another channel, or to another station that has SHARES open.
+- **Leave it ready for others:** write what to do if nothing works, print the desk card, and close SHARES.
+- **What stays private:** the plan is encrypted on that computer. Linked stations see channel names only. Frequencies and call signs stay out of the log, backups, Go Mobile files and problem reports. The log shows the stations, the time and SHARES. The message check and review still apply.
 
 ### Your radio and interface
 
