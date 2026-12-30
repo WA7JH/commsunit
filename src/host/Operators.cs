@@ -211,9 +211,17 @@ namespace CommsUnit
         static void PutNote(string text, bool left) { text = (text ?? "").Trim(); if (text.Length > 1000) text = text.Substring(0, 1000); Settings.Set("handNote", Program.Json.Serialize(new Dictionary<string, object> { { "name", Name }, { "tag", Tag }, { "text", text }, { "at", Jobs.Now() }, { "left", left } })); }
         public static void HandDone() { Settings.Set("handNote", null); Changed(); }
         public static void Leave(string note) { if (!In) return; CtlOff(); PutNote(note, true); OpLog.Add("out", "Signed out" + ((note ?? "").Trim().Length > 0 ? " and left a note" : ""), 0, ""); End(); }
+        // 3.78.1: who is most likely here when Incident is switched on: the person signed in, the holder of the station's callsign, or the
+        // last one signed in under it. Only asked, never assumed. Not for a club call, which is nobody's in particular.
+        static Dictionary<string, object> Guess()
+        {
+            Dictionary<string, object> last = null; try { last = Program.Json.DeserializeObject(Settings.Get("lastOp") ?? "null") as Dictionary<string, object>; } catch (Exception qx) { Noticed.Note(qx); }
+            if (In) return now; string b = License.Base(Station.Call() ?? ""); if (b.Length == 0) return null; if (last != null && S(last, "call") == b) return last; var l = StationLicense();
+            return l == null || !(bool)l["found"] || (l.ContainsKey("club") && (bool)l["club"]) || (l.ContainsKey("expired") && (bool)l["expired"]) || S(l, "cls").Length == 0 ? null : new Dictionary<string, object> { { "kind", "radio" }, { "call", b }, { "cls", S(l, "cls") }, { "name", S(l, "name") }, { "pos", "" } };
+        }
         static void End() { lock (gate) { now = null; Settings.Set("operator", null); } over = ""; Shares.Lock(); Changed(); }
 
-        public static Dictionary<string, object> Get() { return new Dictionary<string, object> { { "op", Cur }, { "fcc", FccList.Info() }, { "ask", Incident.On && Settings.Get("signAsk") != "false" && !Program.Unattended }, { "deny", Deny() ?? "" }, { "over", over }, { "ctl", ctl }, { "ident", Ident() }, { "hand", In ? Hand : null }, { "wait", !In && Hand != null }, { "log", OpLog.Last(60) } }; }
+        public static Dictionary<string, object> Get() { return new Dictionary<string, object> { { "op", Cur }, { "fcc", FccList.Info() }, { "ask", Incident.On && Settings.Get("signAsk") != "false" && !Program.Unattended }, { "deny", Deny() ?? "" }, { "over", over }, { "ctl", ctl }, { "ident", Ident() }, { "hand", In ? Hand : null }, { "wait", !In && Hand != null }, { "me", Guess() }, { "log", OpLog.Last(60) } }; }
 
         // The FCC list on this computer, then the lookup online. Null when neither knows it.
         public static Dictionary<string, object> Lookup(string call)
@@ -248,7 +256,7 @@ namespace CommsUnit
             if (name.Length == 0 || pos.Length == 0) throw new Exception("Type a name and a position."); if (name.Length > 60 || pos.Length > 60) throw new Exception("Keep the name and position under 60 characters each.");
             if (call.Length > 0) Resolve(call, S(b, "cls"), out cls, out src);
             if (S(b, "hand") == "True" && In) PutNote(S(b, "note"), false); var h = Hand; string from = h == null ? "" : S(h, "tag"); if (ctl != null && S(ctl, "call") == call) CtlOff();
-            lock (gate) { read = true; now = new Dictionary<string, object> { { "kind", kind }, { "call", call }, { "cls", cls }, { "src", src }, { "name", name }, { "pos", pos }, { "since", Jobs.Now() } }; Settings.Set("operator", Program.Json.Serialize(now)); }
+            lock (gate) { read = true; now = new Dictionary<string, object> { { "kind", kind }, { "call", call }, { "cls", cls }, { "src", src }, { "name", name }, { "pos", pos }, { "since", Jobs.Now() } }; Settings.Set("operator", Program.Json.Serialize(now)); if (kind == "radio") Settings.Set("lastOp", Program.Json.Serialize(now)); }
             Shares.Lock(); OpLog.Add("in", (from.Length > 0 ? "Took over from " + from + ". " : "") + "Signed in as " + (kind == "support" ? "Support" : "Radio Operator (RADO)" + (call.Length == 0 ? ", no amateur callsign" : ", " + cls + (src == "own" ? " (given by the operator, not checked)" : src == "list" ? " (FCC list of " + FccList.Date + ")" : " (checked online)"))), 0, "");
             if (ctl != null && kind == "radio" && HamBands.Rank(cls) >= HamBands.Rank(S(ctl, "cls"))) CtlOff();
             Changed();

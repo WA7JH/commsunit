@@ -205,7 +205,7 @@ namespace CommsUnit
             else if (!Directory.Exists(data))
             {
                 step = "Copying your station (settings, mail, maps)"; Pub();
-                int k = CopyTree(Program.AppDataDir, data, rel => rel.StartsWith("updates") || rel.EndsWith(".log") || rel.EndsWith("instance.txt") || rel.EndsWith(".part"));
+                int k = CopyTree(Program.AppDataDir, data, rel => rel.StartsWith("updates") || rel.StartsWith("shares") || rel.EndsWith(".log") || rel.EndsWith("instance.txt") || rel.EndsWith(".part"));
                 Item(m, "station", "Your station", "", "ok", data, "Copied " + k + " files from this PC: settings, connections, Winlink mail and Pat, and the map tiles seen so far. From now on the kit keeps its own; this PC's station isn't changed.");
             }
             else Item(m, "station", "Your station", "", "ok", data, "Kept: the kit already has its own station (settings, mail, maps). Rebuilding the kit doesn't overwrite it.");

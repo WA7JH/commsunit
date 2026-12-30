@@ -201,11 +201,12 @@ const PWD = {
     return new Promise(res => {
       const d = $('#pwDlg'); $('#pwDlgT').textContent = title; $('#pwDlgP').textContent = text || '';
       $('#pwDlg1').value = ''; $('#pwDlg2').value = ''; $('#pwDlgE').textContent = '';
-      $('#pwDlgC').hidden = !opts.confirm; $('#pwDlgW').hidden = !opts.confirm; $('#pwDlgYes').textContent = opts.ok || 'OK'; $('#pwDlgK').hidden = !opts.kit;
+      $('#pwDlgC').hidden = !opts.confirm; $('#pwDlgW').hidden = !opts.confirm; $('#pwDlgYes').textContent = opts.ok || 'OK'; $('#pwDlgK').hidden = !opts.kit; $('#pwDlgS').hidden = !opts.shares;
       const done = v => { d.close(); $('#pwForm').onsubmit = null; $('#pwDlgNo').onclick = null; d.oncancel = null; res(v); };
       $('#pwForm').onsubmit = e => {
         e.preventDefault(); const a = $('#pwDlg1').value;
         if (opts.confirm && a.length < 8) { $('#pwDlgE').textContent = 'Use at least 8 characters.'; return; }
+        if (opts.shares && $('#gmShares').checked && a.length < 12) { $('#pwDlgE').textContent = 'Use at least 12 characters when SHARES is in the file.'; return; }
         if (!a) { $('#pwDlgE').textContent = 'Type the password.'; return; }
         if (opts.confirm && a !== $('#pwDlg2').value) { $('#pwDlgE').textContent = 'The two passwords don\'t match.'; return; }
         if (opts.kit && $('#gmKit').checked && !$('#gmKitDir').value.trim()) { $('#pwDlgE').textContent = 'Choose where the kit goes, or untick the Go-kit.'; return; }
@@ -251,10 +252,11 @@ const SECB = {
     $('#gmKit').checked = !!k.dir; $('#gmKitDir').value = k.dir || ''; $('#gmKitWhere').hidden = !!k.dir;
     $('#gmKitT').textContent = k.dir ? (built ? 'Also update the Go-kit in ' : 'Also build the Go-kit in ') + k.dir : 'Also build a Go-kit';
     $('#gmKit').onchange = () => { $('#gmKitWhere').hidden = !!k.dir || !$('#gmKit').checked; };
-    const pw = await PWD.ask('Go Mobile', 'Choose a password to lock the Go Mobile file. You type it when you import the file on the other PC.', {confirm:true, ok:'Make the file', kit:true});
-    if (pw == null) return;
+    let sh = {}; try { sh = await api('/api/shares'); } catch(e){ QUIET(e); } $('#gmShares').checked = !!sh.open; $('#gmShares').disabled = !sh.open; $('#gmSharesH').textContent = sh.open ? 'For Official Use Only: use a password of 12 characters or more, and keep the file with someone authorized. On the other PC it stays closed until the call sign is entered.' : 'SHARES is closed. Enter its call sign on the SHARES page first, then come back.';
+    const pw = await PWD.ask('Go Mobile', 'Choose a password to lock the Go Mobile file. You type it when you import the file on the other PC.', {confirm:true, ok:'Make the file', kit:true, shares:!!sh.set});
+    if (pw == null) return; const withSh = !!sh.open && $('#gmShares').checked;
     this.making = true; $('#gmMake').disabled = true;
-    try { const note = $('#gmKit').checked ? await this.kitFirst($('#gmKitDir').value.trim(), k.dir || '') : ''; await this.mobileFile(pw, note); }
+    try { const note = $('#gmKit').checked ? await this.kitFirst($('#gmKitDir').value.trim(), k.dir || '') : ''; await this.mobileFile(pw, note, withSh); }
     finally { this.making = false; $('#gmMake').disabled = false; }
   },
   // Builds or updates the kit and waits for it. Returns what went wrong, or ''. The Go Mobile file is made either way.
@@ -269,9 +271,9 @@ const SECB = {
       return bad.length ? 'Not everything in the Go-kit could be updated (' + bad.join(', ') + '). The list above says why.' : '';
     } catch(e){ return 'The Go-kit wasn\'t finished: ' + e.message; }
   },
-  async mobileFile(pw, note){
+  async mobileFile(pw, note, shares){
     $('#gmStep').textContent = 'Making the file…';
-    try { const r = await api('/api/backup', {action:'mobile', password:pw, ui:BK.ui()}); $('#gmStep').textContent = '✓ Saved ' + r.path + (note ? ' ⚠ ' + note : ''); if (note) toast(note, true); else  toast(r.inKit ? 'Go Mobile file saved in the kit.' : 'Go Mobile file saved to Downloads.'); openThing(r.dir); }
+    try { const r = await api('/api/backup', {action:'mobile', password:pw, shares:!!shares, ui:BK.ui()}); $('#gmStep').textContent = '✓ Saved ' + r.path + (note ? ' ⚠ ' + note : ''); if (note) toast(note, true); else  toast(r.inKit ? 'Go Mobile file saved in the kit.' : 'Go Mobile file saved to Downloads.'); openThing(r.dir); }
     catch(e){ $('#gmStep').textContent = note ? '⚠ ' + note : ''; toast(e.message, true); }
   },
   // A sealed file (from disk or from the backups folder). Checks the password and shows what it is before restoring.

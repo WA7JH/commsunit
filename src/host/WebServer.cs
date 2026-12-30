@@ -484,7 +484,7 @@ namespace CommsUnit
                                 if (act == "restore") { Backup.Restore(b.ContainsKey("file") ? b["file"] as Dictionary<string, object> : Backup.Read(Str(b, "name"))); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; }
                                 if (act == "get") { SendJson(s, Backup.Read(Str(b, "name"))); return; }
                                 // 3.46.0: Go Mobile and full (password-protected) backups
-                                if (act == "mobile") { var ui = b.ContainsKey("ui") ? b["ui"] as Dictionary<string, object> : null; SendJson(s, SecurePack.GoMobile(Str(b, "password"), ui)); return; }
+                                if (act == "mobile") { var ui = b.ContainsKey("ui") ? b["ui"] as Dictionary<string, object> : null; SendJson(s, SecurePack.GoMobile(Str(b, "password"), ui, Str(b, "shares") == "True")); return; }
                                 if (act == "sealed") { var ui = b.ContainsKey("ui") ? b["ui"] as Dictionary<string, object> : null; var data = SecurePack.Seal(SecurePack.Collect("CommsUnit backup (full)", ui), Str(b, "password")); SendJson(s, new Dictionary<string, object> { { "data", Convert.ToBase64String(data) } }); return; }
                                 if (act == "openFile" || act == "openName")
                                 {

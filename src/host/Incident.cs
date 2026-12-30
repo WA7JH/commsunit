@@ -5,7 +5,7 @@ using System.Threading;
 
 namespace CommsUnit
 {
-    // 3.78.0: Home or Incident (settings "mode", "modeAlways", "incident"). Home is one person's own station. Incident adds the
+    // 3.78.0: Personal use (called Home in 3.78.0, and "home" in the setting) or Incident (settings "mode", "modeAlways", "incident"). Personal use is one person's own station. Incident adds the
     // incident's name and operational period, and asks who's at the keyboard. Linked stations see an incident and may join it;
     // the ones that joined follow its operational period.
     static class Incident
@@ -35,6 +35,8 @@ namespace CommsUnit
             string a = S(b, "action"); var c = Cur; int n; int.TryParse(S(c, "n"), out n);
             switch (a)
             {
+                case "on":   // 3.78.1: only who's here is known; the name and period come later
+                    if (!On) { Settings.Set("mode", "incident"); Log.Write("Switched to Incident"); Keep(null); } break;
                 case "start":
                     var s = Clean(b, Links.MyIdPublic + ":" + Jobs.Now().ToString("x"), 1, Jobs.Now()); if (b.ContainsKey("always")) Settings.Set("modeAlways", S(b, "always") == "True" ? "true" : "false");
                     Settings.Set("mode", "incident"); Log.Write("Incident started: " + S(s, "name")); Keep(s); break;
@@ -44,7 +46,7 @@ namespace CommsUnit
                     var o = Links.LiveStations().Select(Inc).FirstOrDefault(x => x != null && S(x, "id") == S(b, "id")); if (o == null) throw new Exception("That incident isn't running at a station that can be reached now.");
                     int on; int.TryParse(S(o, "n"), out on); var j = Clean(o, S(o, "id"), on, Rev(o)); Settings.Set("mode", "incident"); Log.Write("Incident joined: " + S(j, "name")); Keep(j); break;
                 case "home":
-                    Settings.Set("mode", "home"); Log.Write("Back to Home"); Operator.CtlOff(); if (S(b, "signOut") == "True") Operator.SignOut(); Keep(null); break;
+                    Settings.Set("mode", "home"); Log.Write("Back to Personal use"); Operator.CtlOff(); if (S(b, "signOut") == "True") Operator.SignOut(); Keep(null); break;
                 case "always": Settings.Set("modeAlways", S(b, "on") == "True" ? "true" : "false"); break;
             }
             return Get();

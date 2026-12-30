@@ -1017,6 +1017,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.78.1
+--------------------
+- Home is now called Personal use.
+- Incident goes straight to signing in. At your own station it asks "Is this you?", so one
+  click does it when you're called to help. The incident's name and operational period can be
+  added later from the bar, or come from a linked CommsUnit. Drafts written before that get
+  the name too.
+- Go Mobile can take SHARES along, if you have to leave: only while SHARES is open, and under
+  a password of 12 characters or more. Backups and the Go-kit leave it out.
+
 What's new in 3.78.0
 --------------------
 - Home or Incident, at the top right. Home is your own station: it never asks who you are.

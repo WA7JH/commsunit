@@ -30,7 +30,7 @@ namespace CommsUnit
         public const string PassKey = "bkPassEnc";   // the remembered backup password (Windows data protection, this PC only)
         static readonly byte[] Entropy = Encoding.UTF8.GetBytes("CommsUnit-backup-password");
         // Files and folders that aren't worth carrying: rebuilt, downloaded again, or this PC's own.
-        static readonly string[] Skip = { "backups", "tiles", "WebView", "SaverView", "vara", "vara-aprs", "ardop", "updates", "sdr", "recordings", "reference", "wlforms", "history", "weather", "incoming", "addresses", "logs", "winlink\\pat", "winlink/pat", "winlink\\ardopcf", "winlink/ardopcf",
+        static readonly string[] Skip = { "backups", "tiles", "WebView", "SaverView", "vara", "vara-aprs", "ardop", "updates", "sdr", "recordings", "reference", "wlforms", "history", "weather", "incoming", "shares" /* locked to this PC, so useless in a copy; Go Mobile takes it on its own */, "addresses", "logs", "winlink\\pat", "winlink/pat", "winlink\\ardopcf", "winlink/ardopcf",
             "settings.json", "settings.json.bak", "settings.json.damaged", "aprsis-cache.txt", "radio-cache.txt", "faa-registry.tsv", "faa-registry.zip", "aircraft-types.tsv", "airports.json", "lightlist.json", "ships-known.tsv",
             "instance.txt", "restart.json", "service-removed.flag" };
         const long MaxFile = 25L * 1024 * 1024;
@@ -185,6 +185,7 @@ namespace CommsUnit
                         if (ok) notes.Add("the " + label + " registration");
                     }
             }
+            object sh; if (sec != null && sec.TryGetValue("shares", out sh) && sh is Dictionary<string, object>) { try { notes.Add(Shares.Import((Dictionary<string, object>)sh)); } catch (Exception ex) { notes.Add("SHARES not set up: " + ex.Message); } }
             Log.Write("Restore: " + string.Join("; ", notes));
             return notes;
         }
@@ -198,15 +199,18 @@ namespace CommsUnit
         }
 
         // ---- Go Mobile: into the kit when there is one, otherwise Downloads
-        public static Dictionary<string, object> GoMobile(string pw, Dictionary<string, object> ui)
+        public static Dictionary<string, object> GoMobile(string pw, Dictionary<string, object> ui, bool shares)
         {
-            var data = Seal(Collect("CommsUnit Go Mobile", ui), pw);
+            var all = Collect("CommsUnit Go Mobile", ui);
+            // 3.78.1: the SHARES setup too, for leaving in a hurry. Only while it's open here, and under a longer password: it's For Official Use Only.
+            if (shares) { if ((pw ?? "").Length < 12) throw new Exception("Use at least 12 characters when SHARES is in the file."); ((Dictionary<string, object>)all["secrets"])["shares"] = Shares.Export(); }
+            var data = Seal(all, pw);
             string dir = null; var kit = GoKit.KitDir;
             if (!string.IsNullOrEmpty(kit)) { try { dir = Path.Combine(kit, "Go Mobile"); Directory.CreateDirectory(dir); } catch { dir = null; } }
             if (dir == null) { dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); try { Directory.CreateDirectory(dir); } catch { dir = Backup.Dir; Directory.CreateDirectory(dir); } }
             var path = Path.Combine(dir, "CommsUnit-" + System.Text.RegularExpressions.Regex.Replace(Station.Call() ?? Environment.MachineName, @"[^\w-]", "-") + "-" + DateTime.Now.ToString("yyyy-MM-dd-HHmm") + ".cumobile");
             File.WriteAllBytes(path, data);
-            Log.Write("Go Mobile: saved " + path);
+            Log.Write("Go Mobile: saved " + path); if (shares) OpLog.Add("shares", "Put the SHARES setup in a Go Mobile file", 0, "");
             return new Dictionary<string, object> { { "ok", true }, { "path", path }, { "dir", dir }, { "inKit", !string.IsNullOrEmpty(kit) && path.StartsWith(kit, StringComparison.OrdinalIgnoreCase) }, { "size", data.Length } };
         }
     }

@@ -142,15 +142,15 @@ Clicking a callsign almost anywhere opens it on the map.
 
 ---
 
-### Home and Incident (3.78)
+### Personal use and Incident (3.78)
 
 The switch at the top right says what CommsUnit is being used for. It's the same program, with the same radios, links and messages.
 
-- **Home** is your own station. It never asks who you are and works under the station's callsign. You can still sign in.
-- **Incident** asks for the incident's name and operational period, then who's at the keyboard. Both go on every new form. A bar under the top shows the incident, the period, and who is on duty. Tick **Always start this computer in Incident** for a computer that lives at an EOC.
+- **Personal use** is your own station. It never asks who you are and works under the station's callsign. You can still sign in.
+- **Incident** asks who's here, and that's all you need to start. If CommsUnit most likely knows you, because you're signed in or it's your station's callsign, it asks **Is this you?** and one click signs you in. Otherwise you sign in as usual. When you know the incident's name and operational period, click **Add its name and period** on the bar under the top, or join a linked CommsUnit that has them. They go on every new form, and on drafts you wrote before it had a name. The bar also shows who is on duty. Tick **Always start this computer in Incident** for a computer that lives at an EOC.
 - **Pages:** each one keeps its own pages at the top of the side menu. The rest are under **More**, and the stars change them.
 - **Linked CommsUnits** are asked if they want to join. Those that join follow the operational period when somebody starts the next one.
-- **Going Home** offers to package the incident's forms and sign out. Nothing is deleted, and other stations stay in the incident until they switch.
+- **Going back to Personal use** offers to package the incident's forms and sign out. Nothing is deleted, and other stations stay in the incident until they switch.
 
 ### Changing operators (3.78)
 
@@ -359,7 +359,8 @@ SHARES is for authorized users only! It isn't amateur radio. Your organization g
 - **To send a form,** pick a SHARES channel under **Send to** on the Forms page. From a linked CommsUnit it goes to the SHARES Control Station, the one with the SHARES radio, and the form shows what became of it.
 - **At the SHARES Control Station,** the SHARES page lists what's waiting. For each linked CommsUnit, choose **Review each one first** or **Always allow**. Always allowed forms go out by themselves: CommsUnit listens, then tries each frequency with that name once. **Stop** is always there. You can move a form to another channel, or to another station that has SHARES open.
 - **Leave it ready for others:** write what to do if nothing works, print the desk card, and close SHARES.
-- **What stays private:** the plan is encrypted on that computer. Linked stations see channel names only. Frequencies and call signs stay out of the log, backups, Go Mobile files and problem reports. The log shows the stations, the time and SHARES. The message check and review still apply.
+- **If you have to leave (3.78.1):** with SHARES open, **Go Mobile** can take it along: the call sign, the channels and the forms still waiting, under the file's password, which has to be 12 characters or more. On the other computer, import the file, then enter the SHARES call sign to open it. Waiting forms are reviewed again there, so two computers don't both send them. It's For Official Use Only: keep the file with someone authorized, and delete it when you no longer need it.
+- **What stays private:** the plan is encrypted on that computer. Linked stations see channel names only. Frequencies and call signs stay out of the log, backups, the Go-kit and problem reports. A Go Mobile file has them only if you tick it (below). The log shows the stations, the time and SHARES. The message check and review still apply.
 
 ### Your radio and interface
 

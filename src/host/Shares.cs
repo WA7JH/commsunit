@@ -44,6 +44,19 @@ namespace CommsUnit
         public static string Mask(string t) { var m = masks; if (m.Length == 0 || t == null) return t; foreach (var x in m) if (t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0) t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<![A-Za-z0-9])" + System.Text.RegularExpressions.Regex.Escape(x) + @"(?![A-Za-z0-9])", "[SHARES]", System.Text.RegularExpressions.RegexOptions.IgnoreCase); return t; }
 
         public static void Init() { try { var c = Cfg; } catch (Exception qx) { Noticed.Note(qx); } }
+        // 3.78.1: for a Go Mobile file, which has its own password. Forms still waiting go along, and are reviewed again on the other
+        // computer: this one may be left running, and neither should send them by itself twice.
+        public static Dictionary<string, object> Export()
+        {
+            if (!Set) throw new Exception("SHARES isn't set up here."); if (!Open) throw new Exception("SHARES is closed. Enter this station's SHARES call sign on the SHARES page first.");
+            lock (gate) return new Dictionary<string, object> { { "cfg", new Dictionary<string, object>(Cfg) }, { "queue", Queue.Where(q => S(q, "state") == "review" || S(q, "state") == "ready").Select(q => (object)new Dictionary<string, object>(q)).ToList() } };
+        }
+        public static string Import(Dictionary<string, object> d)
+        {
+            var c = d.ContainsKey("cfg") ? d["cfg"] as Dictionary<string, object> : null; if (c == null || S(c, "call").Length == 0) throw new Exception("its setup is damaged"); Lock(); int n = 0;
+            lock (gate) { cfg = new Dictionary<string, object>(c); foreach (var q in L(d.ContainsKey("queue") ? d["queue"] : null)) { if (Queue.Any(x => S(x, "id") == S(q, "id"))) continue; q["state"] = "review"; q["auto"] = false; q.Remove("held"); Queue.Add(q); n++; } Save(); SaveQueue(); }
+            Changed(); return "SHARES, closed until its call sign is entered" + (n > 0 ? ", with " + n + (n == 1 ? " form" : " forms") + " to review again" : "");
+        }
         public static bool Set { get { return S(Cfg, "call").Length > 0 && S(Cfg, "conn").Length > 0 && Plan.Count > 0; } }
         public static bool Open { get { return open && Set; } }
         static List<Dictionary<string, object>> Plan { get { return L(Cfg.ContainsKey("plan") ? Cfg["plan"] : null); } }

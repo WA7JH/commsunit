@@ -1,4 +1,4 @@
-/* ---- 3.78.0: Home or Incident, changing operators, and who is on duty */
+/* ---- 3.78.0: Personal use or Incident, changing operators, and who is on duty */
 const INCM = {
   st:null, ask:null, no:[],
   get on(){ return !!this.st && this.st.mode === 'incident'; },
@@ -6,20 +6,34 @@ const INCM = {
   async init(){
     document.body.insertAdjacentHTML('beforeend', '<dialog id="incDlg" class="offdlg opdlg" aria-labelledby="incT"><form id="incForm" method="dialog"></form></dialog><div id="incAsk" role="status" hidden></div><dialog id="dutyDlg" class="offdlg opdlg" aria-labelledby="dutyT" style="max-width:760px"><form id="dutyForm" method="dialog"></form></dialog>');
     try { this.no = JSON.parse(localStorage.getItem('dws.incNo') || '[]'); } catch(e){ QUIET(e); }
-    document.querySelector('.modesw').onclick = e => { const b = e.target.closest('[data-mode]'); if (!b || (b.dataset.mode === 'incident') === this.on) return; if (this.on) this.finish(); else this.start(); };
+    document.querySelector('.modesw').onclick = e => { const b = e.target.closest('[data-mode]'); if (!b || (b.dataset.mode === 'incident') === this.on) return; if (this.on) this.finish(); else this.begin(); };
     $('#incForm').onsubmit = e => { e.preventDefault(); this.go(); }; $('#incForm').addEventListener('click', e => { if (e.target.closest('[data-inc=close]')) $('#incDlg').close(); });
-    $('#incBar').onclick = e => { const b = e.target.closest('[data-incb]'); if (!b) return; const a = b.dataset.incb; if (a === 'duty') DUTY.open(); else if (a === 'change') HANDOV.start(); else if (a === 'start') this.start(); else if (a === 'next') this.next(); else if (a === 'nc') NC.act('become', true); else if (a === 'nonc') { this.nonc = (this.inc || {}).id || 'x'; this.paint(); } };
+    $('#incBar').onclick = e => { const b = e.target.closest('[data-incb]'); if (!b) return; const a = b.dataset.incb; if (a === 'signin') OPR.open(); else if (a === 'duty') DUTY.open(); else if (a === 'change') HANDOV.start(); else if (a === 'start') this.start(); else if (a === 'next') this.next(); else if (a === 'nc') NC.act('become', true); else if (a === 'nonc') { this.nonc = (this.inc || {}).id || 'x'; this.paint(); } };
     $('#incAsk').onclick = e => { const b = e.target.closest('[data-inca]'); if (b) this.answer(b.dataset.inca === 'join'); };
     try { this.set(await api('/api/incident')); } catch(e){ QUIET(e); } setInterval(() => { this.paint(); this.offer(); this.still(); }, 5000);
   },
   set(s){
     const was = this.on; this.st = s; NAVM.inc = this.on; try { localStorage.setItem('dws.mode', s.mode); } catch(e){ QUIET(e); } if (was !== this.on || !this.placed) { this.placed = true; NAVM.place(); }
-    this.apply(); this.paint(); if (this.on) this.hideAsk();
+    this.apply(); this.paint(); if (this.inc) this.hideAsk();
+  },
+  // 3.78.1: straight to who's here. That may be all they know: the name and period are added from the bar, or by joining a linked station's.
+  async begin(){
+    try { localStorage.setItem('dws.incOpen', Date.now()); this.no = []; localStorage.removeItem('dws.incNo'); this.set(await api('/api/incident', {action:'on'})); INC.cur = ''; FORMS.render(); } catch(e){ toast(e.message, true); return; }
+    HANDOV.isYou();
+  },
+  // drafts written before the incident had a name get it now
+  async adopt(name){
+    const t = +localStorage.getItem('dws.incOpen') || 0; localStorage.removeItem('dws.incOpen'); if (!t) return;
+    for (const f of FORMS.list.filter(f => f.dir === 'draft' && f.type !== 'WINLNK' && f.ts >= t && !INC.of(f))) {
+      const d = JSON.parse(JSON.stringify(f.data || {})); d[INC.key(f.type)] = name; INC.fill(f.type, d);
+      try { FORMS.onEvent(await api('/api/forms', {action:'save', id:f.id, type:f.type, subject:f.subject, data:d, to:''})); } catch(e){ toast(e.message, true); return; }
+    }
+    if (FORMS.cur && !FORMS.cur.id && FORMS.draft) { const k = $(`#fmPane [data-k="${INC.key(FORMS.cur.type)}"]`); if (k && !k.value.trim()) { k.value = INC.full(name); k.dispatchEvent(new Event('input', {bubbles:true})); } }
   },
   // the forms use the same incident and period
   apply(){
     const i = this.inc; if (!i) return; if (!APPSET) { setTimeout(() => this.apply(), 1000); return; } const k = i.id + '.' + i.n; if (localStorage.getItem('dws.incApplied') === k) return;
-    const x = INC.learn(i.name); INC.cur = x.name; const p = i.per || {}; if (p.df || p.tf) INC.setPer(x, p, i.n > 1, true); else INC.keep(); localStorage.setItem('dws.incApplied', k); FORMS.render();
+    const x = INC.learn(i.name); INC.cur = x.name; const p = i.per || {}; if (p.df || p.tf) INC.setPer(x, p, i.n > 1, true); else INC.keep(); localStorage.setItem('dws.incApplied', k); FORMS.render(); this.adopt(x.name);
   },
   end(i){ const p = (i || {}).per || {}; return p.dt && p.tt ? new Date(p.dt + 'T' + p.tt).getTime() : 0; },
   paint(){
@@ -27,8 +41,8 @@ const INCM = {
     const o = OPR.op, b = $('#incBar'), i = this.inc; b.hidden = !this.on; if (!this.on) { b.dataset.h = ''; return; }
     const d = (typeof LINK !== 'undefined' && LINK.d) || {}, linked = d.on && (d.linkedCount || 0) > 0, id = (OPR.st || {}).ident || {}, ctl = (OPR.st || {}).ctl, lb = (l, v) => `<span><span class="lb">${l}</span> <b>${esc(v)}</b></span>`, p = (i || {}).per || {}, over = i && this.end(i) && Date.now() >= this.end(i);
     const who = ctl ? ctl.name + ', ' + ctl.call : o && o.kind === 'radio' && o.call ? o.name + ', ' + o.call : 'Nobody';
-    const h = (i ? `<span class="nm">${esc(i.name)}</span>${p.tf || p.df ? `<span>Period ${i.n}: ${esc(p.tf || p.df)} to ${esc(p.tt || p.dt || '...')}</span>` : ''}` : '<span class="nm">No incident named yet</span><button class="btn sm primary" type="button" data-incb="start">Start an incident</button>')
-      + (id.call && (id.club || !o || o.call !== id.call) ? lb('Station', id.call) : '') + (o ? lb('At the keyboard', o.name + (o.kind === 'support' ? ', Support' : o.call ? ', ' + o.call : '')) + (ctl || id.club || !(o.kind === 'radio' && o.call) ? lb('Control operator', who) : '') + '<button class="btn sm" type="button" data-incb="change">Change operator</button><button class="btn sm ghost" type="button" data-incb="duty">Who is on duty</button>' : '')
+    const h = (i ? `<span class="nm">${esc(i.name)}</span>${p.tf || p.df ? `<span>Period ${i.n}: ${esc(p.tf || p.df)} to ${esc(p.tt || p.dt || '...')}</span>` : ''}` : '<span class="nm">No incident named yet</span><button class="btn sm primary" type="button" data-incb="start">Add its name and period</button>')
+      + (id.call && (id.club || !o || o.call !== id.call) ? lb('Station', id.call) : '') + (o ? lb('At the keyboard', o.name + (o.kind === 'support' ? ', Support' : o.call ? ', ' + o.call : '')) + (ctl || id.club || !(o.kind === 'radio' && o.call) ? lb('Control operator', who) : '') + '<button class="btn sm" type="button" data-incb="change">Change operator</button><button class="btn sm ghost" type="button" data-incb="duty">Who is on duty</button>' : '<span class="lb">Nobody is signed in</span><button class="btn sm primary" type="button" data-incb="signin">Sign in</button>')
       + (linked ? lb('Control Station', d.nc ? (d.nc.me ? 'this station' : d.nc.name) : 'none yet') : '')
       + (over ? `<span class="ask"><b>Period ${i.n} ended at ${esc(p.tt)}.</b><button class="btn sm primary" type="button" data-incb="next">Start period ${i.n + 1}</button></span>` : '')
       + (linked && !d.nc && this.nonc !== ((i || {}).id || 'x') ? '<span class="ask"><span><b>There is no Control Station yet.</b> It checks messages and objects before they go out.</span><button class="btn sm primary" type="button" data-incb="nc">Become the Control Station</button><button class="btn sm ghost" type="button" data-incb="nonc">Not now</button></span>' : '');
@@ -39,9 +53,9 @@ const INCM = {
   show(what, h){ this.what = what; $('#incForm').innerHTML = h; if (!$('#incDlg').open) $('#incDlg').showModal(); },
   start(){
     const a = new Date(); a.setMinutes(0, 0, 0); const b = new Date(a.getTime() + 12 * 3600000);
-    this.show('start', `<h2 id="incT">Start an incident</h2><label class="l" for="incName">Incident name</label><input id="incName" list="incNames" data-nosave autocomplete="off" maxlength="80" style="width:100%;margin-bottom:12px"><datalist id="incNames">${INC.l.slice(0, 30).map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>${this.boxes(this.span(a, b))}
-      <p class="hint">Every new form starts with these filled in. An exercise or an event works the same way.</p><label class="check"><input type="checkbox" id="incAlways" data-nosave${(this.st || {}).always ? ' checked' : ''}> Always start this computer in Incident</label>
-      <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn ghost" type="button" data-inc="close">Not now</button><button class="btn primary" type="submit">Start</button></div>`); $('#incName').focus();
+    this.show('start', `<h2 id="incT">Name the incident</h2><label class="l" for="incName">Incident name</label><input id="incName" list="incNames" data-nosave autocomplete="off" maxlength="80" style="width:100%;margin-bottom:12px"><datalist id="incNames">${INC.l.slice(0, 30).map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>${this.boxes(this.span(a, b))}
+      <p class="hint">Every new form starts with these filled in, and linked CommsUnits are asked to join. Clear the dates and times if you don't know them yet. An exercise or an event works the same way.</p><label class="check"><input type="checkbox" id="incAlways" data-nosave${(this.st || {}).always ? ' checked' : ''}> Always start this computer in Incident</label>
+      <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn ghost" type="button" data-inc="close">Not now</button><button class="btn primary" type="submit">Save</button></div>`); $('#incName').focus();
   },
   next(){
     const i = this.inc, p = i.per, a = new Date(p.df + 'T' + (p.tf || '00:00')).getTime(), b = this.end(i), len = b > a ? b - a : 12 * 3600000;
@@ -49,8 +63,8 @@ const INCM = {
   },
   finish(){
     const i = this.inc, o = OPR.op, n = i ? INC.forms(i.name).length : 0;
-    this.show('home', `<h2 id="incT">${i ? 'Finish ' + esc(i.name) + ' and go Home?' : 'Go Home?'}</h2>${n ? `<label class="check" style="margin-bottom:10px"><input type="checkbox" id="incPack" data-nosave checked> Package its ${n} form${n === 1 ? '' : 's'}: a printout or one file</label>` : ''}${o ? `<label class="check"><input type="checkbox" id="incOut" data-nosave checked> Sign out ${esc(o.name)}</label>` : ''}
-      <p class="hint">Nothing is deleted. Linked CommsUnits stay in Incident until they switch.</p><div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn ghost" type="button" data-inc="close">Keep working</button><button class="btn primary" type="submit">Go Home</button></div>`);
+    this.show('home', `<h2 id="incT">${i ? 'Finish ' + esc(i.name) + ' and go back to Personal use?' : 'Go back to Personal use?'}</h2>${n ? `<label class="check" style="margin-bottom:10px"><input type="checkbox" id="incPack" data-nosave checked> Package its ${n} form${n === 1 ? '' : 's'}: a printout or one file</label>` : ''}${o ? `<label class="check"><input type="checkbox" id="incOut" data-nosave checked> Sign out ${esc(o.name)}</label>` : ''}
+      <p class="hint">Nothing is deleted. Linked CommsUnits stay in Incident until they switch.</p><div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn ghost" type="button" data-inc="close">Keep working</button><button class="btn primary" type="submit">Personal use</button></div>`);
   },
   async go(){
     try {
@@ -65,12 +79,12 @@ const INCM = {
   // ---- a linked station started one
   offer(){
     if (this.inc || document.querySelector('dialog[open]')) return; const l = ((typeof LINK !== 'undefined' && LINK.d && LINK.d.stations) || []).filter(s => s.inc && s.reach != null && !this.no.includes(s.inc.id)), s = l[0], b = $('#incAsk'); if (!s) { this.hideAsk(); return; } if (this.ask && this.ask.id === s.inc.id) return;
-    this.ask = s.inc; b.innerHTML = `<b>${esc(s.name)} started an incident: ${esc(s.inc.name)}</b><div style="margin:4px 0 12px">Join it, and this CommsUnit switches to Incident too.</div><div class="row" style="gap:10px"><button class="btn primary" type="button" data-inca="join">Join</button><button class="btn ghost" type="button" data-inca="no">Not now</button></div>`; b.hidden = false;
+    this.ask = s.inc; b.innerHTML = `<b>${esc(s.name)} started an incident: ${esc(s.inc.name)}</b><div style="margin:4px 0 12px">${this.on ? 'Join it, and its name and period go on your forms too.' : 'Join it, and this CommsUnit switches to Incident too.'}</div><div class="row" style="gap:10px"><button class="btn primary" type="button" data-inca="join">Join</button><button class="btn ghost" type="button" data-inca="no">Not now</button></div>`; b.hidden = false;
   },
   hideAsk(){ this.ask = null; $('#incAsk').hidden = true; },
   async answer(join){
-    const i = this.ask; if (!i) return; this.hideAsk(); if (!join) { this.no = this.no.concat(i.id).slice(-50); try { localStorage.setItem('dws.incNo', JSON.stringify(this.no)); } catch(e){ QUIET(e); } return; }
-    try { this.set(await api('/api/incident', {action:'join', id:i.id})); if (!OPR.op) OPR.open(); } catch(e){ toast(e.message, true); }
+    const i = this.ask, was = this.on; if (!i) return; this.hideAsk(); if (!join) { this.no = this.no.concat(i.id).slice(-50); try { localStorage.setItem('dws.incNo', JSON.stringify(this.no)); } catch(e){ QUIET(e); } return; }
+    try { this.set(await api('/api/incident', {action:'join', id:i.id})); if (!was || !OPR.op) HANDOV.isYou(); } catch(e){ toast(e.message, true); }
   },
   // ---- somebody may have left without signing out: asked once when a period ends
   still(){
@@ -105,11 +119,26 @@ const HANDOV = {
     if (a === 'next' || a === 'leave') { this.note = $('#hvNote').value.trim(); this.save().then(async () => {
       if (a === 'leave') { try { OPR.st = await api('/api/operator', {action:'leave', note:this.note}); } catch(e){ toast(e.message, true); return; } OPR.paint(); this.note = ''; this.step = 0; $('#opDlg').close(); toast('Signed out. The note waits for whoever signs in next.'); return; }
       this.step = 2; OPR.kind = 'radio'; OPR.lic = null; OPR.own = ''; OPR.auto = ''; $('#opForm').innerHTML = ''; OPR.render(); $('#opCall').focus(); }); return true; }
+    if (a === 'other') { const out = OPR.op ? api('/api/operator', {action:'out'}).then(r => { OPR.st = r; OPR.paint(); }) : Promise.resolve(); out.then(() => OPR.open()).catch(e => toast(e.message, true)); return true; }
+    if (a === 'me') { this.itsMe(); return true; }
     if (a === 'got') { this.done(); return true; } if (a === 'mine') { this.step = 0; $('#opDlg').close(); return true; }
     if (a === 'give') { const id = $('#hvGive').value; api('/api/links', {action:'nc', op:'give', on:id}).then(r => { LINK.d = r; LINK.render(); toast('Control Station handed over.'); this.carry(); }).catch(e => toast(e.message, true)); return true; }
     if (a === 'ctlOff') { api('/api/operator', {action:'ctlOff'}).then(r => { OPR.st = r; OPR.paint(); toast('Noted in the log.'); if (this.step === 3) this.carry(); else { this.step = 0; $('#opDlg').close(); } }).catch(e => toast(e.message, true)); return true; }
     if (!/^w:/.test(a)) return false; const w = a.slice(2); if (w === 'save') { this.note = $('#hvNote').value; this.save().then(() => this.start()); return true; }
     if ($('#hvNote')) this.note = $('#hvNote').value; if (this.step === 3) this.done(); this.step = 0; $('#opDlg').close(); go(w === 'forms' ? 'forms' : 'winlink'); if (w === 'review' || w === 'out') WLM.showList(w); return true;
+  },
+  // 3.78.1: Incident was switched on by somebody CommsUnit most likely knows: one click says it's them
+  async isYou(){
+    await OPR.load(); const m = (OPR.st || {}).me; if (!m || !m.name) { OPR.open(); return; } this.step = 5; this.me = m;
+    $('#opForm').innerHTML = `<h2 id="opT">Is this you?</h2><div class="openw" style="margin-bottom:12px"><div><b style="font-size:17px">${esc(m.name)}</b><div class="muted">${m.kind === 'support' ? 'Support' : 'Radio Operator (RADO)' + (m.call ? ', ' + esc(m.call) + ', ' + esc(m.cls) : '')}</div></div></div>
+      <label class="l" for="hvPos">Your position in this incident</label><input id="hvPos" list="hvPosL" maxlength="60" autocomplete="off" data-nosave style="width:100%" value="${esc(m.pos || 'Radio Operator')}"><datalist id="hvPosL"><option value="Radio Operator"></option><option value="Communications Unit Leader"></option><option value="Communications Technician"></option></datalist><p class="hint" style="margin:6px 0 0">It goes on your forms. Keep it if you don't know yet.</p>
+      <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn ghost" type="button" data-op="close" style="margin-right:auto">Not now</button><button class="btn" type="button" data-op="other">Someone else</button><button class="btn primary" type="button" data-op="me">Yes, that's me</button></div>`;
+    if (!$('#opDlg').open) $('#opDlg').showModal(); $('#opForm [data-op=me]').focus();
+  },
+  async itsMe(){
+    const m = this.me, pos = $('#hvPos').value.trim() || 'Radio Operator', o = OPR.op;
+    try { if (!o || o.pos !== pos) OPR.st = await api('/api/operator', {action:'in', kind:m.kind, call:m.call || '', cls:m.cls || '', name:m.name, pos}); } catch(e){ toast(e.message, true); return; }
+    OPR.paint(); if (OPR.st.hand) { this.carry(); return; } this.step = 0; $('#opDlg').close(); toast('Signed in: ' + OPR.op.name + '.');
   },
   done(){ this.step = 0; this.note = ''; $('#opDlg').close(); api('/api/operator', {action:'handDone'}).catch(e => QUIET(e)); },
   async carry(){

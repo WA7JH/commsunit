@@ -376,7 +376,7 @@ function go(page, sure){
 }
 // 3.60.0: your pages at the top, the rest under More. The star next to a page (Choose your pages) moves it.
 const NAVM = {
-  // 3.78.0: Home and Incident each keep their own pages at the top
+  // 3.78.0: Personal use and Incident each keep their own pages at the top
   HOME:['map', 'messages', 'weather', 'station', 'setup'], DEF:['map', 'messages', 'winlink', 'chat', 'forms', 'station', 'setup'], inc:false, pinsInc:null, pins:null, open:false, order:[], base:[], seq:null, held:null,
   init(){
     this.order = $$('#navAll .nav').map(b => { const w = document.createElement('div'); w.className = 'navrow'; const p = document.createElement('button'); p.type = 'button'; p.className = 'navpin'; p.dataset.navpin = b.dataset.go; b.before(w); w.append(b, p); w.draggable = true; return w; });
