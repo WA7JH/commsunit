@@ -46,7 +46,7 @@ namespace CommsUnit
                     var o = Links.LiveStations().Select(Inc).FirstOrDefault(x => x != null && S(x, "id") == S(b, "id")); if (o == null) throw new Exception("That incident isn't running at a station that can be reached now.");
                     int on; int.TryParse(S(o, "n"), out on); var j = Clean(o, S(o, "id"), on, Rev(o)); Settings.Set("mode", "incident"); Log.Write("Incident joined: " + S(j, "name")); Keep(j); break;
                 case "home":
-                    Settings.Set("mode", "home"); Log.Write("Back to Personal use"); Operator.CtlOff(); if (S(b, "signOut") == "True") Operator.SignOut(); Keep(null); break;
+                    Operator.CtlOff(); if (S(b, "signOut") == "True") Operator.SignOut(); Settings.Set("mode", "home"); Log.Write("Back to Personal use"); Keep(null); break;   // signed out first: whoever signs in after the switch stays signed in
                 case "always": Settings.Set("modeAlways", S(b, "on") == "True" ? "true" : "false"); break;
             }
             return Get();
