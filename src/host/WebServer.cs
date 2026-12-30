@@ -266,6 +266,20 @@ namespace CommsUnit
                             }
                             var os = Operator.Get(); os["msgCheck"] = MsgCheck.On; SendJson(s, os); return;
                         }
+                    case "/api/aprsnet":   // 3.77.0: an APRS message, on this station's radio and on linked ones that can't hear it
+                        {
+                            if (r.Method == "POST")
+                            {
+                                var b = Body(r); if (b.ContainsKey("share")) { Settings.Set("aprsLinked", Bool(b, "share") ? "true" : "false"); Links.StatusNow(); }
+                                else
+                                {
+                                    string info = Str(b, "info") ?? ""; if (info.Length < 2 || info[0] != ':' || info.IndexOfAny(new[] { '\r', '\n' }) >= 0) throw new Exception("That message can't be sent.");
+                                    string me = Station.Call(); if (string.IsNullOrEmpty(me)) throw new Exception("Set your callsign in Configuration first."); var who = AprsNet.Send(me, MsgHost.Path, info); if (who.Count == 0) throw new Exception("No APRS radio is running here or at a linked CommsUnit.");
+                                    SendJson(s, new Dictionary<string, object> { { "sent", who } }); return;
+                                }
+                            }
+                            SendJson(s, new Dictionary<string, object> { { "share", AprsNet.Shared }, { "here", AprsNet.Here }, { "any", AprsNet.Any } }); return;
+                        }
                     case "/api/lend": SendJson(s, r.Method == "POST" ? Lend.Do(Body(r)) : Lend.Get()); return;
                     case "/api/shares":
                         {

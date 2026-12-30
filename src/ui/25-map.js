@@ -480,6 +480,16 @@ const MAP = {
 };
 // Drawings follow their markers: shown, moved, hidden and removed with them.
 { const d0 = MAP.draw; MAP.draw = function(e){ const r = d0.call(this, e); try { DRAW.sync(e); } catch(x){ console.error(x); } return r; }; }
+// 3.77.0: the program says once when an aircraft, ship or drone is gone. A window that missed it (the computer slept, or the
+// connection dropped) kept it for good, so the window also drops what it hasn't heard about for longer than the program keeps it.
+const LEFTOVER = {
+  MS:{ac:90e3, ship:25*60e3, drone:3*60e3},
+  sweep(now = Date.now()){
+    if (typeof DEMO !== 'undefined' && DEMO.playing) return;
+    Object.values(MAP.ents).forEach(e => { const k = e.ac ? 'ac' : e.ship ? 'ship' : e.drone ? 'drone' : ''; if (k && e.at && now - e.at > this.MS[k]) (k === 'ac' ? ADSB : k === 'ship' ? SHIPS : DRONES).drop(e.key); });
+  }
+};
+setInterval(() => { try { LEFTOVER.sweep(); } catch(x){ QUIET(x); } }, 10000);
 setInterval(() => { try { DRAW.sweep(); } catch(x){ QUIET(x); } }, 5000);
 $('#mapFit').onclick = () => MAP.fit();
 $('#mapTrackStop').onclick = () => MAP.setFollow(MAP.follow);

@@ -418,7 +418,7 @@ namespace CommsUnit
         static bool Sends(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "send"; }
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
-        static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR" || k == "skyQ" || k == "skyA" || k == "tun"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
+        static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR" || k == "skyQ" || k == "skyA" || k == "tun" || k == "aprsTx"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
         static bool Chatty(string k) { return k == "wlFile" || k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
@@ -671,6 +671,7 @@ namespace CommsUnit
                 case "skyQ": case "skyA": OnSky(msg, kind, origin); return;
                 case "isRelAck": OnIsRelAck(msg); return;
                 case "msgVia": OnMsgVia(msg, origin); return;
+                case "aprsTx": { var ad = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (ad != null && J(ad, "to") == MyId) ThreadPool.QueueUserWorkItem(_ => { try { AprsNet.Pass(ad, origin); } catch (Exception qx) { Noticed.Note(qx); } }); return; }
                 case "objEdit": OnObjEdit(msg, origin); return;
                 case "hl": { var hd = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var he = hd != null && hd.ContainsKey("entry") ? hd["entry"] as Dictionary<string, object> : null; if (he != null) Highlights.Store(he, true); return; }
                 case "objLog": { var ld = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; var le = ld != null && ld.ContainsKey("entry") ? ld["entry"] as Dictionary<string, object> : null; if (le != null) ObjLog.Store(le); return; }
@@ -1626,7 +1627,9 @@ namespace CommsUnit
         // 3.77.0: SHARES requests go to the station that has the channel, the same way
         public static object SvcCall(string to, string op, Dictionary<string, object> args, string svc = "shares") { if (!on || string.IsNullOrEmpty(to)) throw new Exception("Linking is off."); return Ask(to, op, args, NameOf(to), svc); }
         public static void SvcTun(string to, string id, int n, long seq, string data) { Originate("tun", "chat", null, new Dictionary<string, object> { { "to", to }, { "id", id }, { "n", n }, { "s", seq }, { "b", data } }, null); }
-        static List<string> StationCalls() { lock (stations) return stations.Values.Where(s => J(s, "id") != MyId).Select(s => J(s, "call") ?? "").ToList(); }
+        public static bool AnyReach { get { return on && Hops().Count > 1; } }
+        public static void AprsPass(string to, Dictionary<string, object> d) { d["to"] = to; Originate("aprsTx", "chat", null, d, null); }
+        public static List<string> StationCalls() { lock (stations) return stations.Values.Where(s => J(s, "id") != MyId).Select(s => J(s, "call") ?? "").ToList(); }
         // linked stations that can be reached and were heard from in the last minute and a half
         public static List<Dictionary<string, object>> LiveStations() { if (!on) return new List<Dictionary<string, object>>(); var h = Hops(); lock (stations) return stations.Values.Where(s => J(s, "id") != MyId && h.ContainsKey(J(s, "id")) && L(s, "signedOff") == 0 && Fresh(s, 90000)).ToList(); }
         public static List<Dictionary<string, object>> Lenders() { return LiveStations().Where(s => s.ContainsKey("lend") && s["lend"] is System.Collections.IEnumerable).Select(s => new Dictionary<string, object> { { "id", J(s, "id") }, { "name", J(s, "name") }, { "lend", s["lend"] } }).ToList(); }

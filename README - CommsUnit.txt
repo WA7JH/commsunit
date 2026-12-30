@@ -1034,6 +1034,10 @@ What's new in 3.77.0
   CommsUnit. The SHARES Control Station reviews each one, or always allows a station.
 - Share a radio: a linked CommsUnit can run its Winlink session through your radio by VARA
   or ARDOP, with your permission. You can stop it at any time.
+- APRS radios are shared: with one among the linked CommsUnits, everyone sends messages and
+  objects through it. With more, they go out on each one that can't hear the others.
+- Fixed: an aircraft could stay on the map for hours when the window missed that it was
+  gone, for example after the computer slept. The same for ships and drones.
 - Aircraft and ships sent to APRS by several linked stations go out once, unless the
   stations can't hear each other.
 - An operators log keeps sign-ins, warnings, approvals and SHARES, without message text.

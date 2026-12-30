@@ -98,7 +98,7 @@ namespace CommsUnit
                     int n = (int)L(b, "sent"); long gap = n == 0 ? 0 : n < 3 ? 5 * 60000L : L(b, "every") * 60000L;
                     if (Mono.Since(L(b, "last")) < gap) continue;
                     string info = ":" + S(b, "to").PadRight(9) + ":" + S(b, "text"), via = S(b, "via"); bool ok = false;
-                    if (via != "is" && ObjectBeacons.SendPacket(me, MsgHost.Path, info)) ok = true;
+                    if (via != "is" && AprsNet.Send(me, MsgHost.Path, info).Count > 0) ok = true;
                     if (via != "rf" && AprsIs.Send(me, info, "bulletin " + S(b, "to")) == null) ok = true;
                     if (ok) { b["last"] = now; b["sent"] = n + 1; ch = true; Events.Publish(new Dictionary<string, object> { { "type", "bulletinSent" }, { "to", S(b, "to") }, { "ts", now } }); }
                 }
@@ -409,7 +409,7 @@ namespace CommsUnit
                 if (rfTimes.Count >= 20 && !isAck) return false;   // radio: at most 20 of our messages a minute
                 rfTimes.Enqueue(Mono.Utc);
             }
-            return AprsRadios.IsVia(via) ? AprsRadios.Send(via, from, Path, info) : ObjectBeacons.SendPacket(from, Path, info);
+            return AprsRadios.IsVia(via) ? AprsRadios.Send(via, from, Path, info) : isAck && AprsNet.Here ? ObjectBeacons.SendPacket(from, Path, info) : AprsNet.Send(from, Path, info).Count > 0;
         }
 
         // Messages that want an acknowledgement: resent after 30, 60 and 120 s, one transmission per second at most.
@@ -1193,12 +1193,12 @@ namespace CommsUnit
             catch (Exception ex) { Log.Write("Couldn't send " + what + " by radio: " + ex.Message); return false; }
         }
 
-        public static void TncReady() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); Tick(); }); }
+        public static void TncReady() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); Tick(); Links.StatusNow(); }); }
 
         static long wall;
         static void Tick()
         {
-            bool rf = Jobs.TncRunning && KissPort != 0 && !RadioShare.Quiet, inet = (AprsIs.Verified && AprsIs.TxEnabled) || Links.CanRelayIs;
+            bool rf = AprsNet.Any, inet = (AprsIs.Verified && AprsIs.TxEnabled) || Links.CanRelayIs;
             if (!rf && !inet && !AprsRadios.Any) return;
             List<Dictionary<string, object>> due;
             long now = Jobs.Now(), back = Mono.WentBack(ref wall);
@@ -1253,7 +1253,7 @@ namespace CommsUnit
             bool ok = Send(o, false);
             string how = via == "is" ? "to APRS-IS" : via == "both" ? "by radio and APRS-IS" : "by radio";
             if (ok) return "Sent " + name + " " + how + ".";
-            return "Couldn't send " + name + " now: " + (AprsRadios.IsVia(via) ? "that radio isn't ready" : via != "is" && !(Jobs.TncRunning && KissPort != 0) ? "the TNC isn't running" : "APRS-IS isn't available") + ". It goes out as soon as it can.";
+            return "Couldn't send " + name + " now: " + (AprsRadios.IsVia(via) ? "that radio isn't ready" : via != "is" && !AprsNet.Any ? "no APRS radio is running here or at a linked CommsUnit" : "APRS-IS isn't available") + ". It goes out as soon as it can.";
         }
         public static string SendAllNow()
         {
@@ -1295,6 +1295,14 @@ namespace CommsUnit
                 if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", sent }, { "kill", kill }, { "ts", Jobs.Now() } });
                 return sent;
             }
+            if (!S(o, "ac").Equals("1") && Links.AnyReach)   // 3.77.0: on the linked stations' radios too, one for each area
+            {
+                bool went = AprsNet.Send(from, path, info).Count > 0;
+                if (kill && !went) Log.Write("Object " + S(o, "name") + " removed, but no APRS radio is running to say so");
+                if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { if (went) { x["last"] = x["sentAt"] = Jobs.Now(); x["step"] = D(x, "step") + 1; } else { KeepSent(x, isOk); x["last"] = 0L; } SaveList(l); } }
+                Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", went || isOk }, { "kill", kill }, { "ts", Jobs.Now() } });
+                return went || isOk;
+            }
             string text = from + ">APDW18" + (path.Length > 0 ? "," + path : "") + ":" + info;
             if (!Jobs.TncRunning || KissPort == 0 || RadioShare.Quiet)
             {
@@ -1325,11 +1333,12 @@ namespace CommsUnit
         {
             string c = call; int ssid = 0;
             int dash = call.IndexOf('-');
+            bool used = call.EndsWith("*"); if (used) c = call = call.TrimEnd('*');   // already sent by that digipeater
             if (dash >= 0) { c = call.Substring(0, dash); int.TryParse(call.Substring(dash + 1), out ssid); }
             var b = new byte[7];
             c = c.PadRight(6).Substring(0, 6);
             for (int i = 0; i < 6; i++) b[i] = (byte)(c[i] << 1);
-            b[6] = (byte)(0x60 | ((ssid & 15) << 1) | (last ? 1 : 0) | (cmd ? 0x80 : 0));
+            b[6] = (byte)(0x60 | ((ssid & 15) << 1) | (last ? 1 : 0) | (cmd || used ? 0x80 : 0));
             return b;
         }
 

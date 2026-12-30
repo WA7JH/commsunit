@@ -41,6 +41,7 @@ namespace CommsUnit
         public static Dictionary<string, object> Do(Dictionary<string, object> b)
         {
             string a = S(b, "action"); var l = loan;
+            if (a == "testNet" && Devices.Fake) return new Dictionary<string, object> { { "who", AprsNet.Test(((System.Collections.IEnumerable)b["l"]).Cast<object>()) } };
             if (a == "testOne" && Devices.Fake) { string by; if (S(b, "heard").Length > 0) OneSender.Heard(S(b, "heard")); return new Dictionary<string, object> { { "how", OneSender.Pick(new List<Dictionary<string, object>> { (Dictionary<string, object>)b["st"] }, S(b, "hex"), S(b, "via"), out by) } }; }
             if (a == "share") { string c = S(b, "conn"), v = S(b, "share"); if (v != "off" && !Tunable(c)) throw new Exception("Only a radio that CommsUnit can tune (CAT) can be shared."); var d = Choices; d[c] = v; Settings.Set("lend", Program.Json.Serialize(d)); if (v == "off" && l != null && l.Conn == c) End(l, "The radio isn't shared any more."); Changed(); }
             else if (a == "allow" && l != null && l.State == "asking") ThreadPool.QueueUserWorkItem(_ => Grant(l));
@@ -162,21 +163,28 @@ namespace CommsUnit
     {
         static readonly object gate = new object(); static readonly Dictionary<string, long> heard = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase); static readonly List<long> tx = new List<long>();
         const long Window = 2 * 3600000L;
-        // a packet this station's radio heard: straight from the station, or through a digipeater
-        public static void Heard(string line) { int i = line.IndexOf('>'); if (i < 3 || i > 9) return; lock (gate) heard[line.Substring(0, i)] = Mono.Ms; }
+        // a packet this station's radio heard: straight from the station, or through a digipeater. One a linked station sent
+        // for another counts for the station that sent it.
+        public static void Heard(string line)
+        {
+            int i = line.IndexOf('>'), c = line.IndexOf(':'); if (i < 3 || i > 9 || c < i) return; string src = line.Substring(0, i); var p = line.Substring(i + 1, c - i - 1).Split(',').Skip(1).ToList(); int last = p.FindLastIndex(x => x.EndsWith("*"));
+            var used = p.Take(last + 1).Select(x => x.TrimEnd('*')).ToList(); bool passed = used.Count > 0 && Links.StationCalls().Contains(used[0], StringComparer.OrdinalIgnoreCase); lock (gate) { if (!passed) heard[src] = Mono.Ms; foreach (var u in used) heard[u] = Mono.Ms; }
+        }
         public static void Sent() { lock (gate) { tx.Add(Mono.Ms); tx.RemoveAll(t => Mono.Ms - t > Window); } }
         public static Dictionary<string, object> ForLinks(IEnumerable<string> calls)
         {
-            lock (gate) return new Dictionary<string, object> { { "tx", tx.Count(t => Mono.Ms - t < Window) }, { "rx", heard.Values.Any(t => Mono.Ms - t < Window) }, { "hears", calls.Where(c => { long t; return c.Length > 0 && heard.TryGetValue(c, out t) && Mono.Ms - t < Window; }).ToList() }, { "acs", AcBeacons.Offers() } };
+            lock (gate) return new Dictionary<string, object> { { "tx", tx.Count(t => Mono.Ms - t < Window) }, { "rx", heard.Values.Any(t => Mono.Ms - t < Window) }, { "hears", calls.Where(c => { long t; return c.Length > 0 && heard.TryGetValue(c, out t) && Mono.Ms - t < Window; }).ToList() }, { "acs", AcBeacons.Offers() }, { "radio", AprsNet.Here && AprsNet.Shared } };
         }
         static string S(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
-        // Two stations on the APRS channel count as one area until it's shown that neither hears the other
-        static bool Together(Dictionary<string, object> st, Dictionary<string, object> one, string myCall)
+        static bool Hears(Dictionary<string, object> one, string call) { return call.Length > 0 && (one["hears"] as System.Collections.IEnumerable ?? new object[0]).Cast<object>().Any(c => Convert.ToString(c).Equals(call, StringComparison.OrdinalIgnoreCase)); }
+        // Two stations on the APRS channel count as one area until it's shown that neither hears the other: one of them has
+        // sent several packets, and the other one's radio was hearing things but not those.
+        public static bool Near(Dictionary<string, object> a, string aCall, Dictionary<string, object> b, string bCall)
         {
-            bool iHear; lock (gate) { long t; iHear = heard.TryGetValue(S(st, "call"), out t) && Mono.Ms - t < Window; } bool theyHear = (one["hears"] as System.Collections.IEnumerable ?? new object[0]).Cast<object>().Any(c => Convert.ToString(c).Equals(myCall, StringComparison.OrdinalIgnoreCase)); if (iHear || theyHear) return true;
-            int theirTx; int.TryParse(S(one, "tx"), out theirTx); int myTx; bool iRx; lock (gate) { myTx = tx.Count(t => Mono.Ms - t < Window); iRx = heard.Values.Any(t => Mono.Ms - t < Window); }
-            return !((theirTx >= 3 && iRx) || (myTx >= 3 && S(one, "rx") == "True"));
+            if (Hears(a, bCall) || Hears(b, aCall)) return true; int at, bt; int.TryParse(S(a, "tx"), out at); int.TryParse(S(b, "tx"), out bt);
+            return !((at >= 3 && S(b, "rx") == "True") || (bt >= 3 && S(a, "rx") == "True"));
         }
+        static bool Together(Dictionary<string, object> st, Dictionary<string, object> one, string myCall) { return Near(ForLinks(new[] { S(st, "call") }), myCall, one, S(st, "call")); }
         // How this station sends it now: rf, is, both, or "" when another station sends it. by: who does.
         public static string Mine(string hex, string via, out string by) { return Pick(Links.LiveStations(), hex, via, out by); }
         public static string Pick(List<Dictionary<string, object>> near, string hex, string via, out string by)
@@ -188,6 +196,51 @@ namespace CommsUnit
                 if (rf && v != "is" && Together(st, one, call)) { rf = false; by = S(st, "name"); } if (inet && v != "rf") { inet = false; by = S(st, "name"); }
             }
             return rf && inet ? "both" : rf ? "rf" : inet ? "is" : "";
+        }
+    }
+
+    // Linked stations share their APRS radios (Jamie's rule). With one radio, everybody uses it. With several, a message or
+    // an object goes out on each one that can't hear the others, and on one of those that can.
+    static class AprsNet
+    {
+        static readonly Queue<long> passed = new Queue<long>();
+        static string S(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+        // this station's own APRS radio is on the air
+        public static bool Here { get { return Jobs.TncRunning && ObjectBeacons.KissPort != 0 && !RadioShare.Quiet && !Demo.Playing; } }
+        public static bool Shared { get { return Settings.Get("aprsLinked") != "false"; } }
+        class Node { public string Id, Name, Call; public Dictionary<string, object> One; }
+        static List<Node> Others() { return Links.LiveStations().Where(st => st.ContainsKey("one") && S(st["one"] as Dictionary<string, object>, "radio") == "True").Select(st => new Node { Id = S(st, "id"), Name = S(st, "name"), Call = S(st, "call"), One = (Dictionary<string, object>)st["one"] }).OrderBy(n => n.Id, StringComparer.Ordinal).ToList(); }
+        public static bool Any { get { return Here || Others().Count > 0; } }
+        // One station for each group that can hear each other. This station's own radio first, then the lowest ID.
+        static List<Node> Pick(List<Node> l)
+        {
+            var res = new List<Node>(); var left = l.ToList();
+            while (left.Count > 0) { var group = new List<Node> { left[0] }; left.RemoveAt(0); for (int i = 0; i < group.Count; i++) { var g = group[i]; var near = left.Where(n => OneSender.Near(g.One, g.Call, n.One, n.Call)).ToList(); group.AddRange(near); left.RemoveAll(near.Contains); } res.Add(group[0]); }
+            return res;
+        }
+        static List<Node> Now() { var o = Others(); if (Here) o.Insert(0, new Node { Id = "", Name = Links.MyNamePublic, Call = Station.Call() ?? "", One = OneSender.ForLinks(o.Select(n => n.Call)) }); return Pick(o); }
+        // for the checks: who would send, from what stations report
+        public static List<object> Test(IEnumerable<object> l) { return Pick(l.Cast<Dictionary<string, object>>().Select(d => new Node { Id = S(d, "id"), Name = S(d, "name"), Call = S(d, "call"), One = (Dictionary<string, object>)d["one"] }).ToList()).Select(n => (object)n.Name).ToList(); }
+
+        // The names of the stations it went out from; empty when no radio could take it. "" stands for this station.
+        public static List<string> Send(string from, string path, string info)
+        {
+            var res = new List<string>(); if (Demo.Playing || string.IsNullOrEmpty(from)) return res;
+            foreach (var n in Now())
+                if (n.Id.Length == 0) { if (ObjectBeacons.SendPacket(from, path, info)) res.Add(""); }
+                else { Links.AprsPass(n.Id, new Dictionary<string, object> { { "src", from }, { "path", path }, { "info", info } }); Log.Write("Sent through " + n.Name + "'s radio: " + from + ">APDW18:" + info); res.Add(n.Name); }
+            return res;
+        }
+        // For a linked station. It keeps the writer's callsign, with this station's in the path the way a digipeater puts it,
+        // so the packet says who transmitted it, replies work, and an IGate passes it on.
+        public static void Pass(Dictionary<string, object> d, string origin)
+        {
+            string src = S(d, "src").ToUpperInvariant(), path = S(d, "path").ToUpperInvariant(), info = S(d, "info"), me = Station.Call() ?? "", why = null;
+            if (!Shared || !Here) why = "the APRS radio isn't available"; else if (!License.LooksAmateur(License.Base(src)) || me.Length == 0) why = "no callsign";
+            else if (info.Length < 2 || info.Length > 250 || ":;".IndexOf(info[0]) < 0 || info.IndexOfAny(new[] { '\r', '\n' }) >= 0 || !System.Text.RegularExpressions.Regex.IsMatch(path, @"^([A-Z0-9]{1,6}(-\d{1,2})?(,[A-Z0-9]{1,6}(-\d{1,2})?){0,3})?$")) why = "it couldn't be read";
+            else lock (passed) { while (passed.Count > 0 && Mono.Ms - passed.Peek() > 60000) passed.Dequeue(); if (passed.Count >= 30) why = "more than 30 in a minute"; else passed.Enqueue(Mono.Ms); }
+            if (why != null) { Log.Write("Not sent for " + Links.NameOfPublic(origin) + ": " + why); return; }
+            if (src != me.ToUpperInvariant()) path = me.ToUpperInvariant() + "*" + (path.Length > 0 ? "," + path : ""); ObjectBeacons.SendPacket(src, path, info);
         }
     }
 }

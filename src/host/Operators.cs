@@ -242,6 +242,7 @@ namespace CommsUnit
                 case "/api/acsend": return a == "start" || (on && a.StartsWith("auto")) ? d : null;
                 case "/api/groups": return a == "post" ? d : null;
                 case "/api/bulletins": return b.ContainsKey("text") ? d : null;
+                case "/api/aprsnet": return b.ContainsKey("info") ? d : null;
                 case "/api/aprsradios": case "/api/input": case "/api/tone": return S(b, "stop") == "True" || a == "stop" ? null : d;
                 case "/api/istx": return b.ContainsKey("send") || b.ContainsKey("beaconNow") ? d : null;
                 case "/api/links": return a == "msgVia" ? d : null;

@@ -1,4 +1,6 @@
 /* ================================================ MESSAGES */
+// 3.77.0: an APRS radio is on the air, here or at a linked CommsUnit that shares it
+function RFON(){ return TNC.running || (typeof LINK !== 'undefined' && !!LINK.d && (LINK.d.stations || []).some(s => s.reach != null && s.one && s.one.radio)); }
 const MSG = {
   convs:{}, cur:null, nextNo:1, lastAck:{},
   load(){ try { const o = JSON.parse(localStorage.getItem('dws.msgs')||'{}'); this.convs = o.convs||{}; this.nextNo = o.nextNo||1; } catch(e){ QUIET(e); } this.badge(); },
@@ -63,7 +65,7 @@ const MSG = {
     to = to.toUpperCase().trim(); text = text.replace(/[|~{]/g,'').slice(0,67);
     if (!MY.call) { toast('Set your callsign in Configuration first.', true); return; }
     const via = this.via(to);
-    if (via === 'rf' && !TNC.running) { toast('Start the TNC first, or choose Send by internet.', true); return; }
+    if (via === 'rf' && !RFON()) { toast('No APRS radio is running here or at a linked CommsUnit. Start the TNC, or choose Send by internet.', true); return; }
     const queueForNet = this.isNet(via) && !NET.online && this.st_txOn();   // set up for the internet, but it's down: queue it
     if (this.isNet(via) && !ISTX.ready() && !queueForNet) { toast('Turn on Transmit to APRS-IS in Configuration first.', true); if (via === 'is') return; }
     const no = String(this.nextNo++ % 1000 || this.nextNo++);
@@ -99,7 +101,7 @@ const MSG = {
     it.tries++; it.last = Date.now();
     let via = this.via(to); const info = `:${to.padEnd(9,' ')}:${it.text}{${it.no}`; let sent = 0, err = '';
     if (via === 'is' && !NET.online) {   // internet down: by radio if we can, otherwise wait for it (up to 30 minutes)
-      if (TNC.running) { via = 'rf'; it.note = 'Internet down: sent by radio'; }
+      if (RFON()) { via = 'rf'; it.note = 'Internet down: sent by radio'; }
       else { it.tries--; it.status = 'wait'; it.note = 'Waiting for the internet'; it.waitSince = it.waitSince || Date.now(); this.save(); this.render(); return; }
     }
     if (via === 'both' && !NET.online) via = 'rf';
@@ -109,7 +111,7 @@ const MSG = {
       c0.route = null;   // that route is gone: fall back to this station's own radio, then APRS-IS
     }
     if (/^c:/.test(via)) { try { await api('/api/aprsradios', {conn:via.slice(2), info}); sent++; } catch(e){ err = e.message; } }
-    else if (via !== 'is' && TNC.running) { try { await sendQuiet(`${MY.call}>${TOCALL},WIDE1-1,WIDE2-1:${info}`); sent++; } catch(e){ err = e.message; } }
+    else if (via !== 'is' && RFON()) { try { const r = await api('/api/aprsnet', {info}), far = r.sent.filter(x => x); if (far.length) it.note = 'Sent through ' + (r.sent.length > far.length ? 'this radio and ' : '') + far.join(', '); sent++; } catch(e){ err = e.message; } }
     if (this.isNet(via)) { try { await api('/api/istx', {src:MY.call, send:info, what:'message to '+to}); sent++; } catch(e){ err = e.message; } }
     if (!sent) { it.status = 'fail'; it.note = err || 'Nothing to send it with'; }
     this.save(); this.render();
@@ -118,16 +120,16 @@ const MSG = {
     const waits = [30e3, 60e3, 120e3];
     Object.values(this.convs).forEach(c => c.items.forEach(it => {
       if (it.dir!=='out' || it.status==='ok' || it.status==='fail') return;
-      if (it.status === 'wait') { if (Math.abs(Date.now() - it.waitSince) > 30*60e3) { it.status = 'fail'; it.note = 'The internet didn\'t come back within 30 minutes'; this.save(); this.render(); return; } if (NET.online || TNC.running) { it.status = 'retry'; it.note = ''; this.transmit(c.call, it); } return; }
+      if (it.status === 'wait') { if (Math.abs(Date.now() - it.waitSince) > 30*60e3) { it.status = 'fail'; it.note = 'The internet didn\'t come back within 30 minutes'; this.save(); this.render(); return; } if (NET.online || RFON()) { it.status = 'retry'; it.note = ''; this.transmit(c.call, it); } return; }
       if (Date.now() >= it.last && Date.now()-it.last < waits[Math.min(Math.max(it.tries,1)-1, 2)]) return;
       const v = this.via(c.call);
-      if (it.tries >= 4 || (v === 'rf' && !TNC.running)) { it.status = 'fail'; it.note = it.tries >= 4 ? 'No acknowledgement after 4 tries' : 'TNC stopped'; this.save(); this.render(); return; }
+      if (it.tries >= 4 || (v === 'rf' && !RFON())) { it.status = 'fail'; it.note = it.tries >= 4 ? 'No acknowledgement after 4 tries' : 'No APRS radio is running'; this.save(); this.render(); return; }
       it.status = 'retry'; this.transmit(c.call, it);
     }));
   },
   render(){
     if (!$('section[data-page="messages"]').classList.contains('on')) return;
-    $('#msgOff').style.display = TNC.running || ISTX.ready() || ARAD.radios.length ? 'none' : '';
+    $('#msgOff').style.display = RFON() || ISTX.ready() || ARAD.radios.length ? 'none' : '';
     const list = Object.values(this.convs).filter(c => c.items.length || (c.call.startsWith('ans:') && GROUPS.mine()[c.call.slice(4)])).sort((a,b) => (b.items.at(-1)?.ts||0) - (a.items.at(-1)?.ts||0));
     const noLast = {text:'No messages yet', dir:''};
     $('#convList').innerHTML = GRP.convItems() + (list.map(c => { const last = c.items.at(-1) || noLast; const isG = c.call.startsWith('ans:'); return `<button class="conv${c.call===this.cur?' on':''}" data-conv="${esc(c.call)}"><b>${esc(isG ? c.call.slice(4) : c.call)}${isG ? ` <span class="tag">group · ${esc((GROUPS.mine()[c.call.slice(4)]||{}).server||'left')}</span>` : ''}${c.unread?`<i class="badge">${c.unread}</i>`:''}</b>${SVC_NAMES[c.call]?`<span class="svcname">${esc(SVC_NAMES[c.call])}</span>`:''}<span>${last.dir==='out'?'You: ':last.from?esc(last.from)+': ':''}${esc(last.text)}</span></button>`; }).join('') || '<p class="hint" style="padding:14px">No messages yet. Services (above) can text a phone, look up a callsign, get airport weather and more.</p>');
@@ -282,7 +284,7 @@ const SVC = {
     const field = f => { const opts = typeof f.opts === 'function' ? f.opts() : f.opts;
       return `<div class="field${f.long?' wide':''}" data-f="${f.k}"><label class="l" for="svc_${f.k}">${esc(f.label)}</label>` + (opts ? `<select id="svc_${f.k}" data-k="${f.k}">${opts.map(([val,t]) => `<option value="${esc(val)}"${v0[f.k]===val?' selected':''}>${esc(t)}</option>`).join('')}</select>`
         : `<input id="svc_${f.k}" data-k="${f.k}"${f.up?' data-up="1" style="text-transform:uppercase"':''} placeholder="${esc(f.ph||'')}" value="${esc(v0[f.k]||'')}" maxlength="${f.long?200:60}">`) + '</div>'; };
-    const viaDef = d.inet ? (ISTX.ready() ? 'is' : 'rf') : (v0.call && TNC.heard[v0.call] ? 'rf' : ISTX.ready() && !TNC.running ? 'is' : 'rf');
+    const viaDef = d.inet ? (ISTX.ready() ? 'is' : 'rf') : (v0.call && TNC.heard[v0.call] ? 'rf' : ISTX.ready() && !RFON() ? 'is' : 'rf');
     $('#svcForm').innerHTML = `<h2 style="margin:0 0 4px;font-size:17px">${esc(d.name)}</h2><p class="hint" style="margin:0 0 12px">${esc(d.blurb)}</p><div class="fields">${d.fields.map(field).join('')}
       <div class="field"><label class="l" for="svc_via">Send by</label><select id="svc_via"><option value="is"${viaDef==='is'?' selected':''}>Internet (APRS-IS)</option><option value="rf"${viaDef==='rf'?' selected':''}>Radio</option><option value="both">Both</option></select></div></div>
       <p class="small muted" id="svcViaNote" style="margin:6px 0 0"></p><div class="svcsends" id="svcSends"></div><div class="state" id="svcFormState"></div>`;
@@ -294,7 +296,7 @@ const SVC = {
     const d = this.defs.find(x => x.id===this.cur); if (!d) return; const v = this.vals();
     d.fields.forEach(f => { const el = document.querySelector(`#svcForm [data-f="${f.k}"]`); if (el) el.style.display = !f.when || f.when(v) ? '' : 'none'; });
     const via = $('#svc_via').value;
-    $('#svcViaNote').textContent = d.inet && via==='rf' ? 'This service lives on the internet side of APRS. By radio it only works if a nearby IGate passes messages both ways.' : via!=='rf' && !ISTX.ready() ? 'Internet sending isn\'t set up: turn on Transmit to APRS-IS in Configuration.' : via!=='is' && !TNC.running ? 'The TNC isn\'t running; start it from Station to send by radio.' : '';
+    $('#svcViaNote').textContent = d.inet && via==='rf' ? 'This service lives on the internet side of APRS. By radio it only works if a nearby IGate passes messages both ways.' : via!=='rf' && !ISTX.ready() ? 'Internet sending isn\'t set up: turn on Transmit to APRS-IS in Configuration.' : via!=='is' && !RFON() ? 'The TNC isn\'t running; start it from Station to send by radio.' : '';
     const r = d.build(v);
     $('#svcSends').innerHTML = typeof r === 'string' ? '' : `Sends to <b class="mono">${esc(r.to)}</b>: ${r.texts.map(t => `<span class="mono">${esc(t)}</span>`).join(' → ')}`;
     $('#svcFormState').className = 'state'; $('#svcFormState').textContent = typeof r === 'string' && Object.values(v).some(x => x) ? r : '';
@@ -304,7 +306,7 @@ const SVC = {
     const r = d.build(this.vals()); if (typeof r === 'string') { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = r; return; }
     const via = $('#svc_via').value;
     if (via==='is' && !ISTX.ready()) { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = 'Turn on Transmit to APRS-IS in Configuration first, or choose Radio.'; return; }
-    if (via==='rf' && !TNC.running) { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = 'Start the TNC first, or choose Internet.'; return; }
+    if (via==='rf' && !RFON()) { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = 'No APRS radio is running here or at a linked CommsUnit. Start the TNC, or choose Internet.'; return; }
     MSG.conv(r.to).via = via; MSG.save();
     this.close(); CMD.closeForm(); go('messages'); MSG.cur = r.to; MSG.render();
     if (r.after) try { r.after(); } catch(e){ QUIET(e); }
@@ -313,7 +315,7 @@ const SVC = {
   // ANSRVR memberships lapse after 12 hours: renew the ones you joined here every 11 hours.
   ansTrack(act, g){ const j = GROUPS.mine(); if (act==='J' || act==='CQ') j[g] = {server:'ANSRVR', last:Date.now()}; if (act==='U') delete j[g]; GROUPS.saveMine(j); },
   ansRenew(){ const j = GROUPS.mine();
-    Object.entries(j).forEach(([g, x]) => { if (Math.abs(Date.now() - x.last) > 11*3600e3 && (TNC.running || ISTX.ready())) { x.last = Date.now(); GROUPS.saveMine(j); GROUPS.ask(x.server, 'J '+g); } }); }
+    Object.entries(j).forEach(([g, x]) => { if (Math.abs(Date.now() - x.last) > 11*3600e3 && (RFON() || ISTX.ready())) { x.last = Date.now(); GROUPS.saveMine(j); GROUPS.ask(x.server, 'J '+g); } }); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-svc]'); if (b) { e.preventDefault(); SVC.pick(b.dataset.svc); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-ask]'); if (b) { e.preventDefault(); MAP.map && MAP.map.closePopup(); SVC.open('ask', {call:b.dataset.ask}); } });
@@ -545,7 +547,7 @@ const GROUPS = {
   saveMine(j){ try { localStorage.setItem('dws.ans', JSON.stringify(j)); } catch(e){ QUIET(e); } },
   dir(){ let d = []; try { d = JSON.parse(localStorage.getItem('dws.grpDir')||'[]'); } catch(e){ QUIET(e); } return this.known.concat(d.map(x => [x[0], x[1]||'Added by you', true])); },
   via(){ return ISTX.ready() ? 'is' : 'rf'; },
-  can(){ if (ISTX.ready() || TNC.running) return true; toast('Turn on Transmit to APRS-IS in Configuration (or start the TNC) to reach the group servers.', true); return false; },
+  can(){ if (ISTX.ready() || RFON()) return true; toast('Turn on Transmit to APRS-IS in Configuration (or start the TNC) to reach the group servers.', true); return false; },
   ask(server, text){ MSG.conv(server).via = this.via(); MSG.save(); return MSG.send(server, text); },
   open(){ $('#groupsDlg').classList.add('show'); this.render(); },
   close(){ $('#groupsDlg').classList.remove('show'); },

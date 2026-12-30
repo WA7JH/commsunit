@@ -109,7 +109,7 @@ const ADSB = {
       const key = 'ac:'+a.hex;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ac:true, hex:a.hex, track:[]};
-      Object.assign(e, {label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:LH.of(ev, a), n:a.n, owner:a.owner, model:a.model, role:a.role||'', why:a.why||'', bands:a.bands||[], rb:!!a.rb, sq:a.sq||'', em:a.em||'', kind:a.kind||'', fam:a.fam||'', bl:a.bl||0, vr:a.vr, gnd:a.gnd, t:a.t||'', tdesc:a.tdesc||'', cat:a.cat||''});
+      Object.assign(e, {at:Date.now(), label:a.call || a.n || a.hex.replace(/^~/,''), lat:a.lat, lon:a.lon, alt:a.alt, speed:a.spd, course:a.trk, last:LH.of(ev, a), n:a.n, owner:a.owner, model:a.model, role:a.role||'', why:a.why||'', bands:a.bands||[], rb:!!a.rb, sq:a.sq||'', em:a.em||'', kind:a.kind||'', fam:a.fam||'', bl:a.bl||0, vr:a.vr, gnd:a.gnd, t:a.t||'', tdesc:a.tdesc||'', cat:a.cat||''});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.05) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);

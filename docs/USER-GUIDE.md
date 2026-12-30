@@ -296,6 +296,13 @@ A linked CommsUnit can run its Winlink session through your radio by VARA or ARD
 - You see who is using it and on what frequency. **Stop it now** ends it at once. When they finish, or if the link drops, the radio goes back where it was.
 - Their callsign, password and mail stay at their station. Both operators logs show each use.
 
+**APRS radios are shared by everyone (3.77).** An APRS message, bulletin or object goes out like this, with nothing to pick:
+
+- **One APRS radio among the linked CommsUnits:** everyone sends through it, also from a station with no radio.
+- **More than one:** it goes out on every one that can't hear the others. Of those that can hear each other, even through a digipeater, one sends. Until CommsUnit has heard enough to tell, it counts them as hearing each other.
+- The packet keeps the writer's callsign, and the sending station's callsign is in its path, the way a digipeater does it. Answers come back over the link.
+- To keep a radio for its own station, untick **Linked CommsUnits can send APRS messages and objects through this radio** on the APRS card under Connections. Your station's own position beacon isn't sent through other radios.
+
 **Aircraft and ships sent to APRS go out once (3.77).** When several linked stations send the same ones, one station sends for all, and another takes over if it stops. Two stations that can't hear each other, even through a digipeater, both send. Only one copy goes to APRS-IS.
 
 ### SHARES (3.77)

@@ -113,7 +113,7 @@ const DRONES = {
     (ev.drones || []).forEach(d => {
       const key = 'dr:' + d.id; let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, drone:true, id:d.id, track:[]};
-      Object.assign(e, {label:droneLabel(d.id), idt:d.idt, type:d.ua, lat:d.lat, lon:d.lon, alt:d.alt, hgt:d.hgt, hgtRef:d.hgtRef, speed:d.spd, course:d.trk, vr:d.vr, status:d.status, op:d.op, note:d.desc, rssi:d.rssi, from:d.from || [], lost:!!d.lost, pilot:d.pilot, last:LH.of(ev, d)});
+      Object.assign(e, {at:Date.now(), label:droneLabel(d.id), idt:d.idt, type:d.ua, lat:d.lat, lon:d.lon, alt:d.alt, hgt:d.hgt, hgtRef:d.hgtRef, speed:d.spd, course:d.trk, vr:d.vr, status:d.status, op:d.op, note:d.desc, rssi:d.rssi, from:d.from || [], lost:!!d.lost, pilot:d.pilot, last:LH.of(ev, d)});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], d.lat, d.lon) > 0.005) { t.push([d.lat, d.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);
@@ -327,7 +327,7 @@ const SHIPS = {
       const key = 'sh:'+a.mmsi;
       let e = MAP.ents[key];
       if (!e) e = MAP.ents[key] = {key, ship:true, mmsi:a.mmsi, track:[]};
-      Object.assign(e, {label:a.name || a.call || a.mmsi, name:a.name, own:!!a.own, mk:a.mk || null, aisName:a.aisName || '', aisType:a.aisType, call:a.call, dest:a.dest, type:a.type, status:a.status, len:a.len || e.len, lat:a.lat, lon:a.lon, sog:a.sog, cog:a.cog, hdg:a.hdg, last:LH.of(ev, a)});
+      Object.assign(e, {at:Date.now(), label:a.name || a.call || a.mmsi, name:a.name, own:!!a.own, mk:a.mk || null, aisName:a.aisName || '', aisType:a.aisType, call:a.call, dest:a.dest, type:a.type, status:a.status, len:a.len || e.len, lat:a.lat, lon:a.lon, sog:a.sog, cog:a.cog, hdg:a.hdg, last:LH.of(ev, a)});
       const t = e.track, p = t[t.length-1];
       if (!p || distKm(p[0], p[1], a.lat, a.lon) > 0.03) { t.push([a.lat, a.lon, e.last]); if (t.length > 500) t.shift(); }
       MAP.draw(e);

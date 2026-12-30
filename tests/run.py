@@ -1326,6 +1326,39 @@ def main(browser, a, b):
         assert T(st={**far, 'one': {**far['one'], 'tx': 4}}, hex='A1', via='rf', heard='W7OTHER>APRS:>x') == 'rf', 'out of range, but it was not sent here'
         assert T(st={**near, 'one': {**near['one'], 'acs': {'A1': 'is'}}}, hex='A1', via='both') == 'rf', 'two copies to APRS-IS'
 
+    @check('an aircraft leaves the map even when the window missed that it was gone')
+    def _():
+        ev("()=>{const now=Date.now();ADSB.onEvent({planes:[{hex:'A0359B',call:'N112WF',lat:47.6,lon:-123.1,last:now}],gone:[],ts:now});ADSB.onEvent({planes:[{hex:'A0359C',call:'N1NEW',lat:47.6,lon:-123.2,last:now}],gone:[],ts:now});SHIPS.onEvent({ships:[{mmsi:'366000111',lat:47.6,lon:-122.4}],gone:[],ts:now});MAP.ents['ac:A0359B'].at-=32017e3}")
+        ev("()=>LEFTOVER.sweep()"); assert ev("()=>['ac:A0359B','ac:A0359C','sh:366000111'].map(k=>!!MAP.ents[k])") == [False, True, True], ev("()=>Object.keys(MAP.ents)")
+        ev("()=>LEFTOVER.sweep(Date.now()+26*60e3)"); assert not ev("()=>Object.values(MAP.ents).some(e=>e.ac||e.ship)")
+
+    @check('APRS radios are shared: one sends for those that hear each other, and each one that is out of range sends too')
+    def _():
+        n = lambda id, call, hears=(), tx=5: {'id': id, 'name': id, 'call': call, 'one': {'tx': tx, 'rx': True, 'hears': list(hears), 'acs': {}}}
+        who = lambda *l: a.api('/api/lend', {'action': 'testNet', 'l': list(l)})['who']
+        assert who(n('A', 'W7A')) == ['A']; assert who(n('A', 'W7A', ['W7B']), n('B', 'W7B')) == ['A'], 'both sent, though they hear each other'; assert who(n('A', 'W7A'), n('B', 'W7B')) == ['A', 'B'], 'out of range, but only one sent'
+        assert who(n('A', 'W7A', ['W7B']), n('B', 'W7B', ['W7C']), n('C', 'W7C'), n('D', 'W7D')) == ['A', 'D'], 'a chain of stations that hear each other counts as one area'; assert who(n('A', 'W7A', tx=0), n('B', 'W7B', tx=1)) == ['A'], 'both sent before it was known'
+        assert who() == []
+
+    if os.name != 'nt' and shutil.which('direwolf'):
+        @check('a station with no radio sends APRS through a linked one, under its own callsign')
+        def _():
+            lp, up = free(), free(); x = Copy('na', 'W7RAD-1', conf=f'ADEVICE UDP:{up} null\nCHANNEL 0\nMODEM 1200\nAGWPORT {free()}\nKISSPORT {free()}'); y = Copy('nb', 'W7TST-3')
+            try:
+                dw = os.path.join(x.dir, 'tools', 'direwolf'); os.remove(dw); open(dw, 'w').write(f'#!/bin/sh\nexec stdbuf -oL {shutil.which("direwolf")} "$@"\n'); os.chmod(dw, 0o755); px, py_ = x.page(browser), y.page(browser)
+                ev("()=>{const f=LINK.showCode.bind(LINK);LINK.showCode=e=>{window.__code=e.code;f(e)}}", None, px); x.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'EOC', 'port': lp}); y.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Shelter 2', 'port': free()}); time.sleep(1.5)
+                tok = y.api('/api/links', {'action': 'pair', 'addr': '127.0.0.1', 'port': lp})['token']; code = wait(lambda: ev('()=>window.__code', None, px), 'no pairing code'); y.api('/api/links', {'action': 'code', 'token': tok, 'code': code}); wait(lambda: y.api('/api/links').get('linkedCount') == 1, 'not linked')
+                rf = lambda: [p for p in ev("()=>TNC.packets.filter(p=>p.dir==='tx').map(p=>p.raw)", None, px)]; assert not ev("()=>RFON()", None, py_); ev("()=>{go('messages');MSG.conv('W7AAA').via='rf';MSG.cur='W7AAA';MSG.send('W7AAA','Hello')}", None, py_); py_.wait_for_timeout(800); assert not ev("()=>MSG.convs['W7AAA'].items.length", None, py_), f"sent with no radio anywhere: {ev('()=>[MSG.via(MSG.cur),JSON.stringify(MSG.convs[MSG.cur].items)]', None, py_)}"
+                x.api('/api/run', {'tool': 'direwolf', 'args': ['-t', '0', '-c', os.path.join(x.dir, 'tools', 'direwolf.conf')]}); wait(lambda: ev('()=>RFON()', None, py_), 'the linked radio never showed', 60); wait(lambda: y.api('/api/aprsnet')['any'], 'the program does not see it')
+                ev("()=>{MSG.send('W7AAA','Need cots')}", None, py_); wait(lambda: any(l.startswith('W7TST-3>APDW18,W7RAD-1*,WIDE1-1,WIDE2-1::W7AAA    :Need cots{') for l in rf()), f'not transmitted: {rf()}', 30); assert 'through EOC' in ev("()=>MSG.convs['W7AAA'].items[0].note", None, py_)
+                y.api('/api/objects', {'name': 'SHELTER2', 'lat': 47.5, 'lon': -122.6, 'sym': '/h', 'comment': 'Open', 'every': 30, 'via': 'rf', 'path': 'WIDE2-1', 'from': 'W7TST-3'}); wait(lambda: any('W7RAD-1*' in l and ';SHELTER2 *' in l for l in rf()), f'the object was not transmitted: {rf()}', 40); assert sum(';SHELTER2 *' in l for l in rf()) == 1, rf()
+                n = len(rf()); x.api('/api/aprsnet', {'share': False}); wait(lambda: not y.api('/api/aprsnet')['any'], 'still shared', 40)
+                try: y.api('/api/aprsnet', {'info': ':W7AAA    :Again{9'}); raise AssertionError('sent through a radio that is not shared')
+                except urllib.error.HTTPError as e: assert 'No APRS radio' in json.load(e)['error']
+                assert len(rf()) == n; px.close(); py_.close()
+            finally:
+                for c in (x, y): c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
     if os.name != 'nt':   # its pretend Pat is a shell script
         @check('shared radio: a linked station connects through it, with permission, and Stop')
         def _():
