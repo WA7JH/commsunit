@@ -612,7 +612,7 @@ namespace CommsUnit
                                 else if (act == "autoShips") AcBeacons.SetShipAuto(Bool(b, "on"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"), Bool(b, "ships"), Bool(b, "wsf"));
                                 else if (act == "auto") AcBeacons.SetAuto(Bool(b, "on"), Str(b, "via"), num("every"), Str(b, "from"), Str(b, "path"), !b.ContainsKey("planes") || Bool(b, "planes"), Bool(b, "ships"), Bool(b, "wsf"));
                             }
-                            SendJson(s, new Dictionary<string, object> { { "list", AcBeacons.List() }, { "auto", AcBeacons.Auto() }, { "shipAuto", AcBeacons.ShipAuto() }, { "max", AcBeacons.MaxAtOnce }, { "killsPending", KillQueue.Pending() } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "list", AcBeacons.List() }, { "says", AcBeacons.Says() }, { "auto", AcBeacons.Auto() }, { "shipAuto", AcBeacons.ShipAuto() }, { "max", AcBeacons.MaxAtOnce }, { "killsPending", KillQueue.Pending() } }); return;
                         }
                     case "/api/objects":
                         {

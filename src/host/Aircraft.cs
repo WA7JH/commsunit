@@ -388,6 +388,28 @@ namespace CommsUnit
             return "";
         }
 
+        // ---- 3.81.0: the owner as it goes in an APRS comment: "WASHINGTON STATE PATROL" is Washington State Patrol. "" when it
+        // shouldn't or can't be said: a private person's name never goes on the air, and a bank or a trust isn't who flies it.
+        static readonly string[] Lower = { "OF", "THE", "AND", "FOR" };
+        static readonly string[] Upper = { "US", "USA", "FBI", "DEA", "DHS", "NASA", "NOAA", "USDA", "PHI", "NW", "SW", "NE", "SE", "WA", "OR", "ID", "BC", "II", "III" };
+        static readonly string[][] Short = { new[] { "Department", "Dept" }, new[] { "University", "Univ" }, new[] { "International", "Intl" }, new[] { "Association", "Assn" }, new[] { "Services", "Svcs" }, new[] { "Service", "Svc" }, new[] { "Protection", "Prot" }, new[] { "Natural Resources", "Nat Res" }, new[] { "County", "Co" }, new[] { "Washington", "WA" }, new[] { "National", "Natl" } };
+        public static string OwnerText(string owner, string regType, string role, int room)
+        {
+            if (role == "cg") return room >= 14 ? "US Coast Guard" : "";
+            string o = System.Text.RegularExpressions.Regex.Replace((owner ?? "").ToUpperInvariant(), @"[^A-Z0-9 &'.\-]", " ").Trim(); if (o.Length == 0 || room < 4) return "";
+            // the FAA's kinds of owner: 3 corporation, 5 government, 7 LLC, 8 non-citizen corporation. The others are people (1, 2, 4, 9).
+            // A list saved without the kind: only a name that's plainly an agency or a medical or fire service.
+            bool known = Law.IsMatch(o) || Med.IsMatch(o) || Fire.IsMatch(o); string t = (regType ?? "").Trim();
+            if (!(t == "3" || t == "5" || t == "7" || t == "8" || t == "" && known)) return "";
+            if (System.Text.RegularExpressions.Regex.IsMatch(o, @"\b(TRUSTEE|TRUST|BANK|BANKERS|LEASING|LEASE|FINANCE|FINANCIAL|FUNDING)\b")) return "";
+            o = System.Text.RegularExpressions.Regex.Replace(o, @"\bUNITED STATES( OF AMERICA)?\b", "US"); o = System.Text.RegularExpressions.Regex.Replace(o, @"\bU\.? ?S\.?(?= )", "US");
+            for (int i = 0; i < 2; i++) o = System.Text.RegularExpressions.Regex.Replace(o, @"[ ,.]+(INC|LLC|L\.L\.C|CORP|CORPORATION|LTD|LP|LLP|CO|COMPANY|INCORPORATED)\.?$", "");
+            var w = o.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries); for (int i = 0; i < w.Length; i++) w[i] = Upper.Contains(w[i]) ? w[i] : i > 0 && Lower.Contains(w[i]) ? w[i].ToLowerInvariant() : System.Text.RegularExpressions.Regex.Replace(w[i].ToLowerInvariant(), @"^[a-z]|(?<=[\-&.])[a-z]", m => m.Value.ToUpperInvariant());
+            string s = string.Join(" ", w); foreach (var x in Short) { if (s.Length <= room) break; s = System.Text.RegularExpressions.Regex.Replace(s, @"\b" + x[0] + @"\b", x[1]); }
+            if (s.Length > room) { int cut = s.LastIndexOf(' ', room); if (cut < 4) return ""; s = System.Text.RegularExpressions.Regex.Replace(s.Substring(0, cut), @"( (of|the|and|for|&))+$", "").TrimEnd(' ', '-'); }   // never in the middle of a word
+            return s;
+        }
+
         // 3.73.0: what marked it, for its card: your own tag, a linked station's, the owner's name, or the callsign and address
         public static string Why(string hex, string n, string owner, string call, string role)
         {
@@ -1313,7 +1335,7 @@ namespace CommsUnit
             if (System.Text.RegularExpressions.Regex.IsMatch(m, @"HELI|ROBINSON|\bR[2-6][246]\b|EC1[2-4]|EC135|EC145|AS3[35]|AS-3[35]|BELL|\bS-?76|\bS-?70|AW1[0-9]|A109|A119|MD ?[59]00|MD369|BK ?117|\bH1[2-6]5|UH-?60|MH-?6|HH-?6|SCHWEIZER|ENSTROM")) return "heli";
             return "";
         }
-        public class Snap { public string Kind; public string Hex, Call, N, Model, Role; public double Lat, Lon, Age; public int Alt, Spd, Trk; public bool Ship, Sail; }
+        public class Snap { public string Kind; public string Hex, Call, N, Model, Role, Owner, OwnerType; public double Lat, Lon, Age; public int Alt, Spd, Trk; public bool Ship, Sail; }
         public static List<Snap> All()
         {
             var r = new List<Snap>();
@@ -1323,7 +1345,7 @@ namespace CommsUnit
                     if (double.IsNaN(a.Lat)) continue;
                     var reg = a.Hex.Length == 6 ? AcRegistry.Find(a.Hex) : null;
                     var ty = TypeOf(a); string k0 = KindOf(a.Cat, reg, a.Call);
-                    r.Add(new Snap { Kind = KindFromFamily(FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0, ty != null && ty.Length > 2 ? ty[2] : ""), k0), Hex = a.Hex, Call = a.Call, N = reg != null ? reg[0] : a.Hex.Length == 6 ? AcRegistry.NNumber(a.Hex) : null, Model = reg != null ? reg[2] : null, Role = a.Role,
+                    r.Add(new Snap { Kind = KindFromFamily(FamilyOf(ty != null ? ty[0] : "", ty != null ? ty[1] : "", a.Call, k0, ty != null && ty.Length > 2 ? ty[2] : ""), k0), Hex = a.Hex, Call = a.Call, N = reg != null ? reg[0] : a.Hex.Length == 6 ? AcRegistry.NNumber(a.Hex) : null, Model = reg != null ? reg[2] : null, Role = a.Role, Owner = reg != null ? reg[1] : null, OwnerType = reg != null ? reg[3] : null,
                         Lat = a.Lat, Lon = a.Lon, Age = (DateTime.UtcNow - a.PosTime).TotalSeconds, Alt = a.Alt, Spd = a.Speed, Trk = a.Track });
                 }
             return r;

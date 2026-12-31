@@ -792,11 +792,23 @@ namespace CommsUnit
             string alt = a.Alt != int.MinValue ? "/A=" + Math.Max(0, a.Alt).ToString("000000") : "";
             string what = (a.Role == "cg" ? "Coast Guard " : "") + (a.Model != null ? a.Model.Trim() + " " : "");
             string comment = ext + alt + " " + (a.Ship ? (a.Role == "cg" ? "Coast Guard " : a.Role == "wsf" ? "WA State Ferry " : "") + "MMSI " + a.N + " via AIS" : (what + "via ADS-B").Trim());
+            // 3.81.0: who it belongs to comes first, then the model if all of it fits. Without an owner to name, as before.
+            if (!a.Ship)
+            {
+                string head = (ext + alt + " ").TrimStart(), who = AcRegistry.OwnerText(a.Owner, a.OwnerType, a.Role, 43 - head.Length), mdl = (a.Model ?? "").Trim();
+                if (who.Length > 0) comment = head + who + (mdl.Length > 0 && head.Length + who.Length + 2 + mdl.Length <= 43 ? ", " + mdl : "");
+            }
             if (comment.Length > 43) comment = comment.Substring(0, 43);
             return new Dictionary<string, object> { { "name", S(e, "name") }, { "lat", Math.Round(a.Lat, 5) }, { "lon", Math.Round(a.Lon, 5) }, { "sym", a.Ship ? (a.Sail ? "/Y" : "/s") : Sym(a.Kind) },
                 { "comment", comment.Trim() }, { "from", S(e, "from") }, { "path", S(e, "path") }, { "via", S(e, "via") }, { "ac", "1" } };
         }
 
+        // What each one's comment says now
+        public static Dictionary<string, object> Says()
+        {
+            var all = All(); var d = new Dictionary<string, object>();
+            foreach (var e in List()) { var a = all.FirstOrDefault(x => x.Hex == S(e, "hex")); if (a != null) d[a.Hex] = S(Rec(e, a), "comment"); } return d;
+        }
         public static Dictionary<string, object> Start(string hex, string via, long every, string from, string path)
         {
             hex = (hex ?? "").Trim().ToUpperInvariant();

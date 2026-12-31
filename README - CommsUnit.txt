@@ -1017,6 +1017,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.81.0
+--------------------
+- Aircraft sent to APRS say who owns them in the comment, such as "Washington State Patrol",
+  then the model if there's room. The name is the FAA registry's. Only agencies and companies
+  are named, never a private person, and not a bank or trust that only holds the title.
+
 What's new in 3.80.0
 --------------------
 - Linked CommsUnits share their whole map right away. When a link comes up, each one sends

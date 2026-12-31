@@ -1185,6 +1185,7 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 
 **Send to APRS** in an aircraft's window sends it as an APRS object, named by its callsign or tail number, with course, speed and altitude.
 
+- **Owner (3.81):** the comment also says who owns it, such as "Washington State Patrol", then the model if there's room. It comes from the FAA registry, so download that first (**Configuration > Connections > Aircraft (ADS-B)**). Long names are shortened. Only agencies and companies are named, never a private person, and not a bank or trust that only holds the title. Without an owner to name, the comment has the model and "via ADS-B".
 - **How:** by radio, internet or both, every 1 to 10 minutes. It goes out early when the aircraft turns, climbs or changes speed a lot, but never more than once a minute.
 - **On your map:** aircraft being sent show a blue **APRS** tag. CommsUnit's own copy is hidden, so you don't see the aircraft twice.
 - **Stopping:** **Stop sending to APRS** removes it from other stations' maps. It's also removed automatically when the aircraft has had no position for 3 minutes.

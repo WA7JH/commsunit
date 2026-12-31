@@ -346,6 +346,26 @@ def main(browser, a, b):
         a.api('/api/adsb', {'on': True, 'source': 'remote', 'host': '127.0.0.1', 'port': fakes.sbs, 'mode': 'sbs'}); a.api('/api/acreg', {'roles': 'A11111 law'}); ev("()=>go('map')"); wait(lambda: ev("()=>{const e=MAP.ents['ac:A11111'];return e&&e.why}") == 'mine', 'no reason'); h = ev("()=>MAP.popup(MAP.ents['ac:A11111'])"); assert 'Marked by' in h and 'Your tag' in h, h
         ev("h=>{const d=document.createElement('div');d.innerHTML=h;document.body.appendChild(d);d.querySelector('[data-acuntag]').click();d.remove()}", h); wait(lambda: 'A11111' not in (a.api('/api/acreg').get('roles') or ''), 'the tag stayed'); wait(lambda: not ev("()=>(MAP.ents['ac:A11111']||{}).role"), 'still marked')
 
+    @check('an aircraft sent to APRS says who owns it, but never a private person')
+    def _():
+        import http.server
+        own = [('A20001', 'WASHINGTON STATE PATROL', '5', 'CESSNA 206H'), ('A20002', 'AIRLIFT NORTHWEST', '3', 'EC135'), ('A20003', 'SMITH JOHN A', '1', 'CESSNA 172'), ('A20004', 'BANK OF UTAH TRUSTEE', '3', 'BOEING 737'), ('A20005', 'WASHINGTON STATE DEPARTMENT OF NATURAL RESOURCES', '5', 'BELL UH-1H'), ('A20006', 'LIFE FLIGHT NETWORK LLC', '7', 'PC-12/47E'), ('A20007', 'DOE JANE HEALTH', '4', 'PIPER')]
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *x): pass
+            def do_GET(self):
+                b = json.dumps({'now': time.time(), 'aircraft': [{'hex': o[0].lower(), 'flight': f'TST{i}X', 'lat': 47.6 + i * .01, 'lon': -122.6, 'alt_baro': 4500, 'gs': 120, 'track': 123, 'seen': .1, 'seen_pos': .1} for i, o in enumerate(own)]}).encode(); self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=web.serve_forever, daemon=True).start()
+        c = Copy('own', 'W7TST-8'); copies.append(c); c.stop()
+        with open(os.path.join(c.dir, 'faa-registry.tsv'), 'w') as f: f.writelines(f'{h}\tN{i}TS\t{o}\t{m}\t{t}\tsmall\n' for i, (h, o, t, m) in enumerate(own))
+        c.start(); c.api('/api/adsb', {'on': True, 'source': 'off', 'feeds': [{'id': 'j1', 'type': 'json', 'url': f'http://127.0.0.1:{web.server_port}/aircraft.json', 'on': True}]})
+        def go():
+            try: return [c.api('/api/acsend', {'action': 'start', 'hex': o[0], 'via': 'rf', 'every': 5, 'from': 'W7TST-8', 'path': ''}) for o in own]
+            except Exception: return False
+        wait(go, 'the aircraft never came'); want = {'A20001': '123/120/A=004500 Washington State Patrol', 'A20002': '123/120/A=004500 Airlift Northwest, EC135', 'A20003': '123/120/A=004500 CESSNA 172 via ADS-B', 'A20004': '123/120/A=004500 BOEING 737 via ADS-B', 'A20006': '123/120/A=004500 Life Flight Network', 'A20007': '123/120/A=004500 PIPER via ADS-B'}
+        wait(lambda: c.api('/api/acsend')['says'].get('A20001') == want['A20001'], f"it says {c.api('/api/acsend')['says']}"); s = c.api('/api/acsend')['says']; assert {k: s[k] for k in want} == want, s
+        assert s['A20005'] == '123/120/A=004500 WA State Dept of Nat Res' and all(len(x) <= 43 for x in s.values()), s
+        c.stop(); copies.remove(c); c.log.close(); web.shutdown()
+
     @check('aircraft.json: a clock set back, and a decoder that stops')
     def _():
         plane = lambda lat, seen: {'hex': 'a22222', 'flight': 'TEST2', 'lat': lat, 'lon': -122.5, 'alt_baro': 9000, 'gs': 200, 'track': 90, 'seen': seen, 'seen_pos': seen}
