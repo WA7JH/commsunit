@@ -354,6 +354,7 @@ const SHIPS = {
   },
   async load(){
     try { this.cfg = await api('/api/ais'); } catch(e){ return; }
+    if (!this.had) { this.had = true; api('/api/ais?all=1').then(r => { if (DEMO.playing) return; this.onEvent({ships:r.ships}); ATON.onEvent({atons:r.atons}); }).catch(QUIET); }   // 3.80.0: ships that haven't spoken since this window opened
     SHTAGS.set(this.cfg.roles); if (document.activeElement !== $('#shRoles')) $('#shRoles').value = this.cfg.roles || '';
     if (document.activeElement !== $('#shNames')) $('#shNames').value = this.cfg.names || ''; SHNAME.list();
     $('#shHost').value = this.cfg.host; $('#shPort').value = this.cfg.port; $('#shProto').value = this.cfg.proto;

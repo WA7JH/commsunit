@@ -1165,6 +1165,14 @@ namespace CommsUnit
                 KeyValuePair<long, string> have;
                 if (!byKey.TryGetValue(kv.Key, out have) || have.Key < kv.Value.Key) byKey[kv.Key] = kv.Value;
             }
+            // 3.80.0: what linked units hear is on the shared map and the Roku too. Not for geofences: each unit watches what it hears itself.
+            var linkRf = new HashSet<string>();
+            if (!moving && !fences) foreach (var x in Links.Recent())
+            {
+                string ln = Convert.ToString(x["line"]), k = IsCache.Key(ln); long ts = Convert.ToInt64(x["ts"]); if (k == null || ts < cut) continue;
+                KeyValuePair<long, string> have; if (byKey.TryGetValue(k, out have) && have.Key >= ts) continue;
+                byKey[k] = new KeyValuePair<long, string>(ts, ln); if ((string)x["src"] == "rf") linkRf.Add(k);
+            }
             var rfKeys = moving ? new HashSet<string>() : new HashSet<string>(RfCache.Snapshot().Where(kv => kv.Value.Key >= cut).Select(kv => kv.Key));
             var items = new List<Dictionary<string, object>>();
             var killed = new HashSet<string>();
@@ -1172,8 +1180,14 @@ namespace CommsUnit
             {
                 var p = Aprs.Parse(kv.Value.Value); if (p == null || p.Lat == null) continue;
                 if (p.Kill) { killed.Add(kv.Key); continue; }
-                var item = p.ToItem(kv.Key, kv.Value.Key); item["src"] = rfKeys.Contains(kv.Key) ? "rf" : "is"; items.Add(item);   // 3.40: screens can hide APRS-IS
+                var item = p.ToItem(kv.Key, kv.Value.Key); item["src"] = rfKeys.Contains(kv.Key) || linkRf.Contains(kv.Key) ? "rf" : "is"; items.Add(item);   // 3.40: screens can hide APRS-IS
                 WxCache.Attach(item, p, kv.Value.Key);   // 3.46.0: weather readings for the shared map
+            }
+            if (!moving && !fences) foreach (var o in Links.LinkedObjects())
+            {
+                string name = (Links.S2(o, "n") + "         ").Substring(0, 9), key = "obj:" + name.Trim(); if (Links.S2(o, "v").StartsWith("c:") || killed.Contains(key) || items.Any(x => (string)x["id"] == key)) continue;   // already heard, or removed
+                var p = Aprs.Parse("LINKED>APDW18:;" + name + "*000000z" + ObjectBeacons.Position(new Dictionary<string, object> { { "lat", o["la"] }, { "lon", o["lo"] }, { "sym", o["sy"] } }) + Links.S2(o, "co"));
+                if (p != null && p.Lat != null) { var it = p.ToItem(key, Convert.ToInt64(o["at"])); it["by"] = Links.S2(o, "f"); it["src"] = "rf"; items.Add(it); }
             }
             if (!moving) foreach (var o in ObjectBeacons.List())
             {
@@ -1579,7 +1593,9 @@ namespace CommsUnit
         const long Forget = 600000, ForgetAprs = 86400000; // gone quiet for longer than this, it starts over
         static readonly Dictionary<string, bool> quietNew = new Dictionary<string, bool>(), quietApart = new Dictionary<string, bool>();   // just saved: the next look (at moving things, and at APRS) only notes what's there
         static readonly Dictionary<string, List<double[]>> drawn = new Dictionary<string, List<double[]>>();   // outlines that follow a drawing on the map
-        static long started, slowAt, shipsQuietTo, shipsAt; static int checking;
+        static long started, slowAt, shipsQuietTo, shipsAt, linkQuietTo; static int checking;
+        // 3.80.0: a link came up and everything on the other unit's map arrives at once: note it without alerts.
+        public static void Settling() { Interlocked.Exchange(ref linkQuietTo, Mono.Ms + 10000); }
         static void Check()
         {
             if (Interlocked.Exchange(ref checking, 1) == 1) return;
@@ -1621,7 +1637,7 @@ namespace CommsUnit
                     {
                         spots[key] = sp = new Spot { In = isIn, Since = now };
                         // A helicopter low behind a hill can already be in the zone when it's first heard.
-                        bool quiet = !moves || hush || now - started < (kind == "v" ? SettleShips : Settle) || (kind == "v" && now < shipsQuietTo);
+                        bool quiet = !moves || hush || now < Interlocked.Read(ref linkQuietTo) || now - started < (kind == "v" ? SettleShips : Settle) || (kind == "v" && now < shipsQuietTo);
                         if (isIn && !quiet && B(f, "onEnter")) say = "first heard inside";
                     }
                     else if (sp.In != isIn)

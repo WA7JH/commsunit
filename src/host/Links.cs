@@ -25,7 +25,7 @@ namespace CommsUnit
     // 3.0 mesh: every item carries its origin and a unique id, is relayed to every other link (so A-B-C works), and is
     // dropped when seen again, so nothing loops or arrives twice. Recent items are kept and sent again when a link comes
     // up, so a station catches up after an outage. Each station shares its status (and what it's linked to) every 30 s.
-    static class Links
+    static partial class Links
     {
         public class Peer
         {
@@ -84,13 +84,19 @@ namespace CommsUnit
             }
             catch (Exception ex) { Log.Write("Links: couldn't read the saved mesh picture: " + ex.Message); }
         }
+        // A second APRS radio's stations at linked units are on their own map again after a restart.
+        static void LoadLayers()
+        {
+            List<Dictionary<string, object>> l; lock (store) l = store.Values.Where(x => J(x, "k") == "aprs2" && J(x, "o") != MyId).OrderBy(x => L(x, "ts")).ToList();
+            foreach (var x in l) try { var d = x["d"] as Dictionary<string, object>; if (d != null) AprsRadios.FromLink(J(d, "layer"), J(d, "name"), J(x, "l"), L(x, "ts"), J(x, "on")); } catch (Exception qx) { Noticed.Note(qx); }
+        }
         static void SaveStore()
         {
             if (!storeDirty) return; storeDirty = false;
             try { List<Dictionary<string, object>> l; lock (store) l = store.Values.ToList(); var tmp = StorePath + ".tmp"; File.WriteAllText(tmp, Program.Json.Serialize(l)); if (File.Exists(StorePath)) File.Delete(StorePath); File.Move(tmp, StorePath); }
             catch (Exception ex) { Log.Write("Links: couldn't save the mesh picture: " + ex.Message); }
         }
-        public static void Init() { Load(); LoadStore(); RestoreNc(); tick = new Timer(_ => { try { Tick(); } catch (Exception ex) { Log.Write("Links: " + ex.Message); } }, null, 3000, 15000); Apply(); }
+        public static void Init() { Load(); LoadStore(); RestoreNc(); LoadLayers(); picTimer = new Timer(_ => PicTick(), null, 4000, 1000); tick = new Timer(_ => { try { Tick(); } catch (Exception ex) { Log.Write("Links: " + ex.Message); } }, null, 3000, 15000); Apply(); }
         public static void Apply()
         {
             bool want = Enabled;
@@ -154,7 +160,7 @@ namespace CommsUnit
         {
             long now = Jobs.Now();
             lock (seen) foreach (var k in seen.Where(x => x.Value < now).Select(x => x.Key).ToList()) seen.Remove(k);
-            lock (store) foreach (var k in store.Where(x => now - L(x.Value, "ts") > (J(x.Value, "k") == "status" ? 24 * 3600000L : J(x.Value, "k") == "tag" ? 400 * 86400000L : Chatty(J(x.Value, "k")) ? 7 * 86400000L : 2 * 3600000L)).Select(x => x.Key).ToList()) { store.Remove(k); storeDirty = true; }
+            lock (store) foreach (var k in store.Where(x => now - L(x.Value, "ts") > KeepMs(J(x.Value, "k"), x.Key)).Select(x => x.Key).ToList()) { store.Remove(k); storeDirty = true; }
             lock (stations) foreach (var k in stations.Where(x => now - L(x.Value, "heard") > 24 * 3600000L).Select(x => x.Key).ToList()) stations.Remove(k);
         }
         static long L(Dictionary<string, object> d, string k) { long v; return long.TryParse(J(d, k), out v) ? v : 0; }
@@ -317,6 +323,7 @@ namespace CommsUnit
         {
             readonly Peer p; readonly TcpClient c; readonly Stream st; readonly bool dialer; Dictionary<string, object> hello;
             byte[] mac, enc; long sendSeq, recvSeq = -1; long pingAt; volatile bool closed; bool lead; long upAt; readonly object sendLock = new object(); ulong recvWin;
+            public volatile bool Pic;   // the other end is 3.80.0 or newer: it takes the whole map
             public Session(Peer p, TcpClient c, bool dialer, Dictionary<string, object> hello) { this.p = p; this.c = c; st = c.GetStream(); this.dialer = dialer; this.hello = hello; }
             public void Run()
             {
@@ -418,7 +425,7 @@ namespace CommsUnit
         static bool Sends(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "send"; }
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
-        static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR" || k == "skyQ" || k == "skyA" || k == "tun" || k == "aprsTx"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
+        static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR" || k == "skyQ" || k == "skyA" || k == "tun" || k == "aprsTx" || k == "pic"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
         static bool Chatty(string k) { return k == "wlFile" || k == "chat" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
@@ -445,7 +452,7 @@ namespace CommsUnit
         static string ActWhat(string kind, string what)
         {
             if (!string.IsNullOrEmpty(what) && (kind == "isRel" || kind == "objReq" || kind == "objPub")) return what;
-            switch (kind) { case "aprs": case "aprs2": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Control Station"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
+            switch (kind) { case "aprs": case "aprs2": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "pic": return "aircraft, ships and drones"; case "mine": return "its objects"; case "chat": return "a chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Control Station"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
         }
         static void HostAct(bool sent, string kind, string what, string from)
         {
@@ -478,19 +485,20 @@ namespace CommsUnit
         static void Forward(Peer from, Dictionary<string, object> env)
         {
             string share = J(env, "s") ?? "map";
-            List<Peer> ps; lock (gate) ps = peers.Values.Where(x => x != from && x.Sess != null && Sends(x, share)).ToList();
-            foreach (var q in ps) q.Sess.Send(env);
+            List<Peer> ps; lock (gate) ps = peers.Values.Where(x => x != from && x.Sess != null && Sends(x, share) && (!Newer(J(env, "k")) || x.Sess.Pic)).ToList(); if (ps.Count == 0) return;
+            PutAge(env);
+            foreach (var q in ps) { var qs = q.Sess; if (qs != null) qs.Send(env); }
         }
         // When a link comes up, send everything recent; the other side drops what it already has. That's the catch-up.
         static void SyncTo(Peer p, Session s)
         {
-            List<Dictionary<string, object>> l; lock (store) l = store.Values.OrderBy(x => L(x, "ts")).ToList();
+            SeedStore(); List<Dictionary<string, object>> l; lock (store) l = store.Values.Where(x => !Newer(J(x, "k"))).OrderBy(x => L(x, "ts")).ToList();   // the newer kinds go in SendPicture
             int n = 0;
             foreach (var e in l)
             {
                 if (s.Closed) return;
                 if (!Sends(p, J(e, "s") ?? "map")) continue;
-                var env = new Dictionary<string, object>(e); env.Remove("key"); s.Send(env); n++;
+                var env = new Dictionary<string, object>(e); env.Remove("key"); PutAge(env); s.Send(env); n++;
             }
             if (n > 0) Log.Write("Link to " + p.Name + ": caught it up with " + n + " recent item" + (n == 1 ? "" : "s"));
         }
@@ -500,7 +508,9 @@ namespace CommsUnit
             if (info.StartsWith(":")) return null;                                  // messages: no key, kept as they are (below)
             if (info.Length >= 11 && info[0] == ';') return "a:" + origin + ":obj:" + info.Substring(1, 9).TrimEnd();
             if (info.Length >= 4 && info[0] == ')') { int e = info.IndexOfAny(new[] { '!', '_' }, 1); if (e > 1) return "a:" + origin + ":obj:" + info.Substring(1, e - 1); }
-            return "a:" + origin + ":" + src;
+            if (info.StartsWith("}")) return KeyFor(origin, kind, info.Substring(1));
+            // 3.80.0: a status or telemetry packet doesn't take the place of the station's position
+            return "a:" + origin + ":" + src + (IsCache.Key(pkt) != null || info.Length == 0 ? "" : ":" + info[0]);
         }
         static readonly System.Text.RegularExpressions.Regex RfLine = new System.Text.RegularExpressions.Regex(@"^\[0(L|\.\d+)?\]\s+(\S+>\S+?:.*)$");
         public static void OnRf(string text)
@@ -617,15 +627,17 @@ namespace CommsUnit
             }
             string id = J(msg, "id"), kind = J(msg, "k") ?? "", share = J(msg, "s") ?? "map", origin = J(msg, "o") ?? "";
             if (id == null || origin == MyId) return;
+            if (kind == "status" && origin == p.Id && !s.Pic && TakesPic(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null)) { s.Pic = true; ThreadPool.QueueUserWorkItem(_ => SendPicture(p, s)); }
             if (!FirstTime(id, kind)) return;                                      // seen it already: a relayed copy
+            TakeAge(msg, kind, s);
             int hops; int.TryParse(J(msg, "h"), out hops); hops++; if (hops > MaxHops) return;
             if (!Takes(p, share)) return;
-            msg["h"] = hops;
+            msg["h"] = hops; if (HaveNewer(msg, kind, origin, id)) return;
             if (kind != "status" && kind != "skyQ" && kind != "skyA") HostAct(false, kind, null, NameOf(origin));
             Deliver(p, msg, kind, origin);
-            if (kind == "is") { string l = J(msg, "l") ?? ""; int gt = l.IndexOf('>'), cc = l.IndexOf(':'); bool im = cc >= 0 && l.Substring(cc + 1).StartsWith(":"); Keep(msg, im ? "im:" + id : "i:" + (gt > 0 ? l.Substring(0, gt) : id)); }
-            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
-            if (kind == "aprs") { string l = J(msg, "l") ?? ""; int c = l.IndexOf(':'); bool m = c >= 0 && l.Substring(c + 1).StartsWith(":"); Keep(msg, m ? "m:" + id : KeyFor(origin, kind, l)); }
+            if (kind == "is") Keep(msg, KeyOf(kind, origin, id, J(msg, "l") ?? ""));
+            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "mine" ? "mine:" + origin : kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
+            if (kind == "aprs") Keep(msg, KeyOf(kind, origin, id, J(msg, "l") ?? "") ?? "m:" + id);
             Forward(p, msg);
         }
         static void Deliver(Peer p, Dictionary<string, object> msg, string kind, string origin)
@@ -644,6 +656,8 @@ namespace CommsUnit
                     History.Aprs(l, L(msg, "ts"));
                     Events.Publish(new Dictionary<string, object> { { "type", "link" }, { "line", l }, { "ts", L(msg, "ts") }, { "via", J(msg, "on") ?? "" }, { "vid", origin }, { "src", "is" } }, true);
                     return;
+                case "pic": OnPic(msg, origin); return;
+                case "mine": OnMine(msg, origin); return;
                 case "chat": OnChat(msg, origin); return;
                 case "nc": OnNc(msg, origin); return;
                 case "objReq": OnObjReq(msg, origin); return;
@@ -861,7 +875,7 @@ namespace CommsUnit
                 Originate("is", "msgs", line, null, "im:" + MyId + ":" + Jobs.Now().ToString("x") + ":" + Interlocked.Increment(ref seqN).ToString("x"));
                 return;
             }
-            Originate("is", "map", line, null, "i:" + line.Substring(0, gt));
+            Originate("is", "map", line, null, IsKey(line));
         }
 
         // ---- The Control Station: any CommsUnit can claim it while nobody holds it; after that it changes hands only by a request

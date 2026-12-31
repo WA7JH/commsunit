@@ -1017,6 +1017,23 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.80.0
+--------------------
+- Linked CommsUnits share their whole map right away. When a link comes up, each one sends
+  every aircraft, ship, buoy, drone, and APRS station and object it has. Before, a ship showed
+  only when it next spoke, which could take minutes. Every linked CommsUnit needs 3.80.0.
+- No duplicates: the newest report wins, and Last heard is the real time.
+- What you've hidden on your map stays hidden, and is there as soon as you show it.
+- Aircraft from every source are shared, not only the main one, and drones are shared too.
+- A drone's pilot or takeoff point shows on linked CommsUnits, the shared map, the screen
+  saver and the Roku. It's never sent to APRS.
+- The shared map and the Roku show the APRS stations and objects linked CommsUnits hear.
+- To APRS: an object's, aircraft's or ship's window says which CommsUnit sends it to APRS,
+  under which callsign, how, how often and when it last went out.
+- After a restart, the ships and buoys CommsUnit had are back at once.
+- Fixed: for a CommsUnit that linked later, a station's status packet could take the place of
+  its position, and only the newest of several APRS-IS objects from one sender came over.
+
 What's new in 3.79.0
 --------------------
 - Fireboats: a new vessel type, red and amber like fire aircraft, with two water jets and a

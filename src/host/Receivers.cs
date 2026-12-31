@@ -646,7 +646,7 @@ namespace CommsUnit
             public int? Signal;
             public DateTime PosTime = DateTime.MinValue, Seen = DateTime.MinValue;
             public Dictionary<string, DateTime> Heard = new Dictionary<string, DateTime>();   // source -> when
-            public bool Lost, Dirty;
+            public bool Lost, Dirty, Out;   // Out: heard here, and not told to the linked units yet
         }
         // One radio address and what it has said so far: over Bluetooth a drone sends its facts one message at a time.
         class Sender { public DateTime First, Seen; public string[] Ids = new string[5]; public Drone Said = new Drone(); public string Key; }
@@ -844,7 +844,7 @@ namespace CommsUnit
             int k = Array.FindIndex(s.Ids, x => !string.IsNullOrEmpty(x));
             if (k < 0 && (now - s.First).TotalSeconds < NoIdSec) return;
             s.Said.Id = k > 0 ? s.Ids[k] : "mac:" + from; s.Said.IdKind = k > 0 ? IdKinds[k] : "";
-            if (s.Key != null && s.Key != s.Said.Id && !senders.Values.Any(o => o != s && o.Key == s.Key)) { Geofences.Renamed("dr:" + s.Key, "dr:" + s.Said.Id); Drop(s.Key); }
+            if (s.Key != null && s.Key != s.Said.Id && !senders.Values.Any(o => o != s && o.Key == s.Key)) { Geofences.Renamed("dr:" + s.Key, "dr:" + s.Said.Id); lock (renamed) renamed.Add(s.Key); Drop(s.Key); }
             s.Key = s.Said.Id; Merge(s.Said);
         }
         static bool Message(Sender s, byte[] b, int o, DateTime now)
@@ -970,7 +970,12 @@ namespace CommsUnit
         static string Str(Dictionary<string, object> d, string k, int max) { object v; return d.TryGetValue(k, out v) && v is string ? Clean((string)v, max) : ""; }
         public static int ReadList(string json)
         {
-            var root = Program.Json.DeserializeObject(json) as Dictionary<string, object>; object o;
+            return ReadList(Program.Json.DeserializeObject(json) as Dictionary<string, object>, null);
+        }
+        // station: from that linked unit. Each drone then says which units heard it ("hb").
+        static int ReadList(Dictionary<string, object> root, string station)
+        {
+            object o;
             if (root == null || !root.TryGetValue("drones", out o) || !(o is System.Collections.IEnumerable) || o is string) throw new ArgumentException("no drones in it");
             double? sent = Num(root, "ts"); var now = DateTime.UtcNow; int n = 0;
             var listed = new HashSet<string>(((System.Collections.IEnumerable)o).Cast<object>().OfType<Dictionary<string, object>>().Select(x => CleanId(Str(x, "id", 80))));
@@ -986,8 +991,8 @@ namespace CommsUnit
                 object po; var p = x.TryGetValue("pilot", out po) ? po as Dictionary<string, object> : null;
                 double? pa = Num(p, "lat"), pn = Num(p, "lon");
                 if (pa != null && pn != null && Real(pa.Value, pn.Value)) { string pk = Str(p, "kind", 10); d.PilotLat = pa.Value; d.PilotLon = pn.Value; d.PilotKind = PilotKinds.Contains(pk) ? pk : "takeoff"; }
-                if (age < LostSec) d.Heard[Net1] = d.Seen;
-                lock (gate) { Known(d, listed, now); Merge(d); }
+                object hb; if (age < LostSec) { if (station == null) d.Heard[Net1] = d.Seen; else if (x.TryGetValue("hb", out hb) && hb is System.Collections.IEnumerable) foreach (var h in ((System.Collections.IEnumerable)hb).Cast<object>().Take(8)) { string hn = Clean(Convert.ToString(h), 40); if (hn != "" && hn != Links.MyName) d.Heard[hn] = d.Seen; } }
+                lock (gate) { if (station == null) Known(d, listed, now); Merge(d); }
                 n++;
             }
             return n;
@@ -995,6 +1000,28 @@ namespace CommsUnit
 
         // 3.53.0: a list shows a drone by its radio address until its ID arrives, and doesn't say the two are one. When an address
         // leaves the list as an ID appears right where it was, it's the same drone.
+        // ---- 3.80.0: linked units. The pilot goes along (Jamie, 2026-12-31). Never to APRS.
+        static readonly List<string> renamed = new List<string>();
+        public static List<string> GoneForLinks() { lock (renamed) { var r = renamed.Distinct().ToList(); renamed.Clear(); return r; } }
+        public static List<Dictionary<string, object>> ForLinks(bool all)
+        {
+            var r = new List<Dictionary<string, object>>(); var now = DateTime.UtcNow;
+            lock (gate)
+                foreach (var d in list.Values)
+                {
+                    if (!all) { if (!d.Out) continue; d.Out = false; }
+                    if (double.IsNaN(d.Lat) || (now - d.PosTime).TotalSeconds > GoneSec) continue;
+                    var x = Ev(d); x.Remove("rssi"); x.Remove("from"); x.Remove("lost"); x.Remove("last"); x["age"] = Math.Round(Math.Max(0, (now - d.PosTime).TotalSeconds), 1);
+                    x["hb"] = d.Heard.Where(h => (now - h.Value).TotalSeconds < LostSec).Select(h => h.Key == Usb || h.Key == Net1 ? Links.MyName : h.Key).Distinct().ToList(); r.Add(x);
+                }
+            return r;
+        }
+        public static void FromLink(List<Dictionary<string, object>> l, System.Collections.IEnumerable gone, string station)
+        {
+            foreach (var x in l) { x["ts"] = -(Num(x, "age") ?? 0) * 1000; }   // ReadList takes the difference between the list's time and the drone's
+            ReadList(new Dictionary<string, object> { { "ts", 0 }, { "drones", l } }, station);
+            if (gone != null && !(gone is string)) lock (gate) foreach (var g in gone) { Drone d; string id = Convert.ToString(g); if (list.TryGetValue(id, out d) && !d.Heard.ContainsKey(Usb)) Drop(id); }
+        }
         static void Known(Drone d, HashSet<string> listed, DateTime now)
         {
             if (d.Id.StartsWith("mac:") || list.ContainsKey(d.Id)) return;
@@ -1012,7 +1039,7 @@ namespace CommsUnit
                 list[n.Id] = d = new Drone { Id = n.Id }; dropped.Remove(n.Id);
             }
             if (n.IdKind != "") d.IdKind = n.IdKind; if (n.Type != "") d.Type = n.Type; if (n.Operator != "") d.Operator = n.Operator; if (n.Note != "") d.Note = n.Note;
-            if (n.PilotKind != "") { d.PilotLat = n.PilotLat; d.PilotLon = n.PilotLon; d.PilotKind = n.PilotKind; }
+            if (n.PilotKind != "" && (d.PilotKind == "" || n.Seen >= d.Seen)) { d.PilotLat = n.PilotLat; d.PilotLon = n.PilotLon; d.PilotKind = n.PilotKind; }
             foreach (var h in n.Heard) d.Heard[h.Key] = h.Value;
             if (n.Seen > d.Seen) d.Seen = n.Seen;
             if (n.Signal != null) d.Signal = n.Signal;
@@ -1021,7 +1048,7 @@ namespace CommsUnit
                 d.PosTime = n.PosTime; d.Lat = n.Lat; d.Lon = n.Lon; d.Alt = n.Alt; d.Height = n.Height; d.HeightFrom = n.HeightFrom;
                 d.Speed = n.Speed; d.Track = n.Track; d.Climb = n.Climb; d.Status = n.Status;
             }
-            d.Dirty = true;
+            d.Dirty = true; if (!Links.Relaying) d.Out = true;
         }
         static void Drop(string id) { if (list.Remove(id)) dropped.Add(id); }
         static double? R(double? v, int n) { return v == null ? null : (double?)Math.Round(v.Value, n); }
@@ -1034,7 +1061,7 @@ namespace CommsUnit
                 { "pilot", d.PilotKind == "" ? null : new Dictionary<string, object> { { "lat", Math.Round(d.PilotLat, 6) }, { "lon", Math.Round(d.PilotLon, 6) }, { "kind", d.PilotKind } } } };
         }
         public static List<object> Snapshot() { lock (gate) return list.Values.Select(d => (object)Ev(d)).ToList(); }
-        // For geofences, the shared map and the Roku: position only, never the pilot.
+        // For geofences, the shared map and the Roku.
         public static List<Dictionary<string, object>> Items(bool fences)
         {
             var r = new List<Dictionary<string, object>>(); long now = Jobs.Now();
@@ -1051,6 +1078,9 @@ namespace CommsUnit
                         it["e"] = new Dictionary<string, object> { { "hex", "dr-" + d.Id }, { "call", Label(d.Id) }, { "lat", it["lat"] }, { "lon", it["lon"] }, { "alt", R(d.Alt, 0) }, { "spd", R(d.Speed, 0) }, { "trk", trk < 0 ? (object)null : trk }, { "role", "" }, { "fam", "drone" }, { "kind", "drone" } };
                     }
                     r.Add(it);
+                    // 3.80.0: the pilot too (Jamie, 2026-12-31), or where it took off. Never for geofences or APRS.
+                    if (!fences && d.PilotKind != "") { var pl = new Dictionary<string, object> { { "id", "pilot:" + d.Id }, { "k", "s" }, { "pl", true }, { "name", (d.PilotKind == "takeoff" ? "Takeoff, " : "Pilot, ") + Label(d.Id) }, { "lat", Math.Round(d.PilotLat, 6) }, { "lon", Math.Round(d.PilotLon, 6) },
+                        { "crs", -1 }, { "spd", -1 }, { "st", "/" }, { "sc", d.PilotKind == "takeoff" ? "/" : "[" }, { "src", "rf" }, { "ts", now }, { "last", Jobs.Epoch(d.PosTime) } }; MapIcons.ForSymbol(pl, "/", (string)pl["sc"], -1); r.Add(pl); }
                 }
             return r;
         }

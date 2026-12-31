@@ -292,7 +292,7 @@ Two CommsUnits can share what they hear: an EOC can see everything a field stati
 Once paired, the two stations connect by themselves whenever both are running, and the card shows the link: connected over which network, the round-trip time, and traffic in and out.
 
 - **What's shared** is chosen per link and per direction (both ways, send only, receive only, or off):
-  - **Map picture:** APRS stations, objects and weather heard by radio here, plus aircraft and ships from this station's receivers. They appear on the other station's map even if it has no receivers of its own.
+  - **Map picture:** APRS stations, objects and weather heard by radio here, plus aircraft, ships, buoys and drones from this station's receivers. They appear on the other station's map even if it has no receivers of its own.
   - **Messages and bulletins** heard here.
   - **My Tempest:** your weather station's readings, once a minute, as its own weather station.
   - **ICS forms** arrive with the forms themselves in a later version.
@@ -304,7 +304,12 @@ Once paired, the two stations connect by themselves whenever both are running, a
 
 - **One picture, no duplicates.** Every item carries the station it came from and its own ID. A copy that arrives again by another path is dropped, so nothing loops or shows twice. A station heard by several CommsUnits is one item on the map; its window says **Heard by** and lists them (this station first).
 - **Shown as radio traffic.** What linked stations hear by radio shows with **Heard on the radio (here and linked)** on the map, not as APRS-IS.
-- **Catching up.** Each station keeps the last 2 hours of what it has (and status for 24 hours). When a link comes back after an outage, or a new station joins, it's sent everything recent and keeps what it hadn't got. This survives restarts.
+- **The whole map at once (3.80).** When a link comes up, each station sends everything on its map right away: aircraft, ships, buoys, drones with their pilots, and APRS stations and objects. Before, a ship showed only when it next spoke. Both stations need 3.80.0; an older one gets what it did before.
+  - **No duplicates; the newest report wins.** An aircraft is known by its ICAO address, a ship or buoy by its MMSI, a drone by its Remote ID. An older copy only fills in what's missing, such as a name. **Last heard** is the real time, even when a computer's clock is wrong.
+  - **Your map settings stay yours.** What you've hidden stays hidden, here and after a restart. It's still kept up to date, and shows as soon as you turn it on.
+  - **Aircraft from every source** are shared, including aircraft.json lists, raw feeds and 978 MHz.
+  - **After a restart**, CommsUnit also puts back the ships and buoys it had, leaving out ships not heard for 20 minutes and buoys not heard for an hour.
+- **Catching up.** Each station keeps the last 2 hours of APRS stations it has heard (objects and status for 24 hours). When a link comes back after an outage, or a new station joins, it's sent everything recent and keeps what it hadn't got. This survives restarts.
 - **Linked stations.** The table under Other CommsUnits lists every CommsUnit in the mesh, including ones reached through another: how it's reached (direct, or via which station and how many hops), when it was last heard from, its internet (and how quickly it reaches the internet), and what it's running. Stations share this every 30 seconds.
 - **3.0 and newer only.** Linking changed in 3.0. A station on an older version is refused, and its card says both need 3.0 or newer.
 - **Services host (3.1, 3.2).** Exactly one linked CommsUnit hosts what's shared between CommsUnits; today that's APRS-IS: it takes in APRS-IS and shares it with the rest, so it never arrives twice. It's chosen automatically: the station that reaches the internet fastest (within 20% counts as a tie), then the one with the fewest hops to every other station, then a fixed station ID. The chosen station shows a notice with **Decline**; another station with internet then takes over. If nobody else has internet, the station that declined is warned that the linked stations get no APRS-IS. A gateway stays until it goes away, declines, or another station has been clearly better for 5 minutes. The Linked stations table marks the gateway, and on the map APRS-IS shows as "From APRS-IS (through Field 1)". The gateway runs an APRS-IS feed even if its own Internet connection is off. No other station shares APRS-IS.
@@ -1017,6 +1022,10 @@ These do more:
   - Towers that would overlap when you zoom out are drawn as one tower. Click it to see them all and pick one.
 - **Objects and items** appear under their own names, not as the station that sent them. Removed (killed) objects disappear.
 
+### Who sends it to APRS
+
+The **To APRS** line in the window of an object, aircraft or ship says when it's being sent to APRS (3.80): which CommsUnit sends it, under which callsign, by radio, to APRS-IS or both, how often, and when it last went out. It covers this station and the linked ones. An object that only goes to linked CommsUnits says **No, on the linked maps only**. A station or object from someone else has no such line.
+
 ### When an item was last heard
 
 The window of every station, object, aircraft, ship, buoy and drone says when it was last heard (3.57): how long ago, down to the second, then the date and time. For example, **Last heard 12 min 5 s ago**, and under it **Dec 23, 2026, 18:31:40**. The count runs while the window is open and starts over each time the item is heard. The readings above it keep up too. The shared map shows the same.
@@ -1224,9 +1233,9 @@ Each one has its own card under **Connections**, with its state and how many dro
 
 **Privacy**
 
-- The pilot's position shows only in CommsUnit's own window. It isn't on the shared map, the screen saver or the Roku, and it isn't saved in history or recordings. Live drones are hidden in Demo Mode.
+- **The pilot's position is on every map (3.80):** linked CommsUnits, the shared map, the screen saver and the Roku show it too. It isn't saved in history or recordings. Live drones are hidden in Demo Mode.
 - The shared map and the Roku do show the drones themselves, along with aircraft.
-- Nothing about drones is sent to APRS, even when a geofence has an APRS message set. Linked stations hear of one only if a geofence has **Tell linked stations** on.
+- Nothing about drones is sent to APRS, even when a geofence has an APRS message set. Linked CommsUnits see the drones on their maps (3.80).
 
 ---
 

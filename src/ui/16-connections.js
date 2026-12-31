@@ -927,7 +927,7 @@ const MESH = {
     if (src === 'is') MAP.feed(ap, 'is', {ts:ts || Date.now(), isVia:via || '?'});   // APRS-IS through the mesh's gateway
     else MAP.feed(ap, 'rf', {ts:ts || Date.now(), via:via || '?'});
   },
-  async loadRecent(){ try { const r = await api('/api/links?recent=1'); (r.items || []).forEach(it => this.onLine(it.line, it.ts, it.via, it.src, it.vid)); } catch(e){ QUIET(e); } },
+  async loadRecent(){ try { const r = await api('/api/links?recent=1'); (r.items || []).forEach(it => this.onLine(it.line, it.ts, it.via, it.src, it.vid)); TOAPRS.onList({objs:r.objs}); } catch(e){ QUIET(e); } },
   ago(ms){ const s = Math.round(ms / 1000); return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; },
   render(d){
     const el = $('#lkMesh'); if (!el) return;
@@ -950,6 +950,36 @@ const MESH = {
       ${NC.panel(d)}${GW.panel(d)}`;
   }
 };
+// 3.80.0: the objects linked CommsUnits send, on this map too, and on every card what goes out to APRS and which unit sends it.
+const TOAPRS = {
+  items:[], maps:[], at:0,
+  onList(ev){
+    if (DEMO.playing) return;
+    (ev.objs || []).forEach(o => {
+      if (/^c:/.test(o.v)) return;   // on a second radio: it comes with that radio's own map
+      const e = MAP.ents['obj:' + o.n], near = (a, b) => Math.abs(a - b) < 2e-4;
+      if (OBJ.byName(o.n) || (e && !e.dead && near(e.lat, +o.la) && near(e.lon, +o.lo) && (e.comment || '').trim() === (o.co || '').trim())) return;   // already here
+      OREQ.onPub({name:o.n, lat:o.la, lon:o.lo, sym:o.sy, comment:o.co, pts:+o.at, src:o.f, open:true, by:o.from});
+    });
+    (ev.gone || []).forEach(o => { const e = MAP.ents['obj:' + o.n]; if (e && !e.dead && e.by === o.f && !OBJ.byName(o.n)) MAP.killed(o.n); });
+  },
+  async load(){ try { const r = await api('/api/links?aprs=1'); this.items = r.items || []; this.maps = r.maps || []; this.at = performance.now(); } catch(e){ QUIET(e); } },
+  // the card is up: look what's true now, and draw it again if that changes the line
+  async open(key){ const was = this.row(MAP.ents[key] || {}); await this.load(); const e = MAP.ents[key], m = MAP.marks[key]; if (e && m && m.isPopupOpen() && this.row(e) !== was) m.setPopupContent(MAP.popup(e)); },
+  who(o){ return o.me ? 'this station' : '<b>' + esc(o.from || 'a linked station') + '</b>'; },
+  say(o, name){
+    const how = /^c:/.test(o.v) ? 'by radio' : {is:'to APRS-IS', both:'by radio and to APRS-IS'}[o.v] || 'by radio';
+    return (name ? 'As <b>' + esc(o.n) + '</b>, sent by ' : 'Sent by ') + this.who(o) + (o.f ? ' as ' + esc(o.f) : '') + ', ' + how + (+o.e ? ', every ' + o.e + ' min' : ', only when saved')
+      + ` <span class="pp-u">${+o.sent ? 'last sent ' + fmtTime(+o.sent) : 'not sent yet'}</span>`;
+  },
+  // what goes in the "To APRS" row; '' for no row. own: this station's own words for an aircraft or a ship it's set to send
+  row(e, own){
+    if (e.ac || e.ship) { const id = e.ship ? 'S:' + e.mmsi : e.hex; return [own || ''].concat(this.items.filter(o => o.h === id && !o.me).map(o => this.say(o, true))).filter(Boolean).join('<br>'); }
+    if (!e.obj || e.dead) return '';
+    const l = this.items.filter(o => !o.h && o.n === e.label);
+    return l.length ? l.map(o => this.say(o)).join('<br>') : this.maps.includes(e.label) ? 'No, on the linked maps only' : '';
+  }
+};
 /* ---- APRS-IS gateway: one linked CommsUnit takes in APRS-IS and shares it; chosen automatically */
 /* ---- The Control Station: one linked CommsUnit coordinates; any can claim it, it changes hands by request and release */
 /* ---- objects through the Control Station: requests from this station, approvals on the Control Station, the official objects */
@@ -968,7 +998,7 @@ const OREQ = {
     const lat = +p.lat, lon = +p.lon, la = Math.abs(lat), lo = Math.abs(lon), d2 = (n, w) => String(Math.floor(n)).padStart(w, '0'), mm = n => ((n % 1) * 60).toFixed(2).padStart(5, '0');
     const pos = d2(la, 2) + mm(la) + (lat < 0 ? 'S' : 'N') + (p.sym || '/r')[0] + d2(lo, 3) + mm(lo) + (lon < 0 ? 'W' : 'E') + (p.sym || '/r')[1];
     const t = new Date(+p.pts || Date.now()), ts = String(t.getUTCDate()).padStart(2, '0') + String(t.getUTCHours()).padStart(2, '0') + String(t.getUTCMinutes()).padStart(2, '0') + 'z';
-    const line = 'NETCTL>APDW18:;' + String(p.name).padEnd(9).slice(0, 9) + (p.kill ? '_' : '*') + ts + pos + (p.comment || '');
+    const line = (p.src || 'NETCTL') + '>APDW18:;' + String(p.name).padEnd(9).slice(0, 9) + (p.kill ? '_' : '*') + ts + pos + (p.comment || '');
     const ap = aprsParse(line); if (!ap) return;
     MAP.feed(ap, 'rf', {ts:+p.pts || Date.now(), via:(p.open ? 'CommsUnit (' : 'Control Station (') + (p.by || '') + ')'});
   },

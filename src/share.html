@@ -229,7 +229,7 @@ function popup(it){
   if (it.alt != null) bits.push(it.alt.toLocaleString() + ' ft');
   return `<b>${esc(it.name)}</b>${it.k === 'o' && it.by ? ' <span style="opacity:.7">object by ' + esc(it.by) + '</span>' : ''}${it.own ? ' <span style="opacity:.7">(this station\'s object)</span>' : ''}<br>`
     + (it.wx ? wxLines(it.wx, it.wxts || it.ts, it.wxts && it.ts - it.wxts > 60000) : it.cmt ? esc(it.cmt) + '<br>' : '') + (bits.length ? esc(bits.join(' · ')) + '<br>' : '')
-    + lastHeard(it) + (it.own ? '' : `<span style="opacity:.7">${it.k === 'a' ? 'Aircraft' : it.k === 'v' ? 'Vessel' : it.k === 'n' ? 'Aid to navigation (AIS)' : it.src === 'is' ? 'Heard on the internet' : 'Heard by radio'}</span>`);
+    + lastHeard(it) + (it.own ? '' : `<span style="opacity:.7">${it.k === 'a' ? 'Aircraft' : it.k === 'v' ? 'Vessel' : it.k === 'n' ? 'Aid to navigation (AIS)' : it.pl ? 'Sent by the drone, not verified' : it.src === 'is' ? 'Heard on the internet' : 'Heard by radio'}</span>`);
 }
 // Draw or update one marker. A marker whose picture hasn't changed (apart from animation timing and generated ids) keeps its
 // icon, so its lights carry on flashing instead of starting over every 5 seconds.
@@ -255,7 +255,7 @@ async function load(){
     const seen = new Set();
     shapes.clearLayers();
     d.items.forEach(it => {
-      if (!opts[it.k] || (it.src === 'is' && opts.inet === false)) return;
+      if (!opts[it.k] || (it.pl && !opts.a) || (it.src === 'is' && opts.inet === false)) return;
       seen.add(it.id);
       draw(it);
       if (opts.shapes) (it.shapes || []).forEach(s => { const st = {color:s.color, weight:3, opacity:.95, fill:s.closed && s.fill, fillColor:s.color, fillOpacity:.25, interactive:false}; (s.closed ? L.polygon(s.pts, st) : L.polyline(s.pts, st)).addTo(shapes); });

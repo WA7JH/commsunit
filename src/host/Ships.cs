@@ -25,7 +25,7 @@ namespace CommsUnit
         public string Mmsi, Name = "", Call = "", Dest = "";
         public int Type = -1, Status = -1, Heading = -1, Length = 0;
         public double Lat = double.NaN, Lon = double.NaN, Sog = -1, Cog = -1;
-        public DateTime Seen; public bool Dirty;
+        public DateTime Seen, PosAt; public bool Dirty;   // PosAt: when its position was heard
         public Dictionary<string, object> Ev;   // what the page was last sent about it (the shared map draws from the same)
     }
 
@@ -51,7 +51,89 @@ namespace CommsUnit
         public static string Proto { get { return Settings.Get("aisProto") == "udp" ? "udp" : "tcp"; } }
         public static bool Show { get { return Settings.Get("aisShow") != "false"; } }
 
-        public static void AutoStart() { if (pub == null) pub = new Timer(_ => Publish(), null, 3000, 3000); Apply(); }
+        public static void AutoStart() { if (pub == null) { LoadNow(); pub = new Timer(_ => Publish(), null, 1000, 3000); } Apply(); }
+
+        // ---- 3.80.0: the ships and buoys on the map now, as linked units and the file for the next start get them. Ages in seconds.
+        static double Ago(DateTime t) { return Math.Round(Math.Max(0, (DateTime.UtcNow - t).TotalSeconds), 1); }
+        static double Num(Dictionary<string, object> d, string k) { object v; double x; return d.TryGetValue(k, out v) && v != null && double.TryParse(Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out x) ? x : double.NaN; }
+        static string Text(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture).Trim() : ""; }
+        public static List<Dictionary<string, object>> ShipsForLinks()
+        {
+            lock (gate) return ships.Values.Where(s => !double.IsNaN(s.Lat) && Ago(s.Seen) < 1200).Select(s => new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "seen", Ago(s.Seen) }, { "seen_pos", Ago(s.PosAt) }, { "lat", Math.Round(s.Lat, 6) }, { "lon", Math.Round(s.Lon, 6) },
+                { "sog", s.Sog }, { "cog", s.Cog }, { "hdg", s.Heading }, { "status", s.Status }, { "name", s.Name }, { "call", s.Call }, { "dest", s.Dest }, { "type", s.Type }, { "len", s.Length } }).ToList();
+        }
+        public static List<Dictionary<string, object>> AtonsForLinks()
+        {
+            lock (gate) return atons.Values.Where(a => !double.IsNaN(a.Lat) && Ago(a.Seen) < 3600).Select(a => new Dictionary<string, object> { { "mmsi", a.Mmsi }, { "seen", Ago(a.Seen) }, { "lat", Math.Round(a.Lat, 6) }, { "lon", Math.Round(a.Lon, 6) }, { "name", a.Name }, { "type", a.Type }, { "virt", a.Virt }, { "off", a.Off } }).ToList();
+        }
+        // The newest report wins; an older one only fills in what isn't known yet. older: seconds to add to every age.
+        public static void ShipsFromLink(List<Dictionary<string, object>> l, double older)
+        {
+            var now = DateTime.UtcNow;
+            lock (gate)
+                foreach (var d in l)
+                {
+                    string mmsi = Text(d, "mmsi"); double age = Num(d, "seen") + older, posAge = Num(d, "seen_pos") + older, lat = Num(d, "lat"), lon = Num(d, "lon");
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(mmsi, @"^\d{9}$") || !(age >= 0 && age < 1200) || !(posAge >= 0) || !(Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180) || (lat == 0 && lon == 0)) continue;
+                    Ship s; var was = ships.TryGetValue(mmsi, out s) ? s.Seen : DateTime.MinValue; var heard = now.AddSeconds(-age); bool newer = heard > was;
+                    s = Get(mmsi); s.Seen = newer ? heard : was; if (newer) s.Dirty = true;
+                    string name = Text(d, "name"), call = Text(d, "call"), dest = Text(d, "dest"); double type = Num(d, "type"), len = Num(d, "len");
+                    if (name.Length > 0 && name != s.Name && (newer || s.Name.Length == 0)) { s.Name = name; s.Dirty = true; }
+                    if (call.Length > 0 && call != s.Call && (newer || s.Call.Length == 0)) { s.Call = call; s.Dirty = true; }
+                    if (dest.Length > 0 && dest != s.Dest && (newer || s.Dest.Length == 0)) { s.Dest = dest; s.Dirty = true; }
+                    if (type > 0 && (int)type != s.Type && (newer || s.Type <= 0)) { s.Type = (int)type; s.Dirty = true; }
+                    if (len > 0 && (int)len != s.Length && (newer || s.Length <= 0)) { s.Length = (int)len; s.Dirty = true; }
+                    var at = now.AddSeconds(-posAge);
+                    if (double.IsNaN(s.Lat) || at > s.PosAt)   // these belong together
+                    {
+                        s.Lat = lat; s.Lon = lon; s.PosAt = at; double x; s.Dirty = true;
+                        x = Num(d, "sog"); if (x >= 0) s.Sog = x; x = Num(d, "cog"); if (x >= 0) s.Cog = x; x = Num(d, "hdg"); if (x >= 0) s.Heading = (int)x; x = Num(d, "status"); if (x >= 0) s.Status = (int)x;
+                    }
+                    Remember(s);
+                }
+        }
+        public static void AtonsFromLink(List<Dictionary<string, object>> l, double older)
+        {
+            var now = DateTime.UtcNow;
+            lock (gate)
+                foreach (var d in l)
+                {
+                    string mmsi = Text(d, "mmsi"), name = Text(d, "name"); double age = Num(d, "seen") + older, lat = Num(d, "lat"), lon = Num(d, "lon");
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(mmsi, @"^\d{9}$") || !(age >= 0 && age < 3600) || !(Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180) || (lat == 0 && lon == 0)) continue;
+                    Aton a; var heard = now.AddSeconds(-age); if (atons.TryGetValue(mmsi, out a) && a.Seen >= heard) continue;
+                    if (a == null) atons[mmsi] = a = new Aton { Mmsi = mmsi };
+                    if (name != a.Name || lat != a.Lat || lon != a.Lon) a.LlTried = false;
+                    a.Name = name; a.Type = Math.Max(0, (int)Num(d, "type")); a.Lat = lat; a.Lon = lon; a.Virt = Text(d, "virt") == "True"; a.Off = Text(d, "off") == "True"; a.Seen = heard; a.Dirty = true;
+                }
+        }
+        // For a page that just opened: everything on the map, however long ago it last changed.
+        public static Dictionary<string, object> AllNow() { lock (gate) return new Dictionary<string, object> { { "ships", ships.Values.Where(s => s.Ev != null).Select(s => s.Ev).ToList() }, { "atons", atons.Values.Where(a => a.Ev != null).Select(a => a.Ev).ToList() } }; }
+        // Kept across a restart, so the map doesn't wait for every moored ship to speak again.
+        static string NowPath { get { return Path.Combine(Program.AppDataDir, "ships-now.json"); } }
+        static long nowSaved; static readonly object nowGate = new object();
+        public static void SaveNow()
+        {
+            lock (nowGate)
+                try
+                {
+                    nowSaved = Mono.Ms; var d = new Dictionary<string, object> { { "ts", Jobs.Now() }, { "ships", ShipsForLinks() }, { "atons", AtonsForLinks() } };
+                    File.WriteAllText(NowPath + ".tmp", Program.Json.Serialize(d)); if (File.Exists(NowPath)) File.Delete(NowPath); File.Move(NowPath + ".tmp", NowPath);
+                }
+                catch (Exception ex) { Log.Write("Ships: couldn't save the list: " + ex.Message); }
+        }
+        static void LoadNow()
+        {
+            nowSaved = Mono.Ms; if (Source == "off" && !Links.Enabled) return;
+            try
+            {
+                if (!File.Exists(NowPath)) return; var d = Program.Json.DeserializeObject(File.ReadAllText(NowPath)) as Dictionary<string, object>; if (d == null) return;
+                double older = Mono.Since(Convert.ToInt64(d["ts"])) / 1000.0; if (older > 3600) return; if (older < 0) older = 0;
+                Func<string, List<Dictionary<string, object>>> l = k => (d[k] as System.Collections.IEnumerable ?? new object[0]).Cast<object>().OfType<Dictionary<string, object>>().ToList();
+                ShipsFromLink(l("ships"), older); AtonsFromLink(l("atons"), older);
+            }
+            catch (Exception ex) { Log.Write("Ships: couldn't read the saved list: " + ex.Message); }
+        }
+
 
         // Start or stop the connection to match the settings. For the SDR source the decoder serves TCP 10110 here.
         public static void Apply()
@@ -397,7 +479,7 @@ namespace CommsUnit
                     if (double.IsNaN(s.Lat)) continue;
                     string n = NameOf(s).ToUpperInvariant().Trim(), role = ShipTag(s.Mmsi, n) ?? MineRole(KindOf(s)) ??
                         (MapIcons.IsCg(s.Mmsi, n, s.Type) ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : WsfMmsi.Contains(s.Mmsi) || IsWsf(n, s.Type) ? "wsf" : "");
-                    r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = NameOf(s), N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.Seen).TotalSeconds,
+                    r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = NameOf(s), N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.PosAt).TotalSeconds,
                         Alt = int.MinValue, Spd = s.Sog < 0 ? -1 : (int)Math.Round(s.Sog), Trk = s.Cog < 0 ? -1 : (int)Math.Round(s.Cog), Ship = true, Sail = TypeOf(s) == 36 || s.Status == 8 });
                 }
             return r;
@@ -542,21 +624,22 @@ namespace CommsUnit
         static void Pos(Ship s, double lon, double lat)
         {
             if (Math.Abs(lat) > 90 || Math.Abs(lon) > 180 || (lat == 0 && lon == 0)) return;   // 91 / 181 mean "not available"
-            s.Lat = lat; s.Lon = lon;
+            s.Lat = lat; s.Lon = lon; s.PosAt = DateTime.UtcNow;
         }
 
         static void Publish()
         {
-            var list = new List<object>(); var gone = new List<object>();
+            var list = new List<object>(); var gone = new List<object>(); if (Mono.Ms - nowSaved > 60000) SaveNow();
             lock (gate)
             {
                 foreach (var s in ships.Values.ToList())
                 {
                     if (s.Seen > DateTime.UtcNow.AddSeconds(1)) s.Seen = DateTime.UtcNow;   // the clock was set back
+                    if (s.PosAt > DateTime.UtcNow.AddSeconds(1)) s.PosAt = DateTime.UtcNow;
                     if ((DateTime.UtcNow - s.Seen).TotalMinutes > 20) { ships.Remove(s.Mmsi); gone.Add(s.Mmsi); continue; }
                     if (!s.Dirty || double.IsNaN(s.Lat)) continue;
                     s.Dirty = false;
-                    History.Sample("sh:" + s.Mmsi, Jobs.Now(), 30000, new Dictionary<string, object> { { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 || s.Heading == 511 ? (object)null : s.Heading }, { "name", NameOf(s) } });
+                    History.Sample("sh:" + s.Mmsi, (DateTime.UtcNow - s.PosAt).TotalSeconds < 10 ? Jobs.Now() : Jobs.Epoch(s.PosAt), 30000, new Dictionary<string, object> { { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 || s.Heading == 511 ? (object)null : s.Heading }, { "name", NameOf(s) } });
                     s.Ev = new Dictionary<string, object> { { "mmsi", s.Mmsi }, { "last", Jobs.Epoch(s.Seen) }, { "name", NameOf(s) }, { "own", NameOf(s).Length > 0 && NameOf(s) != s.Name }, { "aisName", s.Name }, { "aisType", s.Type }, { "mk", KindOf(s) }, { "call", s.Call }, { "dest", s.Dest }, { "type", TypeOf(s) }, { "status", s.Status },
                         { "lat", Math.Round(s.Lat, 5) }, { "lon", Math.Round(s.Lon, 5) }, { "sog", s.Sog < 0 ? (object)null : s.Sog }, { "cog", s.Cog < 0 ? (object)null : s.Cog }, { "hdg", s.Heading < 0 ? (object)null : s.Heading }, { "len", s.Length > 0 ? (object)s.Length : null } };
                     list.Add(s.Ev);

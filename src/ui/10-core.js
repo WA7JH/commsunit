@@ -185,6 +185,7 @@ function connectEvents(){
     if (ev.type === 'wx' || ev.type === 'wxStatus' || ev.type === 'wxStrike'){ clearTimeout(WXS.tm); WXS.tm = setTimeout(() => WXS.load(false), 500); if (ev.type === 'wxStrike') { clearTimeout(WX.ltgT); WX.ltgT = setTimeout(() => WX.ltgSpots && WX.ltgSpots(), 800); } return; }
     if (ev.type === 'digi'){ if (DG.d) { DG.d.digiCount++; DG.d.digiLast = Date.now(); DG.render(); } return; }
     if (ev.type === 'links'){ clearTimeout(LINK.t); LINK.t = setTimeout(() => { LINK.load(); LNKOBJ.load(); }, 300); return; }
+    if (ev.type === 'linkObjs'){ TOAPRS.onList(ev); return; }
     if (ev.type === 'linkPairCode'){ LINK.showCode(ev); return; }
     if (ev.type === 'linkPairDone'){ LINK.hideCode(); return; }
     if (ev.type === 'rlevel'){ RAD.onLevel(ev.radio); return; }

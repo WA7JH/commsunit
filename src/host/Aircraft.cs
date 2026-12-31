@@ -429,7 +429,7 @@ namespace CommsUnit
         public double Lat = double.NaN, Lon = double.NaN;
         public int Alt = int.MinValue, Speed = -1, Track = -1;
         public DateTime Seen, PosTime, SentSeen;   // SentSeen: the last-heard time the map was given
-        public bool Dirty;
+        public bool Dirty, Out; public DateTime LineTime;   // 3.80.0. Out: heard here, and not told to the linked units yet. LineTime: last passed on to them line by line
         public string Role = "", RoleCall, RoleWhy = ""; public bool RoleReg;
         public DateTime[] BandTime = new DateTime[2];   // [0] 1090 MHz, [1] 978 MHz UAT
         public string FieldSrc = ""; public DateTime FieldTime;
@@ -589,11 +589,11 @@ namespace CommsUnit
         {
             var f = line.Split(new[] { ',' });
             if (f.Length < 16 || f[0] != "MSG" || f[4].Length != 6) return;
-            if (band == 0) Links.OnSbs(line);
+            if (band == 0) Links.OnSbs(line); bool own = !Links.Relaying;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             lock (gate)
             {
-                var a = Get(f[4].ToUpperInvariant());
+                var a = Get(f[4].ToUpperInvariant()); if (own) { if (band == 0) a.LineTime = DateTime.UtcNow; else a.Out = true; }
                 Heard(a, band, true);
                 if (f[10].Trim().Length > 0) { a.Call = f[10].Trim(); a.Dirty = true; }
                 int alt; if (int.TryParse(f[11], out alt)) { a.Alt = alt; a.Dirty = true; }
@@ -647,7 +647,7 @@ namespace CommsUnit
             int tc = bitsOf(1, 5);
             lock (gate)
             {
-                var ac = Get(hex);
+                var ac = Get(hex); if (!Links.Relaying) ac.Out = true;
                 Heard(ac, band, true);
                 if (tc >= 1 && tc <= 4)
                 {
@@ -760,7 +760,11 @@ namespace CommsUnit
         // late: how many seconds ago the source last made a new list. Its aircraft are that much older than they say.
         public static int Json(string text, int band, string src, double late = 0)
         {
-            var root = Program.Json.DeserializeObject(text) as Dictionary<string, object>;
+            return Json(Program.Json.DeserializeObject(text) as Dictionary<string, object>, band, src, late, false);
+        }
+        // linked: from a linked unit. The newest report wins; an older one only fills in what isn't known yet.
+        static int Json(Dictionary<string, object> root, int band, string src, double late, bool linked)
+        {
             if (root == null) throw new Exception("not an aircraft.json file");
             object lo; var list = root.TryGetValue("aircraft", out lo) ? lo as object[] : null;
             if (list == null) throw new Exception("no aircraft list in the reply");
@@ -785,20 +789,28 @@ namespace CommsUnit
                     if (rebroadcast && known && (now - a.DirectTime).TotalSeconds < 30) continue;
                     if (!known) { a = planes[hex] = new Aircraft { Hex = hex }; }
                     var heardAt = now.AddSeconds(-seen);
+                    bool older = linked && known && heardAt <= a.FieldTime; if (!linked && heardAt > a.Seen) a.Out = true;
                     if (heardAt > a.Seen) a.Seen = heardAt;
+                    if (linked)
+                    {
+                        object bv; var cs = d.TryGetValue("flight", out bv) && bv != null ? bv.ToString().Trim() : ""; if (a.Call == "" && cs.Length > 0) { a.Call = cs; a.Dirty = true; }
+                        double ba = num(d, "alt_baro"); if (double.IsNaN(ba)) ba = num(d, "altitude"); if (a.Alt == int.MinValue && !double.IsNaN(ba)) { a.Alt = (int)ba; a.Dirty = true; }
+                        double bs = num(d, "gs"), bt = num(d, "track"); if (a.Speed < 0 && bs >= 0) { a.Speed = (int)bs; a.Dirty = true; } if (a.Track < 0 && bt >= 0) { a.Track = (int)bt % 360; a.Dirty = true; }
+                    }
                     if (rebroadcast) { if (!a.Rebroadcast && (now - a.DirectTime).TotalSeconds >= 30) { a.Rebroadcast = true; a.Dirty = true; } }   // the ground station's band says nothing about the aircraft's own
                     else Heard(a, band, true, src);
                     // An emergency is taken from any source; ordinary squawk changes follow the field-source rule below, but the source that reported one can also end it.
                     object sqv; string jsq = d.TryGetValue("squawk", out sqv) && sqv != null ? sqv.ToString().Trim() : "";
                     object emv; string jem = d.TryGetValue("emergency", out emv) && emv != null ? emv.ToString().Trim().ToLowerInvariant() : null;
                     if (jem == "none" || jem == "reserved") jem = "";
+                    if (older) { jsq = ""; jem = null; }
                     bool urgent = jsq == "7500" || jsq == "7600" || jsq == "7700" || !string.IsNullOrEmpty(jem);
                     if (urgent || a.EmSrc == src) AcEmerg.Report(a, jsq, jem, src, false);
                     object tcv; if (d.TryGetValue("t", out tcv) && tcv != null) { var t = tcv.ToString().Trim().ToUpperInvariant(); if (System.Text.RegularExpressions.Regex.IsMatch(t, @"^[A-Z0-9]{2,4}$") && t != a.TypeCode) { a.TypeCode = t; a.Dirty = true; } }
                     object dv; if (d.TryGetValue("desc", out dv) && dv != null) { var t = dv.ToString().Trim(); if (t.Length > 0 && t != a.TypeDesc) a.TypeDesc = t; }
                     object catv; if (d.TryGetValue("category", out catv) && catv != null) { var cat = catv.ToString().Trim().ToUpperInvariant(); if (System.Text.RegularExpressions.Regex.IsMatch(cat, @"^[A-D][1-7]$") && cat != a.Cat) { a.Cat = cat; a.Dirty = true; } }
                     // Callsign, altitude, speed and track come from one source at a time: keep the one already in use unless it has gone quiet.
-                    if (a.FieldSrc != src && (now - a.FieldTime).TotalSeconds < 5) { PosOnly(a, d, num, now, seen, late, ref count); continue; }
+                    if (older || a.FieldSrc != src && (now - a.FieldTime).TotalSeconds < 5) { PosOnly(a, d, num, now, seen, late, ref count); continue; }
                     a.FieldSrc = src; a.FieldTime = heardAt;
                     if (!urgent) AcEmerg.Report(a, jsq, jem, src, true);
                     object fv; if (d.TryGetValue("flight", out fv) && fv != null) { var c = fv.ToString().Trim(); if (c.Length > 0 && c != a.Call) { a.Call = c; a.Dirty = true; } }
@@ -819,6 +831,32 @@ namespace CommsUnit
                 }
             }
             return count;
+        }
+        // ---- 3.80.0: linked units. The items are entries of an aircraft.json, so Json above reads them.
+        // all: everything on the map, for a link that just came up. Otherwise what this unit heard since the last call from sources
+        // that aren't passed on line by line.
+        public static List<Dictionary<string, object>> ForLinks(bool all)
+        {
+            var r = new List<Dictionary<string, object>>(); var now = DateTime.UtcNow; Func<DateTime, double> ago = t => Math.Round(Math.Max(0, (now - t).TotalSeconds), 1);
+            lock (gate)
+                foreach (var a in planes.Values)
+                {
+                    if (!all) { if (!a.Out) continue; a.Out = false; if ((now - a.LineTime).TotalSeconds < 5) continue; }
+                    if (double.IsNaN(a.Lat) || ago(a.Seen) > 60) continue;
+                    var d = new Dictionary<string, object> { { "hex", a.Hex }, { "seen", ago(a.Seen) }, { "seen_pos", ago(a.PosTime) }, { "lat", Math.Round(a.Lat, 6) }, { "lon", Math.Round(a.Lon, 6) } };
+                    if (a.Call != "") d["flight"] = a.Call; if (a.Speed >= 0) d["gs"] = a.Speed; if (a.Track >= 0) d["track"] = a.Track;
+                    bool gnd = a.Ground >= 0 && ago(a.GroundTime) < 30; if (gnd && a.Ground == 1) d["alt_baro"] = "ground"; else if (a.Alt != int.MinValue) d[gnd ? "alt_baro" : "altitude"] = a.Alt;
+                    if (a.VRate != int.MinValue && ago(a.VRateTime) < 30) d["baro_rate"] = a.VRate;
+                    if (a.Squawk != "") d["squawk"] = a.Squawk; d["emergency"] = a.Emerg == "" ? "none" : a.Emerg;
+                    if (a.Cat != "") d["category"] = a.Cat; if (a.TypeCode != "") d["t"] = a.TypeCode; if (a.TypeDesc != "") d["desc"] = a.TypeDesc;
+                    if (a.Rebroadcast) d["type"] = "tisb_icao"; if (ago(a.BandTime[1]) < 60 && ago(a.BandTime[0]) >= 60) d["uat"] = true;
+                    r.Add(d);
+                }
+            return r;
+        }
+        public static void FromLink(List<Dictionary<string, object>> l, string station)
+        {
+            foreach (var g in l.GroupBy(x => x.ContainsKey("uat") ? 1 : 0)) Json(new Dictionary<string, object> { { "aircraft", g.Cast<object>().ToArray() } }, g.Key, "link:" + station, 0, true);
         }
         // 3.66.1: when this computer's clock is set back, what was heard before then is stamped in the future: newer positions
         // would lose to it, and the aircraft would stand still until the clock caught up. Call with the gate held.

@@ -717,7 +717,7 @@ namespace CommsUnit
             try { return Program.Json.Deserialize<List<Dictionary<string, object>>>(Settings.Get("acSend") ?? "[]") ?? new List<Dictionary<string, object>>(); }
             catch { return new List<Dictionary<string, object>>(); }
         }
-        static void SaveList(List<Dictionary<string, object>> l) { Settings.Set("acSend", Program.Json.Serialize(l)); Changed(l); }
+        static void SaveList(List<Dictionary<string, object>> l) { Settings.Set("acSend", Program.Json.Serialize(l)); Links.MineDirty = true; Changed(l); }
         public static Dictionary<string, object> Auto()
         {
             try { return Program.Json.Deserialize<Dictionary<string, object>>(Settings.Get("acSendAuto") ?? "{}") ?? new Dictionary<string, object>(); }
@@ -918,7 +918,7 @@ namespace CommsUnit
                     var rec = Rec(t.Item1, t.Item2);
                     // 3.77.0: linked stations with the same one: it goes out once on each channel, and once to APRS-IS
                     string by, how = OneSender.Mine(S(t.Item1, "hex"), S(t.Item1, "via"), out by);
-                    lock (gate) { var l0 = List(); var e0 = l0.FirstOrDefault(x => S(x, "hex") == S(t.Item1, "hex")); if (e0 != null && S(e0, "by") != by) { e0["by"] = by; SaveList(l0); } }
+                    lock (gate) { var l0 = List(); var e0 = l0.FirstOrDefault(x => S(x, "hex") == S(t.Item1, "hex")); if (e0 != null && (S(e0, "by") != by || !e0.ContainsKey("how") || S(e0, "how") != how)) { e0["by"] = by; e0["how"] = how; SaveList(l0); } }
                     if (how.Length == 0) continue; rec["via"] = how;
                     bool ok = ObjectBeacons.SendRaw(rec);
                     lock (gate)
@@ -1041,7 +1041,7 @@ namespace CommsUnit
             }
             catch { return new List<Dictionary<string, object>>(); }
         }
-        static void SaveList(List<Dictionary<string, object>> l) { Settings.Set("objects", Program.Json.Serialize(l)); }
+        static void SaveList(List<Dictionary<string, object>> l) { Settings.Set("objects", Program.Json.Serialize(l)); Links.MineDirty = true; }
         static string S(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
         static double D(Dictionary<string, object> o, string k) { double d; double.TryParse(S(o, k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d); return d; }
 

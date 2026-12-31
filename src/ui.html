@@ -1308,7 +1308,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
       <h4 id="msDrone">Drones</h4>
       <label class="check small" title="Show or hide drones heard by Remote ID. They keep being tracked while hidden. Set up where they come from on the Configuration page."><input type="checkbox" id="mapDrones" checked> Drones</label>
       <label class="check small" title="Names next to drones. An emergency always shows its name."><input type="checkbox" id="mapDroneNames" data-of="mapDrones" aria-label="Drone names" checked> Names</label>
-      <label class="check small" title="Where each drone says its pilot is, or where it took off, with a dashed line to the drone. Only shown in this window: never on the shared map, the Roku or linked stations."><input type="checkbox" id="mapPilots" checked> Drone pilots</label>
+      <label class="check small" title="Where each drone says its pilot is, or where it took off, with a dashed line to the drone. Linked CommsUnits, the shared map and the Roku show it too. It's never sent to APRS."><input type="checkbox" id="mapPilots" checked> Drone pilots</label>
     </div>
     </div>
     <div class="mapview mapsec small" data-tab="Marine" role="group" aria-labelledby="msSea">
@@ -2959,6 +2959,7 @@ function connectEvents(){
     if (ev.type === 'wx' || ev.type === 'wxStatus' || ev.type === 'wxStrike'){ clearTimeout(WXS.tm); WXS.tm = setTimeout(() => WXS.load(false), 500); if (ev.type === 'wxStrike') { clearTimeout(WX.ltgT); WX.ltgT = setTimeout(() => WX.ltgSpots && WX.ltgSpots(), 800); } return; }
     if (ev.type === 'digi'){ if (DG.d) { DG.d.digiCount++; DG.d.digiLast = Date.now(); DG.render(); } return; }
     if (ev.type === 'links'){ clearTimeout(LINK.t); LINK.t = setTimeout(() => { LINK.load(); LNKOBJ.load(); }, 300); return; }
+    if (ev.type === 'linkObjs'){ TOAPRS.onList(ev); return; }
     if (ev.type === 'linkPairCode'){ LINK.showCode(ev); return; }
     if (ev.type === 'linkPairDone'){ LINK.hideCode(); return; }
     if (ev.type === 'rlevel'){ RAD.onLevel(ev.radio); return; }
@@ -7120,7 +7121,7 @@ const MESH = {
     if (src === 'is') MAP.feed(ap, 'is', {ts:ts || Date.now(), isVia:via || '?'});   // APRS-IS through the mesh's gateway
     else MAP.feed(ap, 'rf', {ts:ts || Date.now(), via:via || '?'});
   },
-  async loadRecent(){ try { const r = await api('/api/links?recent=1'); (r.items || []).forEach(it => this.onLine(it.line, it.ts, it.via, it.src, it.vid)); } catch(e){ QUIET(e); } },
+  async loadRecent(){ try { const r = await api('/api/links?recent=1'); (r.items || []).forEach(it => this.onLine(it.line, it.ts, it.via, it.src, it.vid)); TOAPRS.onList({objs:r.objs}); } catch(e){ QUIET(e); } },
   ago(ms){ const s = Math.round(ms / 1000); return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; },
   render(d){
     const el = $('#lkMesh'); if (!el) return;
@@ -7143,6 +7144,36 @@ const MESH = {
       ${NC.panel(d)}${GW.panel(d)}`;
   }
 };
+// 3.80.0: the objects linked CommsUnits send, on this map too, and on every card what goes out to APRS and which unit sends it.
+const TOAPRS = {
+  items:[], maps:[], at:0,
+  onList(ev){
+    if (DEMO.playing) return;
+    (ev.objs || []).forEach(o => {
+      if (/^c:/.test(o.v)) return;   // on a second radio: it comes with that radio's own map
+      const e = MAP.ents['obj:' + o.n], near = (a, b) => Math.abs(a - b) < 2e-4;
+      if (OBJ.byName(o.n) || (e && !e.dead && near(e.lat, +o.la) && near(e.lon, +o.lo) && (e.comment || '').trim() === (o.co || '').trim())) return;   // already here
+      OREQ.onPub({name:o.n, lat:o.la, lon:o.lo, sym:o.sy, comment:o.co, pts:+o.at, src:o.f, open:true, by:o.from});
+    });
+    (ev.gone || []).forEach(o => { const e = MAP.ents['obj:' + o.n]; if (e && !e.dead && e.by === o.f && !OBJ.byName(o.n)) MAP.killed(o.n); });
+  },
+  async load(){ try { const r = await api('/api/links?aprs=1'); this.items = r.items || []; this.maps = r.maps || []; this.at = performance.now(); } catch(e){ QUIET(e); } },
+  // the card is up: look what's true now, and draw it again if that changes the line
+  async open(key){ const was = this.row(MAP.ents[key] || {}); await this.load(); const e = MAP.ents[key], m = MAP.marks[key]; if (e && m && m.isPopupOpen() && this.row(e) !== was) m.setPopupContent(MAP.popup(e)); },
+  who(o){ return o.me ? 'this station' : '<b>' + esc(o.from || 'a linked station') + '</b>'; },
+  say(o, name){
+    const how = /^c:/.test(o.v) ? 'by radio' : {is:'to APRS-IS', both:'by radio and to APRS-IS'}[o.v] || 'by radio';
+    return (name ? 'As <b>' + esc(o.n) + '</b>, sent by ' : 'Sent by ') + this.who(o) + (o.f ? ' as ' + esc(o.f) : '') + ', ' + how + (+o.e ? ', every ' + o.e + ' min' : ', only when saved')
+      + ` <span class="pp-u">${+o.sent ? 'last sent ' + fmtTime(+o.sent) : 'not sent yet'}</span>`;
+  },
+  // what goes in the "To APRS" row; '' for no row. own: this station's own words for an aircraft or a ship it's set to send
+  row(e, own){
+    if (e.ac || e.ship) { const id = e.ship ? 'S:' + e.mmsi : e.hex; return [own || ''].concat(this.items.filter(o => o.h === id && !o.me).map(o => this.say(o, true))).filter(Boolean).join('<br>'); }
+    if (!e.obj || e.dead) return '';
+    const l = this.items.filter(o => !o.h && o.n === e.label);
+    return l.length ? l.map(o => this.say(o)).join('<br>') : this.maps.includes(e.label) ? 'No, on the linked maps only' : '';
+  }
+};
 /* ---- APRS-IS gateway: one linked CommsUnit takes in APRS-IS and shares it; chosen automatically */
 /* ---- The Control Station: one linked CommsUnit coordinates; any can claim it, it changes hands by request and release */
 /* ---- objects through the Control Station: requests from this station, approvals on the Control Station, the official objects */
@@ -7161,7 +7192,7 @@ const OREQ = {
     const lat = +p.lat, lon = +p.lon, la = Math.abs(lat), lo = Math.abs(lon), d2 = (n, w) => String(Math.floor(n)).padStart(w, '0'), mm = n => ((n % 1) * 60).toFixed(2).padStart(5, '0');
     const pos = d2(la, 2) + mm(la) + (lat < 0 ? 'S' : 'N') + (p.sym || '/r')[0] + d2(lo, 3) + mm(lo) + (lon < 0 ? 'W' : 'E') + (p.sym || '/r')[1];
     const t = new Date(+p.pts || Date.now()), ts = String(t.getUTCDate()).padStart(2, '0') + String(t.getUTCHours()).padStart(2, '0') + String(t.getUTCMinutes()).padStart(2, '0') + 'z';
-    const line = 'NETCTL>APDW18:;' + String(p.name).padEnd(9).slice(0, 9) + (p.kill ? '_' : '*') + ts + pos + (p.comment || '');
+    const line = (p.src || 'NETCTL') + '>APDW18:;' + String(p.name).padEnd(9).slice(0, 9) + (p.kill ? '_' : '*') + ts + pos + (p.comment || '');
     const ap = aprsParse(line); if (!ap) return;
     MAP.feed(ap, 'rf', {ts:+p.pts || Date.now(), via:(p.open ? 'CommsUnit (' : 'Control Station (') + (p.by || '') + ')'});
   },
@@ -10758,7 +10789,7 @@ const MAP = {
     let m = this.marks[e.key];
     if (!this.visible(e) || e.lat==null) { if (m) this.unmark(e.key); this.drawTrack(e); return; }
     const ic = this.icon(e);
-    if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:ic, riseOnHover:true, draggable:LNKOBJ.can(e)}); m.on('dragstart', () => { m._held = true; }); m.on('dragend', () => LNKOBJ.ask(this.ents[e.key], m)); { const k = e.key; m.on('mouseover', () => OVL.hover(k)); m.on('mouseout', () => OVL.leave()); } m._lamp = ic._lamp; if (e.aton) m.on('add', () => { const el = m.getElement(); if (el && m._lamp) LAMPS.add(el.querySelector('.lamp'), m._lamp, e.key); }); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => m.setPopupContent(this.popup(this.ents[e.key]))); }
+    if (!m) { m = this.marks[e.key] = L.marker([e.lat,e.lon], {icon:ic, riseOnHover:true, draggable:LNKOBJ.can(e)}); m.on('dragstart', () => { m._held = true; }); m.on('dragend', () => LNKOBJ.ask(this.ents[e.key], m)); { const k = e.key; m.on('mouseover', () => OVL.hover(k)); m.on('mouseout', () => OVL.leave()); } m._lamp = ic._lamp; if (e.aton) m.on('add', () => { const el = m.getElement(); if (el && m._lamp) LAMPS.add(el.querySelector('.lamp'), m._lamp, e.key); }); this.layerFor(e.key).addLayer(m); m.bindPopup(''); m.on('popupopen', () => { m.setPopupContent(this.popup(this.ents[e.key])); const x = this.ents[e.key]; if (x && (x.obj || x.ac || x.ship)) TOAPRS.open(e.key); }); }
     else {
       if (!m._held) m.setLatLng([e.lat,e.lon]); m._lamp = ic._lamp;
       if (e.obj) { const can = LNKOBJ.can(e); if (!!m.options.draggable !== can) { m.options.draggable = can; if (m.dragging) can ? m.dragging.enable() : m.dragging.disable(); } }
@@ -10813,7 +10844,7 @@ const MAP = {
         + row('Speed', e.sog!=null ? e.sog.toFixed(1)+' kn' : '') + row('Course', moving && e.cog!=null ? Math.round(e.cog)+'° '+compass(e.cog) : '')
         + row('Destination', e.dest ? esc(e.dest) : '') + row('Length', e.len ? e.len+' m' : '') + row('Distance', dist) + row('Callsign', e.call ? esc(e.call) : '') + row('MMSI', esc(e.mmsi));
       const stx = ACS.get('S:'+e.mmsi);
-      const rows2 = rows + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : '');
+      const rows2 = rows + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', TOAPRS.row(e, stx && stx.how === '' && stx.by ? '' : stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.how || stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : ''));
       return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), (e.mk ? 'Your type: ' : 'AIS type: ') + esc(shipTypeName(e)) + (c.role === 'cg' && !e.mk ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role ? [{law:'Law enforcement',fire:'Fire',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
         rows2, LH.html(e), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + btn(`data-shname="${esc(e.mmsi)}"`, 'Name and type') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
@@ -10834,7 +10865,7 @@ const MAP = {
             : (AC_FAM_NAMES[e.fam] || AC_KIND_NAMES[e.kind]) ? (AC_FAM_NAMES[e.fam] || AC_KIND_NAMES[e.kind]) + (e.bl ? `, ${e.bl}-blade rotor` : '') + (e.cat ? ` <span class="pp-u">ADS-B category ${esc(e.cat)}</span>` : '') : '')
         + row('Owner', e.owner && sub !== esc(titleCase(e.owner)) ? esc(titleCase(e.owner)) : '') + row('ICAO', esc(e.hex.replace(/^~/,'')))
         + row('Also on APRS as', (() => { const o = Object.values(this.ents).filter(x => x.obj && this.directOf(x) === e).map(x => esc(x.label) + (x.by && x.by !== MY.call ? ' <span class="pp-u">from ' + esc(x.by) + '</span>' : '')); return o.join(', '); })())
-        + row('To APRS', tx ? `As <b>${esc(tx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[tx.via]||'radio'}, every ${tx.every} min${tx.auto?' (automatic)':''}${tx.err ? ` <span class="pp-u">waiting: ${esc(tx.err)}</span>` : tx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(tx.lastSent)}</span>` : ''}` : '');
+        + row('To APRS', TOAPRS.row(e, tx && tx.how === '' && tx.by ? '' : tx ? `As <b>${esc(tx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[tx.how || tx.via]||'radio'}, every ${tx.every} min${tx.auto?' (automatic)':''}${tx.err ? ` <span class="pp-u">waiting: ${esc(tx.err)}</span>` : tx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(tx.lastSent)}</span>` : ''}` : ''));
       const hlOn = e.role === 'hl' || HL.has(e.key);
       const bandTag = (e.bands||[]).includes('uat') ? ' <span class="pp-band" title="Heard on 978 MHz UAT">978 UAT</span>' : e.rb ? ' <span class="pp-band rb" title="Only heard through a ground station rebroadcast">TIS-B</span>' : '';
       return card(icon, esc(e.label) + bandTag, sub, role ? [role, em ? 'emg' : e.role] : null, rows, LH.html(e),
@@ -10846,7 +10877,7 @@ const MAP = {
     const src = hb.length && (hb.length > 1 || hb[0] !== 'this station') ? 'Heard by ' + esc(hb.join(', ')) + (e.is ? ', and ' + isTxt : '') : e.rf && e.is ? 'Radio and ' + isTxt : e.rf ? 'Heard on the radio' : 'From ' + isTxt;
     const call = e.obj ? e.by : e.label, lconn = e.layer ? ARAD.conn(e.layer) : '', fixed = e.layer && !lconn;   // fixed: only a linked station has a radio on that frequency
     const rows = (e.layer ? row('APRS radio', `<i class="laydot" style="--c:${ARAD.color(e.layer)}"></i> ${esc(ARAD.name(e.layer))}, ${esc(e.layer)} MHz`) : '') + row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
-      + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '') + row('Drawing', e.area || e.ml ? esc(DRAW.describe(e)) : '') + row('Pending', e.pending ? '<span class="bad">' + esc(e.pending) + ' sent to its station, not on the air yet</span>' : '');
+      + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '') + row('To APRS', TOAPRS.row(e)) + row('Drawing', e.area || e.ml ? esc(DRAW.describe(e)) : '') + row('Pending', e.pending ? '<span class="bad">' + esc(e.pending) + ' sent to its station, not on the air yet</span>' : '');
     const sub = e.obj ? (e.dead ? 'Removed object' : e.kind || 'Object') : e.kind ? esc(e.kind) : '';
     const pic = symStill(e, 30);
     const ov = e.symT && e.symT !== '/' && e.symT !== '\\' ? e.symT : '', tbl = (e.symT||'/') === '/' ? '/' : '\\', sname = ((SYMNAMES[tbl] || {})[e.symC||''] || 'Unknown symbol').replace(/ \(overlay[^)]*\)$/, '');
@@ -12513,6 +12544,7 @@ const SHIPS = {
   },
   async load(){
     try { this.cfg = await api('/api/ais'); } catch(e){ return; }
+    if (!this.had) { this.had = true; api('/api/ais?all=1').then(r => { if (DEMO.playing) return; this.onEvent({ships:r.ships}); ATON.onEvent({atons:r.atons}); }).catch(QUIET); }   // 3.80.0: ships that haven't spoken since this window opened
     SHTAGS.set(this.cfg.roles); if (document.activeElement !== $('#shRoles')) $('#shRoles').value = this.cfg.roles || '';
     if (document.activeElement !== $('#shNames')) $('#shNames').value = this.cfg.names || ''; SHNAME.list();
     $('#shHost').value = this.cfg.host; $('#shPort').value = this.cfg.port; $('#shProto').value = this.cfg.proto;

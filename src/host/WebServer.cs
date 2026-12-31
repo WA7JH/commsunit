@@ -778,6 +778,7 @@ namespace CommsUnit
                                 Ais.Apply();
                             }
                             if (r.Q.ContainsKey("mine")) { SendJson(s, Ais.MineInfo(r.Q["mine"])); return; }
+                            if (r.Q.ContainsKey("all")) { SendJson(s, Ais.AllNow()); return; }
                             SendJson(s, new Dictionary<string, object> { { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "on", (Ais.Source ?? "off") != "off" }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" }, { "info", Settings.Get("shInfo") ?? "" } }); return;
                         }
                     case "/api/drones":
@@ -991,7 +992,8 @@ namespace CommsUnit
                                     SendJson(s, new Dictionary<string, object> { { "ok", e == null }, { "error", e ?? "" } }); return;
                                 }
                             }
-                            if (r.Q.ContainsKey("recent")) { SendJson(s, new Dictionary<string, object> { { "items", Links.Recent() } }); return; }
+                            if (r.Q.ContainsKey("recent")) { SendJson(s, new Dictionary<string, object> { { "items", Links.Recent() }, { "objs", Links.LinkedObjects() } }); return; }
+                            if (r.Q.ContainsKey("aprs")) { SendJson(s, Links.ToAprs()); return; }
                             SendJson(s, Links.Get()); return;
                         }
                     case "/api/connections":

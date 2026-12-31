@@ -11,7 +11,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fakes import ArdopModem, Fakes, SHIP
+from fakes import ArdopModem, Fakes, SHIP, bits, buoy, nmea, ship_static
 
 EXE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'build/CommsUnit.exe')
 ONLY = sys.argv[2] if len(sys.argv) > 2 else ''
@@ -55,8 +55,13 @@ class Copy:
         for f in ('direwolf', 'direwolf.exe'): open(os.path.join(tools, f), 'w').close()     # never started: autoStart is off
         with open(os.path.join(self.dir, 'settings.json'), 'w') as f: json.dump({**fakes.settings(), 'autoStart': 'false', 'signAsk': 'false', **(extra or {})}, f)
         self.log = open(os.path.join(self.dir, 'out.txt'), 'wb')
-        cmd = ([] if os.name == 'nt' else ['mono']) + [EXE, '--no-browser', '--port', str(self.port), '--token', TOKEN, '--fake-devices', '--service', '--tools', tools, '--data', self.dir]
-        self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=self.log)
+        self.cmd = cmd = ([] if os.name == 'nt' else ['mono']) + [EXE, '--no-browser', '--port', str(self.port), '--token', TOKEN, '--fake-devices', '--service', '--tools', tools, '--data', self.dir]
+        self.start()
+
+    def stop(self): self.proc.terminate(); self.proc.wait()
+
+    def start(self):
+        name = self.name; self.proc = subprocess.Popen(self.cmd, stdout=self.log, stderr=self.log)
         for _ in range(120):
             if self.proc.poll() is not None: raise SystemExit(f'{name} stopped with {self.proc.returncode}:\n' + self.tail())
             try: self.api('/api/ping'); return
@@ -97,6 +102,12 @@ def check(name):
             results.append((name, str(e) or type(e).__name__)); print(f'  FAIL  {name}: {e or type(e).__name__}', flush=True); traceback.print_exc(limit=-1) if not isinstance(e, AssertionError) else None
         return f
     return deco
+
+
+def write(c, line):
+    f = os.path.join(c.dir, 'line.txt')
+    with open(f, 'w') as h: h.write(line + '\n')
+    return f
 
 
 def wait(f, what, secs=20):
@@ -1493,6 +1504,74 @@ def main(browser, a, b):
             finally:
                 for m in mo: m.close()
                 for c in (x, y): c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
+    @check('linked copies: the whole map comes over at once, newest wins, and hidden stays hidden')
+    def _():
+        # three copies already paired with each other, in a ring
+        import base64; names = ('ma', 'mb', 'mc'); port = {n: free() for n in names}; lid = {n: str(i) * 16 for i, n in enumerate(names, 1)}; call = {'ma': 'W7TST-10', 'mb': 'W7TST-11', 'mc': 'W7TST-12'}
+        key = lambda a, b: base64.b64encode((''.join(sorted((a, b))) * 16).encode()[:32]).decode()
+        def cfg(n, **o): return {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': call[m], 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key(n, m), 'Encrypt': m == 'mc', 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}} for m in names if m != n]), **o}
+        # each of 300 ships speaks once, and then never again; one is named
+        def ship(mmsi, lat, lon, status=5): return nmea(bits([(1, 6), (0, 2), (mmsi, 30), (status, 4), (0, 8), (0, 10), (0, 1), (int(lon * 600000), 28), (int(lat * 600000), 27), (900, 12), (90, 9), (10, 6), (0, 25)]))
+        said = threading.Event(); srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(5)
+        def serve():
+            while True:
+                try: c = srv.accept()[0]
+                except OSError: return
+                if said.is_set(): continue
+                for i in range(300):
+                    for l in ship(367000000 + i, 47.3 + i * .001, -122.5): c.sendall((l + '\r\n').encode())
+                for l in list(ship_static('MOORED ONE', 70)) + list(ship(int(SHIP), 47.6, -122.45)) + list(buoy()): c.sendall((l + '\r\n').encode())
+                said.set(); held.append(c)
+        held = []; threading.Thread(target=serve, daemon=True).start()
+        # aircraft from an aircraft.json, which was never shared, and a drone with its pilot
+        import http.server
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                t = int(time.time() * 1000); d = {'now': t / 1000, 'ts': t, 'aircraft': [{'hex': 'ab%04x' % i, 'flight': f'JSN{i}', 'lat': 47.7 + i * .01, 'lon': -122.8, 'alt_baro': 4000, 'gs': 120, 'track': 90, 'seen': .2, 'seen_pos': .3} for i in range(20)]} if 'aircraft' in self.path else {'ts': t, 'drones': [{'id': 'DRONE12345', 'idt': 'serial', 'lat': 47.61, 'lon': -122.61, 'alt': 300, 'spd': 5, 'ts': t, 'pilot': {'lat': 47.612, 'lon': -122.612, 'kind': 'live'}}]}
+                b = json.dumps(d).encode(); self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=web.serve_forever, daemon=True).start(); w = f'http://127.0.0.1:{web.server_port}/'
+        ma = Copy('ma', call['ma'], cfg('ma', aisSource='remote', aisHost='127.0.0.1', aisPort=str(srv.getsockname()[1]), aisProto='tcp', aisShow='true', droneSource='list', droneUrl=w + 'drones.json')); mine = [ma]; copies.append(ma)
+        ma.api('/api/adsb', {'on': True, 'source': 'off', 'feeds': [{'id': 'j1', 'type': 'json', 'url': w + 'aircraft.json', 'on': True}]})
+        assert said.wait(20), 'the ships were never asked for'; t0 = time.time()
+        rf = lambda c, l: c.api('/api/links', {'action': 'testRf', 'line': '[0.1] ' + l})
+        rf(ma, 'W7ST-9>APDW18:!4736.00N/12236.00W>Truck'); rf(ma, 'W7ST-9>APDW18:>On the way'); rf(ma, 'W7ST-9>APDW18:T#005,199,000,255,073,123,01101001')
+        for i in range(3): rf(ma, f'W7ST-9>APDW18:;HEARD {i}  *232126z4735.0{i}N/12235.00WhOpen')
+        obj = lambda c, n, lat, **o: c.api('/api/objects', {'name': n, 'oldName': '', 'lat': lat, 'lon': -122.7, 'sym': '/h', 'comment': 'Open', 'every': 10, 'path': 'WIDE2-1', 'via': 'rf', 'from': 'W7TST-10', **o})
+        obj(ma, 'OWN ONE', 47.5); obj(ma, 'OWN TWO', 47.51); time.sleep(12)   # long enough that arriving isn't the same as being heard
+        mb = Copy('mb', call['mb'], cfg('mb')); mine.append(mb); copies.append(mb); mb.api('/api/gpsfeed', {'action': 'fakeSkew', 'ms': -600000})   # its clock is 10 minutes slow
+        up = lambda c, m: any(p['id'] == lid[m] and p['state'] == 'connected' for p in c.api('/api/links')['peers'])
+        wait(lambda: up(mb, 'ma'), 'not linked', 60); t1 = time.time(); pb = mb.page(browser); eb = lambda s, arg=None: ev(s, arg, pb)
+        n = lambda e: e("()=>{const l=Object.values(MAP.ents);return {sh:l.filter(x=>x.ship).length,ac:l.filter(x=>x.ac).length,dr:l.filter(x=>x.drone).length,at:l.filter(x=>x.aton).length,ob:l.filter(x=>x.obj&&!x.dead).length,st:!!MAP.ents['W7ST-9']}}"); full = {'sh': 301, 'ac': 20, 'dr': 1, 'at': 1, 'ob': 5, 'st': True}
+        wait(lambda: n(eb) == full, 'the map did not come over', 15) if n(eb) != full else None; took = time.time() - t1; assert took < 15, f'took {took:.0f} s'
+        # what was heard a while ago says so, and the one that came with a name has it
+        r = eb("()=>{const s=MAP.ents['sh:%s'],d=MAP.ents['dr:DRONE12345'];return {age:(Date.now()-s.last)/1000,name:s.name,pilot:d.pilot,from:d.from,by:MAP.ents['obj:OWN ONE'].by,ac:MAP.ents['ac:AB0003'].label}}" % SHIP); real = time.time() - t0
+        assert abs(r['age'] - real) < 6 and r['name'] == 'MOORED ONE' and r['ac'] == 'JSN3' and r['by'] == 'W7TST-10', (r, real); assert abs(r['pilot']['lat'] - 47.612) < 1e-6 and r['from'] == ['Unit ma'], r
+        # an APRS station keeps its real age even with this clock 10 minutes off (the page's own clock is right)
+        it = [x for x in mb.api('/api/links?recent=1')['items'] if x['line'].startswith('W7ST-9>APDW18:!')]; assert len(it) == 1 and abs((time.time() * 1000 - 600000 - it[0]['ts']) / 1000 - real) < 8, (it, real)
+        # the card says which unit sends it
+        eb("()=>go('map')"); wait(lambda: eb('()=>!!MAP.map'), 'no map'); eb("()=>{$('#mapFollow').checked=false}"); pb.wait_for_timeout(1500); eb("()=>{$('#mapAprs').checked=true;MAP.redrawAll();MAP.map.setView([47.5,-122.7],17,{animate:false})}"); pb.wait_for_timeout(500); eb("()=>MAP.marks['obj:OWN ONE'].openPopup()"); txt = lambda: eb("()=>($('.leaflet-popup-content .pp-g')||{}).innerText||''")
+        wait(lambda: 'To APRS' in txt() and 'Unit ma' in txt() and 'W7TST-10' in txt() and 'every 10 min' in txt(), 'no To APRS line: ' + txt()); eb("()=>MAP.map.closePopup()")
+        # the shared map and the Roku have it all too, the pilot included
+        sh = mb.api('/api/share', {'action': 'set', 'on': True, 'port': free()}); its = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{sh['port']}/items.json?pin={sh['pin']}", timeout=20).read())['items']; ids = {x['id'] for x in its}; pl = [x for x in its if x['id'] == 'pilot:DRONE12345']
+        assert {'W7ST-9', 'obj:HEARD 0', 'obj:OWN ONE', 'ship:' + SHIP, 'ac:AB0003'} <= ids and len(ids) == len(its) and pl and pl[0]['name'].startswith('Pilot'), sorted(ids)[:12]
+        # hidden here stays hidden, after a restart too, and everything is there the moment it's shown; nothing changes at the other unit
+        eb("()=>{$('#mapShips').checked=false;$('#mapShips').onchange&&$('#mapShips').onchange();saveMapPrefs();MAP.redrawAll()}"); srv.close(); [c.close() for c in held]
+        ctx = pb.context; pb.close(); mb.stop(); mb.start(); wait(lambda: up(mb, 'ma'), 'not linked again', 60); pb = ctx.new_page(); pb.goto(f'http://127.0.0.1:{mb.port}/?t={TOKEN}'); pb.wait_for_timeout(5000)
+        wait(lambda: n(eb) == full, 'not all there after a restart', 15) if n(eb) != full else None;
+        assert not eb("()=>$('#mapShips').checked") and eb("()=>Object.values(MAP.ents).filter(e=>e.ship&&MAP.visible(e)).length") == 0, 'the ships came back by themselves'
+        eb("()=>{$('#mapShips').checked=true;MAP.redrawAll()}"); assert eb("()=>Object.values(MAP.ents).filter(e=>e.ship&&MAP.visible(e)).length") == 301, 'not all shown at once'
+        # newest wins: mb hears a newer place, then the older whole map arrives again from a third unit
+        for l in ship(367000005, 47.9, -122.9, 0): mb.api('/api/ais', {'testFile': write(mb, l)})
+        rf(mb, 'W7ST-9>APDW18:!4740.00N/12240.00W>Truck moved'); mc = Copy('mc', call['mc'], cfg('mc')); mine.append(mc); copies.append(mc); wait(lambda: up(mc, 'ma') and up(mc, 'mb'), 'the ring did not close', 90); pc = mc.page(browser); ec = lambda s, arg=None: ev(s, arg, pc)
+        at = lambda e: e("()=>[MAP.ents['sh:367000005'].lat,MAP.ents['W7ST-9'].lat].map(x=>+x.toFixed(2))"); wait(lambda: n(ec) == full, 'the third unit did not get it all', 20) if n(ec) != full else None
+        wait(lambda: at(ec) == [47.9, 47.67], f'an older report won at the third unit: {at(ec)}'); assert at(eb)[0] == 47.9, f'an older report won: {at(eb)}'   # (testRf doesn't show at the unit that hears it)
+        # an object removed while a unit was off is gone there too, and one that stays is still there
+        pc.context.close(); mc.stop(); ma.api('/api/objects', {'delete': 'OWN TWO'}); wait(lambda: eb("()=>{const e=MAP.ents['obj:OWN TWO'];return !e||e.dead}"), 'still on the map', 25); mc.start(); wait(lambda: up(mc, 'ma'), 'not linked again', 60); pc = mc.page(browser); pc.wait_for_timeout(3000)
+        assert ec("()=>{const e=MAP.ents['obj:OWN TWO'];return !e||e.dead}") and ec("()=>!!MAP.ents['obj:OWN ONE']"), 'the removed object came back'
+        for c in mine: c.stop(); copies.remove(c); c.log.close()
+        web.shutdown()
 
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors
