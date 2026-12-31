@@ -222,7 +222,7 @@ const MAP = {
       const v = SHIP_ICONS[shipKind(e, SHTAGS.of(e) || c.role)] || SHIP_ICONS.other;
       if (!still) e.lastDir = e.hdg!=null ? e.hdg : e.cog!=null ? e.cog : e.lastDir;
       const rot = e.hdg!=null ? e.hdg : !still && e.cog!=null ? e.cog : e.lastDir || 0;
-      const svg = `<svg class="acico shico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)">${v.b}${shipLights(e, still, v)}</svg>`;
+      const svg = `<svg class="acico shico ${c.role}" viewBox="0 0 24 24" style="width:${z}px;height:${z}px;transform:rotate(${rot}deg)">${v.b}${shipBar(v)}${shipLights(e, still, v)}</svg>`;
       const ring = c.role === 'hl' ? [1,2].map(i => `<span class="rolering ${c.role}${i===2?' r2':''}" style="width:${Math.round(z*1.5)}px;height:${Math.round(z*1.5)}px"></span>`).join('') : '';
       const stx = ACS.get('S:'+e.mmsi);
       return L.divIcon({className:'aprs ship'+(special && (e.status !== 5 || c.role === 'hl' || this.follow === e.key) ?' keeplab':'')+(stx?' hasband':'')+(this.follow===e.key?' followed':''), html:ring+svg+this.lab('<span class="nm">'+esc(e.label)+'</span>'+(stx ? '<span class="band tx" title="Being sent to APRS">APRS</span>' : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
@@ -346,7 +346,7 @@ const MAP = {
         + row('Destination', e.dest ? esc(e.dest) : '') + row('Length', e.len ? e.len+' m' : '') + row('Distance', dist) + row('Callsign', e.call ? esc(e.call) : '') + row('MMSI', esc(e.mmsi));
       const stx = ACS.get('S:'+e.mmsi);
       const rows2 = rows + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : '');
-      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), (e.mk ? 'Your type: ' : 'AIS type: ') + esc(shipTypeName(e)) + (c.role === 'cg' && !e.mk ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role ? [{law:'Law enforcement',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
+      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), (e.mk ? 'Your type: ' : 'AIS type: ') + esc(shipTypeName(e)) + (c.role === 'cg' && !e.mk ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role ? [{law:'Law enforcement',fire:'Fire',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
         rows2, LH.html(e), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + btn(`data-shname="${esc(e.mmsi)}"`, 'Name and type') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
     if (e.ac) {

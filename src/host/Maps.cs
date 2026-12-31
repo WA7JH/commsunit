@@ -1200,6 +1200,7 @@ namespace CommsUnit
                 items.Add(new Dictionary<string, object> { { "id", "ship:" + v.Mmsi }, { "k", "v" }, { "name", Ais.NameOf(v).Trim().Length == 0 ? v.Mmsi : Ais.NameOf(v).Trim() },
                     { "lat", Math.Round(v.Lat, 5) }, { "lon", Math.Round(v.Lon, 5) }, { "crs", v.Cog < 0 ? (v.Heading >= 0 && v.Heading < 360 ? v.Heading : -1) : (int)v.Cog }, { "spd", v.Sog < 0 ? -1 : (int)Math.Round(v.Sog * 1.852) },
                     { "st", "/" }, { "sc", "s" }, { "ts", now }, { "last", Jobs.Epoch(v.Seen) }, { "icon", "ship-" + MapIcons.ShipKind(v) }, { "rot", v.Heading >= 0 && v.Heading < 360 ? v.Heading : v.Cog >= 0 ? (int)v.Cog : 0 }, { "e", v.Ev } });
+                string lb = "shlb-" + MapIcons.ShipKind(v); if (!fences && MapIcons.Has(lb + "-a")) items[items.Count - 1]["fl"] = new Dictionary<string, object> { { "wa", lb + "-a" }, { "wb", lb + "-b" } };   // light bars
                 if (!fences && v.Status != 5) { var nv = "shnv-" + MapIcons.ShipKind(v) + (v.Sog > 0.5 && v.Status != 1 ? "-way" : "-still"); if (MapIcons.Has(nv)) items[items.Count - 1]["ov"] = new List<object> { nv };
                     string hb = nv == "shnv-hosp-way" ? "shhb-hosp" : nv == "shnv-wig-way" && v.Sog > 30 ? "shhb-wig" : ""; if (hb != "" && MapIcons.Has(hb)) items[items.Count - 1]["fl"] = new Dictionary<string, object> { { "wa", hb } }; }
             }
@@ -1460,6 +1461,7 @@ namespace CommsUnit
             if (mk != null) return mk;
             int t = v.Type;
             if (IsCg(v.Mmsi, n, t) || Ais.ShipTag(v.Mmsi, n) == "cg") return CgKind(v.Mmsi, n);
+            var tag = Ais.ShipTag(v.Mmsi, n); if (tag == "fire" || tag == "law" || tag == "sar") return tag;
             if (t == 55) return "law"; if (t == 51) return "sar";
             if (t == 58 || v.Mmsi == "367816000" || (System.Text.RegularExpressions.Regex.IsMatch(n, @"^(USNS )?(MERCY|COMFORT)\b") && (t == 35 || n.StartsWith("USNS")))) return "hosp";   // hospital ship
             if (t == 36 || v.Status == 8) return "sail";

@@ -1241,14 +1241,16 @@ Tick **Ships** in the map's Marine panel to show them.
 
 ### What you see
 
-- **Shapes:** ships are drawn from above by type: container and cargo, tanker, passenger, tug, fishing, sailing, pleasure craft, high-speed craft, pilot, search and rescue, law enforcement, Coast Guard, military, dredger and other. Stopped ships keep their last heading.
+- **Shapes:** ships are drawn from above by type: container and cargo, tanker, passenger, tug, fishing, sailing, pleasure craft, high-speed craft, pilot, search and rescue, law enforcement, fireboat, Coast Guard, military, dredger and other. Stopped ships keep their last heading.
 - **Coast Guard ships (3.48):** shown in their real colors: cutters white with the red and blue stripe, icebreakers red, and buoy tenders black. AIS doesn't say which kind a ship is, so CommsUnit knows the icebreakers (Storis, Healy, Polar Star, Polar Sea, Mackinaw) and the 225 ft and 175 ft buoy tenders by name; any other Coast Guard ship is drawn as a cutter. A ship counts as Coast Guard when its name starts with USCG or contains COAST GUARD, is CG and a number, or is CG or CGC and a name on a military or law enforcement ship. Its window shows the kind after the AIS type, for example **Military · Icebreaker**.
 - **Washington State Ferries:** recognized by MMSI. They're drawn double-ended with one stack or two, depending on their class, in green and white.
 - **Kitsap Transit fast ferries:** drawn as catamarans in their livery, with their blue in labels and the List window, and named **Kitsap Transit fast ferry** in their windows.
 - **Tags:**
   - Search and rescue vessels flash their hull orange and white, and law enforcement red and blue. Coast Guard ships don't flash, so their colors show.
+  - **Fireboats (3.79)** flash their hull red and amber, like fire aircraft, and have two water jets. AIS has no fireboat type, so CommsUnit can't tell by itself: click the ship, then **Name and type**, and pick **Fireboat**, or tag it `fire`. Fireboats aren't part of automatic sending to APRS.
+  - Law enforcement boats and fireboats have a light bar that flashes: red and blue for law, red and white for fire. The hulls and light bars stay still when your computer is set to reduce motion.
   - **Highlight** gives a ship yellow rings.
-  - Add your own tags under **Configuration > Connections > Ships (AIS)**, by MMSI or name: `highlight`, `cg`, `law`, `sar` or `ferry`. For a Coast Guard ship CommsUnit doesn't know, `icebreaker`, `tender` or `cutter` sets its kind as well. Tags shared with linked stations carry Coast Guard, not the kind.
+  - Add your own tags under **Configuration > Connections > Ships (AIS)**, by MMSI or name: `highlight`, `cg`, `law`, `fire`, `sar` or `ferry`. For a Coast Guard ship CommsUnit doesn't know, `icebreaker`, `tender` or `cutter` sets its kind as well. Tags shared with linked stations carry Coast Guard, not the kind.
 
 ### Running lights
 

@@ -65,6 +65,9 @@ with sync_playwright() as pw:
         if k in ('hosp', 'wig'):   # the flashing light, for the Roku to flash
             html = pg.evaluate("([k, z]) => { const v = SHIP_ICONS[k]; const l = shipLights({status:0, type:58, sog:40, len:100}, false, v); const d = document.createElement('div'); d.innerHTML = '<svg>' + l + '</svg>'; return `<svg viewBox=\"0 0 24 24\" style=\"width:${z}px;height:${z}px\">${d.querySelector('.hb').outerHTML}</svg>`; }", [k, Z])
             shot(html, 'shhb-' + k, 'base'); n += 1
+        for side in 'ab' if pg.evaluate("k => !!SHIP_ICONS[k].bar", k) else '':   # the light bar's two sides, for the Roku to flash in turn
+            html = pg.evaluate("([k, z, s]) => { const d = document.createElement('div'); d.innerHTML = '<svg>' + shipBar(SHIP_ICONS[k]) + '</svg>'; return `<svg viewBox=\"0 0 24 24\" style=\"width:${z}px;height:${z}px\">${d.querySelector('.sbar.' + s).innerHTML}</svg>`; }", [k, Z, side])
+            shot(html, 'shlb-%s-%s' % (k, side), 'base'); n += 1
     # aids to navigation by AIS type (and the virtual ones), and the lamp the Roku flashes over them
     for t in range(32):
         for virt in (False, True):

@@ -354,6 +354,7 @@ const MLIST = {
     if (c.role === 'cg') return {cls:'cg', text:'Coast Guard', rank:1};
     if (c.role === 'hl') return {cls:'hl', text:'Highlighted', rank:0.5};
     if (c.role === 'law') return {cls:'law', text:'Law enforcement', rank:2};
+    if (c.role === 'fire') return {cls:'fire', text:'Fire', rank:2};
     if (c.role === 'sar') return {cls:'sar', text:'Search and rescue', rank:2};
     if (c.role === 'med') return {cls:'med', text:'Medical', rank:2};
     if (ferry) return {cls:'wsf', text:'Ferry', rank:4};

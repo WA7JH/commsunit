@@ -253,6 +253,23 @@ def main(browser, a, b):
         finally: fakes.kn = 12.0; fakes.static = ('REAL NAME', 70); a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': ''})
         wait(lambda: kind() == ['Cargo', 'cargo'], 'back to AIS', 30)
 
+    @check('fireboats: your own type or a tag, and the light bars flash one side then the other')
+    def _():
+        kind = lambda: (ship(pa) or [])[1:]; role = lambda: ev("()=>shipColor(MAP.ents['sh:" + SHIP + "']).role")
+        was = wait(kind, 'no ship'); svg = lambda k: ev("k=>MAP.icon({ship:true,key:'sh:x',mmsi:'1',label:'x',mk:k,type:70,sog:0,status:5}).options.html", k)
+        try:
+            a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': 'fire', 'kindAlways': True}); wait(lambda: kind() == ['Fireboat', 'fire'] and role() == 'fire', f'picked by hand: {ship(pa)}')
+            assert ev("()=>MLIST.shTag({role:'fire'}).text") == 'Fire'
+            ev("()=>go('map')"); wait(lambda: ev('()=>!!window.L'), 'the map did not load')
+            for k in ('fire', 'law'): assert svg(k).count('class="sbar') == 2, k
+            assert 'sbar' not in svg('tug')
+            pa.emulate_media(reduced_motion='no-preference')
+            names = ev('''()=>{const d=document.createElement('div');d.className='aprs';d.innerHTML=MAP.icon({ship:true,key:'sh:x',mmsi:'1',label:'x',mk:'fire',type:70,sog:0}).options.html;document.body.append(d);const n=q=>getComputedStyle(d.querySelector(q)).animationName,r=[n('.hull'),n('.sbar.a'),n('.sbar.b')];d.remove();return r}''')
+            assert names == ['ac-fire', 'sh-bar-a', 'sh-bar-b'], names
+            a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': ''}); wait(lambda: kind() == was, 'back to AIS')
+            assert ev("()=>{SHTAGS.set('" + SHIP + " fireboat');const e=MAP.ents['sh:" + SHIP + "'];const r=[shipColor(e).role,shipKind(e,SHTAGS.of(e))];SHTAGS.set('');return r}") == ['fire', 'fire']
+        finally: a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': ''})
+
     px = lambda d: Image.open(io.BytesIO(d)).convert('RGBA').getpixel((128, 128))
 
     @check('radar: rain keeps its colors, snow gets its own')
@@ -1427,7 +1444,8 @@ def main(browser, a, b):
                 dw = os.path.join(x.dir, 'tools', 'direwolf'); os.remove(dw); open(dw, 'w').write(f'#!/bin/sh\nexec stdbuf -oL {shutil.which("direwolf")} "$@"\n'); os.chmod(dw, 0o755); px, py_ = x.page(browser), y.page(browser)
                 ev("()=>{const f=LINK.showCode.bind(LINK);LINK.showCode=e=>{window.__code=e.code;f(e)}}", None, px); x.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'EOC', 'port': lp}); y.api('/api/links', {'action': 'on', 'on': 'true', 'name': 'Shelter 2', 'port': free()}); time.sleep(1.5)
                 tok = y.api('/api/links', {'action': 'pair', 'addr': '127.0.0.1', 'port': lp})['token']; code = wait(lambda: ev('()=>window.__code', None, px), 'no pairing code'); y.api('/api/links', {'action': 'code', 'token': tok, 'code': code}); wait(lambda: y.api('/api/links').get('linkedCount') == 1, 'not linked')
-                rf = lambda: [p for p in ev("()=>TNC.packets.filter(p=>p.dir==='tx').map(p=>p.raw)", None, px)]; assert not ev("()=>RFON()", None, py_); ev("()=>{go('messages');MSG.conv('W7AAA').via='rf';MSG.cur='W7AAA';MSG.send('W7AAA','Hello')}", None, py_); py_.wait_for_timeout(800); assert not ev("()=>MSG.convs['W7AAA'].items.length", None, py_), f"sent with no radio anywhere: {ev('()=>[MSG.via(MSG.cur),JSON.stringify(MSG.convs[MSG.cur].items)]', None, py_)}"
+                [x.api('/api/stop', {'job': j['job']}) for j in x.api('/api/jobs')]; time.sleep(1); wait(lambda: not ev('()=>RFON()', None, py_), 'the radio that started by itself is still there', 40)
+                rf = lambda: [p for p in ev("()=>TNC.packets.filter(p=>p.dir==='tx').map(p=>p.raw)", None, px)]; ev("()=>{go('messages');MSG.conv('W7AAA').via='rf';MSG.cur='W7AAA';MSG.send('W7AAA','Hello')}", None, py_); py_.wait_for_timeout(800); assert not ev("()=>MSG.convs['W7AAA'].items.length", None, py_), f"sent with no radio anywhere: {ev('()=>[MSG.via(MSG.cur),JSON.stringify(MSG.convs[MSG.cur].items)]', None, py_)}"
                 x.api('/api/aprsnet', {'share': False}); wait(lambda: not y.api('/api/aprsnet')['any'], 'still shared', 40)
                 y.api('/api/operator', {'action': 'in', 'kind': 'support', 'name': 'Sam Sample', 'pos': 'EOC'}); r = y.api('/api/objects', {'name': 'EARLY', 'lat': 47.62, 'lon': -122.6, 'sym': '/!', 'comment': 'Slide', 'every': 30, 'path': 'WIDE2-1', 'via': 'rf'}); assert r['published'] and r['onAir'] is False, r; y.api('/api/operator', {'action': 'out'}); time.sleep(3); x.api('/api/aprsnet', {'share': True})
                 x.api('/api/run', {'tool': 'direwolf', 'args': ['-t', '0', '-c', os.path.join(x.dir, 'tools', 'direwolf.conf')]}); wait(lambda: ev('()=>RFON()', None, py_), 'the linked radio never showed', 60); wait(lambda: y.api('/api/aprsnet')['any'], 'the program does not see it')

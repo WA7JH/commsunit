@@ -600,9 +600,13 @@ body.mapOnly #mapPop,body.mapOnly #objPanel{display:none}
 .acico.shico > path{animation:none}
 .acico.shico.sar > path:first-child{animation:ac-cg 1.2s ease-in-out infinite}
 .acico.shico.law > path:first-child{animation:ac-law 1.2s ease-in-out infinite}
+.acico.shico.fire > path.hull{animation:ac-fire 1.2s ease-in-out infinite}
+/* 3.79.0: the light bars on law and fire boats: two flashes on one side, then two on the other */
+.acico .sbar{opacity:0;animation:sh-bar-a 1.5s steps(1,end) infinite}.acico .sbar.b{animation-name:sh-bar-b}
+@keyframes sh-bar-a{0%{opacity:1}10%{opacity:0}20%{opacity:1}30%,100%{opacity:0}}@keyframes sh-bar-b{0%{opacity:0}50%{opacity:1}60%{opacity:0}70%{opacity:1}80%,100%{opacity:0}}
 .acico .hb{animation:sh-hb 1s steps(1,end) infinite}@keyframes sh-hb{0%{opacity:1}50%{opacity:.06}}
 .acico .wake{animation:sh-wake .6s linear infinite}@keyframes sh-wake{to{stroke-dashoffset:-3}}
-@media (prefers-reduced-motion: reduce){.acico.shico > path:first-child,.acico .wake{animation:none}}
+@media (prefers-reduced-motion: reduce){.acico.shico > path,.acico .wake,.acico .sbar{animation:none !important}}
 /* 3.60.0: the map fills the window. Its controls are a panel over it (Layers), with your favorites always along the top. */
 #mapBox .mapctl{position:absolute;top:10px;right:10px;bottom:34px;height:fit-content;max-height:calc(100% - 44px);width:min(350px,calc(100% - 20px));z-index:1250;display:flex;flex-direction:column;gap:0;margin:0;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.45);font:14px/1.45 var(--body);cursor:auto;overflow:hidden}
 #mapBox .mapctl a{color:var(--cyan)}

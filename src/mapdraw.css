@@ -53,9 +53,13 @@
 .acico.shico > path{animation:none}
 .acico.shico.sar > path:first-child{animation:ac-cg 1.2s ease-in-out infinite}
 .acico.shico.law > path:first-child{animation:ac-law 1.2s ease-in-out infinite}
+.acico.shico.fire > path.hull{animation:ac-fire 1.2s ease-in-out infinite}
+/* 3.79.0: the light bars on law and fire boats: two flashes on one side, then two on the other */
+.acico .sbar{opacity:0;animation:sh-bar-a 1.5s steps(1,end) infinite}
+.acico .sbar.b{animation-name:sh-bar-b}
 .acico .hb{animation:sh-hb 1s steps(1,end) infinite}
 .acico .wake{animation:sh-wake .6s linear infinite}
-@media (prefers-reduced-motion: reduce){.acico.shico > path:first-child,.acico .wake{animation:none}}
+@media (prefers-reduced-motion: reduce){.acico.shico > path,.acico .wake,.acico .sbar{animation:none !important}}
 .acico{overflow:visible}
 .acico .rotor .blade{transform-box:view-box;animation:rotor-spin .5s linear infinite}
 .acico .rotor .blade.rev{animation-direction:reverse}
@@ -109,6 +113,8 @@
 @keyframes ac-fire{0%,100%{fill:#E5484D}50%{fill:#F5A623}}
 @keyframes ac-med{0%,100%{fill:#3B82F6}50%{fill:#FFFFFF}}
 @keyframes sh-sar{0%,100%{fill:#F97316}50%{fill:#FFFFFF}}
+@keyframes sh-bar-a{0%{opacity:1}10%{opacity:0}20%{opacity:1}30%,100%{opacity:0}}
+@keyframes sh-bar-b{0%{opacity:0}50%{opacity:1}60%{opacity:0}70%{opacity:1}80%,100%{opacity:0}}
 @keyframes sh-hb{0%{opacity:1}50%{opacity:.06}}
 @keyframes sh-wake{to{stroke-dashoffset:-3}}
 @keyframes rotor-spin{to{transform:rotate(360deg)}}

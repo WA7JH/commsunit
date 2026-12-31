@@ -299,7 +299,7 @@ namespace CommsUnit
         public class Mine { public string Name = "", Kind = ""; public bool NameAlways, KindAlways, Private; }
         // The kinds to choose from: the map's icon for each, and the AIS type number that stands for it.
         public static readonly Dictionary<string, int> Kinds = new Dictionary<string, int> { { "tug", 52 }, { "fish", 30 }, { "cargo", 70 }, { "tanker", 80 }, { "pass", 60 }, { "wsfA", 60 }, { "sail", 36 }, { "pleasure", 37 }, { "hsc", 40 }, { "pilot", 50 }, { "wig", 20 }, { "dredge", 33 },
-            { "sar", 51 }, { "law", 55 }, { "mil", 35 }, { "cg", 35 }, { "cgIce", 35 }, { "cgBuoy", 35 }, { "hosp", 58 }, { "other", 90 } };
+            { "sar", 51 }, { "law", 55 }, { "fire", 90 }, { "mil", 35 }, { "cg", 35 }, { "cgIce", 35 }, { "cgBuoy", 35 }, { "hosp", 58 }, { "other", 90 } };
         public static Mine ParseMine(string val)
         {
             var f = (val ?? "").Split(','); Func<int, string> g = i => f.Length > i ? f[i].Trim() : "";
@@ -387,7 +387,7 @@ namespace CommsUnit
         }
         public static int KnownCount { get { lock (gate) return Known().Count; } }
         // What your own type for a ship counts as, for sending ships to APRS (null: go by AIS).
-        static string MineRole(string k) { return k == null || k == "wsfA" ? null : k.StartsWith("cg") ? "cg" : k == "law" || k == "sar" ? k : ""; }
+        static string MineRole(string k) { return k == null || k == "wsfA" ? null : k.StartsWith("cg") ? "cg" : k == "law" || k == "sar" || k == "fire" ? k : ""; }
         public static List<Adsb.Snap> Snaps()
         {
             var r = new List<Adsb.Snap>();
@@ -443,7 +443,7 @@ namespace CommsUnit
         {
             r = (r ?? "").Trim().ToLowerInvariant();
             if (r == "highlight" || r == "hi" || r == "hl") return "hl"; if (r == "coastguard" || r == "uscg" || r == "coast" || r == "cg" || r == "cutter" || r == "icebreaker" || r == "tender" || r == "buoytender") return "cg";
-            if (r == "police" || r == "law") return "law"; if (r == "sar" || r == "rescue") return "sar"; if (r == "ferry" || r == "wsf") return "wsf";
+            if (r == "police" || r == "law") return "law"; if (r == "fire" || r == "fireboat") return "fire"; if (r == "sar" || r == "rescue") return "sar"; if (r == "ferry" || r == "wsf") return "wsf";
             return null;
         }
         // The Highlight button: add or remove one ship's line.

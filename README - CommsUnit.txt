@@ -1017,6 +1017,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.79.0
+--------------------
+- Fireboats: a new vessel type, red and amber like fire aircraft, with two water jets and a
+  flashing red and white light bar. AIS has no fireboat type, so pick it yourself: click the
+  ship, then Name and type, or add a ship tag, fire.
+- Law enforcement boats have a red and blue light bar that flashes.
+- With reduced motion turned on in Windows, flashing hulls on ships now stay still.
+
 What's new in 3.78.1
 --------------------
 - Home is now called Personal use.
