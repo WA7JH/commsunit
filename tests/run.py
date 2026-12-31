@@ -453,12 +453,14 @@ def main(browser, a, b):
     @check('the Roku: the weather in lines under its clock, and every file of the channel')
     def _():
         import io, socket, zipfile
-        port = free(); c = Copy('k', 'W7TST-6', {'wxOn': 'true', 'wxPort': str(port), 'units': 'mi'}); copies.append(c)
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(('127.0.0.1', 0)); port = u.getsockname()[1]; u.close()   # free for UDP, which is what the hub uses
+        c = Copy('k', 'W7TST-6', {'wxOn': 'true', 'wxPort': str(port), 'units': 'mi'}); copies.append(c)
         sh = c.api('/api/share', {'action': 'set', 'on': True, 'port': free()}); wx = lambda: json.load(urllib.request.urlopen(f"http://127.0.0.1:{sh['port']}/items.json?pin={sh['pin']}"))['wx']
         assert wx()['lines'] == ['Weather: waiting for the Tempest'], wx()
         def send(**o): s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.sendto(json.dumps(o).encode(), ('127.0.0.1', port)); s.close()
         ob = lambda rain, wind, gust: send(serial_number='ST-1', type='obs_st', hub_sn='HB-1', obs=[[int(time.time()), 0, wind, gust, 225, 3, 1010.0, 7.8, 87, 0, 0, 0, rain, 0, 0, 0, 2.6, 1]])
-        ob(0, 3.6, 6.3); wait(lambda: len(wx()['lines']) == 2, f'no readings: {wx()}'); l = wx()['lines']; assert l[0] == '46°F · 87% humidity · Wind SW 8 mph, gusts 14' and l[1].startswith('Rain today 0.00 in · ') and 'inHg' in l[1], l
+        wait(lambda: ob(0, 3.6, 6.3) or len(wx()['lines']) == 2, 'no readings')   # a hub repeats itself: one UDP packet can be lost
+        l = wx()['lines']; assert l[0] == '46°F · 87% humidity · Wind SW 8 mph, gusts 14' and l[1].startswith('Rain today 0.00 in · ') and 'inHg' in l[1], l
         send(type='evt_strike', hub_sn='HB-1', evt=[int(time.time()), 20, 3000]); ob(.2, 13, 20); wait(lambda: 'Lightning' in ' '.join(wx()['lines']), 'no lightning'); w = wx(); l = w['lines']
         assert all(len(x) <= 48 for x in l) and len(l) <= 4 and 'now' in ' '.join(l) and 'inHg' in ' '.join(l) and w['text'], l   # everything's there, nothing cut off
         z = zipfile.ZipFile(io.BytesIO(c.raw('/roku-channel.zip'))); names = z.namelist(); used = set(re.findall(r'pkg:/((?:images|sounds)/[\w.]+)', ''.join(z.read(n).decode() for n in names if n.endswith(('.xml', '.brs', 'manifest'))))); assert len(used) >= 6 and used <= set(names), used - set(names)
