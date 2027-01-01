@@ -99,7 +99,7 @@ namespace CommsUnit
             }
         }
         // 3.77.0: SHARES mail has a call sign, password and mailbox of its own. While a SHARES session runs, its thread uses these.
-        public class Box { public string Call, Pw, Dir, Ch; public bool Lsb; }
+        public class Box { public string Call, Pw, Dir, Ch; public bool Lsb, Auto; }
         public class NoTxException : Exception { public NoTxException(string m) : base(m) { } }
         // 3.84.0: another program has the radio. A call nobody clicked isn't made: it's tried again each minute.
         class PortBusyException : Exception { public PortBusyException(string m) : base(m) { } }
@@ -1325,12 +1325,14 @@ namespace CommsUnit
             if (ConnTest.ToneOn) { OpLog.Result(opId, "not sent"); throw new Exception("A transmit test tone is running. Stop it first."); }
             if (lstTalking) { OpLog.Result(opId, "not sent"); if (!byHand) throw new PortBusyException(lstWho + " is connected to this station, so the call waits."); throw new NoTxException(lstWho + " is connected to this station right now. Try again in a minute."); }
             lock (sessGate) { if (busy) { OpLog.Result(opId, "not sent"); throw new Exception("A Winlink session is already running."); } busy = true; stopAsked = false; }
-            Lend.Lease lease = null; VaraLink vara = null; int varaPort = 8300; bool shared = false, cut = false; DataLinks.PttOwner tunedOwn = null; double homeMhz = 0; CatPtt.RigMode wasMode = null;
+            Lend.Lease lease = null; VaraLink vara = null; int varaPort = 8300; bool shared = false, cut = false; DataLinks.PttOwner tunedOwn = null; double homeMhz = 0; CatPtt.RigMode wasMode = null; AntTune.Call ant = null; AntTune.Watcher swr = null;
             lastRun = Jobs.Now(); int inBefore = Count("in"), outBefore = Count("out"); string output = "";
             Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true } } } });
             bool direct = directCall && box_ == null;
             try
             {
+                // 3.93.0: where the radio says it can transmit, when its connection knows
+                if (byRadio && path.ContainsKey("conn") && !path.ContainsKey("far") && tuneMhz > 0) { double lo = tuneMhz - (kind == "varafm" || (kind == "packet" && tuneMhz > 28) ? .008 : box_ != null && box_.Lsb ? .0029 : 0), hi = tuneMhz + (kind == "varafm" || (kind == "packet" && tuneMhz > 28) ? .008 : box_ != null && box_.Lsb ? 0 : .0029); if (!AntTune.CanSend(Str(path, "conn"), lo, hi)) throw new NoTxException("The radio says it can't transmit there, so nothing was sent. Where it can is on its card, under Configuration > Radios and feeds."); }
                 StopListener();   // it shares the mailbox, and often the radio: paused for the session
                 if (pathId == "varafm:aprs") { shared = true; vara = RadioShare.Begin(tuneMhz, true); varaPort = vara.BeginProxy(); }
                 else if (path.ContainsKey("far")) { }
@@ -1367,6 +1369,7 @@ namespace CommsUnit
                         if (wasMode == null) Log.Write("Winlink: the radio didn't say which mode it's in, so its mode is left as set by hand");
                     }
                     if (own != null && own.CanTune && own.Cat != null && (own.Proto == "icom" || own.Proto == "kenwood" || own.Proto == "yaesu")) { homeMhz = own.Cat.ReadFreq(); if (homeMhz > 0) tunedOwn = own; }
+                    ant = AntTune.Before(Str(path, "conn"), own, tuneMhz, box_ != null ? box_.Auto : !byHand, t => WlSession.Add("me", t), CheckStop);
                     if (own != null && own.CanTune && tuneMhz > 0)
                     {
                         if (!own.Tune(tuneMhz)) throw new Exception("The radio wasn't tuned, so nothing was sent. " + (own.TuneError ?? "Check its CAT settings."));
@@ -1379,13 +1382,14 @@ namespace CommsUnit
                         var cn = Connections.List().FirstOrDefault(c => Connections.S(c, "id") == Str(path, "conn")); double at = tuneMhz > 0 ? tuneMhz : homeMhz;
                         bool fm = kind == "varafm" || (kind == "packet" && Connections.S(cn, "baud") != "300" && !(at > 0 && at < 28));
                         var me = own.Cat.DataMode(fm, wasMode, box_ != null && box_.Lsb); if (me != null) throw new Exception("Nothing was sent: " + me + " Check the radio and try again.");
-                        WlSession.Add("me", "The radio is in " + (fm ? "FM-D" : box_ != null && box_.Lsb ? "LSB-D" : "USB-D") + (wasMode.Data > 0 && wasMode.Mode == (fm ? 5 : box_ != null && box_.Lsb ? 0 : 1) ? "." : " for this session; it goes back to " + wasMode.Name + " after."));
+                        WlSession.Add("me", "The radio is in " + (fm ? "FM-D" : box_ != null && box_.Lsb ? "LSB-D" : "USB-D") + (wasMode.Data > 0 && wasMode.Mode == (fm ? 5 : box_ != null && box_.Lsb ? 0 : 1) || AntTune.Stays(Str(path, "conn")) ? "." : " for this session; it goes back to " + wasMode.Name + " after."));
                     }
                 }
                 CheckStop();
                 if (kind != "telnet" && kind != "po") try { WlSession.ChannelCheck(gw, 4, () => stopAsked); } catch (Exception qx) { Noticed.Note(qx); }
                 CheckStop();
-                if ((box_ != null || direct) && vara != null) { WlSession.Add("me", "Listening first."); Thread.Sleep(Devices.Fake ? 200 : 4000); for (int i = 0; i < (Devices.Fake ? 5 : 60) && vara.Busy; i++) { Thread.Sleep(1000); CheckStop(); } if (vara.Busy) throw new NoTxException("The channel is busy, so nothing was sent."); }
+                if ((box_ != null || direct || (ant != null && !ant.Same)) && vara != null) { WlSession.Add("me", "Listening first."); Thread.Sleep(Devices.Fake ? 200 : 4000); for (int i = 0; i < (Devices.Fake ? 5 : 60) && vara.Busy; i++) { Thread.Sleep(1000); CheckStop(); } if (vara.Busy) throw new NoTxException("The channel is busy, so nothing was sent."); }
+                AntTune.Ready(ant, tuneMhz); CheckStop();
                 if (over) Operator.Over((tuneMhz > 0 ? tuneMhz : DialMhz(path)).ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz");
                 // 3.90.0: the control operator's call after the station's, only when the rules need it
                 if (byRadio && box_ == null && !path.ContainsKey("far") && Operator.In) { var id = Operator.Ident(); if (Str(id, "second").Length > 0 && Str(id, "call") == License.Base(Call)) twoCalls = Str(id, "say"); }
@@ -1398,6 +1402,7 @@ namespace CommsUnit
                 Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true }, { "via", Str(path, "name") }, { "gw", gw } } } });
                 var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " connect " + url) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
                 Process p0; lock (patGate) { CheckStop(); p0 = patNow = Process.Start(psi); }
+                swr = AntTune.Watch(ant, () => { cut = true; try { p0.Kill(); } catch (Exception qx) { Noticed.Note(qx); } });
                 using (var p = p0)
                 {
                     var sb = new StringBuilder(); object ol = new object();
@@ -1417,7 +1422,7 @@ namespace CommsUnit
                         if (Mono.Ms - Math.Max(linkUp, WlSession.GwHeard) > quietMs) { cut = true; try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } throw new Exception("Connected to " + gw + ", but nothing was heard from it for " + (quietMs >= 60000 ? quietMs / 60000 + " minutes" : quietMs / 1000 + " seconds") + ", so the call was ended. Anything not sent is still in the Outbox."); }
                     }
                     p.WaitForExit(); lock (ol) output = sb.ToString(); lock (patGate) patNow = null;
-                    if (p.ExitCode != 0) { CheckStop(); if (lease != null && lease.Ended != null) throw new Exception("The session ended. " + lease.Ended); }
+                    AntTune.Tripped(ant, swr); if (p.ExitCode != 0) { CheckStop(); if (lease != null && lease.Ended != null) throw new Exception("The session ended. " + lease.Ended); }
                     int got = Count("in") - inBefore, sent = outBefore - Count("out");
                     if (p.ExitCode != 0)
                     {
@@ -1435,10 +1440,11 @@ namespace CommsUnit
                     return new Dictionary<string, object> { { "sent", sent }, { "received", got } };
                 }
             }
-            catch (Exception ex) { try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch (Exception qx) { Noticed.Note(qx); } lastResult = Blocked(ex.Message) ?? ex.Message; OpLog.Result(opId, ex is StoppedException ? "stopped" : lastResult); opId = null; if (direct) Remember(gw, pathId, tuneMhz, false); else if (kind != "telnet" && kind != "po" && box_ == null && !(ex is StoppedException) && !(ex is NoTxException)) History(gw, false, kind); if (!string.IsNullOrEmpty(output) && box_ == null) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
+            catch (Exception ex) { if (ex is AntTune.NoMatch && box_ == null) { bool dir = directCall; AntTune.Again = () => ThreadPool.QueueUserWorkItem(_ => { byHand = true; directCall = dir; try { SendReceive("Try again", pathId, dialUrl, gw); } catch (Exception e2) { Log.Write("Winlink: " + e2.Message); } finally { byHand = false; directCall = false; } }); }
+                try { WlSession.Add("err", Blocked(ex.Message) ?? ex.Message); } catch (Exception qx) { Noticed.Note(qx); } lastResult = Blocked(ex.Message) ?? ex.Message; OpLog.Result(opId, ex is StoppedException ? "stopped" : lastResult); opId = null; if (direct) Remember(gw, pathId, tuneMhz, false); else if (kind != "telnet" && kind != "po" && box_ == null && !(ex is StoppedException) && !(ex is NoTxException)) History(gw, false, kind); if (!string.IsNullOrEmpty(output) && box_ == null) Log.Write("Winlink: Pat said: " + string.Join(" | ", output.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).Reverse().Take(6).Reverse())); throw; }
             finally
             {
-                lock (patGate) patNow = null;
+                lock (patGate) patNow = null; if (swr != null) swr.Stop(); bool stays = ant != null && AntTune.Stays(Str(path, "conn"));
                 if (twoCalls.Length > 0 && kind == "packet" && vara == null && !stopAsked) SayCalls(path, twoCalls);   // and at the end, while the radio is still there
                 if (vara != null) try { WlSession.VaraSummary(); } catch (Exception qx) { Noticed.Note(qx); }
                 if (lease != null) Lend.Return(lease); else if (stopAsked || cut) SignOff(kind, path, vara);
@@ -1447,6 +1453,8 @@ namespace CommsUnit
                 if (shared) try { RadioShare.End(); } catch (Exception ex) { Log.Write("Winlink on the APRS radio: " + ex.Message); }
                 // 3.32: a shared radio goes back to its home frequency after Winlink borrowed it
                 try { WlSession.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
+                if (ant != null) { ant.Own.Blocked = false; try { AntTune.Left(ant); } catch (Exception qx) { Noticed.Note(qx); } }
+                if (stays) { wasMode = null; homeMhz = 0; }   // 3.93.0: a radio CommsUnit tunes the antenna for stays where it is, in receive
                 if (wasMode != null) try { var e = tunedOwn.Cat.Restore(wasMode); if (e != null) { Log.Write("Winlink: " + e); WlSession.Add("err", "After the session " + e); } } catch (Exception qx) { Noticed.Note(qx); }
                 bool back = true;
                 if (tunedOwn != null && homeMhz > 0) try { back = tunedOwn.Tune(homeMhz); if (!back) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch (Exception qx) { Noticed.Note(qx); }

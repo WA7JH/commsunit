@@ -162,6 +162,8 @@ namespace CommsUnit
         // 3.30: every connection has a name its owner chose, used everywhere it shows; no two alike (APRS's included)
         public static string AprsName { get { var n = (Settings.Get("aprsConnName") ?? "").Trim(); return n.Length > 0 ? n : "APRS radio"; } }
         static string NameKey(string n) { return System.Text.RegularExpressions.Regex.Replace((n ?? "").Trim().ToLowerInvariant(), @"\s+", " "); }
+        // Where the radio says it can transmit, kept without restarting the connection
+        public static void SetRanges(string id, string v) { var l = List(); var c = l.FirstOrDefault(x => S(x, "id") == id); if (c == null || S(c, "txRanges") == v) return; c["txRanges"] = v; Settings.Set("connections", Program.Json.Serialize(l)); }
         public static void SetAprsName(string name)
         {
             name = (name ?? "").Trim(); if (name.Length == 0) throw new Exception("Give the connection a name.");
@@ -199,6 +201,7 @@ namespace CommsUnit
                 Shape(c);
             }
             var clash = DeviceClash((System.Collections.IEnumerable)list); if (clash != null) throw new Exception(clash);
+            try { AntTune.Saving((System.Collections.IEnumerable)list); } catch (Exception qx) { Noticed.Note(qx); }
             Settings.Set("connections", Program.Json.Serialize(list)); DeviceWatch.Saved(); if (!WlMail.Busy) WlSession.Free(WlSession.HeldBy, true);
             DataLinks.Reload();
         }
@@ -835,7 +838,7 @@ namespace CommsUnit
                 }
             }) { IsBackground = true, Name = "tonetest" }.Start();
         }
-        static string Fk(string com) { return Devices.Fake && !com.StartsWith("/") ? "file:/tmp/conntest.cat" : com; }
+        static string Fk(string com) { return Devices.Fake && !com.StartsWith("/") && !com.StartsWith("tcp:") ? "file:/tmp/conntest.cat" : com; }
         // USB-D below 30 MHz, FM-D above, for a test; returns how the radio was set, to put it back (null when it can't be asked).
         static CatPtt.RigMode DataModeFor(CatPtt cat)
         {
@@ -930,6 +933,7 @@ namespace CommsUnit
                 {
                     double mhz = cat.ReadFreq();
                     if (mhz <= 0) { r["ok"] = false; r["detail"] = "The radio didn't answer: " + cat.TuneError; return; }
+                    if (proto == "icom") { var rg = cat.TxRanges(); if (rg != null) r["ranges"] = AntTune.Pack(rg); }   // 3.93.0: read without transmitting
                     r["ok"] = true; r["mhz"] = mhz; r["detail"] = "The radio is on " + mhz.ToString("0.000###", ci) + " MHz." + (cat.TuneError != null ? " Note: " + cat.TuneError : "");
                 }
                 finally { cat.Close(); }
@@ -979,7 +983,7 @@ namespace CommsUnit
         public class PttOwner
         {
             public string ConnId, Method, Port, Proto; public int Baud; public string Civ; public int Channel = -1;
-            System.IO.Ports.SerialPort sp; CatPtt cat; object holder; public long PacketUntil;
+            System.IO.Ports.SerialPort sp; CatPtt cat; object holder; public long PacketUntil; public volatile bool Blocked;   // Blocked: a bad SWR, so nothing keys it until the call is over
             // 3.84.0: a radio that only makes calls is opened for a call and let go after it, so WSJT-X and others can have it in
             // between. One that listens all the time (APRS, packet) keeps its port.
             public bool Lazy; readonly object holdGate = new object(); int holds; bool isOpen;
@@ -1019,6 +1023,7 @@ namespace CommsUnit
                 if (on && Lazy) { var e = Open(); if (e != null) { Log.Write("The radio wasn't keyed: " + e); return false; } }
                 lock (this)
                 {
+                    if (on && Blocked) return false;
                     if (on && holder != null && holder != who) return false;
                     var dl = who as VaraLink;
                     if (on && dl == null && All().Any(v => v.ConnId == ConnId && v.Connected)) return false;   // a VARA session owns the radio

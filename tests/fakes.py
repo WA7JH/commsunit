@@ -49,6 +49,68 @@ def buoy():
     return nmea(bits([(21, 6), (0, 2), (993692000, 30), (14, 5)] + text('TEST BUOY', 20) + [(0, 1), (int(-122.4 * 600000), 28), (int(47.55 * 600000), 27), (0, 30), (1, 4), (60, 6), (0, 13)]))
 
 
+class Icom:
+    """An Icom radio that answers CI-V on a TCP port: frequency, mode, tuner, power and meters. swr(mhz, tuned) gives the SWR on the air."""
+    def __init__(self, swr=None):
+        self.mhz, self.mode, self.tuner, self.power, self.ptt = 14.074, [1, 1, 1], 1, 128, False; self.swr = swr or (lambda f, t: 1.2); self.memo = {}; self.log = []; self.air = []; self.tune_s = .3; self.reads = True; self.ranges = [(.1, 74.8)]; self.busy = 0
+        self.ls = socket.socket(); self.ls.bind(('127.0.0.1', 0)); self.ls.listen(4); self.port = self.ls.getsockname()[1]; threading.Thread(target=self._run, daemon=True).start()
+
+    def close(self): self.ls.close()
+    def tunes(self): return self.log.count('tune')
+
+    def _run(self):
+        while True:
+            try: s, _ = self.ls.accept()
+            except OSError: return
+            threading.Thread(target=self._serve, args=(s,), daemon=True).start()
+
+    def _serve(self, s):
+        b = b''
+        while True:
+            try: d = s.recv(4096)
+            except OSError: d = b''
+            if not d: return
+            b += d
+            while b'\xfd' in b:
+                c, b = b.split(b'\xfd', 1); r = self._do(list(c[4:]))
+                try: s.sendall(b'\xfe\xfe\xe0\x94' + bytes(r) + b'\xfd')
+                except OSError: return
+
+    @staticmethod
+    def _bcd(mhz): h = f'{round(mhz * 1e6):010d}'; return [int(h[i:i + 2], 16) for i in (8, 6, 4, 2, 0)]
+
+    def _do(self, c):
+        ok, no = [0xFB], [0xFA]; lvl = lambda v: [int(f'{v:04d}'[:2], 16), int(f'{v:04d}'[2:], 16)]
+        if self.tuner == 2 and time.time() > self.busy: self.tuner = 1; self.memo[round(self.mhz, 2)] = True
+        if c[0] == 0x03: return [3] + self._bcd(self.mhz)
+        if c[0] == 0x05: self.mhz = int(''.join(f'{x:02x}' for x in reversed(c[1:6]))) / 1e6; self.log.append('freq'); return ok
+        if c[0] == 0x0F: return [0x0F, 0x10]
+        if c[0] == 0x26:
+            if len(c) > 2: self.mode = c[2:5]; return ok
+            return c[:2] + self.mode
+        if c[:2] == [0x1C, 0]:
+            on = len(c) > 2 and c[2] == 1
+            if on and not self.ptt: self.air.append((round(self.mhz, 4), self.power))
+            self.ptt = on; return ok
+        if c[:2] == [0x1C, 1]:
+            if len(c) == 2: return c + [self.tuner]
+            if c[2] == 2: self.log.append('tune'); self.busy = time.time() + self.tune_s
+            else: self.log.append(f'tuner {c[2]}')
+            self.tuner = c[2]; return ok
+        if c[:2] == [0x14, 0x0A]:
+            if len(c) > 2: self.power = int(f'{c[2]:02x}{c[3]:02x}'); return ok
+            return c + lvl(self.power)
+        if c[0] == 0x15:
+            if not self.reads: return no
+            if c[1] == 0x11: return c + lvl(max(1, self.power * 213 // 255) if self.ptt else 0)
+            if c[1] == 0x12:
+                v = self.swr(self.mhz, self.memo.get(round(self.mhz, 2), False)); return c + lvl(round(48 * (v - 1) / .5 if v <= 1.5 else 48 + 64 * (v - 1.5) if v <= 2 else 80 + 40 * (v - 2)) if self.ptt else 0)
+            return c + lvl(0)
+        if c[:2] == [0x1E, 0]: return c + [int(str(len(self.ranges)), 16)]
+        if c[:2] == [0x1E, 1]: a, z = self.ranges[int(f'{c[2]:02x}') - 1]; return c + self._bcd(a) + [0x2D] + self._bcd(z)
+        return no
+
+
 class ArdopModem:
     """An ARDOP modem on two TCP ports (commands ending in CR; data as a length, ARQ, and bytes), with one gateway in range."""
     def __init__(self, port, burst=False, gateway='W7GW-10'):

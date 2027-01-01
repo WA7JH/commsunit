@@ -1017,6 +1017,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.93.0
+--------------------
+- Antenna tuning before a call, for Icom radios with CAT. It's off until you turn it on: change the
+  radio's connection and pick how its antenna is tuned. Try it into a dummy load first.
+- CommsUnit tunes only when the radio isn't where it was after the last good tune. It checks the SWR
+  at low power, and calls if it's under 3 to 1. Otherwise: NO MATCH! CHECK ANTENNA.
+- The SWR is also watched as each call starts, and a bad one stops the call.
+- CommsUnit can ask an Icom radio where it can transmit, without transmitting, and refuses a Winlink
+  call outside that.
+
 What's new in 3.92.0
 ---------------------
 - Winlink straight between two stations, with no gateway and no internet: Call a station, at the

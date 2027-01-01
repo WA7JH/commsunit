@@ -517,7 +517,7 @@ const CONN = {
     if (k === 'ptt' && !($('#cwPttOk') && $('#cwPttOk').checked)) { toast('Tick the box first: the radio will transmit for a second.', true); return; }
     w.pttOk = k === 'ptt' ? true : w.pttOk;
     w.tests[k] = {running:true}; this.wizRender();
-    try { w.tests[k] = await api('/api/conntest', Object.assign({test:k, id:w.editing ? c.id : ''}, c)); }
+    try { w.tests[k] = await api('/api/conntest', Object.assign({test:k, id:w.editing ? c.id : ''}, c)); if (w.tests[k].ranges) c.txRanges = w.tests[k].ranges; }
     catch(e){ w.tests[k] = {ok:false, detail:e.message}; }
     if (this.wiz === w) this.wizRender(); RAD.soon();
   },
@@ -552,7 +552,8 @@ const CONN = {
     const fn = c.functions.map(f => this.FN[f] + (f === 'winlink' ? ' (' + (c.wlModes || []).map(m => this.MODES[m]).join(', ') + ')' : '')).join(' and ');
     h += `<p style="margin:12px 0 8px">${esc(c.name || 'This connection')}: ${esc(radioName(c.radio) || 'a radio')}, ${esc(F ? F.name.replace(/^The radio's /, 'its ') : '')}, for ${esc(fn)}.</p>`;
     if ((c.modes || []).includes('packet') && c.iface !== 'tnc') h += `<p class="small muted">${c.functions.includes('aprs') ? 'APRS' : 'Packet'} runs in this connection's own Dire Wolf, which CommsUnit starts and keeps running.</p>`;
-    if (c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' && c.functions.includes('winlink')) h += `<p class="small muted">For each Winlink session CommsUnit puts the radio in its data mode (USB-D or FM-D) and on the gateway's frequency, then puts both back the way they were.</p>`;
+    if (c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' && c.functions.includes('winlink')) h += `<p class="small muted">For each Winlink session CommsUnit puts the radio in its data mode (USB-D or FM-D) and on the gateway's frequency${c.tuner && c.functions.length === 1 ? '' : ', then puts both back the way they were'}.</p>`;
+    if (ANT.fits(c, P)) h += ANT.html(c);
     if ((c.modes || []).some(m => /^vara/.test(m))) h += `<label class="check" style="margin:8px 0"><input type="checkbox" id="cwKeep"${c.varaKeep ? ' checked' : ''}> Keep VARA running so other stations can call me</label><p class="hint" style="margin:0 0 8px">Off: CommsUnit opens VARA for a Winlink session or a call and closes it after. While it's closed, nobody can reach this radio by VARA.</p>`;
     for (const k of ['fm', 'hf']) {
       if (!(c.modes || []).includes('vara' + k)) continue;
@@ -626,6 +627,7 @@ const CONN = {
       w.byHand = !!($('[data-cwbyhand]') && $('[data-cwbyhand]').open);
     }
     if (w.step === 6) {
+      if ($('#cwTuner')) { const x = $('#cwTuner').value; if (x) c.tuner = x; else delete c.tuner; }
       if ($('#cwName')) c.name = v('#cwName') || '';
       if ($$('[data-cmode]').length) c.wlModes = $$('[data-cmode]').filter(x => x.checked).map(x => x.dataset.cmode);
       if ($('#cwFm')) { if ($('#cwFm').value) c.fmSystem = $('#cwFm').value; else delete c.fmSystem; }

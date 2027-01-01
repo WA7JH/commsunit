@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.92.0.0")]
+[assembly: AssemblyVersion("3.93.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.92.0.0")]
+[assembly: AssemblyFileVersion("3.93.0.0")]
 
 namespace CommsUnit
 {
@@ -1812,6 +1812,7 @@ namespace CommsUnit
             try { Ais.SaveNow(); } catch (Exception qx) { Noticed.Note(qx); }
             try { Sdr.StopAll(); } catch (Exception qx) { Noticed.Note(qx); }
             try { SdrAprs.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
+            try { AntTune.Quit(); } catch (Exception qx) { Noticed.Note(qx); }   // 3.93.0: before their ports are closed
             try { DataLinks.StopAll(); } catch (Exception qx) { Noticed.Note(qx); }   // 3.33: the connections' own Dire Wolfs and VARAs
             try { IsCache.Save(); } catch (Exception qx) { Noticed.Note(qx); }
             try { RfCache.Save(); } catch (Exception qx) { Noticed.Note(qx); }

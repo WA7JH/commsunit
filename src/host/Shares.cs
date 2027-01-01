@@ -89,7 +89,7 @@ namespace CommsUnit
             List<double[]> l = null; string note = "", why = null; if (sending.Length > 0 || WlMail.Busy) { rangeNote = "The radio is in use, so it wasn't asked where it can transmit."; Changed(); return; }
             var own = DataLinks.OwnerOf(S(Cfg, "conn"));
             if (own == null || own.Cat == null || own.Proto != "icom") why = "CommsUnit can't ask this radio where it can transmit. Test each channel.";
-            else { string e = own.Hold(); if (e != null) why = DataLinks.PttOwner.Busy(e) ? (OtherPrograms.Name ?? "Another program") + " is using the radio, so it wasn't asked where it can transmit." : "The radio's port didn't open, so it wasn't asked where it can transmit."; else try { l = own.Cat.TxRanges(); if (l == null) why = "The radio didn't say where it can transmit. Test each channel."; } finally { own.Free(); } }
+            else { string e = own.Hold(); if (e != null) why = DataLinks.PttOwner.Busy(e) ? (OtherPrograms.Name ?? "Another program") + " is using the radio, so it wasn't asked where it can transmit." : "The radio's port didn't open, so it wasn't asked where it can transmit."; else try { l = own.Cat.TxRanges(); if (l != null) Connections.SetRanges(S(Cfg, "conn"), AntTune.Pack(l)); if (l == null) why = "The radio didn't say where it can transmit. Test each channel."; } finally { own.Free(); } }
             lock (gate)
             {
                 foreach (var c in Plan) { double lo, hi; Edges(c, out lo, out hi); c["tx"] = l == null ? "" : l.Any(r => lo >= r[0] - 1e-9 && hi <= r[1] + 1e-9) ? "yes" : "no"; }
@@ -247,27 +247,28 @@ namespace CommsUnit
             Unlisten(); if (q != null) { lock (gate) q["state"] = "sending"; Tell(q, null); }
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                bool sent = false; string why = "";
+                bool sent = false, noMatch = false; string why = "";
                 foreach (var c in chans)
                 {
                     if (stop) break; why = ""; bool conn = false;
                     try
                     {
-                        Say("Listening on " + Label(c) + ", then calling."); var res = WlMail.SharesSession(Ctx(Label(c)), q == null ? null : Tuple.Create(S(q, "id"), S(c, "to"), S(q, "subject"), S(q, "body"), Files(q)), S(c, "mode"), S(Cfg, "conn"), S(c, "gw"), N(c, "mhz"), S(c, "sb") == "LSB");
+                        Say("Listening on " + Label(c) + ", then calling."); var bx = Ctx(Label(c)); bx.Auto = auto; var res = WlMail.SharesSession(bx, q == null ? null : Tuple.Create(S(q, "id"), S(c, "to"), S(q, "subject"), S(q, "body"), Files(q)), S(c, "mode"), S(Cfg, "conn"), S(c, "gw"), N(c, "mhz"), S(c, "sb") == "LSB");
                         conn = true; sent = q == null || Convert.ToInt32(res["sent"]) > 0; if (!sent) why = "Connected, but the other station didn't take it.";
                     }
-                    catch (Exception ex) { why = ex is WlMail.NoTxException || ex.Message.StartsWith("The channel") || ex.Message.StartsWith("The radio") || ex.Message.StartsWith("Nothing was sent") ? Mask(ex.Message) : stop ? "Stopped." : "No answer."; Log.Write("SHARES: " + Label(c) + ": " + ex.Message); }
+                    catch (Exception ex) { if (ex is AntTune.NoMatch) { noMatch = true; var ch = c; AntTune.Again = () => { NeedOpen(); Run(q, new[] { ch }, false); }; } why = ex is WlMail.NoTxException || ex.Message.StartsWith("The channel") || ex.Message.StartsWith("The radio") || ex.Message.StartsWith("Nothing was sent") ? Mask(ex.Message) : stop ? "Stopped." : "No answer."; Log.Write("SHARES: " + Label(c) + ": " + ex.Message); }
                     string at = DateTime.Now.ToString("HH:mm");
                     lock (gate) { var live = Plan.FirstOrDefault(x => S(x, "id") == S(c, "id")); if (live != null && !stop) { live["test"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm"); live["testOk"] = conn; Cfg["tested"] = conn ? DateTime.Now.ToString("yyyy-MM-dd") : S(Cfg, "tested"); } if (q != null) ((System.Collections.IList)q["tries"]).Add(new Dictionary<string, object> { { "chan", S(c, "id") }, { "at", at }, { "ok", sent }, { "why", why } }); } Save();
                     if (sent) { OpLog.Add("shares", q == null ? "Tested the SHARES channel " + Label(c) + ": it answered" : "SHARES: " + S(q, "fromName") + " to " + S(q, "ch") + ", sent" + (auto ? " (always allowed)" : ""), 0, ""); Say(q == null ? Label(c) + " answered. Nothing was sent." : "Sent on " + Label(c) + "."); break; }
                     if (!stop) OpLog.Add("shares", "SHARES: tried " + S(c, "name") + ", " + (why.Length > 0 ? why.TrimEnd('.').ToLowerInvariant() : "no answer"), 0, "");
-                    if (q != null && !stop) Tell(q, at + ": " + why);
+                    if (q != null && !stop) Tell(q, at + ": " + why); if (noMatch) break;   // the antenna: stop and ask, never the next frequency by itself
                 }
-                sending = ""; if (stop) Say("Stopped. " + (q == null ? "" : "The form is still here.")); else if (!sent) Say((why.Length > 0 ? why : "No answer.") + (q == null ? "" : auto ? " The form is still here. Pick a channel and send it." : " Try the next one."));
+                sending = ""; if (stop) Say("Stopped. " + (q == null ? "" : "The form is still here.")); else if (!sent) Say((why.Length > 0 ? why : "No answer.") + (q == null ? "" : noMatch ? " Check the antenna, then try again or pick another frequency." : auto ? " The form is still here. Pick a channel and send it." : " Try the next one."));
                 if (q != null) { lock (gate) { q["state"] = sent ? "sent" : "ready"; q["sentAt"] = sent ? Jobs.Now() : 0; if (!sent) q["held"] = true; } Tell(q, null); if (!sent && auto) Events.Publish(new Dictionary<string, object> { { "type", "sharesNew" }, { "from", S(q, "fromName") }, { "ch", S(q, "ch") }, { "failed", true } }); } else Changed();
                 Next();
             });
         }
+        public static void StopCall() { if (sending.Length > 0) stop = true; }
         static void WaitThenNext() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(15000); try { Next(); } catch (Exception qx) { Noticed.Note(qx); } }); }
         static List<Tuple<string, byte[]>> Files(Dictionary<string, object> q) { return L(q.ContainsKey("files") ? q["files"] : null).Select(f => Tuple.Create(System.Text.RegularExpressions.Regex.Replace(S(f, "name"), @"[^A-Za-z0-9._ -]", "_"), Convert.FromBase64String(S(f, "b64")))).ToList(); }
 

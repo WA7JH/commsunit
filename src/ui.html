@@ -496,6 +496,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .ncbtn{cursor:pointer;font-weight:600}.ncbtn.held{border-color:var(--accent);color:var(--accent)}.ncbtn.req{border-color:var(--amber-dim)}.ncbtn.release{background:var(--accent);color:#10161B;border-color:var(--accent)}
 .oreq{background:none;border:0}@keyframes oreqpulse{0%,100%{outline-color:var(--accent)}50%{outline-color:rgba(105,190,40,.2)}}
 .notestack{position:fixed;right:16px;bottom:16px;z-index:1900;display:flex;flex-direction:column;gap:8px;max-width:560px}
+#antNote .antbad{color:var(--red);font-size:20px;letter-spacing:.02em}#antNote .antswr{font-size:18px}#antNote .antswr.bad{color:var(--red)}
 .notestack .note{margin:0;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .conv.on{background:var(--raised)}
 .emgbar{position:fixed;left:0;right:0;top:0;z-index:3500;display:none;background:#B3121B;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35);font:600 14px var(--body, system-ui, sans-serif)}
@@ -2614,7 +2615,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
 
   </div>
 </main>
-<div class="notestack"><div class="note warn" id="clkNote" role="status" hidden></div><div class="note tip ncnote" id="ncNote" hidden></div><div class="note tip gwnote" id="gwNote" hidden></div></div>
+<div class="notestack"><div class="note" id="antNote" role="alert" hidden></div><div class="note warn" id="clkNote" role="status" hidden></div><div class="note tip ncnote" id="ncNote" hidden></div><div class="note tip gwnote" id="gwNote" hidden></div></div>
 <div class="emgbar" id="emgBar" role="alert" aria-live="assertive"><div class="row1"><span class="lamp" aria-hidden="true"></span><div class="who" id="emgWho"></div><button id="emgSilence">Silence alarm</button></div></div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -3034,6 +3035,7 @@ function connectEvents(){
     if (ev.type === 'oplog'){ OPR.onLog(ev.e); return; }
     if (ev.type === 'incident'){ INCM.set(ev.state); return; }
     if (ev.type === 'shares'){ clearTimeout(SHR.t); SHR.t = setTimeout(() => SHR.load(), 150); return; }
+    if (ev.type === 'antTune'){ ANT.set(ev.tune); return; }
     if (ev.type === 'sharesSaid'){ SHR.onSaid(ev); return; }
     if (ev.type === 'sharesNew'){ SHR.onNew(ev); return; }
     if (ev.type === 'wlsess'){ WLM.sessLine(ev.line); return; }
@@ -6899,7 +6901,7 @@ const CONN = {
     if (k === 'ptt' && !($('#cwPttOk') && $('#cwPttOk').checked)) { toast('Tick the box first: the radio will transmit for a second.', true); return; }
     w.pttOk = k === 'ptt' ? true : w.pttOk;
     w.tests[k] = {running:true}; this.wizRender();
-    try { w.tests[k] = await api('/api/conntest', Object.assign({test:k, id:w.editing ? c.id : ''}, c)); }
+    try { w.tests[k] = await api('/api/conntest', Object.assign({test:k, id:w.editing ? c.id : ''}, c)); if (w.tests[k].ranges) c.txRanges = w.tests[k].ranges; }
     catch(e){ w.tests[k] = {ok:false, detail:e.message}; }
     if (this.wiz === w) this.wizRender(); RAD.soon();
   },
@@ -6934,7 +6936,8 @@ const CONN = {
     const fn = c.functions.map(f => this.FN[f] + (f === 'winlink' ? ' (' + (c.wlModes || []).map(m => this.MODES[m]).join(', ') + ')' : '')).join(' and ');
     h += `<p style="margin:12px 0 8px">${esc(c.name || 'This connection')}: ${esc(radioName(c.radio) || 'a radio')}, ${esc(F ? F.name.replace(/^The radio's /, 'its ') : '')}, for ${esc(fn)}.</p>`;
     if ((c.modes || []).includes('packet') && c.iface !== 'tnc') h += `<p class="small muted">${c.functions.includes('aprs') ? 'APRS' : 'Packet'} runs in this connection's own Dire Wolf, which CommsUnit starts and keeps running.</p>`;
-    if (c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' && c.functions.includes('winlink')) h += `<p class="small muted">For each Winlink session CommsUnit puts the radio in its data mode (USB-D or FM-D) and on the gateway's frequency, then puts both back the way they were.</p>`;
+    if (c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' && c.functions.includes('winlink')) h += `<p class="small muted">For each Winlink session CommsUnit puts the radio in its data mode (USB-D or FM-D) and on the gateway's frequency${c.tuner && c.functions.length === 1 ? '' : ', then puts both back the way they were'}.</p>`;
+    if (ANT.fits(c, P)) h += ANT.html(c);
     if ((c.modes || []).some(m => /^vara/.test(m))) h += `<label class="check" style="margin:8px 0"><input type="checkbox" id="cwKeep"${c.varaKeep ? ' checked' : ''}> Keep VARA running so other stations can call me</label><p class="hint" style="margin:0 0 8px">Off: CommsUnit opens VARA for a Winlink session or a call and closes it after. While it's closed, nobody can reach this radio by VARA.</p>`;
     for (const k of ['fm', 'hf']) {
       if (!(c.modes || []).includes('vara' + k)) continue;
@@ -7008,6 +7011,7 @@ const CONN = {
       w.byHand = !!($('[data-cwbyhand]') && $('[data-cwbyhand]').open);
     }
     if (w.step === 6) {
+      if ($('#cwTuner')) { const x = $('#cwTuner').value; if (x) c.tuner = x; else delete c.tuner; }
       if ($('#cwName')) c.name = v('#cwName') || '';
       if ($$('[data-cmode]').length) c.wlModes = $$('[data-cmode]').filter(x => x.checked).map(x => x.dataset.cmode);
       if ($('#cwFm')) { if ($('#cwFm').value) c.fmSystem = $('#cwFm').value; else delete c.fmSystem; }
@@ -13551,6 +13555,45 @@ $('#mapLays').addEventListener('change', e => { const l = e.target.dataset.over;
 // The ring goes on here, not in MAP.icon, because other projects copy that one.
 { const i0 = MAP.icon; MAP.icon = function(e){ const ic = i0.call(this, e), o = ic.options; if (e.layer) { o.className += ' lay'; o.html = this.layRing(e.layer, o.iconSize[0]) + this.layLab(e.layer, o.html); } return ic; }; }
 { const s0 = MAP.show; MAP.show = async function(){ await s0.call(this); ARAD.render(); }; }
+// 3.93.0: antenna tuning before a call by radio. A notice at the corner of every page while it runs, and NO MATCH! CHECK ANTENNA when it can't.
+const ANT = {
+  d:null,
+  KIND:[['', 'No tuning needed'], ['in', 'The radio\'s own tuner'], ['sock', 'An Icom tuner on the radio\'s tuner socket'], ['auto', 'Another automatic tuner'], ['hand', 'By hand'], ['none', 'No tuner: just check the SWR']],
+  HINT:{'':'CommsUnit never tunes or checks the antenna of this radio.', in:'Before a call on a new frequency, CommsUnit starts the radio\'s tuner, then checks the SWR.', sock:'Like the radio\'s own tuner: the radio starts it. CommsUnit can\'t see if it\'s changed by hand.', auto:'CommsUnit sends a low-power tone for up to 15 seconds while the tuner works, and watches the SWR.', hand:'CommsUnit waits while you tune, with a low-power tone when you ask for one. Calls that start by themselves don\'t go out until the antenna has been tuned.', none:'For a resonant antenna. A short low-power tone checks the SWR before a call on a new frequency.'},
+  set(t){ this.d = t || null; this.show(); },
+  show(){
+    const el = $('#antNote'), t = this.d; if (!el) return; el.hidden = !t; if (!t) { el.dataset.h = ''; return; }
+    const n = esc(t.radio), b = (a, l, c) => `<button class="btn sm ${c}" type="button" data-ant="${a}">${l}</button>`, row = x => `<span class="row" style="display:inline-flex;gap:8px;flex-wrap:wrap;margin-top:8px">${x}</span>`;
+    const swr = t.swr ? `<b class="antswr${t.high ? ' bad' : ''}">SWR ${esc(t.swr)} to 1</b>` : 'Reading the SWR…';
+    const h = t.state === 'nomatch' ? `<b class="antbad">NO MATCH! CHECK ANTENNA</b><br>${n}: ${esc(t.text)} The radio is in receive.<br>${row(b('again', 'Try again', 'primary') + b('close', 'Close', 'ghost'))}`
+      : t.state === 'hand' ? `<b>Tune the antenna on ${n} by hand.</b>${t.text ? `<br><span class="bad">${esc(t.text)}</span>` : ''}<br>The radio is on the frequency for this call. <b>Transmit low power</b> keys it for up to 30 seconds while you tune. The call goes out if the SWR is under 3 to 1.<br>${row(b('tx', 'Transmit low power', '') + b('done', 'It\'s tuned', 'primary') + b('stop', 'Stop', 'stop'))}`
+      : t.state === 'handtx' ? `<b>${n} is transmitting at low power.</b> ${swr}<br>${row(b('quiet', 'Stop transmitting', '') + b('done', 'It\'s tuned', 'primary') + b('stop', 'Stop', 'stop'))}`
+      : `<b>${esc(t.text)} on ${n}…</b> ${row(b('stop', 'Stop', 'stop'))}`;
+    el.classList.toggle('warn', t.state === 'nomatch'); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+  },
+  async act(a){
+    try { this.set((await api('/api/anttune', {action:a})).tune); } catch(e){ toast(e.message, true); }
+  },
+  // ---- in a connection's editor
+  fits(c, P){ return c.ptt === 'cat' && (c.catProto || 'icom') === 'icom' && c.iface !== 'tnc' && (c.functions || []).includes('winlink') && (!P || P.hf !== false); },
+  where(r){ return (r || '').split(',').filter(Boolean).map(x => x.split('-').map(v => (+v).toFixed(3).replace(/0{1,2}$/, '')).join(' to ')).join(', '); },
+  html(c){
+    const k = c.tuner || '', r = (CONN.wiz || {}).ranges || {};
+    return `<div class="conn-vara" id="cwAnt" style="margin-top:10px"><b>Antenna</b>
+      <div class="fields roomy" style="margin-top:6px"><div class="field"><label class="l" for="cwTuner">How is the antenna tuned?</label><select id="cwTuner">${this.KIND.map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select><span class="hint" id="cwTunerH">${this.HINT[k]}</span></div></div>
+      <div id="cwTunerM"${k ? '' : ' hidden'}><p class="hint" style="margin:6px 0 0">CommsUnit tunes only when the radio isn't where it was after the last good tune. Under 3 to 1 the call goes out. Otherwise nothing is sent and you see <b>NO MATCH! CHECK ANTENNA</b>. The radio then stays on the last frequency it was used on, and goes back to how it was when you quit CommsUnit or remove this connection.</p><p class="hint" style="margin:6px 0 0">Try it into a dummy load first.</p></div>
+      <div class="ctest" style="margin-top:8px"><div><b>Where it can transmit</b><span class="hint" style="display:block" id="cwRanges">${r.bad ? `<span class="bad">${esc(r.bad)}</span>` : c.txRanges ? esc(this.where(c.txRanges)) + ' MHz, says the radio. Calls outside that don\'t go out.' : 'Asks the radio, without transmitting. CommsUnit then refuses a call where the radio can\'t transmit.'}</span></div><button class="btn sm" type="button" data-cwrange>${r.on ? 'Asking…' : c.txRanges ? 'Check again' : 'Check'}</button></div></div>`;
+  },
+  async check(){
+    const w = CONN.wiz, c = w.c; if ((w.ranges || {}).on) return; CONN.collect(); w.ranges = {on:true}; CONN.wizRender(); let bad = '';
+    try { const r = await api('/api/conntest', Object.assign({test:'cat', id:w.editing ? c.id : ''}, c)); if (r.ranges) c.txRanges = r.ranges; else bad = r.ok ? 'The radio didn\'t say where it can transmit.' : r.detail; } catch(e){ bad = e.message; }
+    w.ranges = {bad}; if (CONN.wiz === w) CONN.wizRender();
+  }
+};
+$('#antNote').onclick = e => { const b = e.target.closest('[data-ant]'); if (b) ANT.act(b.dataset.ant); };
+document.addEventListener('change', e => { if (e.target.id !== 'cwTuner') return; const v = e.target.value; $('#cwTunerH').textContent = ANT.HINT[v]; $('#cwTunerM').hidden = !v; });
+document.addEventListener('click', e => { if (e.target.closest('[data-cwrange]')) ANT.check(); });
+api('/api/anttune').then(r => ANT.set(r.tune)).catch(QUIET);
 const SDRUI = {
   st:null,
   async load(){ try { this.st = await api('/api/sdr'); } catch(e){ return; } this.renderList(); this.renderAll(); this.renderBox('adsb'); this.renderBox('ais'); this.renderAprs(); try { CFM.roll(); CFM.status(); CONN.render(); } catch(e){ QUIET(e); } },

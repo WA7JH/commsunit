@@ -25,7 +25,7 @@ namespace CommsUnit
         static List<Dictionary<string, object>> Radios() { return WlMail.Paths().Where(p => p.ContainsKey("conn") && !p.ContainsKey("far") && Kinds.Contains(S(p, "kind"))).ToList(); }
 
         // ---- the station with the radio
-        class Loan { public string Id, Conn, Kind, To, ToName, Who, State = "asking", Why = ""; public double Mhz; public int Port; public VaraLink Modem; public DataLinks.PttOwner Own; public CatPtt.RigMode Mode; public double Home; public long Seen = Mono.Ms, Since = Mono.Ms; public bool Held; public Tun[] T = new Tun[2]; }
+        class Loan { public string Id, Conn, Kind, To, ToName, Who, State = "asking", Why = ""; public double Mhz; public int Port; public VaraLink Modem; public DataLinks.PttOwner Own; public CatPtt.RigMode Mode; public double Home; public long Seen = Mono.Ms, Since = Mono.Ms; public bool Held; public AntTune.Call Ant; public AntTune.Watcher Swr; public Tun[] T = new Tun[2]; }
         static Loan loan;
         public static object ForLinks()
         {
@@ -74,9 +74,14 @@ namespace CommsUnit
                 l.Own = DataLinks.OwnerOf(l.Conn); if (l.Own != null) { var pe = l.Own.Hold(); if (pe != null) { l.Own = null; throw new Exception(DataLinks.PttOwner.Busy(pe) ? (OtherPrograms.Name ?? "Another program") + " is using the radio there." : "The radio there didn't open: " + pe); } }
                 if (l.Own != null && l.Own.CanTune)
                 {
-                    if (l.Own.Cat != null) { l.Home = l.Own.Cat.ReadFreq(); if (l.Own.Cat.CanMode) l.Mode = l.Own.Cat.ReadMode(); } double hm = Connections.HomeMhz(l.Conn); if (hm > 0) l.Home = hm;
+                    if (l.Own.Cat != null) { l.Home = l.Own.Cat.ReadFreq(); if (l.Own.Cat.CanMode) l.Mode = l.Own.Cat.ReadMode(); } double hm = Connections.HomeMhz(l.Conn); if (hm > 0) l.Home = hm; if (l.Own.Cat != null) l.Ant = AntTune.Before(l.Conn, l.Own, l.Mhz, true, t => { }, () => { if (loan != l) throw new Exception("Stopped."); });
                     if (!l.Own.Tune(l.Mhz)) throw new Exception("The radio there wasn't tuned. " + (l.Own.TuneError ?? "")); if (l.Mode != null) { var e = l.Own.Cat.DataMode(l.Kind == "varafm", l.Mode); if (e != null) throw new Exception("The radio there: " + e); }
                     Thread.Sleep(1200);
+                }
+                if (l.Ant != null)
+                {
+                    if (!l.Ant.Same) { Thread.Sleep(Devices.Fake ? 200 : 4000); for (int i = 0; i < 60 && l.Modem.Busy && loan == l; i++) Thread.Sleep(1000); if (l.Modem.Busy) throw new Exception("The channel is busy, so the antenna there wasn't tuned."); }
+                    AntTune.Ready(l.Ant, l.Mhz); l.Swr = AntTune.Watch(l.Ant, () => End(l, "NO MATCH! CHECK ANTENNA at the station with the radio: the SWR was too high."));
                 }
                 if (loan != l) return; l.Port = l.Modem.BeginProxy(); l.Seen = Mono.Ms; l.State = "ok";
                 OpLog.Add("lend", l.ToName + " started using " + l.Modem.Name + (l.Who.Length > 0 ? " (" + l.Who + ")" : ""), l.Mhz, l.Modem.Label); Changed();
@@ -90,7 +95,7 @@ namespace CommsUnit
             {
                 try { if (l.Modem != null && l.Port > 0) { l.Modem.Hangup(); for (int i = 0; i < 40 && l.Modem.Connected; i++) Thread.Sleep(250); if (l.Modem.Connected) l.Modem.Send("ABORT"); l.Modem.EndProxy(); } if (l.Modem != null) l.Modem.Release(); } catch (Exception qx) { Noticed.Note(qx); }
                 try { if (l.Own != null && l.Own.CanTune) { if (l.Mode != null) l.Own.Cat.Restore(l.Mode); if (l.Home > 0) l.Own.Tune(l.Home); } } catch (Exception qx) { Noticed.Note(qx); }
-                if (l.Own != null) l.Own.Free();
+                if (l.Swr != null) l.Swr.Stop(); if (l.Own != null) { l.Own.Blocked = false; l.Own.Free(); }
                 if (l.Held) WlMail.FreeRadio(); if (was) OpLog.Add("lend", l.ToName + " finished with " + l.Modem.Name + (why.Length > 0 ? ": " + why : ""), 0, ""); Changed();
             });
         }

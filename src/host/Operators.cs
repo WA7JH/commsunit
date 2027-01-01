@@ -312,6 +312,7 @@ namespace CommsUnit
                 case "/api/bulletins": return b.ContainsKey("text") ? d : null;
                 case "/api/aprsnet": return b.ContainsKey("info") ? d : null;
                 case "/api/aprsradios": case "/api/input": case "/api/tone": return S(b, "stop") == "True" || a == "stop" ? null : d;
+                case "/api/anttune": return a == "again" || a == "tx" || a == "done" ? d : null;
                 case "/api/istx": return b.ContainsKey("send") || b.ContainsKey("beaconNow") ? d : null;
                 case "/api/links": return a == "msgVia" ? d : null;
                 case "/api/conntest": return S(b, "test") == "ptt" ? d : null;

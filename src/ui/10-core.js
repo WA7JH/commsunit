@@ -163,6 +163,7 @@ function connectEvents(){
     if (ev.type === 'oplog'){ OPR.onLog(ev.e); return; }
     if (ev.type === 'incident'){ INCM.set(ev.state); return; }
     if (ev.type === 'shares'){ clearTimeout(SHR.t); SHR.t = setTimeout(() => SHR.load(), 150); return; }
+    if (ev.type === 'antTune'){ ANT.set(ev.tune); return; }
     if (ev.type === 'sharesSaid'){ SHR.onSaid(ev); return; }
     if (ev.type === 'sharesNew'){ SHR.onNew(ev); return; }
     if (ev.type === 'wlsess'){ WLM.sessLine(ev.line); return; }

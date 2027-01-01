@@ -11,7 +11,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fakes import ArdopModem, Fakes, SHIP, bits, buoy, nmea, ship_static
+from fakes import ArdopModem, Fakes, Icom, SHIP, bits, buoy, nmea, ship_static
 
 EXE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'build/CommsUnit.exe')
 ONLY = sys.argv[2] if len(sys.argv) > 2 else ''
@@ -1920,6 +1920,48 @@ def main(browser, a, b):
             for c in (x, y): c.stop(); c.log.close()
 
     if os.name != 'nt':   # its pretend Pat is a shell script
+        @check('antenna tuning: only when something changed, NO MATCH stops the call, and the radio goes back at the end')
+        def _():
+            good = lambda f, tuned: 1.3 if tuned else 6.0; r = Icom(good); c = Copy('ant', 'W7TST-1'); pat = os.path.join(c.dir, 'pat'); py = os.path.join(c.dir, 'pat.py'); open(py, 'w').write(PAT_ARDOP); open(pat, 'w').write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(pat, 0o755); m = None
+            conn = {'id': 'hf1', 'name': 'IC-7300', 'radio': 'ic7300', 'iface': 'sound', 'ptt': 'cat', 'catProto': 'icom', 'civ': '94', 'pttPort': f'tcp:{r.port}', 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}
+            last = lambda: c.api('/api/winlink')['lastResult'] or ''; ant = lambda **b: c.api('/api/anttune', b or None)['tune']; calls_ = lambda: len([l for l in m.log if l.startswith('ARQCALL')])
+            def call(khz, want, n=1):
+                k = len(r.air); wait(lambda: not c.api('/api/winlink')['busy'], 'still busy'); c.api('/api/winlink', {'action': 'mail', 'op': 'connect', 'args': {'path': 'ardop:hf1', 'url': f'ardop:///W7GW-10?freq={khz}', 'gw': 'W7GW-10'}}); time.sleep(.3)
+                wait(lambda: not c.api('/api/winlink')['busy'] and want in last(), f'{khz}: not {want}', 40); return r.air[k:]
+            try:
+                c.api('/api/connections', {'list': [conn]}); m = ArdopModem(c.api('/api/connections')['status']['hf1:ardop']['port']); c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'patPath': pat, 'auto': '0'}); c.api('/api/winlink', {'action': 'setPassword', 'password': 'SECRET12'})
+                # not set up: nothing new, and the radio goes back after the call
+                air = call(7101, 'via W7GW-10'); assert r.tunes() == 0 and all(p == 128 for _, p in air) and r.mhz == 14.074, (r.log, air, r.mhz)
+                # set up: tuned, checked at low power, called at full power, and left there
+                conn['tuner'] = 'in'; c.api('/api/connections', {'list': [conn]}); r.mode = [1, 0, 2]; air = call(7101, 'via W7GW-10'); assert r.tunes() == 1 and air[0] == (7.101, 26) and air[1] == (7.101, 128) and r.power == 128, air; assert r.mhz == 7.101 and r.mode[:2] == [1, 1], 'it did not stay'
+                air = call(7101, 'via W7GW-10'); assert r.tunes() == 1 and all(p == 128 for _, p in air), 'tuned again with nothing changed'
+                r.mhz = 7.2; call(7101, 'via W7GW-10'); assert r.tunes() == 2, 'somebody moved the dial, and it was not tuned'
+                r.tuner = 0; call(7101, 'via W7GW-10'); assert r.tunes() == 3, 'the tuner was off, and it was not tuned'
+                # nothing changed that CommsUnit can see, but the antenna is bad: stopped as the call starts
+                r.swr = lambda f, t: 5.0; k = calls_(); px = c.page(browser); air = call(7101, 'NO MATCH! CHECK ANTENNA'); assert r.tunes() == 3 and not r.ptt and len(air) == 1, (air, r.ptt); assert ant()['state'] == 'nomatch'; wait(lambda: 'NO MATCH! CHECK ANTENNA' in px.inner_text('#antNote'), 'not on the page')
+                if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'nomatch.png')
+                # tuned and still bad, or it can't be read: no call, at low power only
+                k = calls_(); air = call(7101, 'NO MATCH! CHECK ANTENNA'); assert r.tunes() == 4 and calls_() == k and all(p == 26 for _, p in air) and r.power == 128, air; r.reads = False; air = call(7103, 'say what the SWR is'); assert calls_() == k and all(p == 26 for _, p in air); r.reads = True; r.swr = good
+                px.click('[data-ant=again]'); wait(lambda: 'via W7GW-10' in last() and not c.api('/api/winlink')['busy'], f'Try again: {last()}', 40); assert calls_() == k + 1 and not px.is_visible('#antNote')
+                # Stop while it tunes: the tuner is stopped and nothing is sent
+                r.tune_s = 60; k = len(r.air); c.api('/api/winlink', {'action': 'mail', 'op': 'connect', 'args': {'path': 'ardop:hf1', 'url': 'ardop:///W7GW-10?freq=3590', 'gw': 'W7GW-10'}}); wait(lambda: (ant() or {}).get('state') == 'tuning', 'not tuning', 30); wait(lambda: px.is_visible('[data-ant=stop]'), 'no Stop'); px.click('[data-ant=stop]'); wait(lambda: not c.api('/api/winlink')['busy'], 'it did not stop'); assert r.tuner == 0 and len(r.air) == k and ant() is None; r.tune_s = .3
+                # by hand: waits, a tone on request, and then the call
+                conn['tuner'] = 'hand'; c.api('/api/connections', {'list': [conn]}); k = calls_(); c.api('/api/winlink', {'action': 'mail', 'op': 'connect', 'args': {'path': 'ardop:hf1', 'url': 'ardop:///W7GW-10?freq=3591', 'gw': 'W7GW-10'}}); wait(lambda: px.is_visible('[data-ant=tx]'), 'not asked', 30); assert not r.ptt; px.click('[data-ant=tx]'); wait(lambda: 'SWR over 5 to 1' in px.inner_text('#antNote') and r.ptt and r.power == 26, 'no tone')
+                if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'byhand.png')
+                r.swr = lambda f, t: 1.4; wait(lambda: 'SWR 1.4 to 1' in px.inner_text('#antNote'), 'the SWR does not move'); px.click('[data-ant=done]'); wait(lambda: calls_() == k + 1 and not c.api('/api/winlink')['busy'], f'no call: {last()}', 40)
+                # where it can transmit, read without transmitting, and a call outside it
+                r.ranges = [(1.8, 1.999999), (7.0, 7.3)]; k = len(r.air); px.click('#antNote', trial=True) if px.is_visible('#antNote') else None; ev("()=>{go('config');CONN.open(CONN.list.find(c=>c.id===\'hf1\'))}", None, px); ev("()=>{CONN.wiz.step=6;CONN.wizRender()}", None, px); px.wait_for_selector('#cwTuner'); assert px.input_value('#cwTuner') == 'hand'; px.click('[data-cwrange]'); wait(lambda: '7.0 to 7.3 MHz' in px.inner_text('#cwRanges'), px.inner_text('#cwRanges'), 20); px.select_option('#cwTuner', 'in')
+                if os.environ.get('SHOT'): px.locator('#cwAnt').scroll_into_view_if_needed(); px.screenshot(path=os.environ['SHOT'] + 'antenna.png')
+                px.click('[data-cwsave]'); wait(lambda: c.api('/api/connections')['list'][0].get('txRanges') == '1.8-1.999999,7-7.3' and c.api('/api/connections')['list'][0]['tuner'] == 'in', c.api('/api/connections')['list'][0]); assert len(r.air) == k; call(3590, 'can\'t transmit there'); assert len(r.air) == k
+                # the connection is removed: the radio is how it was before the first of these calls. Used by something else since: left alone.
+                call(7101, 'via W7GW-10'); c.api('/api/connections', {'list': []}); assert r.mhz == 14.074 and r.mode[:2] == [1, 0] and r.power == 128, (r.mhz, r.mode)
+                c.api('/api/connections', {'list': [conn]}); r.mhz = 10.136; call(7101, 'via W7GW-10'); r.mhz = 21.3; c.api('/api/connections', {'list': []}); assert r.mhz == 21.3, 'it was moved from where somebody put it'
+                log = open(os.path.join(c.dir, 'studio.log'), encoding='utf-8', errors='replace').read(); assert 'Antenna tuning on IC-7300: no match' in log
+                px.close()
+            finally:
+                if m: m.close()
+                c.stop(); c.log.close(); r.close()
+
         @check('Winlink direct: call a station, let stations call me, and mail to a linked CommsUnit over the link')
         def _():
             import base64, struct; port = {n: free() for n in 'uv'}; lid = {'u': '7' * 16, 'v': '8' * 16}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode(); mo = []

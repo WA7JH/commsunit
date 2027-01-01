@@ -50,7 +50,7 @@ namespace CommsUnit
         public string Protocol, Port; public int Baud = 115200, Channel = 0; byte Civ = 0x94;
         public string CivHex { get { return Civ.ToString("X2"); } }
         public void SetCiv(string hex) { int a; if (!string.IsNullOrEmpty(hex) && int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out a)) Civ = (byte)a; }
-        System.IO.Ports.SerialPort sp; Stream fakeOut; bool again; System.Threading.Timer keepAlive;
+        System.IO.Ports.SerialPort sp; System.Net.Sockets.TcpClient far; Stream fakeOut; bool again; System.Threading.Timer keepAlive;
         readonly object gate = new object(); bool keyed;
         static readonly System.Text.RegularExpressions.Regex PttLine = new System.Text.RegularExpressions.Regex(@"^\s*PTT\s+(\d+)\s*=\s*([01])\s*$");
 
@@ -94,6 +94,7 @@ namespace CommsUnit
             try
             {
                 if (Devices.Fake && Port.StartsWith("file:")) { fakeOut = new FileStream(Port.Substring(5), again ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read); again = true; }
+                else if (Devices.Fake && Port.StartsWith("tcp:")) { far = new System.Net.Sockets.TcpClient("127.0.0.1", int.Parse(Port.Substring(4))) { NoDelay = true }; }   // a pretend radio, for the checks
                 else
                 {
                     // 3.46.2: over USB the TH-D74/D75 ignores the PC until DTR and RTS are on (writes fail with "The semaphore
@@ -184,19 +185,41 @@ namespace CommsUnit
         // older radios use 06 and 1A 06.
         public class RigMode { public double Mhz; public byte Mode, Data, Filt; public bool Cmd26; public string Name { get { return ModeName(Mode, Data); } } }
         static string ModeName(byte m, byte d) { string n = m == 0 ? "LSB" : m == 1 ? "USB" : m == 2 ? "AM" : m == 3 ? "CW" : m == 4 ? "RTTY" : m == 5 ? "FM" : m == 7 ? "CW-R" : m == 8 ? "RTTY-R" : "mode " + m.ToString("X2"); return n + (d > 0 ? "-D" : ""); }
-        public bool CanMode { get { return Protocol == "icom" && sp != null; } }
+        public bool CanMode { get { return Protocol == "icom" && Up; } }
+        public bool Keyed { get { return keyed; } }
+        // The radio's port, read and emptied the same way whether it's a COM port or the checks' pretend radio
+        bool Up { get { return far != null || (sp != null && sp.IsOpen); } }
+        int Waiting() { return far != null ? far.Available : sp.BytesToRead; }
+        int Take(byte[] b) { return far != null ? far.GetStream().Read(b, 0, b.Length) : sp.Read(b, 0, b.Length); }
+        void Empty() { try { if (far != null) { while (far.Available > 0) far.GetStream().Read(new byte[256], 0, 256); } else sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); } }
+        // 3.93.0: antenna tuning. The tuner (0 off, 1 on, 2 tuning, -1 doesn't say), the transmit power (0 to 255, -1 only reads it),
+        // and the SWR while transmitting, by itself so it takes as little of the radio's time as possible.
+        public int Tuner() { var a = Civ1(600, 0x1C, 0x01); return a != null && a.Length >= 3 && a[0] == 0x1C && a[1] == 0x01 && a[2] <= 2 ? a[2] : -1; }
+        public bool TunerSet(int v) { var a = Civ1(800, 0x1C, 0x01, (byte)v); return a != null && a[0] == 0xFB; }
+        public int Power(int set)
+        {
+            if (set >= 0) { set = Math.Min(255, set); var s = Civ1(800, 0x14, 0x0A, (byte)(set / 100), (byte)(set / 10 % 10 << 4 | set % 10)); return s != null && s[0] == 0xFB ? set : -1; }
+            var a = Civ1(600, 0x14, 0x0A); return a != null && a.Length >= 4 && a[0] == 0x14 && a[1] == 0x0A ? Level(a) : -1;
+        }
+        static int Level(byte[] a) { return (a[2] >> 4) * 1000 + (a[2] & 15) * 100 + (a[3] >> 4) * 10 + (a[3] & 15); }
+        public double Swr()
+        {
+            var p = Civ1(120, 0x15, 0x11); if (p == null || p.Length < 4 || p[0] != 0x15 || p[1] != 0x11 || Level(p) == 0) return -1;   // no power out, so no SWR to read
+            var a = Civ1(120, 0x15, 0x12); return a == null || a.Length < 4 || a[0] != 0x15 || a[1] != 0x12 ? -1 : SwrOf(Level(a));
+        }
+        static double SwrOf(int v) { if (v > 120) return 3 + (v - 120) / 40.0; double[] x = { 0, 48, 80, 120 }, y = { 1, 1.5, 2, 3 }; for (int i = 1; i < 4; i++) if (v <= x[i]) return y[i - 1] + (v - x[i - 1]) * (y[i] - y[i - 1]) / (x[i] - x[i - 1]); return 3; }
         // Sends a CI-V command and returns the radio's answer (from the command byte on), { FB } or { FA }, or null.
         byte[] Civ1(int ms, params byte[] cmd)
         {
             lock (gate)
             {
-                if (sp == null || !sp.IsOpen) return null;
-                try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
+                if (!Up) return null;
+                Empty();
                 Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0 }.Concat(cmd).Concat(new byte[] { 0xFD }).ToArray());
                 var buf = new List<byte>(); var until = Stopwatch.StartNew();
                 while (until.ElapsedMilliseconds < ms)
                 {
-                    try { int n = sp.BytesToRead; if (n > 0) { var t = new byte[n]; n = sp.Read(t, 0, n); buf.AddRange(t.Take(n)); } } catch { return null; }
+                    try { int n = Waiting(); if (n > 0) { var t = new byte[n]; n = Take(t); buf.AddRange(t.Take(n)); } } catch { return null; }
                     for (int i = 0; i + 5 < buf.Count; i++)
                     {
                         if (buf[i] != 0xFE || buf[i + 1] != 0xFE || buf[i + 2] != 0xE0 || buf[i + 3] != Civ) continue;   // our own echo, or meant for others
@@ -258,23 +281,23 @@ namespace CommsUnit
             int po = M(0x11), sw = M(0x12), alc = M(0x13); if (po < 0 && sw < 0 && alc < 0) return null;
             Func<double, double[], double[], double> I = (v, x, y) => { for (int i = 1; i < x.Length; i++) if (v <= x[i]) return y[i - 1] + (v - x[i - 1]) * (y[i] - y[i - 1]) / (x[i] - x[i - 1]); return y[y.Length - 1]; };
             return new Dictionary<string, object> { { "power", po < 0 ? null : (object)(int)Math.Round(I(po, new double[] { 0, 143, 213 }, new double[] { 0, 50, 100 })) },
-                { "swr", sw < 0 ? null : (object)Math.Round(sw > 120 ? 3 + (sw - 120) / 40.0 : I(sw, new double[] { 0, 48, 80, 120 }, new double[] { 1, 1.5, 2, 3 }), 1) },
+                { "swr", sw < 0 ? null : (object)Math.Round(SwrOf(sw), 1) },
                 { "alc", alc < 0 ? null : (object)(int)Math.Round(Math.Min(120, alc) / 1.2) } };
         }
 
         // Reads an Icom radio's duplex setting over CI-V. -1 when it can't tell (no answer, or a test port).
         int IcomDuplex()
         {
-            if (sp == null) return -1;
+            if (!Up) return -1;
             try
             {
-                try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
+                Empty();
                 Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x0F, 0xFD });
                 var buf = new List<byte>(); var until = Mono.Utc.AddMilliseconds(600);
                 while (Mono.Utc < until)
                 {
-                    int n = 0; try { n = sp.BytesToRead; } catch (Exception qx) { Noticed.Note(qx); }
-                    if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); for (int i = 0; i < got; i++) buf.Add(tmp[i]); }
+                    int n = 0; try { n = Waiting(); } catch (Exception qx) { Noticed.Note(qx); }
+                    if (n > 0) { var tmp = new byte[n]; int got = Take(tmp); for (int i = 0; i < got; i++) buf.Add(tmp[i]); }
                     for (int i = 0; i + 6 < buf.Count + 1 && i + 6 <= buf.Count; i++)
                         if (buf[i] == 0xFE && buf[i + 1] == 0xFE && buf[i + 2] == 0xE0 && buf[i + 3] == Civ && buf[i + 4] == 0x0F && i + 6 < buf.Count && buf[i + 6] == 0xFD) return buf[i + 5];
                     Thread.Sleep(30);
@@ -408,7 +431,7 @@ namespace CommsUnit
         {
             TuneError = null;
             if (fakeOut != null) return 145.05;
-            if (sp == null || !sp.IsOpen) { TuneError = "the port isn't open."; return 0; }
+            if (!Up) { TuneError = "the port isn't open."; return 0; }
             var ci = System.Globalization.CultureInfo.InvariantCulture;
             try
             {
@@ -445,14 +468,14 @@ namespace CommsUnit
                 }
                 lock (gate)
                 {
-                    try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
+                    Empty();
                     if (Protocol == "icom")
                     {
                         Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0, 0x03, 0xFD });
                         var buf = new List<byte>(); var until = Mono.Utc.AddMilliseconds(1000);
                         while (Mono.Utc < until)
                         {
-                            int n = sp.BytesToRead; if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); buf.AddRange(tmp.Take(got)); }
+                            int n = Waiting(); if (n > 0) { var tmp = new byte[n]; int got = Take(tmp); buf.AddRange(tmp.Take(got)); }
                             for (int i = 0; i + 10 < buf.Count; i++)
                                 if (buf[i] == 0xFE && buf[i + 1] == 0xFE && buf[i + 2] == 0xE0 && buf[i + 4] == 0x03 && buf[i + 10] == 0xFD)
                                 {
@@ -483,8 +506,8 @@ namespace CommsUnit
         // edges). null when it doesn't say.
         public List<double[]> TxRanges()
         {
-            if (Devices.Fake) { var t = Settings.Get("testTxRanges"); return string.IsNullOrEmpty(t) ? null : t.Split(',').Select(x => x.Split('-').Select(y => double.Parse(y, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToList(); }
-            if (Protocol != "icom" || sp == null || !sp.IsOpen) return null;
+            if (Devices.Fake && far == null) { var t = Settings.Get("testTxRanges"); return string.IsNullOrEmpty(t) ? null : t.Split(',').Select(x => x.Split('-').Select(y => double.Parse(y, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToList(); }
+            if (Protocol != "icom" || !Up) return null;
             lock (gate)
                 try
                 {
@@ -498,11 +521,11 @@ namespace CommsUnit
         // One question and its answer: the command byte and what follows it, without the addresses
         byte[] IcomAsk(int least, params byte[] q)
         {
-            try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
+            Empty();
             Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0 }.Concat(q).Concat(new byte[] { 0xFD }).ToArray()); var buf = new List<byte>(); var until = Mono.Utc.AddMilliseconds(1000);
             while (Mono.Utc < until)
             {
-                int n = sp.BytesToRead; if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); buf.AddRange(tmp.Take(got)); }
+                int n = Waiting(); if (n > 0) { var tmp = new byte[n]; int got = Take(tmp); buf.AddRange(tmp.Take(got)); }
                 for (int i = 0; i + 5 < buf.Count; i++)
                     if (buf[i] == 0xFE && buf[i + 1] == 0xFE && buf[i + 2] == 0xE0 && buf[i + 3] == Civ) { int end = buf.IndexOf(0xFD, i + 4); if (end < 0) break; if (buf[i + 4] == 0xFA) return null; if (buf[i + 4] == q[0]) { var r = buf.GetRange(i + 4, end - i - 4).ToArray(); return r.Length >= least ? r : null; } }
                 Thread.Sleep(30);
@@ -515,6 +538,7 @@ namespace CommsUnit
             try
             {
                 if (fakeOut != null) { fakeOut.Write(b, 0, b.Length); fakeOut.Flush(); }
+                else if (far != null) far.GetStream().Write(b, 0, b.Length);
                 else if (sp != null && sp.IsOpen) sp.Write(b, 0, b.Length);
             }
             catch (Exception ex) { Log.Write("CAT PTT write failed: " + ex.Message); }
@@ -526,10 +550,11 @@ namespace CommsUnit
             keepAlive = null;
             lock (gate)
             {
-                if (sp != null || fakeOut != null) { Key(false); Thread.Sleep(50); }   // always leave the radio unkeyed
+                if (sp != null || fakeOut != null || far != null) { Key(false); Thread.Sleep(50); }   // always leave the radio unkeyed
                 try { if (sp != null) sp.Close(); } catch (Exception qx) { Noticed.Note(qx); }
                 try { if (fakeOut != null) fakeOut.Close(); } catch (Exception qx) { Noticed.Note(qx); }
-                sp = null; fakeOut = null;
+                try { if (far != null) far.Close(); } catch (Exception qx) { Noticed.Note(qx); }
+                sp = null; fakeOut = null; far = null;
             }
         }
     }
