@@ -956,6 +956,15 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .wxlist .wxf{display:flex;align-items:center;gap:14px;padding:9px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);flex-wrap:wrap}
 .wxlist .grad{display:inline-block;width:120px;height:8px;border-radius:4px;vertical-align:1px;margin:0 6px}
 .wxlist .wxf button{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}
+.icbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px 16px;margin-bottom:14px}.icbar .l{display:block}.icbar input[type=search],.icown input[type=date]{height:38px;box-sizing:border-box;padding:0 10px;border:1px solid var(--line2);border-radius:6px;background:var(--well);color:var(--ink);font:inherit;color-scheme:dark light}#icSide .mlx{border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer}.icbar #icInc{min-width:240px;max-width:100%}.icviews{display:flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}.icviews button{min-height:38px;padding:0 16px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}.icviews [aria-pressed=true]{background:var(--well);font-weight:600;box-shadow:inset 0 -3px 0 var(--accent)}.icright{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+#icRows{margin-bottom:14px;padding:12px 16px}#icRows[hidden],#icSide[hidden]{display:none}.icshow{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px;margin-top:8px}
+.icwrap{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px}#icCal{flex:999 1 520px;min-width:0;overflow-x:auto;border:1px solid var(--line);border-radius:9px;background:var(--panel)}#icSide{flex:1 1 280px;min-width:0;box-sizing:border-box;padding:14px 16px;border:1px solid var(--line2);border-radius:9px;background:var(--panel)}
+.ichead,.icrow{display:grid;border-bottom:1px solid var(--line)}.ichead>div{padding:10px 12px;border-left:1px solid var(--line)}.ichead>div:first-child,.icrow>div:first-child{border-left:0;padding:10px 14px;align-self:center}.ichead .now,.iccell.now{background:color-mix(in srgb,var(--accent) 12%,transparent)}.ichead i{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--accent);color:#0A1422}
+.icgrid h3{margin:0;padding:14px 14px 8px;border-bottom:1px solid var(--line);font-size:15px}.icgrid h3 span{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}.iccell{padding:6px;border-left:1px solid var(--line);min-width:0}.iccell button{width:100%;min-height:50px;padding:6px 10px;border:1px dashed var(--line2);border-radius:6px;background:none;color:var(--ink);font:inherit;line-height:1.3;text-align:left;cursor:pointer;overflow-wrap:anywhere}.iccell b,.iccell span{display:block}.iccell span{font-size:12.5px;opacity:.9}.iccell .none{color:var(--muted)}
+.iccell .sent{border:1px solid #45D0B0;background:#174A43;color:#E6FBF6}.iccell .draft{border-color:#F0B03C;background:#3A2F16;color:#FBE3B3}.iccell .doc{border:1px solid #7FA8F5;background:#24407A;color:#EAF1FF}.iccell .due{border-color:#F0B03C}.iccell .on{box-shadow:0 0 0 2px var(--ink)}
+.icline{display:flex;flex-wrap:wrap;gap:3px 16px;width:100%;min-height:44px;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.icline b{flex:1 1 220px}.icline.on,.icline:hover{background:var(--well)}#icSide .icline{padding:8px 0}
+.ictop{display:flex;gap:10px;justify-content:space-between}.ictop h2{margin:0;font-size:18px}.ictop .mlx{align-self:start;min-width:36px;min-height:36px}#icSide img{display:block;width:100%;max-height:340px;object-fit:contain;margin:10px 0;border-radius:4px;background:#fff}#icSide dl{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 10px;margin:12px 0;font-size:13.5px}#icSide dt{color:var(--muted)}#icSide dd{margin:0;overflow-wrap:anywhere}.ichist{padding:10px 0;border-top:1px solid var(--line);font-size:13px}.icacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.icdrop{display:flex;flex-direction:column;align-items:center;gap:6px;padding:34px 18px;border:2px dashed var(--line2);border-radius:9px;background:var(--well);text-align:center;cursor:pointer}.icdrop.over,.icdrop:focus-within{border-color:var(--accent)}.icdrop input{position:absolute;opacity:0;width:1px;height:1px}.icper{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 10px}.icper button{padding:8px 12px;border:2px solid var(--line2);border-radius:6px;background:var(--well);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.icper [aria-pressed=true]{border-color:var(--accent)}.icper b,.icper span{display:block}.icper span{font-size:12.5px}.icown{gap:8px;flex-wrap:wrap}.icown input{width:auto;max-width:150px}
 .evring{pointer-events:none}.evring span{display:block;width:100%;height:100%;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));filter:drop-shadow(0 0 1px #0A1422)}
 .evwin{width:290px}.eqwin{width:310px}.eqwin .mlb{padding:8px 12px}.eqpin span{display:grid;place-items:center;box-sizing:border-box;width:100%;height:100%;border:3px solid;border-radius:50%;background:rgba(10,20,34,.82);color:#fff;font-weight:700}.eqpin.on span{outline:2px solid #fff;outline-offset:2px}
 .eqon{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}.eqgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin:6px 0 10px}.eqgrid select{width:100%}.eqgrid .l{display:block;margin:0 0 3px;font-size:13px;font-weight:600}.eqcard{margin:0 0 10px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--well)}.eqcard p{margin:0 0 8px}.eqobj{display:flex;align-items:center;gap:8px;margin-top:8px}.eqkey{display:flex;gap:12px}.eqkey i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
@@ -1052,6 +1061,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
   <div id="navAll">
   <button class="nav on" data-go="station"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Station</span></button>
   <button class="nav" data-go="chat" hidden id="navChat"><svg viewBox="0 0 24 24"><path d="M4 6h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2.5h-6v-1"/></svg><span>CommsUnit chat</span><i class="badge" id="chatBadge"></i></button>
+  <button class="nav" data-go="incident"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 10h16M9 5V3M15 5V3M8 14h3M13 14h3M8 17h3"/></svg><span>Incident</span></button>
   <button class="nav" data-go="forms"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span>Forms</span><i class="badge" id="formBadge"></i></button>
   <button class="nav" data-go="winlink"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/></svg><span>Winlink</span><i class="badge" id="wlBadge"></i></button>
   <button class="nav" data-go="shares" hidden id="navShares"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 10a4 4 0 0 1 6 0M10.5 12.5a2 2 0 0 1 3 0"/></svg><span>SHARES</span><i class="badge" id="shBadge"></i></button>
@@ -1238,6 +1248,12 @@ section[data-page="map"].on{margin:-10px -12px 0}
     </div>
     <div class="thread fpane" id="fmPane"></div>
   </div>
+</section>
+<section data-page="incident" data-title="Incident" data-sub="Everything sent or handed in for an incident, by operational period. The same calendar on every linked CommsUnit.">
+  <div class="icbar"><div><label class="l" for="icInc">Incident</label><select id="icInc" data-nosave></select></div><div role="group" aria-label="View" class="icviews"><button type="button" data-icview="cal" aria-pressed="true">Calendar</button><button type="button" data-icview="list" aria-pressed="false">List</button></div><div><label class="l" for="icFind">Find</label><input id="icFind" type="search" data-nosave placeholder="205, org chart, shelter"></div><div class="icright"><button class="btn ghost" id="icShow" type="button" aria-expanded="false">Forms to show…</button><button class="btn ghost" id="icPack" type="button" title="Every form for this incident in one file, or printed">Package…</button><button class="btn primary" id="icAdd" type="button">Add document</button></div></div>
+  <div id="icRows" class="card" hidden></div>
+  <div class="icwrap"><div id="icCal" tabindex="0" role="region" aria-label="Incident calendar"></div><aside id="icSide" aria-label="Details" hidden></aside></div>
+  <p class="hint">Forms go on the calendar when you send them, whoever they're for, at every linked CommsUnit with 3.89.0 or newer. Drafts stay on the CommsUnit that wrote them.</p>
 </section>
 <section data-page="winlink" data-title="Winlink" data-sub="Winlink email through Pat. With a Control Station, every linked CommsUnit shares its mailbox.">
   <div id="wlBanner" class="note tip" hidden></div>
@@ -2955,6 +2971,7 @@ function connectEvents(){
     if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    if (ev.type === 'incDocs'){ ICAL.load(); return; }
     if (ev.type === 'quakes'){ QUAKE.load(); return; }
     if (ev.type === 'mapEvents'){ EVT.load(); return; }
     if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
@@ -3044,6 +3061,7 @@ function connectEvents(){
     else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     else if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    else if (ev.type === 'incDocs'){ ICAL.load(); return; }
     else if (ev.type === 'quakes'){ QUAKE.load(); return; }
     else if (ev.type === 'mapEvents'){ EVT.load(); return; }
     else if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
@@ -3212,6 +3230,7 @@ function go(page, sure){
   if (page==='chat') CHAT.open(CHAT.cur);
   if (page==='weather') WXS.load(true);
   if (page==='map') { MAP.show(); setTimeout(() => { WXS.badge(); OREQ.drawPending(); }, 300); }
+  if (page==='incident') ICAL.load();
   if (page==='messages') MSG.render();
   if (page==='winlink') WLM.open(); else if (typeof WLM !== 'undefined' && WLM.cur) WLM.reading(false);
   if (page==='apps') renderApps();
@@ -3220,7 +3239,7 @@ function go(page, sure){
 // 3.60.0: your pages at the top, the rest under More. The star next to a page (Choose your pages) moves it.
 const NAVM = {
   // 3.78.0: Personal use and Incident each keep their own pages at the top
-  HOME:['map', 'messages', 'weather', 'station', 'setup'], DEF:['map', 'messages', 'winlink', 'chat', 'forms', 'station', 'setup'], inc:false, pinsInc:null, pins:null, open:false, order:[], base:[], seq:null, held:null,
+  HOME:['map', 'messages', 'weather', 'station', 'setup'], DEF:['map', 'messages', 'winlink', 'chat', 'incident', 'forms', 'station', 'setup'], inc:false, pinsInc:null, pins:null, open:false, order:[], base:[], seq:null, held:null,
   init(){
     this.order = $$('#navAll .nav').map(b => { const w = document.createElement('div'); w.className = 'navrow'; const p = document.createElement('button'); p.type = 'button'; p.className = 'navpin'; p.dataset.navpin = b.dataset.go; b.before(w); w.append(b, p); w.draggable = true; return w; });
     this.base = this.order.map(w => this.id(w));
@@ -9274,14 +9293,14 @@ const FORMS = {
   label(f){ return formTag(f.type) + (FORMDEFS[f.type] ? ' ' + FORMDEFS[f.type].name : ''); },
   unread(){ return this.list.filter(f => f.dir === 'in' && !f.readAt).length; },
   badge(){ const n = this.unread(), b = $('#formBadge'); if (b) { b.textContent = n; b.classList.toggle('show', n > 0); } const i = $('#fmInN'); if (i) i.textContent = n ? n : ''; },
-  onEvent(f){ const i = this.list.findIndex(x => x.id === f.id); if (i >= 0) this.list[i] = f; else { this.list.push(f); if (f.dir === 'in' && !f.via) toast(this.tag(f) + ' from ' + (f.fromName || 'a linked station') + (f.subject ? ': ' + f.subject : '')); } this.render(); if (this.cur && this.cur.id === f.id && !this.draft) this.open(f.id, true); },
-  onGone(id){ this.list = this.list.filter(x => x.id !== id); if (this.cur && this.cur.id === id) { this.cur = null; this.draft = null; this.pane(); } this.render(); },
+  onEvent(f){ const i = this.list.findIndex(x => x.id === f.id); if (i >= 0) this.list[i] = f; else { this.list.push(f); if (f.dir === 'in' && !f.via) toast(this.tag(f) + ' from ' + (f.fromName || 'a linked station') + (f.subject ? ': ' + f.subject : '')); } this.render(); setTimeout(() => ICAL.render(), 0); if (this.cur && this.cur.id === f.id && !this.draft) this.open(f.id, true); },
+  onGone(id){ this.list = this.list.filter(x => x.id !== id); setTimeout(() => ICAL.render(), 0); if (this.cur && this.cur.id === id) { this.cur = null; this.draft = null; this.pane(); } this.render(); },
   when(t){ if (!t) return ''; const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + T24.at(d); },
   render(){
     this.badge();
     document.querySelectorAll('[data-fbox]').forEach(b => b.classList.toggle('on', b.dataset.fbox === this.box));
     this.list.forEach(f => INC.learn((f.data || {})[INC.key(f.type)], (FORMDEFS[f.type] || {}).msn && (f.data || {})[FORMDEFS[f.type].msn]));
-    const items = this.list.filter(f => this.box === 'all' || f.dir === this.box).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const items = this.list.filter(f => f.dir !== 'cal' && (this.box === 'all' || f.dir === this.box)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const cur = INC.get(INC.cur), names = INC.l.map(x => x.name).sort((a, b) => a.localeCompare(b)), sel = $('#fmInc');
     if (document.activeElement !== sel) sel.innerHTML = `<option value="">No incident</option>${names.map(n => `<option value="${esc(n)}"${cur && cur.name === n ? ' selected' : ''}>${esc(INC.full(n))}</option>`).join('')}<option value="+">New incident…</option>`;
     $('#fmMsn').hidden = !(cur && cur.mission) && ADDRCFG.guess() !== 'WA'; $('#fmMsn').disabled = !cur; $('#fmMsn').textContent = cur && cur.mission ? 'Mission ' + cur.mission : 'Mission…'; $('#fmPer').disabled = $('#fmPkg').disabled = $('#fmIncDel').disabled = !cur; $('#fmPer').textContent = cur && cur.per && (cur.per.tf || cur.per.dt) ? 'Period ' + [[cur.per.df, cur.per.tf], [cur.per.dt === cur.per.df ? '' : cur.per.dt, cur.per.tt]].map(([d, h]) => [(d || '').slice(5), h].filter(Boolean).join(' ')).filter(Boolean).join(' to ') : 'Period…';
@@ -9345,8 +9364,8 @@ const FORMS = {
     if (f.type === 'WINLNK') { p.innerHTML = `<div class="fhead"><h2>${esc((f.data || {}).name || 'Winlink form')}</h2><span class="st">${f.dir === 'in' ? 'From <b>' + esc(f.fromName) : 'To <b>' + esc(f.toName)}</b> · ${this.when(f.ts)}</span></div>${this.wlBar(f)}<div class="fbody"><div class="ro" style="white-space:pre-wrap">${esc((f.data || {}).body || '')}</div></div><div class="ffoot"><span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button><button class="btn ghost" id="fmDel" type="button">Delete</button><button class="btn" id="fmCancel" type="button">Close</button></div>`; return; }
     const def = FORMDEFS[f.type]; if (!def) { p.innerHTML = `<div class="fempty">${esc(formTag(f.type))} isn't a form this version knows. Update CommsUnit to open it.</div>`; return; }
     const edit = f.dir === 'draft', st = this.stations();
-    const status = f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
-      : f.dir === 'out' ? `To <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}` : 'Draft: only on this station until you send it';
+    const status = f.dir === 'cal' ? `From <b>${esc(f.fromName)}</b> to <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}, kept here for the incident's calendar` : f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
+      : f.dir === 'out' ? `To <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}` : (+f.ver > 1 ? `Version ${+f.ver}: ` : 'Draft: ') + 'only on this station until you send it';
     let rc = '';
     if (f.via === 'sh') rc = SHR.bar(f); else if (f.dir === 'draft' && f.shNote) rc = `<div class="fwl bad"><span>Sent back by the SHARES Control Station: <b>${esc(f.shNote)}</b></span></div>`; else if (f.wlMid || f.via === 'wl') rc = this.wlBar(f); else if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
     let reply = '';
@@ -9428,7 +9447,7 @@ const FORMS = {
     try {
       const m = await this.wlMessage(f.type, d), r = await WLM.call('compose', {to, cc:'', subject:m.subject, body:m.body, replyTo:'', files:m.files});
       if (d[INC.key(f.type)]) { INC.cur = d[INC.key(f.type)]; INC.keep(); }
-      const g = await api('/api/forms', {action:'winlink', id:f.id || '', type:f.type, subject:this.subject(f.type, d), data:d, to, mid:r.mid, box:r.review ? 'review' : 'out'});
+      const g = await api('/api/forms', {action:'winlink', id:f.id || '', type:f.type, subject:this.subject(f.type, d), data:d, to, mid:r.mid, box:r.review ? 'review' : 'out', inc:INC.of({type:f.type, data:d}), root:f.root || '', ver:f.ver || 0});
       this.onEvent(g); this.box = 'out'; await this.open(g.id, true); WLM.status().then(() => this.wlRedraw());
       toast(r.review ? 'Sent to the Control Station for review.' : 'In the Winlink Outbox.' + (m.left.length ? ' Winlink\'s form has no box for: ' + m.left.join(', ') + '. It\'s in the message text.' : ''));
     } catch(e){ toast(e.message, true); if ($('#fmSend')) $('#fmSend').disabled = false; }
@@ -9436,7 +9455,8 @@ const FORMS = {
   subject(type, d){ const def = FORMDEFS[type]; let s = (d[def.subj] || '').trim(); if (type === '213') s = s || (d['7'] || '').trim().slice(0, 60); return s.slice(0, 120); },
   // a period typed on one form: the incident's, if it has none yet; otherwise it asks
   async perAsk(d){
-    const type = this.cur.type, x = INC.get(d[INC.key(type)] || ''), p = INC.perGet(type, d); if (!x || !p || !(p.tf || p.dt || p.tt) || INC.same(p, x.per)) return;
+    if (this.cur.root) return; const type = this.cur.type, x = INC.get(d[INC.key(type)] || ''), p = INC.perGet(type, d); if (!x || !p || !(p.tf || p.dt || p.tt) || INC.same(p, x.per) || (x.per && ICAL.ms(p.df, p.tf) >= ICAL.ms(x.per.dt, x.per.tt))) return;   // one for a later period is meant to differ
+
     if (!x.per || await ASK.yes('Use this operational period on every form for ' + x.name + '?\n\n' + INC.perText(p) + '\n\nThe incident has ' + INC.perText(x.per) + ' now. Cancel keeps it on this form only.', 'Use on every form')) INC.setPer(x, p, false, true);
   },
   async save(send){
@@ -9447,7 +9467,7 @@ const FORMS = {
     if (this.cur.type === '213' && send && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; }
     await this.perAsk(d);
     if (d[INC.key(this.cur.type)]) { INC.cur = d[INC.key(this.cur.type)]; INC.keep(); }
-    try { const r = await api('/api/forms', {action:send ? 'send' : 'save', id:this.cur.id || '', type:this.cur.type, subject:this.subject(this.cur.type, d), data:d, to}); this.onEvent(r); this.box = send ? 'out' : 'draft'; this.open(r.id, true); toast(send ? 'Sent to ' + r.toName + '.' : 'Draft saved.'); }
+    try { const r = await api('/api/forms', {action:send ? 'send' : 'save', id:this.cur.id || '', type:this.cur.type, subject:this.subject(this.cur.type, d), data:d, to, inc:INC.of({type:this.cur.type, data:d}), root:this.cur.root || '', ver:this.cur.ver || 0}); this.onEvent(r); this.box = send ? 'out' : 'draft'; this.open(r.id, true); toast(send ? 'Sent to ' + r.toName + '.' + (r.inc ? ' It\'s on the incident calendar too.' : '') : 'Draft saved.'); }
     catch(e){ toast(e.message, true); }
   },
   async reply(){
@@ -9520,9 +9540,10 @@ const FORMS = {
     const pages = [cover].concat(l.map(f => this.printBody(f, f.data || {}, f.dir === 'draft' ? 'DRAFT' : ''))), title = 'Incident Forms - ' + name, base = ('Incident Forms ' + name).replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 80) + ' ' + localDay(new Date());
     const how = await FMPICK.ask('Package ' + name, l.length + ' form' + (l.length === 1 ? '' : 's') + (n ? ', including ' + n + ' draft' + (n === 1 ? '' : 's') + ', marked DRAFT' : '') + '.', [['print', 'Print or save as PDF'], ['zip', 'Save as a file (.zip)']]); if (!how) return;
     if (how === 'print') { this.printWin(title, pages, false); return; }
-    const keep = l.map(f => ({id:f.id, type:f.type, subject:f.subject || '', data:f.data || {}, ts:f.ts, dir:f.dir, fromName:f.dir === 'in' ? f.fromName : this.myName || MY.call || '', reply:f.reply || ((f.replies || [])[0] || {}).reply || null, replyBy:f.replyBy || ''}));
+    const keep = l.map(f => ({id:f.id, type:f.type, subject:f.subject || '', data:f.data || {}, ts:f.ts, dir:f.dir, fromName:f.dir === 'in' ? f.fromName : this.myName || MY.call || '', reply:f.reply || ((f.replies || [])[0] || {}).reply || null, replyBy:f.replyBy || '', inc:x.name, root:f.root || '', ver:f.ver || 0, who:f.who || ''}));
     try {
-      const r = await api('/api/forms', {action:'zip', files:[{name:base + '.html', text:this.printHtml(title, pages, false, true)}, {name:'CommsUnit-forms.json', text:JSON.stringify({commsunit:'forms', v:1, incident:name, mission:x.mission || '', per:x.per || null, made:Date.now(), forms:keep})}, {name:'Read me.txt', text:'Every form for ' + name + ', from CommsUnit.\r\n\r\nOpen the .html file in a browser to read or print them.\r\nIn CommsUnit: Forms, Open a package, and choose this .zip file.\r\n'}]});
+      const docs = []; for (const d of ICAL.docs.filter(d => d.have && INC.id(INC.parse(d.inc).name) === INC.id(x.name))) docs.push({name:'Document ' + (docs.length + 1) + ' ' + d.fname, b64:await ICAL.b64(await (await fetch('/api/incdocs?open=' + d.id + '&t=' + TOKEN)).blob())});
+      const r = await api('/api/forms', {action:'zip', files:docs.concat([{name:base + '.html', text:this.printHtml(title, pages, false, true)}, {name:'CommsUnit-forms.json', text:JSON.stringify({commsunit:'forms', v:1, incident:name, mission:x.mission || '', per:x.per || null, made:Date.now(), forms:keep})}, {name:'Read me.txt', text:'Every form for ' + name + ', from CommsUnit.\r\n\r\nOpen the .html file in a browser to read or print them.\r\nIn CommsUnit: Forms, Open a package, and choose this .zip file.\r\n'}])});
       const b = atob(r.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], {type:'application/zip'})); a.download = base + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Saved ' + base + '.zip in your Downloads.');
     } catch(e){ toast(e.message, true); }
   },
@@ -9531,7 +9552,7 @@ const FORMS = {
     try {
       const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(file); }), p = JSON.parse((await api('/api/forms', {action:'unzip', b64})).text);
       if (p.commsunit !== 'forms' || !Array.isArray(p.forms)) throw new Error('That isn\'t a package of forms from CommsUnit.'); let n = 0;
-      for (const f of p.forms.slice(0, 2000)) { if (this.list.some(x => x.id === f.id)) continue; const r = await api('/api/forms', {action:'keep', via:'pkg', id:f.id, type:f.type, subject:f.subject, data:f.data, ts:f.ts, fromName:(f.fromName || 'a package') + (f.dir === 'draft' ? ' (draft)' : ''), reply:f.reply, replyBy:f.replyBy}); this.onEvent(r); n++; }
+      for (const f of p.forms.slice(0, 2000)) { if (this.list.some(x => x.id === f.id)) continue; const r = await api('/api/forms', {action:'keep', via:'pkg', inc:f.inc || p.incident || '', root:f.root || '', ver:f.ver || 0, who:f.who || '', id:f.id, type:f.type, subject:f.subject, data:f.data, ts:f.ts, fromName:(f.fromName || 'a package') + (f.dir === 'draft' ? ' (draft)' : ''), reply:f.reply, replyBy:f.replyBy}); this.onEvent(r); n++; }
       const x = INC.learn(p.incident || ''); if (x) { if (p.per && !x.per) x.per = p.per; INC.cur = x.name; INC.keep(); } this.box = 'all'; this.render(); toast(n ? n + ' form' + (n === 1 ? '' : 's') + ' added for ' + (p.incident || 'the incident') + '.' : 'You already have every form in that package.');
     } catch(e){ toast(e.message, true); }
   },
@@ -10223,8 +10244,8 @@ const WLF = {
     const x = await api('/api/wlforms', {action:'parse', b64}), u = WLX.unpack(x.display, x.vars), id = 'wl-' + m.mid;
     const old = FORMS.list.find(f => f.id === id), keep = {action:'keep', id, ts:m.ts, fromName:m.from, wlMid:m.mid}; let f;
     if (m.box === 'sent' || m.box === 'out' || m.box === 'review') { const own = FORMS.list.find(y => y.wlMid === m.mid); if (own) { FORMS.open(own.id, true); return; } await this.view(b64, m); return; }
-    if (u) { const data = u.data; data._xml = b64; if (u.extra.length) data._more = u.extra.length + ' more answer' + (u.extra.length === 1 ? '' : 's'); f = old || await api('/api/forms', {...keep, type:u.type, data, subject:FORMS.subject(u.type, data), reply:u.reply, replyBy:u.reply ? m.from : ''}); }
-    else { const inc = Object.entries(x.vars).find(([k, v]) => /^(inc(ident)?_?name|mis(sion)?_?name|incident)$/i.test(k) && v); f = old || await api('/api/forms', {...keep, type:'WINLNK', subject:m.subject || '', data:{'1':inc ? inc[1] : '', name:x.display.replace(/\.html?$/i, '').replace(/_/g, ' ').replace(/( initial)? viewer$/i, ''), body:m.body || '', xml:b64}}); }
+    if (u) { const data = u.data; data._xml = b64; if (u.extra.length) data._more = u.extra.length + ' more answer' + (u.extra.length === 1 ? '' : 's'); f = old || await api('/api/forms', {...keep, inc:INC.of({type:u.type, data}), type:u.type, data, subject:FORMS.subject(u.type, data), reply:u.reply, replyBy:u.reply ? m.from : ''}); }
+    else { const inc = Object.entries(x.vars).find(([k, v]) => /^(inc(ident)?_?name|mis(sion)?_?name|incident)$/i.test(k) && v); f = old || await api('/api/forms', {...keep, inc:INC.parse(inc ? inc[1] : '').name, type:'WINLNK', subject:m.subject || '', data:{'1':inc ? inc[1] : '', name:x.display.replace(/\.html?$/i, '').replace(/_/g, ' ').replace(/( initial)? viewer$/i, ''), body:m.body || '', xml:b64}}); }
     FORMS.onEvent(f); FORMS.box = 'in'; await FORMS.open(f.id);
   },
   async view(b64, m){
@@ -10247,7 +10268,7 @@ const WLF = {
       this.replyTo = null; this.drop(); FORMS.blank(); go('winlink');
       const x = (r.files || []).find(f => /^RMS_Express_Form_/.test(f.name));
       WLM.startCompose({to:r.to || (m ? m.from : ''), cc:r.cc, subject:r.subject || (m ? 'Re: ' + (m.subject || '') : ''), body:r.body, ro:r.readonly, files:r.files, replyTo:m ? m.mid : null,
-        sent:async (c, to) => { try { FORMS.onEvent(await api('/api/forms', {action:'winlink', type:'WINLNK', subject:r.subject || '', to, mid:c.mid, box:c.review ? 'review' : 'out', data:{'1':r.incident || INC.full(INC.cur), name, body:r.body, xml:x ? x.b64 : ''}})); } catch(e){ QUIET(e); } }});
+        sent:async (c, to) => { try { FORMS.onEvent(await api('/api/forms', {action:'winlink', type:'WINLNK', inc:INC.parse(r.incident || INC.cur).name, subject:r.subject || '', to, mid:c.mid, box:c.review ? 'review' : 'out', data:{'1':r.incident || INC.full(INC.cur), name, body:r.body, xml:x ? x.b64 : ''}})); } catch(e){ QUIET(e); } }});
     } catch(e){ toast(e.message, true); }
   },
   async get(how){
@@ -14926,7 +14947,7 @@ const INCM = {
   },
   set(s){
     const was = this.on; this.st = s; NAVM.inc = this.on; try { localStorage.setItem('dws.mode', s.mode); } catch(e){ QUIET(e); } if (was !== this.on || !this.placed) { this.placed = true; NAVM.place(); }
-    this.apply(); this.paint(); if (this.inc) this.hideAsk();
+    this.apply(); this.paint(); setTimeout(() => ICAL.render(), 0); if (this.inc) this.hideAsk();
   },
   // 3.78.1: straight to who's here. That may be all they know: the name and period are added from the bar, or by joining a linked station's.
   async begin(){
@@ -15098,7 +15119,180 @@ const DUTY = {
     $('#dtLog').ontoggle = e => { this.logOpen = e.target.open; }; if ($('#dtCall')) { $('#dtCall').value = keep.c; $('#dtName').value = keep.n; $('#dtHere').checked = keep.h; } const el = foc && $('#' + foc); if (el && el.closest('#dutyForm')) { el.focus(); if (el.setSelectionRange && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); } this.ready();
   }
 };
-INCM.init(); DUTY.init();
+INCM.init(); DUTY.init(); setTimeout(() => ICAL.init(), 0);
+/* ---- 3.89.0: the Incident page: everything sent or handed in for an incident, by operational period. The same at every linked
+   CommsUnit. Drafts show only where they were written. */
+const ICAL = {
+  docs:[], use:{}, sel:'', view:'cal', add:null, ROWS:[
+    ['205', 'Radio plan', 'ICS 205', 0], ['205A', 'Communications list', 'ICS 205A', 0], ['217A', 'Channels available', 'ICS 217A', 0], ['309', 'Communications log', 'ICS 309', 0], ['214', 'Activity log', 'ICS 214', 0], ['213', 'Messages', 'ICS 213 and Winlink forms', 0],
+    ['202', 'Objectives', 'ICS 202', 1], ['203', 'Organization assignments', 'ICS 203', 1], ['204', 'Assignments', 'ICS 204', 1], ['206', 'Medical plan', 'ICS 206', 1], ['207', 'Org chart', 'ICS 207', 1], ['208', 'Safety message', 'ICS 208', 1]],
+  async load(){ try { this.take(await api('/api/incdocs')); } catch(e){ QUIET(e); } }, take(r){ this.docs = r.docs || []; this.use = r.use || {}; this.render(); },
+  get on(){ return !!$('section[data-page="incident"].on'); },
+  ms(d, t){ return d ? new Date(d + 'T' + (t || '00:00')).getTime() : NaN; },
+  span(p){ const a = this.ms(p.df, p.tf), b = this.ms(p.dt || p.df, p.tt || (p.dt ? '' : '23:59')); return b > a && b - a <= 14 * 864e5 ? {a, b} : null; },
+  per(a, b){ return {df:localDay(new Date(a)), tf:T24.at(new Date(a)), dt:localDay(new Date(b)), tt:T24.at(new Date(b))}; },
+  say(a, b){ const d = x => new Date(x).toLocaleDateString([], {month:'short', day:'numeric'}), t = x => T24.at(new Date(x)); return d(a) + ', ' + t(a) + ' to ' + (d(a) === d(b) || b - a <= 864e5 ? t(b) : d(b) + ', ' + t(b)); },
+  // ---- which version counts: the newest. Two people can each have made one while a link was down; then somebody picks.
+  root(f){ return f.root || f.id; }, ver(f){ return +f.ver || 1; },
+  forms(name){
+    const by = new Map(); FORMS.list.filter(f => INC.id(INC.of(f)) === INC.id(name) && FORMDEFS[f.type] || (f.type === 'WINLNK' && INC.id(f.inc || INC.of(f)) === INC.id(name))).forEach(f => { const k = this.root(f); if (!by.has(k)) by.set(k, []); by.get(k).push(f); });
+    return [...by].map(([root, l]) => { const out = l.filter(f => f.dir !== 'draft').sort((x, y) => this.ver(y) - this.ver(x) || y.ts - x.ts), draft = l.find(f => f.dir === 'draft') || null, top = out.filter(f => this.ver(f) === this.ver(out[0])), pick = top.find(f => f.id === this.use[root]); return {root, f:pick || out[0] || draft, draft:out.length ? draft : null, clash:top.length > 1 && !pick ? top : null, old:out.filter(f => f !== (pick || out[0]))}; });
+  },
+  row(t){ return t === 'WINLNK' ? '213' : t; },
+  // ---- the columns: the periods named on forms and documents. What belongs to none of them goes by its day.
+  cols(name, items){
+    const x = INC.get(name), act = typeof INCM !== 'undefined' && INCM.inc && INC.id(INCM.inc.name) === INC.id(name) ? INCM.inc : null, c = new Map(), put = s => { if (s) { const k = s.a + '|' + s.b; c.set(k, Object.assign({n:0}, s, {n:((c.get(k) || {}).n || 0) + 1})); } };
+    [x && x.per, act && act.per].forEach(p => { if (p) { const s = this.span(p); put(s); put(s); put(s); } }); items.forEach(i => { if (i.own) put(i.own); });
+    const l = []; [...c.values()].sort((p, q) => (p.b - p.a) - (q.b - q.a) || q.n - p.n).forEach(s => { if (!l.some(y => s.a < y.b && s.b > y.a)) l.push({a:s.a, b:s.b}); }); l.sort((p, q) => p.a - q.a);
+    items.filter(i => !i.own).forEach(i => { if (l.some(s => i.ts >= s.a && i.ts < s.b)) return; const d = new Date(i.ts); d.setHours(0, 0, 0, 0); let a = d.getTime(), b = a + 864e5; l.forEach(s => { if (s.b <= i.ts) a = Math.max(a, s.b); if (s.a > i.ts) b = Math.min(b, s.a); }); l.push({a, b, day:true}); l.sort((p, q) => p.a - q.a); });
+    const per = l.filter(s => !s.day), last = per[per.length - 1]; if (last && !l.some(s => s.a >= last.b)) l.push({a:last.b, b:last.b + (last.b - last.a), next:true});
+    let n = 0; l.forEach(s => { if (!s.day) s.num = ++n; }); if (act) { const s = this.span(act.per || {}), h = s && l.find(y => y.a === s.a && y.b === s.b); if (h) { const d = act.n - h.num; if (d > 0) l.forEach(y => { if (y.num) y.num += d; }); } }
+    return l;
+  },
+  build(){
+    const name = INC.cur, items = []; if (!name) return {name:'', cols:[], rows:[]};
+    this.forms(name).forEach(g => { const p = INC.perGet(g.f.type, g.f.data || {}); items.push({k:'f:' + g.root, row:this.row(g.f.type), own:p && p.df && (p.dt || p.tt) ? this.span(p) : null, ts:g.f.ts, g}); });
+    this.docs.filter(d => INC.id(INC.parse(d.inc).name) === INC.id(name)).forEach(d => items.push({k:'d:' + d.id, row:d.row || 'other:' + d.name, own:this.span(d.per), ts:d.ts, d}));
+    const cols = this.cols(name, items), at = i => { let s = -1, e = -1; cols.forEach((c, n) => { const m = (c.a + c.b) / 2; if (i.own ? m >= i.own.a && m < i.own.b : i.ts >= c.a && i.ts < c.b) { if (s < 0) s = n; e = n + 1; } }); if (s < 0) { s = Math.max(0, cols.findIndex(c => c.b > (i.own ? i.own.a : i.ts))); e = s + 1; } i.s = s; i.e = e; }; items.forEach(at);
+    const rows = this.ROWS.map(r => ({k:r[0], n:r[1], tag:r[2], g:r[3]})); items.forEach(i => { if (!rows.some(r => r.k === i.row)) rows.push(i.row.startsWith('other:') ? {k:i.row, n:i.row.slice(6) || 'Document', tag:'Document', g:1} : {k:i.row, n:(FORMDEFS[i.row] || {}).name || i.row, tag:formTag(i.row), g:0}); });
+    rows.forEach(r => { const l = items.filter(i => i.row === r.k); r.items = l; r.cells = this.cells(r, l, cols.length); }); this.items = items; return {name, cols, rows};
+  },
+  // a newer document takes an older one's place in the periods it covers; forms for the same time share a box
+  cells(r, l, n){
+    const own = Array(n).fill(null), out = []; l.filter(i => i.d).sort((x, y) => x.ts - y.ts).forEach(i => { for (let p = i.s; p < i.e; p++) { const was = own[p]; if (was) (i.hist = i.hist || []).includes(was) || i.hist.push(was); own[p] = i; } });
+    const f = l.filter(i => i.g); for (let p = 0; p < n;) { let e = p + 1, in_ = []; for (let go = true; go;) { go = false; f.forEach(i => { if (!in_.includes(i) && i.s < e && i.e > p) { in_.push(i); e = Math.max(e, i.e); go = true; } }); } const d = own[p]; if (!in_.length && d) { while (e < n && own[e] === d) { if (f.some(i => i.s <= e && i.e > e)) break; e++; } } const ds = []; for (let q = p; q < e; q++) if (own[q] && !ds.includes(own[q])) ds.push(own[q]); out.push({s:p, e, l:in_.concat(ds)}); p = e; } return out;
+  },
+  hidden(){ try { return JSON.parse(localStorage.getItem('dws.incRows') || '["203","204"]'); } catch(e){ return []; } },
+  look(i){
+    if (i.d) return {c:'doc', t:i.d.kind === 'pdf' ? 'PDF' : i.d.photo ? 'Photo' : 'Picture', s:i.d.have ? 'Added ' + FORMS.when(i.d.ts) : 'On its way here'}; const g = i.g, f = g.f, v = this.ver(f); if (g.clash) return {c:'due', t:'Two versions', s:'Choose which one to use'};
+    if (g.draft) return {c:'draft', t:'Changing', s:'Version ' + (v + 1) + ' not sent'}; if (f.dir === 'draft') return {c:'draft', t:'Draft', s:FORMS.when(f.ts)}; const ch = this.changer(g.root); return {c:'sent', t:f.dir === 'in' && !f.to ? 'Received' : 'Sent', s:(ch ? 'Being changed by ' + ch : FORMS.when(f.ts) + (f.toName ? ' to ' + (f.to === '*' ? 'everyone' : f.toName) : '')) + (v > 1 ? ', version ' + v : '')};
+  },
+  changer(root){ for (const s of ((typeof LINK !== 'undefined' && LINK.d && LINK.d.stations) || [])) { const c = (s.changing || []).find(x => x.root === root); if (c && s.reach != null) return (c.by ? c.by + ' at ' : '') + s.name; } return ''; },
+  cellHtml(r, c, m){
+    const now = Date.now(), cur = m.cols.findIndex(x => now >= x.a && now < x.b), due = !c.l.length && !r.g && /^(205|205A|217A)$/.test(r.k) && cur >= 0 && c.s === cur + 1, id = c.l.length === 1 ? c.l[0].k : c.l.length ? 'm:' + r.k + ':' + c.s : 'e:' + r.k + ':' + c.s; let k;
+    if (c.l.length === 1 && r.k !== '213') k = this.look(c.l[0]);
+    else if (c.l.length) { const f = c.l.filter(i => i.g).map(i => i.g.f), got = f.filter(x => x.dir === 'in').length, dr = f.filter(x => x.dir === 'draft').length, s = f.length - got - dr; k = r.k === '213' ? {c:s + got ? 'sent' : 'draft', t:[s && s + ' sent', got && got + ' received', dr && dr + ' draft' + (dr > 1 ? 's' : '')].filter(Boolean).join(', '), s:'Newest ' + FORMS.when(Math.max(...c.l.map(i => i.ts)))} : {c:c.l.every(i => i.g && i.g.f.dir === 'draft') ? 'draft' : 'sent', t:c.l.length + ' of them', s:'Click to see each'}; }
+    else k = r.k === '213' ? {c:'none', t:'None yet', s:'Fills in by itself'} : r.g ? {c:'none', t:'Not received', s:'Add document'} : due ? {c:'due', t:'Not started', s:'Needed by ' + T24.at(new Date(m.cols[c.s].a))} : m.cols[c.s].b < now ? {c:'none', t:'None', s:''} : {c:'none', t:'Not started', s:'Start this form'};
+    return `<div class="iccell${c.e - c.s === 1 && c.s === cur ? ' now' : ''}" style="grid-column:span ${c.e - c.s}"><button type="button" class="${k.c}${this.sel === id ? ' on' : ''}" data-ic="${esc(id)}" aria-label="${esc(r.n + ', ' + this.say(m.cols[c.s].a, m.cols[c.e - 1].b) + ': ' + k.t)}"><b>${esc(k.t)}</b><span>${esc(k.s)}</span></button></div>`;
+  },
+  render(){
+    if (!this.on) return; FORMS.list.forEach(f => { if (f.type !== 'WINLNK') INC.learn((f.data || {})[INC.key(f.type)], (FORMDEFS[f.type] || {}).msn && (f.data || {})[FORMDEFS[f.type].msn]); }); this.docs.forEach(d => INC.learn(d.inc));
+    const act = typeof INCM !== 'undefined' && INCM.inc; if (!INC.cur && act) INC.cur = act.name; const names = INC.l.map(x => x.name).sort((a, b) => a.localeCompare(b)), cur = INC.get(INC.cur), s = $('#icInc'); if (document.activeElement !== s) s.innerHTML = `<option value="">Choose an incident…</option>${names.map(n => `<option value="${esc(n)}"${cur && cur.name === n ? ' selected' : ''}>${esc(INC.full(n))}</option>`).join('')}`;
+    $$('[data-icview]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.icview === this.view))); $('#icAdd').disabled = $('#icPack').disabled = !cur; const box = $('#icCal'), m = this.m = this.build();
+    if (!cur) { box.innerHTML = `<div class="fempty" style="padding:28px">${names.length ? 'Choose an incident above.' : 'No incident yet. Switch to Incident at the top, or give a form an incident name.'}</div>`; this.side(); return; }
+    const hid = this.hidden(), q = $('#icFind').value.trim().toLowerCase(), txt = i => i.d ? i.d.fname + ' ' + i.d.name + ' ' + i.d.who : JSON.stringify(i.g.f.data || {}) + ' ' + i.g.f.subject + ' ' + i.g.f.fromName, has = r => !q || (r.n + ' ' + r.tag).toLowerCase().includes(q) || r.items.some(i => txt(i).toLowerCase().includes(q)), rows = m.rows.filter(r => !hid.includes(r.k) && has(r));
+    $('#icRows').innerHTML = '<b>Show these on the calendar</b><div class="icshow">' + m.rows.map(r => `<label class="check"><input type="checkbox" data-icrow="${esc(r.k)}" data-nosave${hid.includes(r.k) ? '' : ' checked'}> ${esc(r.tag + ' ' + r.n)}</label>`).join('') + '</div>';
+    if (this.view === 'list') { const l = m.rows.filter(r => !hid.includes(r.k)).flatMap(r => r.items.filter(i => !q || (r.n + ' ' + r.tag + ' ' + txt(i)).toLowerCase().includes(q)).map(i => ({r, i}))).sort((x, y) => y.i.ts - x.i.ts); box.innerHTML = l.map(({r, i}) => { const k = this.look(i); return `<button type="button" class="icline${this.sel === i.k ? ' on' : ''}" data-ic="${esc(i.k)}"><b>${esc(r.tag + ' ' + r.n)}${i.g && i.g.f.subject ? ': ' + esc(i.g.f.subject) : ''}</b><span>${esc(k.t)}</span><span class="muted">${esc(k.s)}</span></button>`; }).join('') || '<div class="fempty" style="padding:28px">Nothing here yet.</div>'; this.side(); return; }
+    const now = Date.now(), n = m.cols.length, gt = `grid-template-columns:150px repeat(${Math.max(1, n)},minmax(135px,1fr))`, left = box.scrollLeft, first = this.shown !== m.name;
+    box.innerHTML = !n ? '<div class="fempty" style="padding:28px">Nothing here yet, and no operational period. Set the period on the bar at the top, or under Forms, Period.</div>' : `<div class="icgrid" style="min-width:${150 + n * 135}px"><div class="ichead" style="${gt}"><div class="muted small">Operational period</div>${m.cols.map(c => `<div class="${now >= c.a && now < c.b ? 'now' : ''}"><b>${c.day ? 'No period' : 'Period ' + c.num}</b>${now >= c.a && now < c.b ? ' <i>Now</i>' : ''}<div class="small">${esc(this.say(c.a, c.b))}</div></div>`).join('')}</div>`
+      + [['Communications Unit', 'Goes on the calendar by itself when you send it', 0], ['Handed to you', 'Prepared by others, kept here for reference', 1]].map(([t, u, g]) => { const l = rows.filter(r => r.g === g); return l.length ? `<h3>${t}<span>${u}</span></h3>` + l.map(r => `<div class="icrow" style="${gt}"><div><b>${esc(r.n)}</b><div class="small muted">${esc(r.tag)}</div></div>${r.cells.map(c => this.cellHtml(r, c, m)).join('')}</div>`).join('') : ''; }).join('') + (rows.length ? '' : '<div class="fempty" style="padding:24px">Nothing matches.</div>') + '</div>';
+    if (first) { this.shown = m.name; const h = box.querySelector('.ichead .now'); box.scrollLeft = h ? Math.max(0, h.offsetLeft - 160) : 0; } else box.scrollLeft = left; this.side();
+  },
+  // ---- the box at the right
+  side(){
+    const el = $('#icSide'), m = this.m, k = this.sel, head = (t, u) => `<div class="ictop"><div><h2>${esc(t)}</h2><div class="muted small">${esc(u)}</div></div><button type="button" class="mlx" data-icshut aria-label="Close details">×</button></div>`, dl = l => `<dl>${l.filter(x => x && x[1]).map(x => `<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`, btn = (a, t, main) => `<button type="button" class="btn sm${main ? ' primary' : ''}" data-ica="${esc(a)}">${t}</button>`;
+    const i = m && (this.items || []).find(x => x.k === k), pw = i && (i.own ? this.say(i.own.a, i.own.b) : m.cols[i.s] ? this.say(m.cols[i.s].a, m.cols[i.s].b) : '');
+    if (!m || !m.name || !k) { el.hidden = true; return; } el.hidden = false;
+    if (i && i.d) { const d = i.d, r = m.rows.find(x => x.k === i.row), u = '/api/incdocs?open=' + d.id + '&t=' + TOKEN; el.innerHTML = head(r.n, r.tag + ', kept as you received it') + (d.have && d.kind !== 'pdf' ? `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${esc(d.fname)}"></a>` : '') + dl([['Period', pw], ['File', d.fname + ', ' + this.size(d.size)], ['From', d.who], ['Added', FORMS.when(d.ts) + ' by ' + (d.by || d.byName || 'this station')], ['Shared', d.share ? 'With every linked CommsUnit' : 'No, only here']]) + (i.hist ? `<div class="ichist">Earlier: ${i.hist.map(h => h.d.have ? `<a href="/api/incdocs?open=${h.d.id}&t=${TOKEN}" target="_blank" rel="noopener">${esc(h.d.fname)}</a>` : esc(h.d.fname)).join(', ')}</div>` : '') + (d.have ? '' : '<p class="small">The file is on its way from a linked CommsUnit.</p>') + `<div class="icacts">${d.have ? btn('open:' + d.id, 'Open', true) : ''}${btn('newer:' + d.id, 'Add a newer one')}${d.have ? btn('wl:' + d.id, 'Send by Winlink…') : ''}${d.share ? '' : btn('share:' + d.id, 'Share')}${btn('gone:' + d.id, 'Remove')}</div>`; return; }
+    if (i) {
+      const g = i.g, f = g.f, v = this.ver(f), def = FORMDEFS[f.type] || {}, t = f.type === 'WINLNK' ? (f.data || {}).name || 'Winlink form' : def.name, ch = this.changer(g.root), own = f.dir === 'draft';
+      el.innerHTML = head(t, f.type === 'WINLNK' ? 'Winlink form' : formTag(f.type)) + dl([['Subject', f.subject], ['Period', pw], ['Status', own ? 'Draft, only on this CommsUnit until you send it' : this.look(i).t + ' ' + FORMS.when(f.ts) + (v > 1 ? ', version ' + v : '')], ['By', (f.who ? f.who + ' at ' : '') + (f.fromName || '')], ['To', own ? '' : f.to === '*' ? 'Everyone linked' : f.toName], ['Delivered', f.dir === 'out' && (f.acks || []).length ? f.acks.join(', ') : '']])
+        + (g.clash ? `<div class="ichist"><b>Two people changed this form at the same time.</b> Which one counts? The other is kept.<div class="icacts">${g.clash.map(x => btn('use:' + x.id, esc((x.who || x.fromName) + ', ' + FORMS.when(x.ts))) + btn('see:' + x.id, 'Look')).join('')}</div></div>` : '') + (g.draft ? `<div class="ichist">Everyone keeps using version ${v} until you send version ${v + 1}.</div>` : ch ? `<div class="ichist">Being changed by ${esc(ch)}.</div>` : '')
+        + (g.old.length ? `<div class="ichist">Earlier: ${g.old.map(x => `<a href="#" data-ica="see:${esc(x.id)}">version ${this.ver(x)}, ${esc(x.who || x.fromName)}, ${this.esw(x)}</a>`).join('; ')}</div>` : '')
+        + `<div class="icacts">${g.draft ? btn('see:' + g.draft.id, 'Go on changing it', true) + btn('drop:' + g.draft.id, 'Drop the changes') : own ? btn('see:' + f.id, 'Edit', true) : f.type === 'WINLNK' || g.clash ? '' : btn('edit:' + f.id, 'Edit', true)}${own ? '' : btn('see:' + f.id, 'Open')}${f.type === 'WINLNK' || f.type === '213' || !INC.boxes(f.type) ? '' : btn('copy:' + f.id, 'Copy to next period')}</div>`; return;
+    }
+    const p = k.split(':'), r = m.rows.find(x => x.k === p.slice(1, -1).join(':')), c = m.cols[+p[p.length - 1]]; if (!r || !c) { this.sel = ''; el.hidden = true; return; } const cell = r.cells.find(x => x.s === +p[p.length - 1]);
+    if (cell && cell.l.length) { el.innerHTML = head(r.n, r.tag) + dl([['Period', this.say(c.a, m.cols[cell.e - 1].b)]]) + cell.l.slice().sort((x, y) => y.ts - x.ts).map(x => { const z = this.look(x); return `<button type="button" class="icline" data-ic="${esc(x.k)}"><b>${esc(x.d ? x.d.fname : x.g.f.subject || (FORMDEFS[x.g.f.type] || {}).name || ((x.g.f.data || {}).name || 'Winlink form'))}</b><span class="muted">${esc((x.g && x.g.f.fromName ? x.g.f.fromName + ', ' : '') + z.t + ' ' + z.s)}</span></button>`; }).join('') + `<div class="icacts">${r.k === '213' ? btn('new:213:' + p[p.length - 1], 'New message', true) : r.g ? btn('add:' + r.k + ':' + p[p.length - 1], 'Add document') : btn('new:' + r.k + ':' + p[p.length - 1], 'Another one')}</div>`; return; }
+    el.innerHTML = head(r.n, r.tag) + dl([['Period', this.say(c.a, c.b)], ['Status', r.g ? 'Not received' : r.k === '213' ? 'None yet' : 'Not started'], [r.g ? 'From' : 'By', r.g ? 'Whoever prepares it, usually Planning' : 'The Communications Unit']]) + `<div class="icacts">${FORMDEFS[r.k] ? btn('new:' + r.k + ':' + p[p.length - 1], r.k === '213' ? 'New message' : 'Start the form', !r.g) : ''}${r.k === '213' ? '' : btn('add:' + r.k + ':' + p[p.length - 1], 'Add document', !!r.g)}</div>`;
+  },
+  esw(f){ return esc(FORMS.when(f.ts)); }, size(n){ return n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB'; },
+  async act(a){
+    const p = a.split(':'), id = p[1], f = FORMS.list.find(x => x.id === id), d = this.docs.find(x => x.id === id), go_ = () => go('forms');
+    if (p[0] === 'see') { go_(); FORMS.box = f && f.dir === 'draft' ? 'draft' : f && f.dir === 'cal' ? 'all' : (f || {}).dir || 'all'; FORMS.open(id); }
+    else if (p[0] === 'edit') {
+      const root = this.root(f), ch = this.changer(root); if (ch && !await ASK.yes(ch + ' is changing this form now.\n\nIf you both send one, somebody has to pick which counts.', 'Change it anyway')) return;
+      let r; try { r = await api('/api/forms', {action:'save', id:'', type:f.type, subject:f.subject, data:f.data, to:f.dir === 'out' && !/^(wl|sh):/.test(f.to || '') ? f.to : '*', inc:INC.of(f), root, ver:this.ver(f) + 1}); } catch(e){ toast(e.message, true); return; }
+      FORMS.onEvent(r); go_(); FORMS.box = 'draft'; FORMS.open(r.id); toast('Version ' + (this.ver(f) + 1) + '. Everyone keeps version ' + this.ver(f) + ' until you send it.');
+    }
+    else if (p[0] === 'drop') { await FORMS.dropDraft(id); this.render(); }
+    else if (p[0] === 'use') { try { this.take(await api('/api/incdocs', {action:'use', root:this.root(f), id})); } catch(e){ toast(e.message, true); } }
+    else if (p[0] === 'copy') { const s = this.span(INC.perGet(f.type, f.data || {}) || {}), m = this.m, i = this.items.find(x => x.k === this.sel), c = s ? {a:s.b, b:s.b + (s.b - s.a)} : m.cols[i.e] || m.cols[i.s]; this.fresh(f.type, c, f.data); }
+    else if (p[0] === 'new') this.fresh(id, this.m.cols[+p[2]]); else if (p[0] === 'add') this.open(p.slice(1, -1).join(':'), this.m.cols[+p[p.length - 1]]);
+    else if (p[0] === 'newer') this.open(d.row || 'other:' + d.name, this.span(d.per), d); else if (p[0] === 'open') window.open('/api/incdocs?open=' + id + '&t=' + TOKEN, '_blank', 'noopener'); else if (p[0] === 'wl') this.winlink(d);
+    else if (p[0] === 'share' || p[0] === 'gone') { if (p[0] === 'gone' && !await ASK.yes('Remove ' + d.fname + '?\n\n' + (d.share ? 'It goes away at every linked CommsUnit, for good.' : 'It goes away for good.'), 'Remove')) return; try { const r = await api('/api/incdocs', {action:p[0] === 'gone' ? 'remove' : 'share', id}); if (p[0] === 'gone') this.sel = ''; this.take(r); } catch(e){ toast(e.message, true); } }
+  },
+  fresh(type, c, data){ go('forms'); FORMS.newForm(type, data); const d = FORMS.cur.data; if (!d[INC.key(type)]) { d[INC.key(type)] = INC.cur; INC.fill(type, d); } if (c && !c.day) INC.perPut(type, this.per(c.a, c.b), d); FORMS.asWas = null; FORMS.pane(); },
+  async winlink(d){
+    try {
+      const b = await (await fetch('/api/incdocs?open=' + d.id + '&t=' + TOKEN)).blob(); let name = d.fname, out = b; if (d.kind !== 'pdf') { const s = await this.shrink(b, 1000, .5); if (s && s.size < b.size) { out = s; name = name.replace(/\.[^.]*$/, '') + '.jpg'; } }
+      if (out.size > 120000 && !await ASK.yes('This file is ' + this.size(out.size) + '.\n\nThat takes very long by radio, and Winlink refuses a message over 120 KB. By the internet it still can\'t be bigger.', 'Go on anyway')) return;
+      go('winlink'); if (WLM.compose && !(await WLM.leaveCompose())) return; WLM.startCompose({subject:INC.full(INC.cur) + ': ' + (d.name || ((this.ROWS.find(r => r[0] === d.row) || [])[1] || 'document')), body:'Attached: ' + name + ', ' + this.size(out.size) + '.', files:[{name, b64:await this.b64(out)}]});
+    } catch(e){ toast(e.message, true); }
+  },
+  b64(b){ return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('That file couldn\'t be read.')); r.readAsDataURL(b); }); },
+  async shrink(b, px, q){ let im; try { im = await createImageBitmap(b); } catch(e){ return null; } const k = Math.min(1, px / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); return new Promise(ok => c.toBlob(ok, 'image/jpeg', q)); },
+  // ---- adding a document: choose it, check it, share it
+  open(row, c, was){ this.add = {step:1, row:row || '207', a:c ? c.a : 0, b:c ? c.b : 0, who:was ? was.who : '', name:row && row.startsWith('other:') ? row.slice(6) : '', share:true, note:''}; this.dlg(); if (!$('#icDlg').open) $('#icDlg').showModal(); },
+  dlg(){
+    const s = this.add, f = $('#icForm'), rows = this.ROWS.filter(r => r[0] !== '213'), cs = (this.m ? this.m.cols : []).filter(c => !c.day), steps = '<div class="steps3">' + ['Choose it', 'Check it', 'Share it'].map((t, i) => `<div class="${s.step === i + 1 ? 'on' : ''}"><b>${i + 1}. ${t}</b></div>`).join('') + '</div>', foot = (l, t, off) => `<div class="row" style="justify-content:space-between;margin-top:16px"><button class="btn ghost" type="button" data-icd="${l === 'Cancel' ? 'shut' : 'back'}">${l}</button>${t ? `<button class="btn primary" type="button" data-icd="next"${off ? ' disabled' : ''}>${t}</button>` : ''}</div>`;
+    const p = s.a ? this.per(s.a, s.b) : {df:localDay(new Date()), tf:'', dt:'', tt:''};
+    f.innerHTML = `<h2 id="icT">Add document</h2>${steps}` + (s.step === 1 ? `<label class="icdrop" id="icDrop"><input type="file" id="icFile" data-nosave accept="application/pdf,image/jpeg,image/png,image/gif"><b>Drop a PDF or picture here, or click to choose one</b><span class="muted">Handed paper? Scan it, or take a photo and copy it to this computer.</span></label><p class="small bad" id="icWhy">${esc(s.note)}</p>${foot('Cancel')}`
+      : s.step === 2 ? `<div class="note tip" style="margin-bottom:12px">${esc(s.note)}</div><div class="grid g2" style="gap:12px"><div><label class="l" for="icRow">What is it?</label><select id="icRow" data-nosave style="width:100%">${rows.map(r => `<option value="${r[0]}"${r[0] === s.row ? ' selected' : ''}>${r[2]} ${r[1]}</option>`).join('')}${FORMDEFS[s.row] && !rows.some(r => r[0] === s.row) ? `<option value="${s.row}" selected>${esc(formTag(s.row) + ' ' + FORMDEFS[s.row].name)}</option>` : ''}<option value="other:"${s.row.startsWith('other') ? ' selected' : ''}>Something else</option></select></div><div><label class="l" for="icWho">Who prepared it (optional)</label><input id="icWho" data-nosave maxlength="60" placeholder="Such as Planning Section" value="${esc(s.who)}" style="width:100%"></div>${s.row.startsWith('other') ? `<div><label class="l" for="icName">Its name</label><input id="icName" data-nosave maxlength="60" placeholder="Such as Shelter map" value="${esc(s.name)}" style="width:100%"></div>` : ''}</div>
+        <div class="l" style="margin-top:14px">Operational period on the document${cs.length > 1 ? '. Pick two next to each other for a longer one.' : ''}</div><div class="icper">${cs.map((c, n) => `<button type="button" data-icp="${n}" aria-pressed="${!!s.a && c.a >= s.a && c.b <= s.b}"><b>Period ${c.num}</b><span>${esc(this.say(c.a, c.b))}</span></button>`).join('')}</div><div class="row icown"><span>Or from</span><input type="date" id="icDf" data-nosave aria-label="From, date" value="${esc(p.df)}"><input id="icTf" data-nosave aria-label="From, time" placeholder="HH:MM" value="${esc(p.tf)}"><span>to</span><input type="date" id="icDt" data-nosave aria-label="To, date" value="${esc(p.dt)}"><input id="icTt" data-nosave aria-label="To, time" placeholder="HH:MM" value="${esc(p.tt)}"></div><div class="note warn" id="icHit" style="margin-top:12px" hidden></div>${foot('Back', 'Next')}`
+      : `<p style="font-size:16px"><b>${esc(s.row.startsWith('other') ? s.name : ((r => r ? r[2] + ' ' + r[1] : formTag(s.row))(this.ROWS.find(r => r[0] === s.row))))}</b>, ${esc(this.say(s.a, s.b))}<br><span class="muted small">${esc(s.fname)}, ${this.size(s.blob.size)}, for ${esc(INC.full(INC.cur))}</span></p><label class="check"><input type="checkbox" id="icShare" data-nosave${s.share ? ' checked' : ''}> Share with linked CommsUnits. One that's off gets it when it's back.</label><p class="hint">Winlink: add it first, then click it and choose Send by Winlink.</p>${foot('Back', 'Add to the calendar')}`); if (s.step === 2) this.sync();
+  },
+  // what depends on the boxes, without drawing them again: a click on the way out of a box must still land
+  sync(){
+    const s = this.add, cs = (this.m ? this.m.cols : []).filter(c => !c.day), hit = s.a ? (this.items || []).find(i => i.d && i.row === (s.row.startsWith('other') ? 'other:' + s.name : s.row) && i.own && i.own.a < s.b && i.own.b > s.a) : null;
+    $('#icHit').hidden = !hit; if (hit) $('#icHit').textContent = 'There\'s already one for ' + this.say(hit.own.a, hit.own.b) + '. This takes its place there, and the old one is kept.'; $$('[data-icp]').forEach(b => { const c = cs[+b.dataset.icp]; b.setAttribute('aria-pressed', String(!!s.a && c.a >= s.a && c.b <= s.b)); }); $('#icForm [data-icd=next]').disabled = !s.a || (s.row.startsWith('other') && !s.name.trim());
+  },
+  read(){ const s = this.add, v = id => $(id) ? $(id).value.trim() : ''; if (s.step !== 2) return; if ($('#icRow')) s.row = $('#icRow').value === 'other:' ? 'other:' : $('#icRow').value; s.who = v('#icWho'); if ($('#icName')) s.name = v('#icName'); const t1 = T24.one(v('#icTf') || '00:00'), t2 = T24.one(v('#icTt') || '00:00'), x = v('#icDf') && v('#icDt') && t1 && t2 ? this.span({df:v('#icDf'), tf:t1, dt:v('#icDt'), tt:t2}) : null; s.a = x ? x.a : 0; s.b = x ? x.b : 0; },
+  async file(f){
+    const s = this.add; if (!f || !s) return; s.note = ''; try {
+      const h = new Uint8Array(await f.slice(0, 5).arrayBuffer()), pdf = h[0] === 37 && h[1] === 80 && h[2] === 68; let blob = f;
+      if (!pdf) { if (!(h[0] === 255 && h[1] === 216) && !(h[0] === 137 && h[1] === 80) && !(h[0] === 71 && h[1] === 73)) throw new Error('That isn\'t a PDF, JPEG, PNG or GIF.' + (/\.hei[cf]$/i.test(f.name) ? ' On an iPhone, pick Most Compatible under Camera, Formats, or save the photo as JPEG.' : '')); if (f.size > 1.5e6) { const k = await this.shrink(f, 2400, .8); if (k && k.size < f.size) blob = k; } }
+      if (blob.size > 20 * 1048576) throw new Error('That file is over 20 MB.'); s.blob = blob; s.photo = !pdf; s.fname = f.name; s.step = 2; const g = pdf ? await PDFTXT.guess(f).catch(e => { QUIET(e); return {}; }) : {};
+      if (g.type) s.row = g.type; if (g.a) { s.a = g.a; s.b = g.b; } s.note = g.type || g.a ? 'Read from the PDF: ' + [g.type && formTag(g.type), g.a && this.say(g.a, g.b)].filter(Boolean).join(', ') + '. Please check it.' : 'CommsUnit couldn\'t read the form or the period from this file. Pick them below.'; this.dlg();
+    } catch(e){ s.note = e.message; this.dlg(); }
+  },
+  async next(){
+    const s = this.add; if (s.step === 2) { this.read(); if (!s.a) { toast('Give the period a start and an end.', true); return; } s.step = 3; this.dlg(); return; } const b = $('#icForm [data-icd=next]'); s.share = $('#icShare').checked; b.disabled = true;
+    try { const other = s.row.startsWith('other'), r = await api('/api/incdocs', {action:'add', b64:await this.b64(s.blob), fname:s.fname, photo:s.photo, row:other ? '' : s.row, name:other ? s.name : '', who:s.who, inc:INC.full(INC.cur), per:this.per(s.a, s.b), share:s.share}); $('#icDlg').close(); this.sel = 'd:' + r.id; const h = this.hidden().filter(x => x !== s.row); localStorage.setItem('dws.incRows', JSON.stringify(h)); this.take(r); toast('Added to the calendar' + (s.share && LINK.d && LINK.d.on ? ' and shared.' : '.')); } catch(e){ toast(e.message, true); b.disabled = false; }
+  },
+  init(){
+    document.body.insertAdjacentHTML('beforeend', '<dialog id="icDlg" class="offdlg opdlg" aria-labelledby="icT" style="max-width:760px"><form id="icForm" method="dialog"></form></dialog>'); const f = $('#icForm'); f.addEventListener('submit', e => e.preventDefault());
+    f.addEventListener('click', e => { const b = e.target.closest('[data-icd],[data-icp]'); if (!b) return; const d = b.dataset, s = this.add; if (d.icp) { const c = this.m.cols.filter(x => !x.day)[+d.icp]; this.read(); const next = s.a && (Math.abs(c.a - s.b) < 6e4 || Math.abs(c.b - s.a) < 6e4) && s.b - s.a <= c.b - c.a + 6e4; if (next) { s.a = Math.min(s.a, c.a); s.b = Math.max(s.b, c.b); } else { s.a = c.a; s.b = c.b; } this.dlg(); } else if (d.icd === 'shut') $('#icDlg').close(); else if (d.icd === 'back') { s.step--; s.note = s.step === 1 ? '' : s.note; this.dlg(); } else this.next(); });
+    f.addEventListener('change', e => { if (e.target.id === 'icFile') this.file(e.target.files[0]); else if (this.add.step === 2) { this.read(); if (e.target.id === 'icRow') { this.dlg(); $('#icRow').focus(); } else this.sync(); } }); f.addEventListener('input', e => { if (e.target.id === 'icName') { this.read(); this.sync(); } });
+    f.addEventListener('dragover', e => { if ($('#icDrop')) { e.preventDefault(); $('#icDrop').classList.add('over'); } }); f.addEventListener('dragleave', () => $('#icDrop') && $('#icDrop').classList.remove('over')); f.addEventListener('drop', e => { if (!$('#icDrop')) return; e.preventDefault(); this.file(e.dataTransfer.files[0]); });
+    $('#icInc').onchange = e => { INC.cur = e.target.value; e.target.blur(); this.sel = ''; this.render(); FORMS.render(); }; $('#icFind').oninput = () => this.render(); $('#icAdd').onclick = () => this.open(); $('#icPack').onclick = () => FORMS.pack(); $('#icShow').onclick = () => { const h = $('#icRows').hidden; $('#icRows').hidden = !h; $('#icShow').setAttribute('aria-expanded', String(h)); };
+    const page = $('section[data-page="incident"]'); page.addEventListener('change', e => { const k = e.target.dataset.icrow; if (!k) return; const h = this.hidden().filter(x => x !== k); if (!e.target.checked) h.push(k); localStorage.setItem('dws.incRows', JSON.stringify(h)); this.render(); });
+    page.addEventListener('click', e => { const a = e.target.closest('[data-ica]'), c = e.target.closest('[data-ic]'), v = e.target.closest('[data-icview]'); if (a) { e.preventDefault(); this.act(a.dataset.ica); } else if (c) { this.sel = c.dataset.ic; this.render(); if (innerWidth < 1100) $('#icSide').scrollIntoView({block:'nearest'}); } else if (v) { this.view = v.dataset.icview; this.render(); } else if (e.target.closest('[data-icshut]')) { this.sel = ''; this.render(); } });
+    this.load(); setInterval(() => this.render(), 60000);
+  }
+};
+// Reads what it can of a PDF's text: enough to find the form's number and its dates. Anything else is left for the person.
+const PDFTXT = {
+  async inflate(u){ const r = new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); return new Uint8Array(await r); },
+  lat(u){ let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return s; },
+  async text(file){
+    const u = new Uint8Array(await file.slice(0, 20 * 1048576).arrayBuffer()), raw = this.lat(u), objs = {}, streams = []; let n = 0;
+    for (const m of raw.matchAll(/(\d+) 0 obj\b/g)) { const end = raw.indexOf('endobj', m.index), body = raw.slice(m.index + m[0].length, end < 0 ? undefined : end), st = body.search(/stream\r?\n/); let data = null; const head = st >= 0 ? body.slice(0, st) : body; if (st >= 0 && /FlateDecode/.test(head) && !/\/Subtype\s*\/Image|FontFile/.test(head) && ++n < 400) { const from = m.index + m[0].length + st + /stream\r?\n/.exec(body.slice(st))[0].length; let to = raw.indexOf('endstream', from); const len = /\/Length (\d+)(?! \d+ R)/.exec(head); if (len) to = from + +len[1]; try { data = this.lat(await this.inflate(u.subarray(from, to))); } catch(e){ QUIET(e); } } else if (st >= 0 && !/Filter/.test(head)) data = body.slice(st); objs[m[1]] = head; if (data) { streams.push([m[1], data]); const os = /\/N (\d+)[\s\S]*?\/First (\d+)|\/First (\d+)[\s\S]*?\/N (\d+)/.exec(head); if (/ObjStm/.test(head) && os) { const first = +(os[2] || os[3]), nums = data.slice(0, first).trim().split(/\s+/).map(Number); for (let i = 0; i + 1 < nums.length; i += 2) objs[nums[i]] = data.slice(first + nums[i + 1], i + 3 < nums.length ? first + nums[i + 3] : undefined); } } }
+    const maps = {}, by = Object.fromEntries(streams), hex = h => { let s = ''; for (let i = 0; i + 3 < h.length + 1; i += 4) s += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return s; };
+    const cmap = id => { if (maps[id]) return maps[id]; const t = by[id] || '', o = {}; let w = 4; for (const b of t.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) for (const p of b[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) { w = p[1].length; o[parseInt(p[1], 16)] = hex(p[2]); } for (const b of t.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) for (const p of b[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[([^\]]*)\])/g)) { w = p[1].length; const a = parseInt(p[1], 16), z = Math.min(parseInt(p[2], 16), a + 999), l = p[4] ? [...p[4].matchAll(/<([0-9A-Fa-f]+)>/g)].map(x => hex(x[1])) : null; for (let c = a; c <= z; c++) o[c] = l ? l[c - a] || '' : hex(p[3].slice(0, -4)) + String.fromCharCode(parseInt(p[3].slice(-4), 16) + c - a); } return maps[id] = {o, w}; };
+    const fonts = {}; Object.values(objs).forEach(h => { for (const f of h.matchAll(/\/([A-Za-z0-9_.+-]+) (\d+) 0 R/g)) { const t = /\/ToUnicode (\d+) 0 R/.exec(objs[f[2]] || ''); if (t) fonts[f[1]] = t[1]; } });
+    const str = s => s.replace(/\\([nrtbf()\\]|[0-7]{1,3}|\r?\n)/g, (x, c) => /^[0-7]/.test(c) ? String.fromCharCode(parseInt(c, 8)) : /[()\\]/.test(c) ? c : ' '), out = [];
+    for (const [, t] of streams) { if (!/\bT[jJ]\b/.test(t)) continue; let f = null, line = ''; const dec = h => { h = h.replace(/\s/g, ''); const w = f ? f.w : 2; let s = ''; for (let i = 0; i < h.length; i += w) { const c = parseInt(h.substr(i, w), 16); s += f ? f.o[c] || '' : String.fromCharCode(c); } return s; }, lit = s => { s = str(s); if (!f || !Object.keys(f.o).length) return s; let r = ''; if (f.w === 4) for (let i = 0; i + 1 < s.length; i += 2) r += f.o[s.charCodeAt(i) * 256 + s.charCodeAt(i + 1)] || ''; else for (const c of s) r += f.o[c.charCodeAt(0)] || c; return r; };
+      for (const k of t.matchAll(/\/([A-Za-z0-9_.+-]+) [\d.]+ Tf|\[((?:\((?:\\[\s\S]|[^\\()])*\)|<[0-9A-Fa-f\s]*>|[^\]()<>])*)\]\s*TJ|\(((?:\\[\s\S]|[^\\()])*)\)\s*(?:Tj|'|")|<([0-9A-Fa-f\s]+)>\s*Tj|\b(T\*|Td|TD|Tm|ET)\b/g)) { if (k[1]) f = fonts[k[1]] ? cmap(fonts[k[1]]) : null; else if (k[2] != null) for (const q of k[2].matchAll(/\(((?:\\[\s\S]|[^\\()])*)\)|<([0-9A-Fa-f\s]*)>|(-\d{3,})/g)) line += q[1] != null ? lit(q[1]) : q[2] != null ? dec(q[2]) : +q[3] < -250 ? ' ' : ''; else if (k[3] != null) line += lit(k[3]); else if (k[4]) line += dec(k[4]); else if (!/\s$/.test(line)) line += ' '; } out.push(line); }
+    Object.values(objs).forEach(h => { for (const v of h.matchAll(/\/V\s*\(((?:\\[\s\S]|[^\\()])*)\)/g)) out.push(' ' + str(v[1]) + ' '); }); return out.join('\n').replace(/[ \t\u00a0\u0000]+/g, ' ');
+  },
+  async guess(file){ return this.find(await this.text(file)); },
+  find(t){
+    const r = {}, sq = t.replace(/\b(\d)\s(?=\d\b)/g, '$1'), m = /ICS\s*-?\s*(\d{3}\s?[A-Z]{0,2})\b/i.exec(sq); if (m) { const k = m[1].replace(/\s/g, '').toUpperCase(), n = k.slice(0, 3); r.type = FORMDEFS[k] ? k : FORMDEFS[n] ? n : ''; }
+    const near = /operational\s*period/i.exec(sq), part = near ? sq.slice(near.index, near.index + 600) : sq, days = [], dx = /\b(\d{4})-(\d\d)-(\d\d)\b|\b(\d{1,2})\/(\d{1,2})\/(\d{4}|\d\d)\b/g, times = [];
+    for (const d of part.matchAll(dx)) { const y = d[1] || (d[6].length === 2 ? '20' + d[6] : d[6]), mo = d[2] || d[4], da = d[3] || d[5], s = y + '-' + String(mo).padStart(2, '0') + '-' + String(da).padStart(2, '0'); if (!isNaN(new Date(s + 'T00:00')) && +mo <= 12) days.push(s); } const rest = part.replace(dx, ' ');
+    for (const h of rest.matchAll(/\b([01]\d|2[0-3]):?([0-5]\d)\b/g)) times.push(h[1] + ':' + h[2]); if (days.length >= 2 && times.length >= 2) { const s = ICAL.span({df:days[0], tf:times[0], dt:days[1], tt:times[1]}); if (s) { r.a = s.a; r.b = s.b; } } return r;
+  }
+};
 /* ================================================ FIRST-RUN SETUP */
 // 3.60.0: what the station is for (setting "purpose"), picked in first-time setup or under Configuration. Empty shows everything.
 const PURPOSE = {

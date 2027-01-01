@@ -1875,6 +1875,45 @@ def main(browser, a, b):
         finally:
             for c in (x, y): c.stop(); c.log.close()
 
+    @check('incident page: forms and documents by period at every linked copy, versions, a document read and replaced')
+    def _():
+        import base64, zlib, struct; port = {n: free() for n in 'uv'}; lid = {'u': 'a' * 16, 'v': 'b' * 16}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode()
+        cfg = lambda n, m: {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}])}
+        x, y = Copy('icu', 'W7TST-1', cfg('u', 'v')), Copy('icv', 'W7TST-2', cfg('v', 'u')); docs = lambda c: c.api('/api/incdocs')['docs']; forms = lambda c: c.api('/api/forms')['list']
+        day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + n * 86400)); D0, D1, D2 = day(0), day(1), day(2); F = lambda c, a, **b: c.api('/api/forms', {'action': a, **b})
+        def pdf(text):   # a small one, compressed, as a printer makes them
+            s = zlib.compress(b'BT /F1 12 Tf 50 700 Td (' + text.encode() + b') Tj ET'); objs = [b'<</Type/Catalog/Pages 2 0 R>>', b'<</Type/Pages/Kids[3 0 R]/Count 1>>', b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', b'<</Length %d/Filter/FlateDecode>>stream\n' % len(s) + s + b'\nendstream', b'<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']; out, at = b'%PDF-1.4\n', []
+            for i, o in enumerate(objs, 1): at.append(len(out)); out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+            n = len(out); return out + b'xref\n0 6\n0000000000 65535 f \n' + b''.join(b'%010d 00000 n \n' % a for a in at) + b'trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF' % n
+        png = lambda w: b'\x89PNG\r\n\x1a\n' + b''.join(struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d)) for t, d in ((b'IHDR', struct.pack('>IIBBBBB', w, 40, 8, 2, 0, 0, 0)), (b'IDAT', zlib.compress((b'\0' + os.urandom(w * 3)) * 40)), (b'IEND', b'')))
+        try:
+            wait(lambda: any(s.get('reach') is not None for s in x.api('/api/links')['stations']), 'not linked', 60); p, q = x.page(browser), y.page(browser)
+            per = {k + b: v for k in '23' for b, v in (('df', D0), ('tf', '00:00'), ('dt', D1), ('tt', '00:00'))}; plan = F(x, 'send', type='205', subject='Radio plan A', to='*', inc='Windstorm', data={'1': 'Windstorm', **per}); F(x, 'send', type='213', subject='Cots needed', to='zz' * 8, inc='Windstorm', data={'1': 'Windstorm', '4': 'Cots', '7': '20 cots'}); F(x, 'send', type='213', subject='Not for an incident', to='zz' * 8, inc='', data={'7': 'private'}); F(x, 'save', type='205A', subject='Mine only', to='', inc='Windstorm', data={'1': 'Windstorm', **per})
+            wait(lambda: any(f['subject'] == 'Cots needed' for f in forms(y)), 'a form for another station is not on the calendar'); l = {f['subject']: f['dir'] for f in forms(y)}; assert l == {'Radio plan A': 'in', 'Cots needed': 'cal'}, l
+            for pg in (p, q): pg.reload(); pg.wait_for_timeout(2500); ev("()=>{INC.cur='Windstorm';go('incident')}", None, pg); wait(lambda: ev("()=>!!document.querySelector('.icgrid')", None, pg), 'no calendar'); 
+            cell = lambda pg, r: ev("r=>{const m=ICAL.m.rows.find(x=>x.k===r);return m?m.cells.filter(c=>c.l.length).map(c=>[c.s,c.e,c.l.length,ICAL.look(c.l[0]).t]):null}", r, pg); assert cell(q, '205') == [[0, 1, 1, 'Received']] or cell(q, '205') == [[0, 1, 1, 'Sent']], cell(q, '205'); assert cell(q, '205A') == [] and cell(p, '205A')[0][3] == 'Draft', 'a draft left its station'; assert ev("()=>ICAL.m.cols.length", None, p) == 2, 'no next period'
+            ev("()=>go('forms')", None, q); ev("()=>{FORMS.box='all';FORMS.render()}", None, q); assert 'Cots' not in q.inner_text('#fmList'), 'somebody else\'s form is among the received ones'; ev("()=>go('incident')", None, q)
+            # a PDF: its form and period are read from it; then a picture takes its place in the second period
+            p.click('#icAdd'); p.set_input_files('#icFile', {'name': 'Org chart.pdf', 'mimeType': 'application/pdf', 'buffer': pdf(f'ICS 207  Operational Period: Date From: {D0} Date To: {D2} Time From: 00:00 Time To: 00:00')}); p.wait_for_selector('#icRow'); assert p.input_value('#icRow') == '207' and 'Read from the PDF' in p.inner_text('#icForm') and p.input_value('#icDt') == D2, p.inner_text('#icForm')
+            if os.environ.get('SHOT'): p.screenshot(path=os.environ['SHOT'] + 'ic1.png')
+            p.fill('#icWho', 'Planning Section'); p.click('[data-icd=next]'); p.click('[data-icd=next]'); wait(lambda: docs(y) and docs(y)[0]['have'], 'the document did not come over', 60); assert docs(y)[0]['who'] == 'Planning Section' and y.raw('/api/incdocs?open=' + docs(y)[0]['id']) == x.raw('/api/incdocs?open=' + docs(x)[0]['id'])
+            wait(lambda: cell(q, '207') == [[0, 2, 1, 'PDF']], f"not on the other calendar: {cell(q, '207')}"); q.click('[data-ic^="e:207"], [data-ic^="d:"]'); q.click('[data-ica^="newer:"]'); big = png(1400); q.set_input_files('#icFile', {'name': 'IMG_1.png', 'mimeType': 'image/png', 'buffer': big}); q.wait_for_selector('#icRow'); q.click('[data-icp="1"]') if q.get_attribute('[data-icp="1"]', 'aria-pressed') != 'true' or q.get_attribute('[data-icp="0"]', 'aria-pressed') == 'true' else None
+            if q.get_attribute('[data-icp="0"]', 'aria-pressed') == 'true': q.click('[data-icp="1"]')
+            assert "takes its place" in q.inner_text('#icForm'), q.inner_text('#icForm'); q.click('[data-icd=next]'); q.click('[data-icd=next]'); wait(lambda: len(docs(x)) == 2 and all(d['have'] for d in docs(x)), 'the picture did not come over', 60); wait(lambda: [c[:3] for c in cell(p, '207')] == [[0, 1, 1], [1, 2, 1]], f"the newer one did not take its place: {cell(p, '207')}")
+            # changed at the other station: version 2, and the first is kept
+            q.click('[data-ic="f:' + plan['id'] + '"]'); q.click('[data-ica^="edit:"]'); q.wait_for_selector('#fmSend'); assert q.input_value('#fmTo') == '*'; wait(lambda: any(s.get('changing') for s in x.api('/api/links')['stations']), 'nobody sees that it is being changed', 40); q.click('#fmSend'); wait(lambda: any(f.get('ver') == 2 and f['dir'] == 'in' for f in forms(x)), 'version 2 did not arrive'); wait(lambda: cell(p, '205') and ev("()=>{const g=ICAL.items.find(i=>i.row==='205').g;return [ICAL.ver(g.f),g.old.length]}", None, p) == [2, 1], 'the calendar shows the old version')
+            # two made at once: somebody picks, and both agree
+            for c in (x, y): F(c, 'send', type='205', subject='Radio plan ' + c.name, to='*', inc='Windstorm', root=plan['id'], ver=3, data={'1': 'Windstorm', **per})
+            wait(lambda: cell(p, '205') and cell(p, '205')[0][3] == 'Two versions', 'two versions at once are not shown'); p.click('[data-ic="f:' + plan['id'] + '"]'); p.click('[data-ica^="use:"]'); wait(lambda: cell(q, '205')[0][3] != 'Two versions', 'the choice did not reach the other station')
+            if os.environ.get('SHOT'): p.wait_for_timeout(500); p.screenshot(path=os.environ['SHOT'] + 'ic2.png')
+            p.fill('#icFind', 'cots'); assert ev("()=>document.querySelectorAll('.icrow').length", None, p) == 1; p.fill('#icFind', ''); p.click('[data-icview=list]'); assert ev("()=>document.querySelectorAll('.icline').length", None, p) >= 5; p.click('[data-icview=cal]')
+            for bad, why in ((b'MZ not a picture at all', 'PDF or a picture'),):
+                try: x.api('/api/incdocs', {'action': 'add', 'b64': base64.b64encode(bad).decode(), 'fname': 'a.pdf', 'row': '207', 'inc': 'Windstorm', 'per': {'df': D0, 'dt': D1}}); raise AssertionError('a program was taken as a document')
+                except urllib.error.HTTPError as er: assert why in json.load(er)['error']
+            i = docs(x)[0]['id']; x.api('/api/incdocs', {'action': 'remove', 'id': i}); wait(lambda: all(d['id'] != i for d in docs(y)), 'a removed document stays at the other station'); p.close(); q.close()
+        finally:
+            for c in (x, y): c.stop(); c.log.close()
+
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors
 

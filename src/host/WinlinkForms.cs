@@ -267,7 +267,7 @@ namespace CommsUnit
             using (var ms = new MemoryStream())
             {
                 using (var z = new ZipArchive(ms, ZipArchiveMode.Create, true))
-                    foreach (var f in (l ?? new object[0]).OfType<Dictionary<string, object>>()) using (var o = z.CreateEntry(Regex.Replace(S(f, "name") ?? "file.txt", @"[^A-Za-z0-9._ \-]", "_"), CompressionLevel.Optimal).Open()) { var b = new UTF8Encoding(false).GetBytes(S(f, "text") ?? ""); o.Write(b, 0, b.Length); }
+                    foreach (var f in (l ?? new object[0]).OfType<Dictionary<string, object>>()) using (var o = z.CreateEntry(Regex.Replace(S(f, "name") ?? "file.txt", @"[^A-Za-z0-9._ \-]", "_"), CompressionLevel.Optimal).Open()) { var b = f.ContainsKey("b64") ? Convert.FromBase64String(S(f, "b64") ?? "") : new UTF8Encoding(false).GetBytes(S(f, "text") ?? ""); o.Write(b, 0, b.Length); }
                 return Convert.ToBase64String(ms.ToArray());
             }
         }

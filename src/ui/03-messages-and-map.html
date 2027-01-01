@@ -25,6 +25,12 @@
     <div class="thread fpane" id="fmPane"></div>
   </div>
 </section>
+<section data-page="incident" data-title="Incident" data-sub="Everything sent or handed in for an incident, by operational period. The same calendar on every linked CommsUnit.">
+  <div class="icbar"><div><label class="l" for="icInc">Incident</label><select id="icInc" data-nosave></select></div><div role="group" aria-label="View" class="icviews"><button type="button" data-icview="cal" aria-pressed="true">Calendar</button><button type="button" data-icview="list" aria-pressed="false">List</button></div><div><label class="l" for="icFind">Find</label><input id="icFind" type="search" data-nosave placeholder="205, org chart, shelter"></div><div class="icright"><button class="btn ghost" id="icShow" type="button" aria-expanded="false">Forms to show…</button><button class="btn ghost" id="icPack" type="button" title="Every form for this incident in one file, or printed">Package…</button><button class="btn primary" id="icAdd" type="button">Add document</button></div></div>
+  <div id="icRows" class="card" hidden></div>
+  <div class="icwrap"><div id="icCal" tabindex="0" role="region" aria-label="Incident calendar"></div><aside id="icSide" aria-label="Details" hidden></aside></div>
+  <p class="hint">Forms go on the calendar when you send them, whoever they're for, at every linked CommsUnit with 3.89.0 or newer. Drafts stay on the CommsUnit that wrote them.</p>
+</section>
 <section data-page="winlink" data-title="Winlink" data-sub="Winlink email through Pat. With a Control Station, every linked CommsUnit shares its mailbox.">
   <div id="wlBanner" class="note tip" hidden></div>
   <div class="msgwrap formwrap wlwrap">

@@ -371,14 +371,14 @@ const FORMS = {
   label(f){ return formTag(f.type) + (FORMDEFS[f.type] ? ' ' + FORMDEFS[f.type].name : ''); },
   unread(){ return this.list.filter(f => f.dir === 'in' && !f.readAt).length; },
   badge(){ const n = this.unread(), b = $('#formBadge'); if (b) { b.textContent = n; b.classList.toggle('show', n > 0); } const i = $('#fmInN'); if (i) i.textContent = n ? n : ''; },
-  onEvent(f){ const i = this.list.findIndex(x => x.id === f.id); if (i >= 0) this.list[i] = f; else { this.list.push(f); if (f.dir === 'in' && !f.via) toast(this.tag(f) + ' from ' + (f.fromName || 'a linked station') + (f.subject ? ': ' + f.subject : '')); } this.render(); if (this.cur && this.cur.id === f.id && !this.draft) this.open(f.id, true); },
-  onGone(id){ this.list = this.list.filter(x => x.id !== id); if (this.cur && this.cur.id === id) { this.cur = null; this.draft = null; this.pane(); } this.render(); },
+  onEvent(f){ const i = this.list.findIndex(x => x.id === f.id); if (i >= 0) this.list[i] = f; else { this.list.push(f); if (f.dir === 'in' && !f.via) toast(this.tag(f) + ' from ' + (f.fromName || 'a linked station') + (f.subject ? ': ' + f.subject : '')); } this.render(); setTimeout(() => ICAL.render(), 0); if (this.cur && this.cur.id === f.id && !this.draft) this.open(f.id, true); },
+  onGone(id){ this.list = this.list.filter(x => x.id !== id); setTimeout(() => ICAL.render(), 0); if (this.cur && this.cur.id === id) { this.cur = null; this.draft = null; this.pane(); } this.render(); },
   when(t){ if (!t) return ''; const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + T24.at(d); },
   render(){
     this.badge();
     document.querySelectorAll('[data-fbox]').forEach(b => b.classList.toggle('on', b.dataset.fbox === this.box));
     this.list.forEach(f => INC.learn((f.data || {})[INC.key(f.type)], (FORMDEFS[f.type] || {}).msn && (f.data || {})[FORMDEFS[f.type].msn]));
-    const items = this.list.filter(f => this.box === 'all' || f.dir === this.box).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const items = this.list.filter(f => f.dir !== 'cal' && (this.box === 'all' || f.dir === this.box)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const cur = INC.get(INC.cur), names = INC.l.map(x => x.name).sort((a, b) => a.localeCompare(b)), sel = $('#fmInc');
     if (document.activeElement !== sel) sel.innerHTML = `<option value="">No incident</option>${names.map(n => `<option value="${esc(n)}"${cur && cur.name === n ? ' selected' : ''}>${esc(INC.full(n))}</option>`).join('')}<option value="+">New incident…</option>`;
     $('#fmMsn').hidden = !(cur && cur.mission) && ADDRCFG.guess() !== 'WA'; $('#fmMsn').disabled = !cur; $('#fmMsn').textContent = cur && cur.mission ? 'Mission ' + cur.mission : 'Mission…'; $('#fmPer').disabled = $('#fmPkg').disabled = $('#fmIncDel').disabled = !cur; $('#fmPer').textContent = cur && cur.per && (cur.per.tf || cur.per.dt) ? 'Period ' + [[cur.per.df, cur.per.tf], [cur.per.dt === cur.per.df ? '' : cur.per.dt, cur.per.tt]].map(([d, h]) => [(d || '').slice(5), h].filter(Boolean).join(' ')).filter(Boolean).join(' to ') : 'Period…';
@@ -442,8 +442,8 @@ const FORMS = {
     if (f.type === 'WINLNK') { p.innerHTML = `<div class="fhead"><h2>${esc((f.data || {}).name || 'Winlink form')}</h2><span class="st">${f.dir === 'in' ? 'From <b>' + esc(f.fromName) : 'To <b>' + esc(f.toName)}</b> · ${this.when(f.ts)}</span></div>${this.wlBar(f)}<div class="fbody"><div class="ro" style="white-space:pre-wrap">${esc((f.data || {}).body || '')}</div></div><div class="ffoot"><span style="flex:1"></span><button class="btn ghost" id="fmPrint" type="button">Print</button><button class="btn ghost" id="fmDel" type="button">Delete</button><button class="btn" id="fmCancel" type="button">Close</button></div>`; return; }
     const def = FORMDEFS[f.type]; if (!def) { p.innerHTML = `<div class="fempty">${esc(formTag(f.type))} isn't a form this version knows. Update CommsUnit to open it.</div>`; return; }
     const edit = f.dir === 'draft', st = this.stations();
-    const status = f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
-      : f.dir === 'out' ? `To <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}` : 'Draft: only on this station until you send it';
+    const status = f.dir === 'cal' ? `From <b>${esc(f.fromName)}</b> to <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}, kept here for the incident's calendar` : f.dir === 'in' ? `From <b>${esc(f.fromName)}</b>${f.fromCall ? ' (' + esc(f.fromCall) + ')' : ''} · sent ${this.when(f.ts)}${f.to === '*' ? ' to everyone' : ''}`
+      : f.dir === 'out' ? `To <b>${esc(f.toName)}</b> · sent ${this.when(f.ts)}` : (+f.ver > 1 ? `Version ${+f.ver}: ` : 'Draft: ') + 'only on this station until you send it';
     let rc = '';
     if (f.via === 'sh') rc = SHR.bar(f); else if (f.dir === 'draft' && f.shNote) rc = `<div class="fwl bad"><span>Sent back by the SHARES Control Station: <b>${esc(f.shNote)}</b></span></div>`; else if (f.wlMid || f.via === 'wl') rc = this.wlBar(f); else if (f.dir === 'out') { const a = f.acks || [], r = f.reads || []; rc = `<div class="frcpt">Delivered: <b>${a.length ? esc(a.join(', ')) : 'not yet'}</b> · Read: <b>${r.length ? esc(r.join(', ')) : 'not yet'}</b>${!a.length ? ' · A station that\'s offline gets it when it reconnects.' : ''}</div>`; }
     let reply = '';
@@ -525,7 +525,7 @@ const FORMS = {
     try {
       const m = await this.wlMessage(f.type, d), r = await WLM.call('compose', {to, cc:'', subject:m.subject, body:m.body, replyTo:'', files:m.files});
       if (d[INC.key(f.type)]) { INC.cur = d[INC.key(f.type)]; INC.keep(); }
-      const g = await api('/api/forms', {action:'winlink', id:f.id || '', type:f.type, subject:this.subject(f.type, d), data:d, to, mid:r.mid, box:r.review ? 'review' : 'out'});
+      const g = await api('/api/forms', {action:'winlink', id:f.id || '', type:f.type, subject:this.subject(f.type, d), data:d, to, mid:r.mid, box:r.review ? 'review' : 'out', inc:INC.of({type:f.type, data:d}), root:f.root || '', ver:f.ver || 0});
       this.onEvent(g); this.box = 'out'; await this.open(g.id, true); WLM.status().then(() => this.wlRedraw());
       toast(r.review ? 'Sent to the Control Station for review.' : 'In the Winlink Outbox.' + (m.left.length ? ' Winlink\'s form has no box for: ' + m.left.join(', ') + '. It\'s in the message text.' : ''));
     } catch(e){ toast(e.message, true); if ($('#fmSend')) $('#fmSend').disabled = false; }
@@ -533,7 +533,8 @@ const FORMS = {
   subject(type, d){ const def = FORMDEFS[type]; let s = (d[def.subj] || '').trim(); if (type === '213') s = s || (d['7'] || '').trim().slice(0, 60); return s.slice(0, 120); },
   // a period typed on one form: the incident's, if it has none yet; otherwise it asks
   async perAsk(d){
-    const type = this.cur.type, x = INC.get(d[INC.key(type)] || ''), p = INC.perGet(type, d); if (!x || !p || !(p.tf || p.dt || p.tt) || INC.same(p, x.per)) return;
+    if (this.cur.root) return; const type = this.cur.type, x = INC.get(d[INC.key(type)] || ''), p = INC.perGet(type, d); if (!x || !p || !(p.tf || p.dt || p.tt) || INC.same(p, x.per) || (x.per && ICAL.ms(p.df, p.tf) >= ICAL.ms(x.per.dt, x.per.tt))) return;   // one for a later period is meant to differ
+
     if (!x.per || await ASK.yes('Use this operational period on every form for ' + x.name + '?\n\n' + INC.perText(p) + '\n\nThe incident has ' + INC.perText(x.per) + ' now. Cancel keeps it on this form only.', 'Use on every form')) INC.setPer(x, p, false, true);
   },
   async save(send){
@@ -544,7 +545,7 @@ const FORMS = {
     if (this.cur.type === '213' && send && !(d['7'] || '').trim()) { toast('Type the message first.', true); return; }
     await this.perAsk(d);
     if (d[INC.key(this.cur.type)]) { INC.cur = d[INC.key(this.cur.type)]; INC.keep(); }
-    try { const r = await api('/api/forms', {action:send ? 'send' : 'save', id:this.cur.id || '', type:this.cur.type, subject:this.subject(this.cur.type, d), data:d, to}); this.onEvent(r); this.box = send ? 'out' : 'draft'; this.open(r.id, true); toast(send ? 'Sent to ' + r.toName + '.' : 'Draft saved.'); }
+    try { const r = await api('/api/forms', {action:send ? 'send' : 'save', id:this.cur.id || '', type:this.cur.type, subject:this.subject(this.cur.type, d), data:d, to, inc:INC.of({type:this.cur.type, data:d}), root:this.cur.root || '', ver:this.cur.ver || 0}); this.onEvent(r); this.box = send ? 'out' : 'draft'; this.open(r.id, true); toast(send ? 'Sent to ' + r.toName + '.' + (r.inc ? ' It\'s on the incident calendar too.' : '') : 'Draft saved.'); }
     catch(e){ toast(e.message, true); }
   },
   async reply(){
@@ -617,9 +618,10 @@ const FORMS = {
     const pages = [cover].concat(l.map(f => this.printBody(f, f.data || {}, f.dir === 'draft' ? 'DRAFT' : ''))), title = 'Incident Forms - ' + name, base = ('Incident Forms ' + name).replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 80) + ' ' + localDay(new Date());
     const how = await FMPICK.ask('Package ' + name, l.length + ' form' + (l.length === 1 ? '' : 's') + (n ? ', including ' + n + ' draft' + (n === 1 ? '' : 's') + ', marked DRAFT' : '') + '.', [['print', 'Print or save as PDF'], ['zip', 'Save as a file (.zip)']]); if (!how) return;
     if (how === 'print') { this.printWin(title, pages, false); return; }
-    const keep = l.map(f => ({id:f.id, type:f.type, subject:f.subject || '', data:f.data || {}, ts:f.ts, dir:f.dir, fromName:f.dir === 'in' ? f.fromName : this.myName || MY.call || '', reply:f.reply || ((f.replies || [])[0] || {}).reply || null, replyBy:f.replyBy || ''}));
+    const keep = l.map(f => ({id:f.id, type:f.type, subject:f.subject || '', data:f.data || {}, ts:f.ts, dir:f.dir, fromName:f.dir === 'in' ? f.fromName : this.myName || MY.call || '', reply:f.reply || ((f.replies || [])[0] || {}).reply || null, replyBy:f.replyBy || '', inc:x.name, root:f.root || '', ver:f.ver || 0, who:f.who || ''}));
     try {
-      const r = await api('/api/forms', {action:'zip', files:[{name:base + '.html', text:this.printHtml(title, pages, false, true)}, {name:'CommsUnit-forms.json', text:JSON.stringify({commsunit:'forms', v:1, incident:name, mission:x.mission || '', per:x.per || null, made:Date.now(), forms:keep})}, {name:'Read me.txt', text:'Every form for ' + name + ', from CommsUnit.\r\n\r\nOpen the .html file in a browser to read or print them.\r\nIn CommsUnit: Forms, Open a package, and choose this .zip file.\r\n'}]});
+      const docs = []; for (const d of ICAL.docs.filter(d => d.have && INC.id(INC.parse(d.inc).name) === INC.id(x.name))) docs.push({name:'Document ' + (docs.length + 1) + ' ' + d.fname, b64:await ICAL.b64(await (await fetch('/api/incdocs?open=' + d.id + '&t=' + TOKEN)).blob())});
+      const r = await api('/api/forms', {action:'zip', files:docs.concat([{name:base + '.html', text:this.printHtml(title, pages, false, true)}, {name:'CommsUnit-forms.json', text:JSON.stringify({commsunit:'forms', v:1, incident:name, mission:x.mission || '', per:x.per || null, made:Date.now(), forms:keep})}, {name:'Read me.txt', text:'Every form for ' + name + ', from CommsUnit.\r\n\r\nOpen the .html file in a browser to read or print them.\r\nIn CommsUnit: Forms, Open a package, and choose this .zip file.\r\n'}])});
       const b = atob(r.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], {type:'application/zip'})); a.download = base + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Saved ' + base + '.zip in your Downloads.');
     } catch(e){ toast(e.message, true); }
   },
@@ -628,7 +630,7 @@ const FORMS = {
     try {
       const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(file); }), p = JSON.parse((await api('/api/forms', {action:'unzip', b64})).text);
       if (p.commsunit !== 'forms' || !Array.isArray(p.forms)) throw new Error('That isn\'t a package of forms from CommsUnit.'); let n = 0;
-      for (const f of p.forms.slice(0, 2000)) { if (this.list.some(x => x.id === f.id)) continue; const r = await api('/api/forms', {action:'keep', via:'pkg', id:f.id, type:f.type, subject:f.subject, data:f.data, ts:f.ts, fromName:(f.fromName || 'a package') + (f.dir === 'draft' ? ' (draft)' : ''), reply:f.reply, replyBy:f.replyBy}); this.onEvent(r); n++; }
+      for (const f of p.forms.slice(0, 2000)) { if (this.list.some(x => x.id === f.id)) continue; const r = await api('/api/forms', {action:'keep', via:'pkg', inc:f.inc || p.incident || '', root:f.root || '', ver:f.ver || 0, who:f.who || '', id:f.id, type:f.type, subject:f.subject, data:f.data, ts:f.ts, fromName:(f.fromName || 'a package') + (f.dir === 'draft' ? ' (draft)' : ''), reply:f.reply, replyBy:f.replyBy}); this.onEvent(r); n++; }
       const x = INC.learn(p.incident || ''); if (x) { if (p.per && !x.per) x.per = p.per; INC.cur = x.name; INC.keep(); } this.box = 'all'; this.render(); toast(n ? n + ' form' + (n === 1 ? '' : 's') + ' added for ' + (p.incident || 'the incident') + '.' : 'You already have every form in that package.');
     } catch(e){ toast(e.message, true); }
   },

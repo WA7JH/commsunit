@@ -1602,6 +1602,21 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 - **Print IAP** (next to **New**) prints the Incident Action Plan for an incident: a cover page with the contents, then the newest ICS 202, 203, 204 (one per division or group), 205, 205A, 206, 207 and 208 with that incident name, sent, received or saved as drafts.
 - The 215, 217A and 218 print in landscape.
 
+### Incident page
+
+*New in 3.89.* **Incident** in the menu is a calendar of everything sent or handed in for one incident: operational periods across the top, forms down the side, the current period marked **Now**. It's the same at every linked CommsUnit with 3.89.0 or newer.
+
+- **Forms go on it when you send them**, whoever they're for, when the form has an incident name. So every linked CommsUnit can read a form sent to only one of them. Leave the incident name empty for one that shouldn't be there. Winlink forms go on when they've been sent or opened. Ordinary Winlink messages and SHARES forms don't go on the other stations' calendars.
+- **Drafts** show only at the CommsUnit that wrote them.
+- **The periods** come from the incident and from the forms and documents themselves, plus the next one, ready to prepare. A form without a period goes by the time it was sent.
+- **Communications Unit** rows are yours to prepare. An ICS 205, 205A or 217A that isn't started for the next period says when it's needed. **Handed to you** rows just say **Not received**. **Forms to show…** picks the rows; the ICS 203 and 204 are hidden at first.
+- **Click a box** to see who sent it, to whom and when, and what you can do. **List** shows the same things by time, and **Find** looks in the forms too.
+- **Edit** works at any linked CommsUnit, for any form that was sent. It opens as the next version. Everyone keeps the one they have until you send yours, and sees that you're changing it. Earlier versions are kept. If two people each send a version at the same time, the calendar asks which one counts.
+- **Copy to next period** starts a new form with the same entries and the next period.
+- **Add document** takes a PDF, JPEG, PNG or GIF up to 20 MB: a printout someone scanned, a photo of a paper form, or a file you were sent. It's kept as it came; only large photos are made smaller. CommsUnit reads the form's number and period from most PDFs. Check them, or pick them yourself for a picture. A newer document takes an older one's place for the same form and period, and the older one is kept.
+- **Share with linked CommsUnits** is on at first. A CommsUnit that was off gets the document when it's back, within 60 days. **Send by Winlink…** makes a picture much smaller first and says how big the file is.
+- **Package…** saves the forms and documents in one file, or prints the forms.
+
 ### Winlink forms
 
 **Forms** also has the standard forms that Winlink Express uses: Red Cross, hospital, weather, radiograms, and those of the states. They belong to Winlink, not to CommsUnit, so get them once, at the bottom of the list of forms:

@@ -528,6 +528,11 @@ namespace CommsUnit
                             }
                             SendJson(s, Agw.State(true)); return;
                         }
+                    case "/api/incdocs":
+                        {
+                            byte[] body; string ct, fn; if (r.Q.ContainsKey("open")) { if (IncDocs.Serve(r.Q["open"], out body, out ct, out fn)) Send(s, 200, ct, body, "Content-Disposition: inline; filename=\"" + fn + "\"\r\nX-Content-Type-Options: nosniff\r\n"); else Send(s, 404, "text/plain", Encoding.ASCII.GetBytes("That document isn't here yet.")); return; }
+                            try { SendJson(s, r.Method == "POST" ? IncDocs.Do(Body(r)) : IncDocs.Get()); } catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); } return;
+                        }
                     case "/api/quakes": SendJson(s, r.Method == "POST" ? Quakes.Do(Body(r)) : Quakes.Get()); return;
                     case "/api/mapevents": SendJson(s, r.Method == "POST" ? MapEvents.Do(Body(r)) : MapEvents.Get()); return;
                     case "/api/highlights":

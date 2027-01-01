@@ -14,7 +14,7 @@ const INCM = {
   },
   set(s){
     const was = this.on; this.st = s; NAVM.inc = this.on; try { localStorage.setItem('dws.mode', s.mode); } catch(e){ QUIET(e); } if (was !== this.on || !this.placed) { this.placed = true; NAVM.place(); }
-    this.apply(); this.paint(); if (this.inc) this.hideAsk();
+    this.apply(); this.paint(); setTimeout(() => ICAL.render(), 0); if (this.inc) this.hideAsk();
   },
   // 3.78.1: straight to who's here. That may be all they know: the name and period are added from the bar, or by joining a linked station's.
   async begin(){
@@ -186,4 +186,4 @@ const DUTY = {
     $('#dtLog').ontoggle = e => { this.logOpen = e.target.open; }; if ($('#dtCall')) { $('#dtCall').value = keep.c; $('#dtName').value = keep.n; $('#dtHere').checked = keep.h; } const el = foc && $('#' + foc); if (el && el.closest('#dutyForm')) { el.focus(); if (el.setSelectionRange && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); } this.ready();
   }
 };
-INCM.init(); DUTY.init();
+INCM.init(); DUTY.init(); setTimeout(() => ICAL.init(), 0);

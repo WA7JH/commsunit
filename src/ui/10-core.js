@@ -147,6 +147,7 @@ function connectEvents(){
     if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    if (ev.type === 'incDocs'){ ICAL.load(); return; }
     if (ev.type === 'quakes'){ QUAKE.load(); return; }
     if (ev.type === 'mapEvents'){ EVT.load(); return; }
     if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
@@ -236,6 +237,7 @@ function connectEvents(){
     else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     else if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    else if (ev.type === 'incDocs'){ ICAL.load(); return; }
     else if (ev.type === 'quakes'){ QUAKE.load(); return; }
     else if (ev.type === 'mapEvents'){ EVT.load(); return; }
     else if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
@@ -404,6 +406,7 @@ function go(page, sure){
   if (page==='chat') CHAT.open(CHAT.cur);
   if (page==='weather') WXS.load(true);
   if (page==='map') { MAP.show(); setTimeout(() => { WXS.badge(); OREQ.drawPending(); }, 300); }
+  if (page==='incident') ICAL.load();
   if (page==='messages') MSG.render();
   if (page==='winlink') WLM.open(); else if (typeof WLM !== 'undefined' && WLM.cur) WLM.reading(false);
   if (page==='apps') renderApps();
@@ -412,7 +415,7 @@ function go(page, sure){
 // 3.60.0: your pages at the top, the rest under More. The star next to a page (Choose your pages) moves it.
 const NAVM = {
   // 3.78.0: Personal use and Incident each keep their own pages at the top
-  HOME:['map', 'messages', 'weather', 'station', 'setup'], DEF:['map', 'messages', 'winlink', 'chat', 'forms', 'station', 'setup'], inc:false, pinsInc:null, pins:null, open:false, order:[], base:[], seq:null, held:null,
+  HOME:['map', 'messages', 'weather', 'station', 'setup'], DEF:['map', 'messages', 'winlink', 'chat', 'incident', 'forms', 'station', 'setup'], inc:false, pinsInc:null, pins:null, open:false, order:[], base:[], seq:null, held:null,
   init(){
     this.order = $$('#navAll .nav').map(b => { const w = document.createElement('div'); w.className = 'navrow'; const p = document.createElement('button'); p.type = 'button'; p.className = 'navpin'; p.dataset.navpin = b.dataset.go; b.before(w); w.append(b, p); w.draggable = true; return w; });
     this.base = this.order.map(w => this.id(w));

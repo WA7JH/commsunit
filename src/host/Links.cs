@@ -425,8 +425,8 @@ namespace CommsUnit
         static bool Sends(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "send"; }
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
-        static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR" || k == "skyQ" || k == "skyA" || k == "tun" || k == "aprsTx" || k == "pic"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
-        static bool Chatty(string k) { return k == "chatGrp" || k == "mapEv" || k == "wlFile" || k == "chat" || k == "chatDel" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
+        static bool Live(string k) { return k == "docGet" || k == "docPart" || k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR" || k == "skyQ" || k == "skyA" || k == "tun" || k == "aprsTx" || k == "pic"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
+        static bool Chatty(string k) { return k == "chatGrp" || k == "mapEv" || k == "incDoc" || k == "wlFile" || k == "chat" || k == "chatDel" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
             lock (seen) { if (seen.ContainsKey(id)) return false; seen[id] = Jobs.Now() + (Live(kind) ? 120000L : Chatty(kind) ? 8 * 86400000L : 3 * 3600000L); return true; }
@@ -452,7 +452,7 @@ namespace CommsUnit
         static string ActWhat(string kind, string what)
         {
             if (!string.IsNullOrEmpty(what) && (kind == "isRel" || kind == "objReq" || kind == "objPub")) return what;
-            switch (kind) { case "aprs": case "aprs2": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "pic": return "aircraft, ships and drones"; case "mine": return "its objects"; case "chat": return "a chat message"; case "chatDel": return "a deleted chat message"; case "chatGrp": return "a chat group"; case "mapEv": return "an event"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Control Station"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
+            switch (kind) { case "aprs": case "aprs2": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "pic": return "aircraft, ships and drones"; case "mine": return "its objects"; case "chat": return "a chat message"; case "chatDel": return "a deleted chat message"; case "chatGrp": return "a chat group"; case "mapEv": return "an event"; case "incDoc": return "an incident document"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Control Station"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
         }
         static void HostAct(bool sent, string kind, string what, string from)
         {
@@ -603,7 +603,7 @@ namespace CommsUnit
                 { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" || Program.Unattended },
                 { "objCall", IsNc ? (Settings.Get("ncObjCall") ?? "") : "" }, { "myObjCall", ObjectCall() ?? "" },
                 { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" }, { "gps", GpsFeed.ForLinks() },
-                { "op", Operator.ForLinks() }, { "inc", Incident.ForLinks() }, { "held", WlMail.HeldForLinks() }, { "shares", Shares.ForLinks() }, { "lend", Lend.ForLinks() }, { "one", OneSender.ForLinks(StationCalls()) } };
+                { "op", Operator.ForLinks() }, { "inc", Incident.ForLinks() }, { "held", WlMail.HeldForLinks() }, { "shares", Shares.ForLinks() }, { "lend", Lend.ForLinks() }, { "changing", Changing() }, { "one", OneSender.ForLinks(StationCalls()) } };
             Originate("status", "status", null, d, "s:" + MyId);
         }
         static Dictionary<string, object> Status(Dictionary<string, object> env, Dictionary<string, object> d, string via, int hops)
@@ -637,7 +637,7 @@ namespace CommsUnit
             if (kind != "status" && kind != "skyQ" && kind != "skyA") HostAct(false, kind, null, NameOf(origin));
             Deliver(p, msg, kind, origin);
             if (kind == "is") Keep(msg, KeyOf(kind, origin, id, J(msg, "l") ?? ""));
-            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "mine" ? "mine:" + origin : kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "mapEv" ? EvKey((Dictionary<string, object>)msg["d"]) : kind == "chatGrp" ? "cg:" + J(GroupIn(msg), "id") : kind == "chatDel" ? "cd:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "mid") : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
+            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "mine" ? "mine:" + origin : kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "incDoc" ? IncKey((Dictionary<string, object>)msg["d"]) : kind == "mapEv" ? EvKey((Dictionary<string, object>)msg["d"]) : kind == "chatGrp" ? "cg:" + J(GroupIn(msg), "id") : kind == "chatDel" ? "cd:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "mid") : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
             if (kind == "aprs") Keep(msg, KeyOf(kind, origin, id, J(msg, "l") ?? "") ?? "m:" + id);
             Forward(p, msg);
         }
@@ -664,6 +664,9 @@ namespace CommsUnit
                 case "chatDel": OnChatDel(msg, origin); return;
                 case "chatGrp": OnChatGroup(msg); return;
                 case "mapEv": OnMapEvent(msg); return;
+                case "incDoc": OnIncDoc(msg); return;
+                case "docGet": OnDocGet(msg, origin); return;
+                case "docPart": OnDocPart(msg); return;
                 case "nc": OnNc(msg, origin); return;
                 case "objReq": OnObjReq(msg, origin); return;
                 case "objResp": OnObjResp(msg); return;
@@ -1890,16 +1893,23 @@ namespace CommsUnit
             lock (formGate)
             {
                 if (f == null) { f = new Dictionary<string, object> { { "id", id } }; Forms().Add(f); }
-                f["type"] = type; f["data"] = data; f["ts"] = now; f["subject"] = J(b, "subject") ?? ""; f["from"] = MyId; f["fromName"] = MyName; f["fromCall"] = Station.Call() ?? "";
+                f["type"] = type; f["data"] = data; f["ts"] = now; f["subject"] = J(b, "subject") ?? ""; f["from"] = MyId; f["fromName"] = MyName; f["fromCall"] = Station.Call() ?? ""; Marks(f, b);
                 f["dir"] = send ? "out" : "draft"; f["to"] = to ?? ""; f["toName"] = string.IsNullOrEmpty(to) ? "" : to == "*" ? "Everyone" : NameOf(to); f["acks"] = new List<string>(); f["reads"] = new List<string>();
             }
             SaveForms();
             if (send)
             {
-                Originate("form", "chat", null, new Dictionary<string, object> { { "fid", id }, { "to", to }, { "type", type }, { "subject", J(f, "subject") }, { "data", data }, { "fn", MyName }, { "fc", Station.Call() ?? "" }, { "fts", now } }, "f:" + id);
+                Originate("form", "chat", null, new Dictionary<string, object> { { "fid", id }, { "to", to }, { "type", type }, { "subject", J(f, "subject") }, { "data", data }, { "fn", MyName }, { "fc", Station.Call() ?? "" }, { "fts", now }, { "tn", J(f, "toName") }, { "inc", J(f, "inc") }, { "root", J(f, "root") }, { "ver", L(f, "ver") }, { "who", J(f, "who") } }, "f:" + id);
                 Log.Write("Forms: " + FormName(type) + " \"" + J(f, "subject") + "\" sent to " + J(f, "toName"));
             }
-            FormEvent(f); return f;
+            FormEvent(f); if (!string.IsNullOrEmpty(J(f, "root"))) StatusNow();   // others see at once that it's being changed, or no longer
+            return f;
+        }
+        // 3.89.0: the incident it's for, and which version of which form
+        static void Marks(Dictionary<string, object> f, Dictionary<string, object> b)
+        {
+            if (b.ContainsKey("inc")) f["inc"] = J(b, "inc") ?? ""; f["who"] = Operator.Tag ?? "";
+            if (!string.IsNullOrEmpty(J(b, "root"))) { f["root"] = J(b, "root"); f["ver"] = Math.Max(2, Math.Min(999, L(b, "ver"))); }
         }
         // 3.73.0: a form that went to the Winlink Outbox. It's a sent form that follows its message (wlMid): in the Outbox or waiting for
         // review, sent, or withdrawn, which makes it a draft again. The page asks the mailbox, which may be the Control Station's.
@@ -1911,7 +1921,7 @@ namespace CommsUnit
             lock (formGate)
             {
                 if (f == null) { f = new Dictionary<string, object> { { "id", Guid.NewGuid().ToString("N").Substring(0, 16) } }; Forms().Add(f); }
-                f["type"] = type; f["data"] = data; f["ts"] = Jobs.Now(); f["subject"] = J(b, "subject") ?? ""; f["from"] = MyId; f["fromName"] = MyName; f["fromCall"] = Station.Call() ?? ""; f["dir"] = "out"; f["to"] = "wl:" + to; f["toName"] = to;
+                f["type"] = type; f["data"] = data; f["ts"] = Jobs.Now(); f["subject"] = J(b, "subject") ?? ""; f["from"] = MyId; f["fromName"] = MyName; f["fromCall"] = Station.Call() ?? ""; Marks(f, b); f["dir"] = "out"; f["to"] = "wl:" + to; f["toName"] = to;
                 f["acks"] = new List<string>(); f["reads"] = new List<string>(); f["wlMid"] = mid; f["wlBox"] = J(b, "box") == "review" ? "review" : "out"; f.Remove("wlAt");
             }
             SaveForms(); FormEvent(f); return f;
@@ -1926,7 +1936,7 @@ namespace CommsUnit
                 else if (J(f, "type") == "WINLNK") f["wlBox"] = "withdrawn";
                 else { f["dir"] = "draft"; f["to"] = ""; f["toName"] = ""; f.Remove("wlMid"); f.Remove("wlBox"); }
             }
-            SaveForms(); FormEvent(f); return f;
+            SaveForms(); FormEvent(f); if (box == "sent") PublishForm(f); return f;
         }
         // One that came in by Winlink, or out of a package from another CommsUnit: kept with the received forms, once
         public static Dictionary<string, object> FormKeep(Dictionary<string, object> b)
@@ -1937,7 +1947,8 @@ namespace CommsUnit
             f = new Dictionary<string, object> { { "id", id }, { "type", type }, { "subject", J(b, "subject") ?? "" }, { "data", data }, { "ts", ts > 0 && ts < now + 86400000L ? ts : now }, { "got", now }, { "from", "" }, { "fromName", J(b, "fromName") ?? "" }, { "fromCall", "" }, { "to", "" }, { "toName", MyName }, { "dir", "in" }, { "readAt", now }, { "via", J(b, "via") == "pkg" ? "pkg" : "wl" } };
             foreach (var k in new[] { "wlMid", "wlFrom", "replyBy" }) if (!string.IsNullOrEmpty(J(b, k))) f[k] = J(b, k);
             var rp = b.ContainsKey("reply") ? b["reply"] as Dictionary<string, object> : null; if (rp != null && rp.Count > 0) { f["reply"] = rp; f["replyAt"] = f["ts"]; }
-            lock (formGate) Forms().Add(f); SaveForms(); FormEvent(f); return f;
+            if (b.ContainsKey("inc")) f["inc"] = J(b, "inc") ?? ""; foreach (var k in new[] { "root", "who" }) if (!string.IsNullOrEmpty(J(b, k))) f[k] = J(b, k); if (L(b, "ver") > 1) f["ver"] = L(b, "ver");
+            lock (formGate) Forms().Add(f); SaveForms(); FormEvent(f); if (J(f, "via") == "wl") PublishForm(f); return f;
         }
         public static Dictionary<string, object> FormReplied(string id, Dictionary<string, object> reply)
         {
@@ -1970,7 +1981,7 @@ namespace CommsUnit
         static void OnForm(Dictionary<string, object> msg, string origin)
         {
             var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null) return;
-            string to = J(d, "to") ?? "*", id = J(d, "fid"); if ((to != "*" && to != MyId) || string.IsNullOrEmpty(id) || origin == MyId) return;
+            string to = J(d, "to") ?? "*", id = J(d, "fid"); bool mine = to == "*" || to == MyId; if ((!mine && string.IsNullOrEmpty(J(d, "inc"))) || string.IsNullOrEmpty(id) || origin == MyId) return;   // 3.89.0: one for somebody else goes on the incident's calendar only
             Dictionary<string, object> f;
             lock (formGate)
             {
@@ -1979,11 +1990,12 @@ namespace CommsUnit
                 {
                     f = new Dictionary<string, object> { { "id", id }, { "type", J(d, "type") ?? "" }, { "subject", J(d, "subject") ?? "" }, { "data", d.ContainsKey("data") ? d["data"] : new Dictionary<string, object>() },
                         { "ts", L(d, "fts") > 0 ? L(d, "fts") : L(msg, "ts") }, { "got", Jobs.Now() }, { "from", origin }, { "fromName", J(d, "fn") ?? NameOf(origin) }, { "fromCall", J(d, "fc") ?? "" },
-                        { "to", to }, { "toName", to == "*" ? "Everyone" : MyName }, { "dir", "in" } };
+                        { "to", to }, { "toName", to == "*" ? "Everyone" : mine ? MyName : J(d, "tn") ?? NameOf(to) }, { "dir", mine ? "in" : "cal" }, { "inc", J(d, "inc") ?? "" }, { "who", J(d, "who") ?? "" } };
+                    if (!string.IsNullOrEmpty(J(d, "root"))) { f["root"] = J(d, "root"); f["ver"] = Math.Max(2, L(d, "ver")); } if (J(d, "wl") == "True") f["wl"] = true;
                     Forms().Add(f);
                 }
             }
-            if (f != null) { SaveForms(); Log.Write("Forms: " + FormName(J(f, "type")) + " \"" + J(f, "subject") + "\" received from " + J(f, "fromName")); FormEvent(f); }
+            if (f != null) { SaveForms(); if (mine) Log.Write("Forms: " + FormName(J(f, "type")) + " \"" + J(f, "subject") + "\" received from " + J(f, "fromName")); FormEvent(f); } if (!mine) return;
             Originate("formAck", "chat", null, new Dictionary<string, object> { { "fid", id }, { "to", origin }, { "by", MyName } }, "fk:" + id + ":" + MyId);   // delivered (again, if the first receipt was lost)
         }
         static void OnFormReceipt(Dictionary<string, object> msg, string kind)

@@ -19,8 +19,8 @@ const WLF = {
     const x = await api('/api/wlforms', {action:'parse', b64}), u = WLX.unpack(x.display, x.vars), id = 'wl-' + m.mid;
     const old = FORMS.list.find(f => f.id === id), keep = {action:'keep', id, ts:m.ts, fromName:m.from, wlMid:m.mid}; let f;
     if (m.box === 'sent' || m.box === 'out' || m.box === 'review') { const own = FORMS.list.find(y => y.wlMid === m.mid); if (own) { FORMS.open(own.id, true); return; } await this.view(b64, m); return; }
-    if (u) { const data = u.data; data._xml = b64; if (u.extra.length) data._more = u.extra.length + ' more answer' + (u.extra.length === 1 ? '' : 's'); f = old || await api('/api/forms', {...keep, type:u.type, data, subject:FORMS.subject(u.type, data), reply:u.reply, replyBy:u.reply ? m.from : ''}); }
-    else { const inc = Object.entries(x.vars).find(([k, v]) => /^(inc(ident)?_?name|mis(sion)?_?name|incident)$/i.test(k) && v); f = old || await api('/api/forms', {...keep, type:'WINLNK', subject:m.subject || '', data:{'1':inc ? inc[1] : '', name:x.display.replace(/\.html?$/i, '').replace(/_/g, ' ').replace(/( initial)? viewer$/i, ''), body:m.body || '', xml:b64}}); }
+    if (u) { const data = u.data; data._xml = b64; if (u.extra.length) data._more = u.extra.length + ' more answer' + (u.extra.length === 1 ? '' : 's'); f = old || await api('/api/forms', {...keep, inc:INC.of({type:u.type, data}), type:u.type, data, subject:FORMS.subject(u.type, data), reply:u.reply, replyBy:u.reply ? m.from : ''}); }
+    else { const inc = Object.entries(x.vars).find(([k, v]) => /^(inc(ident)?_?name|mis(sion)?_?name|incident)$/i.test(k) && v); f = old || await api('/api/forms', {...keep, inc:INC.parse(inc ? inc[1] : '').name, type:'WINLNK', subject:m.subject || '', data:{'1':inc ? inc[1] : '', name:x.display.replace(/\.html?$/i, '').replace(/_/g, ' ').replace(/( initial)? viewer$/i, ''), body:m.body || '', xml:b64}}); }
     FORMS.onEvent(f); FORMS.box = 'in'; await FORMS.open(f.id);
   },
   async view(b64, m){
@@ -43,7 +43,7 @@ const WLF = {
       this.replyTo = null; this.drop(); FORMS.blank(); go('winlink');
       const x = (r.files || []).find(f => /^RMS_Express_Form_/.test(f.name));
       WLM.startCompose({to:r.to || (m ? m.from : ''), cc:r.cc, subject:r.subject || (m ? 'Re: ' + (m.subject || '') : ''), body:r.body, ro:r.readonly, files:r.files, replyTo:m ? m.mid : null,
-        sent:async (c, to) => { try { FORMS.onEvent(await api('/api/forms', {action:'winlink', type:'WINLNK', subject:r.subject || '', to, mid:c.mid, box:c.review ? 'review' : 'out', data:{'1':r.incident || INC.full(INC.cur), name, body:r.body, xml:x ? x.b64 : ''}})); } catch(e){ QUIET(e); } }});
+        sent:async (c, to) => { try { FORMS.onEvent(await api('/api/forms', {action:'winlink', type:'WINLNK', inc:INC.parse(r.incident || INC.cur).name, subject:r.subject || '', to, mid:c.mid, box:c.review ? 'review' : 'out', data:{'1':r.incident || INC.full(INC.cur), name, body:r.body, xml:x ? x.b64 : ''}})); } catch(e){ QUIET(e); } }});
     } catch(e){ toast(e.message, true); }
   },
   async get(how){

@@ -1017,6 +1017,18 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.89.0
+---------------------
+- A new Incident page: a calendar of everything sent or handed in for an incident, by
+  operational period, the same at every linked CommsUnit. Needed forms that aren't started
+  stand out.
+- Add a PDF or a picture of a paper form. CommsUnit reads the form's number and period from
+  most PDFs, and shares it with linked CommsUnits.
+- Anyone linked can change a form that was sent. It goes out as the next version, and the
+  earlier ones are kept.
+- A form sent for an incident now shows on the calendar at every linked CommsUnit, whoever
+  it was sent to. Both ends need 3.89.0 or newer.
+
 What's new in 3.88.0
 ---------------------
 - Earthquakes from the US Geological Survey: on the map, turn them on under Tools,
