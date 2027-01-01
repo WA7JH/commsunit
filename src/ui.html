@@ -14352,7 +14352,8 @@ const EVT = {
   async run(b){ try { const r = await api('/api/mapevents', b); this.take(r); return r; } catch(e){ toast(e.message, true); return null; } },
   all(){
     if (MAP.map) { MAP.redrawAll(); try { MAP.towerGroups(); } catch(e){ QUIET(e); } this.paint(); Object.entries(MAP.marks).forEach(([k, m]) => { if (m.isPopupOpen && m.isPopupOpen() && MAP.ents[k]) m.setPopupContent(MAP.popup(MAP.ents[k])); }); }
-    this.render(); this.objBox(); const n = $('#evNote'); if (n) { const e = this.ev(this.cur); n.hidden = !e; if (e) n.innerHTML = `<span>Showing only <b>${esc(e.name)}</b></span><button class="btn sm" type="button" data-evall>Show everything</button>`; try { MAPEDGE.fit(); } catch(x){ QUIET(x); } }
+    this.render(); this.objBox(); const n = $('#evNote'); if (n) { const e = this.ev(this.cur); n.hidden = !e; const h = e ? `<span>Showing only <b>${esc(e.name)}</b></span><button class="btn sm" type="button" data-evall>Show everything</button>` : ''; if (e && n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; }   // the button isn't replaced while it's being pressed
+      try { MAPEDGE.fit(); } catch(x){ QUIET(x); } }
   },
   // ---- the circle around a thing: one color for each of its events, with a thin gap between them
   grad(l){ if (l.length < 2) return l[0]; const w = 360 / l.length; return 'conic-gradient(' + l.map((c, i) => `${c} ${i * w}deg ${(i + 1) * w - 12}deg,transparent ${(i + 1) * w - 12}deg ${(i + 1) * w}deg`).join(',') + ')'; },
