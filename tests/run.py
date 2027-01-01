@@ -575,7 +575,7 @@ def main(browser, a, b):
         assert not pa.is_visible('#mapGeoCtl'), 'Tools starts open'
         look = "s=>{const e=document.querySelector(s),c=getComputedStyle(e);return [c.backgroundColor,c.color,c.borderTopColor,c.fontFamily,c.fontSize,c.fontWeight,c.borderRadius,Math.round(e.getBoundingClientRect().height)].join('|')}"
         want = ev(look, '#mapDrawBtn'); assert ev(look, '#mapToolsBtn') == want, (ev(look, '#mapToolsBtn'), want)
-        pa.click('#mapToolsBtn'); assert ev("()=>[...document.querySelectorAll('#mapTools button')].map(b=>b.textContent)") == ['Geofences', 'List', 'Weather', 'Address', 'Emergencies', 'Events']
+        pa.click('#mapToolsBtn'); assert ev("()=>[...document.querySelectorAll('#mapTools button')].map(b=>b.textContent)") == ['Geofences', 'List', 'Weather', 'Address', 'Emergencies', 'Events', 'Earthquakes']
         assert ev(look, '#mapAddrCtl') == want
         if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + '5.png')
         for b in ('#mapListCtl', '#mapAddrCtl'):
