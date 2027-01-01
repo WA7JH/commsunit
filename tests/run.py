@@ -1772,6 +1772,21 @@ def main(browser, a, b):
                 for m in mo: m.close()
                 c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
 
+    @check('a weather station at home is drawn beside the station, not on top of it')
+    def _():
+        ev("()=>go('map')"); wait(lambda: ev('()=>!!MAP.map'), 'no map'); r = ev("""()=>{const la=MY.lat,lo=MY.lon;MY.lat=47.6;MY.lon=-122.6;const c=$('#mapMe'),was=c.checked;c.checked=true;const at=(k,la,lo)=>{MAP.upd(k,{label:k,lat:la,lon:lo,symT:'/',symC:'_',ts:Date.now(),wx:{tf:50,spd:3,dir:10}},'rf');const o=MAP.icon(MAP.ents[k]).options;delete MAP.ents[k];return [o.iconAnchor[1],o.iconSize[1],o.popupAnchor[1]]};
+          const home=at('W7WXA-13',47.6,-122.6),far=at('W7WXB-13',47.7,-122.6);c.checked=false;const alone=at('W7WXC-13',47.6,-122.6);c.checked=was;MY.lat=la;MY.lon=lo;return {home,far,alone}}""")
+        z = r['far'][1]; assert r['far'][0] == z / 2 and r['alone'][0] == z / 2, r; assert r['home'][0] <= -z / 2 - 4 and r['home'][2] > r['far'][2] + z, f'still on top: {r}'
+
+    @check('Winlink: a forecast for each HF gateway, and the test leaves mail at Winlink')
+    def _():
+        gw = lambda call, qual: {'call': call, 'grid': 'CN87', 'km': 50, 'az': '10', 'modes': 'VARA', 'dial': '7103.0', 'freq': '7104.5', 'qual': qual, 'url': f'varahf:///{call}?freq=7103', 'kind': 'varahf'}
+        show = lambda voa, *l: ev("async([l,v])=>{const k=WLM.call,p=WLM.viaPath;WLM.viaPath=()=>({id:'varahf:x',kind:'varahf',name:'VARA HF on HF radio',cat:true});WLM.call=async()=>({list:l,ts:Date.now(),voacap:v});go('winlink');await WLM.gateways();const t=$('#wlPane').innerText;WLM.call=k;WLM.viaPath=p;return t}", [list(l), voa])
+        t = show(True, gw('W7GUD', '82%'), gw('W7FAR', '41%'), gw('W7BAD', '3%'), gw('W7NON', 'N/A')); assert all(x in t for x in ('Forecast', 'Good', 'Fair', 'Poor')) and 'install VOACAP' not in t, t
+        if os.environ.get('SHOT'): show(True, gw('W7GUD', '82%'), gw('W7FAR', '41%'), gw('W7BAD', '3%'), gw('W7NON', 'N/A')); pa.screenshot(path=os.environ['SHOT'] + 'forecast.png')
+        t = show(False, gw('W7GUD', 'N/A')); assert 'install VOACAP' in t and 'Good' not in t, t; ev("()=>{WLM.mode='list';go('station')}")
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'host', 'Winlink.cs'), encoding='utf-8-sig').read(); i = src.index('if (step == "login")'); assert 'leaveMail: true' in src[i:i + 900], 'the login test would take the mail'
+
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors
 

@@ -700,11 +700,13 @@ The line above the button says how many messages are waiting and where they will
 - When you're offline, **Automatic** adds radio-only sessions to your Message Pickup Stations (then other Hybrid gateways) after the normal HF ones.
 - To run one by hand, tick **Radio-only (Hybrid network)** in the gateway list before you click **Connect**. Radio-only works on VARA and ARDOP, not packet.
 
+**Forecast (3.85).** For VARA HF and ARDOP, the gateway list can say how well the path to each gateway should work this hour: **Good** (60 or more of 100), **Fair** (30 or more) or **Poor**. Pat works it out with VOACAP, a free program from the US government. Install it in `C:\itshfbc`, the folder it suggests, and open the list again; there's nothing to set up in CommsUnit. Pat has to be 0.19 or newer. It's an estimate for an average station: it doesn't know about your antenna, local noise, or a gateway that's off.
+
 **Peer-to-peer (3.27).** Type another station's callsign in the gateway list and click **Connect**: the two stations swap the messages addressed to each other directly, with no gateway. To let others connect to you, choose a packet radio under **Listen for peer-to-peer** in Configuration > Winlink. The listener runs while the TNC is running and pauses during your own sessions; mail it brings in appears in the Inbox.
 
 **Forms by Winlink.** On any form, choose **Winlink** under **Send to**. The message has the form written out as text, for anyone, and the form itself attached (3.73.0: in Winlink's own format where Winlink has that form, so Winlink Express opens it too). When one arrives, **Open the form** next to the attachment puts it with your received forms.
 
-**Test Winlink** (3.73.0), in **Configuration > Winlink**, checks your callsign, Pat, the password, the server and the login, and says what to do about a step that fails. It uses the internet and transmits nothing. Your Outbox stays where it is, but new mail may come in. **Test by radio…** next to a radio takes you to the Winlink page to make a real connection.
+**Test Winlink** (3.73.0), in **Configuration > Winlink**, checks your callsign, Pat, the password, the server and the login, and says what to do about a step that fails. It uses the internet and transmits nothing. Your Outbox stays where it is, and new mail stays at Winlink (3.85). With mail waiting, the login step takes a minute or so longer. An older Pat may take the mail in anyway. **Test by radio…** next to a radio takes you to the Winlink page to make a real connection.
 
 **CAT tuning (3.27).** Before a radio session, CommsUnit tunes a Winlink data radio whose push-to-talk is set to CAT (Icom CI-V, Kenwood or Yaesu) to the gateway's dial frequency. Pat doesn't retune the radio itself. If a tune fails, the session stops before anything is sent. The APRS radio is retuned only if you turn on sharing it (below).
 
@@ -1374,6 +1376,7 @@ A strike usually appears within about 5 minutes and stays about 15 to 20 minutes
 
 CommsUnit reads a **Tempest** weather station straight from its hub on your network (UDP port 50222), with no internet needed.
 
+- **On the map (3.85),** a weather station at your own place is drawn just below your station. Its real position is the same.
 - **The Weather station page** shows temperature (feels like, dew point, humidity), wind (speed, direction, gusts and lulls, updated every few seconds), rain (rate, last hour, today, 24 hours), pressure (corrected to sea level, with its 3-hour trend), UV, solar radiation and brightness, lightning strikes the Tempest detects, and the battery. Graphs show the last 48 hours.
 - **On the map,** a small button at the bottom left shows the temperature, wind and rain since midnight, with the rate while it's raining (3.58). Click it to open the page. The rain total counts what CommsUnit received, so it misses rain that fell while CommsUnit was closed.
 - **Setting up:** on the Weather station page, tick **Use my Tempest weather station** and enter the station's height above sea level. This computer must be on the same network as the hub; Windows may ask to allow CommsUnit through the firewall.

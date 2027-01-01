@@ -1017,6 +1017,15 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.85.0
+---------------------
+- A weather station at your own place is drawn just below your station on the map, not on top
+  of it.
+- Winlink gateways on HF can show a forecast, Good, Fair or Poor, for this hour. It needs
+  VOACAP, a free program from the US government: the gateway list says where to get it.
+- Test Winlink no longer takes your new mail. It stays at Winlink until you connect.
+- Host services here and Message Pickup Stations are explained where you set them.
+
 What's new in 3.84.0
 ---------------------
 - WSJT-X can have your radio: CommsUnit opens an Icom, Kenwood or Yaesu only for a call and lets

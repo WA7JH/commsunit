@@ -753,7 +753,7 @@ namespace CommsUnit
         // 3.75.0: the gateway list and pickup stations have a settings file of their own. They used the session's, and one of them
         // running during a session could take its password and modem away before Pat read them.
         static string QuickConfig { get { return Path.Combine(Dir, "config-list.json"); } }
-        static void WriteConfig(string password, int agwChannel = 0, int varaPort = 8300, int agwPort = 0, bool ardop = false, string to = null)
+        static void WriteConfig(string password, int agwChannel = 0, int varaPort = 8300, int agwPort = 0, bool ardop = false, string to = null, bool leaveMail = false)
         {
             Directory.CreateDirectory(Dir);
             var aux = box_ != null ? new List<object>() : Tacticals.Select(t => (object)t).ToList();
@@ -766,6 +766,7 @@ namespace CommsUnit
                 { "varafm", new Dictionary<string, object> { { "addr", "127.0.0.1:" + varaPort }, { "ptt_ctrl", false } } },
                 { "varahf", new Dictionary<string, object> { { "addr", "127.0.0.1:" + varaPort }, { "bandwidth", 2300 }, { "ptt_ctrl", false } } },
                 { "ardop", new Dictionary<string, object> { { "addr", ardop ? "127.0.0.1:" + varaPort : ArdopAddr }, { "ptt_ctrl", false }, { "cwid_enabled", true } } } };
+            if (leaveMail) cfg["auto_download_size_limit"] = 0;   // 3.85.0: Pat asks before each message; nobody answers, so after a minute it leaves them all at Winlink
             File.WriteAllText(to ?? ConfigPath, Program.Json.Serialize(cfg));
         }
         public static string ArdopAddr { get { var a = (Settings.Get("wlArdop") ?? "").Trim(); return a.Length > 0 ? a : "127.0.0.1:8515"; } }
@@ -842,12 +843,12 @@ namespace CommsUnit
                     string tmp = Path.Combine(Dir, "test-" + Guid.NewGuid().ToString("N").Substring(0, 8)); Directory.CreateDirectory(tmp); busy = true; Changed("session");
                     try
                     {
-                        WriteConfig(pw); string o, e2;
+                        WriteConfig(pw, leaveMail: true); string o, e2;
                         var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + tmp + "\" --mycall " + Call + " connect telnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
-                        using (var p = Process.Start(psi)) { p.StandardInput.Close(); var t = p.StandardError.ReadToEndAsync(); var so = p.StandardOutput.ReadToEndAsync(); if (!p.WaitForExit(90000)) { try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } return R(false, "Winlink didn't finish the login within 90 seconds. Try again later."); } o = (so.Result ?? "") + "\n" + (t.Result ?? ""); e2 = p.ExitCode.ToString(); }
+                        using (var p = Process.Start(psi)) { p.StandardInput.Close(); var t = p.StandardError.ReadToEndAsync(); var so = p.StandardOutput.ReadToEndAsync(); if (!p.WaitForExit(150000)) { try { p.Kill(); } catch (Exception qx) { Noticed.Note(qx); } return R(false, "Winlink didn't finish the login within 2 and a half minutes. Try again later."); } o = (so.Result ?? "") + "\n" + (t.Result ?? ""); e2 = p.ExitCode.ToString(); }
                         int got = 0; var ind = Path.Combine(tmp, Call, "in"); if (Directory.Exists(ind)) { Directory.CreateDirectory(BoxDir("in")); foreach (var f in Directory.GetFiles(ind, "*.b2f")) { var to = Path.Combine(BoxDir("in"), Path.GetFileName(f)); if (!File.Exists(to)) { File.Move(f, to); got++; } } }
                         if (got > 0) Changed("session"); Log.Write("Winlink: login test " + (e2 == "0" ? "passed" : "failed") + (got > 0 ? ", " + got + " received" : ""));
-                        if (e2 == "0") return R(true, "Winlink accepts " + Call + "'s password." + (got > 0 ? " " + got + " new message" + (got == 1 ? " is" : "s are") + " in your Inbox." : ""));
+                        if (e2 == "0") return R(true, "Winlink accepts " + Call + "'s password." + (got > 0 ? " " + got + " new message" + (got == 1 ? " is" : "s are") + " in your Inbox: this version of Pat can't leave mail waiting." : " Any new mail is still waiting there."));
                         if (o.IndexOf("login", StringComparison.OrdinalIgnoreCase) >= 0 && o.IndexOf("fail", StringComparison.OrdinalIgnoreCase) >= 0) return R(false, "Winlink didn't accept the password. Type it again above (capitals matter) and click Save password.");
                         return R(false, "The login didn't work: " + (o.Split('\n').Select(x => x.Trim()).LastOrDefault(x => x.Length > 0 && !x.StartsWith("Exiting")) ?? "no reason given"));
                     }
@@ -939,6 +940,7 @@ namespace CommsUnit
         }
 
         // ---- the gateway list (RMS gateways from Winlink, through Pat), kept for working offline
+        static bool Voacap { get { return Devices.Fake ? Settings.Get("testVoacap") == "true" : Path.DirectorySeparatorChar == '\\' ? File.Exists(@"c:\itshfbc\bin_win\voacapw.exe") : new[] { "/usr/bin/voacapl", "/usr/local/bin/voacapl" }.Any(File.Exists); } }
         static string GwPath { get { return Path.Combine(Dir, "gateways.json"); } }
         static readonly object gwGate = new object();
         public static Dictionary<string, object> Gateways(bool refresh)
@@ -949,9 +951,12 @@ namespace CommsUnit
                 try { cache = Program.Json.DeserializeObject(File.ReadAllText(GwPath)) as Dictionary<string, object>; } catch (Exception qx) { Noticed.Note(qx); }
                 long ts = cache != null && cache.ContainsKey("ts") ? Convert.ToInt64(cache["ts"]) : 0;
                 string err = null;
+                // 3.85.0: with VOACAP on this computer, Pat works out how well each HF gateway should hear you this hour
+                if (!refresh && cache != null && Voacap && File.Exists(PatExe) && Jobs.Now() - (cache.ContainsKey("qts") ? Convert.ToInt64(cache["qts"]) : 0) > 3600000L)
+                    try { var list = FetchGateways(false); if (list.Count > 0) { cache["list"] = list; cache["qts"] = Jobs.Now(); File.WriteAllText(GwPath, Program.Json.Serialize(cache)); } } catch (Exception ex) { Log.Write("Winlink: couldn't work out the HF forecast: " + ex.Message); }
                 if ((refresh || cache == null || Jobs.Now() - ts > 24 * 3600000L) && File.Exists(PatExe) && NetUp)
                 {
-                    try { var list = FetchGateways(refresh); cache = new Dictionary<string, object> { { "ts", Jobs.Now() }, { "list", list } }; File.WriteAllText(GwPath, Program.Json.Serialize(cache)); }
+                    try { var list = FetchGateways(refresh); cache = new Dictionary<string, object> { { "ts", Jobs.Now() }, { "qts", Jobs.Now() }, { "list", list } }; File.WriteAllText(GwPath, Program.Json.Serialize(cache)); }
                     catch (Exception ex) { err = ex.Message; Log.Write("Winlink: couldn't get the gateway list: " + ex.Message); }
                 }
                 else if (cache == null) err = !File.Exists(PatExe) ? "Download Pat first: it fetches the gateway list." : "No gateway list yet. It downloads the first time you're online.";
@@ -959,7 +964,7 @@ namespace CommsUnit
                 var outl = new List<object>();
                 if (cache != null && cache["list"] is System.Collections.IEnumerable)
                     foreach (var o in (System.Collections.IEnumerable)cache["list"]) { var g = o as Dictionary<string, object>; if (g == null) continue; var c = Str(g, "call") + "|" + Str(g, "kind"); g["hist"] = hist.ContainsKey(c) ? hist[c] : null; g["star"] = stars.Contains(StarKey(Str(g, "call"), Str(g, "kind"), Mhz(Str(g, "dial")))); outl.Add(g); }
-                return new Dictionary<string, object> { { "ts", ts == 0 && cache != null ? cache["ts"] : (object)ts }, { "list", outl }, { "error", err } };
+                return new Dictionary<string, object> { { "ts", ts == 0 && cache != null ? cache["ts"] : (object)ts }, { "list", outl }, { "error", err }, { "voacap", Voacap } };
             }
         }
         // `pat rmslist -s` prints one channel a line: callsign [grid] distance azimuth modes dial-freq center-freq quality url
