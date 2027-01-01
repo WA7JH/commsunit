@@ -111,7 +111,7 @@ namespace CommsUnit
         // one whose time is up, or that was removed in the object's own window, is done
         static void Keep()
         {
-            var l = Sent(); bool ch = false; foreach (var x in l.Where(x => S(x, "state") != "done")) { long at = Num(x, "at"); string n = S(x, "name"); bool there = ObjectBeacons.Get(n) != null || Links.Official(n) != null; if (there && S(x, "state") == "asked") { x["state"] = "sent"; ch = true; } else if (Num(x, "until") < Jobs.Now() || (!there && S(x, "state") == "sent" && Mono.Since(at) > 60000)) { x["state"] = "done"; ch = true; } }
+            var l = Sent(); bool ch = false; foreach (var x in l.Where(x => S(x, "state") != "done")) { long at = Num(x, "at"); string n = S(x, "name"); bool there = ObjectBeacons.Get(n) != null || Links.Official(n) != null; if (there && S(x, "state") == "asked") { x["state"] = "sent"; ch = true; } else if (Num(x, "until") < Jobs.Now() || (!there && S(x, "state") == "sent" && Mono.Since(at) > 60000)) { if (Num(x, "until") < Jobs.Now()) Links.EndPub(n); x["state"] = "done"; ch = true; } }   // EndPub: an older CommsUnit that sends it doesn't know it has an end
             if (ch) { SaveSent(l); Changed(); }
         }
         static List<Q> Recent(Dictionary<string, object> pos, double mag, double miles) { long now = Jobs.Now(); lock (gate) return all.Values.Where(q => q.Mag >= mag - .001 && now - q.At < Hour && q.At - now < 5 * 60000 && Miles(q, pos) <= miles).OrderByDescending(q => q.Mag).ThenBy(q => q.Id, StringComparer.Ordinal).ToList(); }
