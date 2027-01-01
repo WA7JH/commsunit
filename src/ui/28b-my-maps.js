@@ -81,5 +81,5 @@ document.addEventListener('change', e => {
   const t = e.target; if (t.dataset.mymck) MYM.act({action:'set', id:t.dataset.id, [t.dataset.mymck]:t.checked}); else if (t.id === 'mymOffer') MYM.act({action:'options', offer:t.checked}); else if (t.id === 'mymTell') MYM.act({action:'options', tell:t.checked}); else if (t.id === 'mymName') MYM.nameSet = t.value.trim(); else if (t.name === 'packMode') MYM.act({action:'options', mode:t.value}, 'Saved.');
 });
 $('#mymGet').onclick = async () => { const a = MYM.areaOf(MYM.area); if (!a) return; if (await MYM.act({action:'get', bbox:a.bbox, name:$('#mymName').value.trim() || a.name, auto:$('#mymAuto').checked, offer:$('#mymGive').checked})) { MYM.nameSet = ''; MYM.tab = 'mine'; MYM.render(); } };
-setInterval(() => { if (MYM.d && (MYM.tab && $('#packPanel').offsetHeight || PAGE_NOW() === 'map')) MYM.load(); }, 20000); setTimeout(() => MYM.load(), 2500);
+setInterval(() => { if (MYM.d && (MYM.tab && $('#packPanel').offsetHeight || PAGE_NOW() === 'map')) MYM.load(); }, 20000); setTimeout(() => { if (!MYM.d) MYM.load(); }, 9000);   // after the window has opened
 new ResizeObserver(() => { const w = $('#mymMap').offsetWidth; if (w && !MYM.wide && MYM.tab === 'get' && MYM.d) setTimeout(() => MYM.area_(), 0); MYM.wide = w; if (w && MYM.map) MYM.map.invalidateSize(); }).observe($('#mymMap'));
