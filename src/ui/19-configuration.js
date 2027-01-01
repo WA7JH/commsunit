@@ -151,7 +151,7 @@ const CFM = {
     box.innerHTML = show.slice(0, 20).map((h, i) => `<div class="panel cfg-rolled"><h2>${esc(h[4])}</h2><div class="cfg-sum">${esc(h[1].name)}${name(h) ? ': ' + esc(name(h)) : ''}</div><button class="btn sm cfg-open" type="button" data-cfghit="${i}">Open</button></div>`).join('');
     this.hits = show; if (go2 && show.length) this.openHit(0);
   },
-  openHit(i){ const h = this.hits[i]; if (!h) return; this.q = ''; $('#cfgFind').value = ''; this.show(h[1].id, true); this.openSection(h[4]); if (h[3] !== h[2]) setTimeout(() => { h[3].scrollIntoView({block:'center'}); h[3].classList.add('cfghit'); setTimeout(() => h[3].classList.remove('cfghit'), 1600); }, 50); },
+  openHit(i){ const h = this.hits[i]; if (!h) return; this.q = ''; $('#cfgFind').value = ''; this.show(h[1].id, true); this.openSection(h[4]); if (h[3] !== h[2]) setTimeout(() => { if (this.q || this.cur !== h[1].id) return; h[3].scrollIntoView({block:'center'}); h[3].classList.add('cfghit'); setTimeout(() => h[3].classList.remove('cfghit'), 1600); }, 50); },
   // Other CommsUnits is in the list only once linking is on, a station is paired, or one is being added.
   linked(){ const d = (typeof LINK !== 'undefined' && LINK.d) || {}; return !!(d.on || (d.peers || []).length || d.signedOff || (typeof LINK !== 'undefined' && LINK.want)); },
   status(){
