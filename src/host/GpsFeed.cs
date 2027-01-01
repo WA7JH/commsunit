@@ -272,7 +272,7 @@ namespace CommsUnit
         }
         // CommsUnit.exe --shift-clock <ms>: run once with administrator rights when the user presses Set the clock now
         public static int ShiftArg(string v) { double ms; int e; return double.TryParse(v, NumberStyles.Float, Inv, out ms) && Math.Abs(ms) < 50 * 366 * 86400000.0 && Shift(ms, out e) ? 0 : 1; }
-        static void AfterSet(double ms, string src) { lock (gate) { offs.Clear(); peerAt = DateTime.MinValue; asked = DateTime.MinValue; lastSet = Mono.Utc; } clockNote = ""; needAdmin = false; lastSrc = src; Log.Write("Clock: moved " + (ms / 1000).ToString("+0.00;-0.00", Inv) + " s, from " + src); }
+        static void AfterSet(double ms, string src) { Links.ClockMoved(ms); lock (gate) { offs.Clear(); peerAt = DateTime.MinValue; asked = DateTime.MinValue; lastSet = Mono.Utc; } clockNote = ""; needAdmin = false; lastSrc = src; Log.Write("Clock: moved " + (ms / 1000).ToString("+0.00;-0.00", Inv) + " s, from " + src); }
         public static void SetNow()
         {
             string src; double o = Best(out src); if (double.IsNaN(o)) throw new Exception("There's nothing to set the clock by right now: no internet time, no GPS, and no linked CommsUnit that has either."); if (Math.Abs(o) > 86400000.0 && src != TrueTime.Internet && src != TrueTime.Pi) throw new Exception("The GPS gives a date more than a day away from this computer's. Check the date first: some older receivers send a wrong one.");
