@@ -3034,7 +3034,7 @@ function jobRec(id, tool){ return jobs[id] || (jobs[id] = {id, tool, lines:[], d
 
 async function connectEvents(){
   // A new start of CommsUnit counts its events from the beginning, so this window does too
-  try { const b = (await (await fetch('/api/ping?t=' + TOKEN, {cache:'no-store'})).json()).boot; if (connectEvents.boot && b && b !== connectEvents.boot) lastSeq = 0; if (b) connectEvents.boot = b; } catch(e){ if (connectEvents.boot) { connectEvents.lost = true; setTimeout(connectEvents, 1000); return; } }
+  if (connectEvents.lost) try { const b = (await (await fetch('/api/ping?t=' + TOKEN, {cache:'no-store'})).json()).boot, was = connectEvents.boot || INFO.boot; if (was && b && b !== was) lastSeq = 0; if (b) connectEvents.boot = b; } catch(e){ setTimeout(connectEvents, 1000); return; }
   const es = new EventSource('/api/events?t='+TOKEN+'&since='+lastSeq);
   es.onmessage = m => {
     const ev = JSON.parse(m.data);

@@ -1222,7 +1222,7 @@ namespace CommsUnit
             try { docs = Directory.GetFiles(Path.Combine(Program.ToolDir, "doc")).Select(Path.GetFileName).OrderBy(x => x).ToList(); } catch (Exception qx) { Noticed.Note(qx); }
             return new Dictionary<string, object> {
                 { "toolDir", Program.ToolDir }, { "tools", tools }, { "confs", confs }, { "docs", docs },
-                { "studioVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "direwolfVersion", DwVersion.Get() }, { "online", Net.Online },
+                { "boot", Program.BootId }, { "studioVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }, { "direwolfVersion", DwVersion.Get() }, { "online", Net.Online },
                 { "windows", Program.IsWindows }, { "seq", Events.Current }, { "jobs", Jobs.List() },
                 { "home", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) },
                 { "sep", Path.DirectorySeparatorChar.ToString() }
