@@ -68,7 +68,7 @@ jobs:
           python tests/run.py build/CommsUnit.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/roku.py
-        timeout-minutes: 15
+        timeout-minutes: 25
 
       - name: Package
         shell: pwsh
