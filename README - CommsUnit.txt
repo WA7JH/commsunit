@@ -1017,6 +1017,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.94.0
+--------------------
+- Get a map for working without internet with one button: your county, 50 miles around your
+  station, what the map shows, or a box you draw. Configuration > This computer > Map pack.
+- It stays up to date: a new one about once a month, by itself, but never on a metered connection.
+- Linked CommsUnits can copy maps from each other. They're asked first, and messages go first.
+- Several maps work together as one, and the go-kit carries them all.
+
 What's new in 3.93.0
 --------------------
 - Antenna tuning before a call, for Icom radios with CAT. It's off until you turn it on: change the

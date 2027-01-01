@@ -968,25 +968,34 @@ The List window shows stations by callsign, aircraft by tail number, and ships b
 
 *New in 3.52.* A map pack is one file with the map of a whole area, for example a county. With one loaded, the map works without internet even where you've never looked. The shared map, the screen saver and the Roku use it too.
 
-**Load one:** under **Configuration > This computer > Map pack**, choose the file with **Browse** and press **Save**. The file stays where it is, so keep it on a drive that's always there. Choose when it's used:
+**Get a map (one button, 3.94.0):** under **Configuration > This computer > Map pack**, open **Get a map** and pick an area: your county (in the US), 50 miles around your station, what the Map page last showed, or a box you drag on the map. CommsUnit shows the size first. Press **Get this map**. The first time, it also gets Protomaps' free pmtiles program.
 
-- **Without internet, for places with no saved map:** the usual map as always, and the pack where there would be a blank.
-- **Always, wherever the file has a map:** the same look everywhere, with or without internet.
+**My maps** lists the maps on this computer. All of them together make one map. For each one:
+
+- **Keep it up to date:** about once a month, while there's internet, CommsUnit gets a new one by itself. The old one stays until the new one is checked. It never does this by itself on a connection Windows marks as metered, such as a phone's hotspot: the list says **Update waiting**, and **Update now** gets it anyway.
+- **Offer it to linked CommsUnits:** they're asked if they want a copy.
+- **Remove** deletes the file from this computer.
+
+**Maps from linked CommsUnits (3.94.0):** when a directly linked CommsUnit has a map you don't, the Map page says so, with its size and about how long it takes. Press **Keep a copy** or **Not now**. You're asked once for each map. It stays listed under **My maps > At linked CommsUnits** while that CommsUnit is connected. Both ends need 3.94.0.
+
+- Maps are copied one at a time across all linked CommsUnits, in small pieces with pauses between them, so messages and forms go first. On a busy network it slows down.
+- If the link drops or you press **Stop**, the copy goes on later from where it was.
+- When several linked CommsUnits have the same map, one downloads the new one and the others copy it.
+- Under **Sharing maps** you can stop offering yours, and stop being asked.
+
+**Use a map file you already have:** at the bottom of **My maps**, choose the file with **Browse** and press **Save**. The file stays where it is, so keep it on a drive that's always there. It isn't updated or offered to others.
+
+Choose when the maps are used:
+
+- **Without internet, for places with no saved map:** the usual map as always, and your maps where there would be a blank.
+- **Always, wherever they have a map:** the same look everywhere, with or without internet.
 
 **Files it reads**
 
 - **.pmtiles** with Protomaps' vector map, which CommsUnit draws itself in OpenStreetMap's colors, sharp at every zoom. It marks hospitals, fire and police stations, ferry terminals and airports.
 - **.pmtiles** or **.mbtiles** made of pictures (PNG, JPEG or WebP). These get blurry closer in than the file goes, and WebP stops there and stays light on a dark Roku or shared map. .mbtiles needs Windows 10 or later. A vector map in an .mbtiles file isn't supported.
 
-**Make one for your area** (free, needs internet once):
-
-1. Download the **pmtiles** program for Windows from [its download page](https://github.com/protomaps/go-pmtiles/releases) and unzip it. Pick the file with **Windows_x86_64** in its name. The ones with Darwin in the name are for Macs and have no pmtiles.exe.
-2. On CommsUnit's Map page, zoom to the area you want.
-3. Look at the area on the Map page first. Then, under **Configuration > This computer > Map pack**, open **Make one for the area on the Map page** and press **Copy**. The command is for the area you last looked at (3.74).
-4. In the folder with pmtiles.exe, right-click, choose **Open in Terminal**, paste, and press Enter.
-5. Choose the finished **my-area.pmtiles** in Map pack.
-
-The map data is from OpenStreetMap, prepared by [Protomaps](https://docs.protomaps.com/guide/getting-started). It doesn't update by itself: make a new one now and then.
+The map data is from OpenStreetMap, prepared by [Protomaps](https://docs.protomaps.com/guide/getting-started), a free service.
 
 ### Map tiles are saved
 
@@ -1787,7 +1796,9 @@ Everything is in `%LOCALAPPDATA%\CommsUnit`:
 | `settings.json` | CommsUnit's settings. |
 | `direwolf.log`, `studio.log` | Dire Wolf's output and CommsUnit's own log. |
 | `tiles\` | Saved map pieces. |
-| `mappack\` | In a go-kit: its copy of the map pack. |
+| `mappack\` | In a go-kit: its copies of your maps. |
+| `maps\` | The maps from **My maps**. |
+| `pmtiles\` | Protomaps' program that gets them. |
 | `weather\` | Saved radar, snow on the ground, warnings and lightning. |
 | `aprsis-cache.txt` | APRS-IS stations and objects, kept between sessions. |
 | `faa-registry.tsv` | The FAA aircraft registry, if downloaded. |

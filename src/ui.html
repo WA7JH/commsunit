@@ -1066,6 +1066,8 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
 @media (max-width:900px){.cfgwrap{grid-template-columns:minmax(0,1fr)}.cfgnav .cfgitem span{display:none}.cfgnav .cfgitem{padding:8px 12px}}@media (max-width:620px){.bzrow{grid-template-columns:minmax(0,1fr)}.cc-aprs>div{flex-wrap:wrap}.cc-aprs b{flex-basis:100%}#topChips .chip{padding:8px 11px;font-size:13px;min-height:36px}}
 @media (max-width:620px){.fields,.fields.roomy{grid-template-columns:minmax(0,1fr)!important}.panel h2{flex-wrap:wrap}.panel h2 .act{max-width:100%;flex-wrap:wrap;margin-left:0}#connAdd{min-width:0!important;width:100%!important;max-width:100%}main .btn{white-space:normal}main .mono,main code{overflow-wrap:anywhere}main .tbl{display:block;overflow-x:auto}}
 .traffic>h2{flex-wrap:wrap;gap:8px}
+/* 3.94.0: My maps */
+.mymrow{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.mymrow>div:first-child{flex:1;min-width:0}.mymrow .hint{display:block}.mymw{color:var(--warn)}.mymbar{height:10px;border-radius:5px;background:var(--well);overflow:hidden;margin-top:8px}.mymbar>div{height:100%;background:var(--accent)}.mymget{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px}#mymMap{height:420px;border-radius:10px;border:1px solid var(--line2)}.mymarea{display:block;width:100%;text-align:left;padding:10px 14px;margin:0 0 8px;border-radius:9px;border:2px solid var(--line2);background:var(--well);color:var(--ink);cursor:pointer;font:inherit}.mymarea b,.mymarea span{display:block}.mymarea span{font-size:13.5px;color:var(--muted)}.mymarea.on{border-color:var(--accent)}@media (max-width:900px){.mymget{grid-template-columns:minmax(0,1fr)}#mymMap{height:320px}.mymrow{flex-wrap:wrap}}
 #cfBar .unsaved~#cfState{display:none}
 .wldgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}#wlDirect[hidden],.wlwrap[hidden]{display:none}#wlTabs{margin-bottom:12px}#wlTabs i{font-style:normal;font-size:12px;background:#3C7A12;color:#fff;border-radius:9px;padding:1px 8px;margin-left:4px}#wlTabs i[hidden]{display:none}
 .wldwho{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:6px}.wldwho button{text-align:left;background:var(--well);border:1px solid var(--line2);border-radius:10px;padding:10px 13px;color:var(--ink);cursor:pointer;font:inherit}.wldwho button b{display:block;font-size:14.5px}.wldwho button small{display:block;color:var(--muted);font-size:13px;margin-top:2px}.wldwho button[aria-pressed=true]{border-color:#69BE28;background:#1F3A24}
@@ -1403,6 +1405,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
     <div class="note tip small" id="mapAnimNote" hidden style="grid-column:1/-1;margin:0;display:none;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:240px">Windows animation effects are off, so aircraft lights, lighthouses and other flashing symbols stand still. To change it for everything, turn on Settings &gt; Accessibility &gt; Visual effects &gt; Animation effects.</span><label class="check small" style="margin:0"><input type="checkbox" id="mapAnimate"> Animate anyway</label></div>
   <div class="small muted" id="mapNote" role="status"></div>
   <div class="small" id="mapObjHide" style="margin-bottom:6px;display:none"></div>
+  <div class="note tip" id="mymAsk" role="status" style="margin:0 0 8px" hidden></div>
   <div id="mapBox"></div>
   <details class="small" id="acKeyBox" style="margin-top:6px;display:none"><summary class="muted">Aircraft colors and filter</summary><div class="ackey" id="acKey"></div></details>
   <details class="small" id="shKeyBox" style="margin-top:6px;display:none"><summary class="muted">Ship colors</summary><div class="ackey" id="shKey"></div></details>
@@ -1806,18 +1809,31 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
 
     <div class="panel" id="packPanel">
       <h2>Map pack</h2>
-      <p class="hint" style="margin:0 0 10px">A whole area's map in one file, so the map works without internet, including places you've never looked at. The shared map, the screen saver and the Roku use it too. The file stays where it is, so keep it on a drive that's always there.</p>
-      <div class="field"><label class="l" for="packPath">Map file (.pmtiles or .mbtiles)</label><div class="inline"><input id="packPath" class="mono" placeholder="D:\Maps\my-area.pmtiles" data-nosave><button class="btn sm" data-pick="open" data-filter="Map packs (*.pmtiles;*.mbtiles)|*.pmtiles;*.mbtiles" data-target="packPath" type="button">Browse</button></div><div class="state" id="packState" style="margin-top:6px" aria-live="polite"></div></div>
-      <fieldset style="border:0;padding:0;margin:10px 0 0"><legend class="l" style="margin-bottom:4px">When to use it</legend>
-        <label class="check"><input type="radio" name="packMode" value="" checked data-nosave> Without internet, for places with no saved map</label>
-        <label class="check"><input type="radio" name="packMode" value="always" data-nosave> Always, wherever the file has a map</label></fieldset>
-      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary save" id="packSave" type="button">Save</button><button class="btn sm" id="packShow" type="button" hidden>Show its area on the map</button><button class="btn sm ghost" id="packRemove" type="button" hidden>Stop using it</button></div>
-      <details style="margin-top:12px" id="packHow"><summary class="small">Make one for the area on the Map page</summary>
-        <ol class="small" style="margin:8px 0 0;padding-left:20px;line-height:1.6"><li>Get the free <b>pmtiles</b> program for Windows from <a href="#" data-url="https://github.com/protomaps/go-pmtiles/releases">its download page</a> and unzip it. Pick the file with <b>Windows_x86_64</b> in its name; the ones with Darwin are for Macs and have no pmtiles.exe.</li>
-        <li>On the Map page, zoom to the area you want, then come back here.</li>
-        <li>In the folder with pmtiles.exe, right-click, choose <b>Open in Terminal</b>, and paste this:<div class="hint" id="packArea" style="margin-top:4px"></div><pre class="out" id="packCmd" style="margin:6px 0;white-space:pre-wrap;user-select:all"></pre><button class="btn sm" id="packCopy" type="button">Copy</button></li>
-        <li>Choose the finished file above. If the date isn't found, use a newer one from <a href="#" data-url="https://maps.protomaps.com/builds">the list of maps</a>.</li></ol>
-        <p class="hint" style="margin:6px 0 0">Map data is from OpenStreetMap, prepared by Protomaps. It's only downloaded when you run the command.</p></details>
+      <p class="hint" style="margin:0 0 10px">A whole area's map on this computer, so the map works without internet, including places you've never looked at. The shared map, the screen saver and the Roku use it too.</p>
+      <div class="note" id="mymNow" role="status" style="margin:0 0 12px" hidden></div>
+      <div class="chips" role="tablist" aria-label="Maps" style="margin-bottom:12px"><button class="chip" type="button" role="tab" data-mymtab="mine">My maps</button><button class="chip" type="button" role="tab" data-mymtab="get">Get a map</button></div>
+      <div id="mymBody"><div id="mymMine" hidden>
+        <h3 class="conn-h">On this computer</h3><p class="hint" style="margin:0 0 4px">All of them together make one map.</p><div id="mymList"></div>
+        <fieldset style="border:0;padding:0;margin:12px 0 0"><legend class="l" style="margin-bottom:4px">When to use them</legend>
+          <label class="check"><input type="radio" name="packMode" value="" checked data-nosave> Without internet, for places with no saved map</label>
+          <label class="check"><input type="radio" name="packMode" value="always" data-nosave> Always, wherever they have a map</label></fieldset>
+        <div id="mymFarBox" hidden><h3 class="conn-h" style="margin-top:18px">At linked CommsUnits</h3><p class="hint" style="margin:0 0 4px">Maps others have and you don't. They stay listed while a CommsUnit that has them is connected.</p><div id="mymFar"></div></div>
+        <h3 class="conn-h" style="margin-top:18px">Sharing maps</h3>
+        <label class="check"><input type="checkbox" id="mymOffer" data-nosave> Offer my maps to linked CommsUnits <span class="muted">: nothing is sent until they say yes</span></label>
+        <label class="check"><input type="checkbox" id="mymTell" data-nosave> Tell me when another CommsUnit has a map I don't <span class="muted">: once for each map</span></label>
+        <details style="margin-top:14px" id="packHow"><summary class="small">Use a map file I already have</summary>
+          <div class="field" style="margin-top:8px"><label class="l" for="packPath">Map file (.pmtiles or .mbtiles)</label><div class="inline"><input id="packPath" class="mono" placeholder="D:\Maps\my-area.pmtiles" data-nosave><button class="btn sm" data-pick="open" data-filter="Map packs (*.pmtiles;*.mbtiles)|*.pmtiles;*.mbtiles" data-target="packPath" type="button">Browse</button></div><div class="state" id="packState" style="margin-top:6px" aria-live="polite"></div></div>
+          <p class="hint" style="margin:6px 0 0">The file stays where it is, so keep it on a drive that's always there. It isn't updated or offered to others.</p>
+          <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary save" id="packSave" type="button">Save</button><button class="btn sm" id="packShow" type="button" hidden>Show its area on the map</button><button class="btn sm ghost" id="packRemove" type="button" hidden>Stop using it</button></div></details>
+      </div>
+      <div id="mymGetTab" hidden><div class="mymget"><div>
+          <div id="mymAreas"></div>
+          <div class="field" style="margin-top:10px"><label class="l" for="mymName">Name</label><input id="mymName" maxlength="60" data-nosave></div>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="mymAuto" checked data-nosave> Keep it up to date <span class="muted">: a new one every month while there's internet. Never by itself on a metered connection</span></label>
+          <label class="check"><input type="checkbox" id="mymGive" checked data-nosave> Offer it to linked CommsUnits</label>
+          <div class="row" style="gap:12px;margin-top:12px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="mymGet" type="button">Get this map</button><span id="mymSize" class="hint" role="status"></span></div>
+        </div><div><div id="mymMap"></div><p class="hint" id="mymCap" style="margin:6px 0 0"></p></div></div>
+        <p class="hint" style="margin:12px 0 0">Map data is from OpenStreetMap, prepared by Protomaps, a free service. CommsUnit uses their free <b>pmtiles</b> program to get only your area.</p></div></div>
     </div>
 
     <div class="panel" id="connPanel">
@@ -3035,6 +3051,7 @@ function connectEvents(){
     if (ev.type === 'oplog'){ OPR.onLog(ev.e); return; }
     if (ev.type === 'incident'){ INCM.set(ev.state); return; }
     if (ev.type === 'shares'){ clearTimeout(SHR.t); SHR.t = setTimeout(() => SHR.load(), 150); return; }
+    if (ev.type === 'mymaps'){ MYM.onEvent(ev); return; }
     if (ev.type === 'antTune'){ ANT.set(ev.tune); return; }
     if (ev.type === 'sharesSaid'){ SHR.onSaid(ev); return; }
     if (ev.type === 'sharesNew'){ SHR.onNew(ev); return; }
@@ -3213,27 +3230,18 @@ const PACK = {
   render(){
     const s = this.st, el = $('#packState'); if (!s || !el) return;
     if (document.activeElement !== $('#packPath')) $('#packPath').value = s.path || '';
-    $$('[name=packMode]').forEach(r => r.checked = r.value === (s.mode || ''));
     el.className = 'state' + (s.ok ? ' ok' : s.path ? ' bad' : '');
     el.textContent = s.ok ? ['Ready', s.name, (s.mb || 0).toLocaleString() + ' MB', s.kind === 'vector' ? 'drawn by CommsUnit, sharp at every zoom' : 'pictures, zoom ' + s.minZoom + ' to ' + s.maxZoom, s.credit].filter(Boolean).join(' · ') : s.path ? s.error || 'Can\'t be read.' : '';
-    $('#packShow').hidden = !(s.ok && s.bounds); $('#packRemove').hidden = !s.path; this.command(); try { CFM.roll(); } catch(e){ QUIET(e); }
-  },
-  command(){
-    const b = this.seen;   // 3.74.0: the map as it was last looked at. While another page is open the map has no size, so its own answer is one point.
-    const d = new Date(Date.now() - 2 * 864e5), day = d.toISOString().slice(0, 10).replace(/-/g, ''), f = n => Math.max(-180, Math.min(180, n)).toFixed(4);
-    const box = b ? b.map(f).join(',') : MY.lat != null ? [f(+MY.lon - .6), f(+MY.lat - .4), f(+MY.lon + .6), f(+MY.lat + .4)].join(',') : '-123.4,47.2,-122.0,48.1';
-    $('#packArea').textContent = b ? 'This is for the area you last looked at on the Map page' + (MY.lat != null ? ', about ' + fmtDist(distKm(b[1], (b[0] + b[2]) / 2, b[3], (b[0] + b[2]) / 2)) + ' from top to bottom' : '') + '. For another area, move the map there and come back.' : 'This is for the area around your station. For another area, look at it on the Map page first.';
-    $('#packCmd').textContent = '.\\pmtiles.exe extract https://build.protomaps.com/' + day + '.pmtiles my-area.pmtiles --bbox=' + box;
+    $('#packShow').hidden = !(s.ok && s.bounds); $('#packRemove').hidden = !s.path; try { CFM.roll(); } catch(e){ QUIET(e); }
   },
   async save(path, mode){ try { this.st = await api('/api/mappack', {path, mode}); $('#packPath').blur(); this.render(); toast(path === '' ? 'The map pack isn\'t used any more. The file is still where it was.' : 'Saved.'); } catch(e){ const el = $('#packState'); el.className = 'state bad'; el.textContent = e.message; } }
 };
 try { const v = JSON.parse(localStorage.getItem('dws.mapSeen') || 'null'); if (Array.isArray(v) && v.length === 4 && v.every(Number.isFinite) && v[2] > v[0]) PACK.seen = v; } catch(e){ QUIET(e); }
 document.addEventListener('click', async e => {
   const id = e.target.id;
-  if (id === 'packSave') PACK.save($('#packPath').value.trim(), ($$('[name=packMode]').find(r => r.checked) || {}).value || '');
-  else if (id === 'packRemove') PACK.save('', '');
+  if (id === 'packSave') PACK.save($('#packPath').value.trim());
+  else if (id === 'packRemove') PACK.save('');
   else if (id === 'packShow') { const b = PACK.st.bounds; go('map'); setTimeout(() => MAP.map && MAP.map.fitBounds([[b[1], b[0]], [b[3], b[2]]]), 150); }
-  else if (id === 'packCopy') { try { await navigator.clipboard.writeText($('#packCmd').textContent); toast('Copied.'); } catch(x){ toast('Select the text and copy it.', true); } }
 });
 const GOKIT = {
   st:null,
@@ -3272,7 +3280,7 @@ function go(page, sure){
   if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); GOKIT.load(); PACK.load(); }
   if (page==='gpx') gxRefresh();
   if (page==='net') NET.load();
-  if (page==='shares') SHR.load();
+  if (page==='shares') SHR.load(); if (page==='map') setTimeout(() => MYM.offer(), 0);
   if (page==='packet') api('/api/agw', {action:'open'}).then(() => PT.load(), QUIET);   // links to the radios, so the page can list them
   if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);
   if (page==='heard') renderHeard();
@@ -8102,7 +8110,7 @@ const CFM = {
       'Client ports':{opt:true, set:act('AGWPORT') || act('KISSPORT'), sum:() => 'AGW ' + (getDirective(t, 'AGWPORT') || '8000') + ' · KISS ' + (getDirective(t, 'KISSPORT') || '8001'), add:'Client ports for other programs'},
       'Backup and restore':{show:true, set:true, btn:'Open', sum:() => 'Download a backup, restore one, or open the daily copies'},
       'Go-kit':{show:true, set:true, btn:'Open', sum:() => { const g = (typeof GOKIT !== 'undefined' && GOKIT.st) || {}; return g.dir ? 'Kit in ' + g.dir + ((g.items || []).length ? '' : ' · not built yet') : 'Not set up: choose where the kit goes'; }},
-      'Map pack':{show:true, set:true, btn:'Open', sum:() => { const p = (typeof PACK !== 'undefined' && PACK.st) || {}; return p.ok ? (p.name || p.path.split(/[\\/]/).pop()) + ' · ' + (p.mode === 'always' ? 'always used' : 'used without internet') : p.path ? 'Can\'t be read: ' + (p.error || 'file not found') : 'None: the map works offline only where you\'ve looked before'; }},
+      'Map pack':{show:true, set:true, btn:'Open', sum:() => { const p = (typeof PACK !== 'undefined' && PACK.st) || {}; const q = (typeof MYM !== 'undefined' && MYM.d) || {mine:[]}; if (q.now) return q.now.name + ': ' + q.now.step.toLowerCase(); if (q.mine.length) return q.mine.map(m => m.name).join(', ') + (q.mine.some(m => m.wait) ? ' · update waiting' : '') + ' · ' + (q.mode === 'always' ? 'always used' : 'used without internet'); return p.ok ? (p.name || p.path.split(/[\\/]/).pop()) + ' · ' + (p.mode === 'always' ? 'always used' : 'used without internet') : p.path ? 'Can\'t be read: ' + (p.error || 'file not found') : 'None: the map works offline only where you\'ve looked before'; }},
       'Windows service':{show:true, set:true, sum:() => { const w = (typeof WSVC !== 'undefined' && WSVC.st) || {}; return !w.windows ? 'Available on Windows' : !w.installed ? 'Not installed' : (w.state === 'running' ? 'Running as a service' : 'Installed') + (w.unattended ? ' · unattended' : '') + (w.tray ? ' · tray icon' : ''); }},
       'Share the map':{show:true, set:true, sum:() => { const h = (typeof SHARE !== 'undefined' && SHARE.st) || {}; return h.on ? 'Sharing on port ' + (h.port || 8750) + ((h.saver || {}).on ? ' · screen saver on' : '') + (h.roku ? ' · Roku ' + h.roku : '') : 'Off'; }},
       'Updates':{show:true, set:true, btn:'Open', sum:() => { const u = (typeof UPD !== 'undefined' && UPD.st) || {}; return 'CommsUnit ' + (u.current || '') + (u.available ? ' · ' + u.available + ' ready to install' : ' · up to date') + (u.autoInstall ? ' · installs automatically' : ''); }},
@@ -13891,6 +13899,89 @@ const ISF = {
   }
 };
 
+// 3.94.0: My maps. Gets a map of an area with one button, keeps it up to date, and shares maps with linked CommsUnits.
+const MYM = {
+  d:null, tab:'', area:'county', box:null, name:'', sizes:{}, draw:false,
+  mb(b){ return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB'; },
+  age(n){ return n < 0 ? 'of unknown age' : n === 0 ? 'from today' : n + ' day' + (n === 1 ? '' : 's') + ' old'; },
+  async load(){ try { this.set(await api('/api/mymaps')); } catch(e){ QUIET(e); } },
+  set(d){ this.d = d; this.render(); this.offer(); },
+  async act(b, ok){ try { this.set(await api('/api/mymaps', b)); if (ok) toast(ok); return true; } catch(e){ toast(e.message, true); return false; } },
+  onEvent(ev){ if (this.d) { const was = this.d.now; this.d.now = ev.now; if (!ev.now || !was || was.id !== ev.now.id) { clearTimeout(this.t); this.t = setTimeout(() => this.load(), 200); } this.prog(); this.offer(); } },
+  show(){ if (!this.d) this.load(); if (!this.tab) this.tab = this.d && this.d.mine.length ? 'mine' : 'get'; this.render(); },
+  // ---- progress, in the panel and on the Map page's offer
+  bar(n){ return `<div class="mymbar"><div style="width:${n.pct}%"></div></div><div class="row" style="gap:10px;align-items:center;margin-top:6px"><span style="flex:1"><b>${esc(n.step)}${n.pct > 0 && n.pct < 99 ? ', ' + n.pct + '%' : ''}</b>${n.sub ? `<span class="hint" style="display:block">${esc(n.sub)}</span>` : ''}</span><button class="btn sm stop" type="button" data-mym="stop">Stop</button></div>`; },
+  prog(){ const n = this.d && this.d.now, el = $('#mymNow'); if (!el) return; el.hidden = !n && !(this.d && this.d.err); el.innerHTML = n ? `<b>${esc(n.name)}</b>${this.bar(n)}` : this.d && this.d.err ? `<span class="bad">⚠ ${esc(this.d.err)}</span>` : ''; const g = $('#mymGet'); if (g) g.disabled = !!n; },
+  render(){
+    const d = this.d, el = $('#mymBody'); if (!d || !el) return; if (!this.tab) this.tab = d.mine.length ? 'mine' : 'get';
+    $$('[data-mymtab]').forEach(b => { b.classList.toggle('on', b.dataset.mymtab === this.tab); b.setAttribute('aria-selected', b.dataset.mymtab === this.tab); }); $('#mymMine').hidden = this.tab !== 'mine'; $('#mymGetTab').hidden = this.tab !== 'get'; this.prog();
+    const btn = (a, id, l, c, x) => `<button class="btn sm ${c || ''}" type="button" data-mym="${a}" data-id="${esc(id)}"${x || ''}>${l}</button>`, ck = (k, id, on, l) => `<label class="check small"><input type="checkbox" data-mymck="${k}" data-id="${esc(id)}"${on ? ' checked' : ''} data-nosave> ${l}</label>`;
+    const next = m => m.wait === 'metered' ? '<b class="mymw">Update waiting: this connection is metered</b>' : !m.auto ? 'Not updated by itself' : m.age >= d.days ? 'A new one is on its way' : m.age < 0 ? '' : 'New one in ' + (d.days - m.age) + ' day' + (d.days - m.age === 1 ? '' : 's');
+    $('#mymList').innerHTML = d.mine.length ? d.mine.map(m => `<div class="mymrow"><div><b>${esc(m.name)}</b><span class="hint">${m.there ? `${this.mb(m.bytes)}, ${this.age(m.age)}${m.from ? ', copied from ' + esc(m.from) : ''}. ${next(m)}` : '<span class="bad">The file is gone. Press Update now to get it again.</span>'}</span><div class="row" style="gap:14px;flex-wrap:wrap;margin-top:4px">${ck('auto', m.id, m.auto, 'Keep it up to date')}${ck('offer', m.id, m.offer, 'Offer it to linked CommsUnits')}</div></div><div class="row" style="gap:6px;flex-wrap:wrap">${btn('see', m.id, 'Show on the map', 'ghost')}${btn('update', m.id, 'Update now', '', d.now ? ' disabled' : '')}${btn('remove', m.id, 'Remove', 'ghost')}</div></div>`).join('') : '<p class="hint" style="margin:4px 0">No maps yet. <b>Get a map</b> downloads one for your area.</p>';
+    const linked = ((HOSTCHIP.d || {}).peers || []).length > 0; $('#mymFarBox').hidden = !linked && !d.far.length;
+    $('#mymFar').innerHTML = d.far.length ? d.far.map(m => `<div class="mymrow"><div><b>${esc(m.name)}</b><span class="hint">${this.mb(m.bytes)}, ${this.age(m.age)}. ${esc(m.who.join(' and '))} ${m.who.length > 1 ? 'have' : 'has'} it${m.net === 'amateur' ? ', over an amateur data network' : ''}</span><span class="hint${/slow/i.test(m.time) ? ' mymw' : ''}">${esc(m.time)}</span></div>${btn('copy', m.id, m.part ? 'Go on with the copy' : 'Keep a copy', 'primary', d.now ? ' disabled' : '')}</div>`).join('') : '<p class="hint" style="margin:4px 0">You have every map the others have.</p>';
+    $('#mymOffer').checked = d.offer; $('#mymTell').checked = d.tell; $$('[name=packMode]').forEach(r => r.checked = r.value === d.mode); if (this.tab === 'get') this.area_(); try { CFM.roll(); } catch(e){ QUIET(e); }
+  },
+  // ---- Get a map
+  areaOf(k){
+    const la = MY.lat, lo = MY.lon;
+    if (k === 'county') return this.county ? {name:this.county.name, bbox:this.county.bbox} : null;
+    if (k === 'around') { if (la == null) return null; const dy = 80.467 / 111.2, dx = dy / Math.cos(la * Math.PI / 180); return {name:'50 miles around ' + (MY.call || 'my station'), bbox:[+lo - dx, +la - dy, +lo + dx, +la + dy].map(v => v.toFixed(4)).join(',')}; }
+    if (k === 'seen') return PACK.seen ? {name:'The area on the map', bbox:PACK.seen.map(v => Math.max(-180, Math.min(180, v)).toFixed(4)).join(',')} : null;
+    return this.box ? {name:'The box you drew', bbox:this.box.map(v => v.toFixed(4)).join(',')} : null;
+  },
+  async area_(){
+    const d = this.d, A = [['county', 'My county', this.county ? this.county.name + ', from your station\'s location' : this.cErr || 'From your station\'s location'], ['around', 'Around my station', MY.lat == null ? 'Set where you are first' : '50 miles in every direction'], ['seen', 'What the map shows now', PACK.seen ? 'Move the Map page first to choose it' : 'Open the Map page first'], ['draw', 'Draw a box', this.box ? 'Drag on the map for another' : 'Drag on the map']];
+    $('#mymAreas').innerHTML = A.map(([k, t, s]) => `<button type="button" class="mymarea${this.area === k ? ' on' : ''}" aria-pressed="${this.area === k}" data-mymarea="${k}"><b>${t}</b><span>${esc(s)}</span></button>`).join('');
+    if (this.area === 'county' && !this.county && !this.cErr && !this.cOn && d.net) { this.cOn = true; try { this.county = await api('/api/mymaps', {action:'county'}); } catch(e){ this.cErr = e.message; } this.cOn = false; this.area_(); return; }
+    const a = this.areaOf(this.area); this.map_(a);
+    $('#mymCap').textContent = a ? a.name + '. Streets, water, place names, hospitals, fire and police stations, ferries and airports.' : this.area === 'draw' ? 'Drag on the map to draw a box.' : this.area === 'county' && this.cOn ? 'Finding your county…' : 'Pick an area.';
+    $('#mymName').value = this.nameSet || (a ? a.name : ''); const g = $('#mymGet'), z = $('#mymSize'); g.disabled = !a || !!d.now || !d.net; z.className = 'hint'; if (!d.net) { z.textContent = 'There\'s no internet right now.'; return; } if (!a) { z.textContent = ''; return; }
+    const have = this.sizes[a.bbox]; if (have) { z.textContent = have.bytes ? 'About ' + this.mb(have.bytes) + (d.metered ? '. This connection is metered, so it may cost money.' : '') : have.err; return; }
+    if (d.metered) { z.innerHTML = 'This connection is metered, so it may cost money. <button class="btn sm" type="button" data-mym="size">Check the size</button>'; return; } this.size(a);
+  },
+  async size(a){ const z = $('#mymSize'); if (this.sizing === a.bbox) return; this.sizing = a.bbox; z.textContent = this.d.tool ? 'Checking the size…' : 'Getting the download tool (first time only), then checking the size…'; clearTimeout(this.st);
+    this.st = setTimeout(async () => { try { this.sizes[a.bbox] = await api('/api/mymaps', {action:'size', bbox:a.bbox}); } catch(e){ this.sizes[a.bbox] = {err:e.message}; setTimeout(() => delete this.sizes[a.bbox], 20000); } if (this.sizing === a.bbox) this.sizing = ''; if (this.tab === 'get') this.area_(); }, 400); },
+  map_(a){
+    const el = $('#mymMap'); if (!el || !el.offsetWidth || typeof L === 'undefined') return;
+    if (!this.map) {
+      this.map = L.map(el, {attributionControl:true, zoomControl:true}).setView(MY.lat != null ? [+MY.lat, +MY.lon] : [47.6, -122.6], 8); tileRetry(L.tileLayer('/tile/{z}/{x}/{y}.png?t=' + TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'})).addTo(this.map); let from = null, r = null;
+      const end = e => { if (!from) return; const b = L.latLngBounds(from, e.latlng || from); from = null; this.map.dragging.enable(); if (r) { r.remove(); r = null; } if (Math.abs(b.getNorth() - b.getSouth()) < .01) return; this.box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; this.area_(); };
+      this.map.on('mousedown', e => { if (this.area !== 'draw') return; from = e.latlng; this.map.dragging.disable(); }); this.map.on('mousemove', e => { if (!from) return; if (r) r.remove(); r = L.rectangle(L.latLngBounds(from, e.latlng), {color:'#69BE28', weight:2}).addTo(this.map); }); this.map.on('mouseup', end);
+    }
+    this.map.invalidateSize(); el.style.cursor = this.area === 'draw' ? 'crosshair' : ''; if (this.rect) { this.rect.remove(); this.rect = null; } if (a) { const b = a.bbox.split(',').map(Number), q = [[b[1], b[0]], [b[3], b[2]]]; this.rect = L.rectangle(q, {color:'#69BE28', weight:3, fillOpacity:.12, interactive:false}).addTo(this.map); if (this.fit !== a.bbox) { this.fit = a.bbox; this.map.fitBounds(q, {padding:[24, 24], animate:false}); } }
+    else if (this.area === 'draw') this.map.dragging.disable(); if (this.area !== 'draw') this.map.dragging.enable();
+  },
+  // ---- the offer on the Map page: once for each map
+  offer(){
+    const el = $('#mymAsk'), d = this.d; if (!el || !d) return; const n = d.now && this.taking === d.now.id ? d.now : null, m = d.far.find(x => x.ask); let h = '';
+    if (n) h = `<b>${esc(n.name)}</b>${this.bar(n)}`;
+    else if (this.taking && d.mine.some(x => x.id === this.taking)) h = `<b>${esc(d.mine.find(x => x.id === this.taking).name)} is on this computer.</b> The map works there without internet now.<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" type="button" data-mym="mine">Open My maps</button><button class="btn sm ghost" type="button" data-mym="shut">Close</button></div>`;
+    else if (this.taking && d.err) h = `<span class="bad">⚠ ${esc(d.err)}</span><div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" type="button" data-mym="mine">Open My maps</button><button class="btn sm ghost" type="button" data-mym="shut">Close</button></div>`;
+    else if (m && !d.now) h = `<b>${esc(m.who[0])} has a map you don't: ${esc(m.name)}</b><br>${this.mb(m.bytes)}, ${this.age(m.age)}.${m.time ? ' ' + esc(m.time.replace(/: slow link/, '')) + ' over your network' + (/slow/i.test(m.time) ? ' <span class="mymw">(slow link)</span>' : '') + '.' : ''}<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm primary" type="button" data-mym="copy" data-id="${esc(m.id)}">Keep a copy</button><button class="btn sm ghost" type="button" data-mym="notNow" data-id="${esc(m.id)}">Not now</button></div>`;
+    el.hidden = !h || PAGE_NOW() !== 'map'; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+  }
+};
+const PAGE_NOW = () => ($('section[data-page].on') || {dataset:{}}).dataset.page;
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-mymtab],[data-mymarea],[data-mym]'); if (!t) return;
+  if (t.dataset.mymtab) { MYM.tab = t.dataset.mymtab; MYM.render(); return; }
+  if (t.dataset.mymarea) { MYM.area = t.dataset.mymarea; MYM.nameSet = ''; if (MYM.area === 'county') MYM.cErr = ''; MYM.area_(); return; }
+  const a = t.dataset.mym, id = t.dataset.id, m = ((MYM.d || {}).mine || []).find(x => x.id === id);
+  if (a === 'size') { const x = MYM.areaOf(MYM.area); if (x) MYM.size(x); }
+  else if (a === 'see') { const b = m.bbox.split(',').map(Number); go('map'); setTimeout(() => MAP.map && MAP.map.fitBounds([[b[1], b[0]], [b[3], b[2]]]), 150); }
+  else if (a === 'remove') { if (await ASK.yes(`Remove ${m.name}? Its file is deleted from this computer. You can get it again.`)) MYM.act({action:'remove', id}); }
+  else if (a === 'copy') { MYM.taking = id; MYM.act({action:'copy', id}); }
+  else if (a === 'mine') { MYM.taking = ''; MYM.tab = 'mine'; MYM.offer(); CFM.openSection('Map pack'); }
+  else if (a === 'shut') { MYM.taking = ''; MYM.offer(); }
+  else MYM.act({action:a, id});
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (t.dataset.mymck) MYM.act({action:'set', id:t.dataset.id, [t.dataset.mymck]:t.checked}); else if (t.id === 'mymOffer') MYM.act({action:'options', offer:t.checked}); else if (t.id === 'mymTell') MYM.act({action:'options', tell:t.checked}); else if (t.id === 'mymName') MYM.nameSet = t.value.trim(); else if (t.name === 'packMode') MYM.act({action:'options', mode:t.value}, 'Saved.');
+});
+$('#mymGet').onclick = async () => { const a = MYM.areaOf(MYM.area); if (!a) return; if (await MYM.act({action:'get', bbox:a.bbox, name:$('#mymName').value.trim() || a.name, auto:$('#mymAuto').checked, offer:$('#mymGive').checked})) { MYM.nameSet = ''; MYM.tab = 'mine'; MYM.render(); } };
+setInterval(() => { if (MYM.d && (MYM.tab && $('#packPanel').offsetHeight || PAGE_NOW() === 'map')) MYM.load(); }, 20000); setTimeout(() => MYM.load(), 2500);
+new ResizeObserver(() => { const w = $('#mymMap').offsetWidth; if (w && !MYM.wide && MYM.tab === 'get' && MYM.d) setTimeout(() => MYM.area_(), 0); MYM.wide = w; if (w && MYM.map) MYM.map.invalidateSize(); }).observe($('#mymMap'));
 /* ---- objects this CommsUnit sends */
 const OBJ = {
   cur:null,

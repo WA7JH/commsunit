@@ -613,7 +613,7 @@ namespace CommsUnit
                 { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" || Program.Unattended },
                 { "objCall", IsNc ? (Settings.Get("ncObjCall") ?? "") : "" }, { "myObjCall", ObjectCall() ?? "" },
                 { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" }, { "gps", GpsFeed.ForLinks() },
-                { "op", Operator.ForLinks() }, { "inc", Incident.ForLinks() }, { "held", WlMail.HeldForLinks() }, { "wl", WlMail.AddrForLinks() }, { "shares", Shares.ForLinks() }, { "lend", Lend.ForLinks() }, { "changing", Changing() }, { "one", OneSender.ForLinks(StationCalls()) } };
+                { "op", Operator.ForLinks() }, { "inc", Incident.ForLinks() }, { "held", WlMail.HeldForLinks() }, { "wl", WlMail.AddrForLinks() }, { "shares", Shares.ForLinks() }, { "lend", Lend.ForLinks() }, { "myMaps", MyMaps.ForLinks() }, { "changing", Changing() }, { "one", OneSender.ForLinks(StationCalls()) } };
             Originate("status", "status", null, d, "s:" + MyId);
         }
         static Dictionary<string, object> Status(Dictionary<string, object> env, Dictionary<string, object> d, string via, int hops)
@@ -633,6 +633,9 @@ namespace CommsUnit
                 // when the answer left. The one asking takes the network's delay out. Older CommsUnits ignore the question.
                 case "timeQ": { double t2, t3; bool ok = GpsFeed.Time(out t2); if (ok) { GpsFeed.Time(out t3); s.Send(new Dictionary<string, object> { { "t", "timeR" }, { "a", msg["a"] }, { "b", t2 }, { "c", t3 } }); } return; }
                 case "timeR": OnTime(p, msg); return;
+                // 3.94.0: a piece of a map, straight between two linked stations, never passed on. Older CommsUnits ignore the question.
+                case "mapQ": ThreadPool.QueueUserWorkItem(_ => { try { var r = MyMaps.Serve(p.Id, msg); r["t"] = "mapR"; r["q"] = J(msg, "q"); s.Send(r); } catch (Exception qx) { Noticed.Note(qx); } }); return;
+                case "mapR": { KeyValuePair<string, ManualResetEventSlim> w; string q = J(msg, "q") ?? ""; lock (nearWait) if (!nearWait.TryGetValue(q, out w) || w.Key != p.Id) return; lock (nearWait) nearGot[q] = msg; w.Value.Set(); return; }
                 case "item": break;
                 default: return;
             }
@@ -1741,6 +1744,20 @@ namespace CommsUnit
         // 3.77.0: SHARES requests go to the station that has the channel, the same way
         public static object SvcCall(string to, string op, Dictionary<string, object> args, string svc = "shares") { if (!on || string.IsNullOrEmpty(to)) throw new Exception("Linking is off."); return Ask(to, op, args, NameOf(to), svc); }
         public static void SvcTun(string to, string id, int n, long seq, string data) { Originate("tun", "chat", null, new Dictionary<string, object> { { "to", to }, { "id", id }, { "n", n }, { "s", seq }, { "b", data } }, null); }
+        static readonly Dictionary<string, KeyValuePair<string, ManualResetEventSlim>> nearWait = new Dictionary<string, KeyValuePair<string, ManualResetEventSlim>>(); static readonly Dictionary<string, Dictionary<string, object>> nearGot = new Dictionary<string, Dictionary<string, object>>();
+        // Asks a station that's linked directly, and waits for its answer
+        public static Dictionary<string, object> AskNear(string id, Dictionary<string, object> q, int ms)
+        {
+            Session s; lock (gate) { Peer p; s = peers.TryGetValue(id, out p) ? p.Sess : null; } if (s == null || s.Closed) throw new Exception(NameOf(id) + " isn't linked right now.");
+            string k = Guid.NewGuid().ToString("N"); var ev = new ManualResetEventSlim(); lock (nearWait) nearWait[k] = new KeyValuePair<string, ManualResetEventSlim>(id, ev);
+            try { q["t"] = "mapQ"; q["q"] = k; s.Send(q); var w = Stopwatch.StartNew(); while (!ev.Wait(500)) if (s.Closed || w.ElapsedMilliseconds > ms) throw new Exception(NameOf(id) + " didn't answer."); lock (nearWait) return nearGot[k]; }
+            finally { lock (nearWait) { nearWait.Remove(k); nearGot.Remove(k); } }
+        }
+        // Stations linked directly, with the maps they have
+        public static List<Dictionary<string, object>> Near()
+        {
+            Dictionary<string, string> d; lock (gate) d = peers.Values.Where(p => p.Sess != null && !p.Sess.Closed).ToDictionary(p => p.Id, p => p.Network ?? "lan"); string n; lock (stations) return stations.Values.Where(s => d.ContainsKey(J(s, "id") ?? "")).Select(s => new Dictionary<string, object> { { "id", J(s, "id") }, { "name", J(s, "name") }, { "net", d.TryGetValue(J(s, "id"), out n) ? n : "" }, { "maps", s.ContainsKey("myMaps") ? s["myMaps"] : null } }).ToList();
+        }
         public static bool AnyReach { get { return on && Hops().Count > 1; } }
         public static void AprsPass(string to, Dictionary<string, object> d) { d["to"] = to; Originate("aprsTx", "chat", null, d, null); }
         public static List<string> StationCalls() { lock (stations) return stations.Values.Where(s => J(s, "id") != MyId).Select(s => J(s, "call") ?? "").ToList(); }

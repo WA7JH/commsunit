@@ -116,7 +116,7 @@ def wait(f, what, secs=20):
         last = f()
         if last: return last
         time.sleep(.3)
-    raise AssertionError(f'{what} (last: {last!r})')
+    raise AssertionError(f'{what() if callable(what) else what} (last: {last!r})')
 
 
 SECRETS = {'isPass': '24681', 'sharePin': '773311', 'oaToken': 'tok-aaaa-bbbb', 'isAlsoPass': '13579'}
@@ -417,8 +417,55 @@ def main(browser, a, b):
     @check('our guides open without internet, and a map pack is for the area last seen')
     def _():
         for n in ('user', 'quick'): assert a.raw('/api/guide?n=' + n)[:5] == b'%PDF-', n
-        ev("()=>go('map')"); pa.wait_for_function('()=>!!MAP.map'); ev("()=>MAP.map.setView([47.6,-122.6],10,{animate:false})"); pa.wait_for_timeout(500); ev("()=>go('setup')"); pa.wait_for_timeout(300); ev('()=>PACK.command()')
-        w, s_, e, n = [float(x) for x in ev("()=>$('#packCmd').textContent.split('--bbox=')[1]").split(',')]; assert w < -122.7 < -122.5 < e and s_ < 47.55 < 47.65 < n, (w, s_, e, n)
+        ev("()=>go('map')"); pa.wait_for_function('()=>!!MAP.map'); ev("()=>MAP.map.setView([47.6,-122.6],10,{animate:false})"); pa.wait_for_timeout(500); ev("()=>go('setup')"); pa.wait_for_timeout(300)
+        w, s_, e, n = [float(x) for x in ev("()=>MYM.areaOf('seen').bbox").split(',')]; assert w < -122.7 < -122.5 < e and s_ < 47.55 < 47.65 < n, (w, s_, e, n)
+
+    @check('My maps: one button gets a map, it stays up to date, and linked CommsUnits share it a piece at a time')
+    def _():
+        import base64, datetime, http.server; src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'check_map_packs.py')).read().rsplit('main()', 1)[0]; day = lambda n: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=n)).strftime('%Y%m%d'); have = {day(3)}; asked = []
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_): pass
+            def do_HEAD(self): asked.append(self.path); self.send_response(200 if self.path[1:9] in have else 404); self.send_header('Content-Length', '0'); self.end_headers()
+            def do_GET(self):
+                o = {'properties': {'county': 'x/zones/county/WAC035'}} if '/points/' in self.path else {'properties': {'name': 'Kitsap', 'state': 'WA'}, 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[-123.0, 47.4], [-122.45, 47.4], [-122.45, 47.94], [-123.0, 47.4]]]]}}
+                b = json.dumps(o).encode(); self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        hs = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=hs.serve_forever, daemon=True).start(); web = f'http://127.0.0.1:{hs.server_address[1]}'; port = {n: free() for n in 'mn'}; lid = {'m': '1' * 16, 'n': '2' * 16}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode()
+        folder = tempfile.mkdtemp(dir=work); py = os.path.join(folder, 'pmtiles.py'); tool = os.path.join(folder, 'pmtiles.bat' if os.name == 'nt' else 'pmtiles'); ran = os.path.join(folder, 'ran.txt')
+        # stands in for the real pmtiles: says what it says, and makes a small map of the world that's different each day
+        open(py, 'w').write(src + f"""
+import time
+a = sys.argv; open({ran!r}, 'a').write(' '.join(a[1:]) + '\\n')
+if '--dry-run' not in a:
+    for n in (5, 40, 80): print(f'\\rfetching chunks  {{n}}% |####      | (1/3 MB, 2 MB/s)', end='', file=sys.stderr, flush=True); time.sleep(.5)
+    vector_pack(a[3]); open(a[3], 'ab').write(a[2][-16:].encode() * 150000)
+print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB')
+"""); open(tool, 'w').write(f'@"{sys.executable}" "{py}" %*\n' if os.name == 'nt' else f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(tool, 0o755); runs = lambda: [l for l in open(ran).read().splitlines() if '--dry-run' not in l] if os.path.exists(ran) else []
+        cfg = lambda x, y, **o: {'linkOn': 'true', 'linkId': lid[x], 'linkName': 'Unit ' + x, 'linkPort': str(port[x]), 'linkPeers': json.dumps([{'Id': lid[y], 'Call': 'W7TST-1', 'Name': 'Unit ' + y, 'Addr': '127.0.0.1', 'Port': port[y], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}]), 'testPmtiles': tool, 'testMapSource': web + '/', 'testNws': web, 'lat': '47.6', 'lon': '-122.6', **o}
+        x, y = Copy('mpx', 'W7TST-1', cfg('m', 'n')), Copy('mpy', 'W7TST-2', cfg('n', 'm', testMapNap='250')); mm = lambda c, **b: c.api('/api/mymaps', b or None); conf = lambda c, **k: c.api('/api/mymaps', {'action': 'test', 'set': k})
+        try:
+            p = x.page(browser); ev("()=>{go('setup');CFM.openSection('Map pack')}", None, p); wait(lambda: p.is_visible('#mymGet'), 'no Get a map'); wait(lambda: 'Kitsap County' in p.inner_text('#mymAreas') and p.input_value('#mymName') == 'Kitsap County', p.inner_text('#mymAreas'), 20); wait(lambda: 'About 3 MB' in p.inner_text('#mymSize'), 'no size: ' + p.inner_text('#mymSize'), 20)
+            if os.environ.get('SHOT'): p.wait_for_timeout(800); p.locator('#packPanel').scroll_into_view_if_needed(); p.screenshot(path=os.environ['SHOT'] + 'getmap.png')
+            p.click('#mymGet'); wait(lambda: '40%' in p.inner_text('#mymNow') or '80%' in p.inner_text('#mymNow'), 'no progress', 15); wait(lambda: mm(x)['mine'] and not mm(x)['now'], lambda: str(mm(x)), 30); m = mm(x)['mine'][0]; assert m['name'] == 'Kitsap County' and m['age'] == 3 and m['there'] and m['auto'] and m['offer'], m
+            assert x.raw('/tile/0/0/0.png')[:4] == b'\x89PNG', 'the map is not used'; wait(lambda: 'New one in 27 days' in p.inner_text('#mymList'), p.inner_text('#mymList')); assert '-123.0100,47.3900,-122.4400,47.9500' in runs()[0]
+            # the linked one is offered it, once, on the Map page
+            py_ = y.page(browser); ev("()=>go('map')", None, py_); wait(lambda: "Unit m has a map you don't: Kitsap County" in py_.inner_text('#mymAsk'), 'no offer: ' + str(mm(y)), 60)
+            if os.environ.get('SHOT'): py_.screenshot(path=os.environ['SHOT'] + 'offer.png')
+            py_.click('[data-mym=notNow]'); wait(lambda: not py_.is_visible('#mymAsk'), 'still asking'); py_.reload(); ev("()=>{go('map')}", None, py_); py_.wait_for_timeout(3500); assert not py_.is_visible('#mymAsk'), 'asked twice'; ev("()=>{MYM.tab='mine';CFM.openSection('Map pack')}", None, py_); wait(lambda: 'Kitsap County' in py_.inner_text('#mymFar') and 'Unit m has it' in py_.inner_text('#mymFar'), 'it can\'t be found again')
+            # stopped halfway, it goes on from there; the copy is the same map and nothing was downloaded for it
+            n = len(runs()); py_.click('[data-mym=copy]'); wait(lambda: (mm(y)['now'] or {}).get('pct', 0) > 20, 'the copy does not start', 30); py_.click('#mymNow [data-mym=stop]'); wait(lambda: not mm(y)['now'], 'it did not stop'); assert not mm(y)['mine'] and mm(y)['far'][0]['part']; part = [f for f in os.listdir(os.path.join(y.dir, 'maps')) if f.startswith('copy-')]; size = os.path.getsize(os.path.join(y.dir, 'maps', part[0])); assert size > 100000
+            wait(lambda: 'Go on with the copy' in py_.inner_text('#mymFar'), 'no way to go on', 30); py_.click('[data-mym=copy]'); wait(lambda: mm(y)['mine'] and not mm(y)['now'], lambda: str(mm(y)), 60); f = lambda c: [os.path.join(c.dir, 'maps', z) for z in os.listdir(os.path.join(c.dir, 'maps')) if z.endswith('.pmtiles')]; assert len(f(y)) == 1 and open(f(y)[0], 'rb').read() == open(f(x)[0], 'rb').read(); assert len(runs()) == n and mm(y)['mine'][0]['from'] == 'Unit m'
+            if os.environ.get('SHOT'): py_.wait_for_timeout(500); py_.locator('#packPanel').scroll_into_view_if_needed(); py_.screenshot(path=os.environ['SHOT'] + 'mymaps.png')
+            # a month on: nothing while the connection is metered; then one downloads the new one, and the other copies it
+            have.add(day(0)); conf(x, testMetered='true', testMapDays='2'); conf(y, testMetered='true', testMapDays='2'); time.sleep(5); assert len(runs()) == n and mm(x)['mine'][0]['wait'] == 'metered'; ev('()=>MYM.load()', None, p); wait(lambda: 'Update waiting' in p.inner_text('#mymList'), 'it does not say why')
+            conf(x, testMetered='false'); conf(y, testMetered='false'); wait(lambda: mm(x)['mine'][0]['age'] == 0 and mm(y)['mine'][0]['age'] == 0, lambda: str((mm(x), mm(y))), 90); assert len(runs()) == n + 1, runs(); assert len(f(x)) == len(f(y)) == 1, 'the old one is still there'
+            # offers turned off: nothing is given; removed: the file is gone
+            mm(y, action='remove', id=m['id']); assert not f(y); mm(x, action='options', offer=False); wait(lambda: not mm(y)['far'], 'still offered', 40)
+            try: mm(y, action='copy', id=m['id']); time.sleep(1)
+            except urllib.error.HTTPError: pass
+            assert not mm(y)['mine']; p.close(); py_.close()
+        finally:
+            hs.shutdown()
+            for c in (x, y): c.stop(); c.log.close()
 
     @check('Winlink page: Send as, how often and how mail goes out, and tactical addresses follow Winlink\'s rule')
     def _():

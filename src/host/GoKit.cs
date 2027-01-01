@@ -278,15 +278,17 @@ namespace CommsUnit
             // 8. The map pack (3.52.0), into the kit's station
             try
             {
-                var from = MapPack.FilePath;
-                if (from == null) { m.Remove("mappack"); }
+                var packs = MapPack.Paths().Where(File.Exists).ToList(); string kdir = Path.Combine(data, MapPack.Folder); long sum = 0;
+                if (packs.Count == 0) { m.Remove("mappack"); }
                 else
                 {
-                    step = "Map pack"; Pub(); string dir = Path.Combine(data, MapPack.Folder), to = Path.Combine(dir, Path.GetFileName(from)); var fi = new FileInfo(from);
+                    var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var from in packs) {   // 3.94.0: every map, not only one
+                    step = "Map pack"; Pub(); string dir = kdir, to = Path.Combine(dir, Path.GetFileName(from)); var fi = new FileInfo(from); keep.Add(to); sum += fi.Length;
                     bool same = File.Exists(to) && (Path.GetFullPath(to) == Path.GetFullPath(from) || (new FileInfo(to).Length == fi.Length && File.GetLastWriteTimeUtc(to) == fi.LastWriteTimeUtc));
                     if (!same) { Directory.CreateDirectory(dir); File.Copy(from, to + ".part", true); if (File.Exists(to)) File.Delete(to); File.Move(to + ".part", to); File.SetLastWriteTimeUtc(to, fi.LastWriteTimeUtc); }
-                    foreach (var old in Directory.GetFiles(dir)) if (!old.Equals(to, StringComparison.OrdinalIgnoreCase)) try { File.Delete(old); } catch (Exception qx) { Noticed.Note(qx); }
-                    Item(m, "mappack", "Map pack", (fi.Length / 1048576) + " MB", "ok", to, "The kit's CommsUnit finds it by itself.");
+                    }
+                    foreach (var old in Directory.GetFiles(kdir)) if (!keep.Contains(old)) try { File.Delete(old); } catch (Exception qx) { Noticed.Note(qx); }
+                    Item(m, "mappack", packs.Count == 1 ? "Map pack" : packs.Count + " maps", (sum / 1048576) + " MB", "ok", kdir, "The kit's CommsUnit finds it by itself.");
                 }
             }
             catch (Exception ex) { Item(m, "mappack", "Map pack", "", "failed", "", ex.Message + " (a file over 4 GB needs a drive formatted as exFAT or NTFS)"); }

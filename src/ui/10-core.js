@@ -163,6 +163,7 @@ function connectEvents(){
     if (ev.type === 'oplog'){ OPR.onLog(ev.e); return; }
     if (ev.type === 'incident'){ INCM.set(ev.state); return; }
     if (ev.type === 'shares'){ clearTimeout(SHR.t); SHR.t = setTimeout(() => SHR.load(), 150); return; }
+    if (ev.type === 'mymaps'){ MYM.onEvent(ev); return; }
     if (ev.type === 'antTune'){ ANT.set(ev.tune); return; }
     if (ev.type === 'sharesSaid'){ SHR.onSaid(ev); return; }
     if (ev.type === 'sharesNew'){ SHR.onNew(ev); return; }
@@ -341,27 +342,18 @@ const PACK = {
   render(){
     const s = this.st, el = $('#packState'); if (!s || !el) return;
     if (document.activeElement !== $('#packPath')) $('#packPath').value = s.path || '';
-    $$('[name=packMode]').forEach(r => r.checked = r.value === (s.mode || ''));
     el.className = 'state' + (s.ok ? ' ok' : s.path ? ' bad' : '');
     el.textContent = s.ok ? ['Ready', s.name, (s.mb || 0).toLocaleString() + ' MB', s.kind === 'vector' ? 'drawn by CommsUnit, sharp at every zoom' : 'pictures, zoom ' + s.minZoom + ' to ' + s.maxZoom, s.credit].filter(Boolean).join(' · ') : s.path ? s.error || 'Can\'t be read.' : '';
-    $('#packShow').hidden = !(s.ok && s.bounds); $('#packRemove').hidden = !s.path; this.command(); try { CFM.roll(); } catch(e){ QUIET(e); }
-  },
-  command(){
-    const b = this.seen;   // 3.74.0: the map as it was last looked at. While another page is open the map has no size, so its own answer is one point.
-    const d = new Date(Date.now() - 2 * 864e5), day = d.toISOString().slice(0, 10).replace(/-/g, ''), f = n => Math.max(-180, Math.min(180, n)).toFixed(4);
-    const box = b ? b.map(f).join(',') : MY.lat != null ? [f(+MY.lon - .6), f(+MY.lat - .4), f(+MY.lon + .6), f(+MY.lat + .4)].join(',') : '-123.4,47.2,-122.0,48.1';
-    $('#packArea').textContent = b ? 'This is for the area you last looked at on the Map page' + (MY.lat != null ? ', about ' + fmtDist(distKm(b[1], (b[0] + b[2]) / 2, b[3], (b[0] + b[2]) / 2)) + ' from top to bottom' : '') + '. For another area, move the map there and come back.' : 'This is for the area around your station. For another area, look at it on the Map page first.';
-    $('#packCmd').textContent = '.\\pmtiles.exe extract https://build.protomaps.com/' + day + '.pmtiles my-area.pmtiles --bbox=' + box;
+    $('#packShow').hidden = !(s.ok && s.bounds); $('#packRemove').hidden = !s.path; try { CFM.roll(); } catch(e){ QUIET(e); }
   },
   async save(path, mode){ try { this.st = await api('/api/mappack', {path, mode}); $('#packPath').blur(); this.render(); toast(path === '' ? 'The map pack isn\'t used any more. The file is still where it was.' : 'Saved.'); } catch(e){ const el = $('#packState'); el.className = 'state bad'; el.textContent = e.message; } }
 };
 try { const v = JSON.parse(localStorage.getItem('dws.mapSeen') || 'null'); if (Array.isArray(v) && v.length === 4 && v.every(Number.isFinite) && v[2] > v[0]) PACK.seen = v; } catch(e){ QUIET(e); }
 document.addEventListener('click', async e => {
   const id = e.target.id;
-  if (id === 'packSave') PACK.save($('#packPath').value.trim(), ($$('[name=packMode]').find(r => r.checked) || {}).value || '');
-  else if (id === 'packRemove') PACK.save('', '');
+  if (id === 'packSave') PACK.save($('#packPath').value.trim());
+  else if (id === 'packRemove') PACK.save('');
   else if (id === 'packShow') { const b = PACK.st.bounds; go('map'); setTimeout(() => MAP.map && MAP.map.fitBounds([[b[1], b[0]], [b[3], b[2]]]), 150); }
-  else if (id === 'packCopy') { try { await navigator.clipboard.writeText($('#packCmd').textContent); toast('Copied.'); } catch(x){ toast('Select the text and copy it.', true); } }
 });
 const GOKIT = {
   st:null,
@@ -400,7 +392,7 @@ function go(page, sure){
   if (page==='setup') { if (!CF.loaded) CF.load(); loadDevices().then(loadAdapters); GOKIT.load(); PACK.load(); }
   if (page==='gpx') gxRefresh();
   if (page==='net') NET.load();
-  if (page==='shares') SHR.load();
+  if (page==='shares') SHR.load(); if (page==='map') setTimeout(() => MYM.offer(), 0);
   if (page==='packet') api('/api/agw', {action:'open'}).then(() => PT.load(), QUIET);   // links to the radios, so the page can list them
   if (page==='setup') setTimeout(() => { CFM.init(); CFM.status(); }, 0);
   if (page==='heard') renderHeard();

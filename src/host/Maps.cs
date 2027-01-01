@@ -327,7 +327,8 @@ namespace CommsUnit
     {
         public const string Folder = "mappack";   // in the data folder: where a go-kit carries its pack
         static readonly object gate = new object(), drawGate = new object();
-        static Pack pack; static string err = "", triedPath = null; static DateTime triedAt;
+        class Slot { public Pack P; public string Err = ""; public long At; }
+        static readonly Dictionary<string, Slot> slots = new Dictionary<string, Slot>(StringComparer.OrdinalIgnoreCase);
 
         public abstract class Pack : IDisposable
         {
@@ -337,7 +338,14 @@ namespace CommsUnit
             public abstract void Dispose();
         }
 
-        public static bool Always { get { return Settings.Get("mapPackMode") == "always" && FilePath != null; } }
+        public static bool Always { get { return Settings.Get("mapPackMode") == "always" && Paths().Count > 0; } }
+        // 3.94.0: every map here, used together as one: the file chosen by hand, the ones from My maps, and in a go-kit the ones it carries
+        public static List<string> Paths()
+        {
+            var l = new List<string>(); string own = FilePath; if (own != null) l.Add(own); l.AddRange(MyMaps.Files().Where(f => !Program.Portable || File.Exists(f)));
+            if (Program.Portable) try { var d = Path.Combine(Program.AppDataDir, Folder); if (Directory.Exists(d)) l.AddRange(Directory.GetFiles(d).Where(IsPack)); } catch (Exception qx) { Noticed.Note(qx); }
+            return l.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
         // The file chosen, or in a go-kit the one in its data folder (the path chosen on the other PC doesn't exist here).
         public static string FilePath
         {
@@ -359,21 +367,19 @@ namespace CommsUnit
             if (h.StartsWith("SQLite format 3")) return new MbFile(path);
             throw new Exception("That isn't a map pack. CommsUnit reads .mbtiles and .pmtiles files.");
         }
-        static Pack Current()
+        // Opens one, and keeps it open. null while it can't be read: a USB drive that's out is looked at again now and then.
+        static Pack Of(string p)
         {
             lock (gate)
             {
-                string p = FilePath;
-                if (p == null) { Close(); err = ""; return null; }
-                if (pack != null && triedPath == p) return pack;
-                if (triedPath == p && (DateTime.UtcNow - triedAt).TotalSeconds < 30) return null;   // a USB drive that's out: look again now and then
-                Close(); triedPath = p; triedAt = DateTime.UtcNow;
-                try { pack = Open(p); err = ""; Log.Write("Map pack: " + p + " (" + pack.Kind + ", zoom " + pack.MinZ + " to " + pack.MaxZ + ")"); }
-                catch (Exception ex) { if (err != ex.Message) Log.Write("Map pack: " + ex.Message); err = ex.Message; }
-                return pack;
+                Slot s; if (!slots.TryGetValue(p, out s)) slots[p] = s = new Slot(); if (s.P != null) return s.P; if (s.At > 0 && Mono.Ms - s.At < 30000) return null; s.At = Math.Max(1, Mono.Ms);
+                try { s.P = Open(p); s.Err = ""; Log.Write("Map pack: " + p + " (" + s.P.Kind + ", zoom " + s.P.MinZ + " to " + s.P.MaxZ + ")"); }
+                catch (Exception ex) { if (s.Err != ex.Message) Log.Write("Map pack: " + ex.Message); s.Err = ex.Message; }
+                return s.P;
             }
         }
-        static void Close() { lock (cache) { cache.Clear(); order.Clear(); } if (pack != null) try { pack.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } pack = null; triedPath = null; }
+        // Closes them all: one was added, replaced or removed
+        public static void LetGo() { lock (gate) { lock (cache) { cache.Clear(); order.Clear(); } foreach (var s in slots.Values) if (s.P != null) try { s.P.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } slots.Clear(); } }
 
         public static void Set(string path, string mode)
         {
@@ -381,7 +387,7 @@ namespace CommsUnit
             {
                 path = path.Trim().Trim('"');
                 if (path != "") { if (!Path.IsPathRooted(path)) throw new Exception("Type the file's full path, like D:\\Maps\\kitsap.pmtiles."); using (Open(path)) { } }   // says what's wrong before anything is saved
-                lock (gate) { Close(); err = ""; Settings.Set("mapPack", path); }
+                Settings.Set("mapPack", path); LetGo();
                 Log.Write(path == "" ? "Map pack: removed" : "Map pack: " + path);
             }
             if (mode != null) Settings.Set("mapPackMode", mode == "always" ? "always" : "");
@@ -389,7 +395,7 @@ namespace CommsUnit
         }
         public static Dictionary<string, object> Status()
         {
-            var p = Current(); var d = new Dictionary<string, object> { { "path", FilePath ?? "" }, { "mode", Settings.Get("mapPackMode") == "always" ? "always" : "" }, { "ok", p != null }, { "error", err } };
+            string fp = FilePath; var p = fp == null ? null : Of(fp); string err = ""; if (fp != null) lock (gate) { Slot s; if (slots.TryGetValue(fp, out s)) err = s.Err; } var d = new Dictionary<string, object> { { "path", fp ?? "" }, { "mode", Settings.Get("mapPackMode") == "always" ? "always" : "" }, { "ok", p != null }, { "error", err } };
             if (p != null)
             {
                 d["kind"] = p.Kind; d["name"] = p.Name; d["credit"] = p.Credit; d["minZoom"] = p.MinZ; d["maxZoom"] = p.MaxZ; d["bounds"] = p.Bounds;
@@ -412,18 +418,19 @@ namespace CommsUnit
         public static byte[] Tile(int z, long x, long y, out string type)
         {
             type = "image/png";
-            try
-            {
-                var p = Current(); if (p == null) return null;
-                var b = TileOf(p, z, x, y); type = TypeOf(b) ?? type; return b;
-            }
-            catch (ObjectDisposedException) { return null; }   // changed while this was being drawn
-            catch (Exception ex)
-            {
-                Log.Write("Map pack: tile " + z + "/" + x + "/" + y + ": " + ex.Message);
-                if (ex is IOException) lock (gate) { Close(); triedPath = FilePath; triedAt = DateTime.UtcNow; err = ex.Message; }   // the drive went away
-                return null;
-            }
+            foreach (var f in Paths())
+                try
+                {
+                    var p = Of(f); if (p == null) continue;
+                    var b = TileOf(p, z, x, y); if (b == null) continue; type = TypeOf(b) ?? type; return b;
+                }
+                catch (ObjectDisposedException) { return null; }   // changed while this was being drawn
+                catch (Exception ex)
+                {
+                    Log.Write("Map pack: tile " + z + "/" + x + "/" + y + ": " + ex.Message);
+                    if (ex is IOException) lock (gate) { Slot s; if (slots.TryGetValue(f, out s)) { if (s.P != null) try { s.P.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } s.P = null; s.At = Mono.Ms; s.Err = ex.Message; } }   // the drive went away
+                }
+            return null;
         }
         static byte[] TileOf(Pack p, int z, long x, long y)
         {
@@ -442,12 +449,12 @@ namespace CommsUnit
                     return Png(bmp);
                 }
             }
-            string key = z + "/" + x + "/" + y; byte[] got;
+            string key = p.GetHashCode() + ":" + z + "/" + x + "/" + y; byte[] got;
             lock (cache) if (cache.TryGetValue(key, out got)) return got;
             lock (drawGate)   // four tiles are drawn at once, so their three neighbors are usually ready by their turn
             {
                 lock (cache) if (cache.TryGetValue(key, out got)) return got;
-                foreach (var kv in Draw(p, z, x, y)) lock (cache) { if (pack == p) { if (!cache.ContainsKey(kv.Key)) order.Enqueue(kv.Key); cache[kv.Key] = kv.Value; while (order.Count > 800) cache.Remove(order.Dequeue()); } if (kv.Key == key) got = kv.Value; }
+                foreach (var kv in Draw(p, z, x, y)) { string k = p.GetHashCode() + ":" + kv.Key; lock (cache) { if (!cache.ContainsKey(k)) order.Enqueue(k); cache[k] = kv.Value; while (order.Count > 800) cache.Remove(order.Dequeue()); } if (k == key) got = kv.Value; }
                 return got;
             }
         }

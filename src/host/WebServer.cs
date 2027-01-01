@@ -1073,6 +1073,7 @@ namespace CommsUnit
                             }
                             SendJson(s, AprsRadios.Get()); return;
                         }
+                    case "/api/mymaps": SendJson(s, MyMaps.Do(r.Method == "POST" ? Body(r) : new Dictionary<string, object>())); return;   // 3.94.0
                     case "/api/anttune": SendJson(s, AntTune.Do(r.Method == "POST" ? Body(r) : new Dictionary<string, object>())); return;   // 3.93.0
                     case "/api/gpssky": SendJson(s, r.Q.ContainsKey("from") ? r.Q["from"] == PiGps.Id ? PiGps.Sky() : GpsSky.GetFar(r.Q["from"], !r.Q.ContainsKey("ask")) : GpsSky.Get()); return;   // 3.74.0: the last 3 hours of satellites, and blocked sky
                     case "/api/gpsfeed":   // 3.65.0
