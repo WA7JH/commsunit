@@ -10517,17 +10517,17 @@ const WLTEST = {
   line(k, n, st, say, more){ return `<div class="ts ${st}" data-ts="${esc(k)}"><i aria-hidden="true">${{ok:'✓', bad:'✕', wait:'…', skip:'–'}[st]}</i><b>${esc(n)}</b><span>${esc(say)}${more || ''}</span></div>`; },
   async run(){
     if (this.running) return; if (!await ASK.yes('Test Winlink now?\n\nIt logs in to Winlink over the internet, the way a real session does. Your Outbox stays where it is, and new mail stays at Winlink. Nothing is transmitted by radio.', 'Test Winlink')) return;
-    this.running = true; const b = $('#wsTest'), out = $('#wsTestOut'); b.disabled = true; out.innerHTML = ''; let bad = false;
+    this.running = true; const b = $('#wsTest'), out = $('#wsTestOut'); b.disabled = true; out.innerHTML = ''; let bad = false; const live = () => { const c = $('#wsTestOut'), d = $('#wsTest'); if (c && c !== out) c.replaceWith(out); if (d) d.disabled = this.running; };   // the settings can be drawn again meanwhile
     try {
       for (const [k, n] of this.STEPS) {
-        if (bad && k === 'login') { out.insertAdjacentHTML('beforeend', this.line(k, n, 'skip', 'Not tried: fix the step above first.')); continue; }
+        live(); if (bad && k === 'login') { out.insertAdjacentHTML('beforeend', this.line(k, n, 'skip', 'Not tried: fix the step above first.')); continue; }
         out.insertAdjacentHTML('beforeend', this.line(k, n, 'wait', k === 'login' ? 'Logging in, up to two and a half minutes…' : 'Checking…')); let r; try { r = await WLM.call('test', {step:k}); } catch(e){ r = {ok:false, say:e.message}; }
-        const el = out.querySelector(`[data-ts="${k}"]`); if (!el) return; el.outerHTML = this.line(k, n, r.ok ? 'ok' : 'bad', r.say); if (!r.ok) bad = true;
+        const el = out.querySelector(`[data-ts="${k}"]`); if (!el) return; el.outerHTML = this.line(k, n, r.ok ? 'ok' : 'bad', r.say); if (!r.ok) bad = true; live();
       }
       const s = await WLM.status() || {}, ps = (s.paths || []).filter(p => p.kind !== 'telnet' && p.kind !== 'po');
       out.insertAdjacentHTML('beforeend', ps.length ? ps.map(p => this.line('p-' + p.id, p.name, p.ready === false ? 'bad' : 'ok', p.ready === false ? (p.why || 'Not ready') + '. See Configuration > Radios and feeds.' : 'Set up and ready. ', p.ready === false ? '' : `<button class="btn sm ghost" type="button" data-wltradio="${esc(p.id)}">Test by radio…</button>`)).join('') : this.line('p-none', 'Radios', 'skip', 'No radio is set up for Winlink. That\'s fine if you only use the internet.'));
       out.insertAdjacentHTML('beforeend', `<div class="small" style="margin-top:4px">${bad ? 'Fix what\'s marked, then test again.' : 'Winlink is ready to use.'}</div>`);
-    } finally { this.running = false; if ($('#wsTest')) $('#wsTest').disabled = false; }
+    } finally { this.running = false; live(); }
   },
   async radio(id){
     const p = ((WLM.st || {}).paths || []).find(x => x.id === id); if (!p) return;

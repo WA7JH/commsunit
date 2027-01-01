@@ -800,7 +800,9 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
     @check('Demo Mode is in the menu only when it is turned on, and Test Winlink says what each step found')
     def _():
         q = "()=>document.querySelector('.nav[data-go=demo]').closest('.navrow').hidden"; assert ev(q), 'shown before it was turned on'; ev("()=>{const c=$('#setDemo');c.checked=true;c.onchange()}"); wait(lambda: a.api('/api/settings').get('showDemo') in (True, 'true'), 'not saved'); assert not ev(q); ev("()=>{const c=$('#setDemo');c.checked=false;c.onchange()}"); wait(lambda: a.api('/api/settings').get('showDemo') in (False, 'false'), 'not saved'); assert ev(q)
-        ev("()=>{window.__yes=ASK.yes;ASK.yes=async()=>true;window.__call=WLM.call;WLM.call=async function(o,x){return o==='test'?{ok:x.step!=='password',say:x.step+' result'}:window.__call.call(this,o,x)};WLM.goSettings()}"); pa.wait_for_selector('#wsTest'); pa.click('#wsTest'); wait(lambda: pa.query_selector('#wsTestOut .small'), 'never finished')
+        ev("()=>{window.__yes=ASK.yes;ASK.yes=async()=>true;window.__call=WLM.call;WLM.call=async function(o,x){return o==='test'?{ok:x.step!=='password',say:x.step+' result'}:window.__call.call(this,o,x)};WLM.goSettings()}"); pa.wait_for_selector('#wsTest'); pa.click('#wsTest')
+        ev("()=>WLM.load&&WLM.load()")
+        wait(lambda: pa.query_selector('#wsTestOut .small'), 'never finished')
         assert pa.query_selector('[data-ts=password].bad') and pa.query_selector('[data-ts=call].ok') and pa.query_selector('[data-ts=login].skip'), pa.inner_text('#wsTestOut')
         if os.environ.get('SHOT'): pa.locator('#wsTest').scroll_into_view_if_needed(); pa.screenshot(path=os.environ['SHOT'] + 'wltest.png')
         ev("()=>{ASK.yes=window.__yes;WLM.call=window.__call}")
@@ -1277,7 +1279,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
                 os.chmod(dw, 0o755); os.chmod(pat, 0o755)
                 c.api('/api/connections', {'list': [{'id': 'pk1', 'name': 'Packet radio', 'radio': 'd878', 'iface': 'sound', 'ptt': 'vox', 'adevIn': 'USB Two', 'adevOut': 'x', 'baud': '1200', 'functions': ['winlink'], 'modes': ['packet'], 'wlModes': ['packet']}]})
                 c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'patPath': pat, 'auto': '0'}); path = lambda: next((x for x in c.api('/api/winlink')['paths'] if x['id'] == 'packet:pk1' and x['ready']), None); p1 = wait(path, 'the packet radio never got ready', 30)
-                c.api('/api/winlink', {'action': 'settings', 'p2p': 'packet:pk1'}); seen = os.path.join(c.dir, 'seen.json'); wait(lambda: os.path.exists(seen) and os.path.getsize(seen) > 0, 'it never listened')     # the APRS TNC isn't running, and doesn't have to be
+                c.api('/api/winlink', {'action': 'mail', 'op': 'listen', 'args': {'on': True, 'path': 'packet:pk1', 'mhz': 145.05, 'hours': 4}}); seen = os.path.join(c.dir, 'seen.json'); wait(lambda: os.path.exists(seen) and os.path.getsize(seen) > 0, 'it never listened')     # the APRS TNC isn't running, and doesn't have to be
                 assert json.load(open(seen))['agwpe']['addr'] == f"127.0.0.1:{p1['agw']}", (json.load(open(seen))['agwpe'], p1['agw']); assert '--listen ax25' in open(os.path.join(c.dir, 'args')).read()
                 # by itself it calls only a starred gateway, on the frequency that was starred
                 c.api('/api/net', {'offline': True}); gwf(c.dir); star = lambda dial, on: c.api('/api/winlink', {'action': 'settings', 'star': 'W7FAR-10', 'starKind': 'packet', 'starDial': dial, 'starOn': on})['willGo']
@@ -1883,7 +1885,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
             vis = lambda p: ev("()=>['W7AAA-9','W7BBB-9','W7CCC-9'].filter(k=>MAP.marks[k]&&MAP.visible(MAP.ents[k]))", None, p); assert len(vis(px)) == 3
             px.click('#mapToolsBtn'); px.click('#mapEvtCtl'); px.click(f'[data-evpick="{run}"]'); assert vis(px) == ['W7AAA-9'] and 'Showing only Harbor Run' in px.inner_text('#evNote') and not px.query_selector('[data-evgo="W7BBB-9"]'), vis(px); assert len(vis(pv)) == 3, 'it changed what the other station shows'
             if os.environ.get('SHOT'): px.wait_for_timeout(300); px.screenshot(path=os.environ['SHOT'] + 'ev2.png')
-            px.click('[data-evall]'); assert len(vis(px)) == 3 and not px.is_visible('#evNote')
+            px.click('[data-evall]'); wait(lambda: len(vis(px)) == 3, lambda: f'not everything is back: {vis(px)}'); assert not px.is_visible('#evNote')
             # made on the page from a card, and one of this station's own objects
             x.api('/api/objects', {'name': 'AID1', 'oldName': '', 'lat': 47.61, 'lon': -122.6, 'sym': '/+', 'comment': '', 'every': 0, 'path': '', 'via': 'is', 'from': 'W7TST-1'}); px.reload(); px.wait_for_timeout(3000); ev("()=>go('map')", None, px); wait(lambda: ev("()=>!!(MAP.map&&MAP.objMarks.AID1)", None, px), 'no object'); ev("()=>OBJ.open(OBJ.byName('AID1'))", None, px); px.check('#objEvents label:has-text("Harbor Run") input'); wait(lambda: ring(px, 'obj:AID1'), 'no circle around your own object'); ev("()=>OBJ.close()", None, px)
             y.stop(); E(x, action='finish', id=sar); E(x, action='event', id=run, name='Harbor Run 2027', color='#FFFFFF'); y.start(); wait(lambda: [e['name'] for e in E(y)['events']] == ['Harbor Run 2027'], f'a station that was off did not catch up: {E(y)["events"]}', 60); wait(lambda: not ring(px, 'W7BBB-9'), 'a finished event still has a circle')
@@ -1969,12 +1971,12 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
     if os.name != 'nt':   # its pretend Pat is a shell script
         @check('antenna tuning: only when something changed, NO MATCH stops the call, and the radio goes back at the end')
         def _():
-            good = lambda f, tuned: 1.3 if tuned else 6.0; r = Icom(good); c = Copy('ant', 'W7TST-1'); pat = os.path.join(c.dir, 'pat'); py = os.path.join(c.dir, 'pat.py'); open(py, 'w').write(PAT_ARDOP); open(pat, 'w').write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(pat, 0o755); m = None
+            good = lambda f, tuned: 1.3 if tuned else 6.0; r = Icom(good); c = Copy('ant', 'W7TST-1', {'privPortBase': '30100'}); pat = os.path.join(c.dir, 'pat'); py = os.path.join(c.dir, 'pat.py'); open(py, 'w').write(PAT_ARDOP); open(pat, 'w').write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(pat, 0o755); m = None
             conn = {'id': 'hf1', 'name': 'IC-7300', 'radio': 'ic7300', 'iface': 'sound', 'ptt': 'cat', 'catProto': 'icom', 'civ': '94', 'pttPort': f'tcp:{r.port}', 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}
             last = lambda: c.api('/api/winlink')['lastResult'] or ''; ant = lambda **b: c.api('/api/anttune', b or None)['tune']; calls_ = lambda: len([l for l in m.log if l.startswith('ARQCALL')])
             def call(khz, want, n=1):
                 k = len(r.air); wait(lambda: not c.api('/api/winlink')['busy'], 'still busy'); c.api('/api/winlink', {'action': 'mail', 'op': 'connect', 'args': {'path': 'ardop:hf1', 'url': f'ardop:///W7GW-10?freq={khz}', 'gw': 'W7GW-10'}}); time.sleep(.3)
-                wait(lambda: not c.api('/api/winlink')['busy'] and want in last(), f'{khz}: not {want}', 40); return r.air[k:]
+                wait(lambda: not c.api('/api/winlink')['busy'] and want in last(), lambda: f'{khz}: not {want}, but {last()} {r.log} {r.air} {ant()}', 40); return r.air[k:]
             try:
                 c.api('/api/connections', {'list': [conn]}); m = ArdopModem(c.api('/api/connections')['status']['hf1:ardop']['port']); c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'patPath': pat, 'auto': '0'}); c.api('/api/winlink', {'action': 'setPassword', 'password': 'SECRET12'})
                 # not set up: nothing new, and the radio goes back after the call
@@ -1997,12 +1999,12 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
                 if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'byhand.png')
                 r.swr = lambda f, t: 1.4; wait(lambda: 'SWR 1.4 to 1' in px.inner_text('#antNote'), 'the SWR does not move'); px.click('[data-ant=done]'); wait(lambda: calls_() == k + 1 and not c.api('/api/winlink')['busy'], f'no call: {last()}', 40)
                 # where it can transmit, read without transmitting, and a call outside it
-                r.ranges = [(1.8, 1.999999), (7.0, 7.3)]; k = len(r.air); px.click('#antNote', trial=True) if px.is_visible('#antNote') else None; ev("()=>{go('config');CONN.open(CONN.list.find(c=>c.id===\'hf1\'))}", None, px); ev("()=>{CONN.wiz.step=6;CONN.wizRender()}", None, px); px.wait_for_selector('#cwTuner'); assert px.input_value('#cwTuner') == 'hand'; px.click('[data-cwrange]'); wait(lambda: '7.0 to 7.3 MHz' in px.inner_text('#cwRanges'), px.inner_text('#cwRanges'), 20); px.select_option('#cwTuner', 'in')
+                r.ranges = [(1.8, 1.999999), (7.0, 7.3)]; k = len(r.air); px.click('#antNote', trial=True) if px.is_visible('#antNote') else None; ev("()=>go('setup')", None, px); wait(lambda: ev('()=>CF.loaded', None, px), 'Configuration does not load'); px.click('[data-cfg=radio]'); wait(lambda: px.locator('[data-cedit=hf1]').count() > 0, 'no card'); ev("()=>CONN.open(CONN.list.find(c=>c.id==='hf1'))", None, px); ev("()=>{CONN.wiz.step=6;CONN.wizRender()}", None, px); px.wait_for_selector('#cwTuner'); assert px.input_value('#cwTuner') == 'hand'; px.click('[data-cwrange]'); wait(lambda: '7.0 to 7.3 MHz' in px.inner_text('#cwRanges'), px.inner_text('#cwRanges'), 20); px.select_option('#cwTuner', 'in')
                 if os.environ.get('SHOT'): px.locator('#cwAnt').scroll_into_view_if_needed(); px.screenshot(path=os.environ['SHOT'] + 'antenna.png')
                 px.click('[data-cwsave]'); wait(lambda: c.api('/api/connections')['list'][0].get('txRanges') == '1.8-1.999999,7-7.3' and c.api('/api/connections')['list'][0]['tuner'] == 'in', c.api('/api/connections')['list'][0]); assert len(r.air) == k; call(3590, 'can\'t transmit there'); assert len(r.air) == k
                 # the connection is removed: the radio is how it was before the first of these calls. Used by something else since: left alone.
                 call(7101, 'via W7GW-10'); c.api('/api/connections', {'list': []}); assert r.mhz == 14.074 and r.mode[:2] == [1, 0] and r.power == 128, (r.mhz, r.mode)
-                c.api('/api/connections', {'list': [conn]}); r.mhz = 10.136; call(7101, 'via W7GW-10'); r.mhz = 21.3; c.api('/api/connections', {'list': []}); assert r.mhz == 21.3, 'it was moved from where somebody put it'
+                conn['tuner'] = 'in'; c.api('/api/connections', {'list': [conn]}); r.mhz = 10.136; call(7101, 'via W7GW-10'); r.mhz = 21.3; c.api('/api/connections', {'list': []}); assert r.mhz == 21.3, 'it was moved from where somebody put it'
                 log = open(os.path.join(c.dir, 'studio.log'), encoding='utf-8', errors='replace').read(); assert 'Antenna tuning on IC-7300: no match' in log
                 px.close()
             finally:
