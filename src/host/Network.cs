@@ -64,7 +64,7 @@ namespace CommsUnit
                 case "fcc": FccList.Download(); return "Getting the FCC license list";
                 case "lightlist": ThreadPool.QueueUserWorkItem(_ => LightList.Refresh()); return "Checking for a newer Light List";
                 case "igate":
-                    if (!Jobs.TncRunning) throw new Exception("Start the TNC first: Dire Wolf runs the igate.");
+                    if (!Jobs.TncRunning) throw new Exception("Start APRS first: Dire Wolf runs the igate.");
                     ThreadPool.QueueUserWorkItem(_ => Jobs.RestartTnc("reconnecting Dire Wolf's igate")); return "Restarting Dire Wolf to reconnect its igate";
                 case "adsb": Adsb.Reconnect(); return "Reconnecting to the aircraft source";
                 case "ais": Ais.Apply(); return "Reconnecting to the ship source";

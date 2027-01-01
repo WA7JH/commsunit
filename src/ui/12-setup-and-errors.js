@@ -3,7 +3,7 @@
 const AUTORS = {
   timer:null, why:'',
   soon(why){
-    this.why = why || 'Restarting the TNC to use your changes…';
+    this.why = why || 'Restarting APRS to use your changes…';
     clearTimeout(this.timer); this.timer = setTimeout(() => this.go(), 3000);
   },
   busy(){ return (typeof HOLD !== 'undefined' && HOLD.active) || (typeof calJob !== 'undefined' && calJob) || (typeof KTEST !== 'undefined' && KTEST.timer) || (typeof STERM !== 'undefined' && STERM.open) || (Date.now() - (TNC.lastTxAt || 0) < 2500); },
@@ -14,7 +14,7 @@ const AUTORS = {
     toast(this.why);
     try { await restartTnc(); } catch(e){ toast(e.message, true); return; }
     const st = await tncReady(20000);
-    if (st === 'ready') toast('TNC running with your changes.'); else if (st === 'exited') toast('The TNC stopped after restarting. See Station.', true);
+    if (st === 'ready') toast('APRS running with your changes.'); else if (st === 'exited') toast('APRS stopped after restarting. See Station.', true);
     $('#cfRestart').style.display = 'none';
   }
 };
@@ -71,7 +71,7 @@ window.addEventListener('beforeunload', e => { if (CF.loaded && CF.text!==CF.sav
 let calJob = null;
 $('#calStart').onclick = async () => {
   if (calJob) { api('/api/stop',{job:calJob}); return; }
-  if (TNC.running) { toast('Stop the TNC first. It holds the sound card.', true); return; }
+  if (TNC.running) { toast('Stop APRS first. It holds the sound card.', true); return; }
   const ch = $('#calChan').value.trim();
   const args = ['-t','0','-c', $('#cfFile').value||'direwolf.conf', '-x'+$('#calMode').value+(/^\d+$/.test(ch)?ch:'')];
   try {
@@ -253,7 +253,7 @@ const TOOLINFO = {
   kissutil:['KISS client. Type frames below once it connects.','-h localhost -p 8001'],
   text2tt:['Converts text to APRStt touch tone buttons.','N0CALL'],
   tt2text:['Converts touch tone buttons to text.','5B2C79D'],
-  ttcalc:['Touch tone calculator. Needs the TNC running and listens on the AGW port.',''],
+  ttcalc:['Touch tone calculator. Needs APRS running and listens on the AGW port.',''],
   ll2utm:['Latitude and longitude to UTM, MGRS and USNG.','47.565 -122.624'],
   utm2ll:['UTM, MGRS or USNG to latitude and longitude.','10T 530125 5260807'],
   log2gpx:['Converts Dire Wolf logs to GPX on the output.','logs\\2026-11-30.log'],
@@ -446,7 +446,7 @@ const ERR = {
       m[2] = m[2].replace(/\.?\s*Check the COM port.*$/, '');
       const busy = /denied|in use|busy/i.test(m[2]), gone = /does not exist|not found|cannot find|no such/i.test(m[2]);
       this.add('kissopen', 'The KISS TNC on ' + m[1] + ' didn\'t open', (gone ? m[1] + ' isn\'t on this computer right now: check the TNC is plugged in and its driver is installed, or pick another COM port.'
-        : busy ? 'Another program has ' + m[1] + ' open (YAAC, a terminal program like PuTTY, or a second CommsUnit). Close it, then start the TNC again.'
+        : busy ? 'Another program has ' + m[1] + ' open (YAAC, a terminal program like PuTTY, or a second CommsUnit). Close it, then start APRS again.'
         : 'Windows said: ' + esc(m[2]) + '. Check the COM port and baud rate.'), '', 'Open TNC settings', () => { go('setup'); setTimeout(() => { const p = $('#tncPanel'); if (p) p.scrollIntoView({block:'start'}); }, 50); });
       return;
     }
@@ -456,7 +456,7 @@ const ERR = {
     if (this.devList) {
       if (/^\s*\*?\s*\d+:\s/.test(t)) { if (/^\s*\*/.test(t)) this.devStar[this.devList] = true; return; }
       const none = Object.entries(this.devStar).filter(([k, v]) => !v).map(([k]) => k); this.devList = null; this.devStar = {};
-      if (none.length) this.add('audiodefault', 'No sound card is chosen, so Dire Wolf is using the Windows default', 'The configuration doesn\'t name the radio\'s sound card, so Dire Wolf ' + (none.includes('out') ? '<b>transmits to the Windows default output (usually the PC speakers), not the radio</b>' : '') + (none.length === 2 ? ', and ' : '') + (none.includes('in') ? 'listens to the Windows default input (often a webcam or headset microphone)' : '') + '. Choose the radio\'s sound card under Radio and interface, then start the TNC again.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){ QUIET(e); } }, 80); });
+      if (none.length) this.add('audiodefault', 'No sound card is chosen, so Dire Wolf is using the Windows default', 'The configuration doesn\'t name the radio\'s sound card, so Dire Wolf ' + (none.includes('out') ? '<b>transmits to the Windows default output (usually the PC speakers), not the radio</b>' : '') + (none.length === 2 ? ', and ' : '') + (none.includes('in') ? 'listens to the Windows default input (often a webcam or headset microphone)' : '') + '. Choose the radio\'s sound card under Radio and interface, then start APRS again.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){ QUIET(e); } }, 80); });
     }
     if (/Terminating after audio device \d+ input failure|Timeout waiting for input from audio device|Audio output failure waiting for buffer|audio out write error/i.test(t))
       this.add('audiolost', 'Dire Wolf lost the sound card', AUDIO_LOST_WHY + (APPSET.autoRestart===false ? ' Turn on automatic restarts under App behavior to have CommsUnit start it again.' : ' CommsUnit restarts Dire Wolf automatically.'), t, 'Show Dire Wolf\'s log', openDwLog);
@@ -503,10 +503,10 @@ async function txTest(stateEl){
   if (!call || /^N0CALL/.test(call)) { say('Set your callsign first.', 'bad'); return; }
   if (CF.text !== CF.saved) { await api('/api/write', {path:CF.file, text:CF.text, backup:true}); CF.saved = CF.text; cfDirty(); readStation(CF.text); }
   $('#optConf').value = CF.file; saveOpts();
-  if (TNC.running && (CF.savedSinceStart || TNC.conf !== CF.file)) { say('Restarting the TNC with your settings…'); await restartTnc(); }
-  else if (!TNC.running) { say('Starting the TNC…'); await startTnc(); }
+  if (TNC.running && (CF.savedSinceStart || TNC.conf !== CF.file)) { say('Restarting APRS with your settings…'); await restartTnc(); }
+  else if (!TNC.running) { say('Starting APRS…'); await startTnc(); }
   const st = await tncReady(30000);
-  if (st === 'exited') { say('The TNC stopped right after starting. ' + esc(startProblem()), 'bad'); return; }
+  if (st === 'exited') { say('APRS stopped right after starting. ' + esc(startProblem()), 'bad'); return; }
   if (st === 'slow') { say('Dire Wolf is running but hasn\'t opened its KISS port yet. Wait a few seconds and try again.', 'bad'); return; }
   say('Sending…');
   const frame = call+'>APDW18:>CommsUnit transmit test';
@@ -578,7 +578,7 @@ async function loadAppSettings(){
   try { APPSET = await api('/api/settings'); } catch(e){ return; }
   $('#setClose').value = APPSET.keepRunning ? 'keep' : 'stop'; $('#setAuto').checked = APPSET.autoStart; $('#setRestart').checked = APPSET.autoRestart !== false; $('#setLogin').checked = APPSET.runAtLogin;
   UNITS = APPSET.units || 'mi'; $('#setUnits').value = UNITS;
-  CLOCK.fmt = APPSET.clock || '24'; CLOCK.utc = APPSET.clockUtc !== false; CLOCK.load(APPSET.clocks); $('#setClock').value = CLOCK.fmt; $('#setUtc').checked = CLOCK.utc; CLOCK.tick(); PURPOSE.render();
+  CLOCK.fmt = APPSET.clock || '24'; CLOCK.utc = APPSET.clockUtc !== false; CLOCK.secs = APPSET.clockSecs !== false; CLOCK.load(APPSET.clocks); $('#setClock').value = CLOCK.fmt; $('#setUtc').checked = CLOCK.utc; CLOCK.tick(); PURPOSE.render();
   INC.sync(APPSET.formInc); FMPICK.sync(APPSET.formFavs); $('#setDemo').checked = !!APPSET.showDemo; NAVM.demo(!!APPSET.showDemo);
 }
 async function saveAppSetting(o){ try { APPSET = await api('/api/settings', o); toast('Saved'); } catch(e){ toast(e.message, true); } }
@@ -591,7 +591,7 @@ $('#setUtc').onchange = () => { CLOCK.utc = $('#setUtc').checked; CLOCK.tick(); 
 // 3.48.0: a clock, local time, 24- or 12-hour (App behavior), at the top and on the map (useful in full screen)
 // 3.62.0: bigger, with UTC under it and up to three more time zones next to it, chosen in the menu it opens
 const CLOCK = {
-  fmt:'24', utc:true, list:[], max:3, fs:{}, btn:null,
+  fmt:'24', utc:true, secs:true, list:[], max:3, fs:{}, btn:null,
   US:[['America/New_York','Eastern'],['America/Chicago','Central'],['America/Denver','Mountain'],['America/Phoenix','Arizona'],['America/Los_Angeles','Pacific'],['America/Anchorage','Alaska'],['Pacific/Honolulu','Hawaii'],['America/Puerto_Rico','Puerto Rico'],['Pacific/Guam','Guam']],
   WORLD:[['Europe/London','London'],['Europe/Berlin','Berlin'],['Asia/Tokyo','Tokyo'],['Australia/Sydney','Sydney'],['Pacific/Auckland','Auckland']],
   f(o){ const k = JSON.stringify(o); return this.fs[k] || (this.fs[k] = new Intl.DateTimeFormat(o.en ? 'en-US' : [], o)); },   // kept: making one each second is slow
@@ -606,7 +606,7 @@ const CLOCK = {
   load(t){ let l = []; try { l = JSON.parse(t || '[]'); } catch(e){ QUIET(e); }
     this.list = (Array.isArray(l) ? l : []).filter(c => { try { return !!c && typeof c.z === 'string' && !!this.f({timeZone:c.z, hour:'numeric'}); } catch(e){ QUIET(e); return false; } }).slice(0, this.max).map(c => ({z:c.z, n:String(c.n || c.z).slice(0, 20)})); },
   tick(){
-    const d = new Date(), t = this.text(d, true), u = this.utcText(d, true), c = $('#chipClock'), ap = x => esc(x).replace(/\s([AP]M)$/i, '<small>$1</small>');
+    const d = new Date(), t = this.text(d, this.secs), u = this.utcText(d, this.secs), c = $('#chipClock'), ap = x => esc(x).replace(/\s([AP]M)$/i, '<small>$1</small>');
     if (c) {
       const h = `<span class="ck"><b>${ap(t)}</b>${u ? `<span class="utc">${u + this.dif(d, 'UTC')}</span>` : ''}</span>` + this.list.map(x => `<span class="ck x"><b>${ap(this.text(d, false, x.z))}</b><span>${esc(x.n) + this.dif(d, x.z)}</span></span>`).join('') + '<span class="car" aria-hidden="true">▾</span>', tip = ['Local time · ' + this.date(d)].concat(u ? 'UTC · ' + this.date(d, 'UTC') : [], this.list.map(x => x.n + ' · ' + this.date(d, x.z)), 'Click to add or change clocks').join('\n');
       [c, document.getElementById('mapClock')].forEach(e => { if (e) { e.innerHTML = h; e.hidden = !t; e.title = tip; } }); MAPEDGE.fit();   // 3.63.0: the same clock on the map, while the top bar isn't there
@@ -621,6 +621,7 @@ const CLOCK = {
     const every = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).map(z => [z, z.split('/').pop().replace(/_/g, ' '), z.replace(/_/g, ' ')]);
     $('#clockMenu').innerHTML = `<h2>Clocks</h2><div class="ckrow"><div class="n">Local<small>This computer's time</small></div><span class="t" data-ckt=""></span></div>
       <div class="ckrow"><label class="check n"><input type="checkbox" id="ckUtc"${this.utc ? ' checked' : ''}> Show UTC under local time</label><span class="t" data-ckt="UTC"></span></div>`
+      + `<div class="ckrow"><label class="check n"><input type="checkbox" id="ckSecs"${this.secs ? ' checked' : ''}> Show seconds</label></div>`
       + this.list.map((c, i) => `<div class="ckrow"><div class="n"><input type="text" maxlength="20" data-ckn="${i}" value="${esc(c.n)}" aria-label="Name of clock ${i + 1}"><small>${this.off(d, c.z)}</small></div><span class="t" data-ckt="${esc(c.z)}"></span><button class="btn sm" type="button" data-ckup="${i}" title="Move it left" aria-label="Move ${esc(c.n)} left"${i ? '' : ' disabled'}>↑</button><button class="btn sm" type="button" data-ckx="${i}" title="Remove it" aria-label="Remove ${esc(c.n)}">✕</button></div>`).join('')
       + `<label class="l" for="ckAdd">Add a clock</label><select id="ckAdd"${full ? ' disabled' : ''}><option value="">${full ? 'Three is the most: remove one first' : 'Choose a time zone…'}</option><optgroup label="United States">${o(this.US)}</optgroup><optgroup label="World">${o(this.WORLD)}</optgroup><optgroup label="Every time zone">${o(every)}</optgroup></select>
       <label class="l" for="ckFmt">Time format</label><select id="ckFmt"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option></select><p class="hint" style="margin:8px 0 0">UTC is always 24-hour. Daylight saving time is handled for every zone.</p>`;
@@ -655,6 +656,7 @@ $('#clockMenu').addEventListener('input', e => { const i = e.target.dataset.ckn;
 $('#clockMenu').addEventListener('change', e => { const t = e.target;
   if (t.dataset.ckn != null) { const c = CLOCK.list[t.dataset.ckn]; if (!c.n.trim()) t.value = c.n = c.z.split('/').pop().replace(/_/g, ' ').slice(0, 20); CLOCK.saveList(); }
   else if (t.id === 'ckUtc') { CLOCK.utc = $('#setUtc').checked = t.checked; CLOCK.save({clockUtc: CLOCK.utc}); }
+  else if (t.id === 'ckSecs') { CLOCK.secs = t.checked; CLOCK.save({clockSecs: CLOCK.secs}); }
   else if (t.id === 'ckFmt') { CLOCK.fmt = $('#setClock').value = t.value; CLOCK.save({clock: CLOCK.fmt}); }
   else if (t.id === 'ckAdd' && t.value) { CLOCK.list.push({z:t.value, n:t.selectedOptions[0].dataset.n.slice(0, 20)}); CLOCK.menu(); $('#clockMenu [data-ckn="' + (CLOCK.list.length - 1) + '"]').focus(); CLOCK.saveList(); } });
 $('#clockMenu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const l = CLOCK.list;

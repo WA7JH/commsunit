@@ -777,7 +777,7 @@ namespace CommsUnit
         }
         public static string ArdopAddr { get { var a = (Settings.Get("wlArdop") ?? "").Trim(); return a.Length > 0 ? a : "127.0.0.1:8515"; } }
 
-        // ---- the ways out: the internet, and the radios set up in Configuration > Connections
+        // ---- the ways out: the internet, and the radios set up in Configuration > Radios and feeds
         public static List<Dictionary<string, object>> Paths()
         {
             var l = new List<Dictionary<string, object>> { new Dictionary<string, object> { { "id", "telnet" }, { "kind", "telnet" }, { "name", "Internet" }, { "ready", NetUp } } };
@@ -786,7 +786,7 @@ namespace CommsUnit
                     { "aprs", true }, { "cat", true }, { "note", KissTnc.Current == null ? "Start the KISS TNC first." : Jobs.AprsCat == null ? "The radio's CAT port (" + KissTnc.TunePort + ") isn't open." : "" } });
             if (RadioShare.On && !KissTnc.Enabled)
                 l.Add(new Dictionary<string, object> { { "id", "packet:aprs" }, { "kind", "packet" }, { "name", "Packet on " + Connections.AprsName }, { "ch", RadioShare.Channel }, { "ready", Jobs.TncRunning && RadioShare.CanTune },
-                    { "aprs", true }, { "cat", RadioShare.CanTune }, { "note", !Jobs.TncRunning ? "Start the TNC first." : !RadioShare.CanTune ? "The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) for CommsUnit to tune it." : "" } });
+                    { "aprs", true }, { "cat", RadioShare.CanTune }, { "note", !Jobs.TncRunning ? "Start APRS first." : !RadioShare.CanTune ? "The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) for CommsUnit to tune it." : "" } });
             if (RadioShare.VaraOn && !KissTnc.Enabled)
                 l.Add(new Dictionary<string, object> { { "id", "varafm:aprs" }, { "kind", "varafm" }, { "name", "VARA FM on " + Connections.AprsName }, { "ready", RadioShare.CanTune && RadioShare.VaraReady }, { "aprs", true }, { "cat", RadioShare.CanTune },
                     { "note", !RadioShare.CanTune ? "The APRS radio needs CAT push to talk for CommsUnit to tune and key it." : !RadioShare.VaraReady ? "VARA FM isn't installed on this computer, or CommsUnit can't find it." : "" }, { "why", !RadioShare.CanTune ? "needs CAT push to talk" : "VARA FM not installed" } });
@@ -1340,7 +1340,7 @@ namespace CommsUnit
                 bool manual = path.ContainsKey("manual");
                 if (manual) { if (KissTnc.Current == null) throw new Exception("Start the KISS TNC first."); if (!RadioShare.Quiet) throw new Exception("Pause APRS and tune the radio first (the Connect button does both)."); }
                 else if (kind == "packet" && path.ContainsKey("agw")) { int ag; string dt; if (!DataLinks.PacketReady(Str(path, "conn"), out ag, out dt)) throw new Exception(Str(path, "name").Replace("Packet on ", "") + " isn't ready: " + dt); }
-                else if (kind == "packet" && !Jobs.TncRunning) throw new Exception("Start the TNC first: packet Winlink goes through Dire Wolf.");
+                else if (kind == "packet" && !Jobs.TncRunning) throw new Exception("Start APRS first: packet Winlink goes through Dire Wolf.");
                 if (path.ContainsKey("aprs") && !manual && RadioShare.Held != null) throw new Exception("APRS is held off: " + RadioShare.Held + " Use Try again on the Winlink page first.");
                 if (path.ContainsKey("aprs") && !path.ContainsKey("manual"))
                 {
@@ -1370,7 +1370,7 @@ namespace CommsUnit
                 else if (kind == "varafm" || kind == "varahf" || (kind == "ardop" && path.ContainsKey("conn")))
                 {
                     string connId = pathId.Substring(pathId.IndexOf(':') + 1);
-                    vara = DataLinks.Get(connId + ":" + (kind == "ardop" ? kind : kind.Substring(4))); if (vara == null) throw new Exception("That modem isn't set up. Check Configuration > Connections.");
+                    vara = DataLinks.Get(connId + ":" + (kind == "ardop" ? kind : kind.Substring(4))); if (vara == null) throw new Exception("That modem isn't set up. Check Configuration > Radios and feeds.");
                     if (vara.Connected) throw new Exception(vara.Label + " on " + vara.Name + " is in a session with " + vara.Peer + ".");
                 }
                 if (path.ContainsKey("far") && tuneMhz <= 0) throw new Exception("Choose a gateway from the list: the station with the radio needs its frequency.");

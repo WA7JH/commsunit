@@ -40,7 +40,7 @@ namespace CommsUnit
         // Makes a group (no id), or changes one. Anyone in a group can change it.
         public static Dictionary<string, object> SaveChatGroup(string id, string name, IEnumerable<string> members)
         {
-            if (!on) throw new Exception("Turn on linking first (Configuration, Connections)."); name = (name ?? "").Trim(); if (name.Length == 0) throw new Exception("Give the group a name."); if (name.Length > 24) name = name.Substring(0, 24);
+            if (!on) throw new Exception("Turn on linking first (Configuration, Radios and feeds)."); name = (name ?? "").Trim(); if (name.Length == 0) throw new Exception("Give the group a name."); if (name.Length > 24) name = name.Substring(0, 24);
             var m = members.Where(x => !string.IsNullOrEmpty(x) && x != MyId).Distinct().ToList(); if (m.Count == 0) throw new Exception("Tick at least one station."); Dictionary<string, object> old = null;
             lock (cgGate)
             {

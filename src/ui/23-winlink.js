@@ -93,16 +93,16 @@ var WLM = {
     const s = this.st; const el = $('#wlStat'), bn = $('#wlBanner'); if (!el) return;
     if (!s){ el.textContent = ''; return; }
     if (s.remote){ bn.hidden = false; bn.innerHTML = `This is the Control Station's shared mailbox (<b>${esc(s.ncName || '')}</b>). Messages you write wait for the Control Station to review them, then go out under its callsign or tactical address.`; }
-    const WL_SET_LINK = '<a href="#" id="' + 'wlBnSet">Configuration, Winlink</a>';
+    const WL_SET_LINK = '<a href="#" id="' + 'wlBnSet">Configuration, APRS and Winlink</a>';
     if (s.remote) {} else if (s.patGone){ bn.hidden = false; bn.innerHTML = `Windows Security may have removed Pat (pat.exe), most likely a false positive. Open Windows Security › Virus &amp; threat protection › Protection history, find pat.exe and choose Allow on device, or download it again in ${WL_SET_LINK}.`; }
-    else if (!s.pat || !s.hasPassword){ bn.hidden = false; bn.innerHTML = `To send and receive, ${!s.pat ? 'download Pat' : ''}${!s.pat && !s.hasPassword ? ' and ' : ''}${!s.hasPassword ? 'save your Winlink password' : ''} in <a href="#" id="wlBnSet">Configuration, Winlink</a>.`; }
+    else if (!s.pat || !s.hasPassword){ bn.hidden = false; bn.innerHTML = `To send and receive, ${!s.pat ? 'download Pat' : ''}${!s.pat && !s.hasPassword ? ' and ' : ''}${!s.hasPassword ? 'save your Winlink password' : ''} in <a href="#" id="wlBnSet">Configuration, APRS and Winlink</a>.`; }
     else if (s.isNc){ bn.hidden = false; bn.innerHTML = `You're the Control Station: every linked CommsUnit shares this mailbox. Review what they send under <b>Waiting for review</b>.`; }
     else bn.hidden = true;
     const a = $('#wlBnSet'); if (a) a.onclick = e => { e.preventDefault(); this.goSettings(); };
     const v = $('#wlVia'), ps = s.paths || [{id:'telnet', name:'Internet'}], via = s.via || 'default', p = this.viaPath(), lg = s.lastGws || {}, sy = $('#wlSync');
     v.closest('.wlvia').hidden = !!s.remote;
     if (!s.remote && document.activeElement !== v) {
-      const why = x => x.ready !== false || x.id === via ? '' : x.kind === 'telnet' ? 'no internet' : x.why ? x.why : x.kind === 'packet' ? 'TNC not running' : 'not running';
+      const why = x => x.ready !== false || x.id === via ? '' : x.kind === 'telnet' ? 'no internet' : x.why ? x.why : x.kind === 'packet' ? 'APRS not running' : 'not running';
 // 3.74.0: one list. Asking before a radio was a setting of its own (How mail goes out); so was a fixed gateway, which still works where it was set up.
       const fx = s.fixed || {}, fixed = s.route === 'fixed' && fx.path;
       v.innerHTML = `<option value="auto">Automatic</option><option value="ask">Automatic, ask before radio</option>${fixed ? `<option value="fixed">Always ${esc(fx.gw || (ps.find(x => x.id === fx.path) || {}).name || 'my gateway')}</option>` : ''}` + ps.map(x => `<option value="${esc(x.id)}"${why(x) ? ` disabled title="${esc(x.note || '')}"` : ''}>${esc(x.name)}${why(x) ? ' (' + why(x) + ')' : ''}</option>`).join('');
@@ -176,7 +176,7 @@ var WLM = {
     const hf = path.kind === 'varahf' || path.kind === 'ardop', q = g => /^\d+%$/.test(g.qual || '') ? parseInt(g.qual, 10) : null, fc = hf && rows.some(g => q(g) != null);
     const meter = v => v == null ? '<span class="muted">–</span>' : `<span class="wlq ${v >= 60 ? 'good' : v >= 30 ? 'fair' : 'poor'}" title="${v} of 100"><i style="width:${Math.max(4, v)}%"></i></span> ${v >= 60 ? 'Good' : v >= 30 ? 'Fair' : 'Poor'}`;
     $('#wlPane').innerHTML = `<div class="fhead"><h2>Choose a gateway</h2><span class="st">${esc(path.name)}</span><span class="wlacts" style="margin-left:auto"><button class="btn sm" data-wlgwref type="button">Refresh list</button></span></div>
-      ${path.ready === false ? `<div class="note warn wlnote">${path.kind === 'packet' ? 'Start the TNC first: packet Winlink goes through Dire Wolf.' : 'This modem isn\'t running. Start it from Configuration > Connections.'}</div>` : ''}
+      ${path.ready === false ? `<div class="note warn wlnote">${path.kind === 'packet' ? 'Start APRS first: packet Winlink goes through Dire Wolf.' : 'This modem isn\'t running. Start it from Configuration > Radios and feeds.'}</div>` : ''}
       ${(path.kind === 'varahf' || path.kind === 'varafm') && path.unlicensed ? '<div class="note tip wlnote">VARA is running unlicensed (slower), and some gateways limit unregistered stations. Enter your license key in VARA\'s own settings.</div>' : ''}
       ${r.error ? `<div class="note warn wlnote">${esc(r.error)}</div>` : ''}
       <div class="wlform" style="padding-bottom:4px"><div class="hint">${esc(tune)} ${age ? 'Gateway list from ' + esc(age) + '.' : ''}</div>
@@ -328,10 +328,10 @@ var WLM = {
           <div class="row" style="gap:8px;flex-wrap:wrap"><input id="wsMpsAdd" placeholder="HF gateway callsign, like W7SRZ" style="max-width:240px"><button class="btn sm" type="button" id="wsMpsBtn">Add</button><button class="btn sm ghost" type="button" id="wsMpsRef">Check with Winlink</button><button class="btn sm ghost" type="button" id="wsMpsClr">Clear all</button></div>
           <span class="hint">Where your mail waits when the internet is down. Pick up to three HF gateways you can reach by radio.</span></label>
         <details class="hint" style="margin:0"><summary>How Message Pickup Stations work</summary><p style="margin:6px 0">Normally all Winlink mail goes through servers on the internet, and any gateway can hand you yours. If the internet is down over a wide area, some HF gateways still pass mail to each other by radio (the Hybrid network). They need to know where to leave yours: at your Message Pickup Stations.</p><p style="margin:6px 0">Set them now, while the internet works. In an outage, Automatic calls them and asks for radio-only mail. People writing to you don't have to do anything. Choose the same ones as your group, so you all know where mail is waiting.</p></details>
-        <div class="hint" style="margin:0 0 8px">Only one radio? Let Winlink use the APRS radio: <a href="#" data-gotoconn>Configuration > Connections</a>, on the APRS card.</div>
+        <div class="hint" style="margin:0 0 8px">Only one radio? Let Winlink use the APRS radio: <a href="#" data-gotoconn>Configuration > Radios and feeds</a>, on the APRS card.</div>
         <label>Listen for peer-to-peer<select id="wsP2P"><option value="">Off</option>${(s.paths || []).filter(p => p.kind === 'packet' && !p.aprs).map(p => `<option value="${esc(p.id)}"${s.p2p === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><span class="hint">Other stations can connect straight to this one by packet and exchange messages addressed to each other. ${s.listening ? 'Listening now.' : ''} Paused during your own sessions.</span></label>
-        <label>Ways out<div class="small" style="display:grid;gap:4px">${(s.paths || []).map(p => `<span>${p.ready === false ? '○' : '●'} ${esc(p.name)}${p.kind === 'varahf' || p.kind === 'varafm' ? (p.licensed ? ' · licensed' : p.unlicensed ? ' · unlicensed (slower)' : '') : ''}${p.ready === false ? ' · not ready' : ''}</span>`).join('')}</div><span class="hint">Radios for Winlink are data connections in Configuration > Connections (packet, VARA FM, VARA HF, ARDOP). Choose one under Send/receive by on the Winlink page, then a gateway.</span></label>
-        ${s.ardop ? `<div class="hint" style="margin:0">The ARDOP modem you run yourself at <b>${esc(s.ardop)}</b> still works. ARDOP is a connection now: add it to your HF radio in Configuration > Connections, and CommsUnit runs the modem. <button class="btn sm ghost" type="button" id="wsArClr">Remove the old one</button></div>` : ''}
+        <label>Ways out<div class="small" style="display:grid;gap:4px">${(s.paths || []).map(p => `<span>${p.ready === false ? '○' : '●'} ${esc(p.name)}${p.kind === 'varahf' || p.kind === 'varafm' ? (p.licensed ? ' · licensed' : p.unlicensed ? ' · unlicensed (slower)' : '') : ''}${p.ready === false ? ' · not ready' : ''}</span>`).join('')}</div><span class="hint">Radios for Winlink are data connections in Configuration > Radios and feeds (packet, VARA FM, VARA HF, ARDOP). Choose one under Send/receive by on the Winlink page, then a gateway.</span></label>
+        ${s.ardop ? `<div class="hint" style="margin:0">The ARDOP modem you run yourself at <b>${esc(s.ardop)}</b> still works. ARDOP is a connection now: add it to your HF radio in Configuration > Radios and feeds, and CommsUnit runs the modem. <button class="btn sm ghost" type="button" id="wsArClr">Remove the old one</button></div>` : ''}
         <div class="wlpat"><b>Pat, the Winlink client</b><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span>${s.pat ? (s.ownPat ? 'Ready: your own copy' : 'Ready' + (s.patVersion ? ' (' + esc(s.patVersion) + ')' : '')) : s.patGone ? 'Missing' : 'Not installed yet'}</span>${s.pat ? '' : '<button class="btn sm" id="wsPat" type="button">Download Pat</button>'}</div>
           ${s.patGone ? `<span class="hint" style="color:var(--amber)">Windows Security may have removed Pat (pat.exe), most likely a false positive. Open Windows Security › Virus &amp; threat protection › Protection history, find pat.exe and choose Allow on device, or download it again here.</span>` : ''}<span class="hint">${s.ownPat ? 'You update your own copy yourself.' : 'Kept up to date by <b>Update everything</b> on the Network page, and included in the Go-kit.'} Free, open-source software by LA5NTA (github.com/la5nta/pat).</span>
           <details${s.ownPat ? ' open' : ''}><summary class="small">Use a pat.exe I already have</summary><input id="wsPatPath" aria-label="Where Pat is" value="${s.ownPat ? esc(s.patPath) : ''}" placeholder="The full path to pat.exe"></details></div>
@@ -353,7 +353,7 @@ var WLM = {
   // 3.73.0: from a form: send what's waiting, or fix a password Winlink refused
   sendNow(){ if (this.go1 || this.viaPath()) go('winlink'); $('#wlSync').click(); setTimeout(() => FORMS.wlRedraw(), 600); },
   fixPassword(){ this.fixing = true; this.goSettings(); setTimeout(() => { const p = $('#wsPass'); if (p) { p.scrollIntoView({block:'center'}); p.focus(); } }, 900); },
-  goSettings(){ go('setup'); setTimeout(() => { try { CFM.opened.add('Winlink'); CFM.show('wl', true); } catch(e){ QUIET(e); } }, 50); },
+  goSettings(){ go('setup'); setTimeout(() => { try { CFM.opened.add('Winlink'); CFM.show('aprs', true); CFM.openSection('Winlink'); } catch(e){ QUIET(e); } }, 50); },
   onEvent(ev){
     setTimeout(() => FORMS.wlCheck(), 400);
     const s = ev.state || {};
@@ -399,8 +399,8 @@ document.addEventListener('click', async e => {
     return;
   }
   if (e.target.closest('[data-aprsedit]')) { if (!devLoaded) await loadDevices(); CONN.openAprs(); return; }
-  if (e.target.closest('[data-aprshand]')) { CFM.byHand = !CFM.byHand; CFM.roll(); CONN.render(); if (CFM.byHand) CFM.openSection('TNC'); return; }
-  if (e.target.closest('[data-aprscal]')) { CFM.calib = true; CFM.openSection('Transmit level calibration'); return; }
+  if (e.target.closest('[data-aprshand]')) { CFM.openSection('Radio and interface'); CFM.openSection('Sound card'); CFM.openSection('Push to talk'); CFM.openSection('TNC'); return; }
+  if (e.target.closest('[data-aprscal]')) { CFM.openSection('Transmit level calibration'); return; }
   const m = e.target.closest('[data-cmkaprs]'); if (m) await CONN.makeAprs(m.dataset.cmkaprs);
 });
 CONN.makeAprs = async function(id){

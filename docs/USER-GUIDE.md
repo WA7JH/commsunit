@@ -93,9 +93,9 @@ You can run it again any time from **Configuration**. Your choice also decides w
 From 3.14, CommsUnit updates itself:
 
 - **Checks automatically** every hour (3.29) against the project's GitHub releases. When a newer version is ready, an amber **Update** chip appears in the top bar (and a note on the tray icon when it's running as a service). Click it to read what's new and **Install now**.
-- **Installing** puts the new version in place and restarts CommsUnit, which takes about 15 seconds. The TNC stops while it does, and open windows reconnect by themselves. As a service, Windows starts the service again; nothing to do in Services.
+- **Installing** puts the new version in place and restarts CommsUnit, which takes about 15 seconds. APRS stops while it does, and open windows reconnect by themselves. As a service, Windows starts the service again; nothing to do in Services.
 - **Linked stations** get the update from the services host over the links, so a field station without internet can update too.
-- **Configuration > Updates** has **Check now**, **Go back to the previous version** (the one before the last update is kept), **Make a desktop shortcut**, and two settings: check automatically (on), and install automatically (off, so an update never happens mid-net unless you choose that).
+- **Configuration > This computer > Updates** has **Check now**, **Go back to the previous version** (the one before the last update is kept), **Make a desktop shortcut**, and two settings: check automatically (on), and install automatically (off, so an update never happens mid-net unless you choose that).
 - Shortcuts to CommsUnit on the desktop, in the Start menu and on the taskbar keep working after an update: CommsUnit points any that Windows moved to the old program back at the new one.
 - **Pin to the taskbar:** right-click CommsUnit's window on the taskbar and choose **Pin to taskbar**. The pin starts CommsUnit with its own icon, and the open window shares that button.
 
@@ -111,7 +111,7 @@ The left side bar has your pages at the top and the rest under **More** (3.60). 
 
 | Page | What it's for |
 |---|---|
-| **Station** | Start and stop the TNC, see traffic, the receive level meter and Dire Wolf's console. |
+| **Station** | Start and stop APRS, see traffic, the receive level meter and Dire Wolf's console. |
 | **Messages** | APRS messages as conversations, APRS services and groups. |
 | **Map** | Everything heard: APRS stations and objects, aircraft, ships, buoys, weather and lightning. |
 | **Weather station** | Your Tempest weather station's readings and graphs, and APRS weather reports. |
@@ -122,18 +122,15 @@ The left side bar has your pages at the top and the rest under **More** (3.60). 
 | **Configuration** | Your station, radio, APRS, internet, and aircraft and ship settings. |
 | **Tools** | Decode packets, Test signals, Touch tone, Coordinates, Track export, Command line, Demo Mode, Network and Documentation. |
 
-At the bottom of the side bar is the **Dire Wolf folder** CommsUnit is using. Use **Change folder** to point it at another one.
-
 Across the top of the window:
 
 - **The page title,** and under the logo a **version line** showing CommsUnit's version and the Dire Wolf version in your folder. Click the version line for About.
-- **The clock (3.62):** local time, with UTC under it. Click it for its menu: **Add a clock** puts up to three more time zones next to it, such as Eastern to work with the east coast. Give a clock your own name (such as FEMA), move it, or remove it. When it's already another day there, the day shows too. The menu also turns UTC on or off and picks 24- or 12-hour time. It sits in the middle of the top bar. In full screen, where that bar is hidden, the same clock shows at the top of the map, and it opens the same menu (3.63). The shared map shows it too, with your extra clocks.
+- **The clock (3.62):** local time, with UTC under it. Click it for its menu: **Add a clock** puts up to three more time zones next to it, such as Eastern to work with the east coast. Give a clock your own name (such as FEMA), move it, or remove it. When it's already another day there, the day shows too. The menu also turns UTC and the seconds (3.91.0) on or off and picks 24- or 12-hour time. It sits in the middle of the top bar. In full screen, where that bar is hidden, the same clock shows at the top of the map, and it opens the same menu (3.63). The shared map shows it too, with your extra clocks.
 - **A transmit indicator,** which lights while the radio is keyed.
-- **The Online pill (the globe):** gray while the internet works, amber with "Offline - using saved data" when it doesn't. Click it to open the Network page.
-- **The Local pill:** amber when a local source such as your aircraft feeder goes quiet, red when it can't be reached.
-- **When linked to other CommsUnits:** **Connected to: _host_** (the services host; click for details), **Sign off** (or **Rejoin** after signing off), and the Control Station button.
-- **Service:** green when this window is connected to CommsUnit running as a Windows service.
-- **TNC:** whether the TNC is running; click to start or stop it.
+- **Personal use** or **Incident:** how CommsUnit is set up now. Click it to change over. Beside it: who is signed in, and ☾ for night mode.
+- **The status button (3.91.0):** **All OK** when every part of the station works. When something doesn't, it turns amber with the problem's name, such as **APRS is stopped**, or how many there are. Click it for the list, problems first, each with a button that fixes it: start APRS, try the internet again, reconnect a feed, fix a wrong clock. The list also has **Work offline**, and, while linked to other CommsUnits, the services host, **Sign off** and the Control Station. It replaces the Local, Online, Service, TNC and host chips.
+  - A feed that's only quiet, such as aircraft in the middle of the night, isn't counted as a problem.
+  - In an incident, and while this station is the Control Station, the Control Station button stays in the bar.
 - **A red emergency banner,** shown whenever an aircraft is squawking an emergency (see [Emergencies](#emergencies)).
 
 Clicking a callsign almost anywhere opens it on the map.
@@ -192,20 +189,31 @@ Before a message or form goes to Winlink or SHARES, CommsUnit looks for things t
 
 ## 3. Configuration
 
-**Configuration** has a menu on the left: **Station, Connections, Other CommsUnits, APRS, Winlink** and **Address search**. **Connections** holds your radios; feeds and links (Internet (APRS-IS), Aircraft (ADS-B), Ships (AIS) and SDR receivers); and ports for other programs (3.48). Each shows a one-line status, such as your callsign, how push to talk works, whether beacon, digipeater and IGate are on, APRS-IS sending, and your aircraft sources.
+**Configuration** opens on **Basics**: your callsign, its APRS SSID and where you are. Everything else is optional. The menu on the left has the rest (3.91.0):
 
-- **Only what you use is shown.** Sections you've set up roll up to their title and a one-line summary; click the title to open one, and again to roll it up. Sections you haven't set up stay out of the way: **Add** at the top of the group lists them (for example a digipeater, an IGate, ADS-B or AIS). On the Connections page, **Add a connection** does the same: an APRS radio, a packet data radio, Internet (APRS-IS) or another CommsUnit.
+| Section | What's in it |
+|---|---|
+| **Basics** | Your callsign, the SSID this station uses on APRS, and your position. |
+| **Radios and feeds** | Your radios, APRS-IS, aircraft, ships, drones, GPS, SDR receivers, and ports for other programs. |
+| **Other CommsUnits** | Linked stations. It's in the menu once you've added one with **Add a connection**. |
+| **APRS and Winlink** | The position beacon, digipeater, internet gateway, answering queries, tactical names, and your Winlink account. |
+| **Tags and names** | Your own names and marks for what's on the map. |
+| **This computer** | Updates, App behavior, Windows service, Share the map, backups, go-kit, map pack, address search and first-time setup. |
+| **Advanced** | For people who know Dire Wolf: the TNC, sound card, push to talk, modem speed, the Dire Wolf folder and `direwolf.conf` itself. |
+
+- **Each setting is in one place, in a row** with its name, how it's set now, and a button. **Change** opens it, **Close** puts it away. What you don't use waits under **Show more settings** at the bottom.
+- **The callsign and its SSID are two boxes.** Type them together, as in `W7ABC-9`, and the number moves to its own box. The line below says what you are on APRS, and what that number is usually for.
+- **The APRS radio's card** says what it sends by itself: the position beacon, digipeater and internet gateway, each with a button to its setting.
 - **APRS radio, step by step:** for a new station, CommsUnit first asks how the APRS radio connects, by a **sound card interface** (Dire Wolf) or a **serial KISS TNC**, and then shows only the settings that choice needs.
 - **Internet (APRS-IS)** is a connection: receive only or send and receive, added under Connections, with its own card there. See [APRS-IS](#12-aprs-is-internet). **Answering queries** is under APRS.
 - **A new station starts empty:** with nothing set up, Connections shows only **Add a connection**. The APRS radio sections (TNC, radio, sound card, push to talk) appear once you add an APRS radio.
-- **Where settings are kept (3.11):** radio settings are saved to Dire Wolf's `direwolf.conf`; everything else is CommsUnit's own. Each section says which, under its title. The **Dire Wolf's file (direwolf.conf)** tab shows Dire Wolf's file itself, with CommsUnit's few label lines. See [Where CommsUnit keeps its files](#18-where-studio-keeps-its-files).
-- **Only the sections for your kind of station (3.60):** under the menu, **Show only what I use** asks what the station is for and puts the other sections away. Nothing in them changes or stops. **Show everything** brings them back, and **Find a setting** still finds them. Until you choose, everything shows.
-- **Find a setting:** type a word such as "PTT" or "passcode" to jump straight to it.
-- The page reopens on the group you used last. If you leave a group with unsaved changes, CommsUnit asks first.
+- **Where settings are kept (3.11):** radio settings are saved to Dire Wolf's `direwolf.conf`; everything else is CommsUnit's own. Each section says which, under its title. **Advanced > direwolf.conf > Edit the file itself** shows Dire Wolf's file, with CommsUnit's few label lines. See [Where CommsUnit keeps its files](#18-where-studio-keeps-its-files).
+- **Find any setting:** type a word such as "beacon" or "passcode" to see every setting that matches, from every section. Enter opens the first one.
+- If you leave a section with unsaved changes, CommsUnit asks first.
 
 ### Connections: your radios
 
-**Configuration > Connections** lists every connection CommsUnit uses (3.32). A **connection** is a radio, how it connects to this computer, and what it's for:
+**Configuration > Radios and feeds** lists every connection CommsUnit uses (3.32). A **connection** is a radio, how it connects to this computer, and what it's for:
 
 - **How it connects (the interface):** a **Radio sound modem** (Digirig, SignaLink, DRA-50), **Direct to the radio** (the radio's own USB sound card and CAT, like an IC-7300), or a **TNC** (TinyTrak, Kantronics, Mobilinkd, a radio's KISS mode, over USB, serial or Bluetooth). Bluetooth LE-only devices don't get a COM port, so they can't be used.
 - **What it's for (its functions):** a transmitting radio carries **APRS**, **Winlink** or **Packet** (the packet terminal, BBSes and nodes). An SDR on this computer is a receive-only radio for **ADS-B** and **AIS**.
@@ -218,12 +226,12 @@ The page has two parts:
 
 Rules that keep things simple:
 
-- **Every connection has a name you choose,** like "Shack 2m" or "EOC HF". CommsUnit shows it everywhere: on its card, in Winlink's **Send/receive by**, the packet terminal, the **APRS paused** chip, the log, and to linked stations. No two connections can have the same name.
+- **Every connection has a name you choose,** like "Shack 2m" or "EOC HF". CommsUnit shows it everywhere: on its card, in Winlink's **Send/receive by**, the packet terminal, the **APRS is paused** status, the log, and to linked stations. No two connections can have the same name.
 - **One device, one connection.** A sound card or COM port belongs to one connection. CommsUnit says which connection already has it.
 - **Sharing a radio:** a connection can have more than one function only when CommsUnit can tune the radio (CAT push to talk: Icom, Kenwood, Yaesu or AnyTone AT-D578). Its card then shows **Shared radio**. One function is the home function and the radio sits on the home frequency; when Winlink borrows the radio, CommsUnit tunes it to the gateway, then back to the home frequency. A radio CommsUnit can't tune, and any TNC connection, has one function.
 - **Kept from before 3.32:** a connection that did Winlink and Packet on one frequency before 3.32 keeps both, and its card says so. If you change its functions, the rule applies.
 
-**APRS** runs on one connection at a time; its card has the **APRS** chip and the same **Radio**, **Interface** and **Functions** lines as the others. **Remove** (3.76.0) stops the TNC and takes the radio off the list; APRS-IS, Winlink over the internet and your callsign, beacon and digipeater settings stay. **Change** opens the same guided editor (3.40): radio, interface, Find it, Test, name and save. It starts from what's already set up, so nothing has to be done again, and saving writes the sound card and push to talk into direwolf.conf (keeping the previous version as .bak), or the KISS TNC settings, and restarts the TNC if it's running. Moving between Dire Wolf and a KISS TNC is just picking another interface. **Calibrate transmit level** opens the steady tone for setting the radio's deviation. **Settings by hand** shows the detailed sections (TNC, radio and interface, USB sound adapters, sound card, push to talk) for anything the editor doesn't cover, such as a CM108 GPIO pin number or a typed PTT line; **Hide settings by hand** puts them away again. **Rename** gives it a name. Beacon, answering queries, tactical names, the digipeater and the IGate stay under **APRS**.
+**APRS** runs on one connection at a time; its card has the **APRS** chip and the same **Radio**, **Interface** and **Functions** lines as the others. **Remove** (3.76.0) stops APRS and takes the radio off the list; APRS-IS, Winlink over the internet and your callsign, beacon and digipeater settings stay. **Change** opens the same guided editor (3.40): radio, interface, Find it, Test, name and save. It starts from what's already set up, so nothing has to be done again, and saving writes the sound card and push to talk into direwolf.conf (keeping the previous version as .bak), or the KISS TNC settings, and restarts APRS if it's running. Moving between Dire Wolf and a KISS TNC is just picking another interface. **Calibrate transmit level** opens the steady tone for setting the radio's deviation. **Settings by hand** shows the detailed sections (TNC, radio and interface, USB sound adapters, sound card, push to talk) for anything the editor doesn't cover, such as a CM108 GPIO pin number or a typed PTT line; **Hide settings by hand** puts them away again. **Rename** gives it a name. Beacon, answering queries, tactical names, the digipeater and the IGate stay under **APRS**.
 
 To move APRS to another sound card connection, click **Use for APRS** on that connection's card: it becomes the APRS connection, and the old APRS setup becomes a data connection (push to talk has to be RTS, DTR, CAT or none to move). If CommsUnit can tune the APRS radio, its card has a **Shared radio** box: **Winlink packet borrows it** and **Winlink VARA FM borrows it** (see Winlink on the APRS radio).
 
@@ -322,13 +330,13 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **Objects to APRS-IS through the services host (3.5).** A linked station that can't reach APRS-IS itself (no internet, or not logged in) hands its APRS-IS objects to the services host. If the host has a club or group call under **Also send as**, they go out under that call. Otherwise they go out under the station's own call, using the passcode saved in that station's Internet (APRS-IS) section; without one, the station gets a message asking for it. Radio isn't affected.
 - **Objects through the Control Station (3.3).** While a station is the Control Station, an object made or changed at any other station goes to the Control Station as a request, and the object list says so. The Control Station chooses, per station (Linked stations, Control Station), whether that station's objects **publish automatically** or **need approval**. A request needing approval shows on the Control Station's map as a pulsing marker at the object's spot: open it to **Approve** or **Deny** (with a note saying what to change). A denied object comes back to the station that sent it with the note and a **Change and resend** button; a waiting one can be **cancelled**. Removing a published object is a request too. The Control Station also chooses how published objects go out (by radio, to APRS-IS through the services host, both, or only on the linked maps) and which station sends them on the air: the station nearest the object with its TNC running, the station that asked, or Control Station itself. Every linked map shows the published object as the Control Station's. Requests and published objects are kept for 7 days and catch up after an outage; if the Control Station changes, waiting requests go to the new one. With no Control Station, objects work as before.
 - **APRS messages across linked stations (3.6).** A message addressed to a linked station reaches it wherever it was heard: by its own radio, by another linked station's radio, or from APRS-IS through the services host (which adds the linked stations' calls to its APRS-IS filter). The ack goes back the way the message came: by radio from the linked station that heard it (as third-party traffic from that station's own call, carrying yours inside), or to APRS-IS through the host (under your call with your passcode, or as third-party traffic). Replies in that conversation go back the same way; if that route goes away, they fall back to your own radio, then APRS-IS.
-- **Services host chip (3.6).** The top bar on every linked station shows the host: **Connected to: WA7JH** (green when reachable, amber when its last answer was a problem, red when it can't be reached or nobody can host), or **Hosting for 2 stations** on the host. An arrow flashes when data goes to (or arrives at) the host; hovering shows what was sent last, how much in the last 10 minutes, and the last answer. Clicking it opens the Services host section. Since 3.24 the host gets no notice that waits for a click: a message says it's now the host, and **Decline** is in the Services host section the chip opens.
-- **Internet data through the services host (3.8).** A linked station without internet gets map tiles, weather radar, lightning and warnings through the services host, over the links. The Online pill says **Internet through HOSTNAME**, and the Network page shows how much came through. Only those services are fetched for other stations, never other websites. Working offline (your choice) turns this off too.
+- **Services host (3.6).** The status button's list on every linked station shows the host: **Connected to: WA7JH** (green when reachable, amber when its last answer was a problem, red when it can't be reached or nobody can host), or **Hosting for 2 stations** on the host. An arrow flashes when data goes to (or arrives at) the host; hovering shows what was sent last, how much in the last 10 minutes, and the last answer. Clicking it opens the Services host section. Since 3.24 the host gets no notice that waits for a click: a message says it's now the host, and **Decline** is in the Services host section the chip opens.
+- **Internet data through the services host (3.8).** A linked station without internet gets map tiles, weather radar, lightning and warnings through the services host, over the links. The status list says **Through HOSTNAME** beside Internet, and the Network page shows how much came through. Only those services are fetched for other stations, never other websites. Working offline (your choice) turns this off too.
 - **FAA registry and Light List from the services host (3.9).** A linked station without them, or with an older copy, gets the host's copy over the links in the background, compressed and in pieces; if the copy is interrupted, it picks up where it stopped. Map, chat, forms and messages go first. The Network page shows the progress ("FAA registry from Kitsap EOC: 40%") and the date of the copy. The Light List comes over only when the host's covers this station's Coast Guard districts.
 - **Shared tags and tactical names (3.9).** Aircraft tags, ship tags, ship names and types (3.59) and tactical names are shared with linked CommsUnits. Your own lists stay as they are; they're all under **Configuration > Tags and names** (3.82), also at a station with no aircraft or ships of its own, with tactical names under **APRS**. Under each list, **Shared tags** shows the other stations' entries, who made them and when. **Change** or **Remove** on a shared entry changes it on every station, including the one that made it. End a line with `private` to keep it on your station only. If your tag and a shared tag disagree, yours shows on your map. A station that was offline gets the current lists when it reconnects.
   - **Who set it (3.82):** an aircraft's or ship's window says **Marked by** or **Named by**, with that station's name.
   - **Copy to mine (3.82)**, in those windows and beside each shared entry, puts it in your own list; **Copy all to mine** takes the whole list. It asks before replacing one of yours that says something else. A copy stays when the other station changes or removes its entry, or the link is gone. Copying, or taking a copy off again, changes nothing at the other stations. If you edit a copy, it's shared like any tag of yours.
-- **Signing off (3.9).** **Sign off** in the top bar (shown only while linked), or **Sign off…** under Linked stations, is for an operator leaving for somewhere off the network. If this station is the Control Station, the role goes to the backup (or is released when there's none); a backup declines, and a services host hands on. The other stations show **Signed off at 09:15 by WA7JH** instead of a "not reachable" warning, and leave it out of the elections. Pairings stay. **Rejoin** brings it back and catches it up on forms, chat, highlights, tags and object changes from up to 7 days; the map picture covers the usual 2 hours. A signed-off station stays signed off after a restart.
+- **Signing off (3.9).** **Sign off** in the status button's list (only while linked), or **Sign off…** under Linked stations, is for an operator leaving for somewhere off the network. If this station is the Control Station, the role goes to the backup (or is released when there's none); a backup declines, and a services host hands on. The other stations show **Signed off at 09:15 by WA7JH** instead of a "not reachable" warning, and leave it out of the elections. Pairings stay. **Rejoin** brings it back and catches it up on forms, chat, highlights, tags and object changes from up to 7 days; the map picture covers the usual 2 hours. A signed-off station stays signed off after a restart.
 - **Forms (3.8).** See [Forms](#forms).
 
 ### Sharing a radio between CommsUnits (3.77)
@@ -386,12 +394,12 @@ Sound card lists put likely radio sound cards first, and picking the receive dev
 
 ### The TNC: Dire Wolf or a KISS TNC
 
-**Configuration > Radio > TNC** chooses what turns radio audio into packets:
+**Configuration > Advanced > TNC** chooses what turns radio audio into packets:
 
 - **Dire Wolf (sound card),** the usual choice, with a sound card interface.
 - **KISS TNC on a COM port,** such as a TinyTrak4, TNC-Pi, Mobilinkd, NinoTNC, or a radio with a built-in TNC in KISS mode. Choose its COM port and baud rate (a TinyTrak4 uses 19200 and must be set to AMODE KISS).
 
-With a KISS TNC, **Start TNC** on the Station page runs it in place of Dire Wolf:
+With a KISS TNC, **Start APRS** on the Station page runs it in place of Dire Wolf:
 
 - Everything it hears shows on the map, in Heard stations and in Messages.
 - Your messages, objects and position beacon go out through it. CommsUnit sends the beacon itself, from your beacon settings under APRS.
@@ -407,7 +415,7 @@ With a KISS TNC, **Start TNC** on the Station page runs it in place of Dire Wolf
 - **Other TNCs:** buttons for KISS ON and RESTART (TNC2-style and Kenwood) and INTFACE KISS and RESET (Kantronics).
 - If the KISS TNC is running on that COM port, it's stopped while you're connected (only one program can use a port) and started again when you disconnect.
 
-**Changes restart the TNC.** When you save a change the running TNC uses (Dire Wolf's settings, or the KISS TNC's settings), CommsUnit restarts it about 3 seconds after the last save, never in the middle of sending a packet or during a calibration tone or test. A message says when it's back.
+**Changes restart APRS.** When you save a change the running TNC uses (Dire Wolf's settings, or the KISS TNC's settings), CommsUnit restarts it about 3 seconds after the last save, never in the middle of sending a packet or during a calibration tone or test. A message says when it's back.
 
 **Test** (next to Save) checks a serial KISS TNC in about 30 seconds:
 
@@ -437,7 +445,7 @@ The Windows build of Dire Wolf doesn't include hamlib, so `PTT RIG` lines won't 
 
 ### Backup and restore
 
-**Configuration > Station > Backup and restore:**
+**Configuration > This computer > Backup and restore:**
 
 - **Download a full backup…** (3.46) saves everything needed to bring the station back quickly: CommsUnit's settings, your map choices, your Dire Wolf configuration, Winlink mail and folders, objects, drawings and logs, the Winlink password, and the VARA FM and VARA HF registration. You choose a password to lock it (at least 8 characters). The file ends in .cubackup.
 - **Download settings only** saves the settings, map choices and Dire Wolf configuration, without passwords or keys, as before.
@@ -460,7 +468,7 @@ Windows location has to be allowed for desktop apps: **Windows Settings > Privac
 
 ### APRS: beacon, digipeater and IGate
 
-**CommsUnit sends the beacons (3.29).** The beacons in direwolf.conf (your position beacon, object beacons, custom beacons, and the tracker beacon with its GPS and SmartBeaconing) are sent by CommsUnit, not Dire Wolf. Dire Wolf runs from a copy of direwolf.conf without them, so changing a beacon saves without restarting the TNC, and pausing APRS for Winlink is instant. A beacon line using something CommsUnit doesn't do (a named symbol like `symbol="digi"`, compressed positions, a command for the comment, a destination) stays with Dire Wolf as before. For a tracker beacon, CommsUnit reads the GPS on its COM port itself.
+**CommsUnit sends the beacons (3.29).** The beacons in direwolf.conf (your position beacon, object beacons, custom beacons, and the tracker beacon with its GPS and SmartBeaconing) are sent by CommsUnit, not Dire Wolf. Dire Wolf runs from a copy of direwolf.conf without them, so changing a beacon saves without restarting APRS, and pausing APRS for Winlink is instant. A beacon line using something CommsUnit doesn't do (a named symbol like `symbol="digi"`, compressed positions, a command for the comment, a destination) stays with Dire Wolf as before. For a tracker beacon, CommsUnit reads the GPS on its COM port itself.
 
 The APRS group sets your beacon (comment, path and schedule), digipeating and Dire Wolf's IGate. The beacon sends the position and symbol set under **Station**. **Send to** picks where it goes: **Radio**, **Internet** (APRS-IS, through the IGate) or **Both**. Both writes a second beacon line that goes straight to APRS-IS, so your position shows on the internet even when no IGate hears you; it needs the IGate set up with its login and passcode. Every symbol picker shows the full APRS symbol set, with search and overlay letters.
 
@@ -474,12 +482,12 @@ The APRS group sets your beacon (comment, path and schedule), digipeating and Di
 
 Show a station or object under a name such as **AID 3**, **NET CONTROL** or **SAG WAGON**, on the map, in its window and in the List window.
 
-- Press **Tactical name** in its window on the map, or edit the list under **Configuration > APRS > Tactical names**: one per line, callsign or object name, tactical name, and an optional APRS symbol (such as `/a` for an ambulance).
+- Press **Tactical name** in its window on the map, or edit the list under **Configuration > APRS and Winlink > Tactical names**: one per line, callsign or object name, tactical name, and an optional APRS symbol (such as `/a` for an ambulance).
 - **Import CSV** and **Export CSV** move the list to and from a spreadsheet.
 
 ### Answering queries
 
-This is on by default. When another station sends `?APRSP`, `?APRST`/`?PING?`, `?APRS?` or `?VER` to your callsign, CommsUnit answers the same way the question came: by radio with the TNC running, or by internet with Transmit to APRS-IS on.
+This is on by default. When another station sends `?APRSP`, `?APRST`/`?PING?`, `?APRS?` or `?VER` to your callsign, CommsUnit answers the same way the question came: by radio with APRS running, or by internet with Transmit to APRS-IS on.
 
 - It answers each station and question at most once every 5 minutes.
 - It works with the window closed.
@@ -548,13 +556,13 @@ The older way for a mobile station, a GPS under **Beacon** in the APRS settings,
 
 ### App behavior
 
-These settings are on the Station page:
+These settings are under **Configuration > This computer** (3.91.0; they used to be on the Station page):
 
-- **When the window closes:** stop the TNC and quit, or keep running in the tray. Right-click the tray icon to open the window, start or stop the TNC, view the log, or quit.
-- **Start the TNC when CommsUnit opens.**
+- **When the window closes:** stop APRS and quit, or keep running in the tray. Right-click the tray icon to open the window, start or stop APRS, view the log, or quit.
+- **Start APRS when CommsUnit opens.**
 - **Clock (3.48):** 24-hour, 12-hour or off. It shows at the top of every page, on the full screen map, the shared map, the screen saver and the Roku. **Show UTC with the local time** (3.49), on at first, adds UTC, always in 24-hour time. Point at the clock at the top for the dates, or click it to add clocks for other time zones (3.62). The Roku needs **Install on Roku** again to show UTC.
-- **Start in the tray when you sign in to Windows,** with the TNC running.
-- **Restart the TNC automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. CommsUnit restarts it after a few seconds and says so. If it keeps stopping right after each restart, CommsUnit stops trying and asks you to check the radio. See [Troubleshooting](#17-troubleshooting).
+- **Start in the tray when you sign in to Windows,** with APRS running.
+- **Restart APRS automatically.** Dire Wolf quits if the sound card goes silent for 2 seconds, for example when a USB interface drops out for a moment. CommsUnit restarts it after a few seconds and says so. If it keeps stopping right after each restart, CommsUnit stops trying and asks you to check the radio. See [Troubleshooting](#17-troubleshooting).
 
 ---
 
@@ -624,7 +632,7 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 **Winlink**, in the side menu, is a Winlink mailbox. **Pat**, the free Winlink client by LA5NTA, does the Winlink sessions; CommsUnit downloads it, sets it up and runs it for you.
 
-**Setting up:** **Configuration > Winlink** (the **Settings** button on the Winlink page goes there):
+**Setting up:** **Configuration > APRS and Winlink** (the **Settings** button on the Winlink page goes there):
 
 - **Winlink account:** your callsign, with no SSID.
 - **Password:** saved encrypted on this computer. It's never shown again and never sent to linked stations. It goes only into full backups and Go Mobile files, which are locked with your password. Pat gets it only while a session runs.
@@ -669,7 +677,7 @@ With a radio picked, the button connects to the last gateway that worked on that
 
 **Over the internet,** **Send/receive** runs a session with the Winlink servers, and the timer runs them on the schedule you set.
 
-**By radio (3.25):** radios for Winlink are data connections in **Configuration > Connections**: packet (through Dire Wolf, on that radio's own channel), VARA FM, VARA HF and ARDOP.
+**By radio (3.25):** radios for Winlink are data connections in **Configuration > Radios and feeds**: packet (through Dire Wolf, on that radio's own channel), VARA FM, VARA HF and ARDOP.
 
 1. On the Winlink page, choose the radio under **Send/receive by**, then click **Choose gateway**.
 2. CommsUnit shows the Winlink gateways for that mode, nearest first, with their dial frequency and how your last session with each went. The list comes from Winlink through Pat, is refreshed daily when you're online, and is kept for working offline. **Refresh list** gets a new one.
@@ -683,15 +691,15 @@ With a radio picked, the button connects to the last gateway that worked on that
   - **Bandwidth:** the widest it can, or 2000, 1000, 500 or 200 Hz. Narrower is slower but gets through on a weak or crowded band. The radio's filter has to be at least as wide.
   - **Drive level:** set the sound level with **Transmit tone** first, then lower this if the ALC moves more than a little.
   - It's for HF. ARDOP on FM isn't in CommsUnit yet.
-- **Packet** needs the TNC running.
+- **Packet** needs APRS running.
 - Radio sessions you start with Connect run whatever the settings below say.
 
-**How mail goes out (3.26).** Until 3.74 this was a setting in Configuration > Winlink. It's now part of **Send/receive by** on the Winlink page:
+**How mail goes out (3.26).** Until 3.74 this was a setting in Configuration > APRS and Winlink. It's now part of **Send/receive by** on the Winlink page:
 
 - **Automatic:** CommsUnit tries the ways out in order: the internet, a post office on your LAN or mesh, VHF/UHF gateways (packet, then VARA FM), then HF (VARA HF, ARDOP). Gateways are ranked by distance and by how your sessions with them went. If a way fails, the mail waits in the outbox and CommsUnit tries the next way a few minutes later (3 to 15 minutes, growing each time).
 - **Automatic, ask before radio:** the internet and a post office are used by themselves; before a radio session the Winlink page asks you to tune the radio and choose a gateway.
-- **Stars (3.74):** a radio session that nobody started by clicking Connect goes only to a gateway you've starred. On the Winlink page, pick a radio, click **Choose gateway**, and click the ☆ beside a gateway. Starred ones come first in the list. Star only gateways where you've checked that automatic control is allowed for your license and band; if CommsUnit can't tune the radio, leave it tuned to that gateway. With none starred, CommsUnit asks instead (an unattended station just waits). Before 3.74 you typed in approved frequencies: those still count, and Configuration > Winlink has a button to remove them.
-- **Post office,** in Configuration > Winlink: the address of an RMS Relay set up as a local post office (host:port). Automatic tries it right after the internet.
+- **Stars (3.74):** a radio session that nobody started by clicking Connect goes only to a gateway you've starred. On the Winlink page, pick a radio, click **Choose gateway**, and click the ☆ beside a gateway. Starred ones come first in the list. Star only gateways where you've checked that automatic control is allowed for your license and band; if CommsUnit can't tune the radio, leave it tuned to that gateway. With none starred, CommsUnit asks instead (an unattended station just waits). Before 3.74 you typed in approved frequencies: those still count, and Configuration > APRS and Winlink has a button to remove them.
+- **Post office,** in Configuration > APRS and Winlink: the address of an RMS Relay set up as a local post office (host:port). Automatic tries it right after the internet.
 - **Working offline** (the Network page) also stops Winlink's internet sessions.
 
 If your group assigns one gateway, pick that radio under Send/receive by and connect to the gateway once: the button remembers it. A gateway saved before 3.74 under "Always use my post office or gateway" stays in the list until you pick another way.
@@ -700,25 +708,25 @@ The line above the button says how many messages are waiting and where they will
 
 **When the internet is down: radio-only and Message Pickup Stations (3.27).** HF gateways on Winlink's Hybrid network pass mail between themselves by radio when the internet is gone, and hold yours at the gateways you pick as your **Message Pickup Stations** (MPS).
 
-- In **Configuration > Winlink**, under **Message Pickup Stations**, add HF gateway callsigns (no SSID) and click **Add**. Changing them needs the internet, so set them up beforehand; choose them with your group. **Check with Winlink** shows what Winlink has on file.
+- In **Configuration > APRS and Winlink**, under **Message Pickup Stations**, add HF gateway callsigns (no SSID) and click **Add**. Changing them needs the internet, so set them up beforehand; choose them with your group. **Check with Winlink** shows what Winlink has on file.
 - When you're offline, **Automatic** adds radio-only sessions to your Message Pickup Stations (then other Hybrid gateways) after the normal HF ones.
 - To run one by hand, tick **Radio-only (Hybrid network)** in the gateway list before you click **Connect**. Radio-only works on VARA and ARDOP, not packet.
 
 **Forecast (3.85).** For VARA HF and ARDOP, the gateway list can say how well the path to each gateway should work this hour: **Good** (60 or more of 100), **Fair** (30 or more) or **Poor**. Pat works it out with VOACAP, a free program from the US government. Install it in `C:\itshfbc`, the folder it suggests, and open the list again; there's nothing to set up in CommsUnit. Pat has to be 0.19 or newer. It's an estimate for an average station: it doesn't know about your antenna, local noise, or a gateway that's off.
 
-**Peer-to-peer (3.27).** Type another station's callsign in the gateway list and click **Connect**: the two stations swap the messages addressed to each other directly, with no gateway. To let others connect to you, choose a packet radio under **Listen for peer-to-peer** in Configuration > Winlink. The listener runs while the TNC is running and pauses during your own sessions; mail it brings in appears in the Inbox.
+**Peer-to-peer (3.27).** Type another station's callsign in the gateway list and click **Connect**: the two stations swap the messages addressed to each other directly, with no gateway. To let others connect to you, choose a packet radio under **Listen for peer-to-peer** in Configuration > APRS and Winlink. The listener runs while APRS is running and pauses during your own sessions; mail it brings in appears in the Inbox.
 
 **Forms by Winlink.** On any form, choose **Winlink** under **Send to**. The message has the form written out as text, for anyone, and the form itself attached (3.73.0: in Winlink's own format where Winlink has that form, so Winlink Express opens it too). When one arrives, **Open the form** next to the attachment puts it with your received forms.
 
-**Test Winlink** (3.73.0), in **Configuration > Winlink**, checks your callsign, Pat, the password, the server and the login, and says what to do about a step that fails. It uses the internet and transmits nothing. Your Outbox stays where it is, and new mail stays at Winlink (3.85). With mail waiting, the login step takes a minute or so longer. An older Pat may take the mail in anyway. **Test by radio…** next to a radio takes you to the Winlink page to make a real connection.
+**Test Winlink** (3.73.0), in **Configuration > APRS and Winlink**, checks your callsign, Pat, the password, the server and the login, and says what to do about a step that fails. It uses the internet and transmits nothing. Your Outbox stays where it is, and new mail stays at Winlink (3.85). With mail waiting, the login step takes a minute or so longer. An older Pat may take the mail in anyway. **Test by radio…** next to a radio takes you to the Winlink page to make a real connection.
 
 **CAT tuning (3.27).** Before a radio session, CommsUnit tunes a Winlink data radio whose push-to-talk is set to CAT (Icom CI-V, Kenwood or Yaesu) to the gateway's dial frequency. Pat doesn't retune the radio itself. If a tune fails, the session stops before anything is sent. The APRS radio is retuned only if you turn on sharing it (below).
 
 **AnyTone AT-D578.** With Digirig's "with CAT" (UART) cable, choose **CAT command** and **AnyTone AT-D578 (UART cable)** for the data radio. Keep side A in VFO mode, on analog FM and simplex, with **Hand Type** at **Uart-Det**. The front panel locks for a few seconds while CommsUnit tunes. CommsUnit reads the frequency back from the radio; if it isn't right, the session stops before anything is sent and says why. Power, bandwidth and tone stay as you set them on the radio. Protocol notes are in [ANYTONE-D578-CAT.md](ANYTONE-D578-CAT.md). Also set these on the radio, going by the names because menu numbers differ between firmware versions (3.46.3): **Menu › Settings › Radio Set › Speaker Mode › Mic Spk** (receive sound goes to the Digirig only in this mode), **Ana Sq Level › An SQ OFF** (keeps the squelch open so the start of a packet isn't cut off), and if there's no sound, check that **Mic Spk Set** is on channel A.
 
-**Winlink on the APRS radio (3.28, 3.29).** For a station with one radio. In **Configuration > Connections**, on the **APRS** card, tick **Winlink packet too (shares the radio)**, **Winlink VARA FM too (hands over the sound card)**, or both, and check **APRS frequency to go back to** (144.390 to start with). The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578). **Packet on the APRS radio** and **VARA FM on the APRS radio** then appear under **Send/receive by**. For each session:
+**Winlink on the APRS radio (3.28, 3.29).** For a station with one radio. In **Configuration > Radios and feeds**, on the **APRS** card, tick **Winlink packet too (shares the radio)**, **Winlink VARA FM too (hands over the sound card)**, or both, and check **APRS frequency to go back to** (144.390 to start with). The APRS radio needs CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578). **Packet on the APRS radio** and **VARA FM on the APRS radio** then appear under **Send/receive by**. For each session:
 
-1. CommsUnit pauses all APRS transmitting. An amber **APRS paused** chip shows in the top bar, with how long.
+1. CommsUnit pauses all APRS transmitting. The status button says **APRS is paused**, and its list says for how long.
 2. It tunes the radio to the gateway over CAT. For packet the session runs through Dire Wolf. For VARA FM, Dire Wolf stops so VARA can have the sound card (APRS receive pauses too), and CommsUnit keeps the radio's COM port for tuning and push to talk.
 3. It tunes the radio back to the APRS frequency, starts Dire Wolf again if it stopped, and turns APRS on again.
 
@@ -777,7 +785,7 @@ The map fills the window (3.60). **Layers**, at its top right, opens a panel ove
 | Remove after | Stations and objects fade at half this time and disappear after it (default 2 hours, or Never). Your own objects always stay. |
 | Clear all tracks | Turns off every track you've turned on. |
 
-**The show/hide switches only change what's on the map.** Hidden APRS stations, aircraft and ships keep being collected, so turning a switch back on shows everything at once, and the List and alerts still see them. To stop collecting aircraft or ships, choose **Off** for them in Configuration, or press **Remove** on their card under **Configuration > Connections** (3.76.0). Both take effect right away; there's nothing to save.
+**The show/hide switches only change what's on the map.** Hidden APRS stations, aircraft and ships keep being collected, so turning a switch back on shows everything at once, and the List and alerts still see them. To stop collecting aircraft or ships, choose **Off** for them in Configuration, or press **Remove** on their card under **Configuration > Radios and feeds** (3.76.0). Both take effect right away; there's nothing to save.
 
 **Windows animation effects.** When Settings > Accessibility > Visual effects > Animation effects is off in Windows, lights and flashing symbols stand still, and a note above the map says so. **Animate anyway** turns the motion back on in CommsUnit only.
 
@@ -937,7 +945,7 @@ The List window shows stations by callsign, aircraft by tail number, and ships b
 
 *New in 3.52.* A map pack is one file with the map of a whole area, for example a county. With one loaded, the map works without internet even where you've never looked. The shared map, the screen saver and the Roku use it too.
 
-**Load one:** under **Configuration > Station > Map pack**, choose the file with **Browse** and press **Save**. The file stays where it is, so keep it on a drive that's always there. Choose when it's used:
+**Load one:** under **Configuration > This computer > Map pack**, choose the file with **Browse** and press **Save**. The file stays where it is, so keep it on a drive that's always there. Choose when it's used:
 
 - **Without internet, for places with no saved map:** the usual map as always, and the pack where there would be a blank.
 - **Always, wherever the file has a map:** the same look everywhere, with or without internet.
@@ -951,7 +959,7 @@ The List window shows stations by callsign, aircraft by tail number, and ships b
 
 1. Download the **pmtiles** program for Windows from [its download page](https://github.com/protomaps/go-pmtiles/releases) and unzip it. Pick the file with **Windows_x86_64** in its name. The ones with Darwin in the name are for Macs and have no pmtiles.exe.
 2. On CommsUnit's Map page, zoom to the area you want.
-3. Look at the area on the Map page first. Then, under **Configuration > Station > Map pack**, open **Make one for the area on the Map page** and press **Copy**. The command is for the area you last looked at (3.74).
+3. Look at the area on the Map page first. Then, under **Configuration > This computer > Map pack**, open **Make one for the area on the Map page** and press **Copy**. The command is for the area you last looked at (3.74).
 4. In the folder with pmtiles.exe, right-click, choose **Open in Terminal**, paste, and press Enter.
 5. Choose the finished **my-area.pmtiles** in Map pack.
 
@@ -967,7 +975,7 @@ Map pieces you look at are saved and reused for at least 7 days, then checked wi
 
 ### Sharing the map with other screens
 
-**Configuration > Station > Share the map** puts a live, **view-only** copy of the map on your local network (LAN, AREDN mesh or VPN), for phones, tablets, laptops or a wall TV.
+**Configuration > This computer > Share the map** puts a live, **view-only** copy of the map on your local network (LAN, AREDN mesh or VPN), for phones, tablets, laptops or a wall TV.
 
 1. Tick **Share a view-only map on this network**. CommsUnit shows the address to open (for example `http://192.168.1.20:8750/`) and a six-digit **PIN**.
 2. On the other device, open that address in a browser and enter the PIN. The browser remembers it.
@@ -991,7 +999,7 @@ Rokus don't have a web browser, so CommsUnit has its own Roku channel, **CommsUn
 
 1. **Turn on the Roku's developer mode** (one time). On the Roku remote press **Home** three times, **Up** twice, then **Right, Left, Right, Left, Right**. Choose **Enable installer and restart**, agree to the terms, and set a developer password. The Roku restarts.
 2. **Find the Roku's IP address:** on the Roku, **Settings > Network > About**.
-3. In **Configuration > Station > Share the map > Roku TV**, type the Roku's IP address and the developer password, and click **Install on Roku**. CommsUnit Map opens on the TV and stays on the Roku's home screen.
+3. In **Configuration > This computer > Share the map > Roku TV**, type the Roku's IP address and the developer password, and click **Install on Roku**. CommsUnit Map opens on the TV and stays on the Roku's home screen.
 
 On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms out, **OK** goes back home, **Play/Pause** (or **\***) opens **Show on the map**: the dark map, labels, APRS stations, APRS objects, From APRS-IS, aircraft, ships, buoys and lights, drawings, **Animations** and **Keep the TV awake** (up and down to choose, OK to turn on or off, Back or Play/Pause to close; the Roku remembers them). Some Rokus keep **\*** for their own sound menu, so Play/Pause is the sure way in. **Back** leaves the channel. Stations, aircraft, ships and buoys use the same icons as CommsUnit's own map, with their lights: aircraft strobes and red beacons flash, nav lights shine, landing lights come on as an aircraft comes in low (with wig-wag lights on final), ships show running lights under way and anchor lights when stopped, and buoys and lights flash in their own colors and patterns. Turn off **Animations** if an older Roku struggles; the lights then shine steadily.
 
@@ -1132,7 +1140,7 @@ Any station can update or remove any object, for example to mark a blocked road 
 
 ### Where aircraft come from
 
-Set this under **Configuration > Connections** (3.48: the **Aircraft (ADS-B)**, **Ships (AIS)** and **SDR receivers** sections are under Connections now):
+Set this under **Configuration > Radios and feeds** (3.48: the **Aircraft (ADS-B)**, **Ships (AIS)** and **SDR receivers** sections are under Connections now):
 
 - **I already have a receiver or feeder.**
   - **Decoded positions (BaseStation, port 30003)** is the usual choice.
@@ -1165,7 +1173,7 @@ Tip: port 30003 doesn't carry the aircraft category. If your receiver also publi
   - Airlines show in their own colors, military aircraft gray, and private aircraft white.
   - Law enforcement flashes red and blue, firefighting red and amber, medical blue and white, and Coast Guard orange and white.
   - See **Aircraft colors and filter** under the map.
-- **Tail numbers and owners:** US tail numbers are worked out from the aircraft's address. Owners and models come from the FAA registry: **Configuration > Connections > Aircraft (ADS-B) > Download FAA registry** (about 60 MB, refreshed monthly).
+- **Tail numbers and owners:** US tail numbers are worked out from the aircraft's address. Owners and models come from the FAA registry: **Configuration > Radios and feeds > Aircraft (ADS-B) > Download FAA registry** (about 60 MB, refreshed monthly).
 - **Your own tags**, under **Configuration > Tags and names** (3.82): for example `N123AB law`, or `cg` and `highlight`.
 
 ### Filter
@@ -1209,19 +1217,19 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 - **With Aircraft unticked (3.54):** no aircraft show, not even one in an emergency, and there's no banner and no alarm. CommsUnit gives no warning of an aircraft emergency until you tick **Aircraft** again; one that's still going on then shows at once. The shared map has its own Aircraft switch, and turning that off hides them there too.
 - **At the top of CommsUnit:** a red banner lists them with distance and bearing. Click a name to go to it.
 - **Alarm:** a two-tone alarm repeats. **Silence alarm** stops it for those aircraft, and a new emergency sounds again.
-- **Settings,** under **Configuration > Connections > Aircraft (ADS-B) > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.
+- **Settings,** under **Configuration > Radios and feeds > Aircraft (ADS-B) > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.
 
-**When it ends (3.74):** as soon as the aircraft sends a normal code, or one minute after the last time its emergency was heard. **Tools > Emergencies** on the map (3.82; also in **Configuration > Connections > Aircraft (ADS-B)**) keeps the last 30 days: the aircraft, what it sent, from when to when, and where it was last. The list is still there after a restart.
+**When it ends (3.74):** as soon as the aircraft sends a normal code, or one minute after the last time its emergency was heard. **Tools > Emergencies** on the map (3.82; also in **Configuration > Radios and feeds > Aircraft (ADS-B)**) keeps the last 30 days: the aircraft, what it sent, from when to when, and where it was last. The list is still there after a restart.
 
 ### Sending aircraft to APRS
 
 **Send to APRS** in an aircraft's window sends it as an APRS object, named by its callsign or tail number, with course, speed and altitude.
 
-- **Owner (3.81):** the comment also says who owns it, such as "Washington State Patrol", then the model if there's room. It comes from the FAA registry, so download that first (**Configuration > Connections > Aircraft (ADS-B)**). Long names are shortened. Only agencies and companies are named, never a private person, and not a bank or trust that only holds the title. Without an owner to name, the comment has the model and "via ADS-B".
+- **Owner (3.81):** the comment also says who owns it, such as "Washington State Patrol", then the model if there's room. It comes from the FAA registry, so download that first (**Configuration > Radios and feeds > Aircraft (ADS-B)**). Long names are shortened. Only agencies and companies are named, never a private person, and not a bank or trust that only holds the title. Without an owner to name, the comment has the model and "via ADS-B".
 - **How:** by radio, internet or both, every 1 to 10 minutes. It goes out early when the aircraft turns, climbs or changes speed a lot, but never more than once a minute.
 - **On your map:** aircraft being sent show a blue **APRS** tag. CommsUnit's own copy is hidden, so you don't see the aircraft twice.
 - **Stopping:** **Stop sending to APRS** removes it from other stations' maps. It's also removed automatically when the aircraft has had no position for 3 minutes.
-- **Automatic sending:** optionally, under **Configuration > Connections > Aircraft (ADS-B)**, for every law enforcement, firefighting, medical and Coast Guard aircraft.
+- **Automatic sending:** optionally, under **Configuration > Radios and feeds > Aircraft (ADS-B)**, for every law enforcement, firefighting, medical and Coast Guard aircraft.
 - **Limits:** at most 10 aircraft at once.
 
 ### Drones (Remote ID)
@@ -1234,7 +1242,7 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 - **No drone on the map doesn't mean there's no drone.** Some don't have to send Remote ID, some don't comply, and range is short. It depends heavily on the antenna, its height and a clear view.
 - **The takeoff point isn't always the pilot.** Some drones send the pilot's live position; others send only where they took off. The label says which.
 
-**Setting it up**, under **Configuration > Connections > Add a connection**: choose **Drone receiver (Remote ID, ESP32-S3)** or **Drones feed (Remote ID)**. Either opens the **Drones (Remote ID)** section, where you choose where drones come from (3.54):
+**Setting it up**, under **Configuration > Radios and feeds > Add a connection**: choose **Drone receiver (Remote ID, ESP32-S3)** or **Drones feed (Remote ID)**. Either opens the **Drones (Remote ID)** section, where you choose where drones come from (3.54):
 
 - **Use a receiver plugged into this computer:** an ESP32-S3 board with CommsUnit's receiver program on it. To set one up, see **Loading a board** below. It hears Bluetooth, and Wi-Fi on channel 6. An RTL-SDR can't receive Remote ID.
 - **I already have a receiver on my network:** with a Pi SkyHarbor Feeder that has drone tracking (2.4.1 or newer), press **Find Sky Harbor** (3.52). It looks at the address in the box and at the receivers CommsUnit already uses, and fills in the list's address; then press **Save**. For another receiver, type the full address of its list of drones, as JSON. CommsUnit reads it once a second.
@@ -1315,7 +1323,7 @@ Washington State Ferries show their sidelights on the bridge at the front and a 
 
 - **From AIS-catcher's web view:** AIS-catcher's web view lists every ship it already knows. CommsUnit reads that list when it connects and every 3 minutes, so new ships are named right away instead of after up to 6 minutes. Names heard over the air are never replaced.
   - **Positions too (3.90.0):** ships AIS-catcher heard before CommsUnit started are on the map at once, moored ones included. **Last heard** and the position's age are the real ones: a position without a known age, older than 20 minutes, or only approximate isn't used.
-  - Turn it on or off, and set the address, under **Configuration > Connections > Ships (AIS) > Get ship names from AIS-catcher's web view**.
+  - Turn it on or off, and set the address, under **Configuration > Radios and feeds > Ships (AIS) > Get ship names from AIS-catcher's web view**.
   - The address is filled in for you. For your own receiver it's `http://<receiver address>:8100`, AIS-catcher's usual web port. For an SDR run by CommsUnit it's `http://127.0.0.1:8110`, and CommsUnit turns the web view on itself.
   - Type another address and press **Save address** if yours is different. **Use the default** puts it back.
   - On your own receiver, AIS-catcher's web view has to be turned on: `-N 8100` on its command line, or the web server section of its configuration.
@@ -1334,7 +1342,7 @@ Washington State Ferries show their sidelights on the bridge at the front and a 
 
 - **Removal:** it's removed from other maps when the ship hasn't been heard for 10 minutes, or when you stop it.
 - **Slower updates when still:** ships at anchor or tied up are sent less often.
-- **Automatic sending:** under **Configuration > Connections > Ships (AIS)**, for Coast Guard, law and SAR vessels, and Washington State Ferries.
+- **Automatic sending:** under **Configuration > Radios and feeds > Ships (AIS)**, for Coast Guard, law and SAR vessels, and Washington State Ferries.
 
 ### Buoys and lights
 
@@ -1420,7 +1428,7 @@ CommsUnit reads a **Tempest** weather station straight from its hub on your netw
 
 CommsUnit can run an SDR dongle itself for aircraft (1090 MHz) and ships (162 MHz). Each SDR covers one band, so aircraft and ships need one SDR each, with suitable antennas.
 
-**SDR receivers on this computer** (Configuration > Connections) lists RTL-SDR, Airspy, HackRF and SDRplay devices, and whether their driver is ready.
+**SDR receivers on this computer** (Configuration > Radios and feeds) lists RTL-SDR, Airspy, HackRF and SDRplay devices, and whether their driver is ready.
 
 ### Which SDR does what
 
@@ -1446,11 +1454,11 @@ Other programs on your network can use the data on this computer's ports: **3000
 
 ### APRS from an SDR (receive only, 3.48)
 
-For a station with an RTL-SDR and no radio that can transmit; no license needed. In **Configuration > Connections > Add a connection**, choose **APRS, receive only, from an SDR**:
+For a station with an RTL-SDR and no radio that can transmit; no license needed. In **Configuration > Radios and feeds > Add a connection**, choose **APRS, receive only, from an SDR**:
 
 1. Pick the SDR, and set the frequency: 144.390 MHz in North America (144.800 in Europe, 145.175 in Australia). Leave **Gain** empty for automatic; **Correction (ppm)** is for a dongle that's a little off frequency.
 2. Tick **Receive APRS with an SDR**, click **Download rtl_fm** the first time (from rtlsdrblog/rtl-sdr-blog on GitHub; it also runs the RTL-SDR Blog V4), and **Save**.
-3. Start the TNC. Dire Wolf now listens through the SDR: stations, objects, messages and bulletins show as heard by radio. With an amateur callsign, the IGate can also pass what it hears to the internet.
+3. Start APRS. Dire Wolf now listens through the SDR: stations, objects, messages and bulletins show as heard by radio. With an amateur callsign, the IGate can also pass what it hears to the internet.
 
 How it works: CommsUnit runs rtl_fm and feeds its audio to Dire Wolf, from a copy of direwolf.conf with nothing that transmits (no sound card output, push to talk, beacons, digipeating or IGate to radio). **Beacon**, **Digipeater** and **Transmit level calibration** are hidden while it's on. RTL-SDRs only, and each SDR does one band, so the one for APRS can't also receive aircraft or ships. The SDR needs the WinUSB driver (**Install driver**, above). Untick it and **Save** to go back to a radio.
 
@@ -1462,12 +1470,12 @@ Press **Download SDR tools for offline use** while you have the internet. It get
 
 ## 12. APRS-IS (internet)
 
-APRS-IS is a connection, set up in **Configuration > Connections > Add a connection**. There are two kinds:
+APRS-IS is a connection, set up in **Configuration > Radios and feeds > Add a connection**. There are two kinds:
 
 - **Internet, receive only (no license needed).** Shows the APRS traffic around your station on the map. CommsUnit logs in as receive-only, so nothing is ever sent, and no callsign or passcode is needed. This makes CommsUnit a working situational-awareness map with no radio at all.
 - **Internet, send and receive (amateur license).** Everything above, plus sending your position, objects and messages over the internet. Needs an amateur callsign and its passcode.
 
-Both need your station location set (**Configuration > Station**). The card shows what the connection is doing, and for receive only, the **Area** around you to show. **Remove** stops it. Without an internet connection, choosing **From APRS-IS** on the map tells you to add one.
+Both need your station location set (**Configuration > Basics**). The card shows what the connection is doing, and for receive only, the **Area** around you to show. **Remove** stops it. Without an internet connection, choosing **From APRS-IS** on the map tells you to add one.
 
 - **Saved between sessions:** the latest position of each APRS-IS station and object is saved, and it comes back after a restart, even offline.
 
@@ -1517,11 +1525,11 @@ Once it's verified:
 
 ### Work offline
 
-The **Work offline** switch on the Network page, or the Online pill, stops every internet connection: APRS-IS, weather, lightning, new map areas, registry and Light List updates, and address lookups.
+The **Work offline** switch on the Network page, or **Work offline** in the status button's list, stops every internet connection: APRS-IS, weather, lightning, new map areas, registry and Light List updates, and address lookups.
 
 - **Dire Wolf's IGate:** if Dire Wolf runs an IGate, it restarts for a few seconds without it. Your `direwolf.conf` isn't changed.
 - **What keeps working:** your radio, your local aircraft and ship feeds, and saved data.
-- **Waiting traffic:** messages and objects set to go by internet wait until you're back online. If the TNC is running, a message falls back to the radio instead (for up to 30 minutes).
+- **Waiting traffic:** messages and objects set to go by internet wait until you're back online. If APRS is running, a message falls back to the radio instead (for up to 30 minutes).
 
 CommsUnit remembers the setting after a restart.
 
@@ -1529,7 +1537,7 @@ CommsUnit remembers the setting after a restart.
 
 ## 14. Demo Mode
 
-**Demo Mode** (called Presentation before 3.63) has two ways to show CommsUnit off without transmitting anything. Turn on **Show Demo Mode in the menu** in **Configuration > App behavior** first (3.73.0); it's then under **More** in the side bar.
+**Demo Mode** (called Presentation before 3.63) has two ways to show CommsUnit off without transmitting anything. Turn on **Show Demo Mode in the menu** in **Configuration > This computer > App behavior** first (3.73.0); it's then under **More** in the side bar.
 
 ### Record and replay
 
@@ -1537,7 +1545,7 @@ Record real traffic for 15 minutes to 2 hours: APRS from radio and internet, air
 
 While a recording plays:
 
-- **Nothing is transmitted.** The TNC stops and APRS-IS pauses; both come back when you exit.
+- **Nothing is transmitted.** APRS stops and APRS-IS pauses; both come back when you exit.
 - **Private things are hidden:** passcodes, and Messages unless you choose to show them.
 - **A banner** says it's a replay.
 
@@ -1564,7 +1572,7 @@ Press **Exit Demo Mode** on the banner to return to live traffic.
 
 ### Packet terminal
 
-**Packet terminal**, in the side menu under **More**, connects to BBSes, nodes and other stations in connected-mode packet (AX.25), through Dire Wolf's AGW port. Start the TNC first.
+**Packet terminal**, in the side menu under **More**, connects to BBSes, nodes and other stations in connected-mode packet (AX.25), through Dire Wolf's AGW port. Start APRS first.
 
 - **Connect:** type the station (for example `W7XYZ-1`) and, if needed, the digipeaters or nodes to go **Via**, then **Connect**. **Connection** lists your radios, those for Packet first, and the button names the one it will use (3.63.2). One that isn't ready says why.
 - **Stop:** while a call is going out, **Connect** turns into a red **Stop** (3.46.2), whichever connection is picked. It sends one short sign-off and stops calling. Once you're connected, use **Disconnect**.
@@ -1636,7 +1644,7 @@ After that they work without internet. The bottom of the list shows the version,
 - Each form is a web page written by someone else, so it runs in a box of its own and can't reach CommsUnit's settings or your mail. The forms' buttons to save and load entries as a file still work; what you type isn't kept if you close the form.
 - A form is several KB. By packet or HF that can take a while, and CommsUnit limits attachments to 120 KB.
 
-**Winlink Express says a port is in use when you open a form?** Its forms need port 8001, and so does Dire Wolf's KISS port, which CommsUnit shares with other programs. In **Configuration > Connections > Ports for other programs**, pick **None** and save, then open the form again. Programs that use CommsUnit's KISS or AGW port, such as YAAC, stop working while it's on None.
+**Winlink Express says a port is in use when you open a form?** Its forms need port 8001, and so does Dire Wolf's KISS port, which CommsUnit shares with other programs. In **Configuration > Radios and feeds > Ports for other programs**, pick **None** and save, then open the form again. Programs that use CommsUnit's KISS or AGW port, such as YAAC, stop working while it's on None.
 
 ### Reference documents
 
@@ -1678,7 +1686,7 @@ Things to know:
 - **Tray icon (3.14):** while you're signed in to Windows, a CommsUnit icon in the tray shows the service is running. Its tooltip shows the service's state and any waiting update. Right-click it to open CommsUnit, show the log, install an update, or **Restart the service**. **Hide this icon** only hides the icon; the station keeps running. **Show a tray icon when I sign in** (on once the service is installed) brings the icon back at each sign-in. With nobody signed in there's no tray, but the station still runs.
 - Messages that would pop up go to the log and to the window instead.
 - If Windows blocks the sound card for the service, the **Windows service** section says so and how to fix it. Usually it means turning on **Let desktop apps access your microphone** in Windows privacy settings.
-- While a window is connected to the service, the top bar shows a green **Service** chip. Click it to go to the Windows service settings.
+- While a window is connected to the service, the status button's list says **Runs in the background: Yes**.
 - **Open the window when I sign in, minimized** (shown once the service is installed) puts a shortcut in your Startup folder, so the window opens on the taskbar when you sign in to Windows. The station runs either way.
 - With the service installed, starting CommsUnit from its shortcut, the tray icon or at sign-in never starts a second station: it waits for the service and opens its window or tray icon. Installing the service also turns off the older **Start in the tray when you sign in**.
 - **Stop running as a service…** removes the service, and the station stops for a moment. With the tray icon running, CommsUnit then starts again as an ordinary program on the same address, and the window you had open reconnects to it. Otherwise start CommsUnit from its shortcut.

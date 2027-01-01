@@ -262,7 +262,7 @@ namespace CommsUnit
         static string Tf(double f) { int v = (int)Math.Round(f); return v < 0 ? "-" + Math.Abs(v).ToString("00") : v.ToString("000"); }
         public static string SendNow()
         {
-            string info = Packet(); if (info == null) return WxPos() == null ? "set your station's location first (Configuration > Station)" : "no reading from the Tempest in the last 10 minutes";
+            string info = Packet(); if (info == null) return WxPos() == null ? "set your station's location first (Configuration > Basics)" : "no reading from the Tempest in the last 10 minutes";
             string call = WxCall(); if (call.Length == 0) return "set your callsign first";
             string via = Cfg("wxVia", "off"); bool ok = false; string err = null;
             if (via == "rf" || via == "both") { if (ObjectBeacons.SendPacket(call, Cfg("wxPath", "WIDE2-1"), info)) ok = true; else err = "the TNC isn't running"; }

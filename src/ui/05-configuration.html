@@ -1,31 +1,22 @@
 <!-- ======================================================= SETUP -->
-<section data-page="setup" data-title="Configuration" data-sub="CommsUnit's settings. Radio settings are saved to direwolf.conf for Dire Wolf.">
-  <div class="row" style="margin-bottom:14px">
-    <select id="cfFile" aria-label="Configuration file" style="width:auto;min-width:200px"></select>
-    <button class="btn" id="cfReload">Reload from disk</button>
-    <button class="btn primary save" id="cfSave" disabled>Save</button>
-    <span class="muted small" id="cfState"></span>
-    <span style="margin-left:auto" class="row"><button class="btn ghost sm" id="wizAgain">Run first-time setup</button><button class="btn ghost sm" id="cfOpenFolder">Show in folder</button><button class="btn ghost sm" id="cfNew">New file from this one</button></span>
-  </div>
-  <div class="tabs"><button class="tab on" data-cftab="form">Guided</button><button class="tab" data-cftab="raw">Dire Wolf's file (direwolf.conf)</button></div>
+<section data-page="setup" data-title="Configuration" data-sub="Your station, its radios and feeds, and this computer">
+  <div class="row" id="cfBar"><button class="btn primary save" id="cfSave" disabled>Save</button><span class="muted small" id="cfState"></span></div>
+  <div class="tabs" id="cfTabs"><button class="tab on" data-cftab="form">Settings</button><button class="tab" data-cftab="raw">direwolf.conf</button></div>
 
   <div id="cfForm">
-    <div class="note tip" id="cfRestart" style="display:none">The TNC restarts in a moment to use the saved changes.</div>
+    <div class="note tip" id="cfRestart" style="display:none">APRS restarts in a moment to use the saved changes.</div>
     <div class="grid g2">
       <div class="panel" style="grid-column:1/-1">
-        <h2>Station</h2>
-        <div class="fields">
-          <div class="field"><label class="l" for="cMYCALL">Callsign and SSID</label><input id="cMYCALL" data-key="MYCALL" placeholder="N0CALL-10"><span class="hint">Upper case. An SSID of 1 to 15 is optional; radio has no room for a higher one.</span></div>
-          <div class="field"><label class="l" for="cMODEM">Modem speed</label>
-            <select id="cMODEM" data-key="MODEM"><option value="">1200 (default)</option><option>300</option><option>1200</option><option>2400</option><option>4800</option><option>9600</option><option>AIS</option><option>EAS</option></select>
-            <span class="hint">1200 for VHF/UHF APRS. 300 for HF.</span></div>
+        <h2>Your station</h2>
+        <input id="cMYCALL" data-key="MYCALL" type="hidden">
+        <div class="bzrow">
+          <div class="field"><label class="l" for="bzCall">Your callsign</label><input id="bzCall" maxlength="12" placeholder="W7ABC" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label class="l" for="bzSsid">APRS SSID (optional)</label><select id="bzSsid"></select></div>
         </div>
+        <p class="bzair">On APRS you are <b id="bzAir"></b>. <span id="bzTip"></span></p>
+        <p class="hint" style="margin:0 0 4px">The APRS SSID tells your stations apart on the map, so give each one its own. These are the usual choices, not rules: pick any number you like.</p>
 
-        <h3 style="margin:16px 0 8px;font-size:14px">Position</h3>
-      <div class="fields roomy" style="margin-bottom:12px">
-        <div class="field"><label class="l" for="bMode">Your position comes from</label>
-          <select id="bMode"><option value="fixed">A fixed location (home, IGate, digipeater)</option><option value="gps">A GPS receiver, updated as you move (mobile)</option></select></div>
-      </div>
+        <h3 style="margin:18px 0 8px;font-size:15px">Where you are</h3>
       <div class="bm-fixed">
         <div class="field" style="margin-bottom:10px"><label class="l" for="bFind">Find your location</label>
           <div class="inline"><input id="bFind" placeholder="Grid square (CN87sn), address, or place name"><button class="btn sm" id="bFindGo">Look up</button><button class="btn sm" id="bPickMap" type="button">Pick on the map</button></div>
@@ -40,7 +31,7 @@
           <div class="field"><label class="l" for="gGpsBaud">GPS speed</label><select id="gGpsBaud"><option value="">4800 (most GPS receivers)</option><option>9600</option><option>38400</option><option>115200</option></select></div>
         </div>
         <div class="gpsbox" id="gGpsCheck" style="margin-bottom:12px"></div>
-        <p class="hint" style="margin:-4px 0 12px">While the TNC runs, Dire Wolf reads this GPS itself, so other programs can't use the same COM port. Windows location can't feed Dire Wolf; live mode needs a GPS on a COM port. <a href="#" id="gGpsMove">Set it up under Connections instead</a>, and CommsUnit shares it with the map, the clock and linked stations.</p></div>
+        <p class="hint" style="margin:-4px 0 12px">While APRS runs, Dire Wolf reads this GPS itself, so other programs can't use the same COM port. Windows location can't feed Dire Wolf; live mode needs a GPS on a COM port. <a href="#" id="gGpsMove">Set it up under Connections instead</a>, and CommsUnit shares it with the map, the clock and linked stations.</p></div>
       </div>
       <div class="fields" id="posFields">
         <div class="field bm-fixed"><label class="l" for="bLat">Latitude</label><input id="bLat" placeholder="47.5650"></div>
@@ -48,6 +39,35 @@
         <div class="field bm-fixed"><label class="l">Grid square</label><input id="bGrid" aria-label="Grid square" readonly placeholder="From latitude and longitude"></div>
         <div class="field"><label class="l" for="bSym">Symbol</label><select id="bSym"></select></div>
       </div>
+        <details class="more" id="bzMore"><summary>Use a GPS instead</summary>
+      <div class="fields roomy" style="margin-bottom:12px">
+        <div class="field"><label class="l" for="bMode">Your position comes from</label>
+          <select id="bMode"><option value="fixed">A fixed location (home, IGate, digipeater)</option><option value="gps">A GPS receiver, updated as you move (mobile)</option></select></div>
+      </div>
+        </details>
+      </div>
+      <div class="panel" id="modemPanel">
+        <h2>Modem speed</h2>
+        <div class="fields">
+          <div class="field"><label class="l" for="cMODEM">Modem speed</label>
+            <select id="cMODEM" data-key="MODEM"><option value="">1200 (default)</option><option>300</option><option>1200</option><option>2400</option><option>4800</option><option>9600</option><option>AIS</option><option>EAS</option></select>
+            <span class="hint">1200 for VHF/UHF APRS. 300 for HF.</span></div>
+        </div>
+      </div>
+      <div class="panel" id="dwDirPanel">
+        <h2>Dire Wolf folder</h2>
+        <p class="hint" style="margin:0 0 8px">Dire Wolf is the program that turns APRS and packet into sound and back. CommsUnit looks for it here.</p>
+        <div class="row"><span id="toolDirLabel" class="mono"></span><button class="btn sm" id="changeDir" type="button">Change folder</button></div>
+      </div>
+      <div class="panel" id="cfFilePanel">
+        <h2>direwolf.conf</h2>
+        <p class="hint" style="margin:0 0 8px">The file your APRS radio's settings are kept in. Configuration writes it for you; most stations never need to open it.</p>
+        <div class="row"><select id="cfFile" aria-label="Configuration file" style="width:auto;min-width:200px"></select><button class="btn sm" id="cfEdit" type="button">Edit the file itself</button><button class="btn sm ghost" id="cfReload">Reload from disk</button><button class="btn ghost sm" id="cfOpenFolder">Show in folder</button><button class="btn ghost sm" id="cfNew">New file from this one</button></div>
+      </div>
+      <div class="panel" id="wizPanel">
+        <h2>First-time setup</h2>
+        <p class="hint" style="margin:0 0 8px">Goes through the setup questions again. Nothing is lost: each page starts with what you have now.</p>
+        <button class="btn sm" id="wizAgain" type="button">Run the setup again</button>
       </div>
       <div class="panel">
         <h2>Client ports</h2>
@@ -69,6 +89,22 @@
           <button class="btn sm ghost" id="bkFolder" type="button">Open the backups folder</button>
         </div>
         <div id="bkList" class="small" style="margin-top:10px"></div>
+      </div>
+      <div class="panel" id="appPanel">
+        <h2>App behavior</h2>
+        <div class="field"><label class="l" for="setClose">When I close the window</label>
+          <select id="setClose"><option value="stop">Stop APRS and quit</option><option value="keep">Keep running in the system tray</option></select></div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="setAuto"> Start APRS when CommsUnit opens</label>
+
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="setRestart"> Restart APRS automatically if Dire Wolf stops on its own</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with APRS running</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="nightAuto" data-nosave> Night mode at sunset, off at sunrise (at the station's position). The ☾ button at the top, or Ctrl+Shift+N, switches it by hand.</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="setDemo" data-nosave> Show Demo Mode in the menu: a pretend station for training and for showing CommsUnit to others</label>
+        <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
+        <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select><label class="check small" style="margin-top:6px"><input type="checkbox" id="setUtc" checked> Show UTC with the local time</label><div class="hint" style="margin-top:4px">Click the clock at the top to add clocks for other time zones.</div></div>
+        <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>
+        <p class="hint" style="margin-top:4px"><a href="#" data-issue="problem">Report a problem</a> · <a href="#" data-issue="idea">Suggest a feature</a> · <a href="#" data-report>Copy a problem report</a> · <a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
+        <p class="hint" style="margin-top:8px">Automatic starts use the options you last started APRS with. Right-click the tray icon to open the window, start or stop APRS, or quit.</p>
       </div>
       <div class="panel" id="svcPanel">
         <h2>Windows service</h2>
@@ -516,7 +552,7 @@
     <div class="panel" id="bcnPanel">
       <h2>Beacon
         <span class="act"><label class="check small"><input type="checkbox" id="cBcnOn"> Send a beacon</label></span></h2>
-      <p class="hint" style="margin:-4px 0 10px">Sends the position set under Station.</p>
+      <p class="hint" style="margin:-4px 0 10px">Sends the position set under Basics.</p>
       <div class="fields" id="bcnFields">
           <div class="field bm-gps"><label class="l" for="gSmart">How often to beacon</label><select id="gSmart"><option value="smart">SmartBeaconing: more often when moving fast or turning</option><option value="fixed">On a fixed schedule</option></select></div>
 
@@ -588,7 +624,7 @@
 
     <div class="panel">
       <h2>Transmit level calibration</h2>
-      <p class="muted small">Dire Wolf sends a steady tone so you can set deviation with a service monitor or a second receiver. This keys the radio until you stop it, and the TNC must be stopped first.</p>
+      <p class="muted small">Dire Wolf sends a steady tone so you can set deviation with a service monitor or a second receiver. This keys the radio until you stop it, and APRS must be stopped first.</p>
       <div class="row">
         <select id="calMode" aria-label="Calibration tone" style="width:auto"><option value="a">Alternating mark and space</option><option value="m">Mark tone only</option><option value="s">Space tone only</option><option value="p">PTT only, silence</option></select>
         <input id="calChan" aria-label="Channel for the calibration tone" style="width:110px" placeholder="Channel 0">
@@ -599,7 +635,7 @@
   <div class="panel" id="aaPanel">
     <h2>Answering queries</h2>
     <label class="check"><input type="checkbox" id="aaOn" checked> Answer queries sent to my callsign automatically</label>
-    <p class="hint" style="margin:8px 0 0">When another station sends ?APRSP (your position now), ?APRST or ?PING? (the path its query took), ?APRS? (what you answer) or ?VER, CommsUnit answers the way the query came: by radio when the TNC is running, by internet when Transmit to APRS-IS is on. The same question from the same station is answered at most once every 5 minutes. Works while CommsUnit runs, even with the window closed.</p>
+    <p class="hint" style="margin:8px 0 0">When another station sends ?APRSP (your position now), ?APRST or ?PING? (the path its query took), ?APRS? (what you answer) or ?VER, CommsUnit answers the way the query came: by radio when APRS is running, by internet when Transmit to APRS-IS is on. The same question from the same station is answered at most once every 5 minutes. Works while CommsUnit runs, even with the window closed.</p>
   </div>
   <div class="panel" id="wlPanel">
     <h2>Winlink</h2>

@@ -13,7 +13,7 @@ const WLTEST = {
         const el = out.querySelector(`[data-ts="${k}"]`); if (!el) return; el.outerHTML = this.line(k, n, r.ok ? 'ok' : 'bad', r.say); if (!r.ok) bad = true;
       }
       const s = await WLM.status() || {}, ps = (s.paths || []).filter(p => p.kind !== 'telnet' && p.kind !== 'po');
-      out.insertAdjacentHTML('beforeend', ps.length ? ps.map(p => this.line('p-' + p.id, p.name, p.ready === false ? 'bad' : 'ok', p.ready === false ? (p.why || 'Not ready') + '. See Configuration > Connections.' : 'Set up and ready. ', p.ready === false ? '' : `<button class="btn sm ghost" type="button" data-wltradio="${esc(p.id)}">Test by radio…</button>`)).join('') : this.line('p-none', 'Radios', 'skip', 'No radio is set up for Winlink. That\'s fine if you only use the internet.'));
+      out.insertAdjacentHTML('beforeend', ps.length ? ps.map(p => this.line('p-' + p.id, p.name, p.ready === false ? 'bad' : 'ok', p.ready === false ? (p.why || 'Not ready') + '. See Configuration > Radios and feeds.' : 'Set up and ready. ', p.ready === false ? '' : `<button class="btn sm ghost" type="button" data-wltradio="${esc(p.id)}">Test by radio…</button>`)).join('') : this.line('p-none', 'Radios', 'skip', 'No radio is set up for Winlink. That\'s fine if you only use the internet.'));
       out.insertAdjacentHTML('beforeend', `<div class="small" style="margin-top:4px">${bad ? 'Fix what\'s marked, then test again.' : 'Winlink is ready to use.'}</div>`);
     } finally { this.running = false; if ($('#wsTest')) $('#wsTest').disabled = false; }
   },

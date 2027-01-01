@@ -105,7 +105,7 @@ const NET = {
     $('#netRows').innerHTML = st.services.map(r => `<tr><td><b>${esc(r.label)}</b>${r.detail ? `<div class="small muted">${esc(r.detail)}</div>` : ''}</td><td><span class="netst ${r.state}">${word[r.state]||r.state}</span>${r.state==='down' && r.err ? `<div class="small muted">${esc(r.err)}</div>` : ''}</td><td class="small">${ago(r.ok)}</td><td class="small">${esc(r.saved||'')}</td>`
       + `<td style="text-align:right">${act[r.name] && r.state !== 'unused' ? btn(r.name, act[r.name] + ': ' + r.label, tip[r.name], st.offline) : ''}</td></tr>`).join('');
     $('#netLocal').innerHTML = (st.local||[]).map(r => `<tr><td><b>${esc(r.label)}</b></td><td><span class="netst ${r.state}${r.state==='down'?' bad':''}">${r.key==='tnc' ? (r.state==='ok'?'Running':'Stopped') : word[r.state]||r.state}</span></td><td class="small">${r.last ? ago(r.last) : '—'}</td><td class="small muted">${esc(r.detail||'')}</td>`
-      + `<td style="text-align:right">${r.act && (r.state !== 'unused' || r.key === 'tnc') ? btn(r.act, (r.key==='tnc' ? (r.state==='ok'?'Restart':'Start') : 'Reconnect') + ': ' + r.label, r.key==='tnc' ? (r.state==='ok'?'Stop the TNC and start it again':'Start the TNC') : 'Disconnect and connect again', false) : ''}</td></tr>`).join('')
+      + `<td style="text-align:right">${r.act && (r.state !== 'unused' || r.key === 'tnc') ? btn(r.act, (r.key==='tnc' ? (r.state==='ok'?'Restart':'Start') : 'Reconnect') + ': ' + r.label, r.key==='tnc' ? (r.state==='ok'?'Stop APRS and start it again':'Start APRS') : 'Disconnect and connect again', false) : ''}</td></tr>`).join('')
       || '<tr><td colspan="5" class="muted">No local sources set up.</td></tr>';
   },
   async act(k, b){

@@ -11,7 +11,7 @@ const NC = {
     else if (n && n.me) { text = '★ Control Station'; cls = 'held'; title = 'This station is the Control Station.'; b.dataset.op = 'panel'; }
     else if (n) { text = d.ncRequested ? 'Control Station requested…' : 'Request Control Station'; cls = 'req'; title = n.name + ' is the Control Station. Click to ask for it.'; b.dataset.op = d.ncRequested ? 'panel' : 'request'; }
     else { text = 'Become the Control Station'; title = 'No linked CommsUnit is the Control Station. Click to take it.'; b.dataset.op = 'become'; }
-    b.textContent = text; b.className = 'chip ncbtn ' + cls; b.title = title;
+    b.textContent = text; b.className = 'chip ncbtn ' + cls; b.title = title; if (CFM.ready) CFM.status();
   },
   panel(d){
     if (!d || !d.on) return '';

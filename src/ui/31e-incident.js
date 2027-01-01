@@ -6,7 +6,7 @@ const INCM = {
   async init(){
     document.body.insertAdjacentHTML('beforeend', '<dialog id="incDlg" class="offdlg opdlg" aria-labelledby="incT"><form id="incForm" method="dialog"></form></dialog><div id="incAsk" role="status" hidden></div><dialog id="dutyDlg" class="offdlg opdlg" aria-labelledby="dutyT" style="max-width:760px"><form id="dutyForm" method="dialog"></form></dialog>');
     try { this.no = JSON.parse(localStorage.getItem('dws.incNo') || '[]'); } catch(e){ QUIET(e); }
-    document.querySelector('.modesw').onclick = e => { const b = e.target.closest('[data-mode]'); if (!b || (b.dataset.mode === 'incident') === this.on) return; if (this.on) this.finish(); else this.begin(); };
+    $('#modeBtn').onclick = () => { if (this.on) this.finish(); else this.begin(); };
     $('#incForm').onsubmit = e => { e.preventDefault(); this.go(); }; $('#incForm').addEventListener('click', e => { if (e.target.closest('[data-inc=close]')) $('#incDlg').close(); });
     $('#incBar').onclick = e => { const b = e.target.closest('[data-incb]'); if (!b) return; const a = b.dataset.incb; if (a === 'signin') OPR.open(); else if (a === 'duty') DUTY.open(); else if (a === 'change') HANDOV.start(); else if (a === 'start') this.start(); else if (a === 'next') this.next(); else if (a === 'nc') NC.act('become', true); else if (a === 'nonc') { this.nonc = (this.inc || {}).id || 'x'; this.paint(); } };
     $('#incAsk').onclick = e => { const b = e.target.closest('[data-inca]'); if (b) this.answer(b.dataset.inca === 'join'); };
@@ -37,7 +37,7 @@ const INCM = {
   },
   end(i){ const p = (i || {}).per || {}; return p.dt && p.tt ? new Date(p.dt + 'T' + p.tt).getTime() : 0; },
   paint(){
-    if (!this.st || !$('#incBar')) return; $$('.modesw [data-mode]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.mode === 'incident') === this.on)));
+    if (!this.st || !$('#incBar')) return; const mb = $('#modeBtn'); mb.textContent = this.on ? 'Incident' : 'Personal use'; mb.title = this.on ? 'CommsUnit is set up for an incident. Click to go back to personal use.' : 'CommsUnit is set up for personal use. Click to set it up for an incident.'; mb.setAttribute('aria-label', mb.textContent + '. ' + mb.title); mb.classList.toggle('inc', this.on); document.body.classList.toggle('incident', this.on);
     const o = OPR.op, b = $('#incBar'), i = this.inc; b.hidden = !this.on; if (!this.on) { b.dataset.h = ''; return; }
     const d = (typeof LINK !== 'undefined' && LINK.d) || {}, linked = d.on && (d.linkedCount || 0) > 0, id = (OPR.st || {}).ident || {}, ctl = (OPR.st || {}).ctl, lb = (l, v) => `<span><span class="lb">${l}</span> <b>${esc(v)}</b></span>`, p = (i || {}).per || {}, over = i && this.end(i) && Date.now() >= this.end(i);
     const who = ctl ? ctl.name + ', ' + ctl.call : o && o.kind === 'radio' && o.call ? o.name + ', ' + o.call : 'Nobody';

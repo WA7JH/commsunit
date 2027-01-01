@@ -285,7 +285,7 @@ const MAP = {
     const apf = APAC_SYM[symKey(e)];
     const symh = this.symPic(e, z);
     // 3.85.0: a weather station at your own place is drawn just below your station, not on top of it. Its position doesn't change.
-    const dn = e.wx && $('#mapMe').checked && MY.lat != null && Math.abs(e.lat - MY.lat) < 2e-4 && Math.abs(e.lon - MY.lon) < 3e-4 ? z + 8 : 0;
+    const dn = e.wx && MY.lat != null && $('#mapMe').checked && Math.abs(e.lat - MY.lat) < 2e-4 && Math.abs(e.lon - MY.lon) < 3e-4 ? z + 8 : 0;
     return L.divIcon({className:cls + (dn ? ' beside' : '') + (vv ? ' veh' : '') + (apf ? ' apac' : '') + (e.wx && $('#mapWxLab').checked ? ' keeplab' : ''), html:symh+this.lab(esc(TACT.label(e)) + (e.wx && $('#mapWxLab').checked ? `<span class="wxl">${esc(wxLabel(e.wx))}</span>` : ''), z), iconSize:[z,z], iconAnchor:[z/2,z/2 - dn], popupAnchor:[0,dn - z/2 + 2]});
   },
   // The picture for a symbol: painted vehicles, aircraft and repeater towers where we have them, else the APRS symbol.

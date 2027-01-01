@@ -188,7 +188,7 @@ function connectEvents(){
     if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
     if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
-    if (ev.type === 'tncBlocked'){ ERR.add('nosound', 'The TNC didn\'t start: no sound card is chosen', 'Dire Wolf needs the radio\'s sound card. Without one it would use the Windows default devices and <b>transmit into the PC speakers instead of the radio</b>, so CommsUnit doesn\'t start it. Choose the sound card under Radio and interface, then start the TNC.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){ QUIET(e); } }, 80); }); return; }
+    if (ev.type === 'tncBlocked'){ ERR.add('nosound', 'APRS didn\'t start: no sound card is chosen', 'Dire Wolf needs the radio\'s sound card. Without one it would use the Windows default devices and <b>transmit into the PC speakers instead of the radio</b>, so CommsUnit doesn\'t start it. Choose the sound card under Radio and interface, then start APRS.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){ QUIET(e); } }, 80); }); return; }
     if (ev.type === 'isStatus'){ ISF.onStatus(ev); return; }
     if (ev.type === 'object'){ OBJ.load(); return; }
     if (ev.type === 'isTx'){ isTxPacket(ev); return; }
@@ -267,7 +267,7 @@ function connectEvents(){
     else if (ev.type === 'nc'){ NC.onEvent(ev); return; }
     else if (ev.type === 'objReq'){ OREQ.onEvent(ev); return; }
     else if (ev.type === 'objPub'){ OREQ.onPub(ev.pub); return; }
-    else if (ev.type === 'tncBlocked'){ ERR.add('nosound', 'The TNC didn\'t start: no sound card is chosen', 'Dire Wolf needs the radio\'s sound card. Without one it would use the Windows default devices and <b>transmit into the PC speakers instead of the radio</b>, so CommsUnit doesn\'t start it. Choose the sound card under Radio and interface, then start the TNC.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){ QUIET(e); } }, 80); }); return; }
+    else if (ev.type === 'tncBlocked'){ ERR.add('nosound', 'APRS didn\'t start: no sound card is chosen', 'Dire Wolf needs the radio\'s sound card. Without one it would use the Windows default devices and <b>transmit into the PC speakers instead of the radio</b>, so CommsUnit doesn\'t start it. Choose the sound card under Radio and interface, then start APRS.', '', 'Choose the sound card', () => { go('setup'); setTimeout(() => { try { CFM.reveal($('#rsPanel')); $('#rsPanel').scrollIntoView({block:'start'}); } catch(e){ QUIET(e); } }, 80); }); return; }
     else if (ev.type === 'isStatus'){ ISF.onStatus(ev); return; }
     else if (ev.type === 'object'){ OBJ.load(); return; }
     else if (ev.type === 'line'){
@@ -621,11 +621,11 @@ function setMeter(level){
 function setRunning(on){
   TNC.running = on;
   $('#tncToggle').classList.toggle('running', on);
-  $('#tncBtnLabel').textContent = on ? 'Stop TNC' : 'Start TNC';
+  $('#tncBtnLabel').textContent = on ? 'Stop APRS' : 'Start APRS';
   const kt = typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss' ? 'the KISS TNC on ' + KTNC.cfg.com : null;
-  $('#tncBtnSub').textContent = kt ? (on ? 'Running ' : 'Uses ') + kt : on ? 'Running with '+(TNC.conf||'direwolf.conf') : 'Uses '+($('#optConf').value||'direwolf.conf');
+  $('#tncBtnSub').textContent = kt ? (on ? 'Running with ' : 'Uses ') + kt : on ? 'Receiving and sending by radio' : 'Nothing is sent or heard by radio';
   $('#chipTnc').className = 'chip'+(on?' run':'');
-  $('#chipTnc span').textContent = on ? 'TNC running' : 'TNC stopped'; $('#chipTnc').title = on ? 'Stop the TNC' : 'Start the TNC';
+  $('#chipTnc span').textContent = on ? 'APRS running' : 'APRS stopped'; 
   $('#sendOff').style.display = on ? 'none' : '';
   $('#cfRestart').style.display = on && CF.savedSinceStart ? '' : 'none';
   renderFacts(); RAD.soon(); if (!on) RAD.keyed('aprs', false);
@@ -702,7 +702,7 @@ startHooks.push(j => {
   if (j.auto && TNC.restart) {
     TNC.restart.count++;
     if (typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss')
-      ERR.add('restarted', 'The KISS TNC stopped and was restarted', 'CommsUnit has started it again '+TNC.restart.count+(TNC.restart.count===1?' time':' times')+' since '+fmtTime(TNC.restart.since)+'. Check the TNC is plugged in and powered, and that no other program has its COM port.', '', 'Open TNC settings', () => { go('setup'); setTimeout(() => { const p = $('#tncPanel'); if (p) p.scrollIntoView({block:'start'}); }, 50); });
+      ERR.add('restarted', 'The KISS APRS stopped and was restarted', 'CommsUnit has started it again '+TNC.restart.count+(TNC.restart.count===1?' time':' times')+' since '+fmtTime(TNC.restart.since)+'. Check the TNC is plugged in and powered, and that no other program has its COM port.', '', 'Open TNC settings', () => { go('setup'); setTimeout(() => { const p = $('#tncPanel'); if (p) p.scrollIntoView({block:'start'}); }, 50); });
     else ERR.add('restarted', 'Dire Wolf lost the sound card and was restarted',
       'It has restarted itself '+TNC.restart.count+(TNC.restart.count===1?' time':' times')+' since '+fmtTime(TNC.restart.since)+'. '+AUDIO_LOST_WHY, TNC.restart.last||'', 'Show Dire Wolf\'s log', openDwLog);
   } else if (!j.auto) TNC.restart = null;
@@ -910,7 +910,7 @@ function prependPacket(p){
 }
 function rerenderTraffic(){
   RAD.chips();
-  const list = $('#trList'); list.innerHTML = '<div class="empty" id="trEmpty">'+(TNC.packets.length?(TNC.filter?'Nothing matches the filter.':'Nothing from this one yet.'):'Start the TNC. Decoded packets appear here, newest at the top.')+'</div>';
+  const list = $('#trList'); list.innerHTML = '<div class="empty" id="trEmpty">'+(TNC.packets.length?(TNC.filter?'Nothing matches the filter.':'Nothing from this one yet.'):'Start APRS. Decoded packets appear here, newest at the top.')+'</div>';
   TNC.packets.slice(0,300).reverse().forEach(prependPacket);
 }
 $('#trFilter').oninput = e => { TNC.filter = e.target.value.trim().toLowerCase(); rerenderTraffic(); };

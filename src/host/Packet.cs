@@ -374,7 +374,7 @@ namespace CommsUnit
         public bool Ready { get { var c = cmd; return closing == 0 && c != null && c.Connected && State != "error" && State != "stopped" && State != "starting" && State != "idle"; } }
         public int BeginProxy()
         {
-            if (!Ready) throw new Exception(Label + " on " + Name + " isn't running. Check Configuration > Connections.");
+            if (!Ready) throw new Exception(Label + " on " + Name + " isn't running. Check Configuration > Radios and feeds.");
             if (Connected) throw new Exception(Label + " on " + Name + " is in a session with " + Peer + ".");
             EndProxy();
             int p = Port + 100;
@@ -590,7 +590,7 @@ namespace CommsUnit
         {
             string ain = Connections.S(c, "adevIn"), aout = Connections.S(c, "adevOut");
             var sb = new StringBuilder();
-            sb.AppendLine("# Made by CommsUnit for the connection " + Name + ". Change it on Configuration > Connections, not here.");
+            sb.AppendLine("# Made by CommsUnit for the connection " + Name + ". Change it on Configuration > Radios and feeds, not here.");
             if (Devices.Fake && !Program.IsWindows) sb.AppendLine("ADEVICE UDP:" + (7360 + Index) + " null");   // tests
             else sb.AppendLine("ADEVICE " + Q(ain) + (aout.Length > 0 && aout != ain ? " " + Q(aout) : ""));
             sb.AppendLine("CHANNEL 0"); sb.AppendLine("MYCALL " + call);
@@ -1305,7 +1305,7 @@ namespace CommsUnit
                     KillCopy(); Prepare();   // one left open for its settings would still have the old ones
                     var k = CatPtt.ForConfig(Jobs.TncConfPath()); if (k == null || !k.CanTune) throw new Exception("The APRS radio needs CAT push to talk so CommsUnit can tune and key it for VARA.");
                     foreach (var l in DataLinks.All().Where(l => l.Kind == "fm" && (l.Port == VaraPort || l.Port + 1 == VaraPort || l.Port == VaraPort + 1)))
-                        throw new Exception("VARA FM on " + l.Name + " uses TCP port " + l.Port + ". Give the APRS radio's VARA FM another port in its settings, and the same port in Configuration > Connections.");
+                        throw new Exception("VARA FM on " + l.Name + " uses TCP port " + l.Port + ". Give the APRS radio's VARA FM another port in its settings, and the same port in Configuration > Radios and feeds.");
                     Jobs.StopTnc(); for (int i = 0; i < 100 && Jobs.TncRunning; i++) Thread.Sleep(100);
                     if (Jobs.TncRunning) throw new Exception("Dire Wolf didn't stop, so VARA can't have the sound card.");
                     Thread.Sleep(1000);   // the sound card and COM port are free a moment after Dire Wolf exits
@@ -1326,7 +1326,7 @@ namespace CommsUnit
                     Thread.Sleep(2500);
                 }
                 var cat = Jobs.AprsCat;
-                if (cat == null || !cat.CanTune) throw new Exception("The APRS radio's CAT control isn't running, so nothing was sent. Check the TNC is running.");
+                if (cat == null || !cat.CanTune) throw new Exception("The APRS radio's CAT control isn't running, so nothing was sent. Check APRS is running.");
                 if (!cat.Tune(mhz)) throw new Exception("The APRS radio wasn't tuned, so nothing was sent. " + (cat.TuneError ?? "Check its CAT settings."));
                 Thread.Sleep(1000);
                 return null;

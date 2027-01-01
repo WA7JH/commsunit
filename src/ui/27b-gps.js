@@ -13,7 +13,7 @@ const GPSF = {
     this.mini();
     if (was && was !== now && $('#connPanel') && $('#connPanel').offsetParent) this.recard();
     const c = r.clock, big = c.off != null && Math.abs(c.off) > 10000, bad = !big && c.off != null && Math.abs(c.off) > 1000 && r.cfg.clock === 'warn' && (this.on() || this.peersWith().length > 0); CLKN.show();
-    if (bad && !this.warned) { this.warned = true; toast('This computer\'s clock is ' + this.offText(c.off) + ', by ' + this.byText(c.src) + '. See Configuration, Connections, GPS.', true); } if (!bad) this.warned = false;
+    if (bad && !this.warned) { this.warned = true; toast('This computer\'s clock is ' + this.offText(c.off) + ', by ' + this.byText(c.src) + '. See Configuration, Radios and feeds, GPS.', true); } if (!bad) this.warned = false;
   },
   async set(o){ try { this.take(await api('/api/gpsfeed', o)); if ('com' in o || 'pi' in o) { CONN.render(); CFM.roll(); } return true; } catch(e){ toast(e.message, true); await this.load(); return false; } },
   // How often: every second while its window is open, every 2 seconds with a GPS, 5 with one on a Pi, else every 15 (a linked one may show up)
@@ -137,9 +137,9 @@ const GPSF = {
     $('#gpsSetT').textContent = on ? 'Set it from the GPS' : 'Set it from the shared GPS';
     $('#gpsClkSet').innerHTML = c.admin && d.cfg.clock === 'set' ? '<span style="color:var(--warn)">Windows didn\'t allow it: that takes administrator rights. CommsUnit has them when it runs as a Windows service. Otherwise, press Set the clock now and Windows asks you.</span>' : 'By itself, when it\'s more than half a second off. Needs administrator rights, which CommsUnit has as a Windows service.';
     $('#gpsSetNow').disabled = c.off == null;
-    $('#gpsShS').textContent = d.cfg.share ? 'They see where you are, live, with your speed and fix.' : 'Off: linked CommsUnits see only the place set under Station.';
+    $('#gpsShS').textContent = d.cfg.share ? 'They see where you are, live, with your speed and fix.' : 'Off: linked CommsUnits see only the place set under Basics.';
     const near = d.peers.filter(q => !q.gone); $('#gpsPeers').innerHTML = near.length ? near.map(p => { const g = p.gps, k = g && g.clk; return `<div class="gpeer"><b>${esc(p.name || p.call)}</b><span class="${k != null && Math.abs(k) > 1000 ? 'bad' : ''}">${k == null ? '' : 'Clock ' + this.offText(k)}</span><span>${g ? esc(this.peerLine(p)) : 'Runs an older CommsUnit'}</span><span>${g && k != null ? (g.clkSrc === 'own' ? 'By its own GPS' : 'By ' + esc(this.byText(g.clkSrc))) : ''}</span></div>`; }).join('') : '<p class="hint" style="margin:6px 0 0">No linked CommsUnits right now.</p>';
-    const f = $('#gpsFrom'), pos = d.cfg.posFrom === 'pi' ? '' : d.cfg.posFrom; $('#gpsFromBox').hidden = (on && d.cfg.follow) || (!shared.length && !pos); if (f !== document.activeElement) { f.innerHTML = '<option value="">No, use the place set under Station</option>' + (d.cfg.posFrom === 'pi' ? [{id:'pi', name:'No, use the Pi\'s position (set below)'}] : []).concat(shared, pos && !shared.some(p => p.id === d.cfg.posFrom) ? [{id:d.cfg.posFrom, name:(d.peers.find(p => p.id === d.cfg.posFrom) || {}).name || 'A CommsUnit that isn\'t linked now'}] : []).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''); f.value = d.cfg.posFrom; }
+    const f = $('#gpsFrom'), pos = d.cfg.posFrom === 'pi' ? '' : d.cfg.posFrom; $('#gpsFromBox').hidden = (on && d.cfg.follow) || (!shared.length && !pos); if (f !== document.activeElement) { f.innerHTML = '<option value="">No, use the place set under Basics</option>' + (d.cfg.posFrom === 'pi' ? [{id:'pi', name:'No, use the Pi\'s position (set below)'}] : []).concat(shared, pos && !shared.some(p => p.id === d.cfg.posFrom) ? [{id:d.cfg.posFrom, name:(d.peers.find(p => p.id === d.cfg.posFrom) || {}).name || 'A CommsUnit that isn\'t linked now'}] : []).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''); f.value = d.cfg.posFrom; }
   },
   live(d){
     const mv = d.fix && d.spd > 0; SKY.live(d);
@@ -148,12 +148,12 @@ const GPSF = {
     $('#gpsBcn').textContent = !d.cfg.follow ? 'Needs Follow me on the map.' : !d.cfg.smart ? 'Off: beacons go out on the usual schedule, from where you are.' : (mv ? 'Moving: every 1½ to 10 minutes by speed, and at each turn.' : 'Parked: every 30 minutes. More often once you move.') + ' It uses your position beacon under APRS, so that has to be on.';
     $('#gpsTrk').textContent = (d.cfg.track ? 'Recording' : 'Off') + (d.track.pts ? ': ' + fmtDist(d.track.km) + ', ' + d.track.pts + (d.track.pts === 1 ? ' point' : ' points') + ' today.' : '.') + ' Kept on this computer for 30 days.';
   },
-  piMoved(was){ if (was === 'pi' && this.d.cfg.posFrom !== 'pi') try { readStation(CF.text || ''); } catch(e){ QUIET(e); } },   // back to the place set under Station
+  piMoved(was){ if (was === 'pi' && this.d.cfg.posFrom !== 'pi') try { readStation(CF.text || ''); } catch(e){ QUIET(e); } },   // back to the place set under Basics
   add(port){ this.adding = true; CFM.show('radio'); CFM.openSection('GPS'); this.load().then(() => { this.render(); const s = $('#gpsCom'); if (port && [...s.options].some(o => o.value === port)) { s.value = port; s.dataset.touched = '1'; } s.focus(); }); }
 };
 $('#gpsCom').addEventListener('change', e => { e.target.dataset.touched = '1'; }); $('#gpsBaud').addEventListener('change', () => { $('#gpsCom').dataset.touched = '1'; });
 $('#gpsSave').onclick = async () => { const com = $('#gpsCom').value; if (!com) { toast('Pick the GPS\'s COM port first.', true); return; } if (await GPSF.set({com, baud:$('#gpsBaud').value})) { delete $('#gpsCom').dataset.touched; toast('GPS saved. The first fix can take a few minutes.'); GPSF.loop(); } };
-$('#gpsRemove').onclick = async () => { if (!await ASK.yes('Remove the GPS? The station goes back to the place set under Station. Your recorded tracks stay.')) return; if (await GPSF.set({com:''})) { delete $('#gpsCom').dataset.touched; try { readStation(CF.text || ''); } catch(e){ QUIET(e); } toast('GPS removed.'); } };
+$('#gpsRemove').onclick = async () => { if (!await ASK.yes('Remove the GPS? The station goes back to the place set under Basics. Your recorded tracks stay.')) return; if (await GPSF.set({com:''})) { delete $('#gpsCom').dataset.touched; try { readStation(CF.text || ''); } catch(e){ QUIET(e); } toast('GPS removed.'); } };
 $('#gpsPanel').addEventListener('change', async e => {
   const k = e.target.dataset.gps; if (k) { const on = e.target.checked; await GPSF.set({[k]:on}); if (k === 'follow' && !on) try { readStation(CF.text || ''); } catch(x){ QUIET(x); } }
   else if (e.target.name === 'gpsClock') await GPSF.set({clock:e.target.value});

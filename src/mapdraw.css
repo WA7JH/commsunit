@@ -97,11 +97,11 @@
 .aprs.me .medot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#62C6D3;border:3px solid #E4ECF0;box-sizing:border-box}
 #mapBox.nolabels .aprs.me .lab{display:none}
 .aprs.stale{opacity:.45}
-.fhead .st{font-size:12.5px;color:var(--muted)}
+.fhead .st{font-size:13px;color:var(--muted)}
 .fper .fb{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 .wxlist .st{display:flex;flex-direction:column;gap:2px}
 .wxlist .st .c{font-family:var(--mono);font-weight:600}
-.wxlist .st .p{font-size:12px;font-weight:400;color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.wxlist .st .p{font-size:13px;font-weight:400;color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis}
 @keyframes ac-camp{0%,100%{transform:none}25%{transform:scale(.9,1.12) skewX(-4deg)}50%{transform:scale(1.06,.9)}75%{transform:scale(.94,1.08) skewX(5deg)}}
 @keyframes ac-campglow{50%{opacity:.18}}
 @keyframes tw-red{0%,30%{opacity:1}31%,100%{opacity:.06}}

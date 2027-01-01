@@ -46,7 +46,7 @@ The setup guide opens by itself the first time:
 
 ![The first-time setup guide, step 1: what the station is for](images/setup-wizard.jpg)
 
-Run it again any time from **Configuration > Run first-time setup**.
+Run it again any time from **Configuration > This computer > First-time setup**.
 
 ### Check that it works
 
@@ -63,7 +63,7 @@ Run it again any time from **Configuration > Run first-time setup**.
 
 ### Add the internet (optional)
 
-**Configuration > Connections > Add a connection:**
+**Configuration > Radios and feeds > Add a connection:**
 
 - **Internet, receive only:** APRS traffic around you on the map. No passcode needed.
 - **Internet, send and receive:** also sends your position, objects and messages. **Generate from my callsign** works out the APRS-IS passcode for your licensed call.
@@ -72,7 +72,7 @@ Without internet, CommsUnit keeps working by radio and uses the maps it has save
 
 ### Name your connections
 
-In **Configuration > Connections**, click **Rename** on the APRS card and give it a name you'll recognize, like `Shack 2m`. Every radio you add gets its own name too, and that's how CommsUnit shows it everywhere.
+In **Configuration > Radios and feeds**, click **Rename** on the APRS card and give it a name you'll recognize, like `Shack 2m`. Every radio you add gets its own name too, and that's how CommsUnit shows it everywhere.
 
 ### Next steps
 
@@ -80,13 +80,13 @@ In **Configuration > Connections**, click **Rename** on the APRS card and give i
 | --- | --- |
 | Send an APRS message or use WLNK-1, SMS, WXBOT | **Messages** |
 | Put a shelter or road closure on the map | **Map > Add object** |
-| See aircraft or ships | **Configuration > Connections > Add a connection** (Aircraft, Ships or SDR receiver) |
+| See aircraft or ships | **Configuration > Radios and feeds > Add a connection** (Aircraft, Ships or SDR receiver) |
 | Fill in and send ICS forms and Winlink's forms | **Forms** |
 | Link with other CommsUnits | [Link your stations](#2-link-your-stations) |
-| Show the map on a TV, Roku or screen saver | **Configuration > Station > Share the map** |
-| Run unattended as a Windows service | **Configuration > Station > Windows service** |
+| Show the map on a TV, Roku or screen saver | **Configuration > This computer > Share the map** |
+| Run unattended as a Windows service | **Configuration > This computer > Windows service** |
 
-Updates install themselves: when one is ready an amber **Update** chip appears at the top. Your settings live in `%LOCALAPPDATA%\CommsUnit`, and **Configuration > Backup and restore** saves them.
+Updates install themselves: when one is ready an amber **Update** chip appears at the top. Your settings live in `%LOCALAPPDATA%\CommsUnit`, and **Configuration > This computer > Backup and restore** saves them.
 
 ---
 
@@ -165,7 +165,7 @@ A **Backup Control Station** is chosen automatically. If the Control Station can
 - When someone requests it, click **Release Control Station**.
 - Leaving the network? **Sign off** passes the Control Station to the backup.
 - The Control Station is remembered across a restart. A Control Station that comes back after a takeover doesn't grab it back; it can request it.
-- An **unattended station** (Configuration > Station > Windows service) hands the Control Station over by itself when another station asks.
+- An **unattended station** (Configuration > This computer > Windows service) hands the Control Station over by itself when another station asks.
 
 ---
 
@@ -175,14 +175,14 @@ A **Backup Control Station** is chosen automatically. If the Control Station can
 
 ### Set it up once
 
-1. Open **Configuration > Winlink** (or **Settings** on the Winlink page).
+1. Open **Configuration > APRS and Winlink** (or **Settings** on the Winlink page).
 2. **Winlink account:** your callsign with no SSID, such as `WA7JH`.
 3. **Password:** type it and **Save password**. It is encrypted on this computer and never shown, shared or backed up.
 4. **Tactical addresses:** your group's, such as `KARS-EOC`. Mail to them is fetched too.
 5. **Download Pat.** Then **Save**.
 6. On the **Winlink** page: **Send as**, and **Connect every** (15 minutes is a good start).
 
-![Configuration > Winlink](images/winlink-settings.jpg)
+![Configuration > APRS and Winlink](images/winlink-settings.jpg)
 
 ### Send and receive
 
@@ -192,11 +192,11 @@ A **Backup Control Station** is chosen automatically. If the Control Station can
 
 ### Send and receive by radio
 
-1. Set up the radio in **Configuration > Connections > Add a connection > Winlink or Packet**. Pick Winlink, then your radio and how it connects. CommsUnit finds its sound card and ports, and **Test** checks it hears and transmits. Tick packet, VARA FM or VARA HF at the end.
+1. Set up the radio in **Configuration > Radios and feeds > Add a connection > Winlink or Packet**. Pick Winlink, then your radio and how it connects. CommsUnit finds its sound card and ports, and **Test** checks it hears and transmits. Tick packet, VARA FM or VARA HF at the end.
 2. On the Winlink page, choose it under **Send/receive by**, then click **Choose gateway**. The nearest gateways for that mode are listed with their dial frequency and how your last session went.
 3. Tune the radio to the gateway's frequency and click **Connect**. Pat sends your outbox and fetches your mail.
 
-Packet needs the TNC running. CommsUnit keys the radio for VARA, as it does for its own sessions.
+Packet needs APRS running. CommsUnit keys the radio for VARA, as it does for its own sessions.
 
 ### Let CommsUnit pick the way
 
@@ -204,9 +204,9 @@ On the Winlink page, **Send/receive by** is **Automatic** to start with: the int
 
 ### When the internet is down
 
-Before an event, add your group's **Message Pickup Stations** in Configuration > Winlink (HF gateways that hold your mail by radio when the internet is gone). Offline, Automatic tries them radio-only; by hand, tick **Radio-only** in the gateway list. To reach another station directly, type its callsign and **Connect** (peer-to-peer). On any ICS form, **Send by Winlink** sends it as a message with the form attached.
+Before an event, add your group's **Message Pickup Stations** in Configuration > APRS and Winlink (HF gateways that hold your mail by radio when the internet is gone). Offline, Automatic tries them radio-only; by hand, tick **Radio-only** in the gateway list. To reach another station directly, type its callsign and **Connect** (peer-to-peer). On any ICS form, **Send by Winlink** sends it as a message with the form attached.
 
-Only one radio? In Configuration > Connections, on the APRS card, tick **Winlink packet too** or **Winlink VARA FM too**. On a KISS or Bluetooth TNC (UV-PRO, Mobilinkd, TH-D74/D75), **Winlink packet too** works with the radio tuned by hand: CommsUnit tells you when and where. CommsUnit pauses APRS for the session, tunes the radio to the gateway and back, then turns APRS on again.
+Only one radio? In Configuration > Radios and feeds, on the APRS card, tick **Winlink packet too** or **Winlink VARA FM too**. On a KISS or Bluetooth TNC (UV-PRO, Mobilinkd, TH-D74/D75), **Winlink packet too** works with the radio tuned by hand: CommsUnit tells you when and where. CommsUnit pauses APRS for the session, tunes the radio to the gateway and back, then turns APRS on again.
 
 ### When a Control Station is running
 

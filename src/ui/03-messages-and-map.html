@@ -1,6 +1,6 @@
 <!-- ======================================================= MESSAGES -->
 <section data-page="chat" data-title="CommsUnit chat" data-sub="Typed messages between the operators at linked CommsUnits">
-  <div id="chatOff" class="note tip" style="display:none">CommsUnit chat works between linked CommsUnits. Turn on linking and pair with another station in Configuration, Connections.</div>
+  <div id="chatOff" class="note tip" style="display:none">CommsUnit chat works between linked CommsUnits. Turn on linking and pair with another station in Configuration, Radios and feeds.</div>
   <div class="msgwrap">
     <div class="convs"><div id="chatConvs"></div></div>
     <div class="thread">
@@ -60,7 +60,7 @@
 </section>
 <section data-page="messages" data-title="Messages" data-sub="APRS messages to and from your callsign">
   <div class="demohide note tip">Messages are hidden in Demo Mode, so private conversations stay private. <button class="btn sm" id="demoShowMsgs" type="button" style="margin-left:8px">Show messages</button></div>
-  <div id="msgOff" class="note warn" style="display:none">No APRS radio is running here or at a linked CommsUnit. Start the TNC from Station to send and receive messages.</div>
+  <div id="msgOff" class="note warn" style="display:none">No APRS radio is running here or at a linked CommsUnit. Start APRS from Station to send and receive messages.</div>
   <div class="msgwrap">
     <div class="convs">
       <div style="padding:10px;border-bottom:1px solid var(--line)"><div class="inline"><input id="msgNewTo" aria-label="Callsign to message" placeholder="Callsign, e.g. N7ABC-9"><button class="btn sm primary" id="msgNew">New</button></div><div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" id="svcOpen" style="flex:1">APRS services…</button><button class="btn sm" id="groupsOpen" style="flex:1">Groups</button><button class="btn sm" id="blnOpen" style="flex:1">Bulletins <span class="cnt" id="blnCnt"></span></button></div></div>
@@ -172,7 +172,7 @@
   <details class="small" id="shKeyBox" style="margin-top:6px;display:none"><summary class="muted">Ship colors</summary><div class="ackey" id="shKey"></div></details>
   <div class="panel" id="objPanel" style="margin-top:12px">
     <h2 class="cfg-tog" id="objPanelH" title="Roll up or open">My objects <span class="act"><button class="btn sm" id="objSendAll" type="button" hidden title="Send every object now, a few seconds apart">Send all now</button><button class="btn sm ghost" id="objExport" type="button">Export CSV</button><button class="btn sm ghost" id="objImport" type="button">Import CSV…</button><input type="file" id="objFile" aria-label="Objects file (CSV)" accept=".csv,text/csv,text/plain" style="display:none"></span></h2>
-    <p class="hint" style="margin-top:-4px">Objects you place are sent on the air with your callsign, then repeated on a schedule while the TNC runs, even with this window closed. Stations and APRS-IS gateways that hear them put them on everyone's map. Drag an object on the map to move it.</p>
+    <p class="hint" style="margin-top:-4px">Objects you place are sent on the air with your callsign, then repeated on a schedule while APRS runs, even with this window closed. Stations and APRS-IS gateways that hear them put them on everyone's map. Drag an object on the map to move it.</p>
     <div class="note tip small" id="objCallLine" hidden style="margin-bottom:8px"></div>
     <div id="objReqs"></div>
     <div id="objList"></div>

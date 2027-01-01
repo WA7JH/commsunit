@@ -9,10 +9,7 @@ const PURPOSE = {
   has(...k){ const l = this.list(); return !l.length || k.some(x => l.includes(x)); },
   shows(group){ return this.all || !this.GROUPS[group] || this.has(...this.GROUPS[group]); },
   async set(l){ try { APPSET = await api('/api/settings', {purpose:l.join(',')}); } catch(e){ toast(e.message, true); } this.render(); },
-  render(){ const n = $('#cfgNav'); if (!n) return; let b = $('#cfgPurpose'); if (!b) { b = document.createElement('div'); b.id = 'cfgPurpose'; b.className = 'small muted'; b.style.padding = '10px'; n.appendChild(b); b.addEventListener('click', e => { if (e.target.closest('#cfgPurBtn')) this.ask(); }); b.addEventListener('change', e => { if (e.target.id === 'cfgAll') { this.all = e.target.checked; try { localStorage.setItem('dws.cfgAll', this.all ? '1' : '0'); } catch(x){} this.groups(); } }); }
-    const l = this.list(); b.innerHTML = (l.length ? 'Set up for: ' + l.map(x => esc(this.NAMES[x])).join(', ') + '.<label class="check" style="margin:8px 0"><input type="checkbox" id="cfgAll" data-nosave' + (this.all ? ' checked' : '') + '> Show everything</label>' : '') + '<button class="btn sm ghost" type="button" id="cfgPurBtn">' + (l.length ? 'Change what it\'s for' : 'Show only what I use…') + '</button>'; this.groups(); },
-  // sections that aren't for this station step aside; one you're in, or that a search or a button opens, still shows
-  groups(){ $$('#cfgNav .cfgitem').forEach(b => { b.hidden = !this.shows(b.dataset.cfg) && !b.classList.contains('on'); }); },
+  render(){ },   // 3.91.0: Configuration is short enough to show everything
   ask(){ WIZ.open(true); }
 };
 const WIZ = {
@@ -23,7 +20,7 @@ const WIZ = {
   left(){
     const l = this.picked(), rows = [];
     if (l.includes('winlink')) rows.push(['Winlink', 'Your Winlink password, and the program that carries the mail.', 'wl']);
-    if (l.includes('map')) rows.push(['Aircraft and ships', 'Where they come from: Sky Harbor on your network, or a receiver on this computer.', 'radio'], ['Share the map or use a Roku', 'Show this map on another screen.', 'station']);
+    if (l.includes('map')) rows.push(['Aircraft and ships', 'Where they come from: Sky Harbor on your network, or a receiver on this computer.', 'radio'], ['Share the map or use a Roku', 'Show this map on another screen.', 'pc']);
     if (l.includes('net')) rows.push(['Other CommsUnits', 'Link this station with the others.', 'link']);
     $('#wLeft').innerHTML = rows.map(x => `<div class="conn-card" style="margin-bottom:8px;display:flex;gap:12px;align-items:center"><div style="flex:1"><b>${esc(x[0])}</b><div class="small muted">${esc(x[1])}</div></div><button class="btn sm" type="button" data-wleft="${x[2]}">Open</button></div>`).join('');
   },
@@ -72,7 +69,7 @@ const WIZ = {
     const at = this.order.indexOf(n); $('#wizDots').innerHTML = this.order.map((_, i) => `<i class="${i < at ? 'done' : i === at ? 'on' : ''}"></i>`).join('');
     $('#wBack').style.visibility = at > 0 ? '' : 'hidden'; if (n === 6) this.left();
     $('#wNext').textContent = this.justPurpose ? 'Save' : at === this.order.length - 1 && n !== 2 ? 'Finish' : n===2 ? 'Save and continue' : 'Next';
-    if (n===3) { $('#wHeard').textContent = ''; $('#wStart').textContent = TNC.running ? 'Restart the TNC' : 'Start the TNC'; }
+    if (n===3) { $('#wHeard').textContent = ''; $('#wStart').textContent = TNC.running ? 'Restart APRS' : 'Start APRS'; }
   },
   async next(){
     if (this.step===5) {
@@ -83,7 +80,7 @@ const WIZ = {
     if (this.step===0) {
       const c = this.callOut();
       if (!/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(c) || !/\d/.test(c)) { toast('Enter your callsign, like N0CALL.', true); $('#wCall').focus(); return; }
-      $('#cMYCALL').value = c; formToText();
+      $('#cMYCALL').value = c; formToText(); BASICS.fill();
     }
     if (this.step===1) {
       const k = this.connKind();
@@ -126,8 +123,8 @@ $('#wStart').onclick = async () => {
   $('#wStart').disabled = true;
   if (TNC.running) await restartTnc(); else await startTnc();
   const st = await tncReady(30000);
-  $('#wStart').disabled = false; $('#wStart').textContent = 'Restart the TNC';
-  $('#wHeard').textContent = st === 'ready' ? 'Running. Stations heard: ' + Object.keys(TNC.heard).length : st === 'slow' ? 'Running, still opening its ports…' : 'The TNC stopped right after starting. ' + startProblem();
+  $('#wStart').disabled = false; $('#wStart').textContent = 'Restart APRS';
+  $('#wHeard').textContent = st === 'ready' ? 'Running. Stations heard: ' + Object.keys(TNC.heard).length : st === 'slow' ? 'Running, still opening its ports…' : 'APRS stopped right after starting. ' + startProblem();
   $('#wErr').innerHTML = $('#errCards').innerHTML;
 };
 $('#wTx').onclick = () => holdToggle($('#wTxMode'));

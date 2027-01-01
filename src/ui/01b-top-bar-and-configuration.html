@@ -1,0 +1,20 @@
+/* 3.91.0: one status button, and Configuration in rows */
+.top .sub{display:none}#topChips .chip{padding:9px 15px;font-size:14px;color:#E6EDF5;background:var(--panel);border-color:var(--line2);min-height:38px}#topChips .nightbtn{padding:9px 12px}
+#topChips .chip[hidden],#chipParts{display:none}
+#topChips .statbtn{border:2px solid #45D0B0;color:#7BE3CB;font-weight:700;cursor:pointer}#topChips .statbtn.prob{background:#F0B03C;border-color:#F0B03C;color:#1F1400}.stic{font-weight:800}
+#topChips .modebtn.inc{border-color:#FFB066;color:#FFC48A}
+body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:none}
+#statMenu{position:fixed;z-index:1600;width:420px;max-width:calc(100vw - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.55);padding:6px 14px 10px}#statMenu[hidden]{display:none}
+.strow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.strow>div{flex:1;min-width:0}.strow b{display:block;font-size:14.5px}.strow div>span{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}.strow.bad b,.strow.bad div>span{color:#FFC46B}.strow .btn{flex:none}
+.stfoot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:10px;font-size:13px;color:var(--muted)}
+#cfBar{display:none;gap:10px;margin:0}#cfBar.need,#cfBar.chg{display:flex}section>#cfBar{margin:0 0 12px}#cfTabs{display:none}#cfTabs.on{display:flex;clear:both}.cfgwrap{grid-template-columns:232px minmax(0,1fr);gap:22px;clear:both}
+.cfgnav{background:none;border:0;padding:0;top:8px}.cfgnav .l{margin:0 0 4px}.cfgnav input{margin:0 0 12px;width:100%}.cfgnav .cfgitem{border-left:0;border-radius:9px;padding:10px 14px}.cfgnav .cfgitem b{font-size:15px;font-weight:500}.cfgnav .cfgitem.on b{font-weight:700}.cfgitem[hidden]{display:none}
+#cfgHead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;position:sticky;top:0;z-index:30;background:var(--chassis);padding:2px 0 12px}#cfgHead>*{grid-column:1}#cfgHead #cfBar{grid-column:2;grid-row:1/span 2;flex-direction:row-reverse}.cfgt{font-size:20px;font-weight:700}#cfgHead p{margin:4px 0 0;color:var(--muted)}
+#cfForm .panel.cfg-rolled{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:13px 18px;margin:0 0 8px}#cfForm .panel.cfg-rolled>h2{margin:0;font-size:15.5px;grid-column:1}#cfForm .panel.cfg-rolled>h2 .act{display:none}#cfForm .panel.cfg-rolled>.cfg-sum{grid-column:1;font-size:13.5px;overflow-wrap:anywhere}#cfForm .panel.cfg-rolled>.cfg-open{display:inline-flex!important;grid-column:2;grid-row:1/span 2}
+.panel.cfg-rolled>h2.cfg-tog:before{content:none}#cfForm .panel:not(.cfg-rolled)>.cfg-open{display:block;margin:14px 0 0 auto}.cfg-open[hidden]{display:none!important}#cfgHits .panel{margin:0 0 8px}
+.bzrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:14px}.bzrow input,.bzrow select{font-size:16px;padding:10px 12px;width:100%}.bzair{background:var(--well);border-radius:9px;padding:11px 14px;margin:14px 0 8px}
+.cc-aprs{margin-top:8px;border-top:1px solid var(--line);padding-top:4px}.cc-aprs>div{display:flex;align-items:center;gap:10px;padding:4px 0}.cc-aprs b{flex:0 0 150px;font-size:13.5px}.cc-aprs span{flex:1;min-width:0;color:var(--muted);font-size:13.5px}.conn-card.rolled .cc-aprs{display:none}
+@media (max-width:900px){.cfgwrap{grid-template-columns:minmax(0,1fr)}.cfgnav .cfgitem span{display:none}.cfgnav .cfgitem{padding:8px 12px}}@media (max-width:620px){.bzrow{grid-template-columns:minmax(0,1fr)}.cc-aprs>div{flex-wrap:wrap}.cc-aprs b{flex-basis:100%}#topChips .chip{padding:8px 11px;font-size:13px;min-height:36px}}
+@media (max-width:620px){.fields,.fields.roomy{grid-template-columns:minmax(0,1fr)!important}.panel h2{flex-wrap:wrap}.panel h2 .act{max-width:100%;flex-wrap:wrap;margin-left:0}#connAdd{min-width:0!important;width:100%!important;max-width:100%}main .btn{white-space:normal}main .mono,main code{overflow-wrap:anywhere}main .tbl{display:block;overflow-x:auto}}
+.traffic>h2{flex-wrap:wrap;gap:8px}
+#cfBar .unsaved~#cfState{display:none}

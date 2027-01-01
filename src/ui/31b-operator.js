@@ -4,7 +4,7 @@ const OPR = {
   get op(){ return (this.st || {}).op || null; },
   POS:['Communications Unit Leader', 'Communications Technician', 'Radio Operator', 'Message Center Manager', 'Incident Commander', 'Planning Section Chief', 'Logistics Section Chief', 'Operations Section Chief', 'Shelter Manager', 'Public Information Officer', 'Safety Officer', 'Liaison Officer'],
   init(){
-    $('#nightBtn').insertAdjacentHTML('beforebegin', '<span class="modesw" role="group" aria-label="What CommsUnit is being used for"><button type="button" data-mode="home">Personal use</button><button type="button" data-mode="incident">Incident</button></span><button class="chip" id="chipOp" type="button" title="Who is at the keyboard"><i></i><span>Sign in</span></button>');
+    $('#nightBtn').insertAdjacentHTML('beforebegin', '<button class="chip modebtn" id="modeBtn" type="button">Personal use</button><button class="chip" id="chipOp" type="button" title="Who is at the keyboard"><i></i><span>Sign in</span></button>');
     $('header.top').insertAdjacentHTML('afterend', '<div id="incBar" hidden></div>');
     $('#clockMenu').insertAdjacentHTML('beforebegin', '<div class="note warn" id="whyBar" role="status" hidden style="margin:0;border-radius:0"></div><div class="note bad" id="overBar" role="status" hidden style="margin:0;border-radius:0;font-weight:700;text-align:center;background:#7A1712;color:#fff"></div><div class="note warn" id="heldBar" role="status" hidden style="margin:0;border-radius:0"></div>');
     document.body.insertAdjacentHTML('beforeend', `<dialog id="opDlg" class="offdlg opdlg" aria-labelledby="opT"><form id="opForm" method="dialog"></form></dialog>

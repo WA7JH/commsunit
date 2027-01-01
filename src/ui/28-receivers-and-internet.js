@@ -19,8 +19,8 @@ const SDRUI = {
         <div class="field"><label class="l" for="apsPpm">Correction (ppm)</label><input id="apsPpm" class="mono" value="${a.ppm || 0}" inputmode="numeric"></div>
       </div>
       <span class="hint">144.390 MHz in North America; 144.800 in Europe, Africa and Russia; 145.175 in Australia; 144.640 in China. Leave the gain empty for automatic.</span>
-      <div class="row" style="gap:8px;margin-top:10px;align-items:center"><button class="btn primary save" id="apsSave" type="button">Save</button>${tool === 'ready' ? '' : `<button class="btn" id="apsGet" type="button" ${tool.startsWith('downloading') ? 'disabled' : ''}>Download rtl_fm</button>`}<span class="small">${toolLine} ${a.on ? (a.running ? '<b style="color:var(--green)">Listening.</b>' : 'Start the TNC to listen.') : ''}</span></div>
-      <div class="small muted" style="margin-top:4px">rtl_fm comes from rtlsdrblog/rtl-sdr-blog on GitHub, which also runs the RTL-SDR Blog V4. RTL-SDRs only; the SDR needs the WinUSB driver (Install driver under SDR receivers). The TNC restarts to use a change.</div>
+      <div class="row" style="gap:8px;margin-top:10px;align-items:center"><button class="btn primary save" id="apsSave" type="button">Save</button>${tool === 'ready' ? '' : `<button class="btn" id="apsGet" type="button" ${tool.startsWith('downloading') ? 'disabled' : ''}>Download rtl_fm</button>`}<span class="small">${toolLine} ${a.on ? (a.running ? '<b style="color:var(--green)">Listening.</b>' : 'Start APRS to listen.') : ''}</span></div>
+      <div class="small muted" style="margin-top:4px">rtl_fm comes from rtlsdrblog/rtl-sdr-blog on GitHub, which also runs the RTL-SDR Blog V4. RTL-SDRs only; the SDR needs the WinUSB driver (Install driver under SDR receivers). APRS restarts to use a change.</div>
       <details style="margin-top:8px"><summary class="small muted">rtl_fm output</summary><div class="sdrlog" style="display:block">${esc((this.st.tail.aprs || []).join('\n')) || 'Nothing yet.'}</div><div class="small muted mono" style="margin-top:4px">rtl_fm ${esc(a.args)}</div></details>`;
     $('#apsSave').onclick = async () => {
       const f = parseFloat($('#apsFreq').value), g = $('#apsGain').value.trim(), ppm = parseInt($('#apsPpm').value || '0', 10);
@@ -31,7 +31,7 @@ const SDRUI = {
       if (on && d && !d.ok) { toast('That SDR needs its driver first: Install driver under SDR receivers on this computer.', true); return; }
       try {
         await api('/api/sdr', {action:'setAprs', ...(+$('#apsDev').value >= 0 ? {index:+$('#apsDev').value} : {}), freq:f.toFixed(3), gain:g, ppm, on});
-        toast(on ? 'Saved. The TNC now listens with the SDR (start or restart it to use the change).' : 'Saved. APRS from an SDR is off.');
+        toast(on ? 'Saved. APRS now listens with the SDR (start or restart it to use the change).' : 'Saved. APRS from an SDR is off.');
       } catch(e){ toast(e.message, true); }
       this.load();
     };
@@ -290,7 +290,7 @@ const ISF = {
   onStatus(ev){ this.state = ev.state; this.detail = ev.detail; if (ISTX.st) { ISTX.st.verified = !!ev.verified; ISTX.st.state = ev.state; ISTX.st.server = ev.detail; ISTX.st.lic = ev.lic || ''; ISTX.st.licBlock = ev.licBlock || ''; ISTX.show(); } if (typeof CONN !== 'undefined') CONN.render(); if (!MAP.placing) MAP.note(); },
   noteText(){
     if (!this.want()) return '';
-    if (!this.needed()) return 'APRS-IS isn\'t set up. To see it on the map, add an Internet connection in Configuration, Connections.';
+    if (!this.needed()) return 'APRS-IS isn\'t set up. To see it on the map, add an Internet connection in Configuration, Radios and feeds.';
     return this.state==='connected' ? 'APRS-IS: receiving from server '+this.detail+'.' : this.state==='connecting' ? 'APRS-IS: connecting…' : this.state==='error' ? 'APRS-IS: '+this.detail+'. Trying again shortly.' : this.state==='noloc' ? 'APRS-IS needs your station\'s location. Set it under Beacon in Configuration.' : '';
   }
 };

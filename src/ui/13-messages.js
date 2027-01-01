@@ -65,7 +65,7 @@ const MSG = {
     to = to.toUpperCase().trim(); text = text.replace(/[|~{]/g,'').slice(0,67);
     if (!MY.call) { toast('Set your callsign in Configuration first.', true); return; }
     const via = this.via(to);
-    if (via === 'rf' && !RFON()) { toast('No APRS radio is running here or at a linked CommsUnit. Start the TNC, or choose Send by internet.', true); return; }
+    if (via === 'rf' && !RFON()) { toast('No APRS radio is running here or at a linked CommsUnit. Start APRS, or choose Send by internet.', true); return; }
     const queueForNet = this.isNet(via) && !NET.online && this.st_txOn();   // set up for the internet, but it's down: queue it
     if (this.isNet(via) && !ISTX.ready() && !queueForNet) { toast('Turn on Transmit to APRS-IS in Configuration first.', true); if (via === 'is') return; }
     const no = String(this.nextNo++ % 1000 || this.nextNo++);
@@ -296,7 +296,7 @@ const SVC = {
     const d = this.defs.find(x => x.id===this.cur); if (!d) return; const v = this.vals();
     d.fields.forEach(f => { const el = document.querySelector(`#svcForm [data-f="${f.k}"]`); if (el) el.style.display = !f.when || f.when(v) ? '' : 'none'; });
     const via = $('#svc_via').value;
-    $('#svcViaNote').textContent = d.inet && via==='rf' ? 'This service lives on the internet side of APRS. By radio it only works if a nearby IGate passes messages both ways.' : via!=='rf' && !ISTX.ready() ? 'Internet sending isn\'t set up: turn on Transmit to APRS-IS in Configuration.' : via!=='is' && !RFON() ? 'The TNC isn\'t running; start it from Station to send by radio.' : '';
+    $('#svcViaNote').textContent = d.inet && via==='rf' ? 'This service lives on the internet side of APRS. By radio it only works if a nearby IGate passes messages both ways.' : via!=='rf' && !ISTX.ready() ? 'Internet sending isn\'t set up: turn on Transmit to APRS-IS in Configuration.' : via!=='is' && !RFON() ? 'APRS isn\'t running; start it from Station to send by radio.' : '';
     const r = d.build(v);
     $('#svcSends').innerHTML = typeof r === 'string' ? '' : `Sends to <b class="mono">${esc(r.to)}</b>: ${r.texts.map(t => `<span class="mono">${esc(t)}</span>`).join(' → ')}`;
     $('#svcFormState').className = 'state'; $('#svcFormState').textContent = typeof r === 'string' && Object.values(v).some(x => x) ? r : '';
@@ -306,7 +306,7 @@ const SVC = {
     const r = d.build(this.vals()); if (typeof r === 'string') { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = r; return; }
     const via = $('#svc_via').value;
     if (via==='is' && !ISTX.ready()) { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = 'Turn on Transmit to APRS-IS in Configuration first, or choose Radio.'; return; }
-    if (via==='rf' && !RFON()) { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = 'No APRS radio is running here or at a linked CommsUnit. Start the TNC, or choose Internet.'; return; }
+    if (via==='rf' && !RFON()) { $('#svcFormState').className = 'state bad'; $('#svcFormState').textContent = 'No APRS radio is running here or at a linked CommsUnit. Start APRS, or choose Internet.'; return; }
     MSG.conv(r.to).via = via; MSG.save();
     this.close(); CMD.closeForm(); go('messages'); MSG.cur = r.to; MSG.render();
     if (r.after) try { r.after(); } catch(e){ QUIET(e); }
@@ -409,13 +409,13 @@ const WL = {
       if (!trigger) { this.note('WLNK-1 asked for a login (' + ch + ') but nothing was sent to it in the last 5 minutes; not answered'); return; }
       let r; try { r = await api('/api/winlink', {action:'answer', challenge:ch}); } catch(e){ this.note('login answer failed: ' + e.message); toast('Winlink login: '+e.message, true); return; }
       if (r.dup) return;   // another window already answered it
-      if (r.noPassword) { toast('WLNK-1 asks for your Winlink password. Save it in Configuration > Winlink and CommsUnit answers from then on.', true); return; }
+      if (r.noPassword) { toast('WLNK-1 asks for your Winlink password. Save it in Configuration > APRS and Winlink and CommsUnit answers from then on.', true); return; }
       const got = new Promise(res => { this.waiter = res; setTimeout(() => { if (this.waiter === res) { this.waiter = null; res(null); } }, 45000); });
       await MSG.send('WLNK-1', r.response); const it = c.items.at(-1); if (it) { it.login = true; MSG.save(); MSG.render(); }
       const end = performance.now() + 4*60e3; while (it && it.status !== 'ok' && it.status !== 'fail' && performance.now() < end) await new Promise(res => setTimeout(res, 1000));
       if (!it || it.status !== 'ok') { this.note('the login answer to WLNK-1 was not delivered'); return; }
       const reply = await got;
-      if (reply && /invalid/i.test(reply)) { toast('WLNK-1 didn\'t accept the login. Check your Winlink password in Configuration > Winlink.', true); this.interrupted = null; return; }
+      if (reply && /invalid/i.test(reply)) { toast('WLNK-1 didn\'t accept the login. Check your Winlink password in Configuration > APRS and Winlink.', true); this.interrupted = null; return; }
       this.note('logged in to WLNK-1' + (this.interrupted ? '; sending the held message again' : ''));
       this.hold = false;
       await new Promise(res => setTimeout(res, 2000));
@@ -547,7 +547,7 @@ const GROUPS = {
   saveMine(j){ try { localStorage.setItem('dws.ans', JSON.stringify(j)); } catch(e){ QUIET(e); } },
   dir(){ let d = []; try { d = JSON.parse(localStorage.getItem('dws.grpDir')||'[]'); } catch(e){ QUIET(e); } return this.known.concat(d.map(x => [x[0], x[1]||'Added by you', true])); },
   via(){ return ISTX.ready() ? 'is' : 'rf'; },
-  can(){ if (ISTX.ready() || RFON()) return true; toast('Turn on Transmit to APRS-IS in Configuration (or start the TNC) to reach the group servers.', true); return false; },
+  can(){ if (ISTX.ready() || RFON()) return true; toast('Turn on Transmit to APRS-IS in Configuration (or start APRS) to reach the group servers.', true); return false; },
   ask(server, text){ MSG.conv(server).via = this.via(); MSG.save(); return MSG.send(server, text); },
   open(){ $('#groupsDlg').classList.add('show'); this.render(); },
   close(){ $('#groupsDlg').classList.remove('show'); },

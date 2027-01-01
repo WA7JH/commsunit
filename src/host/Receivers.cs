@@ -395,7 +395,7 @@ namespace CommsUnit
         public static void Feed(Process dw, int jobId)
         {
             string exe = Sdr.ExePath("rtlfm");
-            if (exe == null) throw new Exception("rtl_fm isn't downloaded yet (Configuration > Connections > APRS from an SDR).");
+            if (exe == null) throw new Exception("rtl_fm isn't downloaded yet (Configuration > Radios and feeds > APRS from an SDR).");
             var psi = new ProcessStartInfo(exe, RtlArgs()) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(exe) };
             var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
             p.ErrorDataReceived += (s, e) => { if (e.Data == null) return; lock (gate) { tail.Enqueue(e.Data); while (tail.Count > 40) tail.Dequeue(); } };

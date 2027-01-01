@@ -42,10 +42,6 @@
   </div>
   <div class="foot">
     <button class="btn sm" id="fbBtn" type="button" data-issue="problem" title="Report a problem or suggest a feature">Feedback</button>
-    <div style="height:10px"></div>
-    <div>Dire Wolf folder</div>
-    <div id="toolDirLabel" class="mono" style="color:var(--muted)"></div>
-    <button class="btn sm ghost" id="changeDir">Change folder</button>
   </div>
 </aside>
 
@@ -58,34 +54,39 @@
     <button class="btn sm" id="demoBarExit" type="button">Exit Demo Mode</button>
   </div>
   <div id="clockMenu" role="dialog" aria-label="Clocks" hidden></div>
+  <div id="statMenu" role="dialog" aria-label="Status" hidden></div>
   <header class="top">
     <div class="tl"><div><h1 id="pageTitle">Station</h1><div class="sub" id="pageSub"></div></div><button class="skyb" id="chipSky" type="button" hidden></button></div>
     <button class="clocks" id="chipClock" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="clockMenu"></button>
     <div class="right" id="topChips">
       <span class="chip tx" id="chipTx" style="display:none;border-color:var(--red);color:var(--ink)"><i style="background:var(--red);box-shadow:0 0 0 3px rgba(242,107,91,.25)"></i><span>Transmitting</span></span>
-      <button class="chip netpill" id="chipLocal" hidden title="Local network: your Pi, radio and other local sources. Click for details."><i></i><span>Local</span></button>
-      <button class="chip nightbtn" id="nightBtn" type="button" aria-pressed="false" title="Night mode: dim red, to keep your night vision (Ctrl+Shift+N)" aria-label="Night mode">☾</button>
-      <button class="chip netpill ok" id="chipNet" title="Internet: working. Click to work offline."><i></i><span>Online</span></button>
-      <button class="chip hostchip" id="hostChip" hidden type="button" title="Services host"><span class="hdot"></span><span class="htxt"></span><span class="harr" aria-hidden="true"></span></button><button class="chip sochip" id="soChip" hidden type="button"></button>
       <button class="chip ncbtn" id="ncBtn" hidden type="button"></button>
       <button class="chip updchip" id="updChip" hidden type="button" title="A newer CommsUnit is ready to install"><i></i><span></span></button>
-      <button class="chip svcchip" id="svcChip" hidden type="button" title="CommsUnit is running as a Windows service. This window is a view onto it; closing it leaves the station running."><i></i><span>Service</span></button>
-      <button class="chip" id="chipAprsPause" type="button" hidden style="border-color:var(--amber,#e0a030)" title="APRS transmitting is paused: click for the Winlink page"><i style="background:var(--amber,#e0a030)"></i><span>APRS paused</span></button>
-      <button class="chip" id="chipTnc" type="button" style="cursor:pointer" title="Start the TNC"><i></i><span>TNC stopped</span></button>
+      <button class="chip nightbtn" id="nightBtn" type="button" aria-pressed="false" title="Night mode: dim red, to keep your night vision (Ctrl+Shift+N)" aria-label="Night mode">☾</button>
+      <button class="chip statbtn" id="statBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="statMenu"><span aria-hidden="true" class="stic">✓</span><span id="statTxt">Checking</span></button>
+      <!-- 3.91.0: what each part says about itself. Not shown: STAT reads them for the status button and its list. -->
+      <div id="chipParts" hidden>
+        <button class="chip netpill" id="chipLocal" hidden><i></i><span>Local</span></button>
+        <button class="chip netpill ok" id="chipNet"><i></i><span>Online</span></button>
+        <button class="chip hostchip" id="hostChip" hidden type="button"><span class="hdot"></span><span class="htxt"></span><span class="harr" aria-hidden="true"></span></button><button class="chip sochip" id="soChip" hidden type="button"></button>
+        <button class="chip svcchip" id="svcChip" hidden type="button"><i></i><span>Service</span></button>
+        <button class="chip" id="chipAprsPause" type="button" hidden><i></i><span>APRS paused</span></button>
+        <button class="chip" id="chipTnc" type="button"><i></i><span>APRS stopped</span></button>
+      </div>
     </div>
   </header>
 
   <div class="scroll" id="scroller">
 
 <!-- ======================================================= STATION -->
-<section data-page="station" class="on" data-title="Station" data-sub="Run the TNC and watch traffic as it is decoded">
+<section data-page="station" class="on" data-title="Station" data-sub="Run APRS and watch traffic as it is decoded">
   <div id="missingTools" class="note warn" style="display:none"></div>
   <div id="errCards"></div>
   <div class="deck">
     <div class="power">
       <button class="startbtn" id="tncToggle">
         <span class="ring"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></span>
-        <span><b id="tncBtnLabel">Start TNC</b><span id="tncBtnSub">Uses direwolf.conf</span></span>
+        <span><b id="tncBtnLabel">Start APRS</b><span id="tncBtnSub">Nothing is sent or heard by radio</span></span>
       </button>
 
       <div class="meter" id="rxMeter" hidden>
@@ -127,24 +128,7 @@
       </div>
 
       <div class="panel" style="margin:0">
-        <h2>App behavior</h2>
-        <div class="field"><label class="l" for="setClose">When I close the window</label>
-          <select id="setClose"><option value="stop">Stop the TNC and quit</option><option value="keep">Keep running in the system tray</option></select></div>
-        <label class="check" style="margin-top:10px"><input type="checkbox" id="setAuto"> Start the TNC when CommsUnit opens</label>
-
-        <label class="check" style="margin-top:6px"><input type="checkbox" id="setRestart"> Restart the TNC automatically if Dire Wolf stops on its own</label>
-        <label class="check" style="margin-top:6px"><input type="checkbox" id="setLogin"> Start in the tray when I sign in to Windows, with the TNC running</label>
-        <label class="check" style="margin-top:6px"><input type="checkbox" id="nightAuto" data-nosave> Night mode at sunset, off at sunrise (at the station's position). The ☾ button at the top, or Ctrl+Shift+N, switches it by hand.</label>
-        <label class="check" style="margin-top:6px"><input type="checkbox" id="setDemo" data-nosave> Show Demo Mode in the menu: a pretend station for training and for showing CommsUnit to others</label>
-        <div class="field" style="margin-top:12px"><label class="l" for="setUnits">Show distances in</label><select id="setUnits"><option value="mi">Miles</option><option value="km">Kilometers</option></select></div>
-        <div class="field" style="margin-top:12px"><label class="l" for="setClock">Clock (local time, at the top, on the map, the shared map, the screen saver and the Roku)</label><select id="setClock"><option value="24">24-hour (18:05)</option><option value="12">12-hour (6:05 PM)</option><option value="off">Off</option></select><label class="check small" style="margin-top:6px"><input type="checkbox" id="setUtc" checked> Show UTC with the local time</label><div class="hint" style="margin-top:4px">Click the clock at the top to add clocks for other time zones.</div></div>
-        <p class="hint" style="margin-top:8px"><a href="#" id="setDwLog">Show Dire Wolf's log</a>, a record of everything Dire Wolf printed, for troubleshooting.</p>
-        <p class="hint" style="margin-top:4px"><a href="#" data-issue="problem">Report a problem</a> · <a href="#" data-issue="idea">Suggest a feature</a> · <a href="#" data-report>Copy a problem report</a> · <a href="#" id="setAppLog">Show CommsUnit's log</a>: what CommsUnit did and why, including connections, Winlink, tuning and errors.</p>
-        <p class="hint" style="margin-top:8px">Automatic starts use the options you last started the TNC with. Right-click the tray icon to open the window, start or stop the TNC, or quit.</p>
-      </div>
-
-      <div class="panel" style="margin:0">
-        <h2>Running TNC</h2>
+        <h2>APRS now</h2>
         <dl class="kv" id="tncFacts"><dt>Status</dt><dd>Stopped</dd></dl>
       </div>
     </div>
@@ -158,7 +142,7 @@
         </span>
       </h2>
       <div class="trrad" id="trRadios" role="group" aria-label="Show traffic from" hidden></div>
-      <div class="list" id="trList"><div class="empty" id="trEmpty">Start the TNC. Decoded packets appear here, newest at the top.</div></div>
+      <div class="list" id="trList"><div class="empty" id="trEmpty">Start APRS. Decoded packets appear here, newest at the top.</div></div>
     </div>
   </div>
 

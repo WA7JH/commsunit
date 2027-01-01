@@ -1067,7 +1067,7 @@ namespace CommsUnit
                                 var b = Body(r); string via = "c:" + (Str(b, "conn") ?? ""), info = Str(b, "info") ?? "";
                                 if (info.Length == 0) throw new Exception("There's nothing to send.");
                                 if (!AprsRadios.Known(via)) throw new Exception("That radio isn't set up any more.");
-                                if (!AprsRadios.Ready(via)) throw new Exception("That radio isn't ready. See its card on Configuration > Connections.");
+                                if (!AprsRadios.Ready(via)) throw new Exception("That radio isn't ready. See its card on Configuration > Radios and feeds.");
                                 if (!AprsRadios.Send(via, Station.Call(), MsgHost.Path, info)) throw new Exception("It couldn't be sent.");
                                 SendJson(s, new Dictionary<string, object> { { "ok", true } }); return;
                             }
@@ -1322,7 +1322,7 @@ namespace CommsUnit
                 if (Program.IsWindows && Program.ServiceMode)
                 {
                     // the tray icon runs on the signed-in person's desktop: it opens it there
-                    if (!TrayJobs.Add(Bool(b, "reveal") && File.Exists(p) ? "reveal" : "open", p)) throw new Exception("CommsUnit runs as a Windows service, which can't open windows on your desktop. Turn on its tray icon (Configuration > Station > Windows service) and it opens folders for you.");
+                    if (!TrayJobs.Add(Bool(b, "reveal") && File.Exists(p) ? "reveal" : "open", p)) throw new Exception("CommsUnit runs as a Windows service, which can't open windows on your desktop. Turn on its tray icon (Configuration > This computer > Windows service) and it opens folders for you.");
                     SendJson(s, new Dictionary<string, object> { { "viaTray", true } }); return;
                 }
                 if (Program.IsWindows)
@@ -1346,7 +1346,7 @@ namespace CommsUnit
                 {
                     bool on = kv.Value is bool && (bool)kv.Value;
                     if (kv.Key == "runAtLogin") Startup.Enabled = on;
-                    else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart" || kv.Key == "clockUtc" || kv.Key == "showDemo") Settings.Set(kv.Key, on ? "true" : "false");
+                    else if (kv.Key == "keepRunning" || kv.Key == "autoStart" || kv.Key == "autoRestart" || kv.Key == "clockUtc" || kv.Key == "clockSecs" || kv.Key == "showDemo") Settings.Set(kv.Key, on ? "true" : "false");
                     else if (kv.Key == "units" || kv.Key == "msgState" || kv.Key == "purpose" || ((kv.Key == "formFavs" || kv.Key == "formInc") && Convert.ToString(kv.Value).Length < 100000)) Settings.Set(kv.Key, Convert.ToString(kv.Value));
                     else if (kv.Key == "clocks") { var c = Convert.ToString(kv.Value); if (c.Length <= 1000) Settings.Set("clocks", c); }   // 3.62.0: more time zones at the top, [{z,n}] as JSON; the page checks them
                     else if (kv.Key == "clock") { var c = Convert.ToString(kv.Value); Settings.Set("clock", c == "12" || c == "off" ? c : "24"); }
@@ -1356,7 +1356,7 @@ namespace CommsUnit
                 { "keepRunning", Settings.Get("keepRunning") == "true" }, { "autoStart", Settings.Get("autoStart") == "true" },
                 { "autoRestart", Jobs.AutoRestart }, { "dwLog", Jobs.DwLogPath ?? "" },
                 { "runAtLogin", Startup.Enabled }, { "background", Program.Background }, { "units", Settings.Get("units") ?? "mi" },
-                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }, { "clockUtc", ClockUtc }, { "clocks", Settings.Get("clocks") ?? "" }, { "purpose", Settings.Get("purpose") ?? "" }, { "formFavs", Settings.Get("formFavs") ?? "" }, { "formInc", Settings.Get("formInc") ?? "" }, { "showDemo", Settings.Get("showDemo") == "true" }
+                { "msgState", Settings.Get("msgState") ?? "" }, { "clock", Clock }, { "clockUtc", ClockUtc }, { "clockSecs", Settings.Get("clockSecs") != "false" }, { "clocks", Settings.Get("clocks") ?? "" }, { "purpose", Settings.Get("purpose") ?? "" }, { "formFavs", Settings.Get("formFavs") ?? "" }, { "formInc", Settings.Get("formInc") ?? "" }, { "showDemo", Settings.Get("showDemo") == "true" }
             });
         }
 

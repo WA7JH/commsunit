@@ -21,7 +21,7 @@ const CONN = {
   rxtx(id, k){ return `<span class="rxtx">${k.rx ? '<span class="rx" title="Can receive">RX</span>' : ''}${k.rx && k.tx ? `<span class="tx${RAD.key[id] ? ' key' : ''}" data-txof="${esc(id)}" title="${RAD.key[id] ? 'Transmitting now' : 'Can transmit'}">TX</span>` : ''}</span>`; },
   why(k){ return k.why ? `<div class="cc-why${k.info ? ' info' : ''}">${esc(k.why)}</div>` : ''; },
   capAprs(){
-    if (!TNC.running) return {why:'Stopped: start the TNC to receive and transmit.', info:true};
+    if (!TNC.running) return {why:'Stopped: start APRS to receive and transmit.', info:true};
     const why = this.noCall(); return {rx:true, tx:!why, why};
   },
   cap(c){
@@ -40,7 +40,7 @@ const CONN = {
     devLoaded = false; clearTimeout(this.devT);
     this.devT = setTimeout(async () => {
       const was = new Set(this.fresh.map(x => x.key)); await loadDevices(); await this.load(); if (typeof GPSF !== 'undefined') await GPSF.load();
-      const n = this.freshNow().filter(x => !was.has(x.key)); if (n.length && !$('#connPanel').offsetParent) toast('New device: ' + n.map(x => x.desc).join(', ') + '. Set it up in Configuration, Connections.');
+      const n = this.freshNow().filter(x => !was.has(x.key)); if (n.length && !$('#connPanel').offsetParent) toast('New device: ' + n.map(x => x.desc).join(', ') + '. Set it up in Configuration, Radios and feeds.');
       const w = this.wiz; if (!w || w.step !== 4) return;
       if (!w.c.tncCom && !w.c.pttPort) { const b = $('[data-cwfind]'); if (b) b.click(); } else { this.collect(); this.wizRender(); }
     }, 200);
@@ -70,7 +70,7 @@ const CONN = {
     const kiss = savedKiss, unsaved = picked && picked !== (savedKiss ? 'kiss' : 'direwolf');
     const kcom = savedKiss ? (KTNC.cfg.com || 'a COM port') : '';
     const sub = kiss ? 'KISS TNC on ' + kcom + (KTNC.cfg.baud ? ' at ' + KTNC.cfg.baud + ' baud' : '') : [radio && !/^Pick|^Other/i.test(radio) ? radio : '', ad ? 'sound card ' + splitQuoted(ad)[0] : 'no sound card chosen yet', ptt ? 'PTT ' + ptt : /CAT PTT/.test(t) ? 'PTT by CAT' : ''].filter(Boolean).join(' · ');
-    const st = (TNC.running ? '<span class="ok">● ' + (kiss ? 'KISS TNC on ' + esc(kcom) + ' running' : 'Dire Wolf running') + '</span>' : '<span>○ TNC stopped</span>')
+    const st = (TNC.running ? '<span class="ok">● ' + (kiss ? 'KISS TNC on ' + esc(kcom) + ' running' : 'Dire Wolf running') + '</span>' : '<span>○ APRS stopped</span>')
       + (unsaved ? ' <span class="bad">' + (picked === 'kiss' ? 'KISS TNC' : 'Dire Wolf') + ' chosen below, not saved yet</span>' : '');
     const kcan = kiss && !!(KTNC.cfg && KTNC.cfg.kissCatPort);   // 3.33: a TH-D74/D75 with a tuning port
     const sh = (typeof WLM !== 'undefined' && WLM.st && WLM.st.aprsShare) || {}, shared = kiss ? kcan && sh.on : (sh.on || sh.vara);
@@ -91,8 +91,13 @@ const CONN = {
     else share = `<div class="cc-share hint" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">One function. To share this radio with Winlink, set up CAT push to talk (Icom, Kenwood, Yaesu or AnyTone AT-D578) so CommsUnit can tune it.</div>`;
     const fns = ['aprs'].concat(shared ? ['winlink'] : []), cap = this.capAprs();
     return `<div class="conn-card" data-conn="aprs" data-fn="${fns.join(' ')}"><div class="cc-top">${this.rxtx('aprs', cap)}<b>${esc(this.aprsName)}</b><div class="chips">${fns.map(f => `<span class="chip fn-${f}">${this.FN[f]}</span>`).join('')}${shared ? '<span class="chip shared" title="Winlink borrows this radio, then CommsUnit tunes it back">Shared radio</span>' : ''}</div></div>
-      <div class="cc-sub cc-lines">${this.aprsLines(kiss, sh)}</div><div class="cc-st">${st}</div>${this.why(cap)}${share}
-      <div class="cc-acts"><button class="btn sm ghost" type="button" data-aprsedit>Change</button><button class="btn sm ghost" type="button" data-aprsren>Rename</button>${!kiss ? '<button class="btn sm ghost" type="button" data-aprscal title="A steady tone for setting the radio\'s deviation, with the TNC stopped">Calibrate transmit level</button>' : ''}<button class="btn sm ghost" type="button" data-aprshand aria-pressed="${!!CFM.byHand}">${CFM.byHand ? 'Hide settings by hand' : 'Settings by hand'}</button><button class="btn sm ghost" type="button" data-aprsrm>Remove</button></div></div>`;
+      <div class="cc-sub cc-lines">${this.aprsLines(kiss, sh)}</div><div class="cc-st">${st}</div>${this.why(cap)}<div class="cc-aprs">${this.aprsSets()}</div>${share}
+      <div class="cc-acts"><button class="btn sm ghost" type="button" data-aprsedit>Change</button><button class="btn sm ghost" type="button" data-aprsren>Rename</button>${!kiss ? '<button class="btn sm ghost" type="button" data-aprscal title="A steady tone for setting the radio\'s deviation, with APRS stopped">Calibrate transmit level</button>' : ''}<button class="btn sm ghost" type="button" data-aprshand>Settings by hand</button><button class="btn sm ghost" type="button" data-aprsrm>Remove</button></div></div>`;
+  },
+  // 3.91.0: what this radio sends by itself, each with its setting one click away
+  aprsSets(){
+    let R = {}; try { R = CFM.ROLL(); } catch(e){ QUIET(e); }
+    return ['Beacon', 'Digipeater', 'Internet gateway (IGate)'].filter(k => R[k] && !R[k].hideIf).map(k => { let s = 'Off'; try { if (R[k].set) s = R[k].sum(); } catch(e){ QUIET(e); } return `<div><b>${esc(k.replace('Beacon', 'Position beacon').replace(' (IGate)', ''))}</b><span>${esc(s)}</span><button class="btn sm ghost" type="button" data-cfgo="${esc(k)}" aria-label="Change: ${esc(k)}">${s === 'Off' ? 'Set up' : 'Change'}</button></div>`; }).join('');
   },
   aprsLines(kiss, sh){
     let c; try { c = this.aprsConn(); } catch(e){ c = {}; }
@@ -198,7 +203,7 @@ const CONN = {
         <button class="btn primary save" type="button" id="portSave">Save</button></div>
       <p class="hint" style="margin-top:6px">Programs like YAAC and Winlink Express use the standard ports. One connection at a time can share them. <b>Winlink Express says a port is in use when you open a form?</b> Its forms need port 8001 too: pick <b>None</b> here, or fill in the form on CommsUnit's Winlink forms page instead.</p>
       <details style="margin-top:8px"${$('#portHelp') && $('#portHelp').open ? ' open' : ''} id="portHelp"><summary class="small">How to use another program with CommsUnit's radio</summary>
-        <p class="hint" style="margin:6px 0">CommsUnit runs the modem for the radio you share above. Another program can use that same modem, so it doesn't need the sound card, the COM port or push to talk. Start the TNC first. Both hear everything, and what either one sends goes out on that radio under the callsign set in that program.</p>
+        <p class="hint" style="margin:6px 0">CommsUnit runs the modem for the radio you share above. Another program can use that same modem, so it doesn't need the sound card, the COM port or push to talk. Start APRS first. Both hear everything, and what either one sends goes out on that radio under the callsign set in that program.</p>
         <table class="tbl small"><thead><tr><th>In the other program, choose</th><th>Host</th><th>Port</th></tr></thead><tbody>
         <tr><td><b>AGWPE</b>, or AGW Packet Engine: YAAC, Winlink Express (Packet), APRSIS32</td><td class="mono">127.0.0.1</td><td class="mono">8000</td></tr>
         <tr><td><b>KISS over TCP</b>, or network KISS: for a program without AGWPE</td><td class="mono">127.0.0.1</td><td class="mono">8001</td></tr></tbody></table>
@@ -222,7 +227,7 @@ const CONN = {
     const state = ISF.state === 'noloc' ? 'noloc' : st.state, km = st.rxKm || +$('#mapIsKm').value || 0;
     const kmTxt = km ? (UNITS === 'km' ? km + ' km' : Math.round(km / 1.609344) + ' miles') : '';
     const listen = state === 'connected' ? `<span class="ok">● Receiving from ${esc(st.server || 'APRS-IS')}${kmTxt ? ', within ' + kmTxt : ''}</span>`
-      : state === 'noloc' ? '<span class="bad">● Needs your station\'s location (Configuration, Station)</span>'
+      : state === 'noloc' ? '<span class="bad">● Needs your station\'s location (Configuration, Basics)</span>'
       : state === 'error' ? `<span class="bad">● ${esc(ISF.detail || 'Not connected')}, trying again</span>` : state === 'offline' ? '<span>○ Paused while working offline</span>' : state === 'connecting' ? '<span>○ Connecting…</span>' : '<span>○ Not connected</span>';
     let send = '';
     if (st.tx) send = st.licBlock ? `<span class="bad">● Sending blocked: ${esc(st.licBlock)}</span>` : ISTX.ready() ? '<span class="ok">● Sending: logged in and verified</span>' : state === 'connected' ? '<span class="bad">● Sending: APRS-IS didn\'t accept the passcode</span>' : '';
@@ -242,7 +247,7 @@ const CONN = {
     if (o('link')) o('link').hidden = !!(typeof LINK !== 'undefined' && (LINK.want || (LINK.d && (LINK.d.on || LINK.d.peers.length))));
   },
   async isAdd(send){
-    if (MY.lat == null) { toast('Set your station\'s location first (Configuration, Station). APRS-IS sends you the traffic around it.', true); CFM.show('station'); return; }
+    if (MY.lat == null) { toast('Set your station\'s location first (Configuration, Basics). APRS-IS sends you the traffic around it.', true); CFM.show('basics'); return; }
     await ISF.apply(true); toast(send ? 'Internet connection added. Now set up sending below.' : 'Internet connection added. APRS-IS traffic shows on the map.');
     if (!send && $('#mapSrc').value === 'rf') { $('#mapSrc').value = 'both'; $('#mapSrc').dispatchEvent(new Event('change')); }
     if (send) CFM.openSection('Internet (APRS-IS)');
@@ -524,7 +529,7 @@ const CONN = {
       if (was.iface !== c.iface) chg.push(c.iface === 'tnc' ? 'APRS moves from Dire Wolf to the KISS TNC.' : 'APRS moves from the KISS TNC to Dire Wolf.');
       return this.nameField(c, '') + this.txFields(c) + `
         <p style="margin:12px 0 8px">${esc(c.name)}: ${esc(radioName(c.radio) || 'a radio')}, ${esc(F ? F.name.replace(/^The radio's /, 'its ') : '')}, for APRS.</p>
-        <p class="small muted">Saving writes ${c.iface === 'tnc' ? 'the KISS TNC settings' : 'the sound card and push to talk into ' + esc(CF.file || 'direwolf.conf') + ' (the previous version is kept as .bak)'}, and restarts the TNC if it's running. ${chg.map(esc).join(' ')}</p>`;
+        <p class="small muted">Saving writes ${c.iface === 'tnc' ? 'the KISS TNC settings' : 'the sound card and push to talk into ' + esc(CF.file || 'direwolf.conf') + ' (the previous version is kept as .bak)'}, and restarts APRS if it's running. ${chg.map(esc).join(' ')}</p>`;
     }
     if (!c.name) c.name = this.suggestName(c, P);
     let h = this.nameField(c, 'CommsUnit shows it everywhere: here, in Winlink, in the packet terminal, in the log and to linked stations.');
@@ -696,7 +701,7 @@ const CONN = {
     if (!CF.loaded) await CF.load();
     const w = (typeof WLM !== 'undefined' && WLM.st) || {}, sh = w.aprsShare || {};
     if (sh.quiet && !sh.held) { toast('Winlink is using this radio now. Try again when the session is over.', true); return; }
-    if (!await ASK.yes('Remove ' + this.aprsName + '? The TNC stops, and APRS no longer goes out or comes in by radio.' + (sh.on || sh.vara ? ' Winlink can\'t borrow this radio any more.' : '')
+    if (!await ASK.yes('Remove ' + this.aprsName + '? APRS stops, and APRS no longer goes out or comes in by radio.' + (sh.on || sh.vara ? ' Winlink can\'t borrow this radio any more.' : '')
       + '\n\nAPRS-IS, Winlink over the internet and your other connections keep working. Your callsign, beacon and digipeater settings are kept. To put a radio back, use Add a connection.')) return;
     try {
       await stopTnc();
@@ -760,7 +765,7 @@ const CONN = {
     this.render();
   },
   dwBlock(text, list){
-    const B = '# CommsUnit data connections begin (managed on Configuration > Connections; edit there, not here)', E = '# CommsUnit data connections end';
+    const B = '# CommsUnit data connections begin (managed on Configuration > Radios and feeds; edit there, not here)', E = '# CommsUnit data connections end';
     let L = text.split(/\r?\n/); const a = L.indexOf(B), b = L.indexOf(E);
     if (a >= 0 && b > a) L.splice(a, b - a + 1);
     while (L.length && L[L.length - 1].trim() === '') L.pop();
@@ -895,7 +900,7 @@ $('#igSave').onclick = async () => {
   $('#igPass').value = ''; DG.render(true); toast(on ? 'CommsUnit is gating to APRS-IS.' : 'IGate off.');
   setTimeout(() => DG.load(), 4000);
 };
-$('#igGen').onclick = () => { const c = ($('#cMYCALL').value || TNC.mycall || '').trim(); if (!c) { toast('Set your callsign under Station first.', true); return; } $('#igPass').value = passcode(c); };
+$('#igGen').onclick = () => { const c = ($('#cMYCALL').value || TNC.mycall || '').trim(); if (!c) { toast('Set your callsign under Basics first.', true); return; } $('#igPass').value = passcode(c); };
 
 // Configuration: open or roll up a set-up section by its title; Add opens a section that isn't set up.
 document.addEventListener('click', e => {
@@ -906,11 +911,11 @@ document.addEventListener('click', e => {
   else { if (CFM.closed.has(k)) CFM.closed.delete(k); else CFM.closed.add(k); }
   CFM.roll();
 });
+document.addEventListener('click', e => { const b = e.target.closest('[data-cfgo]'); if (b) CFM.openSection(b.dataset.cfgo); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-cfgcancel]'); if (!b) return; e.preventDefault(); const k = b.dataset.cfgcancel, air = Object.keys(AIRSRC.K).find(x => AIRSRC.K[x].panel === k);
   if (air && b.dataset.on) { AIRSRC.remove(air); return; }   // 3.76.0: a feed in use is really removed, not only hidden
   CFM.opened.delete(k); CFM.closed.delete(k); CFM.roll(); });
 document.addEventListener('change', e => {
-  if (e.target.id === 'cfgAdd' && e.target.value) { CFM.openSection(e.target.value); e.target.value = ''; }
   if (e.target.name === 'tncType') { const k = 'TNC'; CFM.opened.add(k); ['Radio and interface', 'Sound card', 'Push to talk'].forEach(x => CFM.opened.add(x)); CFM.roll(); }
 });
 setInterval(() => { try { if (CFM.ready && $('section[data-page="setup"]').classList.contains('on')) CFM.roll(); } catch(e){ QUIET(e); } }, 2000);
@@ -940,7 +945,7 @@ const MESH = {
       const reach = x.reach == null ? '<span class="bad">Not reachable</span>' : x.reach === 1 ? 'Direct' : 'Via ' + esc(x.via || 'another station') + ' · ' + x.reach + ' hops';
       const fresh = x.age < 90000;
       const net = x.internet ? 'Internet' + (x.latency != null ? ' ' + x.latency + ' ms' : '') : 'No internet';
-      const what = [x.tnc ? (x.tncType || 'TNC') + ' running' : 'TNC stopped', x.radios ? x.radios + ' data radio' + (x.radios === 1 ? '' : 's') : '', x.aircraft ? 'aircraft' : '', x.ships ? 'ships' : '', x.wx ? 'weather station' : ''].filter(Boolean).join(' · ');
+      const what = [x.tnc ? (x.tncType || 'TNC') + ' running' : 'APRS stopped', x.radios ? x.radios + ' data radio' + (x.radios === 1 ? '' : 's') : '', x.aircraft ? 'aircraft' : '', x.ships ? 'ships' : '', x.wx ? 'weather station' : ''].filter(Boolean).join(' · ');
       const gwTag = (d.hostChosen && d.hostChosen.id === x.id && !d.hostChosen.ok ? ' <span class="chip bad">host checks failing</span>' : '') + (d.nc && d.nc.id === x.id ? ' <span class="chip" style="border-color:#F0B03C;color:#F0B03C">Control Station</span>' : '') + (d.backup && d.backup.id === x.id ? ' <span class="chip">Backup Control Station</span>' : '') + (d.gateway && d.gateway.id === x.id ? ' <span class="chip">Services host</span>' : '');
       return `<tr><td><b>${esc(x.name || x.call || 'CommsUnit')}</b>${gwTag}<div class="hint">${esc(x.call || '')}${x.ver ? ' · ' + esc(x.ver) : ''}</div></td><td>${reach}</td><td>${fresh ? '<span class="ok">●</span> ' : '○ '}${this.ago(x.age)}</td><td>${net}</td><td>${esc(what)}</td></tr>`;
     };
@@ -1015,7 +1020,7 @@ const OREQ = {
     const rows = stations.map(x => `<div class="row" style="gap:8px;align-items:center"><span class="small" style="min-width:140px">${esc(x.name || x.call)}</span><select class="sm" data-objpol="${esc(x.id)}" style="width:auto"><option value="approve" ${pol[x.id] !== 'auto' ? 'selected' : ''}>Needs approval</option><option value="auto" ${pol[x.id] === 'auto' ? 'selected' : ''}>Publishes automatically</option></select></div>`).join('');
     return `<h4 style="margin:12px 0 4px;font-size:13px">Objects from linked stations</h4><div class="hint" style="margin-bottom:6px">Objects made at other stations come here first. Choose who needs your approval, and how published objects go out.</div>${rows || '<div class="hint">No linked stations yet.</div>'}
       <div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="small" for="pubVia">Publish objects</label><select id="pubVia" class="sm" style="width:auto">${[['rf','By radio'],['is','To APRS-IS (through the services host)'],['both','Both'],['map','Only on the linked maps']].map(([k, n]) => `<option value="${k}" ${st.pubVia === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <label class="small" for="pubTx">sent on the air by</label><select id="pubTx" class="sm" style="width:auto">${[['nearest','The station nearest the object (with its TNC running)'],['requester','The station that asked'],['nc','This station (Control Station)']].map(([k, n]) => `<option value="${k}" ${st.pubTx === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+      <label class="small" for="pubTx">sent on the air by</label><select id="pubTx" class="sm" style="width:auto">${[['nearest','The station nearest the object (with its APRS running)'],['requester','The station that asked'],['nc','This station (Control Station)']].map(([k, n]) => `<option value="${k}" ${st.pubTx === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
   },
   render(){
     const st = this.st; if (!st) return;

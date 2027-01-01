@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.90.0.0")]
+[assembly: AssemblyVersion("3.91.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.90.0.0")]
+[assembly: AssemblyFileVersion("3.91.0.0")]
 
 namespace CommsUnit
 {
@@ -401,7 +401,7 @@ namespace CommsUnit
     static class ProblemReport
     {
         static readonly System.Text.RegularExpressions.Regex Secret = new System.Text.RegularExpressions.Regex("pass|pin|token|secret|licen|^wlMps$|key", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        static readonly string[] Plain = { "acTypeLookup", "adsb", "adsbMode", "adsbSource", "aisProto", "aisShow", "aisSource", "aisWebOn", "autoAnswer", "autoRestart", "autoStart", "clock", "clockUtc", "digiMode", "droneSource", "gpsClock", "gpsCom", "gpsFollow", "gpsShare", "gpsSmart", "gpsTrack", "historyDays", "igOn", "igTx",
+        static readonly string[] Plain = { "acTypeLookup", "adsb", "adsbMode", "adsbSource", "aisProto", "aisShow", "aisSource", "aisWebOn", "autoAnswer", "autoRestart", "autoStart", "clock", "clockSecs", "clockUtc", "digiMode", "droneSource", "gpsClock", "gpsCom", "gpsFollow", "gpsShare", "gpsSmart", "gpsTrack", "historyDays", "igOn", "igTx",
             "isRxConn", "isTx", "keepRunning", "kissBaud", "linkOn", "mapPackMode", "offlineMode", "purpose", "shareOn", "sharePort", "stdPorts", "svcTray", "tncType", "unattended", "units", "updAuto", "wlAprsShare", "wlArdop", "wlAuto", "wlVia", "wxOn" };
         static string Scrub(string t)
         {
@@ -1455,9 +1455,9 @@ namespace CommsUnit
         public static Job Start(string tool, List<string> args, string stdin, bool keepStdin, string cwd, bool auto)
         {
             if (!Program.Tools.Contains(tool)) throw new Exception("Unknown tool: " + tool);
-            if (tool == "direwolf" && Demo.Playing) throw new Exception("Demo Mode is replaying a recording, so the radio stays off. Exit Demo Mode to start the TNC.");
+            if (tool == "direwolf" && Demo.Playing) throw new Exception("Demo Mode is replaying a recording, so the radio stays off. Exit Demo Mode to start APRS.");
             bool sdrAprs = tool == "direwolf" && SdrAprs.On && !args.Any(a => a.StartsWith("-x"));   // 3.48.0: APRS, receive only, from an SDR
-            if (sdrAprs && Sdr.ExePath("rtlfm") == null) throw new Exception("rtl_fm isn't downloaded yet. Download it under Configuration > Connections > APRS from an SDR.");
+            if (sdrAprs && Sdr.ExePath("rtlfm") == null) throw new Exception("rtl_fm isn't downloaded yet. Download it under Configuration > Radios and feeds > APRS from an SDR.");
             if (tool == "direwolf" && KissTnc.Enabled && !sdrAprs && !args.Any(a => a.StartsWith("-x"))) return StartKiss(args, auto);
             if (tool == "direwolf" && !sdrAprs)
             {

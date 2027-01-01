@@ -154,7 +154,7 @@
   </div>
   <div class="panel" style="margin-top:16px"><h2>While a recording plays</h2>
     <ul class="offlist">
-      <li>Nothing is transmitted: the TNC stops (no beacons, digipeating or igate), APRS-IS pauses and nothing is sent to APRS. Both start again when you exit, if they were running.</li>
+      <li>Nothing is transmitted: APRS stops (no beacons, digipeating or igate), APRS-IS pauses and nothing is sent to APRS. Both start again when you exit, if they were running.</li>
       <li>The recording loops. Times are shifted to now, so stations show as heard minutes ago.</li>
       <li>Every map control works: the list window, Follow, Show track, filters, aircraft shapes, ferry colors, buoy lights and the emergency alarm.</li>
       <li>Passcodes are hidden, and Messages are hidden unless you choose to show them. Replayed messages aren't added to your conversations.</li>
@@ -192,7 +192,7 @@
   <h2 id="updDlgT" style="margin:0 0 6px">CommsUnit update</h2>
   <p class="muted small" id="updDlgFrom" style="margin:0 0 10px"></p>
   <div id="updDlgNotes" class="small" style="white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--chassis);border:1px solid var(--line);border-radius:8px;padding:10px 12px"></div>
-  <p class="muted small" style="margin:10px 0 0">Installing restarts CommsUnit, which takes about 15 seconds. The TNC stops while it does, and this window reconnects by itself. The version you have now is kept, so you can go back to it in Configuration, Updates.</p>
+  <p class="muted small" style="margin:10px 0 0">Installing restarts CommsUnit, which takes about 15 seconds. APRS stops while it does, and this window reconnects by itself. The version you have now is kept, so you can go back to it in Configuration, Updates.</p>
   <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn" id="updDlgNo" type="button">Later</button><button class="btn primary" id="updDlgYes" type="button">Install now</button></div>
 </dialog>
 <div id="restartCover" hidden><div class="panel" style="max-width:420px;text-align:center"><h2 style="margin:0 0 8px" id="restartT">Restarting CommsUnit</h2><p class="muted small" style="margin:0" id="restartP">This window reconnects by itself in a few seconds.</p></div></div>
@@ -538,7 +538,7 @@
             <div class="field"><label class="l" for="wKissCom">The TNC's COM port</label><select id="wKissCom"></select></div>
             <div class="field"><label class="l" for="wKissBaud">Baud rate</label><select id="wKissBaud"><option>1200</option><option>4800</option><option>9600</option><option selected>19200</option><option>38400</option><option>57600</option><option>115200</option></select></div>
           </div>
-          <p class="hint" style="margin:6px 0 0">The baud rate is the TNC's serial setting (19200 for a TinyTrak4, 9600 for many others). The TNC must be in KISS mode; the <b>Test</b> button in Configuration &gt; TNC checks it and can switch it.</p>
+          <p class="hint" style="margin:6px 0 0">The baud rate is the TNC's serial setting (19200 for a TinyTrak4, 9600 for many others). APRS must be in KISS mode; the <b>Test</b> button in Configuration &gt; TNC checks it and can switch it.</p>
         </div>
         <div id="wizRadioSlot" style="margin-top:12px"></div></div>
       <div class="wpage" data-w="2">
@@ -554,10 +554,10 @@
         <p class="hint" style="margin-top:4px">Leave this off for a receive-only station or an IGate that shouldn't transmit.</p>
       </div>
       <div class="wpage" data-w="3">
-        <h2>Try it</h2><p class="lead">Your settings are saved. Start the TNC to check the receive level, then send one test packet.</p>
+        <h2>Try it</h2><p class="lead">Your settings are saved. Start APRS to check the receive level, then send one test packet.</p>
         <div class="bigtest">
-          <div class="panel"><h2>Receive</h2><p class="muted small">Start the TNC and listen to a busy APRS frequency (144.390 MHz in North America). Packets should land between 30 and 70.</p>
-            <div class="row"><button class="btn primary" id="wStart">Start the TNC</button></div>
+          <div class="panel"><h2>Receive</h2><p class="muted small">Start APRS and listen to a busy APRS frequency (144.390 MHz in North America). Packets should land between 30 and 70.</p>
+            <div class="row"><button class="btn primary" id="wStart">Start APRS</button></div>
             <div style="margin-top:12px"><span class="big" id="wLevel" style="color:var(--ink)">--</span> <span class="small muted" id="wLevelNote">Waiting for packets</span></div>
             <div class="small muted" id="wHeard" style="margin-top:6px"></div></div>
           <div class="panel"><h2>Transmit</h2><p class="muted small">Keys the radio until you press the button again, so you can check push to talk, the transmit light and your deviation. Stops by itself after 5 minutes.</p>

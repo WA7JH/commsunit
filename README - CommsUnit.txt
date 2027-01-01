@@ -1017,6 +1017,18 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.91.0
+---------------------
+- A new top bar. One status button says All OK, or names the problem. Click it for a list with
+  a button that fixes each one. It replaces the Local, Online, Service, TNC and host buttons.
+- Configuration opens on Basics: your callsign and where you are. Everything else is in one
+  place each, in rows that say how it's set now. Find any setting searches all of it.
+- Your callsign and its APRS SSID have a box each, with what each number is usually for.
+- The APRS radio's card shows its beacon, digipeater and internet gateway, with a way to each.
+- Plainer words: Start APRS instead of Start TNC. Dire Wolf's own settings are under Advanced.
+- Small text is larger and brighter, and every page fits every window size.
+- The seconds on the clock can be turned off: click the clock.
+
 What's new in 3.90.0
 ---------------------
 - A wrong clock is noticed, and one button fixes it. CommsUnit compares this computer's clock

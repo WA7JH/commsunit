@@ -966,7 +966,7 @@ namespace CommsUnit
         // ---- The Control Station actions (from this station's operator)
         public static void NcAction(string act, string note)
         {
-            if (!on) throw new Exception("Turn on linking first (Configuration, Connections).");
+            if (!on) throw new Exception("Turn on linking first (Configuration, Radios and feeds).");
             lock (ncGate)
             {
                 switch (act)
@@ -1887,7 +1887,7 @@ namespace CommsUnit
             string type = J(b, "type") ?? ""; if (!System.Text.RegularExpressions.Regex.IsMatch(type, @"^[0-9A-Za-z]{2,6}$")) throw new Exception("Which form?");
             var data = b.ContainsKey("data") ? b["data"] as Dictionary<string, object> : null; if (data == null) throw new Exception("The form is empty.");
             string to = J(b, "to"); if (send && string.IsNullOrEmpty(to)) throw new Exception("Choose who it goes to.");
-            if (send && !on) throw new Exception("Turn on linking first (Configuration, Connections): forms go to linked CommsUnits.");
+            if (send && !on) throw new Exception("Turn on linking first (Configuration, Radios and feeds): forms go to linked CommsUnits.");
             if (Program.Json.Serialize(data).Length > 200000) throw new Exception("The form is too large.");
             string id = J(b, "id"); Dictionary<string, object> f = string.IsNullOrEmpty(id) ? null : FormById(id);
             if (f != null && J(f, "dir") != "draft") { f = null; id = null; }       // a sent form is never changed: sending again makes a new one
@@ -2024,7 +2024,7 @@ namespace CommsUnit
         }
         public static Dictionary<string, object> SendChat(string to, string text)
         {
-            if (!on) throw new Exception("Turn on linking first (Configuration, Connections).");
+            if (!on) throw new Exception("Turn on linking first (Configuration, Radios and feeds).");
             text = (text ?? "").Trim(); if (text.Length == 0) throw new Exception("Type a message first."); if (text.Length > 2000) text = text.Substring(0, 2000);
             to = string.IsNullOrEmpty(to) ? "*" : to; if (IsGroup(to) && !InGroup(to)) throw new Exception("You're not in that group any more.");
             var env = Originate("chat", "chat", null, new Dictionary<string, object> { { "to", to }, { "text", text }, { "fn", MyName }, { "fc", Station.Call() ?? "" }, { "gn", IsGroup(to) ? GroupName(to) : null }, { "gm", IsGroup(to) ? GroupMembers(to) : null } }, "c:");

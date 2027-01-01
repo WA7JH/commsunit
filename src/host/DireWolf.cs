@@ -405,7 +405,7 @@ namespace CommsUnit
         // A short status packet from your callsign, no path (heard locally only). Keys the radio.
         public static string Transmit(string com, int baud)
         {
-            var call = Station.Call(); if (string.IsNullOrEmpty(call) || call == "N0CALL") return "Set your callsign under Station first.";
+            var call = Station.Call(); if (string.IsNullOrEmpty(call) || call == "N0CALL") return "Set your callsign under Basics first.";
             var frame = ObjectBeacons.Kiss(ObjectBeacons.Ax25(call, "APDW18", "", ">CommsUnit KISS TNC test"));
             var cur = KissTnc.Current;
             if (cur != null && string.Equals(KissTnc.Com, com, StringComparison.OrdinalIgnoreCase)) { cur.SendRaw(frame); }
@@ -452,7 +452,7 @@ namespace CommsUnit
                         { Handshake = System.IO.Ports.Handshake.None, ReadTimeout = 500, WriteTimeout = 2000, DtrEnable = lines, RtsEnable = lines };
                         try { sp.Open(); openErr = null; break; } catch (Exception ex) { openErr = ex; try { sp.Dispose(); } catch (Exception qx) { Noticed.Note(qx); } }
                     }
-                    if (openErr != null) { say("KISS TNC: couldn't open " + Com + ": " + openErr.Message.TrimEnd('.') + ". Check the COM port in Configuration > TNC, and that no other program has it open."); code = 1; return; }
+                    if (openErr != null) { say("KISS TNC: couldn't open " + Com + ": " + openErr.Message.TrimEnd('.') + ". Check the COM port in Configuration > Advanced > TNC, and that no other program has it open."); code = 1; return; }
                     say("CommsUnit KISS TNC on " + Com + " at " + Baud + " baud.");
                     AgwKiss.Start();   // 3.31: connected packet (Winlink, the terminal) over this TNC
                     if (TunePort.Length > 0)   // 3.33: the TH-D74/D75's other interface tunes it

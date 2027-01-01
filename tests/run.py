@@ -99,7 +99,7 @@ def check(name):
         t = time.time()
         try: f(); results.append((name, None)); print(f'  ok    {name}  ({time.time() - t:.1f} s)', flush=True)
         except Exception as e:
-            results.append((name, str(e) or type(e).__name__)); print(f'  FAIL  {name}: {e or type(e).__name__}', flush=True); traceback.print_exc(limit=-1) if not isinstance(e, AssertionError) else None
+            results.append((name, str(e) or type(e).__name__)); print(f'  FAIL  {name}: {e or type(e).__name__}', flush=True); traceback.print_exc(limit=-1) if not str(e) or not isinstance(e, AssertionError) else None
         return f
     return deco
 
@@ -152,7 +152,7 @@ def main(browser, a, b):
         assert not page_errors, page_errors
 
     @check('the TNC shows once, at the top')
-    def _(): assert ev("()=>$$('[data-go=station] .dot').length") == 0 and 'TNC' in pa.inner_text('#chipTnc')
+    def _(): assert ev("()=>$$('[data-go=station] .dot').length") == 0 and pa.is_visible('#statBtn') and not pa.is_visible('#chipTnc')
 
     @check('every field and button has a name')
     def _():
@@ -331,9 +331,8 @@ def main(browser, a, b):
         ev('()=>WIZ.open()'); wait(lambda: pa.is_visible('#wPurpose'), 'no first question'); pa.check('#wPurpose [value=map]'); assert ev('()=>WIZ.order.join()') == '5,2,6'
         pa.check('#wPurpose [value=aprs]'); assert ev('()=>WIZ.order.join()') == '5,0,1,2,3,6'; pa.uncheck('#wPurpose [value=aprs]')
         pa.click('#wNext'); wait(lambda: pa.is_visible('#wLat'), 'location'); ev('()=>WIZ.close()')
-        ev("()=>go('setup')"); wait(lambda: ev("()=>!!$('#cfgPurpose')"), 'no purpose line'); pa.wait_for_timeout(300)
-        vis = lambda: ev("()=>$$('#cfgNav .cfgitem').filter(b=>!b.hidden).map(b=>b.dataset.cfg)")
-        assert 'wl' not in vis() and 'radio' in vis(), vis(); pa.check('#cfgAll'); assert 'wl' in vis(), vis(); pa.uncheck('#cfgAll')
+        ev("()=>go('setup')"); pa.wait_for_timeout(600)   # what the station is for no longer hides settings (3.91.0)
+        vis = lambda: ev("()=>$$('#cfgNav .cfgitem').filter(b=>b.offsetParent).map(b=>b.dataset.cfg)"); assert vis() == ['basics', 'radio', 'aprs', 'tags', 'pc', 'adv'], vis()
         a.api('/api/settings', {'purpose': ''})
 
     @check('choices are kept after a reload')
@@ -1388,7 +1387,7 @@ def main(browser, a, b):
             op(action='list'); wait(lambda: op()['fcc']['state'] == 'ready', 'no FCC list'); px = x.page(browser); e = lambda q, arg=None: ev(q, arg, px); px.wait_for_timeout(2500)
             top = lambda: e("()=>$$('#navMain .nav').filter(x=>x.offsetParent).map(x=>x.dataset.go)"); assert not px.is_visible('#opDlg') and not px.is_visible('#incBar') and not px.is_visible('[data-incb=change]'), 'Home asked who is there'; assert 'weather' in top() and 'forms' not in top(), top()
             # an incident: its name and period on every form, who's there, its own pages
-            e("()=>{INC.cur=INC.learn('Old Storm').name}"); assert px.inner_text('[data-mode=home]') == 'Personal use'; px.click('[data-mode=incident]'); wait(lambda: px.is_visible('#opCall'), 'did not go straight to who is there'); assert not px.is_visible('#incDlg'); px.click('[data-op=close]'); t = px.inner_text('#incBar'); assert 'No incident named yet' in t and 'Nobody is signed in' in t, t; shot(px, 'inc1b'); px.click('[data-incb=signin]'); assert 'winlink' in top() and 'forms' in top() and 'weather' not in top(), top()
+            e("()=>{INC.cur=INC.learn('Old Storm').name}"); assert px.inner_text('#modeBtn') == 'Personal use'; px.click('#modeBtn'); wait(lambda: px.is_visible('#opCall'), 'did not go straight to who is there'); assert not px.is_visible('#incDlg'); px.click('[data-op=close]'); t = px.inner_text('#incBar'); assert 'No incident named yet' in t and 'Nobody is signed in' in t, t; shot(px, 'inc1b'); px.click('[data-incb=signin]'); assert 'winlink' in top() and 'forms' in top() and 'weather' not in top(), top()
             px.fill('#opCall', 'W7CLB'); wait(lambda: 'club call' in px.inner_text('#opForm'), 'a club call was taken'); assert px.is_disabled('#opGo'); no('club call', action='in', kind='radio', call='W7CLB', name='A', pos='B', cls='General')
             px.fill('#opCall', 'W7TST'); wait(lambda: 'General class' in px.inner_text('#opForm'), 'no class'); px.fill('#opPos', 'Communications Unit Leader'); px.click('#opGo'); wait(lambda: 'Dana Sample' in px.inner_text('#incBar'), 'not on the bar'); d = e("()=>{go('forms');FORMS.newForm('213');return FORMS.cur.data}"); assert not d.get('1'), 'a new form took the last incident'; e("async()=>{$('#fmPane [data-k=\"7\"]').value='Early message';await FORMS.save(false)}"); px.click('[data-incb=start]'); px.fill('#incName', 'Cedar Flood'); shot(px, 'inc1c'); px.click('#incForm [type=submit]'); wait(lambda: 'Cedar Flood' in px.inner_text('#incBar'), 'no name on the bar'); wait(lambda: e("()=>FORMS.list.some(f=>(f.data||{})['7']==='Early message'&&INC.of(f)==='Cedar Flood')"), 'the early draft did not get the name'); t = px.inner_text('#incBar'); assert 'Cedar Flood' in t and 'Period 1' in t and 'W7CLB' in t, t
             assert op()['log'][0]['what'].startswith('Signed in as Radio Operator (RADO), General'), op()['log'][0]; shot(px, 'inc2')
@@ -1418,9 +1417,9 @@ def main(browser, a, b):
             x.api('/api/links', {'action': 'nc', 'op': 'become', 'on': 'true'}); wait(lambda: (x.api('/api/links')['nc'] or {}).get('me'), 'not the Control Station'); yid = y.api('/api/links')['id']; x.api('/api/links', {'action': 'nc', 'op': 'give', 'on': yid}); wait(lambda: (y.api('/api/links')['nc'] or {}).get('me'), 'not handed over', 60)
             # a period that ended asks whether it's still the same person, once
             per.update(dt=D(-1).strftime('%Y-%m-%d'), tt=D(-1).strftime('%H:%M')); x.api('/api/incident', {'action': 'period', 'per': per}); e("()=>{OPR.st.op.since=Date.now()-7*36e5}"); wait(lambda: px.is_visible('#opDlg') and 'Still you, Dana' in px.inner_text('#opForm'), 'nobody asked', 30); shot(px, 'inc7'); px.click('[data-op=mine]'); assert px.is_visible('[data-incb=next]'); px.wait_for_timeout(6000); assert not px.is_visible('#opDlg'), 'asked twice'
-            px.click('[data-mode=home]'); wait(lambda: px.is_visible('#incDlg'), 'no question'); px.uncheck('#incPack'); px.click('#incForm [type=submit]'); wait(lambda: x.api('/api/incident')['mode'] == 'home' and op()['op'] is None, 'not Home'); assert y.api('/api/incident')['mode'] == 'incident', 'the linked station was pulled along'; wait(lambda: not px.is_visible('#incBar'), 'the bar stayed')
-            op(action='in', kind='radio', call='W7TST', name='Dana Sample', pos='Radio Operator'); px.wait_for_timeout(500); n = len(op()['log']); px.click('[data-mode=incident]'); wait(lambda: px.is_visible('#hvPos'), 'did not confirm'); assert 'Dana Sample' in px.inner_text('#opForm'); px.click('[data-op=me]'); wait(lambda: not px.is_visible('#opDlg'), 'still asking'); assert len(op()['log']) == n, 'signed in twice'
-            px.click('[data-mode=home]'); px.click('#incForm [type=submit]'); wait(lambda: x.api('/api/incident')['mode'] == 'home', 'not back'); op(action='in', kind='radio', call='W7TST', name='Dana Sample', pos='Radio Operator'); px.wait_for_timeout(500); px.click('[data-mode=incident]'); wait(lambda: px.is_visible('[data-op=other]'), 'no choice'); px.click('[data-op=other]'); wait(lambda: px.is_visible('#opCall') and op()['op'] is None, 'someone else could not sign in')
+            px.click('#modeBtn'); wait(lambda: px.is_visible('#incDlg'), 'no question'); px.uncheck('#incPack'); px.click('#incForm [type=submit]'); wait(lambda: x.api('/api/incident')['mode'] == 'home' and op()['op'] is None, 'not Home'); assert y.api('/api/incident')['mode'] == 'incident', 'the linked station was pulled along'; wait(lambda: not px.is_visible('#incBar'), 'the bar stayed')
+            op(action='in', kind='radio', call='W7TST', name='Dana Sample', pos='Radio Operator'); px.wait_for_timeout(500); n = len(op()['log']); px.click('#modeBtn'); wait(lambda: px.is_visible('#hvPos'), 'did not confirm'); assert 'Dana Sample' in px.inner_text('#opForm'); px.click('[data-op=me]'); wait(lambda: not px.is_visible('#opDlg'), 'still asking'); assert len(op()['log']) == n, 'signed in twice'
+            px.click('#modeBtn'); px.click('#incForm [type=submit]'); wait(lambda: x.api('/api/incident')['mode'] == 'home', 'not back'); op(action='in', kind='radio', call='W7TST', name='Dana Sample', pos='Radio Operator'); px.wait_for_timeout(500); px.click('#modeBtn'); wait(lambda: px.is_visible('[data-op=other]'), 'no choice'); px.click('[data-op=other]'); wait(lambda: px.is_visible('#opCall') and op()['op'] is None, 'someone else could not sign in')
         finally:
             for c in (x, y): c.proc.terminate(); c.proc.wait(); c.log.close()
 
@@ -1919,6 +1918,59 @@ def main(browser, a, b):
             i = docs(x)[0]['id']; x.api('/api/incdocs', {'action': 'remove', 'id': i}); wait(lambda: all(d['id'] != i for d in docs(y)), 'a removed document stays at the other station'); p.close(); q.close()
         finally:
             for c in (x, y): c.stop(); c.log.close()
+
+    @check('top bar: one status button, with each problem and its fix')
+    def _():
+        c = Copy('sb', 'W7TST-10', {}, 'ADEVICE plughw:1,0\nPTT COM3 RTS'); copies.append(c); p = c.page(browser); e = lambda s, arg=None: ev(s, arg, p)
+        wait(lambda: p.inner_text('#statTxt') in ('2 problems', 'APRS is stopped'), f"status: {p.inner_text('#statTxt')}"); p.click('#statBtn'); rows = lambda: e("()=>$$('#statMenu .strow').map(r=>[r.querySelector('b').textContent,r.classList.contains('bad'),(r.querySelector('button')||{}).textContent||''])"); wait(lambda: rows(), 'no list')
+        r = {x[0].replace('⚠ ', ''): x[1:] for x in rows()}; assert r['APRS radio'] == [True, 'Start APRS'] and r['Internet'][1] in ('Work offline', 'Try again') and rows()[0][1], rows(); assert 'CommsUnit 3.' in p.inner_text('.stfoot')
+        p.keyboard.press('Escape'); assert not p.is_visible('#statMenu')
+        # a radio that isn't set up isn't a problem, a wrong clock is, and fixing it takes it off
+        e("()=>{STAT.aprsSet=()=>false;ADSB.cfg.on=false}"); c.api('/api/adsb', {'on': False, 'source': 'off', 'feeds': []}); wait(lambda: p.inner_text('#statTxt') in ('All OK', 'No internet'), f"not OK: {p.inner_text('#statTxt')}", 40); base = p.inner_text('#statTxt')
+        c.api('/api/gpsfeed', {'action': 'fakeSlow', 'ms': 0}); e("()=>{GPSF.d.clock={off:600000,src:'internet time'};GPSF.load=async()=>{};STAT.render()}"); assert p.inner_text('#statTxt') == ('The clock is wrong' if base == 'All OK' else '2 problems'), p.inner_text('#statTxt')
+        # seconds can be left out, and it stays that way
+        p.click('#chipClock'); p.uncheck('#ckSecs'); wait(lambda: re.fullmatch(r'\d\d:\d\d', e("()=>$('#chipClock .ck b').textContent")), 'seconds still show'); wait(lambda: c.api('/api/settings')['clockSecs'] is False, 'not saved'); p.check('#ckSecs')
+
+    @check('Configuration: Basics, rows that open, find any setting, and the callsign in two boxes')
+    def _():
+        c = Copy('cf', 'W7TST-10', {}, 'ADEVICE plughw:1,0\nPTT COM3 RTS\nPBEACON delay=1 every=30 symbol="/-" lat=47.56 long=-122.62 comment="x"'); copies.append(c); p = c.page(browser); e = lambda s, arg=None: ev(s, arg, p)
+        e("()=>go('setup')"); wait(lambda: p.input_value('#bzCall') == 'W7TST', 'no callsign'); assert p.input_value('#bzSsid') == '10' and p.inner_text('#cfgTitle') == 'The basics' and p.inner_text('#bzAir') == 'W7TST-10'
+        p.fill('#bzCall', ''); assert 'Enter a callsign' in p.inner_text('#cfBar'), p.inner_text('#cfBar'); p.fill('#bzCall', 'K7ABC-9'); assert p.input_value('#bzCall') == 'K7ABC' and p.input_value('#bzSsid') == '9'; p.select_option('#bzSsid', '7'); p.click('#cfSave')
+        wait(lambda: 'MYCALL K7ABC-7' in open(os.path.join(c.dir, 'tools', 'direwolf.conf')).read(), 'not saved'); p.select_option('#bzSsid', ''); p.click('#cfSave'); wait(lambda: re.search(r'^MYCALL K7ABC$', open(os.path.join(c.dir, 'tools', 'direwolf.conf')).read(), re.M), 'not saved without an SSID')
+        # a section opens and closes from its button; the rest waits behind Show more
+        p.click('[data-cfg=aprs]'); k = lambda: e("()=>$$('#cfForm .panel').filter(x=>x.offsetParent).map(x=>CFM.key(x))"); assert k() == ['Beacon', 'Winlink', 'Answering queries'], k(); assert not p.is_visible('#bEvery'); p.click('#bcnPanel .cfg-open'); assert p.is_visible('#bEvery') and p.input_value('#bEvery') == '30'; p.click('#bcnPanel .cfg-open'); assert not p.is_visible('#bEvery')
+        p.click('#cfgMore'); assert k()[2] == 'Digipeater' and len(k()) == 6, k(); p.click('#cfgMore')
+        # found in any section, opened where it is
+        p.fill('#cfgFind', 'kiss tcp'); wait(lambda: p.is_visible('#cfgHits'), 'no results'); assert 'Client ports' in p.inner_text('#cfgHits'); p.click('#cfgHits .panel:has(h2:text-is("Client ports")) button'); wait(lambda: p.is_visible('#cKISSPORT') and p.inner_text('#cfgTitle') == 'Advanced', 'did not go there'); p.fill('#cfgFind', 'answering'); p.keyboard.press('Enter'); wait(lambda: p.is_visible('#aaOn') and p.inner_text('#cfgTitle') == 'APRS and Winlink', 'Enter did not open the first'); e("()=>CFM.show('adv')"); p.fill('#cfgFind', 'zzqq'); assert 'No setting matches' in p.inner_text('#cfgAbout'); p.fill('#cfgFind', ''); assert p.inner_text('#cfgTitle') == 'Advanced'
+        # the APRS radio's card has what it sends by itself; Other CommsUnits comes with the first link
+        p.click('[data-cfg=radio]'); wait(lambda: p.is_visible('[data-conn=aprs]'), 'no card'); e("()=>{CONN.cardOpen.aprs=true;CONN.render()}"); assert 'Every 30 min' in p.inner_text('.cc-aprs'), p.inner_text('.cc-aprs'); p.click('[data-cfgo=Beacon]'); wait(lambda: p.is_visible('#bEvery') and p.inner_text('#cfgTitle') == 'APRS and Winlink', 'the beacon did not open')
+        assert not p.is_visible('[data-cfg=link]'); e("()=>CFM.show('link')"); assert p.is_visible('[data-cfg=link]')
+        # the file itself
+        p.click('[data-cfg=adv]'); e("()=>CFM.openSection('direwolf.conf')"); p.click('#cfEdit'); assert p.is_visible('#cfText') and p.is_visible('#cfTabs') and not p.is_visible('#cfForm'); p.click('[data-cftab=form]'); assert p.is_visible('#cfForm') and not p.is_visible('#cfTabs')
+
+    @check('every page fits every window size')
+    def _():
+        js = r"""()=>{const out=[],W=innerWidth,sec=document.querySelector('section[data-page].on')||document.body,m=document.querySelector('main').getBoundingClientRect();
+const scrolls=e=>{for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const s=getComputedStyle(p);if(/auto|scroll|hidden|clip/.test(s.overflowX)&&p.id!=='scroller'&&!p.matches('main,body,html'))return true;}return false};
+const nm=e=>(e.id?'#'+e.id:e.tagName.toLowerCase()+'.'+String(e.className.baseVal??e.className).split(' ').slice(0,2).join('.'))+' "'+(e.textContent||'').trim().slice(0,30)+'"';
+const sc=document.querySelector('#scroller');if(sc.scrollWidth>sc.clientWidth+1)out.push('page scrolls sideways by '+(sc.scrollWidth-sc.clientWidth));
+for(const e of [...sec.querySelectorAll('*'),...document.querySelectorAll('.top *')]){if(!e.offsetParent||e.closest('details:not([open])>:not(summary)')||e.closest('svg,.leaflet-container,canvas'))continue;const r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;
+ if((r.right>Math.min(W,m.right)+1||r.left<m.left-1)&&!scrolls(e)){if(!out.some(o=>o.el&&o.el.contains(e)))out.push({el:e,t:'off the edge '+nm(e)+' '+Math.round(r.left)+'-'+Math.round(r.right)});}
+ if(e.matches('button,.btn,label,h1,h2,h3,.chip,select')&&!e.matches('select')&&e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflowX!=='visible'&&getComputedStyle(e).textOverflow!=='ellipsis'&&e.clientWidth)out.push('cut off '+nm(e));}
+const b=[...sec.querySelectorAll('button,input,select,a.btn')].filter(e=>e.offsetParent&&!e.closest('details:not([open])>:not(summary)')&&!e.closest('.leaflet-container,svg')&&getComputedStyle(e).position!=='absolute'&&getComputedStyle(e).opacity!=='0');
+for(let i=0;i<b.length&&i<260;i++){const r=b[i].getBoundingClientRect();if(r.width<4)continue;for(let j=i+1;j<Math.min(b.length,i+12);j++){if(b[i].contains(b[j])||b[j].contains(b[i]))continue;const q=b[j].getBoundingClientRect();if(q.width<4)continue;const x=Math.min(r.right,q.right)-Math.max(r.left,q.left),y=Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top);if(x>4&&y>4&&!scrolls(b[i]))out.push('overlap '+nm(b[i])+' / '+nm(b[j]));}}
+return [...new Set(out.map(o=>o.t||o))].slice(0,8)}"""
+        c = Copy('ws', 'W7TST-10', {'wlCall': 'W7TST'}, 'ADEVICE plughw:1,0\nPTT COM3 RTS\nPBEACON delay=1 every=30 symbol="/-" lat=47.56 long=-122.62 comment="x"'); copies.append(c); p = c.page(browser); e = lambda s, arg=None: ev(s, arg, p); bad = {}
+        pages = e("()=>[...new Set($$('[data-go]').map(x=>x.dataset.go))].filter(g=>document.querySelector(`section[data-page=\"${g}\"]`))"); assert len(pages) > 20, pages
+        for w, h in ((1920, 1080), (1366, 768), (1100, 700), (900, 700), (700, 800), (390, 800)):
+            p.set_viewport_size({'width': w, 'height': h})
+            for g in pages + ['setup:' + x for x in ('basics', 'radio', 'link', 'aprs', 'tags', 'pc', 'adv')]:
+                a_, _, s = g.partition(':'); e('p=>go(p)', a_)
+                if s: e("b=>{CFM.show(b,true);CFM.more.add(b);(CFM.panels[b]||[]).forEach(q=>CFM.opened.add(CFM.key(q)));CFM.roll()}", s)
+                p.wait_for_timeout(220); r = e(js)
+                if s: e("()=>{(CFM.panels[CFM.cur]||[]).forEach(q=>CFM.opened.delete(CFM.key(q)));CFM.roll()}"); p.wait_for_timeout(60); r += e(js)
+                if r: bad[f'{g} at {w}'] = r[:3]
+        assert not bad, bad
 
     @check('a wrong clock: links keep working, it is noticed by internet time, and one button fixes it')
     def _():

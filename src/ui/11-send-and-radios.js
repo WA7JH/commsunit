@@ -2,7 +2,7 @@
 const KSEND = {job:null};
 async function ensureSender(){
   if (KSEND.job && !jobs[KSEND.job]?.done) return KSEND.job;
-  if (!TNC.running) throw new Error('Start the TNC first.');
+  if (!TNC.running) throw new Error('Start APRS first.');
   const id = await start('kissutil', ['-h','localhost','-p',String(TNC.kissPort||8001)], {keepStdin:true});
   KSEND.job = id;
   listen(id, 'kissutil', {line: t => { if (/could not|unable|error|failed/i.test(t) && KSEND.job === id) toast('Sending: '+t, true); }, exit: () => { if (KSEND.job === id) KSEND.job = null; }});
@@ -21,7 +21,7 @@ async function sendFrame(frame){
   if (!/^(\[\d+\]\s*)?[A-Z0-9\-]+>[A-Z0-9\-,*]+:/i.test(frame)) { toast('That doesn\'t look like a packet. Use the form CALL>DEST,PATH:text', true); return; }
   try {
     await sendQuiet(frame);
-    toast('Sent to the TNC');
+    toast('Sent to the radio');
   } catch(e){ toast(e.message, true); }
 }
 const TOCALL = 'APDW18';
@@ -409,11 +409,12 @@ CF.load = async function(){
     $('#cfState').textContent = r.exists ? '' : 'This file does not exist yet. Saving creates it.';
   } catch(e){ toast(e.message, true); }
 };
-function cfDirty(){ const d = CF.text !== CF.saved, p = typeof PEND !== 'undefined' && PEND.btns.size; $('#cfSave').disabled = !(d || p); $('#cfSave').classList.toggle('pending', !!(d || p)); if (d || p) $('#cfState').textContent = 'Unsaved changes'; }
+function cfDirty(){ const d = CF.text !== CF.saved, p = typeof PEND !== 'undefined' && PEND.btns.size; $('#cfSave').disabled = !(d || p); $('#cfBar').classList.toggle('chg', !!(d || p)); $('#cfSave').classList.toggle('pending', !!(d || p)); if (d || p) $('#cfState').textContent = 'Unsaved changes'; }
 
 function cfToForm(){
   const t = CF.text;
   $$('[data-key]').forEach(el => { const v = getDirective(t, el.dataset.key); el.value = v ?? ''; if (el.tagName==='SELECT' && v && ![...el.options].some(o=>o.value===v||o.text===v)) { el.add(new Option(v, v)); el.value = v; } });
+  try { setTimeout(() => BASICS.fill(), 0); } catch(e){ QUIET(e); }
   const ad = getDirective(t, 'ADEVICE');
   const adParts = ad ? splitQuoted(ad) : [];
   $('#cAdevIn').value = adParts[0] || ''; $('#cAdevOut').value = adParts[1] || '';
@@ -572,7 +573,7 @@ $$('.tab[data-cftab]').forEach(b => b.onclick = () => {
   $$('.tab[data-cftab]').forEach(x => x.classList.toggle('on', x===b));
   const raw = b.dataset.cftab==='raw';
   if (!raw) cfToForm();
-  $('#cfForm').style.display = raw ? 'none' : ''; $('#cfRaw').style.display = raw ? '' : 'none';
+  const w = $('#cfForm').closest('.cfgwrap') || $('#cfForm'); w.style.display = raw ? 'none' : ''; $('#cfTabs').classList.toggle('on', raw); if ($('#cfgHead')) { if (raw) $('#cfTabs').after($('#cfBar')); else $('#cfgHead').appendChild($('#cfBar')); } $('#cfBar').classList.toggle('need', raw || ['basics', 'aprs', 'adv'].includes(CFM.cur)); $('#cfRaw').style.display = raw ? '' : 'none';
 });
 function cfActiveView(){
   const only = $('#cfHideComments').checked;

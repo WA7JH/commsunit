@@ -286,7 +286,7 @@ const WSVC = {
     const dl = $('#updLink'); if (dl) dl.hidden = !st.windows;
   },
   async install(){
-    if (!await ASK.yes('Run CommsUnit as a Windows service?\n\nWindows will ask an administrator to allow it. This copy then hands the station to the service: the TNC restarts there, and a new window opens onto it in a few seconds.')) return;
+    if (!await ASK.yes('Run CommsUnit as a Windows service?\n\nWindows will ask an administrator to allow it. This copy then hands the station to the service: APRS restarts there, and a new window opens onto it in a few seconds.')) return;
     $('#svcInstall').disabled = true;
     try { this.st = await api('/api/service', {action:'install'}); this.render(); toast('Installed. Handing the station to the service; a new window opens shortly.'); }
     catch(e){ toast(e.message, true); }
@@ -314,7 +314,7 @@ $('#updLink').onclick = async () => { try { WSVC.st = await api('/api/service', 
 $('#svcSignIn').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'signin', on}); WSVC.render(); toast(on ? 'The window will open minimized when you sign in to Windows.' : 'The window won\'t open at sign-in.'); } catch(x){ e.target.checked = !on; toast(x.message, true); } };
 $('#svcUnatt').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'unattended', on}); WSVC.render(); toast(on ? 'Unattended: this station makes its own choices and logs them.' : 'Attended: notices wait for you again.'); } catch(x){ toast(x.message, true); e.target.checked = !on; } };
 $('#svcTray').onchange = async e => { const on = e.target.checked; try { WSVC.st = await api('/api/service', {action:'tray', on}); WSVC.render(); toast(on ? 'The tray icon will show when you sign in to Windows.' : 'No tray icon at sign-in.'); } catch(x){ e.target.checked = !on; toast(x.message, true); } };
-$('#svcChip').onclick = () => { go('setup'); try { CFM.show('station', true); } catch(e){ QUIET(e); } setTimeout(() => { const p = $('#svcPanel'); if (p) p.scrollIntoView({block:'center', behavior:'smooth'}); }, 150); };
+$('#svcChip').onclick = () => { go('setup'); try { CFM.show('pc', true); CFM.openSection('Windows service'); } catch(e){ QUIET(e); } setTimeout(() => { const p = $('#svcPanel'); if (p) p.scrollIntoView({block:'center', behavior:'smooth'}); }, 150); };
 $('#svcRemove').onclick = () => WSVC.remove();
 /* ================================================ MAP */
 const FULL_ICON = {

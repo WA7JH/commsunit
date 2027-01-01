@@ -58,7 +58,7 @@ namespace CommsUnit
         static readonly Dictionary<string, Ask> asks = new Dictionary<string, Ask>();
         public static string Pick(string kind, string filter, string initial, string title)
         {
-            if (!TrayAlive) throw new Exception("CommsUnit runs as a Windows service, which can't open a Browse window by itself. Turn on its tray icon (Configuration > Station > Windows service), or paste the full path in the box.");
+            if (!TrayAlive) throw new Exception("CommsUnit runs as a Windows service, which can't open a Browse window by itself. Turn on its tray icon (Configuration > This computer > Windows service), or paste the full path in the box.");
             string id = Guid.NewGuid().ToString("N"); var a = new Ask();
             lock (jobs)
             {
@@ -135,7 +135,7 @@ namespace CommsUnit
             if (a.StartsWith("/p")) return 0;   // the little preview in Windows' settings: nothing to draw there
             if (!a.StartsWith("/s"))
             {
-                System.Windows.Forms.MessageBox.Show("This is CommsUnit's map screen saver.\n\nTurn it on, and choose when it starts, in CommsUnit: Configuration > Station > Share the map > Screen saver.", "CommsUnit Map", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
+                System.Windows.Forms.MessageBox.Show("This is CommsUnit's map screen saver.\n\nTurn it on, and choose when it starts, in CommsUnit: Configuration > This computer > Share the map > Screen saver.", "CommsUnit Map", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
                 return 0;
             }
             Show();

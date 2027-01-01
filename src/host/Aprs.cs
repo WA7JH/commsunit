@@ -1429,7 +1429,7 @@ namespace CommsUnit
         public static string SendNow()
         {
             // Callsign and position as they are under Station now, not as they were when these settings were last saved (3.62.4)
-            var c = Cfg(); var o = Station.Pos(); if (o == null) return "set your station's location first (Configuration, Station)";
+            var c = Cfg(); var o = Station.Pos(); if (o == null) return "set your station's location first (Configuration, Basics)";
             string call = Station.Call() ?? S(c, "call"); o["name"] = "";
             string info = "=" + ObjectBeacons.Position(o) + S(o, "comment");
             string err = AprsIs.Send(call, info, "position beacon");
