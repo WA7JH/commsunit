@@ -528,6 +528,7 @@ namespace CommsUnit
                             }
                             SendJson(s, Agw.State(true)); return;
                         }
+                    case "/api/mapevents": SendJson(s, r.Method == "POST" ? MapEvents.Do(Body(r)) : MapEvents.Get()); return;
                     case "/api/highlights":
                         {
                             if (r.Method == "POST")

@@ -100,7 +100,7 @@ const MAP = {
       this.tgLayer.addLayer(m);
     });
   },
-  unmark(key){ const m = this.marks[key]; if (!m) return; const lay = this.layerFor(key); if (lay === this.map) m.remove(); else lay.removeLayer(m); delete this.marks[key]; },
+  unmark(key){ const m = this.marks[key]; if (!m) return; EVT.ring(key, null); const lay = this.layerFor(key); if (lay === this.map) m.remove(); else lay.removeLayer(m); delete this.marks[key]; },
   // Show a marker (opening clusters as needed), then run fn.
   reveal(m, fn){ if (this.cluster && this.cluster.zoomToShowLayer && this.cluster.hasLayer(m)) this.cluster.zoomToShowLayer(m, fn); else if (fn) fn(); },
   setFocus(key){
@@ -207,6 +207,7 @@ const MAP = {
     return d && distKm(d.lat, d.lon, e.lat, e.lon) < (d.ac ? 40 : 8) ? d : null;
   },
   visible(e){ if (this.focusKey && e.key !== this.focusKey) return false;
+    if (this.focusKey !== e.key && !EVT.shows(e.key)) return false;   // 3.87.0: showing one event only
     if (typeof PLAY !== 'undefined' && PLAY.keys.has(e.key)) return false;   // being played back: the playback marker stands in for it
     if (this.onlyQ && this.focusKey !== e.key && !MLIST.matches(e, this.onlyQ)) return false;   // Show only matches
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
@@ -314,6 +315,7 @@ const MAP = {
     if (e.aton && ic._lamp) { const el = m.getElement(); if (el) LAMPS.add(el.querySelector('.lamp'), ic._lamp, e.key); }
     const top = (e.ac && AC_SPECIAL.includes(acColor(e).role)) || (e.ship && !!shipColor(e).role);
     m.setZIndexOffset(e.drone ? 8500 : e.ac ? (acEmerg(e) ? 9000 : top ? 8000 : 7000) : top ? 2000 : 0);   // aircraft above ships and stations
+    if (EVT.things[EVT.norm(e.key)] && !(e.obj && this.objMarks[e.label])) EVT.ring(e.key, this.map.hasLayer(m) ? m : null);
     this.drawTrack(e);
     if (this.follow === e.key && $('#mapCenter').checked) this.map.panTo([e.lat,e.lon]);
   },
@@ -346,7 +348,7 @@ const MAP = {
       + (e.ac || e.ship || e.drone ? '' : btn(`data-hlk="${esc(e.key)}" title="Yellow rings on this map and every linked map"`, HL.has(e.key) ? 'Remove highlight' : 'Highlight'));
     const card = (icon, title, sub, badge, rows, muted, actions) =>
       `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
-      + HL.banner(e.key)
+      + HL.banner(e.key) + (e.layer ? '' : EVT.ticks(e.key))
       + (rows ? `<dl class="pp-g">${rows}</dl>` : '') + (muted ? `<div class="pp-m">${muted}</div>` : '') + `<div class="pp-a">${actions}</div></div>`;
     if (e.aton) return ATON.popup(e, row, card, common, dist);
     if (e.drone) return DRONES.popup(e, row, card, common, dist);
@@ -443,7 +445,7 @@ const MAP = {
       const vk = VEH_SYM[symKey(oe)], apf = APAC_SYM[symKey(oe)];
       const icon = L.divIcon({className:'aprs obj mine' + (vk && VEH[vk] ? ' veh' : '') + (apf ? ' apac' : ''), html:this.layRing(lay, z)+this.symPic(oe, z)+this.layLab(lay, this.lab(esc(o.name), z)), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
       const sig = icon.options.className + '|' + String(icon.options.html||'').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
-      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !(ARAD.shows(lay) && (lay || $('#mapAprs').checked))) || (typeof PLAY !== 'undefined' && PLAY.keys.has('obj:'+o.name));   // Focus, APRS turned off, or being played back
+      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !EVT.shows('obj:' + o.name)) || (!this.focusKey && !(ARAD.shows(lay) && (lay || $('#mapAprs').checked))) || (typeof PLAY !== 'undefined' && PLAY.keys.has('obj:'+o.name));   // Focus, APRS turned off, or being played back
       let m = this.objMarks[o.name];
       if (hidden) { if (m) { m.remove(); delete this.objMarks[o.name]; } return; }
       if (!m) {
@@ -455,6 +457,7 @@ const MAP = {
       // our own copy hides the one heard back from the air
       const heard = this.marks['obj:'+o.name + (lay ? '@' + lay : '')]; if (heard) heard.setOpacity(0);
     });
+    EVT.paint();
   },
   fit(){
     if (!this.map) return;

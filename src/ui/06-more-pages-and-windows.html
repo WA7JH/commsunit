@@ -400,6 +400,7 @@
         <div class="field"><label class="l" for="oVia">Send by</label><select id="oVia"><option value="rf">Radio (the main APRS radio)</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
         <div class="field"><label class="l" for="oPath">Path</label><input id="oPath" class="mono" placeholder="WIDE2-1"><span class="hint">WIDE2-1 reaches nearby digipeaters. Leave it empty to send direct only.</span></div>
       </div>
+      <div id="objEvents"></div>
       <div class="state" id="objState" style="margin-top:10px"></div>
     </div>
     <footer><button class="btn ghost" id="objDelete" style="display:none" title="Delete it and remove it from every map">Delete</button><span style="margin-left:auto"></span><button class="btn ghost" id="objHl" style="display:none" title="Yellow rings on this map and every linked map">Highlight</button><button class="btn ghost" id="objHist" style="display:none" title="Play back this object's history">History</button><button class="btn ghost" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary save" id="objSave">Save and send</button></footer>

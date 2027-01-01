@@ -191,7 +191,7 @@ namespace CommsUnit
         // How long an item is kept for units that link later. An object may be sent only now and then, so those stay a day.
         static long KeepMs(string kind, string key)
         {
-            return kind == "status" ? 24 * 3600000L : kind == "tag" || kind == "chatGrp" ? 400 * 86400000L : Chatty(kind) ? 7 * 86400000L : key.Contains("obj:") ? 24 * 3600000L : 2 * 3600000L;
+            return kind == "status" ? 24 * 3600000L : kind == "tag" || kind == "chatGrp" || kind == "mapEv" ? 400 * 86400000L : Chatty(kind) ? 7 * 86400000L : key.Contains("obj:") ? 24 * 3600000L : 2 * 3600000L;
         }
     }
 }

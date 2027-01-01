@@ -1033,6 +1033,14 @@ These do more:
 
 ### Who sends it to APRS
 
+**Events (3.87).** An event is a name and a color for things on the map that belong together, such as a race or a search. It isn't an incident: it holds no forms.
+
+- **Put something in an event:** click it on the map and tick the event, or **New event…** to make one. One thing can be in several. The circle around it has a color for each event it's in. For your own objects, the ticks are in the object's window.
+- **Tools, Events** lists them. Pick one to see only what belongs to it, on your map only. **Showing only** at the top says so, with **Show everything** to go back. Anything else is hidden while you do, aircraft with an emergency included; their alerts still come.
+- **Change** gives the picked event another name or color. **Finish this event** takes it away at every linked CommsUnit. What was in it stays on the map.
+- **Linked CommsUnits** with 3.87.0 or newer get the same events and what's in them, and anyone can change them. A station that was off catches up. The later change wins.
+- Nothing about events goes to APRS. They aren't on the shared map or the Roku.
+
 The **To APRS** line in the window of an object, aircraft or ship says when it's being sent to APRS (3.80): which CommsUnit sends it, under which callsign, by radio, to APRS-IS or both, how often, and when it last went out. It covers this station and the linked ones. For an object sent by radio it also says (3.84) **Sent from**, the stations whose radios sent it, and **Repeated by**, the digipeater heard repeating it and when, here or at a linked CommsUnit. **Not heard back yet** doesn't prove that nobody repeated it. An object that only goes to linked CommsUnits says **No, on the linked maps only**. A station or object from someone else has no such line.
 
 ### When an item was last heard

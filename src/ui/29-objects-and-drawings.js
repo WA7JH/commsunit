@@ -80,7 +80,7 @@ const OBJ = {
     $('#oEvery').value = o ? String(o.every) : '10'; $('#oPath').value = o ? o.path : 'WIDE2-1'; ARAD.options($('#oVia'), o && o.via ? o.via : ARAD.view && ARAD.conn(ARAD.view) ? 'c:' + ARAD.conn(ARAD.view) : 'rf');   // on another radio's map: that radio
     $('#oSymFind').value = '';
     this.setSym(o ? o.sym : '/o'); this.sentLine();
-    $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none'; this.hlBtn();
+    $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none'; this.hlBtn(); EVT.objBox();
     $('#objWhere').textContent = ((OPR.op && OPR.op.kind === 'support') || !MY.call ? (LINK.d && (LINK.d.stations || []).some(s => s.reach != null) ? 'It goes on every linked map, and a station with an APRS radio sends it under its callsign.' : MY.call ? 'Sent under this station\'s callsign, ' + MY.call + '.' : 'Link this CommsUnit to others, or set a callsign in Configuration first.') : 'Sent as ' + MY.call + '.') + (this.drawCode ? ' Drawing: ' + this.drawCode.what + '.' : '');
     if (this.drawCode) $('#oComment').maxLength = Math.max(0, (this.drawCode.suffix ? 200 : 43) - this.drawCode.prefix.length - this.drawCode.suffix.length);
     $('#objState').className = 'state'; $('#objState').textContent = '';

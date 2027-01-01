@@ -956,6 +956,11 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .wxlist .wxf{display:flex;align-items:center;gap:14px;padding:9px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);flex-wrap:wrap}
 .wxlist .grad{display:inline-block;width:120px;height:8px;border-radius:4px;vertical-align:1px;margin:0 6px}
 .wxlist .wxf button{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}
+.evring{pointer-events:none}.evring span{display:block;width:100%;height:100%;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));filter:drop-shadow(0 0 1px #0A1422)}
+.evwin{width:290px}.evrow{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:4px 10px;border:2px solid transparent;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.evrow:hover,.evrow:focus-visible{background:var(--well)}.evrow.on{border-color:var(--accent);background:var(--well)}.evrow:disabled{cursor:default;opacity:.75}.evrow span{flex:1}.evrow small{color:var(--muted)}.evrow i,.pp-ev i{flex:none;width:12px;height:12px;border-radius:50%}
+.evwin h4{margin:14px 8px 4px;font-size:13px}.evform{margin:8px;padding:10px;border:1px solid var(--line);border-radius:8px}.evcols{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}.evcols button{width:28px;height:28px;border:2px solid var(--line2);border-radius:50%;cursor:pointer}.evcols button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}
+#evNote{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);top:var(--mbar,12px);display:flex;align-items:center;gap:12px;padding:6px 8px 6px 14px;border-radius:8px;border:1px solid var(--line2);background:var(--panel)}#evNote[hidden]{display:none}
+.pp-ev{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0;font-size:13px}.pp-ev label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}.pp-ev small{flex-basis:100%;color:var(--muted)}
 .maplist .mlh{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;cursor:move;user-select:none;border-bottom:1px solid var(--line);touch-action:none}
 .maplist .mlh b{flex:1;font-weight:600}
 .maplist .mlh button{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
@@ -2627,6 +2632,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
         <div class="field"><label class="l" for="oVia">Send by</label><select id="oVia"><option value="rf">Radio (the main APRS radio)</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
         <div class="field"><label class="l" for="oPath">Path</label><input id="oPath" class="mono" placeholder="WIDE2-1"><span class="hint">WIDE2-1 reaches nearby digipeaters. Leave it empty to send direct only.</span></div>
       </div>
+      <div id="objEvents"></div>
       <div class="state" id="objState" style="margin-top:10px"></div>
     </div>
     <footer><button class="btn ghost" id="objDelete" style="display:none" title="Delete it and remove it from every map">Delete</button><span style="margin-left:auto"></span><button class="btn ghost" id="objHl" style="display:none" title="Yellow rings on this map and every linked map">Highlight</button><button class="btn ghost" id="objHist" style="display:none" title="Play back this object's history">History</button><button class="btn ghost" id="objSendNow" style="display:none" title="Send it again now, as saved">Send now</button><button class="btn primary save" id="objSave">Save and send</button></footer>
@@ -2946,6 +2952,7 @@ function connectEvents(){
     if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    if (ev.type === 'mapEvents'){ EVT.load(); return; }
     if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
     if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }
     if (ev.type === 'heardBack'){ TOAPRS.onHeard(ev.name); return; }
@@ -3033,6 +3040,7 @@ function connectEvents(){
     else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     else if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    else if (ev.type === 'mapEvents'){ EVT.load(); return; }
     else if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
     else if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }
     else if (ev.type === 'heardBack'){ TOAPRS.onHeard(ev.name); return; }
@@ -10467,7 +10475,7 @@ const ADDR = {
     el.querySelector('.ao').onclick = () => this.online();
     el.querySelector('.ac').onclick = () => this.clear();
     MAPTOOLS.add('mapAddrCtl', 'Address', 'Find an address', () => this.show(el.hidden));
-    MAPTOOLS.add('mapEmgCtl', 'Emergencies', 'Aircraft emergencies heard in the last 30 days', () => EMGLOG.open());
+    MAPTOOLS.add('mapEmgCtl', 'Emergencies', 'Aircraft emergencies heard in the last 30 days', () => EMGLOG.open()); EVT.init();
   },
   show(on){ if (!this.el) this.init(); if (!this.el) return; this.el.hidden = !on; if (on) { const q = this.el.querySelector('.aq'); q.focus(); q.select(); this.status(); } },
   async status(){ try { this.st = await api('/api/addr'); } catch(e){ return; } if (!this.el.querySelector('.aq').value) this.note(this.st.total > 0 ? this.st.total.toLocaleString() + ' addresses saved on this computer. Type a number and street.' : this.st.total < 0 ? 'Loading the saved addresses…' : 'No addresses saved yet: add some in Configuration, Address search. Until then, Search online works when there\'s internet.'); },
@@ -10748,7 +10756,7 @@ const MAP = {
       this.tgLayer.addLayer(m);
     });
   },
-  unmark(key){ const m = this.marks[key]; if (!m) return; const lay = this.layerFor(key); if (lay === this.map) m.remove(); else lay.removeLayer(m); delete this.marks[key]; },
+  unmark(key){ const m = this.marks[key]; if (!m) return; EVT.ring(key, null); const lay = this.layerFor(key); if (lay === this.map) m.remove(); else lay.removeLayer(m); delete this.marks[key]; },
   // Show a marker (opening clusters as needed), then run fn.
   reveal(m, fn){ if (this.cluster && this.cluster.zoomToShowLayer && this.cluster.hasLayer(m)) this.cluster.zoomToShowLayer(m, fn); else if (fn) fn(); },
   setFocus(key){
@@ -10855,6 +10863,7 @@ const MAP = {
     return d && distKm(d.lat, d.lon, e.lat, e.lon) < (d.ac ? 40 : 8) ? d : null;
   },
   visible(e){ if (this.focusKey && e.key !== this.focusKey) return false;
+    if (this.focusKey !== e.key && !EVT.shows(e.key)) return false;   // 3.87.0: showing one event only
     if (typeof PLAY !== 'undefined' && PLAY.keys.has(e.key)) return false;   // being played back: the playback marker stands in for it
     if (this.onlyQ && this.focusKey !== e.key && !MLIST.matches(e, this.onlyQ)) return false;   // Show only matches
     if (e._tg && this.focusKey !== e.key) return false;   // a repeater tower drawn as part of a group
@@ -10962,6 +10971,7 @@ const MAP = {
     if (e.aton && ic._lamp) { const el = m.getElement(); if (el) LAMPS.add(el.querySelector('.lamp'), ic._lamp, e.key); }
     const top = (e.ac && AC_SPECIAL.includes(acColor(e).role)) || (e.ship && !!shipColor(e).role);
     m.setZIndexOffset(e.drone ? 8500 : e.ac ? (acEmerg(e) ? 9000 : top ? 8000 : 7000) : top ? 2000 : 0);   // aircraft above ships and stations
+    if (EVT.things[EVT.norm(e.key)] && !(e.obj && this.objMarks[e.label])) EVT.ring(e.key, this.map.hasLayer(m) ? m : null);
     this.drawTrack(e);
     if (this.follow === e.key && $('#mapCenter').checked) this.map.panTo([e.lat,e.lon]);
   },
@@ -10994,7 +11004,7 @@ const MAP = {
       + (e.ac || e.ship || e.drone ? '' : btn(`data-hlk="${esc(e.key)}" title="Yellow rings on this map and every linked map"`, HL.has(e.key) ? 'Remove highlight' : 'Highlight'));
     const card = (icon, title, sub, badge, rows, muted, actions) =>
       `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
-      + HL.banner(e.key)
+      + HL.banner(e.key) + (e.layer ? '' : EVT.ticks(e.key))
       + (rows ? `<dl class="pp-g">${rows}</dl>` : '') + (muted ? `<div class="pp-m">${muted}</div>` : '') + `<div class="pp-a">${actions}</div></div>`;
     if (e.aton) return ATON.popup(e, row, card, common, dist);
     if (e.drone) return DRONES.popup(e, row, card, common, dist);
@@ -11091,7 +11101,7 @@ const MAP = {
       const vk = VEH_SYM[symKey(oe)], apf = APAC_SYM[symKey(oe)];
       const icon = L.divIcon({className:'aprs obj mine' + (vk && VEH[vk] ? ' veh' : '') + (apf ? ' apac' : ''), html:this.layRing(lay, z)+this.symPic(oe, z)+this.layLab(lay, this.lab(esc(o.name), z)), iconSize:[z,z], iconAnchor:[z/2,z/2], popupAnchor:[0,-z/2+2]});
       const sig = icon.options.className + '|' + String(icon.options.html||'').replace(/animation-delay:[^;"]*;?/g, '').replace(/\b(vb\d+(_\d+)?|llg\w+)/g, '');
-      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !(ARAD.shows(lay) && (lay || $('#mapAprs').checked))) || (typeof PLAY !== 'undefined' && PLAY.keys.has('obj:'+o.name));   // Focus, APRS turned off, or being played back
+      const hidden = (this.focusKey && this.focusKey !== 'obj:'+o.name) || (!this.focusKey && !EVT.shows('obj:' + o.name)) || (!this.focusKey && !(ARAD.shows(lay) && (lay || $('#mapAprs').checked))) || (typeof PLAY !== 'undefined' && PLAY.keys.has('obj:'+o.name));   // Focus, APRS turned off, or being played back
       let m = this.objMarks[o.name];
       if (hidden) { if (m) { m.remove(); delete this.objMarks[o.name]; } return; }
       if (!m) {
@@ -11103,6 +11113,7 @@ const MAP = {
       // our own copy hides the one heard back from the air
       const heard = this.marks['obj:'+o.name + (lay ? '@' + lay : '')]; if (heard) heard.setOpacity(0);
     });
+    EVT.paint();
   },
   fit(){
     if (!this.map) return;
@@ -13613,7 +13624,7 @@ const OBJ = {
     $('#oEvery').value = o ? String(o.every) : '10'; $('#oPath').value = o ? o.path : 'WIDE2-1'; ARAD.options($('#oVia'), o && o.via ? o.via : ARAD.view && ARAD.conn(ARAD.view) ? 'c:' + ARAD.conn(ARAD.view) : 'rf');   // on another radio's map: that radio
     $('#oSymFind').value = '';
     this.setSym(o ? o.sym : '/o'); this.sentLine();
-    $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none'; this.hlBtn();
+    $('#objDelete').style.display = o ? '' : 'none'; $('#objSendNow').style.display = o ? '' : 'none'; $('#objHist').style.display = o ? '' : 'none'; this.hlBtn(); EVT.objBox();
     $('#objWhere').textContent = ((OPR.op && OPR.op.kind === 'support') || !MY.call ? (LINK.d && (LINK.d.stations || []).some(s => s.reach != null) ? 'It goes on every linked map, and a station with an APRS radio sends it under its callsign.' : MY.call ? 'Sent under this station\'s callsign, ' + MY.call + '.' : 'Link this CommsUnit to others, or set a callsign in Configuration first.') : 'Sent as ' + MY.call + '.') + (this.drawCode ? ' Drawing: ' + this.drawCode.what + '.' : '');
     if (this.drawCode) $('#oComment').maxLength = Math.max(0, (this.drawCode.suffix ? 200 : 43) - this.drawCode.prefix.length - this.drawCode.suffix.length);
     $('#objState').className = 'state'; $('#objState').textContent = '';
@@ -13884,6 +13895,75 @@ function symHtml(t, c, size){
   return h + '</span>';
 }
 
+/* ---- 3.87.0: events: a name and a color for things on the map that belong together. Linked CommsUnits get the same ones; which one
+   this map shows is its own choice. */
+const EVT = {
+  evs:[], things:{}, cur:'', el:null, rings:{}, form:null,
+  norm(k){ return HL.norm(k); },
+  async load(){ try { this.take(await api('/api/mapevents')); } catch(e){ QUIET(e); } },
+  take(r){ this.evs = r.events || []; this.things = {}; (r.things || []).forEach(t => { this.things[t.key] = t; }); if (this.cur && !this.ev(this.cur)) this.cur = ''; this.all(); },
+  ev(id){ return this.evs.find(e => e.id === id); },
+  // the events a thing is in, in the list's order
+  of(k){ const t = this.things[this.norm(k)]; return t ? this.evs.filter(e => t.evs.includes(e.id)) : []; },
+  shows(k){ return !this.cur || this.of(k).some(e => e.id === this.cur); },
+  async run(b){ try { const r = await api('/api/mapevents', b); this.take(r); return r; } catch(e){ toast(e.message, true); return null; } },
+  all(){
+    if (MAP.map) { MAP.redrawAll(); try { MAP.towerGroups(); } catch(e){ QUIET(e); } this.paint(); Object.entries(MAP.marks).forEach(([k, m]) => { if (m.isPopupOpen && m.isPopupOpen() && MAP.ents[k]) m.setPopupContent(MAP.popup(MAP.ents[k])); }); }
+    this.render(); this.objBox(); const n = $('#evNote'); if (n) { const e = this.ev(this.cur); n.hidden = !e; if (e) n.innerHTML = `<span>Showing only <b>${esc(e.name)}</b></span><button class="btn sm" type="button" data-evall>Show everything</button>`; try { MAPEDGE.fit(); } catch(x){ QUIET(x); } }
+  },
+  // ---- the circle around a thing: one color for each of its events, with a thin gap between them
+  grad(l){ if (l.length < 2) return l[0]; const w = 360 / l.length; return 'conic-gradient(' + l.map((c, i) => `${c} ${i * w}deg ${(i + 1) * w - 12}deg,transparent ${(i + 1) * w - 12}deg ${(i + 1) * w}deg`).join(',') + ')'; },
+  ring(k, m){
+    const id = this.norm(k), l = m ? this.of(id).map(e => e.color) : [], r = this.rings[id]; if (!l.length) { if (r) { r.remove(); delete this.rings[id]; } return; }
+    const o = m.options.icon.options, z = Math.round(Math.max(o.iconSize[0], o.iconSize[1]) + 14), dx = o.iconAnchor[0] - o.iconSize[0] / 2, dy = o.iconAnchor[1] - o.iconSize[1] / 2, sig = z + '|' + dx + '|' + dy + '|' + l.join();
+    if (r && r._sig === sig) { r.setLatLng(m.getLatLng()); if (!MAP.map.hasLayer(r)) r.addTo(MAP.map); return; } if (r) r.remove();
+    const n = this.rings[id] = L.marker(m.getLatLng(), {interactive:false, keyboard:false, zIndexOffset:-200, icon:L.divIcon({className:'evring', iconSize:[z, z], iconAnchor:[z / 2 + dx, z / 2 + dy], html:`<span style="background:${this.grad(l)}"></span>`})}); n._sig = sig; n.addTo(MAP.map);
+  },
+  // Your own objects have markers of their own; something in a closed cluster has no circle until it opens
+  paint(){ if (!MAP.map) return; const seen = new Set(); Object.keys(this.things).forEach(k => { const own = k.startsWith('obj:') && MAP.objMarks[k.slice(4)], m = own || MAP.marks[k]; if (m && MAP.map.hasLayer(m) && (own || m.options.opacity !== 0)) { seen.add(k); this.ring(k, m); } }); Object.keys(this.rings).forEach(k => { if (!seen.has(k)) this.ring(k, null); }); },
+  // ---- on a card, and in the window of your own object
+  ticks(k){
+    k = this.norm(k); const t = this.things[k], on = this.of(k);
+    return `<div class="pp-ev" data-evkey="${esc(k)}"><b>Events</b>${this.evs.map(e => `<label><input type="checkbox" data-evt="${esc(e.id)}"${on.includes(e) ? ' checked' : ''}><i style="background:${e.color}"></i>${esc(e.name)}</label>`).join('')}<a href="#" data-evnew>New event…</a>${on.length && t.byName ? `<small>Last changed by ${esc(t.byName)} ${esc(HL.when(t))}</small>` : ''}</div>`;
+  },
+  objBox(){ const b = $('#objEvents'); if (!b) return; const o = OBJ.cur; b.innerHTML = o && !OBJ.foreign ? this.ticks('obj:' + o.name) : ''; },
+  // ---- the window on the map
+  init(){
+    const el = this.el = document.createElement('div'); el.className = 'maplist evwin'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Events');
+    el.innerHTML = '<div class="mlh" title="Drag to move"><b>Events</b><button type="button" class="mlx" title="Close" aria-label="Close events">×</button></div><div class="mlb"></div>'; $('#mapBox').appendChild(el);
+    ['mousedown', 'dblclick', 'wheel', 'pointerdown', 'contextmenu'].forEach(x => el.addEventListener(x, e => e.stopPropagation()));
+    const note = document.createElement('div'); note.id = 'evNote'; note.setAttribute('role', 'status'); note.hidden = true; $('#mapBox').appendChild(note);
+    const hd = el.querySelector('.mlh'); hd.addEventListener('pointerdown', ev => { if (ev.target.closest('button')) return; const sx = ev.clientX, sy = ev.clientY, ox = el.offsetLeft, oy = el.offsetTop; hd.setPointerCapture(ev.pointerId); const mv = e2 => MLIST.place.call(this, ox + e2.clientX - sx, oy + e2.clientY - sy), up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); }; hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); ev.preventDefault(); });
+    el.querySelector('.mlx').onclick = () => this.show(false); el.addEventListener('click', e => this.click(e)); el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); this.show(false); } if (e.key === 'Enter' && e.target.id === 'evName') this.save(); }); el.addEventListener('input', () => this.check());
+    MAPTOOLS.add('mapEvtCtl', 'Events', 'Events: what belongs together, and showing only one', () => this.show(el.hidden)); this.all();
+  },
+  show(on){ if (!this.el) return; this.el.hidden = !on; if (on) { this.render(); MLIST.clear.call(Object.assign(Object.create(MLIST), {el:this.el})); } },
+  check(){ const b = $('#evSave'); if (b) b.disabled = !$('#evName').value.trim(); },
+  async save(){ const n = $('#evName').value.trim(), f = this.form; if (!n) return; const r = await this.run({action:'event', id:f.id || '', name:n, color:f.color || ''}); if (!r) return; this.form = null; if (f.key) await this.run({action:'thing', key:f.key, event:r.id, on:true, label:HL.labelOf(f.key)}); else if (!f.id) this.cur = ''; this.all(); },
+  count(id){ return Object.values(this.things).filter(t => t.evs.includes(id)).length; },
+  render(){
+    if (!this.el || this.el.hidden) return; const b = this.el.querySelector('.mlb'), f = this.form, e = this.ev(this.cur), typing = f && $('#evName') ? $('#evName').value : null;
+    const row = (id, name, color, n) => `<button type="button" class="evrow${this.cur === id ? ' on' : ''}" data-evpick="${esc(id)}" aria-pressed="${this.cur === id}"><i style="background:${color}"></i><span>${esc(name)}</span><small>${n}</small></button>`;
+    const inside = e ? Object.values(this.things).filter(t => t.evs.includes(e.id)).sort((x, y) => (x.label || x.key).localeCompare(y.label || y.key)) : [], here = k => MAP.ents[k] || (k.startsWith('obj:') && MAP.objMarks[k.slice(4)]);
+    b.innerHTML = `<p class="hint" style="margin:8px 8px 6px">Pick one to see only what belongs to it, on this map. To add something, click it on the map and tick the event.</p>${row('', 'Everything', 'var(--muted)', '')}${this.evs.map(x => row(x.id, x.name, x.color, this.count(x.id))).join('')}
+      ${f ? `<div class="evform"><label class="l" for="evName">${f.id ? 'Event name' : 'New event'}</label><input id="evName" maxlength="30" placeholder="Such as Harbor Run" autocomplete="off" data-nosave value="${esc(typing != null ? typing : f.name || '')}"><div class="evcols" role="group" aria-label="Color">${['#F5A623', '#4DA3FF', '#E86BD0', '#45D0B0', '#FF7A59', '#B58CFF', '#C9E265', '#FFFFFF'].map(c => `<button type="button" data-evcol="${c}" aria-pressed="${f.color === c}" aria-label="Color ${c}" style="background:${c}"></button>`).join('')}</div><div class="row" style="gap:8px"><button class="btn sm primary" type="button" id="evSave">Save</button><button class="btn sm" type="button" data-evno>Cancel</button></div></div>` : '<button class="btn sm" type="button" data-evadd style="margin:8px">New event</button>'}
+      ${e && !f ? `<h4>In ${esc(e.name)}</h4>${inside.map(t => `<button type="button" class="evrow" data-evgo="${esc(t.key)}"${here(t.key) ? '' : ' disabled'}><span>${esc(t.label || t.key)}</span><small>${here(t.key) ? '' : 'not on the map now'}</small></button>`).join('') || '<p class="hint" style="margin:0 8px">Nothing yet.</p>'}<div class="row" style="gap:8px;margin:10px 8px"><button class="btn sm" type="button" data-evedit>Change</button><button class="btn sm" type="button" data-evfin>Finish this event</button></div>` : ''}`;
+    if (f) { this.check(); if (typing == null) $('#evName').focus(); }
+  },
+  async click(ev){
+    const t = ev.target.closest('button'); if (!t) return; const d = t.dataset, e = this.ev(this.cur);
+    if (d.evpick != null) { this.cur = d.evpick; this.form = null; this.all(); } else if (d.evadd != null) { this.form = {}; this.render(); } else if (d.evno != null) { this.form = null; this.render(); } else if (t.id === 'evSave') this.save();
+    else if (d.evcol) { this.form.color = d.evcol; this.render(); } else if (d.evedit != null && e) { this.form = {id:e.id, name:e.name, color:e.color}; this.render(); }
+    else if (d.evfin != null && e) { if (await ASK.yes('Finish ' + e.name + '?\n\nIt goes away at every linked CommsUnit. What was in it stays on the map.', 'Finish')) { this.cur = ''; await this.run({action:'finish', id:e.id}); } }
+    else if (d.evgo) { const own = d.evgo.startsWith('obj:') && MAP.objMarks[d.evgo.slice(4)], m = own || MAP.marks[d.evgo]; if (m) { MAP.map.panTo(m.getLatLng()); if (!own) MAP.reveal(m, () => m.openPopup()); } }
+  }
+};
+document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-evt]'); if (!c) return; const k = c.closest('[data-evkey]').dataset.evkey; EVT.run({action:'thing', key:k, event:c.dataset.evt, on:c.checked, label:HL.labelOf(k)}).then(r => { if (!r) EVT.load(); }); });
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-evall]')) { EVT.cur = ''; EVT.all(); return; }
+  const a = e.target.closest('[data-evnew]'); if (!a) return; e.preventDefault(); const k = a.closest('[data-evkey]').dataset.evkey; if (a.closest('#objDlg')) { ASK.text('What is the event called?', '').then(async n => { if (!n || !n.trim()) return; const r = await EVT.run({action:'event', id:'', name:n.trim()}); if (r) EVT.run({action:'thing', key:k, event:r.id, on:true, label:HL.labelOf(k)}); }); return; }
+  EVT.form = {key:k}; EVT.show(true); EVT.render();
+});
 /* ================================================ GPS */
 const GPSW = [];
 function gpsSources(){
@@ -15116,7 +15196,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); LNKOBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); DRONES.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); ARAD.load(); HL.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){ QUIET(e); } setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  OBJ.load(); LNKOBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); DRONES.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); ARAD.load(); HL.load(); EVT.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){ QUIET(e); } setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   try { NIGHT.init(); } catch(e){ QUIET(e); }
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){ QUIET(e); }
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');

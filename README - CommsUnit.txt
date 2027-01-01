@@ -1017,6 +1017,13 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.87.0
+---------------------
+- Events: give things on the map that belong together a name and a color. Click a station,
+  object, aircraft, ship or drone and tick its events. The circle around it has a color for
+  each event it's in. Tools, Events shows only one event on your map, lists what's in it, and
+  finishes it. Linked CommsUnits get the same events.
+
 What's new in 3.86.0
 ---------------------
 - Chat groups: give a group a name, tick the linked CommsUnits in it, and only they see what's

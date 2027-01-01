@@ -1814,6 +1814,34 @@ def main(browser, a, b):
         finally:
             for c in cs: c.stop(); c.log.close()
 
+    @check('events: tick something on the map, a color for each event, show only one, shared with linked copies')
+    def _():
+        import base64; port = {n: free() for n in 'uv'}; lid = {'u': 'a' * 16, 'v': 'b' * 16}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode()
+        cfg = lambda n, m: {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}])}
+        x, y = Copy('evu', 'W7TST-1', cfg('u', 'v')), Copy('evv', 'W7TST-2', cfg('v', 'u')); E = lambda c, **b: c.api('/api/mapevents', b or None)
+        put = "()=>{go('map');MAP.map.setView([47.6,-122.6],11,{animate:false});[['W7AAA-9',47.6,-122.6],['W7BBB-9',47.62,-122.55],['W7CCC-9',47.58,-122.65]].forEach(([k,la,lo])=>MAP.upd(k,{label:k,lat:la,lon:lo,symT:'/',symC:'>',ts:Date.now()},'rf'));$('#mapAprs').checked=true;MAP.redrawAll()}"
+        try:
+            run = E(x, action='event', id='', name='Harbor Run')['id']; sar = E(x, action='event', id='', name='Ridge search')['id']; assert len({e['color'] for e in E(x)['events']}) == 2, 'two events with one color'
+            wait(lambda: len(E(y)['events']) == 2, 'events did not reach the linked copy', 60); px, pv = x.page(browser), y.page(browser)
+            for p in (px, pv): wait(lambda: ev('()=>typeof MAP!=="undefined"', None, p), 'no page'); ev("()=>go('map')", None, p); wait(lambda: ev('()=>!!MAP.map', None, p), 'no map'); ev(put, None, p)
+            ev("()=>MAP.marks['W7AAA-9'].openPopup()", None, px); px.check('.leaflet-popup .pp-ev label:has-text("Harbor Run") input'); wait(lambda: E(y)['things'], 'a tick did not reach the linked copy'); wait(lambda: ev("()=>EVT.of('W7AAA-9').length", None, px) == 1, 'not ticked here'); px.check('.leaflet-popup .pp-ev label:has-text("Ridge search") input'); wait(lambda: ev("()=>EVT.of('W7AAA-9').length", None, pv) == 2, 'the second event is missing at the linked copy')
+            E(x, action='thing', key='W7BBB-9', event=sar, on=True, label='W7BBB-9'); ring = lambda p, k: ev("k=>{const r=EVT.rings[k];return r&&MAP.map.hasLayer(r)?r.getElement().firstChild.getAttribute('style'):''}", k, p)
+            wait(lambda: ring(pv, 'W7BBB-9'), 'no circle at the linked copy'); cols = {e['id']: e['color'].lower() for e in E(x)['events']}; st = ring(px, 'W7AAA-9').lower(); assert 'conic' in st and ring(px, 'W7CCC-9') == '' and 'conic' not in ring(px, 'W7BBB-9'), st
+            if os.environ.get('SHOT'): px.wait_for_timeout(500); px.screenshot(path=os.environ['SHOT'] + 'ev1.png')
+            vis = lambda p: ev("()=>['W7AAA-9','W7BBB-9','W7CCC-9'].filter(k=>MAP.marks[k]&&MAP.visible(MAP.ents[k]))", None, p); assert len(vis(px)) == 3
+            px.click('#mapToolsBtn'); px.click('#mapEvtCtl'); px.click(f'[data-evpick="{run}"]'); assert vis(px) == ['W7AAA-9'] and 'Showing only Harbor Run' in px.inner_text('#evNote') and not px.query_selector('[data-evgo="W7BBB-9"]'), vis(px); assert len(vis(pv)) == 3, 'it changed what the other station shows'
+            if os.environ.get('SHOT'): px.wait_for_timeout(300); px.screenshot(path=os.environ['SHOT'] + 'ev2.png')
+            px.click('[data-evall]'); assert len(vis(px)) == 3 and not px.is_visible('#evNote')
+            # made on the page from a card, and one of this station's own objects
+            x.api('/api/objects', {'name': 'AID1', 'oldName': '', 'lat': 47.61, 'lon': -122.6, 'sym': '/+', 'comment': '', 'every': 0, 'path': '', 'via': 'is', 'from': 'W7TST-1'}); px.reload(); px.wait_for_timeout(3000); ev("()=>go('map')", None, px); wait(lambda: ev("()=>!!(MAP.map&&MAP.objMarks.AID1)", None, px), 'no object'); ev("()=>OBJ.open(OBJ.byName('AID1'))", None, px); px.check('#objEvents label:has-text("Harbor Run") input'); wait(lambda: ring(px, 'obj:AID1'), 'no circle around your own object'); ev("()=>OBJ.close()", None, px)
+            y.stop(); E(x, action='finish', id=sar); E(x, action='event', id=run, name='Harbor Run 2027', color='#FFFFFF'); y.start(); wait(lambda: [e['name'] for e in E(y)['events']] == ['Harbor Run 2027'], f'a station that was off did not catch up: {E(y)["events"]}', 60); wait(lambda: not ring(px, 'W7BBB-9'), 'a finished event still has a circle')
+            for bad, why in (({'action': 'event', 'id': '', 'name': 'harbor run 2027'}, 'already'), ({'action': 'thing', 'key': 'W7AAA-9', 'event': sar, 'on': True}, 'finished')):
+                try: E(x, **bad); raise AssertionError(f'{bad} was accepted')
+                except urllib.error.HTTPError as er: assert why in json.load(er)['error']
+            px.close(); pv.close()
+        finally:
+            for c in (x, y): c.stop(); c.log.close()
+
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors
 
