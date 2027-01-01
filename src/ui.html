@@ -1058,7 +1058,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
 .stfoot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:10px;font-size:13px;color:var(--muted)}
 #cfBar{display:none;gap:10px;margin:0}#cfBar.need,#cfBar.chg{display:flex}section>#cfBar{margin:0 0 12px}#cfTabs{display:none}#cfTabs.on{display:flex;clear:both}.cfgwrap{grid-template-columns:232px minmax(0,1fr);gap:22px;clear:both}
 .cfgnav{background:none;border:0;padding:0;top:8px}.cfgnav .l{margin:0 0 4px}.cfgnav input{margin:0 0 12px;width:100%}.cfgnav .cfgitem{border-left:0;border-radius:9px;padding:10px 14px}.cfgnav .cfgitem b{font-size:15px;font-weight:500}.cfgnav .cfgitem.on b{font-weight:700}.cfgitem[hidden]{display:none}
-#cfgHead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;position:sticky;top:0;z-index:30;background:var(--chassis);padding:2px 0 12px}#cfgHead>*{grid-column:1}#cfgHead #cfBar{grid-column:2;grid-row:1/span 2;flex-direction:row-reverse}.cfgt{font-size:20px;font-weight:700}#cfgHead p{margin:4px 0 0;color:var(--muted)}
+#cfgHead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;position:sticky;top:-20px;margin-top:-20px;z-index:30;background:var(--chassis);padding:22px 0 12px}#cfgHead>*{grid-column:1}#cfgHead #cfBar{grid-column:2;grid-row:1/span 2;flex-direction:row-reverse}.cfgt{font-size:20px;font-weight:700}#cfgHead p{margin:4px 0 0;color:var(--muted)}
 #cfForm .panel.cfg-rolled{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:13px 18px;margin:0 0 8px}#cfForm .panel.cfg-rolled>h2{margin:0;font-size:15.5px;grid-column:1}#cfForm .panel.cfg-rolled>h2 .act{display:none}#cfForm .panel.cfg-rolled>.cfg-sum{grid-column:1;font-size:13.5px;overflow-wrap:anywhere}#cfForm .panel.cfg-rolled>.cfg-open{display:inline-flex!important;grid-column:2;grid-row:1/span 2}
 .panel.cfg-rolled>h2.cfg-tog:before{content:none}#cfForm .panel:not(.cfg-rolled)>.cfg-open{display:block;margin:14px 0 0 auto}.cfg-open[hidden]{display:none!important}#cfgHits .panel{margin:0 0 8px}
 .bzrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:14px}.bzrow input,.bzrow select{font-size:16px;padding:10px 12px;width:100%}.bzair{background:var(--well);border-radius:9px;padding:11px 14px;margin:14px 0 8px}
@@ -1812,7 +1812,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
       <h2>Map pack</h2>
       <p class="hint" style="margin:0 0 10px">A whole area's map on this computer, so the map works without internet, including places you've never looked at. The shared map, the screen saver and the Roku use it too.</p>
       <div class="note" id="mymNow" role="status" style="margin:0 0 12px" hidden></div>
-      <div class="chips" role="tablist" aria-label="Maps" style="margin-bottom:12px"><button class="chip" type="button" role="tab" data-mymtab="mine">My maps</button><button class="chip" type="button" role="tab" data-mymtab="get">Get a map</button></div>
+      <div class="tabs" role="tablist" aria-label="Maps"><button class="tab" type="button" role="tab" data-mymtab="mine">My maps</button><button class="tab" type="button" role="tab" data-mymtab="get">Get a map</button></div>
       <div id="mymBody"><div id="mymMine" hidden>
         <h3 class="conn-h">On this computer</h3><p class="hint" style="margin:0 0 4px">All of them together make one map.</p><div id="mymList"></div>
         <fieldset style="border:0;padding:0;margin:12px 0 0"><legend class="l" style="margin-bottom:4px">When to use them</legend>
@@ -1820,8 +1820,8 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
           <label class="check"><input type="radio" name="packMode" value="always" data-nosave> Always, wherever they have a map</label></fieldset>
         <div id="mymFarBox" hidden><h3 class="conn-h" style="margin-top:18px">At linked CommsUnits</h3><p class="hint" style="margin:0 0 4px">Maps others have and you don't. They stay listed while a CommsUnit that has them is connected.</p><div id="mymFar"></div></div>
         <h3 class="conn-h" style="margin-top:18px">Sharing maps</h3>
-        <label class="check"><input type="checkbox" id="mymOffer" data-nosave> Offer my maps to linked CommsUnits <span class="muted">: nothing is sent until they say yes</span></label>
-        <label class="check"><input type="checkbox" id="mymTell" data-nosave> Tell me when another CommsUnit has a map I don't <span class="muted">: once for each map</span></label>
+        <label class="check"><input type="checkbox" id="mymOffer" data-nosave> <span>Offer my maps to linked CommsUnits <span class="muted">(nothing is sent until they say yes)</span></span></label>
+        <label class="check"><input type="checkbox" id="mymTell" data-nosave> <span>Tell me when another CommsUnit has a map I don't <span class="muted">(once for each map)</span></span></label>
         <details style="margin-top:14px" id="packHow"><summary class="small">Use a map file I already have</summary>
           <div class="field" style="margin-top:8px"><label class="l" for="packPath">Map file (.pmtiles or .mbtiles)</label><div class="inline"><input id="packPath" class="mono" placeholder="D:\Maps\my-area.pmtiles" data-nosave><button class="btn sm" data-pick="open" data-filter="Map packs (*.pmtiles;*.mbtiles)|*.pmtiles;*.mbtiles" data-target="packPath" type="button">Browse</button></div><div class="state" id="packState" style="margin-top:6px" aria-live="polite"></div></div>
           <p class="hint" style="margin:6px 0 0">The file stays where it is, so keep it on a drive that's always there. It isn't updated or offered to others.</p>
@@ -1830,7 +1830,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
       <div id="mymGetTab" hidden><div class="mymget"><div>
           <div id="mymAreas"></div>
           <div class="field" style="margin-top:10px"><label class="l" for="mymName">Name</label><input id="mymName" maxlength="60" data-nosave></div>
-          <label class="check" style="margin-top:8px"><input type="checkbox" id="mymAuto" checked data-nosave> Keep it up to date <span class="muted">: a new one every month while there's internet. Never by itself on a metered connection</span></label>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="mymAuto" checked data-nosave> <span>Keep it up to date <span class="muted">(a new one every month while there's internet, never by itself on a metered connection)</span></span></label>
           <label class="check"><input type="checkbox" id="mymGive" checked data-nosave> Offer it to linked CommsUnits</label>
           <div class="row" style="gap:12px;margin-top:12px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="mymGet" type="button">Get this map</button><span id="mymSize" class="hint" role="status"></span></div>
         </div><div><div id="mymMap"></div><p class="hint" id="mymCap" style="margin:6px 0 0"></p></div></div>
@@ -13945,8 +13945,8 @@ const MYM = {
   },
   async size(a){ const z = $('#mymSize'); if (this.sizing === a.bbox) return; this.sizing = a.bbox; z.textContent = this.d.tool ? 'Checking the size…' : 'Getting the download tool (first time only), then checking the size…'; clearTimeout(this.st);
     this.st = setTimeout(async () => { try { this.sizes[a.bbox] = await api('/api/mymaps', {action:'size', bbox:a.bbox}); } catch(e){ this.sizes[a.bbox] = {err:e.message}; setTimeout(() => delete this.sizes[a.bbox], 20000); } if (this.sizing === a.bbox) this.sizing = ''; if (this.tab === 'get') this.area_(); }, 400); },
-  map_(a){
-    const el = $('#mymMap'); if (!el || !el.offsetWidth || typeof L === 'undefined') return;
+  async map_(a){
+    const el = $('#mymMap'); if (!el || !el.offsetWidth) return; if (!window.L) { try { await MAP.load(); } catch(e){ return; } a = this.areaOf(this.area); }
     if (!this.map) {
       this.map = L.map(el, {attributionControl:true, zoomControl:true}).setView(MY.lat != null ? [+MY.lat, +MY.lon] : [47.6, -122.6], 8); tileRetry(L.tileLayer('/tile/{z}/{x}/{y}.png?t=' + TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'})).addTo(this.map); let from = null, r = null;
       const end = e => { if (!from) return; const b = L.latLngBounds(from, e.latlng || from); from = null; this.map.dragging.enable(); if (r) { r.remove(); r = null; } if (Math.abs(b.getNorth() - b.getSouth()) < .01) return; this.box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; this.area_(); };

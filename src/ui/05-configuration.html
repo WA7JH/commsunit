@@ -183,7 +183,7 @@
       <h2>Map pack</h2>
       <p class="hint" style="margin:0 0 10px">A whole area's map on this computer, so the map works without internet, including places you've never looked at. The shared map, the screen saver and the Roku use it too.</p>
       <div class="note" id="mymNow" role="status" style="margin:0 0 12px" hidden></div>
-      <div class="chips" role="tablist" aria-label="Maps" style="margin-bottom:12px"><button class="chip" type="button" role="tab" data-mymtab="mine">My maps</button><button class="chip" type="button" role="tab" data-mymtab="get">Get a map</button></div>
+      <div class="tabs" role="tablist" aria-label="Maps"><button class="tab" type="button" role="tab" data-mymtab="mine">My maps</button><button class="tab" type="button" role="tab" data-mymtab="get">Get a map</button></div>
       <div id="mymBody"><div id="mymMine" hidden>
         <h3 class="conn-h">On this computer</h3><p class="hint" style="margin:0 0 4px">All of them together make one map.</p><div id="mymList"></div>
         <fieldset style="border:0;padding:0;margin:12px 0 0"><legend class="l" style="margin-bottom:4px">When to use them</legend>
@@ -191,8 +191,8 @@
           <label class="check"><input type="radio" name="packMode" value="always" data-nosave> Always, wherever they have a map</label></fieldset>
         <div id="mymFarBox" hidden><h3 class="conn-h" style="margin-top:18px">At linked CommsUnits</h3><p class="hint" style="margin:0 0 4px">Maps others have and you don't. They stay listed while a CommsUnit that has them is connected.</p><div id="mymFar"></div></div>
         <h3 class="conn-h" style="margin-top:18px">Sharing maps</h3>
-        <label class="check"><input type="checkbox" id="mymOffer" data-nosave> Offer my maps to linked CommsUnits <span class="muted">: nothing is sent until they say yes</span></label>
-        <label class="check"><input type="checkbox" id="mymTell" data-nosave> Tell me when another CommsUnit has a map I don't <span class="muted">: once for each map</span></label>
+        <label class="check"><input type="checkbox" id="mymOffer" data-nosave> <span>Offer my maps to linked CommsUnits <span class="muted">(nothing is sent until they say yes)</span></span></label>
+        <label class="check"><input type="checkbox" id="mymTell" data-nosave> <span>Tell me when another CommsUnit has a map I don't <span class="muted">(once for each map)</span></span></label>
         <details style="margin-top:14px" id="packHow"><summary class="small">Use a map file I already have</summary>
           <div class="field" style="margin-top:8px"><label class="l" for="packPath">Map file (.pmtiles or .mbtiles)</label><div class="inline"><input id="packPath" class="mono" placeholder="D:\Maps\my-area.pmtiles" data-nosave><button class="btn sm" data-pick="open" data-filter="Map packs (*.pmtiles;*.mbtiles)|*.pmtiles;*.mbtiles" data-target="packPath" type="button">Browse</button></div><div class="state" id="packState" style="margin-top:6px" aria-live="polite"></div></div>
           <p class="hint" style="margin:6px 0 0">The file stays where it is, so keep it on a drive that's always there. It isn't updated or offered to others.</p>
@@ -201,7 +201,7 @@
       <div id="mymGetTab" hidden><div class="mymget"><div>
           <div id="mymAreas"></div>
           <div class="field" style="margin-top:10px"><label class="l" for="mymName">Name</label><input id="mymName" maxlength="60" data-nosave></div>
-          <label class="check" style="margin-top:8px"><input type="checkbox" id="mymAuto" checked data-nosave> Keep it up to date <span class="muted">: a new one every month while there's internet. Never by itself on a metered connection</span></label>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="mymAuto" checked data-nosave> <span>Keep it up to date <span class="muted">(a new one every month while there's internet, never by itself on a metered connection)</span></span></label>
           <label class="check"><input type="checkbox" id="mymGive" checked data-nosave> Offer it to linked CommsUnits</label>
           <div class="row" style="gap:12px;margin-top:12px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="mymGet" type="button">Get this map</button><span id="mymSize" class="hint" role="status"></span></div>
         </div><div><div id="mymMap"></div><p class="hint" id="mymCap" style="margin:6px 0 0"></p></div></div>

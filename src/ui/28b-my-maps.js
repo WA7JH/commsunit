@@ -43,8 +43,8 @@ const MYM = {
   },
   async size(a){ const z = $('#mymSize'); if (this.sizing === a.bbox) return; this.sizing = a.bbox; z.textContent = this.d.tool ? 'Checking the size…' : 'Getting the download tool (first time only), then checking the size…'; clearTimeout(this.st);
     this.st = setTimeout(async () => { try { this.sizes[a.bbox] = await api('/api/mymaps', {action:'size', bbox:a.bbox}); } catch(e){ this.sizes[a.bbox] = {err:e.message}; setTimeout(() => delete this.sizes[a.bbox], 20000); } if (this.sizing === a.bbox) this.sizing = ''; if (this.tab === 'get') this.area_(); }, 400); },
-  map_(a){
-    const el = $('#mymMap'); if (!el || !el.offsetWidth || typeof L === 'undefined') return;
+  async map_(a){
+    const el = $('#mymMap'); if (!el || !el.offsetWidth) return; if (!window.L) { try { await MAP.load(); } catch(e){ return; } a = this.areaOf(this.area); }
     if (!this.map) {
       this.map = L.map(el, {attributionControl:true, zoomControl:true}).setView(MY.lat != null ? [+MY.lat, +MY.lon] : [47.6, -122.6], 8); tileRetry(L.tileLayer('/tile/{z}/{x}/{y}.png?t=' + TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'})).addTo(this.map); let from = null, r = null;
       const end = e => { if (!from) return; const b = L.latLngBounds(from, e.latlng || from); from = null; this.map.dragging.enable(); if (r) { r.remove(); r = null; } if (Math.abs(b.getNorth() - b.getSouth()) < .01) return; this.box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; this.area_(); };
