@@ -13026,7 +13026,7 @@ const CLKN = {
   // For a linked CommsUnit's card: its clock, when this one's is known to be right.
   peer(p){ const c = GPSF.d && GPSF.d.clock; if (!p.skew || !c || c.off == null || p.state !== 'connected') return ''; const off = c.off - p.skew; return Math.abs(off) > 10000 ? `<div class="small" style="color:var(--warn);margin-top:6px">⚠ Its clock is ${esc(GPSF.offText(off))}. The link still works. Fix the clock on that computer.</div>` : ''; }
 };
-$('#clkNote').onclick = async e => { const b = e.target.closest('button'); if (!b) return; if ('clkno' in b.dataset) { CLKN.gone = CLKN.k; CLKN.show(); return; } b.disabled = true; if (await GPSF.set({action:'setClock'})) toast('The clock is fixed.'); b.disabled = false; };
+$('#clkNote').onclick = async e => { const b = e.target.closest('button'); if (!b) return; if ('clkno' in b.dataset) { CLKN.gone = CLKN.k; CLKN.show(); return; } b.disabled = true; if (await GPSF.set({action:'setClock'})) { toast('The clock is fixed.'); try { HOSTCHIP.show(await api('/api/links')); } catch(x){ QUIET(x); } CLKN.show(); } b.disabled = false; };
 $('#gpsSetNow').onclick = async () => { if (await GPSF.set({action:'setClock'})) toast('The clock is set.'); };
 $('#gpsNew').onclick = async () => { if (await ASK.yes('Start a new track? Today\'s track so far is put aside on this computer. Save it as a GPX file first if you want it.')) await GPSF.set({action:'newTrack'}); };
 $('#gpsGpx').onclick = async () => {

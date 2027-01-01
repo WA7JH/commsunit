@@ -568,6 +568,7 @@ namespace CommsUnit
         }
         // 3.90.0: a directly linked CommsUnit's clock and this one's don't agree.
         public static bool ClocksDiffer { get { lock (gate) return peers.Values.Any(x => x.Sess != null && Math.Abs(x.Skew) > TrueTime.Wrong); } }
+        public static void ClockMoved(double ms) { lock (gate) foreach (var p in peers.Values) p.Skew -= (long)ms; }   // this one's was set: how far apart they are changed with it
         class TimeTry { public double Rtt, Off; } static readonly Dictionary<string, List<TimeTry>> tries = new Dictionary<string, List<TimeTry>>();
         static double NowMs { get { return (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + Mono.FakeSkew; } }
         // Asks a directly linked CommsUnit with a GPS for the time, eight times, and keeps the answer with the shortest trip.
