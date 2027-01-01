@@ -1017,6 +1017,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.95.0
+--------------------
+- More weather stations: Davis with a WeatherLink Live, Ecowitt and Ambient Weather, read over
+  your own network like the Tempest. Pick yours on the Weather station page, which says how to
+  set it up.
+
 What's new in 3.94.0
 --------------------
 - Get a map for working without internet with one button: your county, 50 miles around your

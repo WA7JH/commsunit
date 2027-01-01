@@ -432,11 +432,12 @@ namespace CommsUnit
                             {
                                 var b = Body(r);
                                 if (b.ContainsKey("sendNow")) { var e = Tempest.SendNow(); if (e != null) throw new Exception("Not sent: " + e + "."); }
+                                else if (b.ContainsKey("firewall")) WxStations.AllowFirewall();
                                 else if (b.ContainsKey("test") && Devices.Fake) Tempest.Handle(Str(b, "test"), "test");
                                 else
                                 {
-                                    foreach (var k in new[] { "wxOn", "wxPort", "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxLat", "wxLon", "wxAtStation" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? "");
-                                    if (b.ContainsKey("wxOn") || b.ContainsKey("wxPort")) Tempest.Apply();
+                                    foreach (var k in new[] { "wxOn", "wxPort", "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxLat", "wxLon", "wxAtStation", "wxKind", "wxAddr", "wxUpPort" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k) ?? "");
+                                    if (b.ContainsKey("wxOn") || b.ContainsKey("wxPort") || b.ContainsKey("wxKind")) Tempest.Apply();
                                 }
                             }
                             SendJson(s, Tempest.Now()); return;

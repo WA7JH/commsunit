@@ -24,24 +24,28 @@
 </section>
 
 <!-- ======================================================= HEARD -->
-<section data-page="weather" data-title="Weather station" data-sub="Your Tempest, read over your own network: no internet needed">
+<section data-page="weather" data-title="Weather station" data-sub="Your weather station, read over your own network: no internet needed">
   <div class="state" id="wxsState" style="margin-bottom:10px"></div>
   <div class="wxgrid" id="wxsCards"></div>
   <div class="panel" style="margin-top:12px"><h2>The last 48 hours</h2><div class="wxcharts" id="wxsCharts"></div></div>
   <div class="panel" style="margin-top:12px" id="wxsSetPanel">
-    <h2>Tempest and APRS</h2>
-    <label class="check"><input type="checkbox" id="wxsOn"> Use my Tempest weather station</label>
-    <span class="hint" style="display:block">The Tempest hub sends its readings over your network every minute. This computer must be on the same network as the hub, and Windows may ask to allow CommsUnit through the firewall.</span>
+    <h2>Your station and APRS</h2>
+    <label class="check"><input type="checkbox" id="wxsOn"> Use my weather station</label>
+    <div class="field" style="margin-top:10px;max-width:380px"><label class="l" for="wxsKind">Which one</label><select id="wxsKind"><option value="tempest">Tempest</option><option value="davis">Davis, with a WeatherLink Live</option><option value="ecowitt">Ecowitt</option><option value="ambient">Ambient Weather</option></select></div>
+    <div id="wxsHow" style="margin-top:8px"></div>
+    <span class="hint" style="display:block" id="wxsTmp">The Tempest hub sends its readings over your network every minute. This computer must be on the same network as the hub, and Windows may ask to allow CommsUnit through the firewall.</span>
     <div class="fields" style="margin-top:10px">
       <div class="field"><label class="l" for="wxsElev">Height of the station above sea level (feet)</label><input id="wxsElev" type="number" class="mono" placeholder="0"><span class="hint">For the pressure reported to APRS (corrected to sea level).</span></div>
-      <div class="field"><label class="l" for="wxsPort">UDP port</label><input id="wxsPort" type="number" class="mono" placeholder="50222"></div>
+      <div class="field" id="wxsAddrF" hidden><label class="l" for="wxsAddr">The WeatherLink Live's address</label><input id="wxsAddr" class="mono" placeholder="192.168.1.50"></div>
+      <div class="field" id="wxsUpF" hidden><label class="l" for="wxsUp">Port</label><input id="wxsUp" type="number" class="mono" placeholder="8098"></div>
+      <div class="field" id="wxsPortF"><label class="l" for="wxsPort">UDP port</label><input id="wxsPort" type="number" class="mono" placeholder="50222"></div>
     </div>
     <h3 style="margin:14px 0 6px;font-size:14px">Report the weather to APRS</h3>
     <div class="fields">
       <div class="field"><label class="l" for="wxsVia">Send</label><select id="wxsVia"><option value="off">Don't send</option><option value="rf">By radio</option><option value="is">By internet (APRS-IS)</option><option value="both">Both</option></select></div>
       <div class="field"><label class="l" for="wxsEvery">Every</label><select id="wxsEvery"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></div>
       <div class="field"><label class="l" for="wxsCall">From callsign</label><input id="wxsCall" class="mono" placeholder="Your callsign with -13"><span class="hint">Blank sends as your callsign with SSID 13, so the weather station shows as its own station.</span></div>
-      <div class="field wide" role="radiogroup" aria-label="Where the Tempest is"><span class="l">Where the Tempest is</span>
+      <div class="field wide" role="radiogroup" aria-label="Where the weather station is"><span class="l">Where the weather station is</span>
         <label class="check"><input type="radio" name="wxsAt" value="station" checked> At the station <span class="muted" id="wxsStnPos"></span></label>
         <label class="check"><input type="radio" name="wxsAt" value="else"> Somewhere else</label>
         <div id="wxsElse" hidden style="margin:6px 0 0 26px">

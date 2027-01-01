@@ -156,7 +156,7 @@ const CONN = {
     if (sh && (sh.on || (sh.source && sh.source !== 'off')) && sh.source !== 'sdr') out.push(card('Ships', 'AIS', 'From ' + esc((sh.host || 'the network') + (sh.port ? ':' + sh.port : '')), 'radio:Ships (AIS)', '', false, 'sh'));
     if (typeof DRONES !== 'undefined' && DRONES.cfg && DRONES.cfg.url) { const c = DRONES.cfg; out.push(card('Drones', 'Remote ID', 'From ' + esc(DRONES.listHost()), 'radio:Drones (Remote ID)', c.netState === 'error' ? `<span class="bad">● ${esc(c.netDetail)}</span>` : c.netState === 'connected' ? `<span class="ok">● Connected</span> <span>${DRONES.heard('Network list')}</span>` : '<span>○ Connecting…</span>', c.netState === 'error')); }
     if (typeof GPSF !== 'undefined') out.push(GPSF.card(card));
-    if ($('#wxsOn') && $('#wxsOn').checked) out.push(card('Weather', 'Tempest', 'Your Tempest, read over your own network', 'page:weather'));
+    if ($('#wxsOn') && $('#wxsOn').checked) out.push(card('Weather', WXS.brand(), 'Your weather station, read over your own network', 'page:weather'));
     const sr = typeof SHR !== 'undefined' && SHR.st; if (sr && sr.started) out.push(card('SHARES', 'SHARES', esc(sr.radio || 'No radio picked') + ' · ' + sr.chans.length + ' channel name' + (sr.chans.length === 1 ? '' : 's'), 'page:shares', sr.open ? '<span class="ok">● Open</span>' : '<span>○ Closed until someone enters the SHARES call sign</span>'));
     return out.join('');
   },

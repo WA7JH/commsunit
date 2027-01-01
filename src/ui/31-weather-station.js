@@ -23,7 +23,7 @@ const WXS = {
     const r = d.rapid, ms = r && r.speed != null ? r.speed : o.wind, dir = r && r.dir != null ? r.dir : o.dir;
     const wx = {tf: o.tempC != null ? o.tempC * 9 / 5 + 32 : null, spd: ms != null ? ms * 2.23694 : 0, dir: dir};
     const had = MAP.ents[call];
-    MAP.upd(call, {label:call, lat:+pos.lat, lon:+pos.lon, symT:'/', symC:'_', ts:Math.max(o.at, had && had.last || 0), wx, comment: d.wxComment || 'Tempest', kind:(had && had.kind)}, 'rf');
+    MAP.upd(call, {label:call, lat:+pos.lat, lon:+pos.lon, symT:'/', symC:'_', ts:Math.max(o.at, had && had.last || 0), wx, comment: d.wxComment || this.brand().replace(/ station$/, ''), kind:(had && had.kind)}, 'rf');
     const e = MAP.ents[call]; e.is = true; e.mineWx = true; this.mineKey = call;
     if (MAP.map) MAP.draw(e);
   },
@@ -49,9 +49,9 @@ const WXS = {
   render(full){
     const d = this.d; if (!d) return;
     $('#wxsState').className = 'state' + (d.state === 'receiving' ? ' ok' : d.state === 'error' ? ' bad' : '');
-    $('#wxsState').textContent = !d.on ? 'Turn on "Use my Tempest weather station" below to start.' : d.state === 'receiving' && d.obs ? d.detail + '. Last reading ' + fmtTime(d.obs.at) + '.' : d.state === 'listening' ? d.detail + '. Waiting for the first reading (up to a minute).' : d.detail || '';
+    $('#wxsState').textContent = !d.on ? 'Turn on "Use my weather station" below to start.' : d.state === 'receiving' && d.obs ? d.detail + '. Last reading ' + fmtTime(d.obs.at) + '.' : d.state === 'listening' ? d.detail + (d.kind && d.kind !== 'tempest' ? '.' : '. Waiting for the first reading (up to a minute).') : d.detail || '';
     if (full || document.activeElement.closest && !document.activeElement.closest('#wxsSetPanel')) {
-      $('#wxsOn').checked = !!d.on; $('#wxsElev').value = d.wxElevFt || ''; $('#wxsPort').value = d.wxPort || ''; $('#wxsVia').value = d.wxVia || 'off'; $('#wxsEvery').value = d.wxEvery || '10';
+      $('#wxsOn').checked = !!d.on; $('#wxsKind').value = d.kind || 'tempest'; $('#wxsAddr').value = d.addr || ''; $('#wxsUp').value = d.upPort && d.upPort !== 8098 ? d.upPort : ''; this.how(); $('#wxsElev').value = d.wxElevFt || ''; $('#wxsPort').value = d.wxPort || ''; $('#wxsVia').value = d.wxVia || 'off'; $('#wxsEvery').value = d.wxEvery || '10';
       $('#wxsCall').value = d.wxCall || ''; $('#wxsCall').placeholder = d.call || 'Your callsign with -13'; $('#wxsLat').value = d.wxLat || ''; $('#wxsLon').value = d.wxLon || ''; { const at = d.wxAtStation !== 'false'; $$('[name=wxsAt]').forEach(r => r.checked = r.value === (at ? 'station' : 'else')); $('#wxsElse').hidden = at; const sp = d.stationPos; $('#wxsStnPos').textContent = sp && sp.lat != null ? '(' + (+sp.lat).toFixed(4) + ', ' + (+sp.lon).toFixed(4) + ' · ' + toGrid(+sp.lat, +sp.lon) + ')' : '(set your position under Configuration › Station)'; } $('#wxsPath').value = d.wxPath || ''; $('#wxsComment').value = d.wxComment || '';
     }
     $('#wxsLast').textContent = d.lastSent ? 'Last report sent ' + fmtTime(d.lastSent) + '.' : '';
@@ -69,8 +69,8 @@ const WXS = {
       this.card('Pressure', this.pr(o.slpMb), [['Trend (3 hours)', o.trend3h == null ? 'Needs 3 hours of readings' : (o.trend3h > 0 ? '+' : '') + (this.imp() ? (o.trend3h * 0.02953).toFixed(2) + ' inHg' : o.trend3h.toFixed(1) + ' hPa') + tr], ['At the station', this.pr(o.stationMb)], ['Sea level correction', +(d.wxElevFt||0) ? 'For ' + d.wxElevFt + ' ft' : 'Set your height below']]) +
       this.card('Sun', o.uv != null ? 'UV ' + (+o.uv).toFixed(1) : '–', [['Solar radiation', o.solar != null ? Math.round(o.solar) + ' W/m²' : null], ['Brightness', o.lux != null ? Math.round(o.lux).toLocaleString() + ' lux' : null]]) +
       this.card('Lightning', st.length ? st.length + ' strike' + (st.length === 1 ? '' : 's') + '<span class="wxsm"> in 3 hours</span>' : all.length ? 'None confirmed' : 'None', [['Closest', near != null ? 'About ' + this.dist(near) : null], ['Last strike', last ? fmtTime(last[0]) + ', about ' + this.dist(last[1]) : null], ['Not checked yet', unk.length ? unk.length + ', closest about ' + this.dist(Math.min(...unk.map(x => x[1]))) : null], ['Not real, most likely', no ? no + ': NOAA has no lightning near you' : null],
-        ['', no || unk.length ? 'Motors and switches can set it off too, so NOAA\'s map is checked. Takes 10 to 20 min.' : st.length ? 'The Tempest gives distance only, not direction.' : 'Within about 25 miles, in the last 3 hours.']]) +
-      this.card('Station', o.battery != null ? (+o.battery).toFixed(2) + ' V' : '–', [['Tempest', o.serial], ['Hub', o.hub], ['Battery', o.battery == null ? null : o.battery >= 2.455 ? 'Good' : o.battery >= 2.39 ? 'OK, saving power' : 'Low']]);
+        ['', no || unk.length ? 'Motors and switches can set it off too, so NOAA\'s map is checked. Takes 10 to 20 min.' : st.length ? 'The station gives distance only, not direction.' : 'Within about 25 miles, in the last 3 hours.']]) +
+      this.card('Station', o.battery != null ? (+o.battery).toFixed(2) + ' V' : '–', [[this.brand(), o.serial], ['Hub', o.hub], ['Battery', o.battery == null ? null : o.battery >= 2.455 ? 'Good' : o.battery >= 2.39 ? 'OK, saving power' : 'Low']]);
     this.charts();
   },
   chart(title, series, fmt, opts){
@@ -96,13 +96,22 @@ const WXS = {
       this.chart('Pressure (sea level)', [{n:'Pressure', c:'#7CD992', v:h.map(p => [p[0], p[6] == null ? null : Pr(p[6])])}], v => this.imp() ? v.toFixed(2) : Math.round(v), {fixed:1}) +
       this.chart('Rain (running total)', [{n:'Rain', c:'#4D8DFF', v:rain}], v => this.imp() ? v.toFixed(2) : v.toFixed(1), {zero:1, fixed:1});
   },
+  brand(){ return (this.d && this.d.brand) || 'Tempest'; },
+  // What to do for the kind of station that's picked
+  how(){
+    const k = $('#wxsKind').value, d = this.d || {}, ip = (d.ips || [])[0] || 'this computer\'s address', port = $('#wxsUp').value.trim() || '8098', eco = k === 'ecowitt'; $('#wxsTmp').hidden = $('#wxsPortF').hidden = k !== 'tempest'; $('#wxsAddrF').hidden = k !== 'davis'; $('#wxsUpF').hidden = k !== 'ecowitt' && k !== 'ambient';
+    $('#wxsHow').innerHTML = k === 'davis' ? '<span class="hint">CommsUnit asks the WeatherLink Live once a minute over your network. Its address is in the WeatherLink app, under the device\'s network details, or in your router\'s list. Ask the router to always give it the same one. The older WeatherLink loggers don\'t work this way.</span>'
+      : k === 'tempest' ? '' : `<div class="small">In ${eco ? 'Ecowitt\'s app (or WS View Plus)' : 'Ambient\'s awnet app'}, open your station and go to <b>Customized</b> (the custom server upload). Set:</div><table class="wxset"><tr><td>Customized</td><td><b>Enable</b></td></tr><tr><td>Protocol</td><td><b>Same as ${eco ? 'Ecowitt' : 'Ambient Weather'}</b></td></tr><tr><td>Server</td><td class="mono"><b>${esc(ip)}</b></td></tr><tr><td>Path</td><td class="mono"><b>/data/report/${eco ? '' : '?'}</b></td></tr><tr><td>Port</td><td class="mono"><b>${esc(port)}</b></td></tr><tr><td>Upload interval</td><td><b>60 seconds</b></td></tr></table><div class="row" style="gap:10px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="wxsFw">Allow it in Windows Firewall</button><span class="hint">Save first. Nothing leaves your network.</span></div>`;
+  },
   async save(){
-    try { this.d = await api('/api/weather', {wxOn:$('#wxsOn').checked ? 'true' : 'false', wxElevFt:$('#wxsElev').value.trim(), wxPort:$('#wxsPort').value.trim(), wxVia:$('#wxsVia').value, wxEvery:$('#wxsEvery').value,
+    try { this.d = await api('/api/weather', {wxKind:$('#wxsKind').value, wxAddr:$('#wxsAddr').value.trim(), wxUpPort:$('#wxsUp').value.trim(), wxOn:$('#wxsOn').checked ? 'true' : 'false', wxElevFt:$('#wxsElev').value.trim(), wxPort:$('#wxsPort').value.trim(), wxVia:$('#wxsVia').value, wxEvery:$('#wxsEvery').value,
       wxCall:$('#wxsCall').value.trim().toUpperCase(), wxLat:$('#wxsLat').value.trim(), wxLon:$('#wxsLon').value.trim(), wxAtStation:(($$('[name=wxsAt]').find(r => r.checked) || {}).value === 'else' ? 'false' : 'true'), wxPath:$('#wxsPath').value.trim().toUpperCase(), wxComment:$('#wxsComment').value.trim()}); this.render(true); this.badge(); toast('Weather station settings saved.'); }
     catch(e){ toast(e.message, true); }
   }
 };
 $('#wxsSave').onclick = () => WXS.save();
+$('#wxsKind').onchange = $('#wxsUp').oninput = () => WXS.how();
+document.addEventListener('click', async e => { if (e.target.id !== 'wxsFw') return; try { await api('/api/weather', {firewall:true}); toast('Windows Firewall lets your weather station in from private networks.'); } catch(x){ toast(x.message, true); } });
 $('#wxsSendNow').onclick = async () => { try { WXS.d = await api('/api/weather', {sendNow:true}); WXS.render(); toast('Weather report sent.'); } catch(e){ toast(e.message, true); } };
 setTimeout(() => WXS.load(true), 2500);
 setInterval(() => { if (WXS.d && WXS.d.on) WXS.load(false); }, 60000);

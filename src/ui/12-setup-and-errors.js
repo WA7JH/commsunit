@@ -418,7 +418,7 @@ const PICK = {
 $('#bPickMap').onclick = () => PICK.open();
 // 3.38: the weather station is at the station unless you say it's somewhere else
 document.addEventListener('change', e => { if (e.target.name === 'wxsAt') $('#wxsElse').hidden = e.target.value !== 'else'; });
-$('#wxsPick').onclick = () => { const sp = $('#wxsStnPos').textContent; PICK.open({title:'Where the Tempest is', lat:$('#wxsLat').value || $('#bLat').value, lon:$('#wxsLon').value || $('#bLon').value, onUse:(la, lo) => { $('#wxsLat').value = la.toFixed(5); $('#wxsLon').value = lo.toFixed(5); toast('Weather station position set. Save to keep it.'); }}); };
+$('#wxsPick').onclick = () => { const sp = $('#wxsStnPos').textContent; PICK.open({title:'Where the weather station is', lat:$('#wxsLat').value || $('#bLat').value, lon:$('#wxsLon').value || $('#bLon').value, onUse:(la, lo) => { $('#wxsLat').value = la.toFixed(5); $('#wxsLon').value = lo.toFixed(5); toast('Weather station position set. Save to keep it.'); }}); };
 $('#wxsFindGo').onclick = () => findLocation($('#wxsFind').value, $('#wxsFindOut'), (la, lo) => { $('#wxsLat').value = la.toFixed(5); $('#wxsLon').value = lo.toFixed(5); toast('Weather station position set. Save to keep it.'); });
 $('#wxsFind').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#wxsFindGo').click(); } };
 $('#pickUse').onclick = () => PICK.use();

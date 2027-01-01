@@ -30,7 +30,7 @@ namespace CommsUnit
         static double rwSpeed = double.NaN, rwDir = double.NaN; static long rwAt;
         static readonly List<double[]> hist = new List<double[]>();   // [ms, temp C, rh, wind avg, gust, dir, station mb, rain mm (that minute), lux, uv, solar, strikes]
         static readonly List<double[]> strikes = new List<double[]>(); // [ms, km, energy, checked]: 1 NOAA has lightning nearby too, 0 it doesn't, -1 not known (yet)
-        static string serial = "", hub = ""; static double battery = double.NaN;
+        static string serial = "", hub = "", kindWas; static double battery = double.NaN;
         static long lastSent; public static long LastSent { get { return lastSent; } }
         public static string LastPacket = "";
         static string HistPath { get { return Path.Combine(Program.AppDataDir, "weather-history.json"); } }
@@ -68,9 +68,12 @@ namespace CommsUnit
         {
             int g = ++gen;
             try { if (udp != null) udp.Close(); } catch (Exception qx) { Noticed.Note(qx); } udp = null;
-            if (!On) { Set("off", ""); return; }
+            WxStations.Stop(); if (kindWas != null && kindWas != WxStations.Kind) lock (gate) { obs = null; serial = hub = ""; battery = double.NaN; rwAt = 0; } kindWas = WxStations.Kind; if (!On) { Set("off", ""); return; }
+            if (WxStations.Kind != "tempest") { lock (gate) { rwAt = 0; } WxStations.Start(); return; }   // 3.95.0
             th = new Thread(() => Listen(g)) { IsBackground = true, Name = "tempest" }; th.Start();
         }
+        public static void Say(string st, string d) { if (st != State || d != Detail) Set(st, d); }
+        public static double RainToday() { lock (gate) return RainSinceLocked(Jobs.Epoch(DateTime.Today.ToUniversalTime())); }
         static void Set(string st, string d) { State = st; Detail = d; Events.Publish(new Dictionary<string, object> { { "type", "wxStatus" }, { "state", st }, { "detail", d } }); }
         static void Listen(int g)
         {
@@ -111,7 +114,7 @@ namespace CommsUnit
                     hist.Add(new[] { (double)now, o[7], o[8], o[2], o[3], o[4], o[6], double.IsNaN(o[12]) ? 0 : o[12], o[9], o[10], o[11], o[15] });
                     while (hist.Count > 0 && now - hist[0][0] > 48 * 3600000.0) hist.RemoveAt(0);
                     if (hist.Count % 10 == 0) try { File.WriteAllText(HistPath, Program.Json.Serialize(hist)); } catch (Exception qx) { Noticed.Note(qx); }
-                    if (State != "receiving") Set("receiving", "Receiving from Tempest " + serial + " (" + from + ")");
+                    if (State != "receiving") Set("receiving", "Receiving from " + (from.Length > 0 ? "Tempest " + serial + " (" + from + ")" : "the " + WxStations.Brand + (serial.Length > 0 ? " (" + serial + ")" : "")));
                     Events.Publish(new Dictionary<string, object> { { "type", "wx" }, { "ts", now } });
                 }
                 else if (type == "rapid_wind" && d.ContainsKey("ob")) { var o = Nums(d["ob"]); if (o != null && o.Length >= 3) { rwSpeed = o[1]; rwDir = o[2]; rwAt = now; } }
@@ -177,7 +180,7 @@ namespace CommsUnit
             lock (gate)
             {
                 long now = Jobs.Now();
-                if (obs == null) return new Dictionary<string, object> { { "text", "Weather: waiting for the Tempest" }, { "lines", new List<string> { "Weather: waiting for the Tempest" } }, { "short", "" } };
+                if (obs == null) return new Dictionary<string, object> { { "text", "Weather: waiting for the " + WxStations.Brand }, { "lines", new List<string> { "Weather: waiting for the " + WxStations.Brand } }, { "short", "" } };
                 double ageMin = (now - obsAt) / 60000.0;
                 Func<double, string> t = c => double.IsNaN(c) ? "?" : (us ? Math.Round(c * 9 / 5 + 32) : Math.Round(c)) + (us ? "°F" : "°C");
                 Func<double, string> w = ms => double.IsNaN(ms) ? "?" : (us ? Math.Round(ms * 2.23694) : Math.Round(ms * 3.6)).ToString();
@@ -210,7 +213,7 @@ namespace CommsUnit
         static double RainSinceLocked(long t0) { return hist.Where(x => x[0] >= t0).Sum(x => x[7]); }
         public static Dictionary<string, object> Now()
         {
-            var r = new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port } };
+            var r = new Dictionary<string, object> { { "on", On }, { "state", State }, { "detail", Detail }, { "port", Port }, { "kind", WxStations.Kind }, { "brand", WxStations.Brand }, { "addr", WxStations.Addr }, { "upPort", WxStations.Port }, { "ips", MapShare.Addresses().Take(3).ToList() } };
             foreach (var k in new[] { "wxVia", "wxEvery", "wxCall", "wxPath", "wxComment", "wxElevFt", "wxPort", "wxLat", "wxLon", "wxAtStation" }) r[k] = Settings.Get(k) ?? "";
             { var sp = Station.Pos(); if (sp != null) r["stationPos"] = sp; }
             r["call"] = WxCall(); r["pos"] = WxPos();
@@ -227,7 +230,7 @@ namespace CommsUnit
                         { "stationMb", obs[6] }, { "slpMb", Math.Round(slp, 1) }, { "trend3h", p3.HasValue ? (object)Math.Round(slp - p3.Value, 1) : null },
                         { "lux", obs[9] }, { "uv", obs[10] }, { "solar", obs[11] }, { "rainMin", obs[12] }, { "precip", obs[13] },
                         { "rain1h", Math.Round(RainSince(now - 3600000L), 2) }, { "rain24h", Math.Round(RainSince(now - 86400000L), 2) }, { "rainToday", Math.Round(RainSince(mid), 2) },
-                        { "battery", battery }, { "serial", serial }, { "hub", hub } };
+                        { "battery", double.IsNaN(battery) ? null : (object)battery }, { "serial", serial }, { "hub", hub } };
                 }
                 if (!double.IsNaN(rwSpeed) && now - rwAt < 60000) r["rapid"] = new Dictionary<string, object> { { "speed", rwSpeed }, { "dir", rwDir }, { "at", rwAt } };
                 r["strikes"] = strikes.Select(x => new object[] { (long)x[0], x[1], (int)x[3] }).ToList();
@@ -257,12 +260,12 @@ namespace CommsUnit
             double sol = o[11]; string ls = double.IsNaN(sol) ? "" : sol < 1000 ? "L" + ((int)Math.Round(sol)).ToString("000") : "l" + ((int)Math.Round(sol - 1000)).ToString("000");
             string rain = "r" + Math.Min(999, (int)Math.Round(RainSince(now - 3600000L) * inch)).ToString("000") + "p" + Math.Min(999, (int)Math.Round(RainSince(now - 86400000L) * inch)).ToString("000") + "P" + Math.Min(999, (int)Math.Round(RainSince(mid) * inch)).ToString("000");
             var p2 = new Dictionary<string, object>(pos); p2["sym"] = "/_";
-            return "@" + DateTime.UtcNow.ToString("ddHHmm") + "z" + ObjectBeacons.Position(p2).Substring(0, 18) + "_" + wd + "g" + (double.IsNaN(o[3]) ? "..." : ((int)Math.Round(o[3] * mph)).ToString("000")) + t + rain + hs + bs + ls + Cfg("wxComment", "Tempest");
+            return "@" + DateTime.UtcNow.ToString("ddHHmm") + "z" + ObjectBeacons.Position(p2).Substring(0, 18) + "_" + wd + "g" + (double.IsNaN(o[3]) ? "..." : ((int)Math.Round(o[3] * mph)).ToString("000")) + t + rain + hs + bs + ls + Cfg("wxComment", WxStations.Kind == "tempest" ? "Tempest" : WxStations.Kind == "davis" ? "Davis" : WxStations.Kind == "ecowitt" ? "Ecowitt" : "Ambient");
         }
         static string Tf(double f) { int v = (int)Math.Round(f); return v < 0 ? "-" + Math.Abs(v).ToString("00") : v.ToString("000"); }
         public static string SendNow()
         {
-            string info = Packet(); if (info == null) return WxPos() == null ? "set your station's location first (Configuration > Basics)" : "no reading from the Tempest in the last 10 minutes";
+            string info = Packet(); if (info == null) return WxPos() == null ? "set your station's location first (Configuration > Basics)" : "no reading from the " + WxStations.Brand + " in the last 10 minutes";
             string call = WxCall(); if (call.Length == 0) return "set your callsign first";
             string via = Cfg("wxVia", "off"); bool ok = false; string err = null;
             if (via == "rf" || via == "both") { if (ObjectBeacons.SendPacket(call, Cfg("wxPath", "WIDE2-1"), info)) ok = true; else err = "the TNC isn't running"; }

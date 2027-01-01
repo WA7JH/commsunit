@@ -114,7 +114,7 @@ The left side bar has your pages at the top and the rest under **More** (3.60). 
 | **Station** | Start and stop APRS, see traffic, the receive level meter and Dire Wolf's console. |
 | **Messages** | APRS messages as conversations, APRS services and groups. |
 | **Map** | Everything heard: APRS stations and objects, aircraft, ships, buoys, weather and lightning. |
-| **Weather station** | Your Tempest weather station's readings and graphs, and APRS weather reports. |
+| **Weather station** | Your weather station's readings and graphs, and APRS weather reports. |
 | **Heard stations** | Every station decoded, with distance and direction from you. |
 | **Send** | Send a message, status, position or raw packet. |
 | **KISS terminal** | Talk to any KISS TNC over TCP or a COM port (kissutil), and a serial terminal for a TNC's own command mode. |
@@ -1437,14 +1437,21 @@ It's an estimate from measurements and a model, so a single road or yard can dif
 
 A strike usually appears within about 5 minutes and stays about 15 to 20 minutes.
 
-### Your Tempest weather station
+### Your weather station
+
+*Tempest, and since 3.95.0 Davis, Ecowitt and Ambient Weather.* Whichever it is, its readings come over your own network, with no internet and no account, and everything below works the same.
+
+- **Davis (3.95.0):** needs a **WeatherLink Live**. Pick **Davis, with a WeatherLink Live** on the Weather station page and type its address. CommsUnit asks it once a minute. Have your router always give it the same address. The older WeatherLink loggers don't work this way.
+- **Ecowitt and Ambient Weather (3.95.0):** the station sends its readings to this computer. Pick yours on the Weather station page, press **Save**, and copy the settings shown there into the **Customized** page of Ecowitt's app or Ambient's awnet app. **Allow it in Windows Firewall** opens the port to your private network only. Their own services keep working as before.
+- **One at a time:** CommsUnit uses one weather station. Its battery isn't shown for these three.
+
 
 CommsUnit reads a **Tempest** weather station straight from its hub on your network (UDP port 50222), with no internet needed.
 
 - **On the map (3.85),** a weather station at your own place is drawn just below your station. Its real position is the same.
 - **The Weather station page** shows temperature (feels like, dew point, humidity), wind (speed, direction, gusts and lulls, updated every few seconds), rain (rate, last hour, today, 24 hours), pressure (corrected to sea level, with its 3-hour trend), UV, solar radiation and brightness, lightning strikes the Tempest detects, and the battery. Graphs show the last 48 hours.
 - **On the map,** a small button at the bottom left shows the temperature, wind and rain since midnight, with the rate while it's raining (3.58). Click it to open the page. The rain total counts what CommsUnit received, so it misses rain that fell while CommsUnit was closed.
-- **Setting up:** on the Weather station page, tick **Use my Tempest weather station** and enter the station's height above sea level. This computer must be on the same network as the hub; Windows may ask to allow CommsUnit through the firewall.
+- **Setting up:** on the Weather station page, tick **Use my weather station**, pick **Tempest**, and enter the station's height above sea level. This computer must be on the same network as the hub; Windows may ask to allow CommsUnit through the firewall.
 - **APRS weather reports:** choose **By radio**, **By internet** or **Both**, how often, the callsign (left blank, reports go out as your callsign with SSID 13, such as WA7JH-13, so the weather station is its own station and your main callsign stays your regular station), path and comment. **Send a report now** sends one immediately, and the page shows exactly what goes out.
 - **Where it is** (3.38): **At the station** uses your station's position, so there's nothing to enter. Choose **Somewhere else** only if the Tempest is mounted away from the station, then **Look up** a grid square or address, **Pick on the map**, or type the latitude and longitude. Your weather station shows on the map and in APRS weather reports at that position.
 - **Lightning:** strikes the Tempest detects also feed **Lightning distance** on the map. The Tempest gives distance only, not direction.
@@ -1806,7 +1813,7 @@ Everything is in `%LOCALAPPDATA%\CommsUnit`:
 | `ships-known.tsv` | Every ship name, call sign, type and size decoded. |
 | `sdr\` | Zadig, dump1090 and AIS-catcher. |
 | `backups\` | Daily copies of your settings, and copies made before a restore. |
-| `weather-history.json` | The last 48 hours of Tempest readings. |
+| `weather-history.json` | The last 48 hours of weather station readings. |
 | `bulletins-heard.json` | Bulletins heard in the last 48 hours. |
 | `forms.json` | Forms sent, received and drafted. |
 | `highlights.json` | Highlights shared with linked CommsUnits. |

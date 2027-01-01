@@ -420,6 +420,34 @@ def main(browser, a, b):
         ev("()=>go('map')"); pa.wait_for_function('()=>!!MAP.map'); ev("()=>MAP.map.setView([47.6,-122.6],10,{animate:false})"); pa.wait_for_timeout(500); ev("()=>go('setup')"); pa.wait_for_timeout(300)
         w, s_, e, n = [float(x) for x in ev("()=>MYM.areaOf('seen').bbox").split(',')]; assert w < -122.7 < -122.5 < e and s_ < 47.55 < 47.65 < n, (w, s_, e, n)
 
+    @check('weather stations: Davis is asked, Ecowitt and Ambient send, and each shows as the Tempest does')
+    def _():
+        import http.server; c = Copy('wxst', 'W7TST-1', {}, 'PBEACON delay=1 every=30 symbol="/-" lat=47.6 long=-122.6'); up = free(); dv = {'rain': 10, 'temp': 50.0}; w = lambda **b: c.api('/api/weather', b or None)
+        class D(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_): pass
+            def do_GET(self):
+                o = {'data': {'did': '001D0A700002', 'ts': 1, 'conditions': [{'lsid': 1, 'data_structure_type': 4, 'temp_in': 70}, {'lsid': 2, 'data_structure_type': 1, 'temp': dv['temp'], 'hum': 81.0, 'wind_speed_last': 9.0, 'wind_dir_last': 190, 'wind_speed_avg_last_1_min': 10.0, 'wind_dir_scalar_avg_last_1_min': 180, 'wind_speed_hi_last_2_min': 20.0, 'rain_size': 1, 'rainfall_daily': dv['rain'], 'solar_rad': 100, 'uv_index': 1.5}, {'lsid': 3, 'data_structure_type': 3, 'bar_absolute': 29.9}]}, 'error': None}
+                b = json.dumps(o).encode(); self.send_response(200 if self.path == '/v1/current_conditions' else 404); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        hs = http.server.ThreadingHTTPServer(('127.0.0.1', 0), D); threading.Thread(target=hs.serve_forever, daemon=True).start()
+        try:
+            w(wxOn='true', wxKind='davis', wxAddr=f'127.0.0.1:{hs.server_address[1]}'); ob = lambda: w().get('obs') or {}; wait(lambda: ob(), lambda: str(w())); o = ob(); near = lambda a_, b_, t_=.05: abs(a_ - b_) < t_
+            assert near(o['tempC'], 10) and o['rh'] == 81 and near(o['wind'], 4.47) and near(o['gust'], 8.94) and o['dir'] == 180 and near(o['stationMb'], 1012.5, .2) and near(o['solar'], 100) and w()['brand'] == 'Davis station' and 'Receiving from the Davis station' in w()['detail'], (o, w()['detail'])
+            r0 = ob()['rainToday']; dv['rain'] = 15; wait(lambda: near(ob()['rainToday'] - r0, 1.27, .03), lambda: f"rain: {r0} {ob()['rainToday']}"); assert 't050' in (w().get('preview') or '') and w()['preview'].endswith('Davis'), w().get('preview')
+            # Ecowitt posts a form
+            send = lambda path, body=None: urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{up}{path}', body.encode() if body else None), timeout=10).read(); w(wxOn='true', wxKind='ecowitt', wxUpPort=str(up)); assert not ob(), 'the old station is still shown'
+            E = lambda rain, n, t_='41.0': f'PASSKEY=ABC&stationtype=GW2000A_V3&dateutc=2027-01-01+18:00:00&tempinf=70&baromrelin=30.1&baromabsin=29.5&tempf={t_}&humidity=77&winddir=270&windspeedmph=4.47&windgustmph=11.2&solarradiation=0&uv=0&dailyrainin={rain}&lightning_num={n}&lightning=12&wh65batt=0'
+            assert send('/data/report/', E(0.1, 3)) == b'OK'; wait(lambda: ob(), 'nothing from Ecowitt'); o = ob(); assert near(o['tempC'], 5) and near(o['wind'], 2) and near(o['stationMb'], 999, .3) and o['dir'] == 270, o; r0 = o['rainToday']; time.sleep(.6); send('/data/report/', E(0.2, 4)); wait(lambda: near(ob()['rainToday'] - r0, 2.54, .03), lambda: f"rain: {r0} {ob()}"); assert len(w().get('strikes') or []) == 1 and w()['strikes'][0][1] == 12, w().get('strikes')
+            time.sleep(.6); send('/data/report/', E(0.0, 0)); time.sleep(.5); assert near(ob()['rainToday'] - r0, 2.54, .03), 'a new day took rain away'
+            for bad in ('/data/report/?x=1', '/'):
+                try: send(bad); raise AssertionError('taken: ' + bad)
+                except urllib.error.HTTPError as e: assert e.code == 400
+            # Ambient sends it in the address, with or without the ?
+            w(wxOn='true', wxKind='ambient', wxUpPort=str(up)); send('/data/report/&stationtype=AMBWeatherV4&PASSKEY=00:11&dateutc=2027-01-01+18:00:00&tempf=59.0&humidity=60&windspeedmph=0.0&windgustmph=2.2&winddir=10&uv=2&solarradiation=250.5&dailyrainin=0.00&baromabsin=29.92'); wait(lambda: ob() and near(ob()['tempC'], 15), lambda: str(w()))
+            p = c.page(browser); ev("()=>go('weather')", None, p); wait(lambda: 'Receiving from the Ambient station' in p.inner_text('#wxsState'), p.inner_text('#wxsState')); wait(lambda: p.input_value('#wxsKind') == 'ambient', 'the kind is not shown'); assert '59' in p.inner_text('#wxsCards') and '/data/report/?' in p.inner_text('#wxsHow') and str(up) in p.inner_text('#wxsHow'), (p.inner_text('#wxsHow'), p.inner_text('#wxsCards')[:80]); p.select_option('#wxsKind', 'davis'); assert p.is_visible('#wxsAddr') and not p.is_visible('#wxsPort'), 'davis fields'; p.select_option('#wxsKind', 'ecowitt'); assert p.is_visible('#wxsUp'), 'ecowitt fields'
+            if os.environ.get('SHOT'): p.locator('#wxsSetPanel').scroll_into_view_if_needed(); p.screenshot(path=os.environ['SHOT'] + 'wxset.png')
+            p.close()
+        finally: hs.shutdown(); c.stop(); c.log.close()
+
     @check('My maps: one button gets a map, it stays up to date, and linked CommsUnits share it a piece at a time')
     def _():
         import base64, datetime, http.server; src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'check_map_packs.py')).read().rsplit('main()', 1)[0]; day = lambda n: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=n)).strftime('%Y%m%d'); have = {day(3)}; asked = []

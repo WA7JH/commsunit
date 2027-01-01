@@ -69,9 +69,9 @@ const WX = {
     const dir = d => ['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45) % 8];
     let txt;
     const tp = r.tempest, tpMin = tp ? Math.max(1, Math.round((Date.now() - tp.at) / 60e3)) : 0;
-    if (tp && !tp.sure && !(r.near && r.near.mi <= 40) && !hold) txt = `Your Tempest heard a strike about ${Math.max(1, Math.round(tp.mi))} mi away ${tpMin} min ago. ${r.checked == null ? 'Not checked: NOAA can\'t be reached' : 'Not confirmed by NOAA yet'}`;
-    else if (tp && tp.sure && tp.mi < 10 && !(r.near && r.near.mi < tp.mi)) txt = `Lightning about ${Math.max(1, Math.round(tp.mi))} mi from your Tempest, ${tpMin} min ago`;
-    else if (r.checked == null && tp) txt = `Lightning about ${Math.round(tp.mi)} mi from your Tempest, ${tpMin} min ago`;
+    if (tp && !tp.sure && !(r.near && r.near.mi <= 40) && !hold) txt = `Your ${WXS.brand()} heard a strike about ${Math.max(1, Math.round(tp.mi))} mi away ${tpMin} min ago. ${r.checked == null ? 'Not checked: NOAA can\'t be reached' : 'Not confirmed by NOAA yet'}`;
+    else if (tp && tp.sure && tp.mi < 10 && !(r.near && r.near.mi < tp.mi)) txt = `Lightning about ${Math.max(1, Math.round(tp.mi))} mi from your ${WXS.brand()}, ${tpMin} min ago`;
+    else if (r.checked == null && tp) txt = `Lightning about ${Math.round(tp.mi)} mi from your ${WXS.brand()}, ${tpMin} min ago`;
     else if (r.checked == null) txt = 'Lightning distance: waiting for NOAA';
     else if (r.near && r.near.mi < 10) txt = `Lightning ${Math.max(1, Math.round(r.near.mi))} mi ${dir(r.near.brg)} of you (last 15 min)`;
     else if (hold) { const m = Math.round((Date.now() - r.within10At) / 60e3); txt = `Lightning was within 10 mi ${m} min ago. Wait ${Math.max(1, 30 - m)} more min` + (r.near ? ` · nearest now ${Math.round(r.near.mi)} mi ${dir(r.near.brg)}` : ''); }
