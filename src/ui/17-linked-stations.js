@@ -306,7 +306,7 @@ const KEPT = (() => {
     'Connections': 'Kept in CommsUnit\'s settings. Each connection that carries packet runs its own Dire Wolf; direwolf.conf is only for the APRS connection.',
     'TNC': CU, 'Backup and restore': 'Backups hold both CommsUnit\'s settings and direwolf.conf.', 'Windows service': 'Set up in Windows; nothing is saved in direwolf.conf.', 'Updates': CU, 'Share the map': CU,
     'Tactical names': CU, 'Digipeater': CU, 'Internet gateway (IGate)': CU, 'Internet (APRS-IS)': CU, 'Answering queries': CU,
-    'Aircraft (ADS-B)': CU, 'Ships (AIS)': CU, 'Address search': CU, 'Winlink': 'Kept in CommsUnit\'s settings; the password is encrypted on this computer.'
+    'Aircraft (ADS-B)': CU, 'Ships (AIS)': CU, 'Tags and names': CU, 'Address search': CU, 'Winlink': 'Kept in CommsUnit\'s settings; the password is encrypted on this computer.'
   };
   function mark(){
     document.querySelectorAll('#cfForm .panel > h2').forEach(h => {

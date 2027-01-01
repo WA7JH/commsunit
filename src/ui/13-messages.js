@@ -499,7 +499,7 @@ const GRP = {
   async post(name, text){ try { this.set(await api('/api/groups', {action:'post', name, text})); } catch(e){ toast(e.message, true); } },
   async remove(name, call){ if (!await ASK.yes('Remove '+call+' from '+name+'? They\'ll get a message saying so.')) return; try { this.set(await api('/api/groups', {action:'remove', name, call})); } catch(e){ toast(e.message, true); } },
   // ---- settings dialog
-  manage(name){ this.draft = JSON.parse(JSON.stringify(this.st.groups||[])).map(g => Object.assign(g, {was:g.name})); this.editing = name || (this.draft[0]||{}).name || null; $('#grpDlg').classList.add('show'); this.renderManage(); },
+  manage(name){ this.draft = JSON.parse(JSON.stringify(this.st.groups||[])).map(g => Object.assign(g, {was:g.name})); this.editing = name || (this.draft[0]||{}).name || null; SAVE.dirty($('#grpSave'), false); $('#grpDlg').classList.add('show'); this.renderManage(); },
   renderManage(){
     const d = this.draft||[];
     $('#grpList').innerHTML = d.map((g,i) => `<button class="svcitem${i===this.idx()?' on':''}" data-grpedit="${i}">${esc(g.name||'(new group)')}${g.paused?' <small class="muted">paused</small>':''}</button>`).join('') + '<button class="btn sm" id="grpAdd" style="margin:10px">Add a group</button>';
@@ -525,7 +525,7 @@ const GRP = {
   async saveManage(){
     this.read();
     try { this.set(await api('/api/groups', {action:'save', groups:this.draft})); $('#grpDlg').classList.remove('show'); toast('Groups saved.'); }
-    catch(e){ $('#grpState').className = 'state bad'; $('#grpState').textContent = e.message; }
+    catch(e){ const b = $('#grpSave'); if (!b.classList.contains('blocked')) SAVE.block(b, e.message); }
   }
 };
 document.addEventListener('click', e => {

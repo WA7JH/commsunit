@@ -1045,4 +1045,4 @@ document.addEventListener('change', e => {
   else if (e.target.id === 'pubVia') OREQ.act({objRequest:'pubVia', value:e.target.value}, 'Saved.');
   else if (e.target.id === 'pubTx') OREQ.act({objRequest:'pubTx', value:e.target.value}, 'Saved.');
 });
-
+SAVE.rule('[data-cwsave]', () => { if (!CONN.wiz) return ''; CONN.collect(); return CONN.check() || ''; });

@@ -68,7 +68,29 @@ const TAGS = {
     try { MAP.redrawAll && MAP.redrawAll(); } catch(e){ QUIET(e); }
   },
   when(t){ const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); },
-  mine(kind){ const box = {ac:'#acRoles', sh:'#shRoles', tac:'#tactList'}[kind], m = {}; String(($(box) || {}).value || '').split('\n').forEach(l => { l = l.trim().replace(/[\s,]+private\s*$/i, ''); if (!l || l[0] === '#') return; let k, v;
+  // 3.82.0: what a tag says, whichever word was used for it; and who set a shared one
+  norm(v){ v = String(v || '').toLowerCase(); return ({highlight:'hl', hi:'hl', ferry:'wsf', medical:'med', military:'mil', police:'law', coastguard:'cg', uscg:'cg', coast:'cg', cutter:'cg', icebreaker:'cg', tender:'cg', buoytender:'cg', rescue:'sar', fireboat:'fire'})[v] || v; },
+  from(kind, ...keys){ for (const k of keys) { const e = k && this.others(kind).find(x => x.key === String(k).toUpperCase().trim()); if (e) return e; } return null; },
+  by(x){ return '<b>' + esc(x.ownerName || x.byName || 'a linked station') + '</b>' + (x.byName && x.byName !== x.ownerName ? ', changed by <b>' + esc(x.byName) + '</b>' : ''); },
+  copyLink(x){ return ` <a href="#" data-tagcopy="${x.kind}|${esc(x.key)}">Copy to mine</a>`; },
+  has(x){ const m = this.mine(x.kind)[x.key]; return m == null ? '' : (x.kind === 'tac' ? m === String(x.value).split(',')[0].trim() : x.kind === 'shi' ? m === x.value : this.norm(m) === this.norm(x.value)) ? 'same' : 'differs'; },
+  copyBtn(x){ return this.has(x) === 'same' ? '<span class="muted">In yours</span>' : `<button class="btn sm ghost" type="button" data-tagcopy="${x.kind}|${esc(x.key)}">Copy to mine</button>`; },
+  copyAll(kind){ const n = this.others(kind).filter(x => this.has(x) !== 'same').length; return n ? `<div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-tagcopyall="${kind}">Copy all to mine (${n})</button></div>` : ''; },
+  async copy(items, replace){
+    const box = items.some(x => x.kind === 'tac') ? '#tactList' : '#tagPanel', p = $(box) && $(box).closest('.panel');
+    if (CFM.dirty.has('tagPanel') && box === '#tagPanel' || p && p.querySelector('.btn.save.dirty')) { toast('You have unsaved changes in your own list. Save them first, then copy.', true); return; }
+    let r; try { r = await api('/api/tags', {action:'copy', items, replace:!!replace}); } catch(e){ toast(e.message, true); return; }
+    if ($('#acRoles')) $('#acRoles').value = r.acRoles; if ($('#shRoles')) $('#shRoles').value = r.shRoles; SHTAGS.set(r.shRoles); if (SHIPS.cfg) { SHIPS.cfg.info = r.shInfo; SHIPS.cfg.roles = r.shRoles; }
+    TACT.parse(r.tactical); if ($('#tactList')) $('#tactList').value = TACT.text; this.list = r.shared || this.list; this.apply(); this.render(); CFM.status(); MAP.map && MAP.map.closePopup();
+    const c = r.conflicts || [];
+    if (c.length && !replace) {
+      const y = await ASK.yes((r.copied ? r.copied + ' copied. ' : '') + (c.length === 1 ? 'Yours says something else for ' + c[0].key + '. Replace yours with theirs?' : 'Yours say something else for ' + c.length + ' of them: ' + c.slice(0, 6).map(x => x.key).join(', ') + (c.length > 6 ? ' and more' : '') + '. Replace yours with theirs?'), 'Replace mine');
+      if (y) return this.copy(c.map(x => ({kind:x.kind, key:x.key})), true); if (!r.copied) return;
+    }
+    toast(r.copied ? (r.copied === 1 ? 'Copied to yours.' : r.copied + ' copied to yours.') : 'Already in yours.');
+  },
+  mine(kind){ if (kind === 'shi') { const m = {}; String((SHIPS.cfg && SHIPS.cfg.info) || '').split('\n').forEach(l => { l = l.trim().replace(/[\s,]+private\s*$/i, ''); if (l[9] === ',') m[l.slice(0, 9)] = l.slice(10); }); return m; }
+    const box = {ac:'#acRoles', sh:'#shRoles', tac:'#tactList'}[kind], m = {}; String(($(box) || {}).value || '').split('\n').forEach(l => { l = l.trim().replace(/[\s,]+private\s*$/i, ''); if (!l || l[0] === '#') return; let k, v;
     if (kind === 'tac') { const f = l.split(','); k = (f[0] || '').trim().toUpperCase(); v = (f[1] || '').trim(); } else if (kind === 'ac') { const p = l.split(/[\s,]+/); k = (p[0] || '').toUpperCase(); v = (p[1] || '').toLowerCase(); } else { const i = l.search(/[\s,][^\s,]*$/); if (i < 1) return; k = l.slice(0, i).trim().replace(/,$/, '').toUpperCase(); v = l.slice(i + 1).trim().toLowerCase(); }
     if (k) m[k] = v; }); return m; },
   render(){
@@ -80,9 +102,9 @@ const TAGS = {
       const val = x => kind === 'tac' ? esc(String(x.value || '').split(',')[0]) + (String(x.value || '').split(',')[1] ? ' <span class="muted mono">' + esc(String(x.value).split(',')[1]) + '</span>' : '') : esc(x.value);
       el.innerHTML = `<div class="sth"><b>Shared ${what}</b> <span class="hint">from linked CommsUnits${this.on ? '' : ' (linking is off: none arrive)'}. Yours above are shared too, unless a line ends with <span class="mono">private</span>.</span></div>`
         + (rows.length ? `<div class="tablewrap"><table class="tbl small"><thead><tr><th>${kind === 'ac' ? 'Aircraft' : kind === 'sh' ? 'Ship' : 'Call or object'}</th><th>${kind === 'tac' ? 'Tactical name' : 'Tag'}</th><th>From</th><th>Changed</th><th></th></tr></thead><tbody>`
-          + rows.sort((a, b) => a.key.localeCompare(b.key)).map(x => { const m = mine[x.key], differs = m != null && m !== (kind === 'tac' ? String(x.value).split(',')[0] : x.value);
+          + rows.sort((a, b) => a.key.localeCompare(b.key)).map(x => { const m = mine[x.key], differs = this.has(x) === 'differs';
             return `<tr><td class="mono">${esc(x.key)}</td><td>${val(x)}${differs ? `<div class="hint">Yours says ${esc(m)}: yours shows on this map</div>` : ''}</td><td>${esc(x.ownerName || '')}${x.byName && x.byName !== x.ownerName ? `<div class="hint">changed by ${esc(x.byName)}</div>` : ''}</td><td>${this.when(x.ts)}</td>`
-              + `<td style="text-align:right;white-space:nowrap"><button class="btn sm ghost" type="button" data-tagedit="${kind}|${esc(x.key)}">Change</button> <button class="btn sm ghost" type="button" data-tagdel="${kind}|${esc(x.key)}">Remove</button></td></tr>`; }).join('') + '</tbody></table></div>'
+              + `<td style="text-align:right;white-space:nowrap">${this.copyBtn(x)} <button class="btn sm ghost" type="button" data-tagedit="${kind}|${esc(x.key)}">Change</button> <button class="btn sm ghost" type="button" data-tagdel="${kind}|${esc(x.key)}">Remove</button></td></tr>`; }).join('') + '</tbody></table></div>' + this.copyAll(kind)
           : `<p class="hint" style="margin:4px 0 0">No shared ${what} yet.</p>`);
     });
   },
@@ -96,6 +118,11 @@ const TAGS = {
     try { const r = await api('/api/tags', {action:remove ? 'remove' : 'set', kind, key, value}); this.list = r.shared || []; this.apply(); this.render(); toast(remove ? 'Removed everywhere.' : 'Changed everywhere.'); } catch(x){ toast(x.message, true); }
   }
 };
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-tagcopy]'); if (c) { e.preventDefault(); const [kind, key] = c.dataset.tagcopy.split('|'); TAGS.copy([{kind, key}]); return; }
+  const a = e.target.closest('[data-tagcopyall]'); if (a) { TAGS.copy(TAGS.others(a.dataset.tagcopyall).map(x => ({kind:x.kind, key:x.key}))); return; }
+  if (e.target.closest('[data-totags]')) { e.preventDefault(); CFM.show('tags'); $('#tagPanel').scrollIntoView({block:'start'}); }
+});
 document.addEventListener('click', e => { const b = e.target.closest('[data-tagedit],[data-tagdel]'); if (!b) return; const [k, key] = (b.dataset.tagedit || b.dataset.tagdel).split('|'); TAGS.edit(k, key, !!b.dataset.tagdel); });
 // Find an address: address points saved on this computer, searched as you type; online (Nominatim) only when asked.
 const ADDR = {
@@ -116,6 +143,7 @@ const ADDR = {
     el.querySelector('.ao').onclick = () => this.online();
     el.querySelector('.ac').onclick = () => this.clear();
     MAPTOOLS.add('mapAddrCtl', 'Address', 'Find an address', () => this.show(el.hidden));
+    MAPTOOLS.add('mapEmgCtl', 'Emergencies', 'Aircraft emergencies heard in the last 30 days', () => EMGLOG.open());
   },
   show(on){ if (!this.el) this.init(); if (!this.el) return; this.el.hidden = !on; if (on) { const q = this.el.querySelector('.aq'); q.focus(); q.select(); this.status(); } },
   async status(){ try { this.st = await api('/api/addr'); } catch(e){ return; } if (!this.el.querySelector('.aq').value) this.note(this.st.total > 0 ? this.st.total.toLocaleString() + ' addresses saved on this computer. Type a number and street.' : this.st.total < 0 ? 'Loading the saved addresses…' : 'No addresses saved yet: add some in Configuration, Address search. Until then, Search online works when there\'s internet.'); },
@@ -293,3 +321,4 @@ const FULL_ICON = {
   on:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>',
   off:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg>',
   win:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M1.5 5.5h13"/></svg>' };
+SAVE.rule('#oaKeySave', () => $('#oaKey').value.trim() ? '' : 'Paste your OpenAddresses key first.');

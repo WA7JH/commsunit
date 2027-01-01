@@ -60,7 +60,7 @@ const GEO = {
       if (f.kind !== 'drawing') { const c = f.kind === 'circle' ? [f.lat, f.lon] : f.pts[0]; L.marker(c, {interactive:false, icon:L.divIcon({className:'', html:`<span style="font:600 11px var(--body);color:#F0B03C;text-shadow:0 0 3px #000;white-space:nowrap">${esc(f.name)}</span>`, iconSize:[0, 0]})}).addTo(this.layer); }
     });
   },
-  open(){ this.cur = null; this.list(); $('#geoDlg').classList.add('show'); },
+  open(){ SAVE.dirty($('#geoSave'), false); this.cur = null; this.list(); $('#geoDlg').classList.add('show'); },
   close(){ $('#geoDlg').classList.remove('show'); this.cur = null; },
   list(){
     $('#geoEdit').hidden = true; $('#geoList').hidden = false; $('#geoFootEdit').hidden = true; $('#geoFootList').hidden = false; $('#geoTitle').textContent = 'Geofences';
@@ -96,13 +96,9 @@ const GEO = {
     c.sound = $('#gSound').checked; c.linked = $('#gLinked').checked; c.aprs = $('#gAprs').value.trim().toUpperCase(); c.obj = c.kind === 'drawing' ? $('#gObj').value : '';
     return c;
   },
+  problem(c){ return !c.name ? 'Give the geofence a name.' : c.kind === 'circle' && (c.lat == null || !(c.r > 0)) ? 'Pick the center on the map and set a radius.' : c.kind === 'poly' && !((c.pts || []).length > 2) ? 'Draw the area on the map (at least 3 points).' : c.kind === 'drawing' && !c.obj ? 'Choose a drawing.' : !c.kinds ? 'Tick at least one kind to watch.' : ''; },
   async save(){
-    const c = this.read();
-    if (!c.name) { toast('Give the geofence a name.', true); return; }
-    if (c.kind === 'circle' && (c.lat == null || !(c.r > 0))) { toast('Pick the center on the map and set a radius.', true); return; }
-    if (c.kind === 'poly' && !((c.pts || []).length > 2)) { toast('Draw the area on the map (at least 3 points).', true); return; }
-    if (c.kind === 'drawing' && !c.obj) { toast('Choose a drawing.', true); return; }
-    if (!c.kinds) { toast('Tick at least one kind to watch.', true); return; }
+    const c = this.read(), why = this.problem(c); if (why) { toast(why, true); return; }
     try { this.st = await api('/api/geofences', {action:'save', fence:c}); this.draw(); this.cur = null; this.list(); toast('Saved ' + c.name + '. What\'s inside now doesn\'t alert; changes from here on do.'); } catch(e){ toast(e.message, true); }
   },
   // picking on the map: a center, or the points of an area
@@ -153,7 +149,7 @@ document.querySelectorAll('input[name=gKind]').forEach(r => r.onchange = () => G
 $('#geoClose').onclick = () => GEO.close();
 $('#geoNew').onclick = () => GEO.edit(null);
 $('#geoBack').onclick = () => { GEO.cur = null; GEO.list(); };
-$('#geoSave').onclick = () => GEO.save();
+$('#geoSave').onclick = () => GEO.save(); SAVE.rule('#geoSave', () => GEO.cur ? GEO.problem(GEO.read()) : '');
 $('#geoDel').onclick = async () => { const gone = GEO.cur; try { GEO.st = await api('/api/geofences', {action:'delete', id:GEO.cur.id}); toastUndo('Deleted the geofence ' + gone.name + '.', async () => { try { GEO.st = await api('/api/geofences', {action:'save', fence:gone}); GEO.draw(); GEO.list(); toast('It\'s back.'); } catch(e){ toast(e.message, true); } }); GEO.draw(); GEO.cur = null; GEO.list(); } catch(e){ toast(e.message, true); } };
 $('#geoClear').onclick = async () => { try { GEO.st = await api('/api/geofences', {action:'clearLog'}); GEO.list(); } catch(e){ toast(e.message, true); } };
 $('#gPickC').onclick = () => GEO.startPick('circle');

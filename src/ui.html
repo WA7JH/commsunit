@@ -132,7 +132,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .btn.save:not(.dirty):not(.pending):not(.done):not(.fail):not(:hover):not(:focus-visible){filter:saturate(.35) brightness(.82)}
 .btn.save.dirty,.btn.save.pending{background:#B026FF;border-color:#D68BFF;color:#fff;box-shadow:0 0 0 1px #D68BFF,0 0 16px 2px rgba(176,38,255,.75)}.btn.save.dirty:hover,.btn.save.pending:hover{background:#9C14EC;border-color:#fff}
 .btn.save.done{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:none}
-.btn.save.fail{background:var(--red);border-color:var(--red);color:#1a0604;box-shadow:none}
+.btn.save.blocked,.btn.save.blocked:hover{background:#FF8A1F;border-color:#FFC184;color:#1F0E00;box-shadow:0 0 0 1px #FFC184}.unsaved.why{white-space:normal;max-width:340px;color:#FFB066}
 .unsaved{font-size:12px;color:var(--warn);margin-left:8px;white-space:nowrap;align-self:center}.unsaved::before{content:'⚠ '}
 .netpill.warn i,.netpill.bad i,.netpill.offline i{display:none}
 .netpill.warn::before,.netpill.bad::before,.netpill.offline::before{content:'⚠';font-size:12px;line-height:1}
@@ -816,7 +816,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .wxkey .wsep{margin-top:8px}
 .wxkey .kw3,.wxkey .kw9{display:flex;margin-top:2px;font-size:10.5px;color:#A9B6BF}.wxkey .kw3 span,.wxkey .kw9 span{flex:1}.wxkey .kw3 span:nth-child(2){text-align:center}.wxkey .kw3 span:last-child{text-align:right}
 /* Movable list window on the map */
-.maplist{position:absolute;z-index:800;top:12px;right:12px;width:280px;height:420px;min-width:220px;min-height:160px;max-width:90%;max-height:calc(100% - 24px);
+.maplist{position:absolute;z-index:1010;top:12px;right:12px;width:280px;height:420px;min-width:220px;min-height:160px;max-width:90%;max-height:calc(100% - 24px);
   display:flex;flex-direction:column;background:var(--panel,#1E2930);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.4);resize:both;overflow:hidden;font-size:13px}
 .maplist[hidden]{display:none}
 .addrbox{position:absolute;z-index:1001;top:12px;left:60px;width:360px;max-height:calc(100% - 24px);background:var(--panel,#22303A);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column}
@@ -1803,8 +1803,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
     <h3 style="margin:16px 0 4px;font-size:14px">Tail numbers and owners</h3>
     <p class="hint" style="margin:0 0 8px">US tail numbers are worked out from each aircraft's address. Owner and model come from the FAA's public aircraft registry, a free download of about 60 MB that refreshes monthly. Law enforcement aircraft flash red and blue, firefighting red and amber, and medical blue and white, going by the owner's name and the callsign.</p>
     <div class="row" style="gap:10px"><button class="btn sm" id="acRegGet">Download FAA registry</button><span class="small muted" id="acRegState"></span></div>
-    <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
+    <p class="hint" style="margin:12px 0 0">Your own tags are in <a href="#" data-totags>Tags and names</a>.</p>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="acTypeLookup" checked> Look up each aircraft's type online (hexdb.io) so it's drawn with the right shape</label>
     <p class="hint" style="margin:2px 0 0 26px">Each aircraft is looked up once and the answer is saved, so shapes work offline afterwards. Your feeder's own type codes (readsb or tar1090 aircraft lists) are used first. A Pi SkyHarbor Feeder (2.6.0 or newer) has types too, and they work without internet, also with this unticked. <span id="acTypeCount"></span></p>
     <h3 style="margin:16px 0 4px;font-size:14px">Emergency squawks</h3>
@@ -1853,11 +1852,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
       </div>
       <div class="state" id="shWebState" style="margin-top:6px"></div>
     </div>
-    <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), icebreaker or tender (a Coast Guard icebreaker or buoy tender, in its own colors), law, fire (a fireboat), sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div>
-    <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The list below has names and types set with the Name and type button in a ship's window, which can also win over AIS.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shNamesSave" type="button">Save names</button></div>
-    <div class="field" style="margin-top:12px"><span class="l">Ship names and types you've set</span><div id="shInfoList"></div></div>
+    <p class="hint" style="margin:12px 0 0">Your own tags and ship names are in <a href="#" data-totags>Tags and names</a>.</p>
     <h3 style="margin:16px 0 4px;font-size:14px">Send ships to APRS</h3>
     <p class="hint" style="margin:0 0 8px">Any ship can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the ship turns or changes speed; ships at anchor or tied up slow down to every 30 minutes. Ships count toward the same 10-at-once limit as aircraft.</p>
     <label class="check"><input type="checkbox" id="shsAuto"> Automatically send:</label>
@@ -1871,6 +1866,20 @@ section[data-page="map"].on{margin:-10px -12px 0}
       <div class="field"><label class="l" for="shsPath">Path</label><input id="shsPath" class="mono" value="WIDE2-1"></div>
     </div>
     <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="shsSave">Save</button></div>
+  </div>
+  <div class="panel" id="tagPanel">
+    <h2>Tags and names</h2>
+    <p class="hint" style="margin-top:-4px">What you and linked CommsUnits call aircraft and ships. <b>Copy to mine</b> puts a linked station's entry in your own list, where it stays even if they change theirs or the link is gone.</p>
+    <h3 style="margin:20px 0 0;font-size:15px">Aircraft</h3>
+    <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
+    <h3 style="margin:20px 0 0;font-size:15px">Ships</h3>
+    <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), icebreaker or tender (a Coast Guard icebreaker or buoy tender, in its own colors), law, fire (a fireboat), sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div>
+    <h3 style="margin:20px 0 0;font-size:15px">Ship names and types</h3>
+    <div class="field" style="margin-top:12px"><span class="l">Set with Name and type in a ship's window, here or at a linked CommsUnit</span><div id="shInfoList"></div></div>
+    <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The list below has names and types set with the Name and type button in a ship's window, which can also win over AIS.</span></div>
+    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shNamesSave" type="button">Save names</button></div>
   </div>
   <div class="panel" id="gpsPanel">
     <h2>GPS</h2>
@@ -2450,6 +2459,11 @@ section[data-page="map"].on{margin:-10px -12px 0}
     <input id="askIn" type="text" aria-label="Your answer" autocomplete="off" data-nosave style="width:100%;margin:0 0 12px">
     <div class="row" style="justify-content:flex-end;gap:10px"><button class="btn" id="askNo" type="button">Cancel</button><button class="btn primary" id="askYes" type="submit">OK</button></div></form>
 </dialog>
+<dialog id="emgDlg" class="offdlg" aria-labelledby="emgDlgT" style="max-width:760px">
+  <h2 id="emgDlgT" style="margin:0 0 10px">Recent aircraft emergencies</h2>
+  <div id="emgDlgB" class="small"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" type="button" id="emgDlgX">Close</button></div>
+</dialog>
 <dialog id="shnDlg" class="offdlg" aria-labelledby="shnT" style="max-width:460px">
   <form id="shnForm">
     <h2 id="shnT" style="margin:0 0 4px"></h2>
@@ -2784,7 +2798,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const stripAnsi = s => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, '');
 let INFO = {tools:{}, confs:[], docs:[], windows:true, sep:'\\'};
 
-function toast(msg, err){ if (err && typeof SAVE !== 'undefined') SAVE.failed(); const t=$('#toast'); t.textContent=msg; t.className='toast show'+(err?' err':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast'+(err?' err':''), err?6000:2800); }
+function toast(msg, err){ if (err && typeof SAVE !== 'undefined') SAVE.failed(msg); const t=$('#toast'); t.textContent=msg; t.className='toast show'+(err?' err':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast'+(err?' err':''), err?6000:2800); }
 
 // 3.60.0: a small removal happens at once, with a few seconds to take it back.
 function toastUndo(msg, undo){ toast(msg); const t = $('#toast'), b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.style.marginLeft = '12px'; b.textContent = 'Undo'; b.onclick = () => { t.className = 'toast'; undo(); }; t.appendChild(b); t.classList.add('undo'); clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', 8000); }
@@ -2827,9 +2841,10 @@ function api(path, body){ return body === undefined && Date.now() < BATCH.until 
 async function apiOne(path, body, quiet){
   const opt = {headers:{'X-Token':TOKEN}};
   if (body !== undefined){ opt.method='POST'; opt.body=JSON.stringify(body); opt.headers['Content-Type']='application/json'; }
+  if (body !== undefined && !quiet) SAVE.began();
   const r = await fetch(path, opt);
   const j = await r.json().catch(()=>({error:'No response from CommsUnit.'}));
-  if (!r.ok || j.error) { if (body !== undefined && !quiet) SAVE.failed(); throw new Error(j.error || ('Request failed: '+r.status)); }
+  if (!r.ok || j.error) { if (body !== undefined && !quiet) SAVE.failed(j.error); throw new Error(j.error || ('Request failed: '+r.status)); }
   if (body !== undefined && !quiet) SAVE.saved();
   return j;
 }
@@ -2837,9 +2852,23 @@ async function apiOne(path, body, quiet){
 /* ---- 3.42: every Save button works the same. A change typed or ticked near a Save button (in the same panel, and
    not nearer another Save) marks it: lit, with "Unsaved changes" beside it. Clicking it: when the save goes through,
    the button reads "Saved ✓" for a moment; if it fails (an error comes back, or the page shows an error), "Not saved".
+   3.82: purple means it can be saved. Orange means something stops it, with the reason beside the button: a rule below
+   says so while you type, or the last try failed. Changing something makes it purple again once nothing stops it.
+   Rules: a button, and what stops it from being saved now ('' for nothing). Number boxes are checked without one.
    Leaving a page with unsaved changes asks first. */
 const SAVE = {
   pending:null,
+  rules:[], rule(sel, f){ this.rules.push([sel, f]); },
+  problem(b){
+    for (const [sel, f] of this.rules) if (b.matches(sel)) { let p = ''; try { p = f(b) || ''; } catch(e){ QUIET(e); } if (p) return p; }
+    const bad = [...this.scope(b).querySelectorAll('input[type=number]')].find(i => i.offsetParent && !i.disabled && (i.validity.rangeUnderflow || i.validity.rangeOverflow || i.validity.badInput));
+    if (!bad) return ''; const l = bad.id && document.querySelector(`label[for="${CSS.escape(bad.id)}"]`), n = ((l && l.textContent) || bad.getAttribute('aria-label') || 'A number').trim().replace(/:$/, '');
+    return n + ': ' + (bad.min !== '' && bad.max !== '' ? 'enter ' + bad.min + ' to ' + bad.max : bad.min !== '' ? 'enter ' + bad.min + ' or more' : bad.max !== '' ? 'enter ' + bad.max + ' or less' : 'enter a number') + '.';
+  },
+  // orange with the reason, or purple
+  check(b){ const p = this.problem(b); if (p) this.block(b, p); else this.dirty(b, true); },
+  block(b, why){ this.dirty(b, true); b.classList.add('blocked'); const u = b.nextElementSibling; u.textContent = why || 'Not saved'; u.classList.add('why'); u.setAttribute('role', 'status'); },
+  relabel(b){ if (b._sv) { clearTimeout(b._sv); b._sv = 0; if (b._label != null) b.textContent = b._label; } },
   scope(b){
     let s = b, p = b.parentElement;
     while (p && p !== document.body) {
@@ -2853,23 +2882,32 @@ const SAVE = {
     if (!target || !target.closest || target.closest('.btn')) return;
     if (target.matches('input[type=search], [data-nosave]') || /^(search|find|filter)/i.test(target.placeholder || '') || /find|filter|search|query/i.test(target.id || '')) return;   // looking, not changing
     const sec = target.closest('section[data-page], #connWiz, dialog, .modal, body');
-    $$('.btn.save', sec || document).forEach(b => { if (!b.offsetParent) return; if (b.classList.contains('dirty') || !this.scope(b).contains(target)) return; this.dirty(b, true); });
+    $$('.btn.save', sec || document).forEach(b => { if (!b.offsetParent) return; if (!this.scope(b).contains(target)) return; this.check(b); });
   },
   dirty(b, on){
-    b.classList.toggle('dirty', on); b.classList.remove('done', 'fail');
+    this.relabel(b); b.classList.toggle('dirty', on); b.classList.remove('done', 'fail', 'blocked');
     let u = b.nextElementSibling && b.nextElementSibling.classList.contains('unsaved') ? b.nextElementSibling : null;
-    if (on && !u) { u = document.createElement('span'); u.className = 'unsaved'; u.textContent = 'Unsaved changes'; b.after(u); }
+    if (on && !u) { u = document.createElement('span'); u.className = 'unsaved'; b.after(u); }
+    if (on) { u.textContent = 'Unsaved changes'; u.classList.remove('why'); u.removeAttribute('role'); }
     if (!on && u) u.remove();
   },
-  click(b){ this.pending = {b, t:Date.now(), label:b.textContent}; clearTimeout(this._quiet); this._quiet = setTimeout(() => { if (this.pending && this.pending.b === b && !this.pending.api) this.saved(); }, 1500); },
-  saved(){ const p = this.pending; if (!p || Date.now() - p.t > 8000) return; p.api = true; this.pending = null; this.show(p, true); },
-  failed(){ const p = this.pending; if (!p || Date.now() - p.t > 8000) return; this.pending = null; this.show(p, false); },
-  show(p, ok){
+  click(b){ this.relabel(b); b._label = b.textContent; this.pending = {b, t:performance.now(), n:0}; this.later(b); },
+  // Nothing was sent: it's saved here in the window, unless the form says why not. Still sending, or asking something: wait.
+  later(b){ clearTimeout(this._quiet); this._quiet = setTimeout(() => {
+    const p = this.pending; if (!p || p.b !== b) return;
+    const asks = [...document.querySelectorAll('dialog[open]')].some(d => !d.contains(b)); if (asks) p.asked = true;
+    if (p.n || asks) { if (performance.now() - p.t < 120000) this.later(b); else this.pending = null; return; }
+    if (p.asked) { this.pending = null; return; }   // answered No: nothing was saved, so say nothing
+    const st = [...this.scope(b).querySelectorAll('.state.bad')].find(x => x.offsetParent && x.textContent.trim()), why = this.problem(b) || (st ? st.textContent.trim() : '');
+    if (why) this.failed(why); else this.saved(); }, 1500); },
+  began(){ if (this.pending) this.pending.n = 1; },
+  saved(){ const p = this.pending; if (!p || performance.now() - p.t > 120000) return; this.pending = null; this.show(p, true); },
+  failed(why){ const p = this.pending; if (!p || performance.now() - p.t > 120000) return; this.pending = null; this.show(p, false, why); },
+  show(p, ok, why){
     const b = p.b; if (!b.isConnected) return;
-    if (ok) this.dirty(b, false); else b.classList.remove('done');
-    b.classList.toggle('done', ok); b.classList.toggle('fail', !ok);
-    const was = p.label; b.textContent = ok ? 'Saved ✓' : 'Not saved';
-    clearTimeout(b._sv); b._sv = setTimeout(() => { if (b.isConnected) { b.textContent = was; b.classList.remove('done', 'fail'); } }, ok ? 1600 : 2600);
+    if (ok) this.dirty(b, false); else this.block(b, why);
+    b.classList.toggle('done', ok); b.textContent = ok ? 'Saved ✓' : 'Not saved';
+    clearTimeout(b._sv); b._sv = setTimeout(() => { if (b.isConnected) { b._sv = 0; b.textContent = b._label; b.classList.remove('done'); } }, ok ? 1600 : 2600);
   },
   unsavedOn(page){ const sec = $(`section[data-page="${page}"]`); return sec ? $$('.btn.save.dirty', sec).filter(b => b.offsetParent) : []; }
 };
@@ -5557,7 +5595,7 @@ const GRP = {
   async post(name, text){ try { this.set(await api('/api/groups', {action:'post', name, text})); } catch(e){ toast(e.message, true); } },
   async remove(name, call){ if (!await ASK.yes('Remove '+call+' from '+name+'? They\'ll get a message saying so.')) return; try { this.set(await api('/api/groups', {action:'remove', name, call})); } catch(e){ toast(e.message, true); } },
   // ---- settings dialog
-  manage(name){ this.draft = JSON.parse(JSON.stringify(this.st.groups||[])).map(g => Object.assign(g, {was:g.name})); this.editing = name || (this.draft[0]||{}).name || null; $('#grpDlg').classList.add('show'); this.renderManage(); },
+  manage(name){ this.draft = JSON.parse(JSON.stringify(this.st.groups||[])).map(g => Object.assign(g, {was:g.name})); this.editing = name || (this.draft[0]||{}).name || null; SAVE.dirty($('#grpSave'), false); $('#grpDlg').classList.add('show'); this.renderManage(); },
   renderManage(){
     const d = this.draft||[];
     $('#grpList').innerHTML = d.map((g,i) => `<button class="svcitem${i===this.idx()?' on':''}" data-grpedit="${i}">${esc(g.name||'(new group)')}${g.paused?' <small class="muted">paused</small>':''}</button>`).join('') + '<button class="btn sm" id="grpAdd" style="margin:10px">Add a group</button>';
@@ -5583,7 +5621,7 @@ const GRP = {
   async saveManage(){
     this.read();
     try { this.set(await api('/api/groups', {action:'save', groups:this.draft})); $('#grpDlg').classList.remove('show'); toast('Groups saved.'); }
-    catch(e){ $('#grpState').className = 'state bad'; $('#grpState').textContent = e.message; }
+    catch(e){ const b = $('#grpSave'); if (!b.classList.contains('blocked')) SAVE.block(b, e.message); }
   }
 };
 document.addEventListener('click', e => {
@@ -7239,7 +7277,7 @@ document.addEventListener('change', e => {
   else if (e.target.id === 'pubVia') OREQ.act({objRequest:'pubVia', value:e.target.value}, 'Saved.');
   else if (e.target.id === 'pubTx') OREQ.act({objRequest:'pubTx', value:e.target.value}, 'Saved.');
 });
-
+SAVE.rule('[data-cwsave]', () => { if (!CONN.wiz) return ''; CONN.collect(); return CONN.check() || ''; });
 const NC = {
   d:null,
   async act(op, on){ try { LINK.d = await api('/api/links', {action:'nc', op, on:on ? 'true' : 'false'}); LINK.render(); } catch(e){ toast(e.message, true); } },
@@ -7548,7 +7586,7 @@ const KEPT = (() => {
     'Connections': 'Kept in CommsUnit\'s settings. Each connection that carries packet runs its own Dire Wolf; direwolf.conf is only for the APRS connection.',
     'TNC': CU, 'Backup and restore': 'Backups hold both CommsUnit\'s settings and direwolf.conf.', 'Windows service': 'Set up in Windows; nothing is saved in direwolf.conf.', 'Updates': CU, 'Share the map': CU,
     'Tactical names': CU, 'Digipeater': CU, 'Internet gateway (IGate)': CU, 'Internet (APRS-IS)': CU, 'Answering queries': CU,
-    'Aircraft (ADS-B)': CU, 'Ships (AIS)': CU, 'Address search': CU, 'Winlink': 'Kept in CommsUnit\'s settings; the password is encrypted on this computer.'
+    'Aircraft (ADS-B)': CU, 'Ships (AIS)': CU, 'Tags and names': CU, 'Address search': CU, 'Winlink': 'Kept in CommsUnit\'s settings; the password is encrypted on this computer.'
   };
   function mark(){
     document.querySelectorAll('#cfForm .panel > h2').forEach(h => {
@@ -7672,7 +7710,7 @@ const GEO = {
       if (f.kind !== 'drawing') { const c = f.kind === 'circle' ? [f.lat, f.lon] : f.pts[0]; L.marker(c, {interactive:false, icon:L.divIcon({className:'', html:`<span style="font:600 11px var(--body);color:#F0B03C;text-shadow:0 0 3px #000;white-space:nowrap">${esc(f.name)}</span>`, iconSize:[0, 0]})}).addTo(this.layer); }
     });
   },
-  open(){ this.cur = null; this.list(); $('#geoDlg').classList.add('show'); },
+  open(){ SAVE.dirty($('#geoSave'), false); this.cur = null; this.list(); $('#geoDlg').classList.add('show'); },
   close(){ $('#geoDlg').classList.remove('show'); this.cur = null; },
   list(){
     $('#geoEdit').hidden = true; $('#geoList').hidden = false; $('#geoFootEdit').hidden = true; $('#geoFootList').hidden = false; $('#geoTitle').textContent = 'Geofences';
@@ -7708,13 +7746,9 @@ const GEO = {
     c.sound = $('#gSound').checked; c.linked = $('#gLinked').checked; c.aprs = $('#gAprs').value.trim().toUpperCase(); c.obj = c.kind === 'drawing' ? $('#gObj').value : '';
     return c;
   },
+  problem(c){ return !c.name ? 'Give the geofence a name.' : c.kind === 'circle' && (c.lat == null || !(c.r > 0)) ? 'Pick the center on the map and set a radius.' : c.kind === 'poly' && !((c.pts || []).length > 2) ? 'Draw the area on the map (at least 3 points).' : c.kind === 'drawing' && !c.obj ? 'Choose a drawing.' : !c.kinds ? 'Tick at least one kind to watch.' : ''; },
   async save(){
-    const c = this.read();
-    if (!c.name) { toast('Give the geofence a name.', true); return; }
-    if (c.kind === 'circle' && (c.lat == null || !(c.r > 0))) { toast('Pick the center on the map and set a radius.', true); return; }
-    if (c.kind === 'poly' && !((c.pts || []).length > 2)) { toast('Draw the area on the map (at least 3 points).', true); return; }
-    if (c.kind === 'drawing' && !c.obj) { toast('Choose a drawing.', true); return; }
-    if (!c.kinds) { toast('Tick at least one kind to watch.', true); return; }
+    const c = this.read(), why = this.problem(c); if (why) { toast(why, true); return; }
     try { this.st = await api('/api/geofences', {action:'save', fence:c}); this.draw(); this.cur = null; this.list(); toast('Saved ' + c.name + '. What\'s inside now doesn\'t alert; changes from here on do.'); } catch(e){ toast(e.message, true); }
   },
   // picking on the map: a center, or the points of an area
@@ -7765,7 +7799,7 @@ document.querySelectorAll('input[name=gKind]').forEach(r => r.onchange = () => G
 $('#geoClose').onclick = () => GEO.close();
 $('#geoNew').onclick = () => GEO.edit(null);
 $('#geoBack').onclick = () => { GEO.cur = null; GEO.list(); };
-$('#geoSave').onclick = () => GEO.save();
+$('#geoSave').onclick = () => GEO.save(); SAVE.rule('#geoSave', () => GEO.cur ? GEO.problem(GEO.read()) : '');
 $('#geoDel').onclick = async () => { const gone = GEO.cur; try { GEO.st = await api('/api/geofences', {action:'delete', id:GEO.cur.id}); toastUndo('Deleted the geofence ' + gone.name + '.', async () => { try { GEO.st = await api('/api/geofences', {action:'save', fence:gone}); GEO.draw(); GEO.list(); toast('It\'s back.'); } catch(e){ toast(e.message, true); } }); GEO.draw(); GEO.cur = null; GEO.list(); } catch(e){ toast(e.message, true); } };
 $('#geoClear').onclick = async () => { try { GEO.st = await api('/api/geofences', {action:'clearLog'}); GEO.list(); } catch(e){ toast(e.message, true); } };
 $('#gPickC').onclick = () => GEO.startPick('circle');
@@ -7791,11 +7825,12 @@ const CFM = {
     // programs; Other CommsUnits has its own entry. The old Aircraft and ships entry is gone (its sections moved here).
     {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','Aircraft (ADS-B)','Ships (AIS)','Drones (Remote ID)','GPS','SDR receivers','APRS from an SDR','Ports for other programs','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
     {id:'link', name:'Other CommsUnits', h:['Other CommsUnits']},
+    {id:'tags', name:'Tags and names', h:['Tags and names']},   // 3.82.0: always shown, so a station with no aircraft or ships of its own sees them too
     {id:'aprs', name:'APRS', h:['Beacon','Answering queries','Tactical names','Digipeater','Internet gateway']},
     {id:'wl', name:'Winlink', h:['Winlink']},
     {id:'addr', name:'Address search', h:['Address search']}
   ],
-  cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel','dronePanel','wlPanel'],
+  cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel','tagPanel','dronePanel','wlPanel'],
   init(){
     if (this.ready) return; this.ready = true;
     $$('#cfForm .panel').forEach(p => { const h = p.querySelector('h2'); if (!h) return; const t = h.textContent.trim();
@@ -7823,7 +7858,7 @@ const CFM = {
     this.cur = id; try { localStorage.setItem('dws.cfgGroup', id); } catch(e){ QUIET(e); }
     if (id === 'air') id = 'radio';   // saved jumps from before 3.48.0
     if (id === 'radio' || id === 'link') setTimeout(() => { CONN.load(); LINK.load(); if (id === 'radio') SDRUI.load(); }, 0);
-    if (id === 'aprs') setTimeout(() => DG.load(), 0);
+    if (id === 'aprs') setTimeout(() => DG.load(), 0); if (id === 'tags') setTimeout(() => { TAGS.load(); acRegLoad(); }, 0);
     $$('#cfForm .panel').forEach(p => { if (p.dataset.cfg) p.style.display = p.dataset.cfg === id ? '' : 'none'; });
     $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length) d.style.display = ps.some(p => p.dataset.cfg === id) ? '' : 'none'; });   // the "by hand" fold-out belongs to Radio
     $$('#cfForm > .grid').forEach(g => { const ps = [...g.children].filter(c => c.classList.contains('panel')); if (ps.length) g.style.display = ps.some(p => p.style.display !== 'none') ? '' : 'none'; });
@@ -7864,7 +7899,7 @@ const CFM = {
       'Transmit level calibration':{hideIf:rx, show:chosen && dw && !!(this.byHand || this.calib), set:true, sum:() => 'A steady tone for setting deviation, with the TNC stopped'},
       'Beacon':{hideIf:rx, opt:true, set:act('PBEACON') || act('TBEACON'), sum:() => act('TBEACON') ? 'From GPS, SmartBeaconing' : 'Every ' + (pb.every || 10) + ' min' + (pb.via ? ' via ' + pb.via : '') + (getBothBeacon(t) ? ' · radio and internet' : pb.sendto ? ' · internet only' : ' · by radio'), add:'Position beacon'},
       'Answering queries':{show:true, set:true, sum:() => $('#aaOn') && $('#aaOn').checked ? 'Answers queries to your callsign' : 'Off'},
-      'Tactical names':{opt:true, set:typeof TACT !== 'undefined' && !!(TACT.text || '').trim(), sum:() => (TACT.text || '').trim().split(/\r?\n/).length + ' names', add:'Tactical names'},
+      'Tactical names':{opt:true, set:typeof TACT !== 'undefined' && !!((TACT.text || '').trim() || TAGS.others('tac').length), sum:() => (TACT.text || '').trim().split(/\r?\n/).filter(Boolean).length + ' names' + (TAGS.others('tac').length ? ' · ' + TAGS.others('tac').length + ' from linked stations' : ''), add:'Tactical names'},
       'Digipeater':{hideIf:rx, opt:true, set:typeof DG !== 'undefined' && DG.d && !!DG.d.digiMode, sum:() => (DG.d.digiMode === 'wide' ? 'Wide area' : 'Fill-in') + (DG.d.digiCount ? ' · ' + DG.d.digiCount + ' repeated' : ''), add:'Digipeater'},
       'Internet gateway (IGate)':{opt:true, set:typeof DG !== 'undefined' && DG.d && DG.d.igOn, sum:() => 'Gating' + (DG.d.igUp ? ' · ' + DG.d.igUp + ' up' : '') + (DG.d.igTx ? ' · messages to radio on' : ''), add:'Internet gateway (IGate)'},
       'Aircraft (ADS-B)':{opt:true, rm:true, set:!!adsbOn, sum:() => ADSB.cfg.source === 'off' && !(ADSB.cfg.feeds || []).length ? 'Off' : ADSB.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (ADSB.cfg.host || 'the network') + ((ADSB.cfg.feeds || []).length ? ' + ' + ADSB.cfg.feeds.length + ' more' : ''), add:'Aircraft (ADS-B)'},
@@ -7929,6 +7964,7 @@ const CFM = {
       radio:[sdrRxOnly() ? 'APRS from an SDR (receive only)' : CFM.aprsOn() ? 'APRS' + (typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss' && KTNC.cfg.com ? ' (TNC on ' + KTNC.cfg.com + ')' : cat ? ' (PTT by CAT)' : ptt ? '' : ', not set up') : '', (typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.rxConn && !ISTX.st.tx) ? 'internet (receive only)' : '', (typeof CONN !== 'undefined' && CONN.list.length) ? CONN.list.length + ' data radio' + (CONN.list.length === 1 ? '' : 's') : '', (typeof ISTX !== 'undefined' && ISTX.ready()) ? 'internet' : '', (typeof LINK !== 'undefined' && LINK.d && LINK.d.peers.length) ? LINK.d.peers.length + ' CommsUnit link' + (LINK.d.peers.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') || 'Nothing set up yet',
       aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', (typeof DG !== 'undefined' && DG.d && DG.d.digiMode) || has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', (typeof DG !== 'undefined' && DG.d && DG.d.igOn) || has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
       internet:'Sending to APRS-IS: ' + (typeof ISTX !== 'undefined' && ISTX.ready() ? 'on' : 'off') + ' · answers ' + ((typeof GRP !== 'undefined' && GRP.st.autoAnswer) ? 'on' : 'off'),
+      tags:(() => { try { const m = Object.keys(TAGS.mine('ac')).length + Object.keys(TAGS.mine('sh')).length + Object.keys(TAGS.mine('shi')).length, o = ['ac', 'sh', 'shi'].reduce((n, k) => n + TAGS.others(k).length, 0); return m + ' of yours' + (o ? ' · ' + o + ' from linked stations' : ''); } catch(e){ return ''; } })(),
       link:(() => { const d = (typeof LINK !== 'undefined' && LINK.d) || {}; return d.on ? 'Linking on' + ((d.peers || []).length ? ' · ' + d.peers.length + ' station' + (d.peers.length > 1 ? 's' : '') : '') : 'Off'; })(),
       air:(() => { try { const n = (ADSB.cfg && ADSB.cfg.on ? 1 : 0) + ((ADSB.cfg && ADSB.cfg.feeds) || []).length; return (n ? n + ' aircraft source' + (n===1?'':'s') : 'No aircraft') + ' · ' + (SHIPS.cfg && (SHIPS.cfg.on || (SHIPS.cfg.source && SHIPS.cfg.source !== 'off')) ? 'ships on' : 'ships off'); } catch(e){ return ''; } })()
     };
@@ -8270,7 +8306,7 @@ const MLIST = {
     // A List button on the map itself, so it's reachable with the controls hidden or in full screen
     MAPTOOLS.add('mapListCtl', 'List', 'Show or hide the list', () => this.show(el.hidden));
     setInterval(() => { if (!el.hidden) this.render(); }, 2000);
-    this.show(!!p.show, true);
+    this.show(!!p.show, true); setTimeout(() => this.clear(), 800);
   },
   // Show only matches: hide everything on the map that doesn't match the search.
   applyOnly(){
@@ -8287,9 +8323,14 @@ const MLIST = {
   matches(e, q){ return String(this.findOf(e)).toUpperCase().includes(q); },
   place(x, y){ const el = this.el, box = $('#mapBox'); x = Math.max(0, Math.min(x, box.clientWidth - el.offsetWidth)); y = Math.max(0, Math.min(y, box.clientHeight - el.offsetHeight));
     el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; },
+  // 3.82.0: opened where the zoom and Tools buttons are, it steps to the right of them. Dragged there, it's on top of them.
+  clear(){
+    const el = this.el, c = $('#mapBox .leaflet-top.leaflet-left'); if (!el || el.hidden || !c) return; const a = el.getBoundingClientRect(), b = c.getBoundingClientRect();
+    if (b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) this.place(el.offsetLeft + b.right - a.left + 8, el.offsetTop);
+  },
   show(on, quiet){
     if (!this.el) return; this.el.hidden = !on; this.prefs.show = !!on; $('#mapListBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
-    if (on) { this.sig = ''; this.render(); if (this.el.style.left) this.place(this.el.offsetLeft, this.el.offsetTop); if (!quiet) this.el.querySelector('.mlq').focus(); }
+    if (on) { this.sig = ''; this.render(); if (this.el.style.left) this.place(this.el.offsetLeft, this.el.offsetTop); this.clear(); if (!quiet) this.el.querySelector('.mlq').focus(); }
     if (!quiet) this.save();
   },
   ago(t){ const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'now' : s < 3600 ? Math.round(s/60) + ' min' : s < 86400 ? Math.round(s/3600) + ' h' : Math.round(s/86400) + ' d'; },
@@ -10272,7 +10313,29 @@ const TAGS = {
     try { MAP.redrawAll && MAP.redrawAll(); } catch(e){ QUIET(e); }
   },
   when(t){ const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); },
-  mine(kind){ const box = {ac:'#acRoles', sh:'#shRoles', tac:'#tactList'}[kind], m = {}; String(($(box) || {}).value || '').split('\n').forEach(l => { l = l.trim().replace(/[\s,]+private\s*$/i, ''); if (!l || l[0] === '#') return; let k, v;
+  // 3.82.0: what a tag says, whichever word was used for it; and who set a shared one
+  norm(v){ v = String(v || '').toLowerCase(); return ({highlight:'hl', hi:'hl', ferry:'wsf', medical:'med', military:'mil', police:'law', coastguard:'cg', uscg:'cg', coast:'cg', cutter:'cg', icebreaker:'cg', tender:'cg', buoytender:'cg', rescue:'sar', fireboat:'fire'})[v] || v; },
+  from(kind, ...keys){ for (const k of keys) { const e = k && this.others(kind).find(x => x.key === String(k).toUpperCase().trim()); if (e) return e; } return null; },
+  by(x){ return '<b>' + esc(x.ownerName || x.byName || 'a linked station') + '</b>' + (x.byName && x.byName !== x.ownerName ? ', changed by <b>' + esc(x.byName) + '</b>' : ''); },
+  copyLink(x){ return ` <a href="#" data-tagcopy="${x.kind}|${esc(x.key)}">Copy to mine</a>`; },
+  has(x){ const m = this.mine(x.kind)[x.key]; return m == null ? '' : (x.kind === 'tac' ? m === String(x.value).split(',')[0].trim() : x.kind === 'shi' ? m === x.value : this.norm(m) === this.norm(x.value)) ? 'same' : 'differs'; },
+  copyBtn(x){ return this.has(x) === 'same' ? '<span class="muted">In yours</span>' : `<button class="btn sm ghost" type="button" data-tagcopy="${x.kind}|${esc(x.key)}">Copy to mine</button>`; },
+  copyAll(kind){ const n = this.others(kind).filter(x => this.has(x) !== 'same').length; return n ? `<div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-tagcopyall="${kind}">Copy all to mine (${n})</button></div>` : ''; },
+  async copy(items, replace){
+    const box = items.some(x => x.kind === 'tac') ? '#tactList' : '#tagPanel', p = $(box) && $(box).closest('.panel');
+    if (CFM.dirty.has('tagPanel') && box === '#tagPanel' || p && p.querySelector('.btn.save.dirty')) { toast('You have unsaved changes in your own list. Save them first, then copy.', true); return; }
+    let r; try { r = await api('/api/tags', {action:'copy', items, replace:!!replace}); } catch(e){ toast(e.message, true); return; }
+    if ($('#acRoles')) $('#acRoles').value = r.acRoles; if ($('#shRoles')) $('#shRoles').value = r.shRoles; SHTAGS.set(r.shRoles); if (SHIPS.cfg) { SHIPS.cfg.info = r.shInfo; SHIPS.cfg.roles = r.shRoles; }
+    TACT.parse(r.tactical); if ($('#tactList')) $('#tactList').value = TACT.text; this.list = r.shared || this.list; this.apply(); this.render(); CFM.status(); MAP.map && MAP.map.closePopup();
+    const c = r.conflicts || [];
+    if (c.length && !replace) {
+      const y = await ASK.yes((r.copied ? r.copied + ' copied. ' : '') + (c.length === 1 ? 'Yours says something else for ' + c[0].key + '. Replace yours with theirs?' : 'Yours say something else for ' + c.length + ' of them: ' + c.slice(0, 6).map(x => x.key).join(', ') + (c.length > 6 ? ' and more' : '') + '. Replace yours with theirs?'), 'Replace mine');
+      if (y) return this.copy(c.map(x => ({kind:x.kind, key:x.key})), true); if (!r.copied) return;
+    }
+    toast(r.copied ? (r.copied === 1 ? 'Copied to yours.' : r.copied + ' copied to yours.') : 'Already in yours.');
+  },
+  mine(kind){ if (kind === 'shi') { const m = {}; String((SHIPS.cfg && SHIPS.cfg.info) || '').split('\n').forEach(l => { l = l.trim().replace(/[\s,]+private\s*$/i, ''); if (l[9] === ',') m[l.slice(0, 9)] = l.slice(10); }); return m; }
+    const box = {ac:'#acRoles', sh:'#shRoles', tac:'#tactList'}[kind], m = {}; String(($(box) || {}).value || '').split('\n').forEach(l => { l = l.trim().replace(/[\s,]+private\s*$/i, ''); if (!l || l[0] === '#') return; let k, v;
     if (kind === 'tac') { const f = l.split(','); k = (f[0] || '').trim().toUpperCase(); v = (f[1] || '').trim(); } else if (kind === 'ac') { const p = l.split(/[\s,]+/); k = (p[0] || '').toUpperCase(); v = (p[1] || '').toLowerCase(); } else { const i = l.search(/[\s,][^\s,]*$/); if (i < 1) return; k = l.slice(0, i).trim().replace(/,$/, '').toUpperCase(); v = l.slice(i + 1).trim().toLowerCase(); }
     if (k) m[k] = v; }); return m; },
   render(){
@@ -10284,9 +10347,9 @@ const TAGS = {
       const val = x => kind === 'tac' ? esc(String(x.value || '').split(',')[0]) + (String(x.value || '').split(',')[1] ? ' <span class="muted mono">' + esc(String(x.value).split(',')[1]) + '</span>' : '') : esc(x.value);
       el.innerHTML = `<div class="sth"><b>Shared ${what}</b> <span class="hint">from linked CommsUnits${this.on ? '' : ' (linking is off: none arrive)'}. Yours above are shared too, unless a line ends with <span class="mono">private</span>.</span></div>`
         + (rows.length ? `<div class="tablewrap"><table class="tbl small"><thead><tr><th>${kind === 'ac' ? 'Aircraft' : kind === 'sh' ? 'Ship' : 'Call or object'}</th><th>${kind === 'tac' ? 'Tactical name' : 'Tag'}</th><th>From</th><th>Changed</th><th></th></tr></thead><tbody>`
-          + rows.sort((a, b) => a.key.localeCompare(b.key)).map(x => { const m = mine[x.key], differs = m != null && m !== (kind === 'tac' ? String(x.value).split(',')[0] : x.value);
+          + rows.sort((a, b) => a.key.localeCompare(b.key)).map(x => { const m = mine[x.key], differs = this.has(x) === 'differs';
             return `<tr><td class="mono">${esc(x.key)}</td><td>${val(x)}${differs ? `<div class="hint">Yours says ${esc(m)}: yours shows on this map</div>` : ''}</td><td>${esc(x.ownerName || '')}${x.byName && x.byName !== x.ownerName ? `<div class="hint">changed by ${esc(x.byName)}</div>` : ''}</td><td>${this.when(x.ts)}</td>`
-              + `<td style="text-align:right;white-space:nowrap"><button class="btn sm ghost" type="button" data-tagedit="${kind}|${esc(x.key)}">Change</button> <button class="btn sm ghost" type="button" data-tagdel="${kind}|${esc(x.key)}">Remove</button></td></tr>`; }).join('') + '</tbody></table></div>'
+              + `<td style="text-align:right;white-space:nowrap">${this.copyBtn(x)} <button class="btn sm ghost" type="button" data-tagedit="${kind}|${esc(x.key)}">Change</button> <button class="btn sm ghost" type="button" data-tagdel="${kind}|${esc(x.key)}">Remove</button></td></tr>`; }).join('') + '</tbody></table></div>' + this.copyAll(kind)
           : `<p class="hint" style="margin:4px 0 0">No shared ${what} yet.</p>`);
     });
   },
@@ -10300,6 +10363,11 @@ const TAGS = {
     try { const r = await api('/api/tags', {action:remove ? 'remove' : 'set', kind, key, value}); this.list = r.shared || []; this.apply(); this.render(); toast(remove ? 'Removed everywhere.' : 'Changed everywhere.'); } catch(x){ toast(x.message, true); }
   }
 };
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-tagcopy]'); if (c) { e.preventDefault(); const [kind, key] = c.dataset.tagcopy.split('|'); TAGS.copy([{kind, key}]); return; }
+  const a = e.target.closest('[data-tagcopyall]'); if (a) { TAGS.copy(TAGS.others(a.dataset.tagcopyall).map(x => ({kind:x.kind, key:x.key}))); return; }
+  if (e.target.closest('[data-totags]')) { e.preventDefault(); CFM.show('tags'); $('#tagPanel').scrollIntoView({block:'start'}); }
+});
 document.addEventListener('click', e => { const b = e.target.closest('[data-tagedit],[data-tagdel]'); if (!b) return; const [k, key] = (b.dataset.tagedit || b.dataset.tagdel).split('|'); TAGS.edit(k, key, !!b.dataset.tagdel); });
 // Find an address: address points saved on this computer, searched as you type; online (Nominatim) only when asked.
 const ADDR = {
@@ -10320,6 +10388,7 @@ const ADDR = {
     el.querySelector('.ao').onclick = () => this.online();
     el.querySelector('.ac').onclick = () => this.clear();
     MAPTOOLS.add('mapAddrCtl', 'Address', 'Find an address', () => this.show(el.hidden));
+    MAPTOOLS.add('mapEmgCtl', 'Emergencies', 'Aircraft emergencies heard in the last 30 days', () => EMGLOG.open());
   },
   show(on){ if (!this.el) this.init(); if (!this.el) return; this.el.hidden = !on; if (on) { const q = this.el.querySelector('.aq'); q.focus(); q.select(); this.status(); } },
   async status(){ try { this.st = await api('/api/addr'); } catch(e){ return; } if (!this.el.querySelector('.aq').value) this.note(this.st.total > 0 ? this.st.total.toLocaleString() + ' addresses saved on this computer. Type a number and street.' : this.st.total < 0 ? 'Loading the saved addresses…' : 'No addresses saved yet: add some in Configuration, Address search. Until then, Search online works when there\'s internet.'); },
@@ -10497,6 +10566,7 @@ const FULL_ICON = {
   on:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>',
   off:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg>',
   win:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M1.5 5.5h13"/></svg>' };
+SAVE.rule('#oaKeySave', () => $('#oaKey').value.trim() ? '' : 'Paste your OpenAddresses key first.');
 // Full window (3.15): the map fills the CommsUnit window, leaving the screen and the taskbar alone. Remembered.
 const FULLWIN = {
   on:false,
@@ -10514,13 +10584,24 @@ document.addEventListener('keydown', e => {
   FULLWIN.set(false);
 });
 // 3.63.0: Geofences, List, Weather and Address roll up into one Tools button on the left of the map.
+// 3.82.0: who marked or named it, for its card
+const TAGWHO = {
+  ac(e){ const x = TAGS.from('ac', e.hex, e.n, String(e.n || '').replace(/^N/, '')); return x ? TAGS.by(x) + TAGS.copyLink(x) : 'A linked station\'s tag'; },
+  ship(e, row){
+    const nm = e.name ? String(e.name).toUpperCase().trim() : '', id = String(e.mmsi || ''), you = 'You, on this station'; let r = '';
+    if (SHTAGS.map.has(id) || (nm && SHTAGS.map.has(nm))) r += row('Marked by', you); else { const x = TAGS.from('sh', id, nm); if (x) r += row('Marked by', TAGS.by(x) + TAGS.copyLink(x)); }
+    if (e.own || e.mk) { const x = TAGS.from('shi', id), mine = TAGS.mine('shi')[id] != null; r += row(e.own ? 'Named by' : 'Type set by', mine || !x ? you : TAGS.by(x) + TAGS.copyLink(x)); }
+    return r;
+  }
+};
+const SHIP_BADGE = {law:'Law enforcement', fire:'Fire', sar:'Search and rescue', med:'Medical', cg:'Coast Guard', hl:'Highlighted'};
 const MAPTOOLS = {
   btn:null, box:null,
   add(id, text, title, run){
     if (!this.btn) {
       const c = L.control({position:'topleft'});
       c.onAdd = () => {
-        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations and address search" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
+        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations, address search and recent emergencies" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
         L.DomEvent.disableClickPropagation(d); this.btn = d.firstChild; this.box = d.lastChild; this.btn.onclick = () => this.show(this.box.hidden);
         d.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.box.hidden) { e.stopPropagation(); this.show(false); this.btn.focus(); } });
         return d;
@@ -10844,8 +10925,8 @@ const MAP = {
         + row('Speed', e.sog!=null ? e.sog.toFixed(1)+' kn' : '') + row('Course', moving && e.cog!=null ? Math.round(e.cog)+'° '+compass(e.cog) : '')
         + row('Destination', e.dest ? esc(e.dest) : '') + row('Length', e.len ? e.len+' m' : '') + row('Distance', dist) + row('Callsign', e.call ? esc(e.call) : '') + row('MMSI', esc(e.mmsi));
       const stx = ACS.get('S:'+e.mmsi);
-      const rows2 = rows + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', TOAPRS.row(e, stx && stx.how === '' && stx.by ? '' : stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.how || stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : ''));
-      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), (e.mk ? 'Your type: ' : 'AIS type: ') + esc(shipTypeName(e)) + (c.role === 'cg' && !e.mk ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role ? [{law:'Law enforcement',fire:'Fire',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
+      const rows2 = rows + TAGWHO.ship(e, row) + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', TOAPRS.row(e, stx && stx.how === '' && stx.by ? '' : stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.how || stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : ''));
+      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), (e.mk ? 'Your type: ' : 'AIS type: ') + esc(shipTypeName(e)) + (c.role === 'cg' && !e.mk ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role && SHIP_BADGE[c.role] ? [SHIP_BADGE[c.role], c.role] : null,
         rows2, LH.html(e), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + btn(`data-shname="${esc(e.mmsi)}"`, 'Name and type') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
     if (e.ac) {
@@ -10857,7 +10938,7 @@ const MAP = {
             + (e.vr != null && Math.abs(e.vr) >= 200 ? ` <span class="pp-u">${e.vr > 0 ? 'climbing' : 'descending'} ${Math.abs(e.vr).toLocaleString()} ft/min</span>` : e.vr != null ? ' <span class="pp-u">level</span>' : '') : '')
         + row('Speed', spd) + row('Heading', e.course!=null ? e.course+'° '+compass(e.course) : '') + row('Distance', dist)
         + row('Heard on', (e.bands||[]).length ? e.bands.map(b => b==='uat' ? '978 MHz UAT' : '1090 MHz').join(' and ') : e.rb ? 'Ground rebroadcast (TIS-B / ADS-R)' : '')
-        + row(e.why === 'owner' ? 'Why ' + role.charAt(0).toLowerCase() + role.slice(1) : 'Marked by', !em && e.role && e.role !== 'hl' && e.why ? {mine:'Your tag <a href="#" data-acuntag="' + esc(e.hex) + '">Remove</a>', shared:'A linked station\'s tag', owner:'The owner is ' + (e.owner ? esc(titleCase(e.owner)) : 'one we know'), call:'Its callsign or address'}[e.why] || '' : '')
+        + row(e.why === 'owner' ? 'Why ' + role.charAt(0).toLowerCase() + role.slice(1) : 'Marked by', !em && e.role && (e.role !== 'hl' || e.why === 'shared') && e.why ? {mine:'Your tag <a href="#" data-acuntag="' + esc(e.hex) + '">Remove</a>', shared:TAGWHO.ac(e), owner:'The owner is ' + (e.owner ? esc(titleCase(e.owner)) : 'one we know'), call:'Its callsign or address'}[e.why] || '' : '')
         + row('Airline', al && role ? esc(al) : '')
         + row('Squawk', e.sq ? esc(e.sq) + (SQ_MEAN[e.sq] ? ` <span class="pp-u">${SQ_MEAN[e.sq]}</span>` : '') : '')
         + row('Tail', e.n && e.n!==e.label ? esc(e.n) : '') + row('Aircraft', e.model ? esc(titleCase(e.model)) : '')
@@ -11771,25 +11852,27 @@ EMG.loadPrefs();
 // 3.74.0: the emergencies heard in the last 30 days, kept by the program (AcEmerg.cs), so one is still here after a restart
 const EMGLOG = {
   list:[],
+  async open(){ await this.load(); if (!$('#emgDlg').open) $('#emgDlg').showModal(); },
   async load(){ try { this.list = (await api('/api/acemg')).list || []; this.render(); } catch(e){ QUIET(e); } },
   name(r){ return r.call || r.hex; },
   what(r){ return SQ_MEAN[r.sq] ? r.sq + ' ' + SQ_MEAN[r.sq] : (EM_MEAN[r.em] || ['', 'Emergency'])[1]; },
   onEvent(r){
-    if (!r.on && $('#mapAc').checked) toast(this.name(r) + (r.gone ? ' is out of range. It was still sending ' : ' stopped sending ') + this.what(r) + '. It\'s under Recent emergencies.');
+    if (!r.on && $('#mapAc').checked) toast(this.name(r) + (r.gone ? ' is out of range. It was still sending ' : ' stopped sending ') + this.what(r) + '. It\'s under Tools, Emergencies on the map.');
     this.load();
   },
   render(){
     const l = this.list, day = t => localDay(new Date(t)) === localDay(new Date()) ? '' : localDay(new Date(t)) + ' '; $('#emgPastLink').hidden = !l.length;
-    $('#emgPast').innerHTML = l.length ? `<div style="overflow-x:auto;max-height:260px;overflow-y:auto"><table class="tbl"><thead><tr><th>Aircraft</th><th>What it sent</th><th>From</th><th>To</th><th>Last place</th></tr></thead><tbody>` + l.map(r => `<tr><td><b>${esc(this.name(r))}</b></td><td>${esc(this.what(r))}</td><td>${day(r.from)}${T24.at(new Date(r.from))}</td><td>${r.on ? '<b style="color:var(--red)">Now</b>' : day(r.last) + T24.at(new Date(r.last)) + (r.gone ? '<div class="muted">then out of range</div>' : '')}</td><td>${r.lat == null ? 'Not known' : `<a href="#" data-emgat="${r.lat},${r.lon}">${MY.lat != null ? fmtDist(distKm(MY.lat, MY.lon, r.lat, r.lon)) + ' ' + compass(bearing(MY.lat, MY.lon, r.lat, r.lon)) : r.lat.toFixed(3) + ', ' + r.lon.toFixed(3)}</a>${r.alt != null ? ', ' + fmtAlt(r.alt) : ''}`}</td></tr>`).join('') + '</tbody></table></div><div class="row" style="margin-top:8px"><button class="btn sm ghost" type="button" id="emgClear">Clear the list</button><span class="muted">Kept for 30 days on this computer.</span></div>' : '<span class="muted">None heard in the last 30 days.</span>';
+    const html = l.length ? `<div style="overflow-x:auto;max-height:260px;overflow-y:auto"><table class="tbl"><thead><tr><th>Aircraft</th><th>What it sent</th><th>From</th><th>To</th><th>Last place</th></tr></thead><tbody>` + l.map(r => `<tr><td><b>${esc(this.name(r))}</b></td><td>${esc(this.what(r))}</td><td>${day(r.from)}${T24.at(new Date(r.from))}</td><td>${r.on ? '<b style="color:var(--red)">Now</b>' : day(r.last) + T24.at(new Date(r.last)) + (r.gone ? '<div class="muted">then out of range</div>' : '')}</td><td>${r.lat == null ? 'Not known' : `<a href="#" data-emgat="${r.lat},${r.lon}">${MY.lat != null ? fmtDist(distKm(MY.lat, MY.lon, r.lat, r.lon)) + ' ' + compass(bearing(MY.lat, MY.lon, r.lat, r.lon)) : r.lat.toFixed(3) + ', ' + r.lon.toFixed(3)}</a>${r.alt != null ? ', ' + fmtAlt(r.alt) : ''}`}</td></tr>`).join('') + '</tbody></table></div><div class="row" style="margin-top:8px"><button class="btn sm ghost" type="button" data-emgclear>Clear the list</button><span class="muted">Kept for 30 days on this computer.</span></div>' : '<span class="muted">None heard in the last 30 days.</span>';
+    $('#emgPast').innerHTML = html; $('#emgDlgB').innerHTML = html;
   }
 };
 document.addEventListener('click', async e => {
   const at = e.target.closest('[data-emgat]');
-  if (at) { e.preventDefault(); const p = at.dataset.emgat.split(',').map(Number); go('map'); setTimeout(() => MAP.map && MAP.map.setView(p, Math.max(MAP.map.getZoom(), 11)), 150); }
-  else if (e.target.id === 'emgClear') { if (await ASK.yes('Clear the list of recent emergencies?', 'Clear')) { try { EMGLOG.list = (await api('/api/acemg', {clear:true})).list; EMGLOG.render(); } catch(x){ toast(x.message, true); } } }
-  else if (e.target.id === 'emgPastLink') { e.preventDefault(); go('setup'); CFM.show('radio'); CFM.openSection('Aircraft (ADS-B)'); setTimeout(() => $('#emgPastH').scrollIntoView({block:'center'}), 300); }
+  if (at) { e.preventDefault(); const p = at.dataset.emgat.split(',').map(Number); if ($('#emgDlg').open) $('#emgDlg').close(); go('map'); setTimeout(() => MAP.map && MAP.map.setView(p, Math.max(MAP.map.getZoom(), 11)), 150); }
+  else if (e.target.matches('[data-emgclear]')) { if (await ASK.yes('Clear the list of recent emergencies?', 'Clear')) { try { EMGLOG.list = (await api('/api/acemg', {clear:true})).list; EMGLOG.render(); } catch(x){ toast(x.message, true); } } }
+  else if (e.target.id === 'emgPastLink') { e.preventDefault(); EMGLOG.open(); }
 });
-setTimeout(() => EMGLOG.load(), 9000);
+setTimeout(() => EMGLOG.load(), 9000); $('#emgDlgX').onclick = () => $('#emgDlg').close();
 
 /* ---- aircraft sent to APRS as objects */
 const ACS = {
@@ -12212,17 +12295,17 @@ const SHNAME = {
   async save(clear){
     const body = clear ? {mineMmsi:this.cur.mmsi, name:'', kind:''} : {mineMmsi:this.cur.mmsi, name:$('#shnName').value, nameAlways:$('#shnNA').checked, kind:$('#shnKind').value, kindAlways:$('#shnKA').checked, private:$('#shnPriv').checked};
     try { const r = await api('/api/ais', body); $('#shNames').value = r.names; if (SHIPS.cfg) SHIPS.cfg.info = r.info; this.list(); $('#shnDlg').close(); toast(clear || (!r.name && !r.kind) ? 'Using what the ship sends.' : 'Saved.'); MAP.map && MAP.map.closePopup(); }
-    catch(x){ $('#shnE').textContent = x.message; }
+    catch(x){ const b = $('#shnSave'); if (!b.classList.contains('blocked')) SAVE.block(b, x.message); }
   },
   // The list on the Configuration page: yours, and linked stations' for ships you haven't set.
   list(){
     const el = $('#shInfoList'); if (!el) return; const rows = [], mine = new Set();
-    const add = (m, v, from) => { const f = v.split(','); rows.push([m, f[0] || '', f[1] === 'always', f[2] || '', f[3] === 'always', from]); };
+    const add = (m, v, from, x) => { const f = v.split(','); rows.push([m, f[0] || '', f[1] === 'always', f[2] || '', f[3] === 'always', from, x]); };
     String((SHIPS.cfg && SHIPS.cfg.info) || '').split('\n').forEach(l => { l = l.trim(); if (l[9] !== ',') return; const p = /[\s,]+private\s*$/i.test(l); mine.add(l.slice(0, 9)); add(l.slice(0, 9), l.slice(10).replace(/[\s,]+private\s*$/i, ''), p ? 'You (this station only)' : 'You'); });
-    TAGS.list.filter(x => x.kind === 'shi' && !mine.has(x.key)).forEach(x => add(x.key, String(x.value || ''), x.byName || 'A linked station'));
+    TAGS.others('shi').filter(x => TAGS.has(x) !== 'same').forEach(x => add(x.key, String(x.value || ''), x.byName || 'A linked station', x));
     const how = a => ' <span class="muted">' + (a ? 'always' : 'until AIS sends it') + '</span>';
     el.innerHTML = rows.length ? '<div class="tablewrap"><table class="tbl small"><thead><tr><th>MMSI</th><th>Name</th><th>Type</th><th>Set by</th><th></th></tr></thead><tbody>'
-      + rows.sort((a, b) => a[1].localeCompare(b[1])).map(r => `<tr><td class="mono">${esc(r[0])}</td><td>${r[1] ? esc(r[1]) + how(r[2]) : ''}</td><td>${r[3] ? esc(SHIP_MINE[r[3]] || r[3]) + how(r[4]) : ''}</td><td>${esc(r[5])}</td><td><button class="btn sm ghost" type="button" data-shname="${esc(r[0])}">Change</button></td></tr>`).join('') + '</tbody></table></div>'
+      + rows.sort((a, b) => a[1].localeCompare(b[1])).map(r => `<tr><td class="mono">${esc(r[0])}</td><td>${r[1] ? esc(r[1]) + how(r[2]) : ''}</td><td>${r[3] ? esc(SHIP_MINE[r[3]] || r[3]) + how(r[4]) : ''}</td><td>${esc(r[5])}${r[6] && mine.has(r[0]) ? '<div class="hint">Yours shows on this map</div>' : ''}</td><td style="text-align:right;white-space:nowrap">${r[6] ? TAGS.copyBtn(r[6]) + ' ' : ''}<button class="btn sm ghost" type="button" data-shname="${esc(r[0])}">Change</button></td></tr>`).join('') + '</tbody></table></div>' + TAGS.copyAll('shi')
       : '<p class="hint" style="margin:4px 0 0">None yet. Click a ship on the map, then Name and type.</p>';
   }
 };
@@ -12628,6 +12711,7 @@ $$('[name=shSrc]').forEach(r => r.onchange = () => AIRSRC.set('sh', r.value));
 /* ---- SDR receivers: list, drivers, decoders */
 // 3.48.0: is this station's APRS receive only, from an SDR? (callable before SDRUI is set up)
 function sdrRxOnly(){ try { return SDRUI.rxOnly(); } catch(e){ return false; } }
+SAVE.rule('#shWebSave', () => { const v = $('#shWeb').value.trim(); return v && !/^https?:\/\/[^\s/]+/i.test(v) ? 'Enter an address like http://192.168.1.20:8100' : ''; });
 /* ================================================ GPS FEED (3.65.0) */
 // A GPS receiver on this computer: where the station is, the satellites, the time, the track, and sharing with linked CommsUnits.
 // The host does the work (src/host/GpsFeed.cs), so it goes on with the window closed; this shows it.
@@ -12781,7 +12865,7 @@ $('#chipSky').onclick = () => { go('setup'); CFM.show('radio'); CFM.openSection(
 new MutationObserver(() => GPSF.fit()).observe($('#pageSub'), {childList:true, characterData:true, subtree:true});
 { let w = ''; new ResizeObserver(() => { const n = [$('.top'), $('#topChips'), $('#chipClock')].map(e => e.offsetWidth).join(); if (n !== w) { w = n; GPSF.fit(); } }).observe($('.top')); new ResizeObserver(() => GPSF.fit()).observe($('#chipClock')); }
 setTimeout(() => { GPSF.load().then(() => { try { if ($('#connPanel').offsetParent) CONN.render(); } catch(e){ QUIET(e); } GPSF.loop(); }); }, 1800);
-
+SAVE.rule('#gpsSave', () => $('#gpsCom').value ? '' : 'Pick the GPS\'s COM port first.');
 /* ================================================ GPS SKY VIEW IN 3D (3.74.0) */
 // The satellites overhead, in the GPS window: a glass dome over the station, the Earth from space, or flat. Drawn on a plain
 // canvas, with nothing from the internet. The host keeps the last 3 hours and the blocked sky (src/host/GpsSky.cs).
@@ -13374,7 +13458,7 @@ const OBJ = {
       else toast(op === 'remove' ? 'Removed ' + f.name + ': a kill is going out under your call.' : 'Took ' + f.name + ' over: it now goes out under your call with your change.');
       if (op === 'remove' && e && !r.routed) MAP.killed(f.name, f.layer);
       LOGV.load();
-    } catch(x){ $('#objState').className = 'state bad'; $('#objState').textContent = x.message; toast(x.message, true); }
+    } catch(x){ toast(x.message, true); }
   },
   async sendNow(name){ try { const r = await api('/api/objects', {sendNow:name}); toast(r.message, /^Couldn't/.test(r.message)); setTimeout(() => this.load(), 1500); } catch(e){ toast(e.message, true); } },
   async load(){ try { const r = await api('/api/objects'); MAP.objs = r.objects||[]; this.render(); MAP.drawObjs(); LOGV.load(); } catch(e){ QUIET(e); } },
@@ -13416,7 +13500,7 @@ const OBJ = {
     $('#objWhere').textContent = ((OPR.op && OPR.op.kind === 'support') || !MY.call ? (LINK.d && (LINK.d.stations || []).some(s => s.reach != null) ? 'It goes on every linked map, and a station with an APRS radio sends it under its callsign.' : MY.call ? 'Sent under this station\'s callsign, ' + MY.call + '.' : 'Link this CommsUnit to others, or set a callsign in Configuration first.') : 'Sent as ' + MY.call + '.') + (this.drawCode ? ' Drawing: ' + this.drawCode.what + '.' : '');
     if (this.drawCode) $('#oComment').maxLength = Math.max(0, (this.drawCode.suffix ? 200 : 43) - this.drawCode.prefix.length - this.drawCode.suffix.length);
     $('#objState').className = 'state'; $('#objState').textContent = '';
-    $('#objDlg').classList.add('show'); setTimeout(() => $('#oName').focus(), 50);
+    SAVE.dirty($('#objSave'), false); $('#objDlg').classList.add('show'); setTimeout(() => $('#oName').focus(), 50);
   },
   close(){ $('#objDlg').classList.remove('show'); },
   hlBtn(){ const b = $('#objHl'), o = this.cur; b.style.display = o && !this.foreign ? '' : 'none'; if (o) b.textContent = HL.has('obj:' + o.name) ? 'Remove highlight' : 'Highlight'; const x = o && HL.get('obj:' + o.name); b.title = x ? 'Highlighted by ' + HL.by(x) + ' ' + HL.when(x) + (x.note ? ': ' + x.note : '') : 'Yellow rings on this map and every linked map'; },
@@ -13442,7 +13526,7 @@ const OBJ = {
       if (r.requested) { toast('Sent ' + o.name + ' to the Control Station (' + (r.requested.toName || 'another station') + '). It goes out once the Control Station publishes it.'); OREQ.load(); return; }
       if (r.published) { toast(o.name + ' is on every linked CommsUnit\'s map.' + (r.onAir === false ? ' It goes out on APRS when a station with an APRS radio is running.' : '')); OREQ.load(); return; }
       toast(r.tnc ? 'Sent '+o.name : 'Saved '+o.name+'. It goes out when the TNC is running.');
-    } catch(e){ if (quiet) { toast(e.message, true); MAP.drawObjs(); } else { $('#objState').className = 'state bad'; $('#objState').textContent = e.message; } }
+    } catch(e){ if (quiet) { toast(e.message, true); MAP.drawObjs(); } else { const b = $('#objSave'); if (!b.classList.contains('blocked')) SAVE.block(b, e.message); } }
   }
 };
 // The object change log: who created, changed, removed or took over an object, with Restore.
@@ -13482,17 +13566,22 @@ function renderSymGrid(){
   const isOn = (t, c) => cur[1]===c && (t==='/' ? cur[0]==='/' : cur[0]!=='/');
   $('#oSymGrid').innerHTML = items.length ? items.map(([t,c,n]) => `<button type="button" data-sym="${esc(t+c)}" title="${esc(n)}  (${esc(t+c)})" class="${isOn(t,c)?'on':''}">${symPair(t, c)}</button>`).join('') : '<div class="none">No symbols match.</div>';
 }
-$('#oSymGrid').onclick = e => { const b = e.target.closest('[data-sym]'); if (!b) return; const ov = $('#oOvl').value.trim().toUpperCase(), code = b.dataset.sym; OBJ.setSym(code[0]===BSL && /^[0-9A-Z]$/.test(ov) ? ov+code[1] : code); };
+$('#oSymGrid').onclick = e => { const b = e.target.closest('[data-sym]'); if (!b) return; const ov = $('#oOvl').value.trim().toUpperCase(), code = b.dataset.sym; OBJ.setSym(code[0]===BSL && /^[0-9A-Z]$/.test(ov) ? ov+code[1] : code); SAVE.check($('#objSave')); };
 $('#oSymFind').oninput = renderSymGrid;
 $$('[data-symtab]').forEach(t => t.onclick = () => { symTab(t.dataset.symtab); renderSymGrid(); });
 $('#oSymOther').oninput = () => { const v = $('#oSymOther').value; if (v.length===2) OBJ.setSym(v, true); };
 $('#oOvl').oninput = () => { const ov = $('#oOvl').value.trim().toUpperCase(), cur = OBJ.sym(); if (cur[0]==='/') return; if (!ov || /^[0-9A-Z]$/.test(ov)) OBJ.setSym((ov || BSL) + cur[1], false, true); };
 $('#objClose').onclick = () => OBJ.close();
+function objProblem(){
+  if (!$('#oName').value.trim()) return 'Give the object a name.';
+  if (OBJ.sym().length !== 2) return 'The symbol code is two characters, like /r.';
+  const la = $('#oLat').value.trim(), lo = $('#oLon').value.trim(); if (!la || !lo || isNaN(+la) || isNaN(+lo) || Math.abs(+la) > 90 || Math.abs(+lo) > 180) return 'Check the latitude and longitude.';
+  return '';
+}
+SAVE.rule('#objSave', objProblem);
 $('#objSave').onclick = () => {
   const dc = OBJ.drawCode, o = {name:$('#oName').value.trim(), oldName:OBJ.cur ? OBJ.cur.name : '', sym:OBJ.sym(), comment:dc ? dc.prefix + $('#oComment').value.trim() + dc.suffix : $('#oComment').value, lat:+$('#oLat').value, lon:+$('#oLon').value, every:+$('#oEvery').value, path:$('#oPath').value.trim(), via:$('#oVia').value};
-  if (!o.name) { $('#objState').className='state bad'; $('#objState').textContent = 'Give the object a name.'; return; }
-  if (o.sym.length !== 2) { $('#objState').className='state bad'; $('#objState').textContent = 'The symbol code is two characters, like /r.'; return; }
-  if (isNaN(o.lat) || isNaN(o.lon) || Math.abs(o.lat)>90 || Math.abs(o.lon)>180) { $('#objState').className='state bad'; $('#objState').textContent = 'Check the latitude and longitude.'; return; }
+  const why = objProblem(); if (why) { SAVE.failed(why); if (!o.name) $('#oName').focus({preventScroll:true}); return; }
   if (OBJ.foreign) { OBJ.foreignChange('edit', OBJ.foreign, o); return; }
   OBJ.save(o);
 };

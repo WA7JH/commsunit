@@ -1017,6 +1017,21 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.82.0
+--------------------
+- Copy to mine: put a linked station's tags, ship names and tactical names in your own list,
+  one at a time or all at once. It asks before replacing yours. A copy stays when they change
+  theirs or the link is gone, and changes nothing at their station.
+- Tags and names has its own place in Configuration, so a CommsUnit with no aircraft or ships
+  of its own shows them too, with who set each one.
+- An aircraft's or ship's window says which CommsUnit marked or named it.
+- Tools, Emergencies on the map: the aircraft emergencies of the last 30 days.
+- Save buttons turn orange when something stops the save, with the reason beside them, and
+  purple again once it's fixed.
+- Fixed: the List window opened under the zoom and Tools buttons, and a highlighted ship's
+  window said "undefined". Save could say "Saved" when nothing was, such as an object with no
+  name.
+
 What's new in 3.81.0
 --------------------
 - Aircraft sent to APRS say who owns them in the comment, such as "Washington State Patrol",

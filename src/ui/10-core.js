@@ -10,7 +10,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const stripAnsi = s => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, '');
 let INFO = {tools:{}, confs:[], docs:[], windows:true, sep:'\\'};
 
-function toast(msg, err){ if (err && typeof SAVE !== 'undefined') SAVE.failed(); const t=$('#toast'); t.textContent=msg; t.className='toast show'+(err?' err':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast'+(err?' err':''), err?6000:2800); }
+function toast(msg, err){ if (err && typeof SAVE !== 'undefined') SAVE.failed(msg); const t=$('#toast'); t.textContent=msg; t.className='toast show'+(err?' err':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast'+(err?' err':''), err?6000:2800); }
 
 // 3.60.0: a small removal happens at once, with a few seconds to take it back.
 function toastUndo(msg, undo){ toast(msg); const t = $('#toast'), b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.style.marginLeft = '12px'; b.textContent = 'Undo'; b.onclick = () => { t.className = 'toast'; undo(); }; t.appendChild(b); t.classList.add('undo'); clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', 8000); }
@@ -53,9 +53,10 @@ function api(path, body){ return body === undefined && Date.now() < BATCH.until 
 async function apiOne(path, body, quiet){
   const opt = {headers:{'X-Token':TOKEN}};
   if (body !== undefined){ opt.method='POST'; opt.body=JSON.stringify(body); opt.headers['Content-Type']='application/json'; }
+  if (body !== undefined && !quiet) SAVE.began();
   const r = await fetch(path, opt);
   const j = await r.json().catch(()=>({error:'No response from CommsUnit.'}));
-  if (!r.ok || j.error) { if (body !== undefined && !quiet) SAVE.failed(); throw new Error(j.error || ('Request failed: '+r.status)); }
+  if (!r.ok || j.error) { if (body !== undefined && !quiet) SAVE.failed(j.error); throw new Error(j.error || ('Request failed: '+r.status)); }
   if (body !== undefined && !quiet) SAVE.saved();
   return j;
 }
@@ -63,9 +64,23 @@ async function apiOne(path, body, quiet){
 /* ---- 3.42: every Save button works the same. A change typed or ticked near a Save button (in the same panel, and
    not nearer another Save) marks it: lit, with "Unsaved changes" beside it. Clicking it: when the save goes through,
    the button reads "Saved ✓" for a moment; if it fails (an error comes back, or the page shows an error), "Not saved".
+   3.82: purple means it can be saved. Orange means something stops it, with the reason beside the button: a rule below
+   says so while you type, or the last try failed. Changing something makes it purple again once nothing stops it.
+   Rules: a button, and what stops it from being saved now ('' for nothing). Number boxes are checked without one.
    Leaving a page with unsaved changes asks first. */
 const SAVE = {
   pending:null,
+  rules:[], rule(sel, f){ this.rules.push([sel, f]); },
+  problem(b){
+    for (const [sel, f] of this.rules) if (b.matches(sel)) { let p = ''; try { p = f(b) || ''; } catch(e){ QUIET(e); } if (p) return p; }
+    const bad = [...this.scope(b).querySelectorAll('input[type=number]')].find(i => i.offsetParent && !i.disabled && (i.validity.rangeUnderflow || i.validity.rangeOverflow || i.validity.badInput));
+    if (!bad) return ''; const l = bad.id && document.querySelector(`label[for="${CSS.escape(bad.id)}"]`), n = ((l && l.textContent) || bad.getAttribute('aria-label') || 'A number').trim().replace(/:$/, '');
+    return n + ': ' + (bad.min !== '' && bad.max !== '' ? 'enter ' + bad.min + ' to ' + bad.max : bad.min !== '' ? 'enter ' + bad.min + ' or more' : bad.max !== '' ? 'enter ' + bad.max + ' or less' : 'enter a number') + '.';
+  },
+  // orange with the reason, or purple
+  check(b){ const p = this.problem(b); if (p) this.block(b, p); else this.dirty(b, true); },
+  block(b, why){ this.dirty(b, true); b.classList.add('blocked'); const u = b.nextElementSibling; u.textContent = why || 'Not saved'; u.classList.add('why'); u.setAttribute('role', 'status'); },
+  relabel(b){ if (b._sv) { clearTimeout(b._sv); b._sv = 0; if (b._label != null) b.textContent = b._label; } },
   scope(b){
     let s = b, p = b.parentElement;
     while (p && p !== document.body) {
@@ -79,23 +94,32 @@ const SAVE = {
     if (!target || !target.closest || target.closest('.btn')) return;
     if (target.matches('input[type=search], [data-nosave]') || /^(search|find|filter)/i.test(target.placeholder || '') || /find|filter|search|query/i.test(target.id || '')) return;   // looking, not changing
     const sec = target.closest('section[data-page], #connWiz, dialog, .modal, body');
-    $$('.btn.save', sec || document).forEach(b => { if (!b.offsetParent) return; if (b.classList.contains('dirty') || !this.scope(b).contains(target)) return; this.dirty(b, true); });
+    $$('.btn.save', sec || document).forEach(b => { if (!b.offsetParent) return; if (!this.scope(b).contains(target)) return; this.check(b); });
   },
   dirty(b, on){
-    b.classList.toggle('dirty', on); b.classList.remove('done', 'fail');
+    this.relabel(b); b.classList.toggle('dirty', on); b.classList.remove('done', 'fail', 'blocked');
     let u = b.nextElementSibling && b.nextElementSibling.classList.contains('unsaved') ? b.nextElementSibling : null;
-    if (on && !u) { u = document.createElement('span'); u.className = 'unsaved'; u.textContent = 'Unsaved changes'; b.after(u); }
+    if (on && !u) { u = document.createElement('span'); u.className = 'unsaved'; b.after(u); }
+    if (on) { u.textContent = 'Unsaved changes'; u.classList.remove('why'); u.removeAttribute('role'); }
     if (!on && u) u.remove();
   },
-  click(b){ this.pending = {b, t:Date.now(), label:b.textContent}; clearTimeout(this._quiet); this._quiet = setTimeout(() => { if (this.pending && this.pending.b === b && !this.pending.api) this.saved(); }, 1500); },
-  saved(){ const p = this.pending; if (!p || Date.now() - p.t > 8000) return; p.api = true; this.pending = null; this.show(p, true); },
-  failed(){ const p = this.pending; if (!p || Date.now() - p.t > 8000) return; this.pending = null; this.show(p, false); },
-  show(p, ok){
+  click(b){ this.relabel(b); b._label = b.textContent; this.pending = {b, t:performance.now(), n:0}; this.later(b); },
+  // Nothing was sent: it's saved here in the window, unless the form says why not. Still sending, or asking something: wait.
+  later(b){ clearTimeout(this._quiet); this._quiet = setTimeout(() => {
+    const p = this.pending; if (!p || p.b !== b) return;
+    const asks = [...document.querySelectorAll('dialog[open]')].some(d => !d.contains(b)); if (asks) p.asked = true;
+    if (p.n || asks) { if (performance.now() - p.t < 120000) this.later(b); else this.pending = null; return; }
+    if (p.asked) { this.pending = null; return; }   // answered No: nothing was saved, so say nothing
+    const st = [...this.scope(b).querySelectorAll('.state.bad')].find(x => x.offsetParent && x.textContent.trim()), why = this.problem(b) || (st ? st.textContent.trim() : '');
+    if (why) this.failed(why); else this.saved(); }, 1500); },
+  began(){ if (this.pending) this.pending.n = 1; },
+  saved(){ const p = this.pending; if (!p || performance.now() - p.t > 120000) return; this.pending = null; this.show(p, true); },
+  failed(why){ const p = this.pending; if (!p || performance.now() - p.t > 120000) return; this.pending = null; this.show(p, false, why); },
+  show(p, ok, why){
     const b = p.b; if (!b.isConnected) return;
-    if (ok) this.dirty(b, false); else b.classList.remove('done');
-    b.classList.toggle('done', ok); b.classList.toggle('fail', !ok);
-    const was = p.label; b.textContent = ok ? 'Saved ✓' : 'Not saved';
-    clearTimeout(b._sv); b._sv = setTimeout(() => { if (b.isConnected) { b.textContent = was; b.classList.remove('done', 'fail'); } }, ok ? 1600 : 2600);
+    if (ok) this.dirty(b, false); else this.block(b, why);
+    b.classList.toggle('done', ok); b.textContent = ok ? 'Saved ✓' : 'Not saved';
+    clearTimeout(b._sv); b._sv = setTimeout(() => { if (b.isConnected) { b._sv = 0; b.textContent = b._label; b.classList.remove('done'); } }, ok ? 1600 : 2600);
   },
   unsavedOn(page){ const sec = $(`section[data-page="${page}"]`); return sec ? $$('.btn.save.dirty', sec).filter(b => b.offsetParent) : []; }
 };

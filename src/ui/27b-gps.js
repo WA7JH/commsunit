@@ -151,4 +151,4 @@ $('#chipSky').onclick = () => { go('setup'); CFM.show('radio'); CFM.openSection(
 new MutationObserver(() => GPSF.fit()).observe($('#pageSub'), {childList:true, characterData:true, subtree:true});
 { let w = ''; new ResizeObserver(() => { const n = [$('.top'), $('#topChips'), $('#chipClock')].map(e => e.offsetWidth).join(); if (n !== w) { w = n; GPSF.fit(); } }).observe($('.top')); new ResizeObserver(() => GPSF.fit()).observe($('#chipClock')); }
 setTimeout(() => { GPSF.load().then(() => { try { if ($('#connPanel').offsetParent) CONN.render(); } catch(e){ QUIET(e); } GPSF.loop(); }); }, 1800);
-
+SAVE.rule('#gpsSave', () => $('#gpsCom').value ? '' : 'Pick the GPS\'s COM port first.');

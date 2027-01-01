@@ -1383,18 +1383,47 @@ namespace CommsUnit
             return d;
         }
         // Publish what changed in my lists since last time (runs every 15 s, and when linking comes up).
-        static void PublishMyTags()
+        static readonly object tagPubGate = new object();
+        static void PublishMyTags() { if (on) lock (tagPubGate) PublishMine(); }
+        static void PublishMine()
         {
-            if (!on) return;
+            var copied = Copied(); bool cch = false;
             Dictionary<string, string> pub; try { pub = (Program.Json.DeserializeObject(Settings.Get("tagPub") ?? "{}") as Dictionary<string, object> ?? new Dictionary<string, object>()).ToDictionary(x => x.Key, x => Convert.ToString(x.Value)); } catch { pub = new Dictionary<string, string>(); }
             bool changed = false;
             foreach (var kind in TagKinds)
             {
                 var mine = MyTags(kind, false);
-                foreach (var kv in mine) { string pk = kind + ":" + kv.Key; string old; if (!pub.TryGetValue(pk, out old) || old != kv.Value) { SendTag(kind, kv.Key, kv.Value, false, null); pub[pk] = kv.Value; changed = true; } }
+                foreach (var pk in copied.Keys.Where(k => k.StartsWith(kind + ":") && !mine.ContainsKey(k.Substring(kind.Length + 1))).ToList()) { copied.Remove(pk); cch = true; }   // a copy I took off: nobody else's business
+                foreach (var kv in mine) { string pk = kind + ":" + kv.Key; string old; if (copied.TryGetValue(pk, out old)) { if (old == kv.Value) continue; copied.Remove(pk); cch = true; } if (!pub.TryGetValue(pk, out old) || old != kv.Value) { SendTag(kind, kv.Key, kv.Value, false, null); pub[pk] = kv.Value; changed = true; } }
                 foreach (var pk in pub.Keys.Where(k => k.StartsWith(kind + ":") && !mine.ContainsKey(k.Substring(kind.Length + 1))).ToList()) { SendTag(kind, pk.Substring(kind.Length + 1), "", true, null); pub.Remove(pk); changed = true; }
             }
-            if (changed) Settings.Set("tagPub", Program.Json.Serialize(pub));
+            if (changed) Settings.Set("tagPub", Program.Json.Serialize(pub)); if (cch) Settings.Set("tagCopied", Program.Json.Serialize(copied));
+        }
+        // ---- 3.82.0: "Copy to mine". A copy is this station's own: it stays when the other station changes or removes its tag. It isn't
+        // shared again while it says what it said when copied, so copying never changes, or removes, anything at the others.
+        static Dictionary<string, string> Copied() { try { return (Program.Json.DeserializeObject(Settings.Get("tagCopied") ?? "{}") as Dictionary<string, object> ?? new Dictionary<string, object>()).ToDictionary(x => x.Key, x => Convert.ToString(x.Value)); } catch { return new Dictionary<string, string>(); } }
+        public static bool IsCopy(string kind, string key) { return Copied().ContainsKey(kind + ":" + (key ?? "").ToUpperInvariant()); }
+        static string TagWord(string kind, string v) { v = v ?? ""; if (kind == "sh") return v == "hl" ? "highlight" : v == "wsf" ? "ferry" : v; return kind == "ac" && v == "hl" ? "highlight" : v; }
+        // items: kind and key. Without replace, ones that say something else in my list are left alone and come back in "conflicts".
+        public static Dictionary<string, object> CopyToMine(IEnumerable<KeyValuePair<string, string>> items, bool replace)
+        {
+            int n = 0, same = 0; var conflicts = new List<object>();
+            lock (tagPubGate)
+            {
+                foreach (var it in items)
+                {
+                    string kind = it.Key, key = (it.Value ?? "").Trim().ToUpperInvariant(); if (!TagKinds.Contains(kind)) continue;
+                    Dictionary<string, object> e; lock (tagGate) if (!Tags().TryGetValue(kind + ":" + key, out e) || J(e, "removed") == "True" || J(e, "owner") == MyId) continue;
+                    string val = TagWord(kind, J(e, "value")), have; bool has = MyTags(kind, true).TryGetValue(key, out have);
+                    if (has && TagWord(kind, have) == val) { same++; continue; }
+                    if (has && !replace) { conflicts.Add(new Dictionary<string, object> { { "kind", kind }, { "key", key }, { "mine", have }, { "theirs", J(e, "value") } }); continue; }
+                    ApplyToMine(kind, key, val, false);
+                    var pub = Program.Json.DeserializeObject(Settings.Get("tagPub") ?? "{}") as Dictionary<string, object> ?? new Dictionary<string, object>(); pub.Remove(kind + ":" + key); Settings.Set("tagPub", Program.Json.Serialize(pub));
+                    string now; if (MyTags(kind, true).TryGetValue(key, out now)) { var c = Copied(); c[kind + ":" + key] = now; Settings.Set("tagCopied", Program.Json.Serialize(c)); n++; }
+                }
+            }
+            if (n > 0) TagsChanged();
+            return new Dictionary<string, object> { { "copied", n }, { "same", same }, { "conflicts", conflicts } };
         }
         static void SendTag(string kind, string key, string val, bool removed, string owner)
         {

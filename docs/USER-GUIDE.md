@@ -59,7 +59,7 @@ For operating in the dark (a darkened EOC, a vehicle, a field station at night),
 
 ## Saving changes
 
-Every **Save** button works the same way (3.42). It stays muted until you change something near it, then turns bright purple (3.63), with **⚠ Unsaved changes** beside it. Click it, and the button reads **Saved ✓** for a moment, or **Not saved** if the change didn't go through (the message at the bottom says why). If you leave a page with unsaved changes, CommsUnit asks first. Switches that take effect at once, like the map's checkboxes, have no Save button. **Download** buttons save a copy to a file (a table as CSV, a terminal session as text).
+Every **Save** button works the same way (3.42). It stays muted until you change something near it, then turns bright purple (3.63), with **⚠ Unsaved changes** beside it. Click it, and the button reads **Saved ✓** for a moment, or **Not saved** if the change didn't go through. When something stops a save, such as an object with no name, the button turns **orange** with the reason beside it (3.82). Fix it, and it turns purple again. If you leave a page with unsaved changes, CommsUnit asks first. Switches that take effect at once, like the map's checkboxes, have no Save button. **Download** buttons save a copy to a file (a table as CSV, a terminal session as text).
 
 ## 1. Getting started
 
@@ -323,7 +323,9 @@ Once paired, the two stations connect by themselves whenever both are running, a
 - **Services host chip (3.6).** The top bar on every linked station shows the host: **Connected to: WA7JH** (green when reachable, amber when its last answer was a problem, red when it can't be reached or nobody can host), or **Hosting for 2 stations** on the host. An arrow flashes when data goes to (or arrives at) the host; hovering shows what was sent last, how much in the last 10 minutes, and the last answer. Clicking it opens the Services host section. Since 3.24 the host gets no notice that waits for a click: a message says it's now the host, and **Decline** is in the Services host section the chip opens.
 - **Internet data through the services host (3.8).** A linked station without internet gets map tiles, weather radar, lightning and warnings through the services host, over the links. The Online pill says **Internet through HOSTNAME**, and the Network page shows how much came through. Only those services are fetched for other stations, never other websites. Working offline (your choice) turns this off too.
 - **FAA registry and Light List from the services host (3.9).** A linked station without them, or with an older copy, gets the host's copy over the links in the background, compressed and in pieces; if the copy is interrupted, it picks up where it stopped. Map, chat, forms and messages go first. The Network page shows the progress ("FAA registry from Kitsap EOC: 40%") and the date of the copy. The Light List comes over only when the host's covers this station's Coast Guard districts.
-- **Shared tags and tactical names (3.9).** Aircraft tags, ship tags, ship names and types (3.59) and tactical names are shared with linked CommsUnits. Your own lists stay as they are (**My tags**); under each list, **Shared tags** shows the other stations' entries, who made them and when. **Change** or **Remove** on a shared entry changes it on every station, including the one that made it. End a line with `private` to keep it on your station only. If your tag and a shared tag disagree, yours shows on your map. A station that was offline gets the current lists when it reconnects.
+- **Shared tags and tactical names (3.9).** Aircraft tags, ship tags, ship names and types (3.59) and tactical names are shared with linked CommsUnits. Your own lists stay as they are; they're all under **Configuration > Tags and names** (3.82), also at a station with no aircraft or ships of its own, with tactical names under **APRS**. Under each list, **Shared tags** shows the other stations' entries, who made them and when. **Change** or **Remove** on a shared entry changes it on every station, including the one that made it. End a line with `private` to keep it on your station only. If your tag and a shared tag disagree, yours shows on your map. A station that was offline gets the current lists when it reconnects.
+  - **Who set it (3.82):** an aircraft's or ship's window says **Marked by** or **Named by**, with that station's name.
+  - **Copy to mine (3.82)**, in those windows and beside each shared entry, puts it in your own list; **Copy all to mine** takes the whole list. It asks before replacing one of yours that says something else. A copy stays when the other station changes or removes its entry, or the link is gone. Copying, or taking a copy off again, changes nothing at the other stations. If you edit a copy, it's shared like any tag of yours.
 - **Signing off (3.9).** **Sign off** in the top bar (shown only while linked), or **Sign off…** under Linked stations, is for an operator leaving for somewhere off the network. If this station is the Control Station, the role goes to the backup (or is released when there's none); a backup declines, and a services host hands on. The other stations show **Signed off at 09:15 by WA7JH** instead of a "not reachable" warning, and leave it out of the elections. Pairings stay. **Rejoin** brings it back and catches it up on forms, chat, highlights, tags and object changes from up to 7 days; the map picture covers the usual 2 hours. A signed-off station stays signed off after a restart.
 - **Forms (3.8).** See [Forms](#forms).
 
@@ -919,7 +921,7 @@ The List window shows stations by callsign, aircraft by tail number, and ships b
 
 - **Find something:** click a row to go to it on the map.
 - **Tags:** tagged aircraft and ships (Coast Guard, law enforcement, firefighting, medical, search and rescue, ferry, highlighted) are listed first, with emergencies at the very top. Search finds tags too, for example "coast", "ferry" or "emergency". An aircraft's window says who marked it (3.73.0): your tag, with **Remove**, a linked station's tag, the owner's name, or its callsign or address.
-- **Moving it:** drag it by its title bar and resize it from the corner. It remembers where you left it and follows the map's filters.
+- **Moving it:** drag it by its title bar and resize it from the corner. It remembers where you left it and follows the map's filters. It opens clear of the zoom and **Tools** buttons (3.82).
 
 ### Map packs: a whole area without internet
 
@@ -1134,7 +1136,7 @@ Tip: port 30003 doesn't carry the aircraft category. If your receiver also publi
   - Law enforcement flashes red and blue, firefighting red and amber, medical blue and white, and Coast Guard orange and white.
   - See **Aircraft colors and filter** under the map.
 - **Tail numbers and owners:** US tail numbers are worked out from the aircraft's address. Owners and models come from the FAA registry: **Configuration > Connections > Aircraft (ADS-B) > Download FAA registry** (about 60 MB, refreshed monthly).
-- **Your own tags:** for example `N123AB law`, or `cg` and `highlight`.
+- **Your own tags**, under **Configuration > Tags and names** (3.82): for example `N123AB law`, or `cg` and `highlight`.
 
 ### Filter
 
@@ -1179,7 +1181,7 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 - **Alarm:** a two-tone alarm repeats. **Silence alarm** stops it for those aircraft, and a new emergency sounds again.
 - **Settings,** under **Configuration > Connections > Aircraft (ADS-B) > Emergency squawks:** sound on or off, volume, no sound for 7600, and **Test alarm**.
 
-**When it ends (3.74):** as soon as the aircraft sends a normal code, or one minute after the last time its emergency was heard. **Recent emergencies**, under **Configuration > Connections > Aircraft (ADS-B)**, keeps the last 30 days: the aircraft, what it sent, from when to when, and where it was last. The list is still there after a restart.
+**When it ends (3.74):** as soon as the aircraft sends a normal code, or one minute after the last time its emergency was heard. **Tools > Emergencies** on the map (3.82; also in **Configuration > Connections > Aircraft (ADS-B)**) keeps the last 30 days: the aircraft, what it sent, from when to when, and where it was last. The list is still there after a restart.
 
 ### Sending aircraft to APRS
 
@@ -1260,7 +1262,7 @@ Tick **Ships** in the map's Marine panel to show them.
   - **Fireboats (3.79)** flash their hull red and amber, like fire aircraft, and have two water jets. AIS has no fireboat type, so CommsUnit can't tell by itself: click the ship, then **Name and type**, and pick **Fireboat**, or tag it `fire`. Fireboats aren't part of automatic sending to APRS.
   - Law enforcement boats and fireboats have a light bar that flashes: red and blue for law, red and white for fire. The hulls and light bars stay still when your computer is set to reduce motion.
   - **Highlight** gives a ship yellow rings.
-  - Add your own tags under **Configuration > Connections > Ships (AIS)**, by MMSI or name: `highlight`, `cg`, `law`, `fire`, `sar` or `ferry`. For a Coast Guard ship CommsUnit doesn't know, `icebreaker`, `tender` or `cutter` sets its kind as well. Tags shared with linked stations carry Coast Guard, not the kind.
+  - Add your own tags under **Configuration > Tags and names**, by MMSI or name: `highlight`, `cg`, `law`, `fire`, `sar` or `ferry`. For a Coast Guard ship CommsUnit doesn't know, `icebreaker`, `tender` or `cutter` sets its kind as well. Tags shared with linked stations carry Coast Guard, not the kind.
 
 ### Running lights
 
@@ -1292,7 +1294,7 @@ Washington State Ferries show their sidelights on the bridge at the front and a 
   - For each one, choose **Fill in until AIS sends it** (what the ship sends takes over when it arrives) or **Always use mine**.
   - The ship's window keeps showing what AIS says. **Use what the ship sends** clears yours.
   - Linked CommsUnits get them too, unless you check **Keep on this station only**.
-  - **Configuration > Connections > Ships (AIS)** lists all of them.
+  - **Configuration > Tags and names** lists all of them, with who set each one.
 - **The older names box:** **Your own ship names** in Configuration still works (one ship per line, MMSI then name). A name the ship sends always wins over those, and they never expire.
 
 ### Sending ships to APRS
@@ -1674,7 +1676,7 @@ Make sure this computer is on the same network as the Tempest hub, and that Wind
 There may simply be no lightning nearby. Check the **Lightning** row on the Network page for NOAA's status.
 
 **An aircraft has the wrong shape or no airline color.**
-Port 30003 doesn't carry aircraft types. Add an `aircraft.json` source, download the FAA registry, or tag it yourself under Your own tags.
+Port 30003 doesn't carry aircraft types. Add an `aircraft.json` source, download the FAA registry, or tag it yourself under **Configuration > Tags and names**.
 
 **Lights don't flash.**
 Windows may be set to reduce animations. Lights then show steadily.

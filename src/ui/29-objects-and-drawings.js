@@ -42,7 +42,7 @@ const OBJ = {
       else toast(op === 'remove' ? 'Removed ' + f.name + ': a kill is going out under your call.' : 'Took ' + f.name + ' over: it now goes out under your call with your change.');
       if (op === 'remove' && e && !r.routed) MAP.killed(f.name, f.layer);
       LOGV.load();
-    } catch(x){ $('#objState').className = 'state bad'; $('#objState').textContent = x.message; toast(x.message, true); }
+    } catch(x){ toast(x.message, true); }
   },
   async sendNow(name){ try { const r = await api('/api/objects', {sendNow:name}); toast(r.message, /^Couldn't/.test(r.message)); setTimeout(() => this.load(), 1500); } catch(e){ toast(e.message, true); } },
   async load(){ try { const r = await api('/api/objects'); MAP.objs = r.objects||[]; this.render(); MAP.drawObjs(); LOGV.load(); } catch(e){ QUIET(e); } },
@@ -84,7 +84,7 @@ const OBJ = {
     $('#objWhere').textContent = ((OPR.op && OPR.op.kind === 'support') || !MY.call ? (LINK.d && (LINK.d.stations || []).some(s => s.reach != null) ? 'It goes on every linked map, and a station with an APRS radio sends it under its callsign.' : MY.call ? 'Sent under this station\'s callsign, ' + MY.call + '.' : 'Link this CommsUnit to others, or set a callsign in Configuration first.') : 'Sent as ' + MY.call + '.') + (this.drawCode ? ' Drawing: ' + this.drawCode.what + '.' : '');
     if (this.drawCode) $('#oComment').maxLength = Math.max(0, (this.drawCode.suffix ? 200 : 43) - this.drawCode.prefix.length - this.drawCode.suffix.length);
     $('#objState').className = 'state'; $('#objState').textContent = '';
-    $('#objDlg').classList.add('show'); setTimeout(() => $('#oName').focus(), 50);
+    SAVE.dirty($('#objSave'), false); $('#objDlg').classList.add('show'); setTimeout(() => $('#oName').focus(), 50);
   },
   close(){ $('#objDlg').classList.remove('show'); },
   hlBtn(){ const b = $('#objHl'), o = this.cur; b.style.display = o && !this.foreign ? '' : 'none'; if (o) b.textContent = HL.has('obj:' + o.name) ? 'Remove highlight' : 'Highlight'; const x = o && HL.get('obj:' + o.name); b.title = x ? 'Highlighted by ' + HL.by(x) + ' ' + HL.when(x) + (x.note ? ': ' + x.note : '') : 'Yellow rings on this map and every linked map'; },
@@ -110,7 +110,7 @@ const OBJ = {
       if (r.requested) { toast('Sent ' + o.name + ' to the Control Station (' + (r.requested.toName || 'another station') + '). It goes out once the Control Station publishes it.'); OREQ.load(); return; }
       if (r.published) { toast(o.name + ' is on every linked CommsUnit\'s map.' + (r.onAir === false ? ' It goes out on APRS when a station with an APRS radio is running.' : '')); OREQ.load(); return; }
       toast(r.tnc ? 'Sent '+o.name : 'Saved '+o.name+'. It goes out when the TNC is running.');
-    } catch(e){ if (quiet) { toast(e.message, true); MAP.drawObjs(); } else { $('#objState').className = 'state bad'; $('#objState').textContent = e.message; } }
+    } catch(e){ if (quiet) { toast(e.message, true); MAP.drawObjs(); } else { const b = $('#objSave'); if (!b.classList.contains('blocked')) SAVE.block(b, e.message); } }
   }
 };
 // The object change log: who created, changed, removed or took over an object, with Restore.
@@ -150,17 +150,22 @@ function renderSymGrid(){
   const isOn = (t, c) => cur[1]===c && (t==='/' ? cur[0]==='/' : cur[0]!=='/');
   $('#oSymGrid').innerHTML = items.length ? items.map(([t,c,n]) => `<button type="button" data-sym="${esc(t+c)}" title="${esc(n)}  (${esc(t+c)})" class="${isOn(t,c)?'on':''}">${symPair(t, c)}</button>`).join('') : '<div class="none">No symbols match.</div>';
 }
-$('#oSymGrid').onclick = e => { const b = e.target.closest('[data-sym]'); if (!b) return; const ov = $('#oOvl').value.trim().toUpperCase(), code = b.dataset.sym; OBJ.setSym(code[0]===BSL && /^[0-9A-Z]$/.test(ov) ? ov+code[1] : code); };
+$('#oSymGrid').onclick = e => { const b = e.target.closest('[data-sym]'); if (!b) return; const ov = $('#oOvl').value.trim().toUpperCase(), code = b.dataset.sym; OBJ.setSym(code[0]===BSL && /^[0-9A-Z]$/.test(ov) ? ov+code[1] : code); SAVE.check($('#objSave')); };
 $('#oSymFind').oninput = renderSymGrid;
 $$('[data-symtab]').forEach(t => t.onclick = () => { symTab(t.dataset.symtab); renderSymGrid(); });
 $('#oSymOther').oninput = () => { const v = $('#oSymOther').value; if (v.length===2) OBJ.setSym(v, true); };
 $('#oOvl').oninput = () => { const ov = $('#oOvl').value.trim().toUpperCase(), cur = OBJ.sym(); if (cur[0]==='/') return; if (!ov || /^[0-9A-Z]$/.test(ov)) OBJ.setSym((ov || BSL) + cur[1], false, true); };
 $('#objClose').onclick = () => OBJ.close();
+function objProblem(){
+  if (!$('#oName').value.trim()) return 'Give the object a name.';
+  if (OBJ.sym().length !== 2) return 'The symbol code is two characters, like /r.';
+  const la = $('#oLat').value.trim(), lo = $('#oLon').value.trim(); if (!la || !lo || isNaN(+la) || isNaN(+lo) || Math.abs(+la) > 90 || Math.abs(+lo) > 180) return 'Check the latitude and longitude.';
+  return '';
+}
+SAVE.rule('#objSave', objProblem);
 $('#objSave').onclick = () => {
   const dc = OBJ.drawCode, o = {name:$('#oName').value.trim(), oldName:OBJ.cur ? OBJ.cur.name : '', sym:OBJ.sym(), comment:dc ? dc.prefix + $('#oComment').value.trim() + dc.suffix : $('#oComment').value, lat:+$('#oLat').value, lon:+$('#oLon').value, every:+$('#oEvery').value, path:$('#oPath').value.trim(), via:$('#oVia').value};
-  if (!o.name) { $('#objState').className='state bad'; $('#objState').textContent = 'Give the object a name.'; return; }
-  if (o.sym.length !== 2) { $('#objState').className='state bad'; $('#objState').textContent = 'The symbol code is two characters, like /r.'; return; }
-  if (isNaN(o.lat) || isNaN(o.lon) || Math.abs(o.lat)>90 || Math.abs(o.lon)>180) { $('#objState').className='state bad'; $('#objState').textContent = 'Check the latitude and longitude.'; return; }
+  const why = objProblem(); if (why) { SAVE.failed(why); if (!o.name) $('#oName').focus({preventScroll:true}); return; }
   if (OBJ.foreign) { OBJ.foreignChange('edit', OBJ.foreign, o); return; }
   OBJ.save(o);
 };

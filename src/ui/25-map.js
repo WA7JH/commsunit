@@ -15,13 +15,24 @@ document.addEventListener('keydown', e => {
   FULLWIN.set(false);
 });
 // 3.63.0: Geofences, List, Weather and Address roll up into one Tools button on the left of the map.
+// 3.82.0: who marked or named it, for its card
+const TAGWHO = {
+  ac(e){ const x = TAGS.from('ac', e.hex, e.n, String(e.n || '').replace(/^N/, '')); return x ? TAGS.by(x) + TAGS.copyLink(x) : 'A linked station\'s tag'; },
+  ship(e, row){
+    const nm = e.name ? String(e.name).toUpperCase().trim() : '', id = String(e.mmsi || ''), you = 'You, on this station'; let r = '';
+    if (SHTAGS.map.has(id) || (nm && SHTAGS.map.has(nm))) r += row('Marked by', you); else { const x = TAGS.from('sh', id, nm); if (x) r += row('Marked by', TAGS.by(x) + TAGS.copyLink(x)); }
+    if (e.own || e.mk) { const x = TAGS.from('shi', id), mine = TAGS.mine('shi')[id] != null; r += row(e.own ? 'Named by' : 'Type set by', mine || !x ? you : TAGS.by(x) + TAGS.copyLink(x)); }
+    return r;
+  }
+};
+const SHIP_BADGE = {law:'Law enforcement', fire:'Fire', sar:'Search and rescue', med:'Medical', cg:'Coast Guard', hl:'Highlighted'};
 const MAPTOOLS = {
   btn:null, box:null,
   add(id, text, title, run){
     if (!this.btn) {
       const c = L.control({position:'topleft'});
       c.onAdd = () => {
-        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations and address search" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
+        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations, address search and recent emergencies" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
         L.DomEvent.disableClickPropagation(d); this.btn = d.firstChild; this.box = d.lastChild; this.btn.onclick = () => this.show(this.box.hidden);
         d.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.box.hidden) { e.stopPropagation(); this.show(false); this.btn.focus(); } });
         return d;
@@ -345,8 +356,8 @@ const MAP = {
         + row('Speed', e.sog!=null ? e.sog.toFixed(1)+' kn' : '') + row('Course', moving && e.cog!=null ? Math.round(e.cog)+'° '+compass(e.cog) : '')
         + row('Destination', e.dest ? esc(e.dest) : '') + row('Length', e.len ? e.len+' m' : '') + row('Distance', dist) + row('Callsign', e.call ? esc(e.call) : '') + row('MMSI', esc(e.mmsi));
       const stx = ACS.get('S:'+e.mmsi);
-      const rows2 = rows + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', TOAPRS.row(e, stx && stx.how === '' && stx.by ? '' : stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.how || stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : ''));
-      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), (e.mk ? 'Your type: ' : 'AIS type: ') + esc(shipTypeName(e)) + (c.role === 'cg' && !e.mk ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role ? [{law:'Law enforcement',fire:'Fire',sar:'Search and rescue',med:'Medical',cg:'Coast Guard'}[c.role], c.role] : null,
+      const rows2 = rows + TAGWHO.ship(e, row) + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', TOAPRS.row(e, stx && stx.how === '' && stx.by ? '' : stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.how || stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : ''));
+      return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), (e.mk ? 'Your type: ' : 'AIS type: ') + esc(shipTypeName(e)) + (c.role === 'cg' && !e.mk ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role && SHIP_BADGE[c.role] ? [SHIP_BADGE[c.role], c.role] : null,
         rows2, LH.html(e), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + btn(`data-shname="${esc(e.mmsi)}"`, 'Name and type') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
     }
     if (e.ac) {
@@ -358,7 +369,7 @@ const MAP = {
             + (e.vr != null && Math.abs(e.vr) >= 200 ? ` <span class="pp-u">${e.vr > 0 ? 'climbing' : 'descending'} ${Math.abs(e.vr).toLocaleString()} ft/min</span>` : e.vr != null ? ' <span class="pp-u">level</span>' : '') : '')
         + row('Speed', spd) + row('Heading', e.course!=null ? e.course+'° '+compass(e.course) : '') + row('Distance', dist)
         + row('Heard on', (e.bands||[]).length ? e.bands.map(b => b==='uat' ? '978 MHz UAT' : '1090 MHz').join(' and ') : e.rb ? 'Ground rebroadcast (TIS-B / ADS-R)' : '')
-        + row(e.why === 'owner' ? 'Why ' + role.charAt(0).toLowerCase() + role.slice(1) : 'Marked by', !em && e.role && e.role !== 'hl' && e.why ? {mine:'Your tag <a href="#" data-acuntag="' + esc(e.hex) + '">Remove</a>', shared:'A linked station\'s tag', owner:'The owner is ' + (e.owner ? esc(titleCase(e.owner)) : 'one we know'), call:'Its callsign or address'}[e.why] || '' : '')
+        + row(e.why === 'owner' ? 'Why ' + role.charAt(0).toLowerCase() + role.slice(1) : 'Marked by', !em && e.role && (e.role !== 'hl' || e.why === 'shared') && e.why ? {mine:'Your tag <a href="#" data-acuntag="' + esc(e.hex) + '">Remove</a>', shared:TAGWHO.ac(e), owner:'The owner is ' + (e.owner ? esc(titleCase(e.owner)) : 'one we know'), call:'Its callsign or address'}[e.why] || '' : '')
         + row('Airline', al && role ? esc(al) : '')
         + row('Squawk', e.sq ? esc(e.sq) + (SQ_MEAN[e.sq] ? ` <span class="pp-u">${SQ_MEAN[e.sq]}</span>` : '') : '')
         + row('Tail', e.n && e.n!==e.label ? esc(e.n) : '') + row('Aircraft', e.model ? esc(titleCase(e.model)) : '')

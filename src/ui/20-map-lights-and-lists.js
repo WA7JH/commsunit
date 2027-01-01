@@ -294,7 +294,7 @@ const MLIST = {
     // A List button on the map itself, so it's reachable with the controls hidden or in full screen
     MAPTOOLS.add('mapListCtl', 'List', 'Show or hide the list', () => this.show(el.hidden));
     setInterval(() => { if (!el.hidden) this.render(); }, 2000);
-    this.show(!!p.show, true);
+    this.show(!!p.show, true); setTimeout(() => this.clear(), 800);
   },
   // Show only matches: hide everything on the map that doesn't match the search.
   applyOnly(){
@@ -311,9 +311,14 @@ const MLIST = {
   matches(e, q){ return String(this.findOf(e)).toUpperCase().includes(q); },
   place(x, y){ const el = this.el, box = $('#mapBox'); x = Math.max(0, Math.min(x, box.clientWidth - el.offsetWidth)); y = Math.max(0, Math.min(y, box.clientHeight - el.offsetHeight));
     el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; },
+  // 3.82.0: opened where the zoom and Tools buttons are, it steps to the right of them. Dragged there, it's on top of them.
+  clear(){
+    const el = this.el, c = $('#mapBox .leaflet-top.leaflet-left'); if (!el || el.hidden || !c) return; const a = el.getBoundingClientRect(), b = c.getBoundingClientRect();
+    if (b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) this.place(el.offsetLeft + b.right - a.left + 8, el.offsetTop);
+  },
   show(on, quiet){
     if (!this.el) return; this.el.hidden = !on; this.prefs.show = !!on; $('#mapListBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
-    if (on) { this.sig = ''; this.render(); if (this.el.style.left) this.place(this.el.offsetLeft, this.el.offsetTop); if (!quiet) this.el.querySelector('.mlq').focus(); }
+    if (on) { this.sig = ''; this.render(); if (this.el.style.left) this.place(this.el.offsetLeft, this.el.offsetTop); this.clear(); if (!quiet) this.el.querySelector('.mlq').focus(); }
     if (!quiet) this.save();
   },
   ago(t){ const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'now' : s < 3600 ? Math.round(s/60) + ' min' : s < 86400 ? Math.round(s/3600) + ' h' : Math.round(s/86400) + ' d'; },

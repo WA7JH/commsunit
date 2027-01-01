@@ -575,7 +575,7 @@ def main(browser, a, b):
         assert not pa.is_visible('#mapGeoCtl'), 'Tools starts open'
         look = "s=>{const e=document.querySelector(s),c=getComputedStyle(e);return [c.backgroundColor,c.color,c.borderTopColor,c.fontFamily,c.fontSize,c.fontWeight,c.borderRadius,Math.round(e.getBoundingClientRect().height)].join('|')}"
         want = ev(look, '#mapDrawBtn'); assert ev(look, '#mapToolsBtn') == want, (ev(look, '#mapToolsBtn'), want)
-        pa.click('#mapToolsBtn'); assert ev("()=>[...document.querySelectorAll('#mapTools button')].map(b=>b.textContent)") == ['Geofences', 'List', 'Weather', 'Address']
+        pa.click('#mapToolsBtn'); assert ev("()=>[...document.querySelectorAll('#mapTools button')].map(b=>b.textContent)") == ['Geofences', 'List', 'Weather', 'Address', 'Emergencies']
         assert ev(look, '#mapAddrCtl') == want
         if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + '5.png')
         for b in ('#mapListCtl', '#mapAddrCtl'):
@@ -1594,6 +1594,58 @@ def main(browser, a, b):
         assert ec("()=>{const e=MAP.ents['obj:OWN TWO'];return !e||e.dead}") and ec("()=>!!MAP.ents['obj:OWN ONE']"), 'the removed object came back'
         for c in mine: c.stop(); copies.remove(c); c.log.close()
         web.shutdown()
+
+    @check('linked copies: tags and names show who set them, and can be copied to your own list')
+    def _():
+        # ta hears everything and has tags; tb has no aircraft or ships of its own, as at a laptop that only links
+        import base64; names = ('ta', 'tb'); port = {n: free() for n in names}; lid = {n: str(i) * 16 for i, n in enumerate(names, 5)}; key = base64.b64encode(b'q' * 32).decode()
+        def cfg(n, **o):
+            m = names[1 - names.index(n)]; return {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}]), **o}
+        ta = Copy('ta', 'W7TST-10', cfg('ta', acRoles='A11111 law\nN999ZZ med', shRoles=f'{SHIP} highlight\nOTHER ONE sar', shInfo='338224000,DOC MAYNARD,fill,passenger,fill\n' + SHIP + ',MY NAME,always,,fill', aisSource='remote', aisHost='127.0.0.1', aisPort=str(fakes.ais), aisProto='tcp', aisShow='true')); tb = Copy('tb', 'W7TST-11', cfg('tb', acRoles='N999ZZ fire private')); both = [ta, tb]; copies.extend(both)
+        ta.api('/api/adsb', {'on': True, 'source': 'remote', 'host': '127.0.0.1', 'port': fakes.sbs, 'mode': 'sbs'}); shared = lambda c: {(x['kind'], x['key']): (x['value'], x['ownerName'], x['byName']) for x in c.api('/api/tags')['shared']}; own = lambda c: [c.api('/api/acreg')['roles'] or '', c.api('/api/ais')['roles'] or '', c.api('/api/ais')['info'] or '']
+        wait(lambda: len(shared(tb)) >= 6, 'the tags did not come', 90); pb = tb.page(browser); e = lambda s, arg=None: ev(s, arg, pb); wait(lambda: e("m=>!!MAP.ents['ac:A11111']&&!!MAP.ents['sh:'+m]&&TAGS.list.length>=6", SHIP), 'not on the map', 40)
+        vis = lambda q: e("q=>{const x=document.querySelector(q);return !!x&&x.offsetParent!==null}", q)
+        # Configuration: always there, with whose each one is, though this station has no ship section
+        e("()=>{go('setup')}"); pb.wait_for_timeout(1500); e("()=>CFM.show('radio')"); pb.wait_for_timeout(300); assert not vis('#shPanel'), 'this copy has ships of its own'; e("()=>CFM.show('tags')"); pb.wait_for_timeout(1200); txt = e("()=>$('#tagPanel').innerText")
+        assert vis('#tagPanel') and vis('#acRoles') and vis('#shRoles') and 'DOC MAYNARD' in txt and txt.count('Unit ta') >= 5 and 'Copy all to mine' in txt, txt
+        # the cards
+        ship = lambda: e("m=>{const d=document.createElement('div');d.innerHTML=MAP.popup(MAP.ents['sh:'+m]);return [...d.querySelectorAll('dt')].map(x=>x.textContent+': '+x.nextSibling.textContent)}", SHIP); ac = lambda: e("()=>{const d=document.createElement('div');d.innerHTML=MAP.popup(MAP.ents['ac:A11111']);return [...d.querySelectorAll('dt')].map(x=>x.textContent+': '+x.nextSibling.textContent)}")
+        assert {'Marked by: Unit ta Copy to mine', 'Named by: Unit ta Copy to mine'} <= set(ship()), ship(); assert 'Marked by: Unit ta Copy to mine' in ac(), ac()
+        assert e("m=>{const d=document.createElement('div');d.innerHTML=MAP.popup(MAP.ents['sh:'+m]);return d.querySelector('.pp-badge').textContent}", SHIP) == 'Highlighted', 'the badge is wrong'
+        # one from its card, then all: the one that says something else is only replaced after a yes
+        e("()=>{const d=document.createElement('div');d.id='tcx';d.innerHTML=MAP.popup(MAP.ents['ac:A11111']);document.body.appendChild(d);d.querySelector('[data-tagcopy]').click();d.remove()}"); wait(lambda: 'A11111 law' in own(tb)[0], 'not copied'); wait(lambda: any(x.startswith('Marked by: Your tag') for x in ac()), 'still not mine')
+        e("()=>{$('[data-tagcopyall=ac]').click()}"); pb.wait_for_timeout(700); assert 'N999ZZ fire' in own(tb)[0], 'replaced without asking'; pb.get_by_role('button', name='Replace mine').click(); wait(lambda: 'N999ZZ med' in own(tb)[0] and 'fire' not in own(tb)[0], 'not replaced')
+        e("()=>{$('[data-tagcopyall=sh]').click()}"); wait(lambda: SHIP + ' highlight' in own(tb)[1] and 'OTHER ONE sar' in own(tb)[1], 'ship tags not copied'); e("()=>{$('[data-tagcopyall=shi]').click()}"); wait(lambda: '338224000,DOC MAYNARD,fill,passenger,fill' in own(tb)[2], 'names not copied'); wait(lambda: 'Named by: You, on this station' in ship(), 'still named by them')
+        # a copy is nobody else's business: not sent back, not theirs to take, and taking it off takes nothing from them
+        time.sleep(18); assert shared(ta)[('ac', 'A11111')] == ('law', 'Unit ta', 'Unit ta') and shared(ta)[('shi', '338224000')][2] == 'Unit ta', shared(ta)
+        ta.api('/api/acreg', {'roles': 'N999ZZ med'}); wait(lambda: ('ac', 'A11111') not in shared(tb), 'the removal did not come', 40); time.sleep(17); assert 'A11111 law' in own(tb)[0] and ('ac', 'A11111') not in shared(ta), 'the copy went, or came back to them'
+        tb.api('/api/acreg', {'roles': ''}); tb.api('/api/ais', {'mineMmsi': '338224000', 'name': '', 'kind': ''}); time.sleep(18); assert ('ac', 'N999ZZ') in shared(ta) and ('shi', '338224000') in shared(ta) and 'DOC MAYNARD' in own(ta)[2], 'taking off a copy removed theirs'
+        # the List opens clear of the zoom and Tools buttons, and Emergencies opens from Tools
+        e("()=>{go('map')}"); wait(lambda: e("()=>!!MLIST.el"), 'no list'); pb.wait_for_timeout(900); e("()=>{MLIST.show(true);MLIST.place(0,0);MLIST.show(false);MLIST.show(true)}"); assert e("()=>{const a=MLIST.el.getBoundingClientRect(),b=document.querySelector('#mapBox .leaflet-top.leaflet-left').getBoundingClientRect();return a.left>=b.right||a.top>=b.bottom}"), 'the buttons cover the list'
+        pb.click('#mapToolsBtn'); pb.click('#mapEmgCtl'); wait(lambda: pb.is_visible('#emgDlg'), 'no emergencies window'); assert 'None heard' in pb.inner_text('#emgDlg'); pb.click('#emgDlgX'); assert not pb.is_visible('#emgDlg')
+        for c in both: c.stop(); copies.remove(c); c.log.close()
+
+    @check('save buttons: orange with the reason when a save is stopped, purple once it can be saved')
+    def _():
+        st = lambda s: ev("s=>{const b=document.querySelector(s),u=b.nextElementSibling;return [b.textContent.trim(),b.classList.contains('dirty'),b.classList.contains('blocked'),u&&u.classList.contains('unsaved')?u.textContent:'',getComputedStyle(b).backgroundColor]}", s)
+        ORANGE, PURPLE = 'rgb(255, 138, 31)', 'rgb(176, 38, 255)'
+        ev("()=>{go('map');OBJ.open(null,47.61,-122.65)}"); pa.wait_for_timeout(300); assert st('#objSave')[:4] == ['Save and send', False, False, ''], st('#objSave')
+        for _i in (1, 2):   # twice: the second try used to say Saved
+            pa.click('#objSave'); pa.wait_for_timeout(400); s = st('#objSave'); assert s[0] == 'Not saved' and s[2] and s[3] == 'Give the object a name.' and s[4] == ORANGE, s
+            pa.wait_for_timeout(1700); assert st('#objSave')[0] != 'Saved ✓', 'said Saved with no name'
+        pa.wait_for_timeout(1500); s = st('#objSave'); assert s[0] == 'Save and send' and s[2] and s[4] == ORANGE, ('went back by itself', s); assert pa.evaluate("()=>{const r=document.querySelector('#objSave').getBoundingClientRect();return r.bottom<=innerHeight&&r.top>=0}"), 'the reason scrolled out of view'
+        pa.fill('#oComment', 'x'); assert st('#objSave')[2], 'purple with no name'
+        pa.fill('#oName', 'SAVE1'); pa.wait_for_timeout(300); s = st('#objSave'); assert not s[2] and s[3] == 'Unsaved changes' and s[4] == PURPLE, s
+        pa.fill('#oLat', '95'); pa.wait_for_timeout(300); s = st('#objSave'); assert s[2] and 'latitude' in s[3], s
+        pa.fill('#oLat', '47.61'); pa.click('#objSave'); wait(lambda: not ev("()=>$('#objDlg').classList.contains('show')"), 'the object never saved')
+        ev("()=>OBJ.open(MAP.objs.find(o=>o.name==='SAVE1'))"); pa.wait_for_timeout(300); assert st('#objSave')[:4] == ['Save and send', False, False, ''], ('left over', st('#objSave')); pa.click('#objClose')
+        # what the host refuses turns it orange too, and it stays until something changes
+        r = ev('''async()=>{const b=$('#objSave');OBJ.open(null,47.6,-122.6);SAVE.click(b);try{await api('/api/objects',{name:'',lat:1,lon:1,sym:'/o'})}catch(e){}const o=[b.classList.contains('blocked'),b.nextElementSibling.textContent];OBJ.close();return o}''')
+        assert r[0] and r[1] not in ('', 'Unsaved changes'), r
+        # a question answered No: nothing was saved, so it says nothing
+        r = ev('''async()=>{const b=$('#objSave');OBJ.open(null,47.6,-122.6);SAVE.click(b);const q=ASK.yes('Really?');await new Promise(r=>setTimeout(r,2000));document.querySelector('dialog[open]').close();await q;await new Promise(r=>setTimeout(r,2500));const t=b.textContent;OBJ.close();return t}'''); assert r == 'Save and send', r
+        r = ev('''()=>{GEO.open();GEO.edit({id:'',name:'',kind:'circle',lat:47.6,lon:-122.6,r:500,kinds:'s'});SAVE.check($('#geoSave'));const a=$('#geoSave').nextElementSibling.textContent;$('#geoNameIn').value='Home';SAVE.check($('#geoSave'));const b=$('#geoSave').classList.contains('blocked');SAVE.dirty($('#geoSave'),false);$('#geoDlg').classList.remove('show');GEO.cur=null;return [a,b]}'''); assert r == ['Give the geofence a name.', False], r
+        ev("()=>api('/api/objects',{delete:'SAVE1',lat:47.61,lon:-122.65}).then(r=>{MAP.objs=r.objects;OBJ.render();MAP.drawObjs()})")
 
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors

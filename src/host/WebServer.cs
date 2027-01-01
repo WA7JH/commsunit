@@ -466,6 +466,12 @@ namespace CommsUnit
                             if (r.Method == "POST")
                             {
                                 var b = Body(r);
+                                if (Str(b, "action") == "copy")
+                                {
+                                    var its = (b.ContainsKey("items") ? b["items"] as System.Collections.IEnumerable : null ?? new object[0]) ?? new object[0];
+                                    var cr = Links.CopyToMine(its.Cast<object>().OfType<Dictionary<string, object>>().Select(x => new KeyValuePair<string, string>(Str(x, "kind"), Str(x, "key"))).ToList(), Bool(b, "replace"));
+                                    foreach (var k in new[] { "acRoles", "shRoles", "shInfo", "tactical" }) cr[k] = Settings.Get(k) ?? ""; cr["shared"] = Links.TagList(); SendJson(s, cr); return;
+                                }
                                 try { Links.EditShared(Str(b, "kind"), Str(b, "key"), Str(b, "value"), Str(b, "action") == "remove"); }
                                 catch (Exception ex) { SendJson(s, new Dictionary<string, object> { { "error", ex.Message } }, 400); return; }
                             }
@@ -765,9 +771,10 @@ namespace CommsUnit
                                 if (b.ContainsKey("tagMmsi")) { Ais.SetShipTag(Str(b, "tagMmsi"), Ais.NormRole(Str(b, "tagRole"))); SendJson(s, new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" } }); return; }
                                 if (b.ContainsKey("mineMmsi"))
                                 {
+                                    bool wasCopy = Links.IsCopy("shi", Str(b, "mineMmsi"));
                                     Ais.SetMine(Str(b, "mineMmsi"), new Ais.Mine { Name = Str(b, "name") ?? "", NameAlways = Bool(b, "nameAlways"), Kind = Str(b, "kind") ?? "", KindAlways = Bool(b, "kindAlways"), Private = Bool(b, "private") });
                                     // "Use what the ship sends", for a name or type a linked station shared: removed there too
-                                    if (Ais.OwnMine(Str(b, "mineMmsi")) == null && Links.On && Links.SharedBy("shi", Str(b, "mineMmsi")) != null) try { Links.EditShared("shi", Str(b, "mineMmsi"), "", true); } catch (Exception qx) { Noticed.Note(qx); }
+                                    if (!wasCopy && Ais.OwnMine(Str(b, "mineMmsi")) == null && Links.On && Links.SharedBy("shi", Str(b, "mineMmsi")) != null) try { Links.EditShared("shi", Str(b, "mineMmsi"), "", true); } catch (Exception qx) { Noticed.Note(qx); }
                                     Ais.Renamed(); Links.TagsSoon(); var mi = Ais.MineInfo(Str(b, "mineMmsi")); mi["names"] = Settings.Get("shNames") ?? ""; mi["info"] = Settings.Get("shInfo") ?? ""; SendJson(s, mi); return;
                                 }
                                 if (b.ContainsKey("nameMmsi")) { Ais.SetUserName(Str(b, "nameMmsi"), Str(b, "name")); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }

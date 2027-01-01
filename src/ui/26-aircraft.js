@@ -595,25 +595,27 @@ EMG.loadPrefs();
 // 3.74.0: the emergencies heard in the last 30 days, kept by the program (AcEmerg.cs), so one is still here after a restart
 const EMGLOG = {
   list:[],
+  async open(){ await this.load(); if (!$('#emgDlg').open) $('#emgDlg').showModal(); },
   async load(){ try { this.list = (await api('/api/acemg')).list || []; this.render(); } catch(e){ QUIET(e); } },
   name(r){ return r.call || r.hex; },
   what(r){ return SQ_MEAN[r.sq] ? r.sq + ' ' + SQ_MEAN[r.sq] : (EM_MEAN[r.em] || ['', 'Emergency'])[1]; },
   onEvent(r){
-    if (!r.on && $('#mapAc').checked) toast(this.name(r) + (r.gone ? ' is out of range. It was still sending ' : ' stopped sending ') + this.what(r) + '. It\'s under Recent emergencies.');
+    if (!r.on && $('#mapAc').checked) toast(this.name(r) + (r.gone ? ' is out of range. It was still sending ' : ' stopped sending ') + this.what(r) + '. It\'s under Tools, Emergencies on the map.');
     this.load();
   },
   render(){
     const l = this.list, day = t => localDay(new Date(t)) === localDay(new Date()) ? '' : localDay(new Date(t)) + ' '; $('#emgPastLink').hidden = !l.length;
-    $('#emgPast').innerHTML = l.length ? `<div style="overflow-x:auto;max-height:260px;overflow-y:auto"><table class="tbl"><thead><tr><th>Aircraft</th><th>What it sent</th><th>From</th><th>To</th><th>Last place</th></tr></thead><tbody>` + l.map(r => `<tr><td><b>${esc(this.name(r))}</b></td><td>${esc(this.what(r))}</td><td>${day(r.from)}${T24.at(new Date(r.from))}</td><td>${r.on ? '<b style="color:var(--red)">Now</b>' : day(r.last) + T24.at(new Date(r.last)) + (r.gone ? '<div class="muted">then out of range</div>' : '')}</td><td>${r.lat == null ? 'Not known' : `<a href="#" data-emgat="${r.lat},${r.lon}">${MY.lat != null ? fmtDist(distKm(MY.lat, MY.lon, r.lat, r.lon)) + ' ' + compass(bearing(MY.lat, MY.lon, r.lat, r.lon)) : r.lat.toFixed(3) + ', ' + r.lon.toFixed(3)}</a>${r.alt != null ? ', ' + fmtAlt(r.alt) : ''}`}</td></tr>`).join('') + '</tbody></table></div><div class="row" style="margin-top:8px"><button class="btn sm ghost" type="button" id="emgClear">Clear the list</button><span class="muted">Kept for 30 days on this computer.</span></div>' : '<span class="muted">None heard in the last 30 days.</span>';
+    const html = l.length ? `<div style="overflow-x:auto;max-height:260px;overflow-y:auto"><table class="tbl"><thead><tr><th>Aircraft</th><th>What it sent</th><th>From</th><th>To</th><th>Last place</th></tr></thead><tbody>` + l.map(r => `<tr><td><b>${esc(this.name(r))}</b></td><td>${esc(this.what(r))}</td><td>${day(r.from)}${T24.at(new Date(r.from))}</td><td>${r.on ? '<b style="color:var(--red)">Now</b>' : day(r.last) + T24.at(new Date(r.last)) + (r.gone ? '<div class="muted">then out of range</div>' : '')}</td><td>${r.lat == null ? 'Not known' : `<a href="#" data-emgat="${r.lat},${r.lon}">${MY.lat != null ? fmtDist(distKm(MY.lat, MY.lon, r.lat, r.lon)) + ' ' + compass(bearing(MY.lat, MY.lon, r.lat, r.lon)) : r.lat.toFixed(3) + ', ' + r.lon.toFixed(3)}</a>${r.alt != null ? ', ' + fmtAlt(r.alt) : ''}`}</td></tr>`).join('') + '</tbody></table></div><div class="row" style="margin-top:8px"><button class="btn sm ghost" type="button" data-emgclear>Clear the list</button><span class="muted">Kept for 30 days on this computer.</span></div>' : '<span class="muted">None heard in the last 30 days.</span>';
+    $('#emgPast').innerHTML = html; $('#emgDlgB').innerHTML = html;
   }
 };
 document.addEventListener('click', async e => {
   const at = e.target.closest('[data-emgat]');
-  if (at) { e.preventDefault(); const p = at.dataset.emgat.split(',').map(Number); go('map'); setTimeout(() => MAP.map && MAP.map.setView(p, Math.max(MAP.map.getZoom(), 11)), 150); }
-  else if (e.target.id === 'emgClear') { if (await ASK.yes('Clear the list of recent emergencies?', 'Clear')) { try { EMGLOG.list = (await api('/api/acemg', {clear:true})).list; EMGLOG.render(); } catch(x){ toast(x.message, true); } } }
-  else if (e.target.id === 'emgPastLink') { e.preventDefault(); go('setup'); CFM.show('radio'); CFM.openSection('Aircraft (ADS-B)'); setTimeout(() => $('#emgPastH').scrollIntoView({block:'center'}), 300); }
+  if (at) { e.preventDefault(); const p = at.dataset.emgat.split(',').map(Number); if ($('#emgDlg').open) $('#emgDlg').close(); go('map'); setTimeout(() => MAP.map && MAP.map.setView(p, Math.max(MAP.map.getZoom(), 11)), 150); }
+  else if (e.target.matches('[data-emgclear]')) { if (await ASK.yes('Clear the list of recent emergencies?', 'Clear')) { try { EMGLOG.list = (await api('/api/acemg', {clear:true})).list; EMGLOG.render(); } catch(x){ toast(x.message, true); } } }
+  else if (e.target.id === 'emgPastLink') { e.preventDefault(); EMGLOG.open(); }
 });
-setTimeout(() => EMGLOG.load(), 9000);
+setTimeout(() => EMGLOG.load(), 9000); $('#emgDlgX').onclick = () => $('#emgDlg').close();
 
 /* ---- aircraft sent to APRS as objects */
 const ACS = {

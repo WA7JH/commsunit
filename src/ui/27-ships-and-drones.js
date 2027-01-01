@@ -22,17 +22,17 @@ const SHNAME = {
   async save(clear){
     const body = clear ? {mineMmsi:this.cur.mmsi, name:'', kind:''} : {mineMmsi:this.cur.mmsi, name:$('#shnName').value, nameAlways:$('#shnNA').checked, kind:$('#shnKind').value, kindAlways:$('#shnKA').checked, private:$('#shnPriv').checked};
     try { const r = await api('/api/ais', body); $('#shNames').value = r.names; if (SHIPS.cfg) SHIPS.cfg.info = r.info; this.list(); $('#shnDlg').close(); toast(clear || (!r.name && !r.kind) ? 'Using what the ship sends.' : 'Saved.'); MAP.map && MAP.map.closePopup(); }
-    catch(x){ $('#shnE').textContent = x.message; }
+    catch(x){ const b = $('#shnSave'); if (!b.classList.contains('blocked')) SAVE.block(b, x.message); }
   },
   // The list on the Configuration page: yours, and linked stations' for ships you haven't set.
   list(){
     const el = $('#shInfoList'); if (!el) return; const rows = [], mine = new Set();
-    const add = (m, v, from) => { const f = v.split(','); rows.push([m, f[0] || '', f[1] === 'always', f[2] || '', f[3] === 'always', from]); };
+    const add = (m, v, from, x) => { const f = v.split(','); rows.push([m, f[0] || '', f[1] === 'always', f[2] || '', f[3] === 'always', from, x]); };
     String((SHIPS.cfg && SHIPS.cfg.info) || '').split('\n').forEach(l => { l = l.trim(); if (l[9] !== ',') return; const p = /[\s,]+private\s*$/i.test(l); mine.add(l.slice(0, 9)); add(l.slice(0, 9), l.slice(10).replace(/[\s,]+private\s*$/i, ''), p ? 'You (this station only)' : 'You'); });
-    TAGS.list.filter(x => x.kind === 'shi' && !mine.has(x.key)).forEach(x => add(x.key, String(x.value || ''), x.byName || 'A linked station'));
+    TAGS.others('shi').filter(x => TAGS.has(x) !== 'same').forEach(x => add(x.key, String(x.value || ''), x.byName || 'A linked station', x));
     const how = a => ' <span class="muted">' + (a ? 'always' : 'until AIS sends it') + '</span>';
     el.innerHTML = rows.length ? '<div class="tablewrap"><table class="tbl small"><thead><tr><th>MMSI</th><th>Name</th><th>Type</th><th>Set by</th><th></th></tr></thead><tbody>'
-      + rows.sort((a, b) => a[1].localeCompare(b[1])).map(r => `<tr><td class="mono">${esc(r[0])}</td><td>${r[1] ? esc(r[1]) + how(r[2]) : ''}</td><td>${r[3] ? esc(SHIP_MINE[r[3]] || r[3]) + how(r[4]) : ''}</td><td>${esc(r[5])}</td><td><button class="btn sm ghost" type="button" data-shname="${esc(r[0])}">Change</button></td></tr>`).join('') + '</tbody></table></div>'
+      + rows.sort((a, b) => a[1].localeCompare(b[1])).map(r => `<tr><td class="mono">${esc(r[0])}</td><td>${r[1] ? esc(r[1]) + how(r[2]) : ''}</td><td>${r[3] ? esc(SHIP_MINE[r[3]] || r[3]) + how(r[4]) : ''}</td><td>${esc(r[5])}${r[6] && mine.has(r[0]) ? '<div class="hint">Yours shows on this map</div>' : ''}</td><td style="text-align:right;white-space:nowrap">${r[6] ? TAGS.copyBtn(r[6]) + ' ' : ''}<button class="btn sm ghost" type="button" data-shname="${esc(r[0])}">Change</button></td></tr>`).join('') + '</tbody></table></div>' + TAGS.copyAll('shi')
       : '<p class="hint" style="margin:4px 0 0">None yet. Click a ship on the map, then Name and type.</p>';
   }
 };
@@ -438,3 +438,4 @@ $$('[name=shSrc]').forEach(r => r.onchange = () => AIRSRC.set('sh', r.value));
 /* ---- SDR receivers: list, drivers, decoders */
 // 3.48.0: is this station's APRS receive only, from an SDR? (callable before SDRUI is set up)
 function sdrRxOnly(){ try { return SDRUI.rxOnly(); } catch(e){ return false; } }
+SAVE.rule('#shWebSave', () => { const v = $('#shWeb').value.trim(); return v && !/^https?:\/\/[^\s/]+/i.test(v) ? 'Enter an address like http://192.168.1.20:8100' : ''; });

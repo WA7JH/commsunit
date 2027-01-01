@@ -5,11 +5,12 @@ const CFM = {
     // programs; Other CommsUnits has its own entry. The old Aircraft and ships entry is gone (its sections moved here).
     {id:'radio', name:'Connections', h:['Connections','Internet (APRS-IS)','Aircraft (ADS-B)','Ships (AIS)','Drones (Remote ID)','GPS','SDR receivers','APRS from an SDR','Ports for other programs','TNC','Radio and interface','USB sound adapters','Sound card','Push to talk','Transmit level calibration']},
     {id:'link', name:'Other CommsUnits', h:['Other CommsUnits']},
+    {id:'tags', name:'Tags and names', h:['Tags and names']},   // 3.82.0: always shown, so a station with no aircraft or ships of its own sees them too
     {id:'aprs', name:'APRS', h:['Beacon','Answering queries','Tactical names','Digipeater','Internet gateway']},
     {id:'wl', name:'Winlink', h:['Winlink']},
     {id:'addr', name:'Address search', h:['Address search']}
   ],
-  cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel','dronePanel','wlPanel'],
+  cur:null, panels:{}, dirty:new Set(), selfSaved:['isTxPanel','acPanel','shPanel','tagPanel','dronePanel','wlPanel'],
   init(){
     if (this.ready) return; this.ready = true;
     $$('#cfForm .panel').forEach(p => { const h = p.querySelector('h2'); if (!h) return; const t = h.textContent.trim();
@@ -37,7 +38,7 @@ const CFM = {
     this.cur = id; try { localStorage.setItem('dws.cfgGroup', id); } catch(e){ QUIET(e); }
     if (id === 'air') id = 'radio';   // saved jumps from before 3.48.0
     if (id === 'radio' || id === 'link') setTimeout(() => { CONN.load(); LINK.load(); if (id === 'radio') SDRUI.load(); }, 0);
-    if (id === 'aprs') setTimeout(() => DG.load(), 0);
+    if (id === 'aprs') setTimeout(() => DG.load(), 0); if (id === 'tags') setTimeout(() => { TAGS.load(); acRegLoad(); }, 0);
     $$('#cfForm .panel').forEach(p => { if (p.dataset.cfg) p.style.display = p.dataset.cfg === id ? '' : 'none'; });
     $$('#cfForm details').forEach(d => { const ps = [...d.querySelectorAll('.panel[data-cfg]')]; if (ps.length) d.style.display = ps.some(p => p.dataset.cfg === id) ? '' : 'none'; });   // the "by hand" fold-out belongs to Radio
     $$('#cfForm > .grid').forEach(g => { const ps = [...g.children].filter(c => c.classList.contains('panel')); if (ps.length) g.style.display = ps.some(p => p.style.display !== 'none') ? '' : 'none'; });
@@ -78,7 +79,7 @@ const CFM = {
       'Transmit level calibration':{hideIf:rx, show:chosen && dw && !!(this.byHand || this.calib), set:true, sum:() => 'A steady tone for setting deviation, with the TNC stopped'},
       'Beacon':{hideIf:rx, opt:true, set:act('PBEACON') || act('TBEACON'), sum:() => act('TBEACON') ? 'From GPS, SmartBeaconing' : 'Every ' + (pb.every || 10) + ' min' + (pb.via ? ' via ' + pb.via : '') + (getBothBeacon(t) ? ' · radio and internet' : pb.sendto ? ' · internet only' : ' · by radio'), add:'Position beacon'},
       'Answering queries':{show:true, set:true, sum:() => $('#aaOn') && $('#aaOn').checked ? 'Answers queries to your callsign' : 'Off'},
-      'Tactical names':{opt:true, set:typeof TACT !== 'undefined' && !!(TACT.text || '').trim(), sum:() => (TACT.text || '').trim().split(/\r?\n/).length + ' names', add:'Tactical names'},
+      'Tactical names':{opt:true, set:typeof TACT !== 'undefined' && !!((TACT.text || '').trim() || TAGS.others('tac').length), sum:() => (TACT.text || '').trim().split(/\r?\n/).filter(Boolean).length + ' names' + (TAGS.others('tac').length ? ' · ' + TAGS.others('tac').length + ' from linked stations' : ''), add:'Tactical names'},
       'Digipeater':{hideIf:rx, opt:true, set:typeof DG !== 'undefined' && DG.d && !!DG.d.digiMode, sum:() => (DG.d.digiMode === 'wide' ? 'Wide area' : 'Fill-in') + (DG.d.digiCount ? ' · ' + DG.d.digiCount + ' repeated' : ''), add:'Digipeater'},
       'Internet gateway (IGate)':{opt:true, set:typeof DG !== 'undefined' && DG.d && DG.d.igOn, sum:() => 'Gating' + (DG.d.igUp ? ' · ' + DG.d.igUp + ' up' : '') + (DG.d.igTx ? ' · messages to radio on' : ''), add:'Internet gateway (IGate)'},
       'Aircraft (ADS-B)':{opt:true, rm:true, set:!!adsbOn, sum:() => ADSB.cfg.source === 'off' && !(ADSB.cfg.feeds || []).length ? 'Off' : ADSB.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (ADSB.cfg.host || 'the network') + ((ADSB.cfg.feeds || []).length ? ' + ' + ADSB.cfg.feeds.length + ' more' : ''), add:'Aircraft (ADS-B)'},
@@ -143,6 +144,7 @@ const CFM = {
       radio:[sdrRxOnly() ? 'APRS from an SDR (receive only)' : CFM.aprsOn() ? 'APRS' + (typeof KTNC !== 'undefined' && KTNC.cfg && KTNC.cfg.type === 'kiss' && KTNC.cfg.com ? ' (TNC on ' + KTNC.cfg.com + ')' : cat ? ' (PTT by CAT)' : ptt ? '' : ', not set up') : '', (typeof ISTX !== 'undefined' && ISTX.st && ISTX.st.rxConn && !ISTX.st.tx) ? 'internet (receive only)' : '', (typeof CONN !== 'undefined' && CONN.list.length) ? CONN.list.length + ' data radio' + (CONN.list.length === 1 ? '' : 's') : '', (typeof ISTX !== 'undefined' && ISTX.ready()) ? 'internet' : '', (typeof LINK !== 'undefined' && LINK.d && LINK.d.peers.length) ? LINK.d.peers.length + ' CommsUnit link' + (LINK.d.peers.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') || 'Nothing set up yet',
       aprs:[pb ? 'Beacon every ' + pb[1] + ' min' : has(/^\s*PBEACON\b/mi) ? 'Beacon on' : 'No beacon', (typeof DG !== 'undefined' && DG.d && DG.d.digiMode) || has(/^\s*DIGIPEAT\b/mi) ? 'digi on' : 'digi off', (typeof DG !== 'undefined' && DG.d && DG.d.igOn) || has(/^\s*IGSERVER\b/mi) ? 'IGate on' : 'IGate off'].join(' · '),
       internet:'Sending to APRS-IS: ' + (typeof ISTX !== 'undefined' && ISTX.ready() ? 'on' : 'off') + ' · answers ' + ((typeof GRP !== 'undefined' && GRP.st.autoAnswer) ? 'on' : 'off'),
+      tags:(() => { try { const m = Object.keys(TAGS.mine('ac')).length + Object.keys(TAGS.mine('sh')).length + Object.keys(TAGS.mine('shi')).length, o = ['ac', 'sh', 'shi'].reduce((n, k) => n + TAGS.others(k).length, 0); return m + ' of yours' + (o ? ' · ' + o + ' from linked stations' : ''); } catch(e){ return ''; } })(),
       link:(() => { const d = (typeof LINK !== 'undefined' && LINK.d) || {}; return d.on ? 'Linking on' + ((d.peers || []).length ? ' · ' + d.peers.length + ' station' + (d.peers.length > 1 ? 's' : '') : '') : 'Off'; })(),
       air:(() => { try { const n = (ADSB.cfg && ADSB.cfg.on ? 1 : 0) + ((ADSB.cfg && ADSB.cfg.feeds) || []).length; return (n ? n + ' aircraft source' + (n===1?'':'s') : 'No aircraft') + ' · ' + (SHIPS.cfg && (SHIPS.cfg.on || (SHIPS.cfg.source && SHIPS.cfg.source !== 'off')) ? 'ships on' : 'ships off'); } catch(e){ return ''; } })()
     };
