@@ -426,7 +426,7 @@ namespace CommsUnit
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
         static bool Live(string k) { return k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR" || k == "skyQ" || k == "skyA" || k == "tun" || k == "aprsTx" || k == "pic"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
-        static bool Chatty(string k) { return k == "wlFile" || k == "chat" || k == "chatDel" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
+        static bool Chatty(string k) { return k == "chatGrp" || k == "wlFile" || k == "chat" || k == "chatDel" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
             lock (seen) { if (seen.ContainsKey(id)) return false; seen[id] = Jobs.Now() + (Live(kind) ? 120000L : Chatty(kind) ? 8 * 86400000L : 3 * 3600000L); return true; }
@@ -452,7 +452,7 @@ namespace CommsUnit
         static string ActWhat(string kind, string what)
         {
             if (!string.IsNullOrEmpty(what) && (kind == "isRel" || kind == "objReq" || kind == "objPub")) return what;
-            switch (kind) { case "aprs": case "aprs2": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "pic": return "aircraft, ships and drones"; case "mine": return "its objects"; case "chat": return "a chat message"; case "chatDel": return "a deleted chat message"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Control Station"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
+            switch (kind) { case "aprs": case "aprs2": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "pic": return "aircraft, ships and drones"; case "mine": return "its objects"; case "chat": return "a chat message"; case "chatDel": return "a deleted chat message"; case "chatGrp": return "a chat group"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Control Station"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
         }
         static void HostAct(bool sent, string kind, string what, string from)
         {
@@ -633,11 +633,11 @@ namespace CommsUnit
             TakeAge(msg, kind, s);
             int hops; int.TryParse(J(msg, "h"), out hops); hops++; if (hops > MaxHops) return;
             if (!Takes(p, share)) return;
-            msg["h"] = hops; if (HaveNewer(msg, kind, origin, id)) return;
+            msg["h"] = hops; if (HaveNewer(msg, kind, origin, id) || OldGroup(msg, kind)) return;
             if (kind != "status" && kind != "skyQ" && kind != "skyA") HostAct(false, kind, null, NameOf(origin));
             Deliver(p, msg, kind, origin);
             if (kind == "is") Keep(msg, KeyOf(kind, origin, id, J(msg, "l") ?? ""));
-            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "mine" ? "mine:" + origin : kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "chatDel" ? "cd:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "mid") : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
+            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "mine" ? "mine:" + origin : kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "chatGrp" ? "cg:" + J(GroupIn(msg), "id") : kind == "chatDel" ? "cd:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "mid") : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
             if (kind == "aprs") Keep(msg, KeyOf(kind, origin, id, J(msg, "l") ?? "") ?? "m:" + id);
             Forward(p, msg);
         }
@@ -662,6 +662,7 @@ namespace CommsUnit
                 case "mine": OnMine(msg, origin); return;
                 case "chat": OnChat(msg, origin); return;
                 case "chatDel": OnChatDel(msg, origin); return;
+                case "chatGrp": OnChatGroup(msg); return;
                 case "nc": OnNc(msg, origin); return;
                 case "objReq": OnObjReq(msg, origin); return;
                 case "objResp": OnObjResp(msg); return;
@@ -1236,7 +1237,7 @@ namespace CommsUnit
         // linked station; anything else only here.
         public static void DeleteChat(string id, string thread)
         {
-            List<Dictionary<string, object>> l; lock (chatGate) l = Chat().Where(x => J(x, "del") != "True" && (!string.IsNullOrEmpty(id) ? J(x, "id") == id : (J(x, "dir") == "out" || J(x, "to") == "*" ? J(x, "to") : J(x, "from")) == thread)).ToList();
+            List<Dictionary<string, object>> l; lock (chatGate) l = Chat().Where(x => J(x, "del") != "True" && (!string.IsNullOrEmpty(id) ? J(x, "id") == id : (J(x, "dir") == "out" || J(x, "to") == "*" || IsGroup(J(x, "to")) ? J(x, "to") : J(x, "from")) == thread)).ToList();
             if (l.Count == 0) return; foreach (var e in l) Gone(J(e, "id"), L(e, "ts")); SaveChat(); Log.Write("CommsUnit chat: deleted " + l.Count + " message" + (l.Count == 1 ? "" : "s"));
             if (!string.IsNullOrEmpty(id) && J(l[0], "dir") == "out") Originate("chatDel", "chat", null, new Dictionary<string, object> { { "mid", id } }, "cd:" + id);
             Events.Publish(new Dictionary<string, object> { { "type", "chatGone" }, { "ids", l.Select(x => J(x, "id")).ToList() } });
@@ -2002,9 +2003,9 @@ namespace CommsUnit
         {
             if (!on) throw new Exception("Turn on linking first (Configuration, Connections).");
             text = (text ?? "").Trim(); if (text.Length == 0) throw new Exception("Type a message first."); if (text.Length > 2000) text = text.Substring(0, 2000);
-            to = string.IsNullOrEmpty(to) ? "*" : to;
-            var env = Originate("chat", "chat", null, new Dictionary<string, object> { { "to", to }, { "text", text }, { "fn", MyName }, { "fc", Station.Call() ?? "" } }, "c:");
-            var e = new Dictionary<string, object> { { "id", J(env, "id") }, { "ts", L(env, "ts") }, { "from", MyId }, { "fromName", MyName }, { "fromCall", Station.Call() ?? "" }, { "to", to }, { "toName", to == "*" ? "Everyone" : NameOf(to) }, { "text", text }, { "dir", "out" }, { "acks", new List<object>() } };
+            to = string.IsNullOrEmpty(to) ? "*" : to; if (IsGroup(to) && !InGroup(to)) throw new Exception("You're not in that group any more.");
+            var env = Originate("chat", "chat", null, new Dictionary<string, object> { { "to", to }, { "text", text }, { "fn", MyName }, { "fc", Station.Call() ?? "" }, { "gn", IsGroup(to) ? GroupName(to) : null }, { "gm", IsGroup(to) ? GroupMembers(to) : null } }, "c:");
+            var e = new Dictionary<string, object> { { "id", J(env, "id") }, { "ts", L(env, "ts") }, { "from", MyId }, { "fromName", MyName }, { "fromCall", Station.Call() ?? "" }, { "to", to }, { "toName", to == "*" ? "Everyone" : IsGroup(to) ? GroupName(to) : NameOf(to) }, { "text", text }, { "dir", "out" }, { "acks", new List<object>() } };
             lock (chatGate) Chat().Add(e); SaveChat();
             Events.Publish(new Dictionary<string, object> { { "type", "chat" }, { "entry", e } });
             return e;
@@ -2012,9 +2013,9 @@ namespace CommsUnit
         static void OnChat(Dictionary<string, object> msg, string origin)
         {
             var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null) return;
-            string to = J(d, "to") ?? "*", id = J(msg, "id"); if ((to != "*" && to != MyId) || L(msg, "ts") < Jobs.Now() - ChatKeep) return;
+            string to = J(d, "to") ?? "*", id = J(msg, "id"); if ((to != "*" && to != MyId && !(IsGroup(to) && (InGroup(to) || (NewGroup(to) && StrList(d, "gm").Contains(MyId))))) || L(msg, "ts") < Jobs.Now() - ChatKeep) return;
             lock (chatGate) { if (Chat().Any(x => J(x, "id") == id)) return; }
-            var e = new Dictionary<string, object> { { "id", id }, { "ts", L(msg, "ts") }, { "from", origin }, { "fromName", J(d, "fn") ?? J(msg, "on") ?? "" }, { "fromCall", J(d, "fc") ?? "" }, { "to", to }, { "toName", to == "*" ? "Everyone" : MyName }, { "text", J(d, "text") ?? "" }, { "dir", "in" } };
+            var e = new Dictionary<string, object> { { "id", id }, { "ts", L(msg, "ts") }, { "from", origin }, { "fromName", J(d, "fn") ?? J(msg, "on") ?? "" }, { "fromCall", J(d, "fc") ?? "" }, { "to", to }, { "toName", to == "*" ? "Everyone" : IsGroup(to) ? (InGroup(to) ? GroupName(to) : J(d, "gn") ?? "") : MyName }, { "text", J(d, "text") ?? "" }, { "dir", "in" } };
             lock (chatGate) Chat().Add(e); SaveChat();
             Events.Publish(new Dictionary<string, object> { { "type", "chat" }, { "entry", e } });
             Originate("chatAck", "chat", null, new Dictionary<string, object> { { "ack", id }, { "to", origin }, { "by", MyName } }, "k:" + id + ":" + MyId);   // a receipt back to the sender

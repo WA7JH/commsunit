@@ -972,8 +972,8 @@ namespace CommsUnit
                         }
                     case "/api/chat":
                         {
-                            if (r.Method == "POST") { var b = Body(r); if (Str(b, "action") == "delete") { Links.DeleteChat(Str(b, "id"), Str(b, "thread")); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; } SendJson(s, Links.SendChat(Str(b, "to"), Str(b, "text"))); return; }
-                            SendJson(s, new Dictionary<string, object> { { "list", Links.ChatLog() }, { "me", Links.MyId } }); return;
+                            if (r.Method == "POST") { var b = Body(r); if (Str(b, "action") == "delete") { Links.DeleteChat(Str(b, "id"), Str(b, "thread")); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; } if (Str(b, "action") == "group") { var gm = (b.ContainsKey("members") ? b["members"] as System.Collections.IEnumerable : null ?? new object[0]).Cast<object>().Select(Convert.ToString); SendJson(s, Links.SaveChatGroup(Str(b, "id"), Str(b, "name"), gm)); return; } if (Str(b, "action") == "leave") { Links.LeaveChatGroup(Str(b, "id")); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; } SendJson(s, Links.SendChat(Str(b, "to"), Str(b, "text"))); return; }
+                            SendJson(s, new Dictionary<string, object> { { "list", Links.ChatLog() }, { "me", Links.MyId }, { "groups", Links.ChatGroups() } }); return;
                         }
                     case "/api/links":
                         {

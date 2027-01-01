@@ -4,9 +4,10 @@
   <div class="msgwrap">
     <div class="convs"><div id="chatConvs"></div></div>
     <div class="thread">
-      <div class="head"><b id="chatWho">Everyone</b><span class="small muted" id="chatInfo"></span><button class="btn sm ghost" type="button" id="chatClear" style="margin-left:auto" hidden>Delete conversation</button></div>
+      <div id="chatForm" style="padding:20px;overflow:auto" hidden></div>
+      <div class="head" id="chatHead"><b id="chatWho">Everyone</b><span class="small muted" id="chatInfo"></span><span class="row" style="margin-left:auto;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="chatEdit" hidden>Change</button><button class="btn sm" type="button" id="chatLeave" hidden>Leave</button><button class="btn sm ghost" type="button" id="chatClear" hidden>Delete conversation</button></span></div>
       <div class="bubbles" id="chatBubbles"></div>
-      <div class="compose"><input id="chatText" aria-label="Message to everyone linked" maxlength="2000" placeholder="Message to everyone"><button class="btn primary" id="chatSend">Send</button></div>
+      <div class="compose" id="chatCompose"><input id="chatText" aria-label="Message to everyone linked" maxlength="2000" placeholder="Message to everyone"><button class="btn primary" id="chatSend">Send</button></div>
     </div>
   </div>
 </section>

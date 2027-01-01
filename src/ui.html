@@ -457,6 +457,7 @@ input[style*="uppercase"]::placeholder{text-transform:none}
 .bub.me{align-self:flex-end;background:#3a3220;border:1px solid var(--amber-dim)}
 .bub small{display:block;font-size:11.5px;color:var(--faint);margin-top:3px}
 .bub.me small.ok{color:var(--green)}
+.convh{margin:0;padding:12px 14px 4px;font:600 13px var(--body);color:var(--muted)}#chatForm[hidden],#chatHead[hidden],#chatBubbles[hidden],#chatCompose[hidden]{display:none}.cgm{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line)}.cgm .muted{margin-left:auto}
 #chatBubbles .bub{position:relative;padding-right:34px}.bdel{position:absolute;top:2px;right:2px;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}.bdel:hover,.bdel:focus-visible{background:var(--line);color:var(--text)}
 .bub.me small.bad{color:var(--red)}
 .thread .compose{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
@@ -1209,9 +1210,10 @@ section[data-page="map"].on{margin:-10px -12px 0}
   <div class="msgwrap">
     <div class="convs"><div id="chatConvs"></div></div>
     <div class="thread">
-      <div class="head"><b id="chatWho">Everyone</b><span class="small muted" id="chatInfo"></span><button class="btn sm ghost" type="button" id="chatClear" style="margin-left:auto" hidden>Delete conversation</button></div>
+      <div id="chatForm" style="padding:20px;overflow:auto" hidden></div>
+      <div class="head" id="chatHead"><b id="chatWho">Everyone</b><span class="small muted" id="chatInfo"></span><span class="row" style="margin-left:auto;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="chatEdit" hidden>Change</button><button class="btn sm" type="button" id="chatLeave" hidden>Leave</button><button class="btn sm ghost" type="button" id="chatClear" hidden>Delete conversation</button></span></div>
       <div class="bubbles" id="chatBubbles"></div>
-      <div class="compose"><input id="chatText" aria-label="Message to everyone linked" maxlength="2000" placeholder="Message to everyone"><button class="btn primary" id="chatSend">Send</button></div>
+      <div class="compose" id="chatCompose"><input id="chatText" aria-label="Message to everyone linked" maxlength="2000" placeholder="Message to everyone"><button class="btn primary" id="chatSend">Send</button></div>
     </div>
   </div>
 </section>
@@ -2944,6 +2946,7 @@ function connectEvents(){
     if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
     if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }
     if (ev.type === 'heardBack'){ TOAPRS.onHeard(ev.name); return; }
     if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
@@ -3030,6 +3033,7 @@ function connectEvents(){
     else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     else if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    else if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
     else if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }
     else if (ev.type === 'heardBack'){ TOAPRS.onHeard(ev.name); return; }
     else if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
@@ -7458,39 +7462,64 @@ document.addEventListener('click', e => {
 
 /* ---- CommsUnit chat between linked CommsUnits */
 const CHAT = {
-  list:[], me:'', cur:'*', loaded:false,
-  async load(){ try { const r = await api('/api/chat'); this.list = r.list || []; this.me = r.me || ''; this.loaded = true; } catch(e){ return; } this.render(); },
-  thread(e){ return e.dir === 'out' ? (e.to || '*') : (e.to === '*' ? '*' : e.from); },
+  list:[], me:'', cur:'*', loaded:false, groups:[], form:null,
+  async load(){ try { const r = await api('/api/chat'); this.list = r.list || []; this.me = r.me || ''; this.groups = r.groups || []; this.loaded = true; } catch(e){ return; } this.render(); },
+  thread(e){ return e.dir === 'out' ? (e.to || '*') : (e.to === '*' || /^g:/.test(e.to || '') ? e.to : e.from); },
+  group(k){ return this.groups.find(g => g.id === k); },
   read(){ try { return JSON.parse(localStorage.getItem('dws.chatRead') || '{}'); } catch(e){ return {}; } },
   markRead(k){ const r = this.read(); r[k] = Date.now(); try { localStorage.setItem('dws.chatRead', JSON.stringify(r)); } catch(e){ QUIET(e); } },
   unread(k){ const r = this.read()[k] || 0; return this.list.filter(e => e.dir === 'in' && this.thread(e) === k && e.ts > r).length; },
   stations(){ const d = LINK.d || {}; return (d.stations || []).map(x => ({id:x.id, name:x.name || x.call || 'CommsUnit', call:x.call, reach:x.reach})); },
-  name(k){ if (k === '*') return 'Everyone'; const s = this.stations().find(x => x.id === k); if (s) return s.name; const e = this.list.find(x => this.thread(x) === k); return e ? (e.dir === 'in' ? e.fromName : e.toName) : 'CommsUnit'; },
+  name(k){ if (k === '*') return 'Everyone'; const g = this.group(k); if (g) return g.name; if (/^g:/.test(k)) { const o = this.list.find(x => x.to === k); return o ? o.toName : 'A group'; } const s = this.stations().find(x => x.id === k); if (s) return s.name; const e = this.list.find(x => this.thread(x) === k); return e ? (e.dir === 'in' ? e.fromName : e.toName) : 'CommsUnit'; },
   render(){
     const d = LINK.d || {}, on = !!d.on && ((d.peers || []).length > 0);
     $('#navChat').hidden = !on && !this.list.length;
-    const tot = ['*'].concat(this.stations().map(x => x.id)).reduce((a, k) => a + this.unread(k), 0);
+    const tot = ['*'].concat(this.groups.map(x => x.id), this.stations().map(x => x.id)).reduce((a, k) => a + this.unread(k), 0);
     $('#chatBadge').textContent = tot || ''; $('#chatBadge').style.display = tot ? '' : 'none';
     if (!$('section[data-page="chat"]').classList.contains('on')) return;
     $('#chatOff').style.display = on ? 'none' : '';
-    const keys = ['*'].concat(this.stations().map(x => x.id)); this.list.forEach(e => { const k = this.thread(e); if (!keys.includes(k)) keys.push(k); });
-    $('#chatConvs').innerHTML = keys.map(k => { const s = this.stations().find(x => x.id === k), n = this.unread(k), last = this.list.filter(e => this.thread(e) === k).slice(-1)[0];
-      const sub = k === '*' ? 'Every linked CommsUnit' : s ? (s.call || '') + (s.reach == null ? ' · not reachable' : s.reach === 1 ? ' · direct' : ' · ' + s.reach + ' hops') : 'not linked now';
-      return `<button class="conv${k === this.cur ? ' on' : ''}" data-chatto="${esc(k)}"><b>${esc(this.name(k))}</b>${n ? ` <span class="chip">${n} new</span>` : ''}<span class="svcname">${esc(sub)}</span>${last ? `<span class="svcname">${esc((last.dir === 'out' ? 'You: ' : '') + last.text).slice(0, 60)}</span>` : ''}</button>`; }).join('');
+    // 3.86.0: everyone, then your groups, then the stations. Messages from a group you left stay under the name it had.
+    const gs = this.groups.map(g => g.id), st = this.stations().map(x => x.id); this.list.forEach(e => { const k = this.thread(e); if (k === '*') return; const l = /^g:/.test(k) ? gs : st; if (!l.includes(k)) l.push(k); });
+    const conv = k => { const s = this.stations().find(x => x.id === k), g = this.group(k), n = this.unread(k), last = this.list.filter(e => this.thread(e) === k).slice(-1)[0];
+      const sub = k === '*' ? 'Every linked CommsUnit' : g ? g.members.map(m => m.name).join(', ') || 'Only you' : /^g:/.test(k) ? 'You left this group' : s ? (s.call || '') + (s.reach == null ? ' · not reachable' : s.reach === 1 ? ' · direct' : ' · ' + s.reach + ' hops') : 'not linked now';
+      return `<button class="conv${k === this.cur && !this.form ? ' on' : ''}" data-chatto="${esc(k)}"><b>${esc(this.name(k))}</b>${n ? ` <span class="chip">${n} new</span>` : ''}<span class="svcname">${esc(sub)}</span>${last ? `<span class="svcname">${esc((last.dir === 'out' ? 'You: ' : '') + last.text).slice(0, 60)}</span>` : ''}</button>`; };
+    $('#chatConvs').innerHTML = `<div style="padding:10px 12px"><button class="btn primary" type="button" data-chatnew style="width:100%"${on ? '' : ' disabled'}>New group</button></div>` + conv('*') + (gs.length ? '<h3 class="convh">Groups</h3>' + gs.map(conv).join('') : '') + (st.length ? '<h3 class="convh">Stations</h3>' + st.map(conv).join('') : '');
+    $('#chatForm').hidden = !this.form; ['#chatHead', '#chatBubbles', '#chatCompose'].forEach(x => { $(x).hidden = !!this.form; }); if (this.form) { this.drawForm(); return; }
+    const grp = this.group(this.cur), left = /^g:/.test(this.cur) && !grp;
+    $('#chatEdit').hidden = $('#chatLeave').hidden = !grp; $('#chatText').disabled = $('#chatSend').disabled = left;
     const msgs = this.list.filter(e => this.thread(e) === this.cur);
     $('#chatWho').textContent = this.name(this.cur);
-    $('#chatInfo').textContent = this.cur === '*' ? 'Sent to every linked CommsUnit, including ones reached through another' : '';
+    $('#chatInfo').textContent = this.cur === '*' ? 'Sent to every linked CommsUnit, including ones reached through another' : grp ? 'You' + grp.members.map(m => ', ' + m.name).join('') : left ? 'You\'re not in this group any more' : '';
     $('#chatText').placeholder = 'Message to ' + (this.cur === '*' ? 'everyone' : this.name(this.cur));
     $('#chatBubbles').innerHTML = msgs.length ? msgs.map(e => {
       const acks = e.acks || [];
-      const st = e.dir === 'out' ? (acks.length ? `<small class="ok">✓ Delivered${this.cur === '*' ? ' to ' + esc(acks.join(', ')) : ''}</small>` : '<small>Waiting for delivery</small>') : '';
-      return `<div class="bub${e.dir === 'out' ? ' me' : ''}">${e.dir === 'in' && this.cur === '*' ? `<b class="small">${esc(e.fromName)}</b><br>` : ''}${esc(e.text).replace(/\n/g, '<br>')}<small>${fmtTime(e.ts)}${e.dir === 'in' && e.fromCall ? ' · ' + esc(e.fromCall) : ''}</small>${st}<button type="button" class="bdel" data-chatdel="${esc(e.id)}" title="Delete this message" aria-label="Delete this message">✕</button></div>`; }).join('')
+      const st = e.dir === 'out' ? (acks.length ? `<small class="ok">✓ Delivered${grp && grp.members.length > 1 && grp.members.every(m => acks.includes(m.name)) ? ' to all ' + grp.members.length : this.cur === '*' || /^g:/.test(this.cur) ? ' to ' + esc(acks.join(', ')) : ''}</small>` : '<small>Waiting for delivery</small>') : '';
+      return `<div class="bub${e.dir === 'out' ? ' me' : ''}">${e.dir === 'in' && (this.cur === '*' || /^g:/.test(this.cur)) ? `<b class="small">${esc(e.fromName)}</b><br>` : ''}${esc(e.text).replace(/\n/g, '<br>')}<small>${fmtTime(e.ts)}${e.dir === 'in' && e.fromCall ? ' · ' + esc(e.fromCall) : ''}</small>${st}<button type="button" class="bdel" data-chatdel="${esc(e.id)}" title="Delete this message" aria-label="Delete this message">✕</button></div>`; }).join('')
       : '<div class="empty">No messages yet. A station that was off or out of reach for up to 7 days gets what it missed when it links again.</div>';
     $('#chatClear').hidden = !msgs.length;
     const b = $('#chatBubbles'); b.scrollTop = b.scrollHeight;
   },
-  open(k){ this.cur = k || '*'; this.markRead(this.cur); if (!this.loaded) this.load(); else this.render(); },
-  onEntry(e){ if (this.list.some(x => x.id === e.id)) return; this.list.push(e); if ($('section[data-page="chat"]').classList.contains('on') && this.thread(e) === this.cur) this.markRead(this.cur); else if (e.dir === 'in') toast('Chat from ' + e.fromName + ': ' + e.text.slice(0, 80)); this.render(); },
+  // ---- groups: a name, and which stations are in it
+  edit(id){ const g = this.group(id); this.form = {id:g ? g.id : '', name:g ? g.name : '', on:g ? g.members.map(m => m.id) : []}; this.drawn = null; this.render(); $('#cgName').focus(); },
+  why(){ const f = this.form, n = $('#cgName').value.trim(); return !n ? 'Give it a name.' : this.groups.some(g => g.id !== f.id && g.name.toLowerCase() === n.toLowerCase()) ? 'You already have a group with that name.' : !$$('#chatForm [data-cgm]:checked').length ? 'Tick at least one station.' : ''; },
+  check(){ const w = this.why(); $('#cgSave').disabled = !!w; $('#cgWhy').textContent = w; },
+  drawForm(){
+    const f = this.form, g = this.group(f.id), m = new Map(this.stations().map(s => [s.id, s])); (g ? g.members : []).forEach(x => { if (!m.has(x.id)) m.set(x.id, {id:x.id, name:x.name, gone:true}); });
+    const old = s => !s.gone && !this.takes(s.id), sig = [...m.values()].map(s => s.id + s.name + s.reach + old(s)).join('|'); if (this.drawn === sig) return;
+    const on = this.drawn == null ? f.on : $$('#chatForm [data-cgm]:checked').map(x => x.value), name = this.drawn == null ? f.name : $('#cgName').value; this.drawn = sig;
+    $('#chatForm').innerHTML = `<h2 style="margin:0 0 4px">${f.id ? 'Change the group' : 'New group'}</h2><p class="hint" style="margin:0 0 14px">Only the stations you tick see what's written in the group.</p>
+      <label class="l" for="cgName">Group name</label><input id="cgName" maxlength="24" placeholder="Such as Logistics" autocomplete="off" data-nosave value="${esc(name)}"><div class="l" style="margin-top:14px">Who is in it</div>
+      ${[...m.values()].map(s => `<label class="check cgm"><input type="checkbox" data-cgm data-nosave value="${esc(s.id)}"${on.includes(s.id) ? ' checked' : ''}${old(s) && !on.includes(s.id) ? ' disabled' : ''}> <span>${esc(s.name)}</span><span class="small muted">${s.gone ? 'not linked now' : old(s) ? 'needs CommsUnit 3.86.0 or newer' : s.reach == null ? 'not reachable: gets it later' : s.call ? esc(s.call) : ''}</span></label>`).join('') || '<p class="muted">No linked CommsUnits yet.</p>'}
+      <div class="row" style="gap:10px;margin-top:16px;align-items:center;flex-wrap:wrap"><button class="btn primary" type="button" id="cgSave">${f.id ? 'Save' : 'Make the group'}</button><button class="btn" type="button" id="cgNo">Cancel</button><span class="small" id="cgWhy" role="status" style="color:var(--amber)"></span></div>`;
+    this.check();
+  },
+  // groups came with 3.86.0; a station that hasn't said its version yet counts as new enough
+  takes(id){ const s = ((LINK.d || {}).stations || []).find(x => x.id === id), v = String((s || {}).ver || '').split('.').map(Number); return !s || !s.ver || v[0] > 3 || (v[0] === 3 && v[1] >= 86); },
+  async saveGroup(){ if (this.why()) return; const b = $('#cgSave'); b.disabled = true; try { const g = await api('/api/chat', {action:'group', id:this.form.id, name:$('#cgName').value.trim(), members:$$('#chatForm [data-cgm]:checked').map(x => x.value)}); this.form = null; this.cur = g.id; await this.load(); $('#chatText').focus(); } catch(e){ toast(e.message, true); b.disabled = false; } },
+  async leave(){ const g = this.group(this.cur); if (!g || !await ASK.yes('Leave ' + g.name + '?\n\nYou won\'t see new messages in it. Somebody in the group can add you again.', 'Leave')) return; try { await api('/api/chat', {action:'leave', id:g.id}); await this.load(); } catch(e){ toast(e.message, true); } },
+  onGroups(ev){ if (ev.added) toast((ev.by || 'A linked station') + ' added you to the chat group ' + ev.added + '.'); this.load(); },
+  open(k){ this.form = null; this.cur = k || '*'; this.markRead(this.cur); if (!this.loaded) this.load(); else this.render(); },
+  onEntry(e){ if (this.list.some(x => x.id === e.id)) return; this.list.push(e); if ($('section[data-page="chat"]').classList.contains('on') && this.thread(e) === this.cur) this.markRead(this.cur); else if (e.dir === 'in') toast((/^g:/.test(e.to || '') ? e.toName + ', ' : 'Chat from ') + e.fromName + ': ' + e.text.slice(0, 80)); this.render(); },
   // 3.84.0: a message you wrote is deleted at every linked CommsUnit; one from somebody else, or a whole conversation, only here
   onGone(ids){ const n = this.list.length; this.list = this.list.filter(e => !ids.includes(e.id)); if (this.list.length !== n) this.render(); },
   async del(id){
@@ -7506,6 +7535,12 @@ const CHAT = {
 };
 $('#chatSend').onclick = () => CHAT.send();
 $('#chatClear').onclick = () => CHAT.del('');
+$('#chatEdit').onclick = () => CHAT.edit(CHAT.cur);
+$('#chatLeave').onclick = () => CHAT.leave();
+$('#chatConvs').addEventListener('click', e => { if (e.target.closest('[data-chatnew]')) CHAT.edit(''); });
+$('#chatForm').addEventListener('input', () => CHAT.check());
+$('#chatForm').addEventListener('click', e => { if (e.target.id === 'cgSave') CHAT.saveGroup(); if (e.target.id === 'cgNo') { CHAT.form = null; CHAT.render(); } });
+$('#chatForm').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'cgName') { e.preventDefault(); CHAT.saveGroup(); } });
 $('#chatBubbles').addEventListener('click', e => { const b = e.target.closest('[data-chatdel]'); if (b) CHAT.del(b.dataset.chatdel); });
 $('#chatText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); CHAT.send(); } });
 document.addEventListener('click', e => { const t = e.target.closest('[data-chatto]'); if (t) CHAT.open(t.dataset.chatto); });

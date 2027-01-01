@@ -1017,6 +1017,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.86.0
+---------------------
+- Chat groups: give a group a name, tick the linked CommsUnits in it, and only they see what's
+  written there. Anyone in a group can change it or leave. A station that's off gets what it
+  missed for up to 7 days. Every station in a group needs 3.86.0 or newer.
+
 What's new in 3.85.0
 ---------------------
 - A weather station at your own place is drawn just below your station on the map, not on top

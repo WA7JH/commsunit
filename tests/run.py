@@ -1787,6 +1787,33 @@ def main(browser, a, b):
         t = show(False, gw('W7GUD', 'N/A')); assert 'install VOACAP' in t and 'Good' not in t, t; ev("()=>{WLM.mode='list';go('station')}")
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'host', 'Winlink.cs'), encoding='utf-8-sig').read(); i = src.index('if (step == "login")'); assert 'leaveMail: true' in src[i:i + 900], 'the login test would take the mail'
 
+    @check('chat groups: only the members see one, through a station that is not in it, with catch-up, changes and leaving')
+    def _():
+        import base64; names = ('gp', 'gq', 'gr'); port = {n: free() for n in names}; lid = {n: str(i) * 16 for i, n in enumerate(names, 4)}; key = lambda a, b: base64.b64encode((''.join(sorted((lid[a], lid[b]))) * 16).encode()[:32]).decode()
+        links = {'gp': ('gq',), 'gq': ('gp', 'gr'), 'gr': ('gq',)}   # p and r reach each other only through q
+        cfg = lambda n: {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key(n, m), 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}} for m in links[n]])}
+        x, q, r = cs = [Copy(n, f'W7TST-{i}', cfg(n)) for i, n in enumerate(names, 1)]; chat = lambda c: c.api('/api/chat'); texts = lambda c: [e['text'] for e in chat(c)['list']]
+        try:
+            wait(lambda: all(c.api('/api/links').get('linkedCount') == 2 for c in cs), 'not all linked', 90); px = x.page(browser); ev("()=>go('chat')", None, px); wait(lambda: len(ev('()=>CHAT.stations()', None, px)) == 2, 'stations missing')
+            px.click('[data-chatnew]'); assert px.is_disabled('#cgSave'); px.fill('#cgName', 'Logistics'); assert 'Tick' in px.inner_text('#cgWhy'); px.check(f'[data-cgm][value="{lid["gr"]}"]')
+            if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'group1.png')
+            px.click('#cgSave'); wait(lambda: [g['name'] for g in chat(r)['groups']] == ['Logistics'], 'the group did not reach its member'); gid = chat(x)['groups'][0]['id']; assert not chat(q)['groups'], 'a station outside it has the group'
+            px.fill('#chatText', 'Two trucks at 20:00'); px.click('#chatSend'); wait(lambda: 'Two trucks at 20:00' in texts(r), 'no message in the group'); r.api('/api/chat', {'to': gid, 'text': 'Copy'}); wait(lambda: 'Copy' in texts(x), 'no answer'); assert texts(q) == [], f'a station outside the group shows it: {texts(q)}'
+            e = next(z for z in chat(r)['list'] if 'trucks' in z['text']); assert e['to'] == gid and e['toName'] == 'Logistics', e; wait(lambda: 'Delivered to Unit gr' in px.inner_text('#chatBubbles'), 'not shown as delivered'); assert px.inner_text('#chatInfo') == 'You, Unit gr'
+            if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'group2.png')
+            try: q.api('/api/chat', {'to': gid, 'text': 'Hello?'}); raise AssertionError('a station outside the group wrote in it')
+            except urllib.error.HTTPError as er: assert 'not in that group' in json.load(er)['error']
+            # a member that's off: a second group, and a message in each, reach it when it's back
+            r.stop(); g2 = x.api('/api/chat', {'action': 'group', 'id': '', 'name': 'Radio repair', 'members': [lid['gr'], lid['gq']]})['id']; x.api('/api/chat', {'to': g2, 'text': 'While you were off'}); x.api('/api/chat', {'to': gid, 'text': 'Trucks left'}); wait(lambda: 'While you were off' in texts(q), 'the second group did not work')
+            r.start(); wait(lambda: {'While you were off', 'Trucks left'} <= set(texts(r)), f'nothing was caught up: {texts(r)}', 60); assert sorted(g['name'] for g in chat(r)['groups']) == ['Logistics', 'Radio repair']
+            r.api('/api/chat', {'action': 'group', 'id': gid, 'name': 'Supply', 'members': [lid['gp'], lid['gq']]}); wait(lambda: 'Supply' in [g['name'] for g in chat(q)['groups']] and 'Supply' in px.inner_text('#chatConvs'), 'a change did not reach everyone'); assert 'Trucks left' not in texts(q), 'someone added later sees what was written before'
+            try: x.api('/api/chat', {'action': 'group', 'id': '', 'name': 'supply', 'members': [lid['gq']]}); raise AssertionError('two groups with one name')
+            except urllib.error.HTTPError as er: assert 'already have' in json.load(er)['error']
+            q.api('/api/chat', {'action': 'leave', 'id': gid}); wait(lambda: [m['id'] for g in chat(x)['groups'] if g['id'] == gid for m in g['members']] == [lid['gr']], 'leaving did not reach the others'); x.api('/api/chat', {'to': gid, 'text': 'Only us now'}); wait(lambda: 'Only us now' in texts(r), 'the group stopped working'); time.sleep(1); assert 'Only us now' not in texts(q), 'it still gets messages after leaving'
+            m = next(z for z in chat(x)['list'] if z['text'] == 'Only us now'); x.api('/api/chat', {'action': 'delete', 'id': m['id']}); wait(lambda: 'Only us now' not in texts(r), 'a deleted group message is still there'); x.api('/api/chat', {'action': 'delete', 'thread': gid}); assert not [z for z in chat(x)['list'] if z['to'] == gid] and 'While you were off' in texts(x), 'deleting a group conversation took the wrong messages'; px.close()
+        finally:
+            for c in cs: c.stop(); c.log.close()
+
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors
 
