@@ -1124,6 +1124,7 @@ namespace CommsUnit
             if (!System.Text.RegularExpressions.Regex.IsMatch(from, @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("Set your callsign (MYCALL) in Configuration first.");
             string path = S(o, "path").Trim().ToUpperInvariant().Replace(" ", "");
             if (path.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(path, @"^[A-Z0-9\-]+(,[A-Z0-9\-]+){0,7}$")) throw new Exception("The path should look like WIDE2-1.");
+            if (S(o, "via") != "is") { string no = NotByRadio(Links.ObjectCall() ?? from) ?? path.Split(',').Select(NotByRadio).FirstOrDefault(x => x != null); if (no != null) throw new Exception(no); }
             int every = (int)D(o, "every"); if (every < 0) every = 0; if (every > 0 && every < 5) every = 5;
             // A multiline drawing (" }…{id}" at the end) needs more room than the usual 43 characters; a packet still fits in 256.
             string comment = S(o, "comment"); int maxC = System.Text.RegularExpressions.Regex.IsMatch(comment, @"\}[a-l][0-9?][!-~][!-z]*\{[0-9A-Za-z]{5}\s*$") ? 200 : 43; if (comment.Length > maxC) comment = comment.Substring(0, maxC);
@@ -1302,14 +1303,14 @@ namespace CommsUnit
             }
             if (AprsRadios.IsVia(via))   // 3.66.0: on a second APRS radio
             {
-                bool sent = AprsRadios.Send(via, from, path, info);
+                bool sent = AprsRadios.Send(via, from, path, info); if (sent && !kill) HeardBack.Out(S(o, "name"), from, new[] { Connections.List().Where(c => "c:" + Connections.S(c, "id") == via).Select(c => Connections.S(c, "name")).FirstOrDefault() ?? "" });
                 if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { if (sent) { x["last"] = x["sentAt"] = Jobs.Now(); x["step"] = D(x, "step") + 1; } else { KeepSent(x, false); x["last"] = 0L; } SaveList(l); } }
                 if (!S(o, "ac").Equals("1")) Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", sent }, { "kill", kill }, { "ts", Jobs.Now() } });
                 return sent;
             }
             if (!S(o, "ac").Equals("1") && Links.AnyReach)   // 3.77.0: on the linked stations' radios too, one for each area
             {
-                bool went = AprsNet.Send(from, path, info).Count > 0;
+                var outs = AprsNet.Send(from, path, info); bool went = outs.Count > 0; if (went && !kill) HeardBack.Out(S(o, "name"), from, outs.Select(x => x.Length == 0 ? Links.MyNamePublic : x));
                 if (kill && !went) Log.Write("Object " + S(o, "name") + " removed, but no APRS radio is running to say so");
                 if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { if (went) { x["last"] = x["sentAt"] = Jobs.Now(); x["step"] = D(x, "step") + 1; } else { KeepSent(x, isOk); x["last"] = 0L; } SaveList(l); } }
                 Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", S(o, "name") }, { "sent", went || isOk }, { "kill", kill }, { "ts", Jobs.Now() } });
@@ -1330,7 +1331,7 @@ namespace CommsUnit
                     c.Connect(IPAddress.Loopback, KissPort);
                     var st = c.GetStream();
                     var frame = Kiss(Ax25(from, "APDW18", path, info));
-                    st.Write(frame, 0, frame.Length); st.Flush();
+                    st.Write(frame, 0, frame.Length); st.Flush(); if (!kill && !S(o, "ac").Equals("1")) HeardBack.Out(S(o, "name"), from, new[] { Links.MyNamePublic });
                     Thread.Sleep(300);
                 }
                 if (!kill) lock (gate) { var l = List(); var x = l.FirstOrDefault(y => S(y, "name") == S(o, "name")); if (x != null) { x["last"] = x["sentAt"] = Jobs.Now(); x["step"] = D(x, "step") + 1; SaveList(l); } }
@@ -1354,8 +1355,16 @@ namespace CommsUnit
             return b;
         }
 
+        // 3.84.0: a packet by radio has room for an SSID of 0 to 15. A higher one would go out as another number (-20 as -4), so it
+        // isn't sent at all. APRS-IS can carry them, and ones heard from there still show. null, or why not.
+        public static string NotByRadio(string call)
+        {
+            int n, d = (call ?? "").IndexOf('-'); if (d < 0 || !int.TryParse(call.Substring(d + 1).TrimEnd('*'), out n) || n <= 15) return null;
+            return call.ToUpperInvariant().TrimEnd('*') + " can't go out by radio: packet radio only has room for an SSID of 0 to 15. Pick one of those.";
+        }
         public static byte[] Ax25(string src, string dst, string path, string info)
         {
+            foreach (var x in new[] { src, dst }.Concat(path.Split(','))) { var why = NotByRadio(x); if (why != null) throw new Exception(why); }
             var digis = path.Length > 0 ? path.Split(new[] { ',' }) : new string[0];
             var ms = new MemoryStream();
             ms.Write(Addr(dst, false, true), 0, 7);

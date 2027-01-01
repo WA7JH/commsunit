@@ -1705,6 +1705,73 @@ def main(browser, a, b):
         r = ev('''()=>{GEO.open();GEO.edit({id:'',name:'',kind:'circle',lat:47.6,lon:-122.6,r:500,kinds:'s'});SAVE.check($('#geoSave'));const a=$('#geoSave').nextElementSibling.textContent;$('#geoNameIn').value='Home';SAVE.check($('#geoSave'));const b=$('#geoSave').classList.contains('blocked');SAVE.dirty($('#geoSave'),false);$('#geoDlg').classList.remove('show');GEO.cur=null;return [a,b]}'''); assert r == ['Give the geofence a name.', False], r
         ev("()=>api('/api/objects',{delete:'SAVE1',lat:47.61,lon:-122.65}).then(r=>{MAP.objs=r.objects;OBJ.render();MAP.drawObjs()})")
 
+    @check('chat: kept 7 days, and a message can be deleted for everyone')
+    def _():
+        import base64; port = {n: free() for n in 'pq'}; lid = {'p': '7' * 16, 'q': '8' * 16}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode(); now = int(time.time() * 1000)
+        def cfg(n, m): return {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1' + m, 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}])}
+        x, y = Copy('chp', 'W7TST-1', cfg('p', 'q')), Copy('chq', 'W7TST-2', cfg('q', 'p')); texts = lambda c: [e['text'] for e in c.api('/api/chat')['list']]
+        try:
+            x.stop(); old = lambda i, days, text: {'id': lid['q'] + f':{i}', 'ts': now - days * 86400000, 'from': lid['q'], 'fromName': 'Unit q', 'fromCall': '', 'to': '*', 'toName': 'Everyone', 'text': text, 'dir': 'in'}
+            with open(os.path.join(x.dir, 'chat-log.json'), 'w') as f: json.dump([old(1, 9, 'Nine days old'), old(2, 2, 'Two days old')], f)
+            x.start(); assert texts(x) == ['Two days old'], texts(x); assert 'Nine' not in open(os.path.join(x.dir, 'chat-log.json')).read(), 'still on the disk'
+            wait(lambda: x.api('/api/links').get('linkedCount') == 1, 'not linked', 60); px = x.page(browser); ev("()=>{go('chat')}", None, px)
+            x.api('/api/chat', {'to': '*', 'text': 'Sent by mistake'}); x.api('/api/chat', {'to': '*', 'text': 'Keep this'}); y.api('/api/chat', {'to': '*', 'text': 'From the other one'}); wait(lambda: {'Sent by mistake', 'Keep this'} <= set(texts(y)) and 'From the other one' in texts(x), 'chat did not arrive')
+            b = px.locator('#chatBubbles .bub', has_text='Sent by mistake'); wait(lambda: b.count() == 1, 'not on the page'); b.locator('.bdel').click(); assert 'for everyone' in px.inner_text('#askDlg'); px.click('#askYes'); wait(lambda: 'Sent by mistake' not in texts(x) + texts(y), f'not deleted everywhere: {texts(y)}'); wait(lambda: b.count() == 0, 'still on the page')
+            if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'chat.png')
+            b = px.locator('#chatBubbles .bub', has_text='From the other one'); b.locator('.bdel').click(); assert 'this CommsUnit only' in px.inner_text('#askDlg'); px.click('#askYes'); wait(lambda: 'From the other one' not in texts(x), 'not deleted here'); assert 'From the other one' in texts(y), 'deleted at the station that wrote it'
+            time.sleep(3); x.stop(); x.start(); wait(lambda: x.api('/api/links').get('linkedCount') == 1, 'not linked again', 60); time.sleep(4); assert sorted(texts(x)) == ['Keep this', 'Two days old'], f'the catch-up brought it back: {texts(x)}'
+            for c in (x, y): assert 'Sent by mistake' not in ''.join(open(os.path.join(c.dir, f)).read() for f in ('chat-log.json', 'mesh-store.json') if os.path.exists(os.path.join(c.dir, f))), 'the text is still on the disk'
+            px.reload(); px.wait_for_timeout(3000); ev("()=>{go('chat')}", None, px); px.click('#chatClear'); px.click('#askYes'); wait(lambda: texts(x) == [], 'the conversation is still there'); assert 'Keep this' in texts(y); px.close()
+        finally:
+            for c in (x, y): c.stop(); c.log.close()
+
+    @check('SSIDs: none above 15 by radio, and the packet terminal has its own')
+    def _():
+        o = {'name': 'SSID20', 'oldName': '', 'lat': 47.6, 'lon': -122.6, 'sym': '/h', 'comment': 'x', 'every': 0, 'path': '', 'from': 'W7TST-20'}
+        for bad in ({'via': 'rf'}, {'via': 'both'}, {'via': 'rf', 'from': 'W7TST-1', 'path': 'W7UP-16'}):
+            try: a.api('/api/objects', {**o, **bad}); raise AssertionError(f'{bad} was accepted')
+            except urllib.error.HTTPError as e: assert '0 to 15' in json.load(e)['error']
+        a.api('/api/objects', {**o, 'via': 'is'}); assert any(x['name'] == 'SSID20' for x in a.api('/api/objects')['objects']), 'one for APRS-IS alone was refused'; a.api('/api/objects', {'delete': 'SSID20'})
+        t = lambda v: a.api('/api/agw', {'action': 'ssid', 'ssid': v}); st = a.api('/api/agw'); assert st['call'] == 'W7TST-1' and st['ssid'] == '', st
+        assert t('7')['state']['call'] == 'W7TST-7'; ev("()=>{go('packet')}"); wait(lambda: pa.inner_text('#ptMe') == 'W7TST-7' and pa.input_value('#ptSsid') == '7', 'the page does not show it')
+        try: r = t('16')
+        except urllib.error.HTTPError as e: r = json.load(e)
+        assert '0 to 15' in r['error'], r
+        pa.select_option('#ptSsid', ''); wait(lambda: a.api('/api/agw')['call'] == 'W7TST-1', 'not back to the same as APRS')
+
+    @check('SHARES: a channel the radio says it can\'t transmit on is marked, without transmitting')
+    def _():
+        c = Copy('rng', 'W7TST-1', {'testTxRanges': '1.8-1.999999,5.1-5.9,7.0-7.3'}); cat = os.path.join(c.dir, 'cat.bin')
+        try:
+            c.api('/api/connections', {'list': [{'id': 'hf1', 'name': 'HF radio', 'radio': 'ic7300', 'iface': 'sound', 'ptt': 'cat', 'catProto': 'icom', 'civ': '94', 'pttPort': 'file:' + cat, 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}]})
+            sh = lambda **b: c.api('/api/shares', b or None); sh(action='setup', call='NCS999', org='Test', conn='hf1', pw='', ok=True); ch = lambda n, f, sb='USB': {'name': n, 'when': '', 'mhz': str(f), 'sb': sb, 'mode': 'ardop', 'gw': 'NCS111', 'to': ''}
+            plan = [ch('Inside', 5.2), ch('Outside', 6.7771), ch('Top edge', 5.899), ch('Top edge, lower', 5.899, 'LSB')]; s = sh(action='plan', plan=plan); assert [x['tx'] for x in s['plan']] == ['yes', 'no', 'no', 'yes'], s['plan']; assert '2 channels' in s['range'], s['range']
+            p = c.page(browser); ev("()=>{go('shares')}", None, p); wait(lambda: p.locator('text=The radio says it can\'t transmit there').count() == 2, 'not marked on the page')
+            if os.environ.get('SHOT'): p.screenshot(path=os.environ['SHOT'] + 'range.png', full_page=True)
+            open(os.path.join(c.dir, 'port-busy.txt'), 'w').write('WSJT-X'); s = sh(action='range'); assert 'WSJT-X is using the radio' in s['range'] and not any(x['tx'] for x in s['plan']), s['range']; os.remove(os.path.join(c.dir, 'port-busy.txt'))
+            log = open(os.path.join(c.dir, "studio.log"), encoding="utf-8", errors="replace").read(); bad = [l for l in log.splitlines() if "6.777" in l or "5.899" in l]; assert not bad, f"a frequency is in the log: {bad}"
+            assert b'\x1c\x00\x01' not in open(cat, 'rb').read(), 'the radio was keyed'; p.close()
+        finally: c.stop(); c.log.close()
+
+    if os.name != 'nt':   # its pretend Pat is a shell script
+        @check('the radio is let go between calls, and a call waits for WSJT-X or closes it')
+        def _():
+            c = Copy('sh3', 'W7TST-1'); mo = []; busy = os.path.join(c.dir, 'port-busy.txt'); cat = os.path.join(c.dir, 'cat.bin')
+            try:
+                pat = os.path.join(c.dir, 'pat'); py = os.path.join(c.dir, 'pat.py'); open(py, 'w').write(PAT_ARDOP); open(pat, 'w').write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(pat, 0o755)
+                c.api('/api/connections', {'list': [{'id': 'hf1', 'name': 'IC-7300', 'radio': 'ic7300', 'iface': 'sound', 'ptt': 'cat', 'catProto': 'icom', 'civ': '94', 'pttPort': 'file:' + cat, 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}]})
+                c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'patPath': pat, 'auto': '0'}); c.api('/api/winlink', {'action': 'setPassword', 'password': 'SECRET12'}); m = ArdopModem(c.api('/api/connections')['status']['hf1:ardop']['port']); mo.append(m)
+                wl = lambda: c.api('/api/winlink'); mail = lambda o, **a: c.api('/api/winlink', {'action': 'mail', 'op': o, 'args': a}); call = lambda: mail('connect', path='ardop:hf1', url='ardop:///W7GW-10?freq=3590', gw='W7GW-10'); calls = lambda: len([l for l in m.log if l.startswith('ARQCALL')])
+                time.sleep(1); assert not os.path.exists(cat), 'the port was opened with no call to make'; p = c.page(browser); ev("()=>{go('winlink')}", None, p)
+                open(busy, 'w').write('WSJT-X'); call(); w = wait(lambda: wl()['portWait'], f"it did not wait: {wl()['lastResult']}"); assert w['prog'] == 'WSJT-X' and w['text'] == 'WSJT-X is using IC-7300', w; wait(lambda: p.is_visible('[data-wlclose]'), 'no button to close it')
+                if os.environ.get('SHOT'): p.screenshot(path=os.environ['SHOT'] + 'wait.png')
+                time.sleep(2); assert calls() == 0 and not os.path.exists(cat); p.click('[data-wlclose]'); p.click('#askYes'); wait(lambda: not wl()['busy'] and 'via W7GW-10' in (wl()['lastResult'] or ''), f"no call after it closed: {wl()['lastResult']}", 60); assert not os.path.exists(busy) and calls() == 1 and not p.is_visible('[data-wlclose]')
+                open(busy, 'w').write('Something'); call(); w = wait(lambda: wl()['portWait'], 'the radio was kept after the call'); assert w['text'] == 'Another program is using IC-7300' and not w['prog'], w; mail('stop'); wait(lambda: not wl()['busy'], 'Stop did not end the wait'); assert calls() == 1 and not wl()['portWait']
+                call(); wait(lambda: wl()['portWait'], 'no wait'); os.remove(busy); wait(lambda: not wl()['busy'] and calls() == 2, 'it did not call when the radio was free', 60); p.close()
+            finally:
+                for m in mo: m.close()
+                c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors
 

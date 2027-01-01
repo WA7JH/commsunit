@@ -77,9 +77,30 @@ namespace CommsUnit
                 { "note", S(Cfg, "note") }, { "help", S(Cfg, "help") }, { "org", S(Cfg, "org") }, { "tested", S(Cfg, "tested") }, { "chans", Names }, { "far", Links.SharesStations() }, { "sending", sending }, { "listening", listenAt.Length > 0 }, { "said", said }, { "me", Links.MyIdPublic },
                 { "ways", WlMail.Paths().Where(p => p.ContainsKey("conn")).Select(p => (object)new Dictionary<string, object> { { "conn", p["conn"] }, { "kind", p["kind"] }, { "name", p["name"] }, { "cat", p["cat"] }, { "ready", p["ready"] }, { "note", p["note"] } }).ToList() },
                 { "stations", Links.StationNames().Select(kv => (object)new Dictionary<string, object> { { "id", kv.Key }, { "name", kv.Value }, { "rv", AutoOf(kv.Key) } }).ToList() } };
-            res["plan"] = (o || !Set ? Plan : Plan.Select(c => new Dictionary<string, object> { { "id", S(c, "id") }, { "name", S(c, "name") }, { "when", S(c, "when") }, { "test", S(c, "test") }, { "testOk", S(c, "testOk") } })).Cast<object>().ToList();
+            res["range"] = o ? rangeNote : ""; res["portWait"] = WlMail.PortWait; res["plan"] = (o || !Set ? Plan : Plan.Select(c => new Dictionary<string, object> { { "id", S(c, "id") }, { "name", S(c, "name") }, { "when", S(c, "when") }, { "test", S(c, "test") }, { "testOk", S(c, "testOk") } })).Cast<object>().ToList();
             lock (gate) res["queue"] = Queue.Where(q => S(q, "state") != "gone").Reverse().Take(100).Select(q => { var x = new Dictionary<string, object>(q); x.Remove("files"); if (!o) { x.Remove("body"); x.Remove("subject"); } else if (S(x, "state") == "review") x["finds"] = MsgCheck.Find(S(q, "body")); return (object)x; }).ToList();
             res["inbox"] = o ? WlMail.SharesInbox(Ctx("")) : new List<object>(); return res;
+        }
+
+        // Asks the radio where it can transmit, and marks the channels outside that. Nothing is transmitted. The frequencies stay here.
+        static string rangeNote = "";
+        static void Ranges()
+        {
+            List<double[]> l = null; string note = "", why = null; if (sending.Length > 0 || WlMail.Busy) { rangeNote = "The radio is in use, so it wasn't asked where it can transmit."; Changed(); return; }
+            var own = DataLinks.OwnerOf(S(Cfg, "conn"));
+            if (own == null || own.Cat == null || own.Proto != "icom") why = "CommsUnit can't ask this radio where it can transmit. Test each channel.";
+            else { string e = own.Hold(); if (e != null) why = DataLinks.PttOwner.Busy(e) ? (OtherPrograms.Name ?? "Another program") + " is using the radio, so it wasn't asked where it can transmit." : "The radio's port didn't open, so it wasn't asked where it can transmit."; else try { l = own.Cat.TxRanges(); if (l == null) why = "The radio didn't say where it can transmit. Test each channel."; } finally { own.Free(); } }
+            lock (gate)
+            {
+                foreach (var c in Plan) { double lo, hi; Edges(c, out lo, out hi); c["tx"] = l == null ? "" : l.Any(r => lo >= r[0] - 1e-9 && hi <= r[1] + 1e-9) ? "yes" : "no"; }
+                int bad = Plan.Count(c => S(c, "tx") == "no"); note = why ?? (bad == 0 ? "The radio says it can transmit on every channel." : "The radio says it can't transmit on " + (bad == 1 ? "one channel" : bad + " channels") + ", marked below.");
+            }
+            rangeNote = Plan.Count == 0 ? "" : note; Save(); Changed();
+        }
+        // Both edges of what's sent, not only the dial: a data signal on SSB is up to 2.9 kHz to one side of it
+        static void Edges(Dictionary<string, object> c, out double lo, out double hi)
+        {
+            double f = N(c, "mhz"); bool fm = S(c, "mode") == "varafm" || (S(c, "mode") == "packet" && f > 28); if (fm) { lo = f - .008; hi = f + .008; } else if (S(c, "sb") == "LSB") { lo = f - .0029; hi = f; } else { lo = f; hi = f + .0029; }
         }
 
         static bool Same(string a) { var c = S(Cfg, "call"); a = (a ?? "").Trim(); return c.Length > 0 && a.Equals(c, StringComparison.OrdinalIgnoreCase); }
@@ -106,7 +127,7 @@ namespace CommsUnit
                         if (call.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(call, @"^[A-Z0-9]{3,7}$")) throw new Exception("A SHARES call sign is 3 to 7 letters and numbers.");
                         if (call.Length == 0 && S(Cfg, "call").Length == 0) throw new Exception("Type this station's SHARES call sign."); if (S(b, "ok") != "True") throw new Exception("Confirm that your organization is authorized for SHARES.");
                         if (Connections.List().All(c => Connections.S(c, "id") != conn)) throw new Exception("Pick the radio for SHARES.");
-                        if (call.Length > 0) Cfg["call"] = call; Cfg["conn"] = conn; Cfg["org"] = S(b, "org"); if (b.ContainsKey("pw") && S(b, "pw").Length > 0) Cfg["pw"] = S(b, "pw"); Save(); open = true; Changed(); break;
+                        if (call.Length > 0) Cfg["call"] = call; Cfg["conn"] = conn; Cfg["org"] = S(b, "org"); if (b.ContainsKey("pw") && S(b, "pw").Length > 0) Cfg["pw"] = S(b, "pw"); Save(); open = true; Ranges(); break;
                     }
                 case "plan":
                     {
@@ -120,8 +141,9 @@ namespace CommsUnit
                             if (o != null && N(o, "mhz") == N(n, "mhz") && S(o, "mode") == mode && S(o, "gw") == gw && S(o, "sb") == sb) foreach (var k in new[] { "test", "testOk" }) if (o.ContainsKey(k)) n[k] = o[k];
                             l.Add(n);
                         }
-                        Cfg["plan"] = l; Save(); Changed(); break;
+                        Cfg["plan"] = l; Save(); Ranges(); break;
                     }
+                case "range": NeedOpen(); Can(); Ranges(); break;
                 case "options":
                     NeedOpen(); if (b.ContainsKey("only")) Cfg["only"] = S(b, "only") == "True"; if (b.ContainsKey("note")) Cfg["note"] = S(b, "note"); if (b.ContainsKey("help")) Cfg["help"] = S(b, "help");
                     if (b.ContainsKey("station")) { var rv = Cfg.ContainsKey("rvs") ? Cfg["rvs"] as Dictionary<string, object> : null; if (rv == null) Cfg["rvs"] = rv = new Dictionary<string, object>(); rv[S(b, "station")] = S(b, "rv") == "always" ? "always" : "each"; OpLog.Add("shares", "Forms from " + Links.NameOfPublic(S(b, "station")) + ": " + (S(b, "rv") == "always" ? "always allow" : "review each one first"), 0, ""); }
@@ -253,14 +275,14 @@ namespace CommsUnit
         static void Listen(string chan)
         {
             var c = Plan.FirstOrDefault(x => S(x, "id") == chan); if (c == null) throw new Exception("Pick a channel."); if (sending.Length > 0 || WlMail.Busy) throw new Exception("The radio is in use.");
-            var own = DataLinks.OwnerOf(S(Cfg, "conn")); if (own == null || !own.CanTune) throw new Exception("CommsUnit can't tune this radio. Set it by hand and listen."); if (listenAt.Length == 0) { lisOwn = own; lisHome = own.Cat != null ? own.Cat.ReadFreq() : 0; lisMode = own.Cat != null && own.Cat.CanMode ? own.Cat.ReadMode() : null; }
-            if (!own.Tune(N(c, "mhz"))) throw new Exception("The radio wasn't tuned. " + Mask(own.TuneError ?? "Check its CAT settings.")); if (lisMode != null) own.Cat.DataMode(S(c, "mode") == "varafm" || (S(c, "mode") == "packet" && N(c, "mhz") > 28), lisMode, S(c, "sb") == "LSB");
+            var own = DataLinks.OwnerOf(S(Cfg, "conn")); if (own == null || !own.CanTune) throw new Exception("CommsUnit can't tune this radio. Set it by hand and listen."); if (listenAt.Length == 0) { var pe = own.Hold(); if (pe != null) throw new Exception(DataLinks.PttOwner.Busy(pe) ? (OtherPrograms.Name ?? "Another program") + " is using the radio. Close it, then listen." : "The radio's port didn't open: " + pe); lisOwn = own; lisHome = own.Cat != null ? own.Cat.ReadFreq() : 0; lisMode = own.Cat != null && own.Cat.CanMode ? own.Cat.ReadMode() : null; }
+            if (!own.Tune(N(c, "mhz"))) { string te = own.TuneError; if (listenAt.Length == 0) own.Free(); throw new Exception("The radio wasn't tuned. " + Mask(te ?? "Check its CAT settings.")); } if (lisMode != null) own.Cat.DataMode(S(c, "mode") == "varafm" || (S(c, "mode") == "packet" && N(c, "mhz") > 28), lisMode, S(c, "sb") == "LSB");
             listenAt = Label(c); Say("Listening on " + listenAt + ". Nothing is being transmitted."); if (listenEnd != null) listenEnd.Dispose(); listenEnd = new Timer(_ => { try { Unlisten(); } catch (Exception qx) { Noticed.Note(qx); } }, null, 120000, Timeout.Infinite); Changed();
         }
         static void Unlisten()
         {
             if (listenAt.Length == 0) return; listenAt = ""; if (listenEnd != null) { listenEnd.Dispose(); listenEnd = null; }
-            try { if (lisOwn != null) { if (lisMode != null) lisOwn.Cat.Restore(lisMode); if (lisHome > 0) lisOwn.Tune(lisHome); } } catch (Exception qx) { Noticed.Note(qx); } Say("The radio is back where it was."); Changed();
+            try { if (lisOwn != null) { if (lisMode != null) lisOwn.Cat.Restore(lisMode); if (lisHome > 0) lisOwn.Tune(lisHome); } } catch (Exception qx) { Noticed.Note(qx); } finally { if (lisOwn != null) lisOwn.Free(); } Say("The radio is back where it was."); Changed();
         }
     }
 }

@@ -43,7 +43,7 @@ namespace CommsUnit
             string a = S(b, "action"); var l = loan;
             if (a == "testNet" && Devices.Fake) return AprsNet.Test(((System.Collections.IEnumerable)b["l"]).Cast<object>());
             if (a == "testPass" && Devices.Fake) { AprsNet.Pass(b, "test"); return new Dictionary<string, object>(); }
-            if (a == "testOne" && Devices.Fake) { string by; if (S(b, "heard").Length > 0) OneSender.Heard(S(b, "heard")); return new Dictionary<string, object> { { "how", OneSender.Pick(new List<Dictionary<string, object>> { (Dictionary<string, object>)b["st"] }, S(b, "hex"), S(b, "via"), out by) } }; }
+            if (a == "testOne" && Devices.Fake) { string by; if (S(b, "heard").Length > 0) { OneSender.Heard(S(b, "heard")); HeardBack.Heard(S(b, "heard"), null); } return new Dictionary<string, object> { { "how", OneSender.Pick(new List<Dictionary<string, object>> { (Dictionary<string, object>)b["st"] }, S(b, "hex"), S(b, "via"), out by) } }; }
             if (a == "share") { string c = S(b, "conn"), v = S(b, "share"); if (v != "off" && !Tunable(c)) throw new Exception("Only a radio that CommsUnit can tune (CAT) can be shared."); var d = Choices; d[c] = v; Settings.Set("lend", Program.Json.Serialize(d)); if (v == "off" && l != null && l.Conn == c) End(l, "The radio isn't shared any more."); Changed(); }
             else if (a == "allow" && l != null && l.State == "asking") ThreadPool.QueueUserWorkItem(_ => Grant(l));
             else if (a == "deny" && l != null && l.State == "asking") End(l, "They said not now."); else if (a == "stop" && l != null) End(l, "The station with the radio stopped it.");
@@ -71,7 +71,7 @@ namespace CommsUnit
                 if (l.State != "asking") return; l.State = "opening"; Changed(); if (!WlMail.TakeRadio()) throw new Exception("The station with the radio is using it."); l.Held = true;
                 l.Modem = DataLinks.Get(l.Conn + ":" + (l.Kind == "ardop" ? "ardop" : l.Kind.Substring(4))); if (l.Modem == null) throw new Exception("The modem there isn't set up."); if (l.Modem.Connected) throw new Exception("The modem there is in a session.");
                 if (!l.Modem.Ready) l.Modem.Open(() => loan != l); if (loan != l) { l.Modem.Release(); return; }
-                l.Own = DataLinks.OwnerOf(l.Conn);
+                l.Own = DataLinks.OwnerOf(l.Conn); if (l.Own != null) { var pe = l.Own.Hold(); if (pe != null) { l.Own = null; throw new Exception(DataLinks.PttOwner.Busy(pe) ? (OtherPrograms.Name ?? "Another program") + " is using the radio there." : "The radio there didn't open: " + pe); } }
                 if (l.Own != null && l.Own.CanTune)
                 {
                     if (l.Own.Cat != null) { l.Home = l.Own.Cat.ReadFreq(); if (l.Own.Cat.CanMode) l.Mode = l.Own.Cat.ReadMode(); } double hm = Connections.HomeMhz(l.Conn); if (hm > 0) l.Home = hm;
@@ -90,6 +90,7 @@ namespace CommsUnit
             {
                 try { if (l.Modem != null && l.Port > 0) { l.Modem.Hangup(); for (int i = 0; i < 40 && l.Modem.Connected; i++) Thread.Sleep(250); if (l.Modem.Connected) l.Modem.Send("ABORT"); l.Modem.EndProxy(); } if (l.Modem != null) l.Modem.Release(); } catch (Exception qx) { Noticed.Note(qx); }
                 try { if (l.Own != null && l.Own.CanTune) { if (l.Mode != null) l.Own.Cat.Restore(l.Mode); if (l.Home > 0) l.Own.Tune(l.Home); } } catch (Exception qx) { Noticed.Note(qx); }
+                if (l.Own != null) l.Own.Free();
                 if (l.Held) WlMail.FreeRadio(); if (was) OpLog.Add("lend", l.ToName + " finished with " + l.Modem.Name + (why.Length > 0 ? ": " + why : ""), 0, ""); Changed();
             });
         }
@@ -206,6 +207,35 @@ namespace CommsUnit
         }
     }
 
+    // 3.84.0: what became of an object sent by radio: which stations sent it, and who was heard repeating it, here or at a linked
+    // station. Hearing nothing back doesn't prove it wasn't repeated.
+    static class HeardBack
+    {
+        class Obj { public string From; public List<string> Outs; public long At; public Dictionary<string, long> By = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase); }
+        static readonly Dictionary<string, Obj> objs = new Dictionary<string, Obj>();
+        public static void Out(string name, string from, IEnumerable<string> outs) { lock (objs) { Obj o; if (!objs.TryGetValue(name, out o)) objs[name] = o = new Obj(); o.From = from; o.Outs = outs.Distinct().ToList(); o.At = Mono.Ms; } Links.MineDirty = true; }
+        static readonly System.Text.RegularExpressions.Regex Alias = new System.Text.RegularExpressions.Regex(@"^(WIDE|TRACE|RELAY|TEMP|ECHO|GATE|NOGATE|RFONLY|CQ)\d*(-\d+)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        // A packet heard by radio. station: the linked one that heard it, null for this one.
+        public static void Heard(string line, string station)
+        {
+            int c = line.IndexOf(':'), gt = line.IndexOf('>'); if (gt < 3 || c < gt || c + 11 > line.Length || line[c + 1] != ';') return; string name = line.Substring(c + 2, 9).TrimEnd();
+            lock (objs)
+            {
+                Obj o; if (!objs.TryGetValue(name, out o) || Mono.Ms - o.At > 600000 || !line.Substring(0, gt).Equals(o.From, StringComparison.OrdinalIgnoreCase)) return;
+                var path = line.Substring(gt + 1, c - gt - 1).Split(',').Skip(1).ToList(); var used = path.Take(path.FindLastIndex(x => x.EndsWith("*")) + 1).Select(x => x.TrimEnd('*')).ToList(); var ours = Links.StationCalls().Concat(new[] { Station.Call() ?? "" }).ToList();
+                var by = used.Where(x => !Alias.IsMatch(x) && !ours.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList(); if (by.Count == 0 && used.Any(x => Alias.IsMatch(x))) by.Add("a digipeater that gives no name");
+                if (by.Count == 0 && station != null && !o.Outs.Contains(station)) by.Add("=" + station);   // straight from the sender, at a linked station
+                foreach (var b in by) o.By[b] = Mono.Ms; if (by.Count == 0) return;
+            }
+            Links.MineDirty = true; Events.Publish(new Dictionary<string, object> { { "type", "heardBack" }, { "name", name } });
+        }
+        // For the card: how long ago, in ms, so a PC clock that's wrong doesn't matter
+        public static void Fill(Dictionary<string, object> x, string name)
+        {
+            lock (objs) { Obj o; if (!objs.TryGetValue(name, out o)) return; x["outs"] = o.Outs.ToList(); x["outAgo"] = Mono.Ms - o.At; x["reps"] = o.By.Where(b => b.Value >= o.At - 1000).OrderBy(b => b.Value).Select(b => b.Key).ToList(); x["repAgo"] = o.By.Count == 0 ? -1 : Mono.Ms - o.By.Values.Max(); }
+        }
+    }
+
     // Linked stations share their APRS radios (Jamie's rule). With one radio, everybody uses it. With several, a message or
     // an object goes out on each one that can't hear the others, and on one of those that can. For any number of stations:
     // each one either sends, or its radio hears one that does. In a chain where A hears B, B hears C and C hears D, one
@@ -246,7 +276,7 @@ namespace CommsUnit
         // The names of the stations it went out from; empty when no radio could take it. "" stands for this station.
         public static List<string> Send(string from, string path, string info)
         {
-            var res = new List<string>(); if (Demo.Playing || string.IsNullOrEmpty(from)) return res;
+            var res = new List<string>(); if (Demo.Playing || string.IsNullOrEmpty(from)) return res; var no = ObjectBeacons.NotByRadio(from); if (no != null) { Log.Write("Not sent by radio: " + no); return res; }
             var all = All(); var go = Pick(all).OrderBy(n => n.Id.Length).ToList(); var turn = Turns(go, all); int at = 0;   // this station's own radio takes the first turn
             foreach (var n in go)
             {
@@ -260,7 +290,7 @@ namespace CommsUnit
         public static void Pass(Dictionary<string, object> d, string origin)
         {
             string src = S(d, "src").ToUpperInvariant(), path = S(d, "path").ToUpperInvariant(), info = S(d, "info"), me = Station.Call() ?? "", why = null;
-            if (!Shared || !Here) why = "the APRS radio isn't available"; else if (!License.LooksAmateur(License.Base(src)) || me.Length == 0) why = "no callsign";
+            if (!Shared || !Here) why = "the APRS radio isn't available"; else if (!License.LooksAmateur(License.Base(src)) || me.Length == 0) why = "no callsign"; else if (ObjectBeacons.NotByRadio(src) != null || ObjectBeacons.NotByRadio(me) != null) why = ObjectBeacons.NotByRadio(src) ?? ObjectBeacons.NotByRadio(me);
             else if (info.Length < 2 || info.Length > 250 || ":;".IndexOf(info[0]) < 0 || info.IndexOfAny(new[] { '\r', '\n' }) >= 0 || !System.Text.RegularExpressions.Regex.IsMatch(path, @"^([A-Z0-9]{1,6}(-\d{1,2})?(,[A-Z0-9]{1,6}(-\d{1,2})?){0,3})?$")) why = "it couldn't be read";
             if (why != null) { Log.Write("Not sent for " + Links.NameOfPublic(origin) + ": " + why); return; }
             int turn; int.TryParse(S(d, "turn"), out turn); turn = Math.Max(0, Math.Min(12, turn)); string key = src + "|" + (info[0] == ';' && info.Length > 10 ? info.Substring(0, 10) : info);

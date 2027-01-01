@@ -81,6 +81,7 @@ namespace CommsUnit
         {
             var c = IsVia(via) ? Conn(IdOf(via)) : null; if (c == null) return false;
             string me = (Station.Call() ?? "").ToUpperInvariant(); if ((from ?? "").ToUpperInvariant() == me) from = CallOf(c);
+            var no = ObjectBeacons.NotByRadio(from); if (no != null) { Log.Write("Not sent on " + S(c, "name") + ": " + no); return false; }
             if (!Frame(IdOf(via), ObjectBeacons.Ax25(from, "APDW18", path ?? "", info), "a packet")) return false;
             Log.Write("Sent on " + S(c, "name") + ": " + from + ">APDW18" + (string.IsNullOrEmpty(path) ? "" : "," + path) + ":" + info);
             return true;

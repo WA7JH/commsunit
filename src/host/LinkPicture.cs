@@ -102,7 +102,7 @@ namespace CommsUnit
                 string n = J(o, "name"); if (string.IsNullOrEmpty(n) || J(o, "paused") == "1") continue;
                 string says = J(o, "lat") + "|" + J(o, "lon") + "|" + J(o, "sym") + "|" + J(o, "comment"); long sent = ObjectBeacons.SentAt(o), at; KeyValuePair<string, long> c;
                 lock (objChanged) { if (!objChanged.TryGetValue(n, out c)) objChanged[n] = c = new KeyValuePair<string, long>(says, sent > 0 ? sent : now); else if (c.Key != says) objChanged[n] = c = new KeyValuePair<string, long>(says, now); at = Math.Max(c.Value, sent); }
-                r.Add(new Dictionary<string, object> { { "n", n }, { "la", o["lat"] }, { "lo", o["lon"] }, { "sy", J(o, "sym") }, { "co", J(o, "comment") ?? "" }, { "v", J(o, "via") ?? "rf" }, { "e", L(o, "every") }, { "f", ObjectCall() ?? J(o, "from") ?? "" }, { "sent", sent }, { "at", at }, { "nc", J(o, "nc") == "1" } });
+                r.Add(new Dictionary<string, object> { { "n", n }, { "la", o["lat"] }, { "lo", o["lon"] }, { "sy", J(o, "sym") }, { "co", J(o, "comment") ?? "" }, { "v", J(o, "via") ?? "rf" }, { "e", L(o, "every") }, { "f", ObjectCall() ?? J(o, "from") ?? "" }, { "sent", sent }, { "at", at }, { "nc", J(o, "nc") == "1" } }); HeardBack.Fill(r[r.Count - 1], n);
             }
             foreach (var a in AcBeacons.List())
             {
@@ -116,7 +116,7 @@ namespace CommsUnit
             lock (mineGate)
             {
                 MineDirty = false; mineAt = Mono.Ms; var l = MyList(); long t = Jobs.Now();
-                string sig = Program.Json.Serialize(l.Select(x => new[] { J(x, "n"), J(x, "h"), J(x, "la"), J(x, "lo"), J(x, "sy"), J(x, "co"), J(x, "v"), J(x, "e"), J(x, "f") })), times = string.Join(",", l.Select(x => J(x, "sent")));
+                string sig = Program.Json.Serialize(l.Select(x => new[] { J(x, "n"), J(x, "h"), J(x, "la"), J(x, "lo"), J(x, "sy"), J(x, "co"), J(x, "v"), J(x, "e"), J(x, "f") })), times = string.Join(",", l.Select(x => J(x, "sent") + (x.ContainsKey("reps") ? "r" + string.Join("+", (List<string>)x["reps"]) : "")));
                 bool changed = sig != mineSig; if (!changed && l.Count == 0) return;
                 if (!changed && (times == mineTimes || !now && Mono.Ms - mineFullAt < 60000) && Mono.Ms - mineFullAt < 3600000) { if (times != mineTimes) MineDirty = true; return; }   // the times alone go once a minute at most
                 foreach (var x in l) { long s = L(x, "sent"); x["sent"] = s > 0 ? Math.Max(0, t - s) : -1; x["at"] = Math.Max(0, t - L(x, "at")); }   // how long ago
@@ -130,7 +130,7 @@ namespace CommsUnit
             long ts = L(env, "ts");
             return (d["list"] as System.Collections.IEnumerable ?? new object[0]).Cast<object>().OfType<Dictionary<string, object>>().Select(x =>
             {
-                var y = new Dictionary<string, object>(x); long s = L(x, "sent"); y["sent"] = s < 0 ? 0 : ts - s; y["at"] = ts - L(x, "at"); y["from"] = J(env, "on") ?? ""; y["fid"] = J(env, "o") ?? ""; return y;
+                var y = new Dictionary<string, object>(x); long s = L(x, "sent"); y["sent"] = s < 0 ? 0 : ts - s; y["at"] = ts - L(x, "at"); y["from"] = J(env, "on") ?? ""; y["fid"] = J(env, "o") ?? ""; if (y.ContainsKey("outAgo")) { y["outAt"] = ts - L(x, "outAgo"); y["repAt"] = ts - L(x, "repAgo"); } return y;
             }).ToList();
         }
         static List<Dictionary<string, object>> Lists() { lock (store) return store.Values.Where(x => J(x, "k") == "mine" && J(x, "o") != MyId).ToList(); }
@@ -150,7 +150,7 @@ namespace CommsUnit
         public static Dictionary<string, object> ToAprs()
         {
             var live = new HashSet<string>(LiveStations().Select(x => J(x, "id")));
-            var l = MyList(); foreach (var x in l) { x["me"] = true; x["from"] = MyName; }
+            var l = MyList(); foreach (var x in l) { x["me"] = true; x["from"] = MyName; if (x.ContainsKey("outAgo")) { x["outAt"] = Jobs.Now() - L(x, "outAgo"); x["repAt"] = Jobs.Now() - L(x, "repAgo"); } }
             l.AddRange(Lists().Where(x => live.Contains(J(x, "o"))).SelectMany(ListOf));
             List<string> maps; lock (store) maps = store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).Where(x => x != null && J(x, "kill") != "True" && J(x, "pubVia") == "map").Select(x => J(x, "name")).ToList();
             return new Dictionary<string, object> { { "items", l }, { "maps", maps } };

@@ -971,8 +971,15 @@ const TOAPRS = {
   say(o, name){
     const how = /^c:/.test(o.v) ? 'by radio' : {is:'to APRS-IS', both:'by radio and to APRS-IS'}[o.v] || 'by radio';
     return (name ? 'As <b>' + esc(o.n) + '</b>, sent by ' : 'Sent by ') + this.who(o) + (o.f ? ' as ' + esc(o.f) : '') + ', ' + how + (+o.e ? ', every ' + o.e + ' min' : ', only when saved')
-      + ` <span class="pp-u">${+o.sent ? 'last sent ' + fmtTime(+o.sent) : 'not sent yet'}</span>`;
+      + ` <span class="pp-u">${+o.sent ? 'last sent ' + fmtTime(+o.sent) : 'not sent yet'}</span>` + this.back(o);
   },
+  // 3.84.0: which stations' radios sent it, and who was heard repeating it. Nothing heard isn't proof that nobody did.
+  back(o){
+    if (!(o.outs || []).length || o.v === 'is') return '';
+    const r = o.reps || [], by = r.filter(x => x[0] !== '='), at = r.filter(x => x[0] === '=').map(x => x.slice(1)), t = fmtTime(+o.repAt);
+    return `<br>Sent from: ${o.outs.map(esc).join(', ')}<br>${by.length ? 'Repeated by: ' + by.map(esc).join(', ') + ' <span class="pp-u">' + t + '</span>' : at.length ? 'Heard at: ' + at.map(esc).join(', ') + ' <span class="pp-u">' + t + '</span>, not repeated yet' : 'Repeated by: not heard back yet'}`;
+  },
+  onHeard(name){ const k = 'obj:' + name, m = MAP.marks && MAP.marks[k]; if (m && m.isPopupOpen()) this.open(k); },
   // what goes in the "To APRS" row; '' for no row. own: this station's own words for an aircraft or a ship it's set to send
   row(e, own){
     if (e.ac || e.ship) { const id = e.ship ? 'S:' + e.mmsi : e.hex; return [own || ''].concat(this.items.filter(o => o.h === id && !o.me).map(o => this.say(o, true))).filter(Boolean).join('<br>'); }

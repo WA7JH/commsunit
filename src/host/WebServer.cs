@@ -519,6 +519,7 @@ namespace CommsUnit
                                 else if (a == "send") res = Agw.Send(Str(b, "id"), Str(b, "text"));
                                 else if (a == "disconnect") res = Agw.Disconnect(Str(b, "id"));
                                 else if (a == "forget") res = Agw.Forget(Str(b, "id"));
+                                else if (a == "ssid") res = Agw.SetSsid(Str(b, "ssid"));
                                 else if (a == "open") { ThreadPool.QueueUserWorkItem(_ => { try { Agw.Link(); } catch (Exception qx) { Noticed.Note(qx); } }); res = new Dictionary<string, object> { { "ok", true } }; }
                                 else if (a == "accept") res = Agw.SetAccept(Str(b, "on") == "True" || Str(b, "on") == "true");
                                 else if (a == "testPort") { Agw.Port = rp; Agw.Reset(); res = new Dictionary<string, object> { { "ok", true } }; }
@@ -971,7 +972,7 @@ namespace CommsUnit
                         }
                     case "/api/chat":
                         {
-                            if (r.Method == "POST") { var b = Body(r); SendJson(s, Links.SendChat(Str(b, "to"), Str(b, "text"))); return; }
+                            if (r.Method == "POST") { var b = Body(r); if (Str(b, "action") == "delete") { Links.DeleteChat(Str(b, "id"), Str(b, "thread")); SendJson(s, new Dictionary<string, object> { { "ok", true } }); return; } SendJson(s, Links.SendChat(Str(b, "to"), Str(b, "text"))); return; }
                             SendJson(s, new Dictionary<string, object> { { "list", Links.ChatLog() }, { "me", Links.MyId } }); return;
                         }
                     case "/api/links":
@@ -1034,7 +1035,7 @@ namespace CommsUnit
                                         if (v.Ready) v.Connect(to);
                                         else if (!v.OnDemand) throw new Exception("That modem isn't running.");
                                         else if (!v.CanOpen) throw new Exception(v.Label + " isn't installed (or CommsUnit can't find it).");
-                                        else ThreadPool.QueueUserWorkItem(_ => { try { v.Open(null); v.Connect(to); } catch (Exception ex) { Events.Publish(new Dictionary<string, object> { { "type", "toast" }, { "text", ex.Message }, { "error", true } }); } });
+                                        else { var po = DataLinks.OwnerOf(v.ConnId); var pe = po != null && po.Lazy ? po.Open() : null; if (pe != null) throw new Exception(DataLinks.PttOwner.Busy(pe) ? (OtherPrograms.Name ?? "Another program") + " is using the radio. Close it first." : "The radio's port didn't open: " + pe); ThreadPool.QueueUserWorkItem(_ => { try { v.Open(null); v.Connect(to); } catch (Exception ex) { Events.Publish(new Dictionary<string, object> { { "type", "toast" }, { "text", ex.Message }, { "error", true } }); } }); }
                                     }
                                     else if (act == "disconnect") v.Disconnect();
                                     else if (act == "listen") { v.ListenWanted = Str(b, "on") != "false"; v.Listen(v.ListenWanted); }

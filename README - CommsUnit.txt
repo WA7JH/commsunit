@@ -1017,6 +1017,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.84.0
+---------------------
+- WSJT-X can have your radio: CommsUnit opens an Icom, Kenwood or Yaesu only for a call and lets
+  go after it. If another program has the radio, your call waits, and Close WSJT-X and call
+  closes it for you. Scheduled calls wait too. A radio that listens all the time for APRS,
+  packet or VARA calls stays with CommsUnit.
+- An APRS object's window says whose radio sent it, and which digipeater repeated it and when,
+  or that nothing was heard back yet.
+- CommsUnit chat: delete a message or a conversation. One you wrote is deleted at every linked
+  CommsUnit with 3.84.0 or newer. Chat is now really kept 7 days; older messages are deleted.
+- SHARES: CommsUnit asks an Icom radio where it can transmit, without transmitting, and marks
+  the channels outside that.
+- The packet terminal can have its own SSID.
+- An SSID above 15 is refused for anything that goes out by radio, with the reason. It used to
+  go out as another number: -20 as -4.
+
 What's new in 3.83.0
 ---------------------
 - GPS on a Pi SkyHarbor Feeder: the GPS window shows the sky from a GPS plugged into your Pi,

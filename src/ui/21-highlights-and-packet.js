@@ -63,6 +63,9 @@ const PT = {
   render(){
     const st = this.st || {}, ss = st.sessions || [];
     $('#ptMe').textContent = st.call || 'your call'; $('#ptAccept').checked = !!st.accept;
+    // 3.84.0: the terminal's own SSID, the same as APRS until it's changed
+    const sv = $('#ptSsid'), base = String(st.aprsCall || '').split('-')[0], sk = st.aprsCall + '|' + st.ssid; if (sv.dataset.k !== sk && document.activeElement !== sv) { sv.dataset.k = sk; sv.innerHTML = `<option value="">Same as APRS${st.aprsCall ? ' (' + esc(st.aprsCall) + ')' : ''}</option>` + [...Array(16).keys()].map(n => `<option value="${n}">${esc(base || 'Your call')}${n ? '-' + n : ''}</option>`).join(''); sv.value = st.ssid || ''; }
+    sv.disabled = ss.some(s => s.state !== 'closed'); sv.title = sv.disabled ? 'Disconnect first. The callsign can\'t change during a connection.' : '';
     // 3.32: each radio port shows as its connection's name; connections for Packet come first
     // 3.63.2: always shown, so it's clear which radio a call uses; one that isn't ready says why
     const ports = (st.radioPorts || []).slice().sort((a, b) => (b.packet ? 1 : 0) - (a.packet ? 1 : 0) || a.n - b.n);
@@ -121,6 +124,7 @@ $('#ptSend').onclick = () => { const t = $('#ptIn').value; $('#ptIn').value = ''
 document.querySelectorAll('.ptcmd').forEach(b => b.onclick = () => PT.send(b.dataset.c));
 $('#ptBye').onclick = async () => { const s = PT.sess(PT.cur); if (s) try { await api('/api/agw', {action:'disconnect', id:s.id}); } catch(e){ toast(e.message, true); } };
 $('#ptSave').onclick = () => PT.save();
+$('#ptSsid').onchange = async () => { const v = $('#ptSsid'); try { const r = await api('/api/agw', {action:'ssid', ssid:v.value}); v.blur(); PT.onState(r.state); toast('The packet terminal uses ' + r.state.call + ' now.'); } catch(e){ v.dataset.k = ''; v.blur(); PT.render(); toast(e.message, true); } };
 $('#ptAccept').onchange = async () => { try { const r = await api('/api/agw', {action:'accept', on:$('#ptAccept').checked}); PT.onState(r.state); toast($('#ptAccept').checked ? 'Stations can connect to ' + (PT.st.call || 'you') + ' now.' : 'Incoming connections are off.'); } catch(e){ $('#ptAccept').checked = false; toast(e.message, true); } };
 $('#ptTabs').addEventListener('click', async e => {
   const f = e.target.closest('[data-forget]'); if (f) { e.stopPropagation(); try { const r = await api('/api/agw', {action:'forget', id:f.dataset.forget}); delete PT.lines[f.dataset.forget]; await PT.load(); } catch(x){ toast('Couldn\'t remove it: ' + x.message, true); } return; }

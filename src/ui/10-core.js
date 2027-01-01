@@ -147,6 +147,8 @@ function connectEvents(){
     if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }
+    if (ev.type === 'heardBack'){ TOAPRS.onHeard(ev.name); return; }
     if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
     if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }
@@ -231,6 +233,8 @@ function connectEvents(){
     else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     else if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    else if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }
+    else if (ev.type === 'heardBack'){ TOAPRS.onHeard(ev.name); return; }
     else if (ev.type === 'gateway'){ GW.onEvent(ev); return; }
     else if (ev.type === 'hostAct'){ HOSTCHIP.act(ev); return; }
     else if (ev.type === 'objLog'){ LOGV.onEntry(ev.entry); return; }

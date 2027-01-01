@@ -101,6 +101,29 @@ namespace CommsUnit
         // 3.77.0: SHARES mail has a call sign, password and mailbox of its own. While a SHARES session runs, its thread uses these.
         public class Box { public string Call, Pw, Dir, Ch; public bool Lsb; }
         public class NoTxException : Exception { public NoTxException(string m) : base(m) { } }
+        // 3.84.0: another program has the radio. A call nobody clicked isn't made: it's tried again each minute.
+        class PortBusyException : Exception { public PortBusyException(string m) : base(m) { } }
+        static volatile Dictionary<string, object> portWait; public static Dictionary<string, object> PortWait { get { return portWait; } }   // the call that's waiting for the radio: who has it
+        static string ConnName(string id) { return Connections.List().Where(c => Connections.S(c, "id") == id).Select(c => Connections.S(c, "name")).FirstOrDefault() ?? "the radio"; }
+        static string BusyText(string conn) { var o = OtherPrograms.Name; return (o ?? "Another program") + " is using " + ConnName(conn); }
+        // Takes the radio for a call, waiting while another program has it
+        static void TakePort(DataLinks.PttOwner own, string conn)
+        {
+            string e = own.Hold(); if (e == null) return; if (!DataLinks.PttOwner.Busy(e)) { Log.Write("Connection " + ConnName(conn) + ": the radio's port didn't open: " + e); throw new NoTxException("The radio's port (" + own.Port + ") didn't open, so nothing was sent: " + e); }
+            string said = null;
+            try
+            {
+                while (true)
+                {
+                    string t = BusyText(conn); if (t != said) { said = t; portWait = new Dictionary<string, object> { { "text", t }, { "prog", OtherPrograms.Name ?? "" }, { "radio", ConnName(conn) } }; WlSession.Add("me", t + ". The call starts when the radio is free."); Changed("session"); if (box_ != null) Events.Publish(new Dictionary<string, object> { { "type", "shares" } }); }
+                    for (int i = 0; i < 4; i++) { Thread.Sleep(250); CheckStop(); }
+                    e = own.Hold(); if (e == null) break; if (!DataLinks.PttOwner.Busy(e)) throw new NoTxException("The radio's port didn't open, so nothing was sent: " + e);
+                }
+                WlSession.Add("me", ConnName(conn) + " is free."); Thread.Sleep(Devices.Fake ? 100 : 1000);
+            }
+            finally { portWait = null; Changed("session"); if (box_ != null) Events.Publish(new Dictionary<string, object> { { "type", "shares" } }); }
+        }
+        static void CheckPort(Dictionary<string, object> path) { var own = path.ContainsKey("conn") ? DataLinks.OwnerOf(Str(path, "conn")) : null; if (own == null || !own.Lazy) return; var e = own.Hold(); if (e == null) own.Free(); else if (DataLinks.PttOwner.Busy(e)) throw new PortBusyException(BusyText(Str(path, "conn")) + ", so the call waits."); }
         [ThreadStatic] static Box box_; [ThreadStatic] static bool txAny, byHand;
         static string ConfigPath { get { return Path.Combine(box_ != null ? box_.Dir : Dir, "pat-config.json"); } }
         static string MboxRoot { get { return Path.Combine(box_ != null ? box_.Dir : Dir, "mailbox"); } }
@@ -523,6 +546,11 @@ namespace CommsUnit
                 case "stop":
                     if (!local) throw new Exception("Only the station running the Winlink session can stop it.");
                     return new Dictionary<string, object> { { "stopped", StopSession() } };
+                case "closeOther":   // 3.84.0: close WSJT-X and call: the call is already waiting for the radio
+                    {
+                        if (!local) throw new Exception("Only the station with the radio can do that."); var w = portWait; if (w == null) return "OK"; if (Str(w, "prog").Length == 0) throw new Exception("Close the program that uses the radio. The call starts by itself after that.");
+                        var why = OtherPrograms.Close(Str(w, "prog")); if (why != null) throw new Exception(why); return "OK";
+                    }
                 case "sendNow":
                     {
                         if (busy) return new Dictionary<string, object> { { "busy", true } };
@@ -631,7 +659,7 @@ namespace CommsUnit
             return new Dictionary<string, object> {
                 { "call", Call }, { "tacticals", Tacticals }, { "sendAs", SendAs }, { "auto", AutoMin }, { "hasPassword", Winlink.HasPassword },
                 { "pat", File.Exists(PatExe) }, { "patGone", !File.Exists(PatExe) && string.IsNullOrEmpty(Settings.Get("wlPatPath")) && !string.IsNullOrEmpty(Settings.Get("wlPatVer")) }, { "patPath", PatExe }, { "patVersion", Settings.Get("wlPatVer") ?? "" }, { "ownPat", !string.IsNullOrEmpty(Settings.Get("wlPatPath")) },
-                { "busy", busy }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "sessLog", WlSession.Lines() }, { "online", NetUp },
+                { "busy", busy }, { "portWait", portWait }, { "lastRun", lastRun }, { "lastOk", lastOk }, { "lastResult", lastResult }, { "sessLog", WlSession.Lines() }, { "online", NetUp },
                 { "holder", Links.MyNamePublic }, { "isNc", Links.IAmNcPublic }, { "ardop", Settings.Get("wlArdop") ?? "" }, { "paths", Paths() }, { "route", Route }, { "via", Via }, { "lastGws", LastGws(Paths()) }, { "approved", Settings.Get("wlApproved") ?? "" }, { "p2p", P2PPath }, { "listening", listener != null && !listener.HasExited }, { "aprsShare", RadioShare.Status() },
                 { "mps", Settings.Get("wlMps") == null ? null : Program.Json.DeserializeObject(Settings.Get("wlMps")) }, { "postOffice", Settings.Get("wlPostOffice") ?? "" },
                 { "fixed", Program.Json.DeserializeObject(Settings.Get("wlFixed") ?? "{}") }, { "willGo", WillGo() }, { "asking", asking }, { "nextTry", nextTry }, { "nextCheck", NextCheck() }, { "timerNo", TimerBlock() }, { "lastPath", lastPath }, { "unattended", Program.Unattended }, { "counts", Boxes.ToDictionary(b => b, b => (object)Count(b)) }, { "unread", UnreadCount() } };
@@ -1148,6 +1176,7 @@ namespace CommsUnit
             nextTry = 0;
             try { SendReceive("schedule", id, url, gw); }
             catch (StoppedException) { }
+            catch (PortBusyException ex) { if (lastResult != ex.Message) { Log.Write("Winlink: " + ex.Message); lastResult = ex.Message; Changed("session"); } return; }   // still due: tried again in a minute
             catch (Exception ex)   // one call each time round: no quick retries by radio
             {
                 Log.Write("Winlink: the timer's call to " + gw + " didn't work (" + ex.Message + ")"); lastResult = Blocked(ex.Message) ?? ex.Message;
@@ -1176,6 +1205,7 @@ namespace CommsUnit
                 SendReceive(why, Str(pick, "path"), Str(pick, "url"), Str(pick, "gw"));
                 attempt = 0; nextTry = 0; asking = null;
             }
+            catch (PortBusyException ex) { attempt++; nextTry = Jobs.Now() + 60000L; if (lastResult != ex.Message) { Log.Write("Winlink: " + ex.Message); lastResult = ex.Message; } Changed("session"); }   // another way next time, if there is one
             catch (StoppedException)   // stopped on purpose: no automatic retry until the next regular check
             {
                 nextTry = Jobs.Now() + Math.Max(15, AutoMin) * 60000L; asking = null;
@@ -1240,7 +1270,7 @@ namespace CommsUnit
         public static void FreeRadio() { busy = false; Changed("session"); }
         static string KindName(string k) { return k == "varahf" ? "VARA HF" : k == "varafm" ? "VARA FM" : k == "ardop" ? "ARDOP" : k; }
         // where a radio that's tuned by hand is now, if it says
-        static double DialMhz(Dictionary<string, object> path) { try { var own = path.ContainsKey("conn") ? DataLinks.OwnerOf(Str(path, "conn")) : null; return own != null && own.Cat != null && (own.Proto == "icom" || own.Proto == "kenwood" || own.Proto == "yaesu") ? own.Cat.ReadFreq() : 0; } catch (Exception qx) { Noticed.Note(qx); return 0; } }
+        static double DialMhz(Dictionary<string, object> path) { try { var own = path.ContainsKey("conn") ? DataLinks.OwnerOf(Str(path, "conn")) : null; if (own == null || own.Cat == null || (own.Proto != "icom" && own.Proto != "kenwood" && own.Proto != "yaesu") || own.Hold() != null) return 0; try { return own.Cat.ReadFreq(); } finally { own.Free(); } } catch (Exception qx) { Noticed.Note(qx); return 0; } }
         public static string GateText(Dictionary<string, object> g) { string w = Str(g, "why"); return w == "band" ? Str(g, "at") + " isn't an amateur frequency, so nothing was sent." : w == "class" ? Str(g, "at") + " needs " + Str(g, "need") + " class, and " + Operator.Name + " is " + Str(g, "cls") + ". Nothing was sent." : Str(g, "text"); }
         // For the window, before it connects: null, or what to ask
         static Dictionary<string, object> GateFor(string pathId, string url)
@@ -1309,7 +1339,8 @@ namespace CommsUnit
                 if (string.IsNullOrEmpty(gw)) gw = um.Groups[2].Value.ToUpperInvariant();
             }
             // 3.77.0: a frequency outside the amateur bands, or outside the operator's class. The window asks before it gets here.
-            bool byRadio = kind != "telnet" && kind != "po", over = false; string opId = null;
+            bool byRadio = kind != "telnet" && kind != "po", over = false; string opId = null; DataLinks.PttOwner held = null;
+            if (byRadio && !byHand && box_ == null) CheckPort(path);
             if (byRadio && box_ == null)
             {
                 var g = Operator.Gate(tuneMhz > 0 ? tuneMhz : DialMhz(path), KindName(kind));
@@ -1334,6 +1365,11 @@ namespace CommsUnit
                 if (path.ContainsKey("far") && tuneMhz <= 0) throw new Exception("Choose a gateway from the list: the station with the radio needs its frequency.");
                 WlSession.Start(gw, Call, kind, path.ContainsKey("aprs") ? "aprs" : Str(path, "conn"), vara);
                 WlSession.Add("me", "Calling " + gw + " by " + Str(path, "name") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : "") + ".");
+                if (path.ContainsKey("conn") && !path.ContainsKey("far") && !shared && DataLinks.OwnerOf(Str(path, "conn")) != null)
+                {
+                    var own = DataLinks.OwnerOf(Str(path, "conn")); if (own.Lazy) { TakePort(own, Str(path, "conn")); held = own; }
+                    if (tuneMhz <= 0 && box_ == null && !over) { var g = Operator.Gate(DialMhz(path), KindName(kind)); if (g != null && (!txAny || Str(g, "why") != "class")) throw new NoTxException(GateText(g)); }   // it couldn't be read before, while another program had the radio
+                }
                 if (vara != null && !shared)
                 {
                     if (!vara.Ready) { WlSession.Add("me", "Opening " + vara.Label + "…"); vara.Open(() => stopAsked); CheckStop(); }
@@ -1429,6 +1465,7 @@ namespace CommsUnit
                 if (wasMode != null) try { var e = tunedOwn.Cat.Restore(wasMode); if (e != null) { Log.Write("Winlink: " + e); WlSession.Add("err", "After the session " + e); } } catch (Exception qx) { Noticed.Note(qx); }
                 bool back = true;
                 if (tunedOwn != null && homeMhz > 0) try { back = tunedOwn.Tune(homeMhz); if (!back) Log.Write("Winlink: couldn't put the radio back on " + homeMhz.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " MHz: " + (tunedOwn.TuneError ?? "it didn't answer.")); } catch (Exception qx) { Noticed.Note(qx); }
+                if (held != null) held.Free();   // 3.84.0: other programs can have the radio again
                 ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(2000); try { StartListener(); } catch (Exception qx) { Noticed.Note(qx); } });
                 try { WlSession.Free(Str(path, "conn"), back); } catch (Exception qx) { Noticed.Note(qx); }
                 if (over) Operator.Over("");

@@ -183,12 +183,20 @@ const CHAT = {
     $('#chatBubbles').innerHTML = msgs.length ? msgs.map(e => {
       const acks = e.acks || [];
       const st = e.dir === 'out' ? (acks.length ? `<small class="ok">✓ Delivered${this.cur === '*' ? ' to ' + esc(acks.join(', ')) : ''}</small>` : '<small>Waiting for delivery</small>') : '';
-      return `<div class="bub${e.dir === 'out' ? ' me' : ''}">${e.dir === 'in' && this.cur === '*' ? `<b class="small">${esc(e.fromName)}</b><br>` : ''}${esc(e.text).replace(/\n/g, '<br>')}<small>${fmtTime(e.ts)}${e.dir === 'in' && e.fromCall ? ' · ' + esc(e.fromCall) : ''}</small>${st}</div>`; }).join('')
+      return `<div class="bub${e.dir === 'out' ? ' me' : ''}">${e.dir === 'in' && this.cur === '*' ? `<b class="small">${esc(e.fromName)}</b><br>` : ''}${esc(e.text).replace(/\n/g, '<br>')}<small>${fmtTime(e.ts)}${e.dir === 'in' && e.fromCall ? ' · ' + esc(e.fromCall) : ''}</small>${st}<button type="button" class="bdel" data-chatdel="${esc(e.id)}" title="Delete this message" aria-label="Delete this message">✕</button></div>`; }).join('')
       : '<div class="empty">No messages yet. A station that was off or out of reach for up to 7 days gets what it missed when it links again.</div>';
+    $('#chatClear').hidden = !msgs.length;
     const b = $('#chatBubbles'); b.scrollTop = b.scrollHeight;
   },
   open(k){ this.cur = k || '*'; this.markRead(this.cur); if (!this.loaded) this.load(); else this.render(); },
   onEntry(e){ if (this.list.some(x => x.id === e.id)) return; this.list.push(e); if ($('section[data-page="chat"]').classList.contains('on') && this.thread(e) === this.cur) this.markRead(this.cur); else if (e.dir === 'in') toast('Chat from ' + e.fromName + ': ' + e.text.slice(0, 80)); this.render(); },
+  // 3.84.0: a message you wrote is deleted at every linked CommsUnit; one from somebody else, or a whole conversation, only here
+  onGone(ids){ const n = this.list.length; this.list = this.list.filter(e => !ids.includes(e.id)); if (this.list.length !== n) this.render(); },
+  async del(id){
+    const e = id && this.list.find(x => x.id === id), who = this.cur === '*' ? 'everyone' : this.name(this.cur); if (id && !e) return;
+    if (!await ASK.yes(!id ? 'Delete the whole conversation with ' + who + '?\n\nIt\'s deleted on this CommsUnit only. The other stations keep theirs.' : e.dir === 'out' ? 'Delete this message for everyone?\n\nIt\'s deleted here and at every linked CommsUnit with 3.84.0 or newer. Somebody may have read it already.' : 'Delete this message?\n\nIt\'s deleted on this CommsUnit only.', 'Delete')) return;
+    try { await api('/api/chat', id ? {action:'delete', id} : {action:'delete', thread:this.cur}); await this.load(); } catch(x){ toast(x.message, true); }
+  },
   onAck(id, by){ const e = this.list.find(x => x.id === id); if (!e) return; e.acks = e.acks || []; if (!e.acks.includes(by)) e.acks.push(by); this.render(); },
   async send(){
     const t = $('#chatText').value.trim(); if (!t) return;
@@ -196,6 +204,8 @@ const CHAT = {
   }
 };
 $('#chatSend').onclick = () => CHAT.send();
+$('#chatClear').onclick = () => CHAT.del('');
+$('#chatBubbles').addEventListener('click', e => { const b = e.target.closest('[data-chatdel]'); if (b) CHAT.del(b.dataset.chatdel); });
 $('#chatText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); CHAT.send(); } });
 document.addEventListener('click', e => { const t = e.target.closest('[data-chatto]'); if (t) CHAT.open(t.dataset.chatto); });
 

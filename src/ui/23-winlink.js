@@ -133,7 +133,11 @@ var WLM = {
       bn.innerHTML = sh.manual ? `<b>APRS transmitting is paused.</b> ${s.busy ? 'Winlink is using ' + esc(sh.name || 'the radio') + '.' : 'Put ' + esc(sh.name || 'the radio') + ' back on ' + esc(Number(sh.freq || 144.39).toFixed(3)) + ' MHz, then'} ${s.busy ? '' : `<button class="btn sm" type="button" data-wlaprs>It's back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz</button>`}`
         : `<b>APRS transmitting is off.</b> ${esc(sh.held)} Put the radio back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz yourself or check its CAT connection, then <button class="btn sm" type="button" data-wlaprs>Try again</button>`; }
     else if (!s.remote && sh.quiet && s.busy) { bn.hidden = false; bn.className = 'note tip'; bn.innerHTML = `Winlink is using the APRS radio. Beacons, digipeating and igate transmit are off until the session ends and the radio is back on ${esc(Number(sh.freq || 144.39).toFixed(3))} MHz.`; }
+    if (!s.remote && s.portWait) { bn.hidden = false; bn.className = 'note warn'; bn.innerHTML = this.waitBox(s.portWait); }
   },
+  // 3.84.0: another program has the radio, such as WSJT-X: the call waits, or that program is closed for it
+  waitBox(w){ return `<b>${esc(w.text)}.</b> Your call starts by itself when the radio is free. ${w.prog ? `<button class="btn sm primary" type="button" data-wlclose>Close ${esc(w.prog)} and call</button>` : 'Close that program, or wait.'}`; },
+  async closeOther(b){ const w = (this.st && this.st.portWait) || (SHR.st && SHR.st.portWait); if (!w) return; if (!await ASK.yes('Close ' + w.prog + ' and call?\n\nIf it\'s transmitting, let it finish first.', 'Close it')) return; b.disabled = true; try { await this.call('closeOther'); } catch(e){ toast(e.message, true); } if (b.isConnected) b.disabled = false; },
   // 3.49.0: Connect every, and when the next one is
   timer(){
     const s = this.st, box = $('#wlTimer'), v = $('#wlEvery'), x = $('#wlNext'); if (!box) return;
@@ -509,3 +513,4 @@ $('#fmPane').addEventListener('click', async e => {
   else if (t.dataset.addrows) FORMS.addRows(t.dataset.addrows, 5);
   else if (t.dataset.addnow) { const f = FORMDEFS[FORMS.cur.type].fields.find(x => x.k === t.dataset.addnow), n = new Date(); FORMS.addRows(f.k, 1, f.cols.map((c, i) => i === f.now ? (f.tm ? n.toTimeString().slice(0, 5) : localDay(n) + ' ' + n.toTimeString().slice(0, 5)) : '')); }
 });
+document.addEventListener('click', e => { const b = e.target.closest('[data-wlclose]'); if (b) WLM.closeOther(b); });

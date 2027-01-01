@@ -50,7 +50,7 @@ namespace CommsUnit
         public string Protocol, Port; public int Baud = 115200, Channel = 0; byte Civ = 0x94;
         public string CivHex { get { return Civ.ToString("X2"); } }
         public void SetCiv(string hex) { int a; if (!string.IsNullOrEmpty(hex) && int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out a)) Civ = (byte)a; }
-        System.IO.Ports.SerialPort sp; Stream fakeOut; System.Threading.Timer keepAlive;
+        System.IO.Ports.SerialPort sp; Stream fakeOut; bool again; System.Threading.Timer keepAlive;
         readonly object gate = new object(); bool keyed;
         static readonly System.Text.RegularExpressions.Regex PttLine = new System.Text.RegularExpressions.Regex(@"^\s*PTT\s+(\d+)\s*=\s*([01])\s*$");
 
@@ -93,7 +93,7 @@ namespace CommsUnit
         {
             try
             {
-                if (Devices.Fake && Port.StartsWith("file:")) fakeOut = new FileStream(Port.Substring(5), FileMode.Create, FileAccess.Write, FileShare.Read);
+                if (Devices.Fake && Port.StartsWith("file:")) { fakeOut = new FileStream(Port.Substring(5), again ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read); again = true; }
                 else
                 {
                     // 3.46.2: over USB the TH-D74/D75 ignores the PC until DTR and RTS are on (writes fail with "The semaphore
@@ -116,7 +116,7 @@ namespace CommsUnit
             {
                 Log.Write("CAT PTT open failed on " + Port + ": " + ex.Message);
                 Close();
-                return ex is UnauthorizedAccessException ? "the port is in use by another program" : ex.Message;
+                return ex is UnauthorizedAccessException ? DataLinks.PttOwner.InUse : ex.Message;
             }
         }
 
@@ -477,6 +477,37 @@ namespace CommsUnit
                 }
             }
             catch (Exception ex) { TuneError = ex.Message; return 0; }
+        }
+
+        // 3.84.0: where an Icom says it can transmit, in MHz, read without transmitting (1E 00: how many ranges, 1E 01: each one's
+        // edges). null when it doesn't say.
+        public List<double[]> TxRanges()
+        {
+            if (Devices.Fake) { var t = Settings.Get("testTxRanges"); return string.IsNullOrEmpty(t) ? null : t.Split(',').Select(x => x.Split('-').Select(y => double.Parse(y, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToList(); }
+            if (Protocol != "icom" || sp == null || !sp.IsOpen) return null;
+            lock (gate)
+                try
+                {
+                    var n = IcomAsk(3, 0x1E, 0x00); if (n == null || n.Length < 3) return null; int count = (n[2] >> 4) * 10 + (n[2] & 15); var l = new List<double[]>();
+                    for (int i = 1; i <= count && i <= 40; i++) { var e = IcomAsk(14, 0x1E, 0x01, (byte)(i / 10 << 4 | i % 10)); if (e == null || e.Length < 14) return null; l.Add(new[] { Bcd(e, 3), Bcd(e, 9) }); }
+                    return l.Count > 0 && l.All(x => x[1] > x[0]) ? l : null;
+                }
+                catch (Exception ex) { Log.Write("CAT: the radio's transmit ranges couldn't be read: " + ex.Message); return null; }
+        }
+        static double Bcd(byte[] b, int at) { double v = 0, m = 1; for (int i = 0; i < 5; i++, m *= 100) v += ((b[at + i] >> 4) * 10 + (b[at + i] & 15)) * m; return v / 1e6; }
+        // One question and its answer: the command byte and what follows it, without the addresses
+        byte[] IcomAsk(int least, params byte[] q)
+        {
+            try { sp.DiscardInBuffer(); } catch (Exception qx) { Noticed.Note(qx); }
+            Write(new byte[] { 0xFE, 0xFE, Civ, 0xE0 }.Concat(q).Concat(new byte[] { 0xFD }).ToArray()); var buf = new List<byte>(); var until = Mono.Utc.AddMilliseconds(1000);
+            while (Mono.Utc < until)
+            {
+                int n = sp.BytesToRead; if (n > 0) { var tmp = new byte[n]; int got = sp.Read(tmp, 0, n); buf.AddRange(tmp.Take(got)); }
+                for (int i = 0; i + 5 < buf.Count; i++)
+                    if (buf[i] == 0xFE && buf[i + 1] == 0xFE && buf[i + 2] == 0xE0 && buf[i + 3] == Civ) { int end = buf.IndexOf(0xFD, i + 4); if (end < 0) break; if (buf[i + 4] == 0xFA) return null; if (buf[i + 4] == q[0]) { var r = buf.GetRange(i + 4, end - i - 4).ToArray(); return r.Length >= least ? r : null; } }
+                Thread.Sleep(30);
+            }
+            return null;
         }
 
         void Write(byte[] b)

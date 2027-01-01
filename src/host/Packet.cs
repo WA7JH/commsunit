@@ -976,11 +976,25 @@ namespace CommsUnit
         {
             public string ConnId, Method, Port, Proto; public int Baud; public string Civ; public int Channel = -1;
             System.IO.Ports.SerialPort sp; CatPtt cat; object holder; public long PacketUntil;
-            public string Open()
+            // 3.84.0: a radio that only makes calls is opened for a call and let go after it, so WSJT-X and others can have it in
+            // between. One that listens all the time (APRS, packet) keeps its port.
+            public bool Lazy; readonly object holdGate = new object(); int holds; bool isOpen;
+            public const string InUse = "the port is in use by another program";
+            public static bool Busy(string why) { return why == InUse; }
+            void MakeCat() { if (cat == null) { cat = new CatPtt { Protocol = Proto, Port = Port, Baud = Proto == "anytone" ? 115200 : Baud > 0 ? Baud : 19200 }; cat.SetCiv(Civ); } }
+            public void Later() { Lazy = true; MakeCat(); }   // what the radio can do is known without opening its port
+            public string Open() { lock (holdGate) { if (isOpen) return null; var e = OpenNow(); isOpen = e == null; return e; } }
+            // For a call, or for listening to a channel: null, or why the radio can't be used. Every Hold needs a Free.
+            public string Hold() { lock (holdGate) { var e = Open(); if (e == null) holds++; return e; } }
+            public void Free() { lock (holdGate) { if (holds > 0) holds--; if (holds == 0 && Lazy) Close(); } }
+            // Nobody holds it and no modem is open on this radio: let go
+            public void LetGo() { lock (holdGate) { if (Lazy && isOpen && holds == 0 && holder == null && !All().Any(v => v.ConnId == ConnId && (v.Ready || v.InUse))) Close(); } }
+            string OpenNow()
             {
                 try
                 {
-                    if (Method == "cat") { cat = new CatPtt { Protocol = Proto, Port = Port, Baud = Proto == "anytone" ? 115200 : Baud > 0 ? Baud : 19200 }; cat.SetCiv(Civ); return cat.Open(); }
+                    if (Devices.Fake && File.Exists(Path.Combine(Program.AppDataDir, "port-busy.txt"))) return InUse;   // for the checks
+                    if (Method == "cat") { MakeCat(); return cat.Open(); }
                     if (Method == "rts" || Method == "dtr")
                     {
                         if (Devices.Fake) return null;
@@ -988,9 +1002,9 @@ namespace CommsUnit
                     }
                     return null;
                 }
-                catch (Exception ex) { return ex.Message; }
+                catch (Exception ex) { return ex is UnauthorizedAccessException ? InUse : ex.Message; }
             }
-            public void Close() { try { if (sp != null) sp.RtsEnable = sp.DtrEnable = false; } catch (Exception qx) { Noticed.Note(qx); } Serial.Drop(sp); sp = null; try { if (cat != null) cat.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
+            public void Close() { isOpen = false; try { if (sp != null) sp.RtsEnable = sp.DtrEnable = false; } catch (Exception qx) { Noticed.Note(qx); } Serial.Drop(sp); sp = null; try { if (cat != null) cat.Close(); } catch (Exception qx) { Noticed.Note(qx); } }
             public bool CanTune { get { return cat != null && cat.CanTune; } }
             public bool Tune(double mhz) { return cat != null && cat.Tune(mhz); }
             public string TuneError { get { return cat == null ? null : cat.TuneError; } }
@@ -998,6 +1012,7 @@ namespace CommsUnit
             // who: the VARA link or "dw" (Dire Wolf's packet channel). While one holds the radio the other is refused.
             public bool Key(object who, bool on)
             {
+                if (on && Lazy) { var e = Open(); if (e != null) { Log.Write("The radio wasn't keyed: " + e); return false; } }
                 lock (this)
                 {
                     if (on && holder != null && holder != who) return false;
@@ -1084,7 +1099,8 @@ namespace CommsUnit
             int bd; int.TryParse(Connections.S(c, "catBaud"), out bd); owner.Baud = bd;
             if (owner.Method == "rts" || owner.Method == "dtr" || owner.Method == "cat")
             {
-                var err = owner.Open(); if (err != null) Log.Write("Connection " + nm + ": push to talk on " + owner.Port + " failed: " + err);
+                bool calls = owner.Method == "cat" && (owner.Proto == "icom" || owner.Proto == "kenwood" || owner.Proto == "yaesu") && !Connections.Has(c, "packet") && !KeepVara(c);
+                string err = null; if (calls) owner.Later(); else err = owner.Open(); if (err != null) Log.Write("Connection " + nm + ": push to talk on " + owner.Port + " failed: " + err);
                 lock (links) owners.Add(owner);
             }
             var ptt = owner.Method == "vox" || owner.Method == "" ? null : owner;
@@ -1157,6 +1173,7 @@ namespace CommsUnit
             long now = Mono.Ms; List<PttOwner> os; lock (links) os = owners.ToList();
             foreach (var a in All().OfType<ArdopLink>()) a.Watch();
             foreach (var v in All().Where(x => x.OnDemand && x.Ready && !x.InUse && now - x.LastUse > 60000)) v.Release();   // after a station call
+            foreach (var o in os) o.LetGo();
             foreach (var o in os)
                 if (o.PacketUntil > 0 && now > o.PacketUntil)
                 {
@@ -1819,9 +1836,22 @@ namespace CommsUnit
             return main || backs;
         }
         static bool EnsureBacks() { bool any = false; foreach (var bk in Backs()) if (EnsureBack(bk)) any = true; return any; }
+        // 3.84.0: the terminal's own SSID: empty is the same as APRS, otherwise 0 to 15
+        public static string Me { get { string c = Station.Call(), s = Settings.Get("termSsid"); int n; return string.IsNullOrEmpty(c) || string.IsNullOrEmpty(s) || !int.TryParse(s, out n) ? c : License.Base(c) + (n > 0 ? "-" + n : ""); } }
+        public static Dictionary<string, object> SetSsid(string v)
+        {
+            v = (v ?? "").Trim(); int n; if (v.Length > 0 && (!int.TryParse(v, out n) || n < 0 || n > 15)) return Err("The SSID is 0 to 15.");
+            lock (sessions) if (sessions.Values.Any(s => s.State != "closed")) return Err("Disconnect first. The callsign can't change during a connection.");
+            Settings.Set("termSsid", v.Length > 0 ? v : null); Register(); foreach (var b in Backs()) RegisterBack(b); Push(null); return new Dictionary<string, object> { { "ok", true }, { "state", State(false) } };
+        }
+        static void RegisterBack(Back b)
+        {
+            string me = Me; if (string.IsNullOrEmpty(me) || b.ns == null || b.Reg == me) return;
+            try { if (b.Reg.Length > 0) Write(b.Base, 'x', 0, b.Reg, "", null); Write(b.Base, 'X', 0, me, "", null); b.Reg = me; } catch (Exception qx) { Noticed.Note(qx); }
+        }
         static void Register()
         {
-            string me = Station.Call(); if (string.IsNullOrEmpty(me) || registered == me) return;
+            string me = Me; if (string.IsNullOrEmpty(me) || registered == me) return;
             try { if (ns != null) { if (registered.Length > 0) Write(0, 'x', 0, registered, "", null); Write(0, 'X', 0, me, "", null); registered = me; } } catch (Exception qx) { Noticed.Note(qx); }
         }
         public static void Reset() { lock (gate) { try { if (cli != null) cli.Close(); } catch (Exception qx) { Noticed.Note(qx); } cli = null; ns = null; registered = ""; } lock (radioPorts) radioPorts.RemoveAll(r => Convert.ToInt32(r["n"]) < 10); lock (sessions) foreach (var s in sessions.Values) if (s.RadioPort < 10 && s.State != "closed") { s.State = "closed"; s.Ended = Jobs.Now(); Line(s, "sys", "*** Link to Dire Wolf closed"); } Push(null); }
@@ -1869,8 +1899,7 @@ namespace CommsUnit
                 catch (Exception e) { b.cli = null; b.ns = null; b.Err = "Couldn't reach Dire Wolf's AGW port: " + e.Message; return false; }
             }
             try { Write(b.Base, 'G', 0, "", "", null); } catch (Exception qx) { Noticed.Note(qx); }
-            string me = Station.Call();
-            if (!string.IsNullOrEmpty(me)) try { Write(b.Base, 'X', 0, me, "", null); b.Reg = me; } catch (Exception qx) { Noticed.Note(qx); }
+            RegisterBack(b);
             return true;
         }
         // 3.64.0: a reader belongs to one link. A link that had already been replaced used to take the new one down with it, and the radio
@@ -1971,7 +2000,7 @@ namespace CommsUnit
             if (port < 0) return Err("That radio isn't ready yet.");
             if (!callRe.IsMatch(to)) return Err("Type the call to connect to, for example W7XYZ-1.");
             if (digis.Count > 7 || digis.Any(d => !callRe.IsMatch(d))) return Err("Via: up to 7 calls, separated by commas or spaces.");
-            string me = Station.Call(); if (string.IsNullOrEmpty(me)) return Err("Set your callsign in Configuration first.");
+            string me = Me; if (string.IsNullOrEmpty(me)) return Err("Set your callsign in Configuration first."); if (ObjectBeacons.NotByRadio(me) != null) return Err(ObjectBeacons.NotByRadio(me));
             if (!Ensure()) return Err(lastError);
             Register();
             Sess s; string k = Key(port, to, me);
@@ -2040,7 +2069,7 @@ namespace CommsUnit
                 int ag; string why; bool rdy = DataLinks.PacketReady(id, out ag, out why);
                 rp.Add(new Dictionary<string, object> { { "n", bs >= 0 ? bs : --none }, { "name", Connections.S(c, "name") }, { "packet", true }, { "aprs", false }, { "off", rdy || why.Length == 0 ? "getting ready" : why } });
             }
-            return new Dictionary<string, object> { { "v", v }, { "agwPort", Port }, { "linked", up }, { "tnc", Jobs.TncRunning }, { "call", Station.Call() ?? "" }, { "accept", Accept }, { "radioPorts", rp }, { "sessions", ss }, { "error", lastError } };
+            return new Dictionary<string, object> { { "v", v }, { "agwPort", Port }, { "linked", up }, { "tnc", Jobs.TncRunning }, { "call", Me ?? "" }, { "ssid", Settings.Get("termSsid") ?? "" }, { "aprsCall", Station.Call() ?? "" }, { "accept", Accept }, { "radioPorts", rp }, { "sessions", ss }, { "error", lastError } };
         }
     }
 }
