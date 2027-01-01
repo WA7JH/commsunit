@@ -1069,6 +1069,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
 .traffic>h2{flex-wrap:wrap;gap:8px}
 /* 3.94.0: My maps */
 .mymrow{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.mymrow>div:first-child{flex:1;min-width:0}.mymrow .hint{display:block}.mymw{color:var(--warn)}.mymbar{height:10px;border-radius:5px;background:var(--well);overflow:hidden;margin-top:8px}.mymbar>div{height:100%;background:var(--accent)}.mymget{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px}#mymMap{height:420px;border-radius:10px;border:1px solid var(--line2)}.mymarea{display:block;width:100%;text-align:left;padding:10px 14px;margin:0 0 8px;border-radius:9px;border:2px solid var(--line2);background:var(--well);color:var(--ink);cursor:pointer;font:inherit}.mymarea b,.mymarea span{display:block}.mymarea span{font-size:13.5px;color:var(--muted)}.mymarea.on{border-color:var(--accent)}@media (max-width:900px){.mymget{grid-template-columns:minmax(0,1fr)}#mymMap{height:320px}.mymrow{flex-wrap:wrap}}
+.conn-card.rolled .lshare,.conn-card.rolled label:has([data-aprslink]){display:none!important}
 #cfBar .unsaved~#cfState{display:none}
 .wldgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}#wlDirect[hidden],.wlwrap[hidden]{display:none}#wlTabs{margin-bottom:12px}#wlTabs i{font-style:normal;font-size:12px;background:#3C7A12;color:#fff;border-radius:9px;padding:1px 8px;margin-left:4px}#wlTabs i[hidden]{display:none}
 .wldwho{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:6px}.wldwho button{text-align:left;background:var(--well);border:1px solid var(--line2);border-radius:10px;padding:10px 13px;color:var(--ink);cursor:pointer;font:inherit}.wldwho button b{display:block;font-size:14.5px}.wldwho button small{display:block;color:var(--muted);font-size:13px;margin-top:2px}.wldwho button[aria-pressed=true]{border-color:#69BE28;background:#1F3A24}
@@ -11081,6 +11082,7 @@ const MAP = {
     try { await this.load(); } catch(e){ $('#mapNote').textContent = 'The map component didn\'t load.'; return; }
     if (!this.map) {
       this.map = L.map('mapBox', {worldCopyJump:true, maxZoom:18}).setView(MY.lat!=null ? [MY.lat, MY.lon] : [47.6, -122.5], MY.lat!=null ? 9 : 7);
+      { const c = this.map.getContainer(), f = c.focus.bind(c); c.focus = () => f({preventScroll:true}); }   // a press on the map mustn't scroll the page under the pointer, or the click is lost
       this.applyView();
       this.makeCluster();
       const tiles = this.tiles = tileRetry(L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'})).addTo(this.map);
@@ -14376,7 +14378,7 @@ const EVT = {
     const el = this.el = document.createElement('div'); el.className = 'maplist evwin'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Events');
     el.innerHTML = '<div class="mlh" title="Drag to move"><b>Events</b><button type="button" class="mlx" title="Close" aria-label="Close events">×</button></div><div class="mlb"></div>'; $('#mapBox').appendChild(el);
     ['mousedown', 'dblclick', 'wheel', 'pointerdown', 'contextmenu'].forEach(x => el.addEventListener(x, e => e.stopPropagation()));
-    const note = document.createElement('div'); note.id = 'evNote'; note.setAttribute('role', 'status'); note.hidden = true; $('#mapBox').appendChild(note);
+    const note = document.createElement('div'); note.id = 'evNote'; note.setAttribute('role', 'status'); note.hidden = true; $('#mapBox').appendChild(note); ['mousedown', 'dblclick', 'pointerdown'].forEach(x => note.addEventListener(x, e => e.stopPropagation()));
     const hd = el.querySelector('.mlh'); hd.addEventListener('pointerdown', ev => { if (ev.target.closest('button')) return; const sx = ev.clientX, sy = ev.clientY, ox = el.offsetLeft, oy = el.offsetTop; hd.setPointerCapture(ev.pointerId); const mv = e2 => MLIST.place.call(this, ox + e2.clientX - sx, oy + e2.clientY - sy), up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); }; hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); ev.preventDefault(); });
     el.querySelector('.mlx').onclick = () => this.show(false); el.addEventListener('click', e => this.click(e)); el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); this.show(false); } if (e.key === 'Enter' && e.target.id === 'evName') this.save(); }); el.addEventListener('input', () => this.check());
     MAPTOOLS.add('mapEvtCtl', 'Events', 'Events: what belongs together, and showing only one', () => this.show(el.hidden)); this.all();
@@ -15340,7 +15342,8 @@ const LENDR = {
   cards(){
     const ap = $('#connList .conn-card[data-conn="aprs"] .cc-acts'); if (ap && !ap.parentNode.querySelector('[data-aprslink]')) { ap.insertAdjacentHTML('beforebegin', `<label class="check small" style="margin:8px 0"><input type="checkbox" data-aprslink data-nosave${this.aprs === false ? '' : ' checked'}> Linked CommsUnits can send APRS messages and objects through this radio</label>`); }
     ((this.st || {}).radios || []).forEach(r => {
-      const c = $(`#connList .conn-card[data-conn="${CSS.escape(r.conn)}"] .cc-acts`); if (!c || c.contains(document.activeElement) && document.activeElement.matches('[data-lshare]')) return; let s = c.querySelector('[data-lshare]');
+      const c = $(`#connList .conn-card[data-conn="${CSS.escape(r.conn)}"] .cc-acts`); if (!c) return; let s = c.parentNode.querySelector('[data-lshare]'); if (s && s === document.activeElement) return;   // it's above .cc-acts, not in it; being picked from: left alone
+     
       if (!s) { c.insertAdjacentHTML('beforebegin', `<label class="small lshare" style="display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap">Share with linked CommsUnits, for Winlink <select data-lshare="${esc(r.conn)}" style="width:auto" data-nosave><option value="off">Off</option><option value="ask">Ask me each time</option><option value="on">Allow</option></select>${r.can ? '' : '<span class="muted">Needs a radio that CommsUnit can tune (CAT).</span>'}</label>`); s = c.parentNode.querySelector('[data-lshare]'); }
       s.value = r.share; s.disabled = !r.can;
     });
