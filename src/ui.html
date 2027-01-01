@@ -571,7 +571,7 @@ section[data-page="map"]:fullscreen #mapBox{height:calc(100vh - 30px)}
 .ck{display:flex;flex-direction:column;color:var(--accent);font-family:var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.ck:not(.x){align-items:center}
 .ck b{font-size:26px;line-height:1.05;font-weight:700}.ck b small{font-size:13px;margin-left:3px}.ck span{font-size:14px;line-height:1.3;font-weight:700}
 .ck .utc{color:#fff}.ck.x{border-left:1px solid var(--line2);margin-left:10px;padding-left:12px}.ck.x b{font-size:20px;line-height:1.3}.ck.x span{font-size:13px;font-weight:500;color:var(--muted);max-width:110px;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:1000px){.top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.top .right{grid-column:2}.top #chipClock{grid-column:1/-1;grid-row:2;justify-self:center;max-width:100%}.clocks{flex-wrap:wrap;justify-content:center;row-gap:6px}}
+@media (max-width:860px){.top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.top .right{grid-column:2}.top #chipClock{grid-column:1/-1;grid-row:2;justify-self:center;max-width:100%}.clocks{flex-wrap:wrap;justify-content:center;row-gap:6px}}
 .clocks .car{color:var(--muted);font-size:13px;margin-left:8px}
 #clockMenu{position:fixed;z-index:1600;width:372px;max-width:calc(100vw - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.55);padding:14px}#clockMenu[hidden]{display:none}
 #clockMenu h2{font-size:15px;margin:0 0 4px}.ckrow{display:flex;align-items:center;gap:8px;min-height:42px;padding:6px 0;border-bottom:1px solid var(--line)}.ckrow .n{flex:1;min-width:0}.ckrow .n small{display:block;color:var(--muted);font-size:13px;line-height:1.35}
@@ -1048,7 +1048,7 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .geolog{max-height:220px;overflow:auto;font-size:13px;margin-top:6px}.geolog div{padding:4px 0;border-bottom:1px solid var(--line)}
 .leaflet-container.geopick{cursor:crosshair}
 /* 3.91.0: one status button, and Configuration in rows */
-.top .sub{display:none}#topChips .chip{padding:9px 15px;font-size:14px;color:#E6EDF5;background:var(--panel);border-color:var(--line2);min-height:38px}#topChips .nightbtn{padding:9px 12px}
+.top .sub{display:none!important}#topChips .chip{padding:9px 15px;font-size:14px;color:#E6EDF5;background:var(--panel);border-color:var(--line2);min-height:38px}#topChips .nightbtn{padding:9px 12px}
 #topChips .chip[hidden],#chipParts{display:none}
 #topChips .statbtn{border:2px solid #45D0B0;color:#7BE3CB;font-weight:700;cursor:pointer}#topChips .statbtn.prob{background:#F0B03C;border-color:#F0B03C;color:#1F1400}.stic{font-weight:800}
 #topChips .modebtn.inc{border-color:#FFB066;color:#FFC48A}
@@ -1065,6 +1065,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
 .cc-aprs{margin-top:8px;border-top:1px solid var(--line);padding-top:4px}.cc-aprs>div{display:flex;align-items:center;gap:10px;padding:4px 0}.cc-aprs b{flex:0 0 150px;font-size:13.5px}.cc-aprs span{flex:1;min-width:0;color:var(--muted);font-size:13.5px}.conn-card.rolled .cc-aprs{display:none}
 @media (max-width:900px){.cfgwrap{grid-template-columns:minmax(0,1fr)}.cfgnav .cfgitem span{display:none}.cfgnav .cfgitem{padding:8px 12px}}@media (max-width:620px){.bzrow{grid-template-columns:minmax(0,1fr)}.cc-aprs>div{flex-wrap:wrap}.cc-aprs b{flex-basis:100%}#topChips .chip{padding:8px 11px;font-size:13px;min-height:36px}}
 @media (max-width:620px){.fields,.fields.roomy{grid-template-columns:minmax(0,1fr)!important}.panel h2{flex-wrap:wrap}.panel h2 .act{max-width:100%;flex-wrap:wrap;margin-left:0}#connAdd{min-width:0!important;width:100%!important;max-width:100%}main .btn{white-space:normal}main .mono,main code{overflow-wrap:anywhere}main .tbl{display:block;overflow-x:auto}}
+@media (max-width:620px){#topChips .chip,#topChips .nightbtn{padding:5px 9px;font-size:13px;min-height:32px}.top .skyb{margin:-15px 0}}
 .traffic>h2{flex-wrap:wrap;gap:8px}
 #cfBar .unsaved~#cfState{display:none}
 .wldgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}#wlDirect[hidden],.wlwrap[hidden]{display:none}#wlTabs{margin-bottom:12px}#wlTabs i{font-style:normal;font-size:12px;background:#3C7A12;color:#fff;border-radius:9px;padding:1px 8px;margin-left:4px}#wlTabs i[hidden]{display:none}
@@ -8179,7 +8180,7 @@ const CFM = {
     box.innerHTML = show.slice(0, 20).map((h, i) => `<div class="panel cfg-rolled"><h2>${esc(h[4])}</h2><div class="cfg-sum">${esc(h[1].name)}${name(h) ? ': ' + esc(name(h)) : ''}</div><button class="btn sm cfg-open" type="button" data-cfghit="${i}">Open</button></div>`).join('');
     this.hits = show; if (go2 && show.length) this.openHit(0);
   },
-  openHit(i){ const h = this.hits[i]; if (!h) return; this.q = ''; $('#cfgFind').value = ''; this.show(h[1].id, true); this.openSection(h[4]); if (h[3] !== h[2]) setTimeout(() => { h[3].scrollIntoView({block:'center'}); h[3].classList.add('cfghit'); setTimeout(() => h[3].classList.remove('cfghit'), 1600); }, 50); },
+  openHit(i){ const h = this.hits[i]; if (!h) return; this.q = ''; $('#cfgFind').value = ''; this.show(h[1].id, true); this.openSection(h[4]); if (h[3] !== h[2]) setTimeout(() => { if (this.q || this.cur !== h[1].id) return; h[3].scrollIntoView({block:'center'}); h[3].classList.add('cfghit'); setTimeout(() => h[3].classList.remove('cfghit'), 1600); }, 50); },
   // Other CommsUnits is in the list only once linking is on, a station is paired, or one is being added.
   linked(){ const d = (typeof LINK !== 'undefined' && LINK.d) || {}; return !!(d.on || (d.peers || []).length || d.signedOff || (typeof LINK !== 'undefined' && LINK.want)); },
   status(){

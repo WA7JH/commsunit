@@ -1,5 +1,5 @@
 /* 3.91.0: one status button, and Configuration in rows */
-.top .sub{display:none}#topChips .chip{padding:9px 15px;font-size:14px;color:#E6EDF5;background:var(--panel);border-color:var(--line2);min-height:38px}#topChips .nightbtn{padding:9px 12px}
+.top .sub{display:none!important}#topChips .chip{padding:9px 15px;font-size:14px;color:#E6EDF5;background:var(--panel);border-color:var(--line2);min-height:38px}#topChips .nightbtn{padding:9px 12px}
 #topChips .chip[hidden],#chipParts{display:none}
 #topChips .statbtn{border:2px solid #45D0B0;color:#7BE3CB;font-weight:700;cursor:pointer}#topChips .statbtn.prob{background:#F0B03C;border-color:#F0B03C;color:#1F1400}.stic{font-weight:800}
 #topChips .modebtn.inc{border-color:#FFB066;color:#FFC48A}
@@ -16,6 +16,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
 .cc-aprs{margin-top:8px;border-top:1px solid var(--line);padding-top:4px}.cc-aprs>div{display:flex;align-items:center;gap:10px;padding:4px 0}.cc-aprs b{flex:0 0 150px;font-size:13.5px}.cc-aprs span{flex:1;min-width:0;color:var(--muted);font-size:13.5px}.conn-card.rolled .cc-aprs{display:none}
 @media (max-width:900px){.cfgwrap{grid-template-columns:minmax(0,1fr)}.cfgnav .cfgitem span{display:none}.cfgnav .cfgitem{padding:8px 12px}}@media (max-width:620px){.bzrow{grid-template-columns:minmax(0,1fr)}.cc-aprs>div{flex-wrap:wrap}.cc-aprs b{flex-basis:100%}#topChips .chip{padding:8px 11px;font-size:13px;min-height:36px}}
 @media (max-width:620px){.fields,.fields.roomy{grid-template-columns:minmax(0,1fr)!important}.panel h2{flex-wrap:wrap}.panel h2 .act{max-width:100%;flex-wrap:wrap;margin-left:0}#connAdd{min-width:0!important;width:100%!important;max-width:100%}main .btn{white-space:normal}main .mono,main code{overflow-wrap:anywhere}main .tbl{display:block;overflow-x:auto}}
+@media (max-width:620px){#topChips .chip,#topChips .nightbtn{padding:5px 9px;font-size:13px;min-height:32px}.top .skyb{margin:-15px 0}}
 .traffic>h2{flex-wrap:wrap;gap:8px}
 #cfBar .unsaved~#cfState{display:none}
 .wldgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}#wlDirect[hidden],.wlwrap[hidden]{display:none}#wlTabs{margin-bottom:12px}#wlTabs i{font-style:normal;font-size:12px;background:#3C7A12;color:#fff;border-radius:9px;padding:1px 8px;margin-left:4px}#wlTabs i[hidden]{display:none}

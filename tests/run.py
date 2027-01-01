@@ -589,7 +589,7 @@ def main(browser, a, b):
     def _():
         ev("()=>{go('map');WXS.d={on:true,obs:{at:Date.now(),tempC:5,wind:1,dir:200,rainToday:0,rainMin:0},pos:null};WXS.badge()}"); pa.wait_for_timeout(1300)
         assert pa.is_visible('#chipClock') and not pa.is_visible('#mapClock'), 'two clocks'
-        rain = "([d,m])=>{WXS.d.obs.rainToday=d;WXS.d.obs.rainMin=m;WXS.badge();return !!$('.wxbadge .wxr')}"
+        rain = "([d,m])=>{WXS.d={on:true,obs:{at:Date.now(),tempC:5,wind:1,dir:200,rainToday:0,rainMin:0},pos:null};WXS.d.obs.rainToday=d;WXS.d.obs.rainMin=m;WXS.badge();return !!$('.wxbadge .wxr')}"
         assert [ev(rain, x) for x in ([0, 0], [8.4, 0], [0, .02])] == [False, True, True], 'rain on a dry day, or none on a wet one'
         apart = "()=>{const r=['.wxbadge','#mapFav','.wxkey'].map(s=>document.querySelector('#mapBox '+s)).filter(e=>e&&e.offsetHeight).map(e=>e.getBoundingClientRect()),b=$('#mapBox').getBoundingClientRect();return r.every((x,i)=>x.bottom<=Math.min(b.bottom,innerHeight)+1&&r.every((y,j)=>i===j||x.right<=y.left||y.right<=x.left||x.bottom<=y.top||y.bottom<=x.top))}"
         for w in (1366, 1000, 640, 390):
