@@ -116,7 +116,7 @@ def wait(f, what, secs=20):
         last = f()
         if last: return last
         time.sleep(.3)
-    raise AssertionError(f'{what} (last: {last!r})')
+    raise AssertionError(f'{what() if callable(what) else what} (last: {last!r})')
 
 
 SECRETS = {'isPass': '24681', 'sharePin': '773311', 'oaToken': 'tok-aaaa-bbbb', 'isAlsoPass': '13579'}
@@ -753,7 +753,9 @@ def main(browser, a, b):
     @check('Demo Mode is in the menu only when it is turned on, and Test Winlink says what each step found')
     def _():
         q = "()=>document.querySelector('.nav[data-go=demo]').closest('.navrow').hidden"; assert ev(q), 'shown before it was turned on'; ev("()=>{const c=$('#setDemo');c.checked=true;c.onchange()}"); wait(lambda: a.api('/api/settings').get('showDemo') in (True, 'true'), 'not saved'); assert not ev(q); ev("()=>{const c=$('#setDemo');c.checked=false;c.onchange()}"); wait(lambda: a.api('/api/settings').get('showDemo') in (False, 'false'), 'not saved'); assert ev(q)
-        ev("()=>{window.__yes=ASK.yes;ASK.yes=async()=>true;window.__call=WLM.call;WLM.call=async function(o,x){return o==='test'?{ok:x.step!=='password',say:x.step+' result'}:window.__call.call(this,o,x)};WLM.goSettings()}"); pa.wait_for_selector('#wsTest'); pa.click('#wsTest'); wait(lambda: pa.query_selector('#wsTestOut .small'), 'never finished')
+        ev("()=>{window.__yes=ASK.yes;ASK.yes=async()=>true;window.__call=WLM.call;WLM.call=async function(o,x){return o==='test'?{ok:x.step!=='password',say:x.step+' result'}:window.__call.call(this,o,x)};WLM.goSettings()}"); pa.wait_for_selector('#wsTest'); pa.click('#wsTest')
+        ev("()=>WLM.load&&WLM.load()")
+        wait(lambda: pa.query_selector('#wsTestOut .small'), 'never finished')
         assert pa.query_selector('[data-ts=password].bad') and pa.query_selector('[data-ts=call].ok') and pa.query_selector('[data-ts=login].skip'), pa.inner_text('#wsTestOut')
         if os.environ.get('SHOT'): pa.locator('#wsTest').scroll_into_view_if_needed(); pa.screenshot(path=os.environ['SHOT'] + 'wltest.png')
         ev("()=>{ASK.yes=window.__yes;WLM.call=window.__call}")
@@ -1836,7 +1838,7 @@ def main(browser, a, b):
             vis = lambda p: ev("()=>['W7AAA-9','W7BBB-9','W7CCC-9'].filter(k=>MAP.marks[k]&&MAP.visible(MAP.ents[k]))", None, p); assert len(vis(px)) == 3
             px.click('#mapToolsBtn'); px.click('#mapEvtCtl'); px.click(f'[data-evpick="{run}"]'); assert vis(px) == ['W7AAA-9'] and 'Showing only Harbor Run' in px.inner_text('#evNote') and not px.query_selector('[data-evgo="W7BBB-9"]'), vis(px); assert len(vis(pv)) == 3, 'it changed what the other station shows'
             if os.environ.get('SHOT'): px.wait_for_timeout(300); px.screenshot(path=os.environ['SHOT'] + 'ev2.png')
-            px.click('[data-evall]'); assert len(vis(px)) == 3 and not px.is_visible('#evNote')
+            px.click('[data-evall]'); wait(lambda: len(vis(px)) == 3, lambda: f'not everything is back: {vis(px)}'); assert not px.is_visible('#evNote')
             # made on the page from a card, and one of this station's own objects
             x.api('/api/objects', {'name': 'AID1', 'oldName': '', 'lat': 47.61, 'lon': -122.6, 'sym': '/+', 'comment': '', 'every': 0, 'path': '', 'via': 'is', 'from': 'W7TST-1'}); px.reload(); px.wait_for_timeout(3000); ev("()=>go('map')", None, px); wait(lambda: ev("()=>!!(MAP.map&&MAP.objMarks.AID1)", None, px), 'no object'); ev("()=>OBJ.open(OBJ.byName('AID1'))", None, px); px.check('#objEvents label:has-text("Harbor Run") input'); wait(lambda: ring(px, 'obj:AID1'), 'no circle around your own object'); ev("()=>OBJ.close()", None, px)
             y.stop(); E(x, action='finish', id=sar); E(x, action='event', id=run, name='Harbor Run 2027', color='#FFFFFF'); y.start(); wait(lambda: [e['name'] for e in E(y)['events']] == ['Harbor Run 2027'], f'a station that was off did not catch up: {E(y)["events"]}', 60); wait(lambda: not ring(px, 'W7BBB-9'), 'a finished event still has a circle')
