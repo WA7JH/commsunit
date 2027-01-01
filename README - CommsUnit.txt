@@ -1046,7 +1046,8 @@ What's new in 3.92.0
 - Winlink straight between two stations, with no gateway and no internet: Call a station, at the
   top of the Winlink page. Mark a message Send directly only to keep it for such a call.
 - Let stations call me: others can leave mail for you and pick up theirs. It turns off by itself
-  after 4 hours, or when you sign out.
+  after 4 hours, or when you sign out. This replaces the older peer-to-peer listening, which
+  stayed on: if you used it, turn listening on here.
 - Mail for a linked CommsUnit can go over the link into its Winlink Inbox, with nothing
   transmitted. Both ends need 3.92.0.
 - Simpler Winlink setup, in three steps: your account, the ways to send found from your radios,
