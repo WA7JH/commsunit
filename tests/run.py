@@ -569,13 +569,13 @@ def main(browser, a, b):
             pa.click(grid + ' button[title^="Hospital"]'); assert 'Hospital' in pa.inner_text(name)
             ev("()=>{SD.close(null);OBJ.close()}")
 
-    @check('map buttons: one look, and Tools holds four of them')
+    @check('map buttons: one look, and Tools holds the rest')
     def _():
         ev("()=>go('map')"); pa.wait_for_selector('#mapAddrCtl', state='attached'); pa.wait_for_timeout(500)
         assert not pa.is_visible('#mapGeoCtl'), 'Tools starts open'
         look = "s=>{const e=document.querySelector(s),c=getComputedStyle(e);return [c.backgroundColor,c.color,c.borderTopColor,c.fontFamily,c.fontSize,c.fontWeight,c.borderRadius,Math.round(e.getBoundingClientRect().height)].join('|')}"
         want = ev(look, '#mapDrawBtn'); assert ev(look, '#mapToolsBtn') == want, (ev(look, '#mapToolsBtn'), want)
-        pa.click('#mapToolsBtn'); assert ev("()=>[...document.querySelectorAll('#mapTools button')].map(b=>b.textContent)") == ['Geofences', 'List', 'Weather', 'Address', 'Emergencies']
+        pa.click('#mapToolsBtn'); assert ev("()=>[...document.querySelectorAll('#mapTools button')].map(b=>b.textContent)") == ['Geofences', 'List', 'Weather', 'Address', 'Emergencies', 'Events']
         assert ev(look, '#mapAddrCtl') == want
         if os.environ.get('SHOT'): pa.screenshot(path=os.environ['SHOT'] + '5.png')
         for b in ('#mapListCtl', '#mapAddrCtl'):
