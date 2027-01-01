@@ -116,7 +116,7 @@ def wait(f, what, secs=20):
         last = f()
         if last: return last
         time.sleep(.3)
-    raise AssertionError(f'{what} (last: {last!r})')
+    raise AssertionError(f'{what() if callable(what) else what} (last: {last!r})')
 
 
 SECRETS = {'isPass': '24681', 'sharePin': '773311', 'oaToken': 'tok-aaaa-bbbb', 'isAlsoPass': '13579'}
@@ -1922,12 +1922,12 @@ def main(browser, a, b):
     if os.name != 'nt':   # its pretend Pat is a shell script
         @check('antenna tuning: only when something changed, NO MATCH stops the call, and the radio goes back at the end')
         def _():
-            good = lambda f, tuned: 1.3 if tuned else 6.0; r = Icom(good); c = Copy('ant', 'W7TST-1'); pat = os.path.join(c.dir, 'pat'); py = os.path.join(c.dir, 'pat.py'); open(py, 'w').write(PAT_ARDOP); open(pat, 'w').write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(pat, 0o755); m = None
+            good = lambda f, tuned: 1.3 if tuned else 6.0; r = Icom(good); c = Copy('ant', 'W7TST-1', {'privPortBase': '30100'}); pat = os.path.join(c.dir, 'pat'); py = os.path.join(c.dir, 'pat.py'); open(py, 'w').write(PAT_ARDOP); open(pat, 'w').write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(pat, 0o755); m = None
             conn = {'id': 'hf1', 'name': 'IC-7300', 'radio': 'ic7300', 'iface': 'sound', 'ptt': 'cat', 'catProto': 'icom', 'civ': '94', 'pttPort': f'tcp:{r.port}', 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}
             last = lambda: c.api('/api/winlink')['lastResult'] or ''; ant = lambda **b: c.api('/api/anttune', b or None)['tune']; calls_ = lambda: len([l for l in m.log if l.startswith('ARQCALL')])
             def call(khz, want, n=1):
                 k = len(r.air); wait(lambda: not c.api('/api/winlink')['busy'], 'still busy'); c.api('/api/winlink', {'action': 'mail', 'op': 'connect', 'args': {'path': 'ardop:hf1', 'url': f'ardop:///W7GW-10?freq={khz}', 'gw': 'W7GW-10'}}); time.sleep(.3)
-                wait(lambda: not c.api('/api/winlink')['busy'] and want in last(), f'{khz}: not {want}', 40); return r.air[k:]
+                wait(lambda: not c.api('/api/winlink')['busy'] and want in last(), lambda: f'{khz}: not {want}, but {last()} {r.log} {r.air} {ant()}', 40); return r.air[k:]
             try:
                 c.api('/api/connections', {'list': [conn]}); m = ArdopModem(c.api('/api/connections')['status']['hf1:ardop']['port']); c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'patPath': pat, 'auto': '0'}); c.api('/api/winlink', {'action': 'setPassword', 'password': 'SECRET12'})
                 # not set up: nothing new, and the radio goes back after the call
@@ -1950,12 +1950,12 @@ def main(browser, a, b):
                 if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'byhand.png')
                 r.swr = lambda f, t: 1.4; wait(lambda: 'SWR 1.4 to 1' in px.inner_text('#antNote'), 'the SWR does not move'); px.click('[data-ant=done]'); wait(lambda: calls_() == k + 1 and not c.api('/api/winlink')['busy'], f'no call: {last()}', 40)
                 # where it can transmit, read without transmitting, and a call outside it
-                r.ranges = [(1.8, 1.999999), (7.0, 7.3)]; k = len(r.air); px.click('#antNote', trial=True) if px.is_visible('#antNote') else None; ev("()=>{go('config');CONN.open(CONN.list.find(c=>c.id===\'hf1\'))}", None, px); ev("()=>{CONN.wiz.step=6;CONN.wizRender()}", None, px); px.wait_for_selector('#cwTuner'); assert px.input_value('#cwTuner') == 'hand'; px.click('[data-cwrange]'); wait(lambda: '7.0 to 7.3 MHz' in px.inner_text('#cwRanges'), px.inner_text('#cwRanges'), 20); px.select_option('#cwTuner', 'in')
+                r.ranges = [(1.8, 1.999999), (7.0, 7.3)]; k = len(r.air); px.click('#antNote', trial=True) if px.is_visible('#antNote') else None; ev("()=>go('setup')", None, px); wait(lambda: ev('()=>CF.loaded', None, px), 'Configuration does not load'); px.click('[data-cfg=radio]'); wait(lambda: px.locator('[data-cedit=hf1]').count() > 0, 'no card'); ev("()=>CONN.open(CONN.list.find(c=>c.id==='hf1'))", None, px); ev("()=>{CONN.wiz.step=6;CONN.wizRender()}", None, px); px.wait_for_selector('#cwTuner'); assert px.input_value('#cwTuner') == 'hand'; px.click('[data-cwrange]'); wait(lambda: '7.0 to 7.3 MHz' in px.inner_text('#cwRanges'), px.inner_text('#cwRanges'), 20); px.select_option('#cwTuner', 'in')
                 if os.environ.get('SHOT'): px.locator('#cwAnt').scroll_into_view_if_needed(); px.screenshot(path=os.environ['SHOT'] + 'antenna.png')
                 px.click('[data-cwsave]'); wait(lambda: c.api('/api/connections')['list'][0].get('txRanges') == '1.8-1.999999,7-7.3' and c.api('/api/connections')['list'][0]['tuner'] == 'in', c.api('/api/connections')['list'][0]); assert len(r.air) == k; call(3590, 'can\'t transmit there'); assert len(r.air) == k
                 # the connection is removed: the radio is how it was before the first of these calls. Used by something else since: left alone.
                 call(7101, 'via W7GW-10'); c.api('/api/connections', {'list': []}); assert r.mhz == 14.074 and r.mode[:2] == [1, 0] and r.power == 128, (r.mhz, r.mode)
-                c.api('/api/connections', {'list': [conn]}); r.mhz = 10.136; call(7101, 'via W7GW-10'); r.mhz = 21.3; c.api('/api/connections', {'list': []}); assert r.mhz == 21.3, 'it was moved from where somebody put it'
+                conn['tuner'] = 'in'; c.api('/api/connections', {'list': [conn]}); r.mhz = 10.136; call(7101, 'via W7GW-10'); r.mhz = 21.3; c.api('/api/connections', {'list': []}); assert r.mhz == 21.3, 'it was moved from where somebody put it'
                 log = open(os.path.join(c.dir, 'studio.log'), encoding='utf-8', errors='replace').read(); assert 'Antenna tuning on IC-7300: no match' in log
                 px.close()
             finally:
