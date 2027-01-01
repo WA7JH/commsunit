@@ -345,7 +345,7 @@ namespace CommsUnit
     {
         static readonly object gate = new object();
         static readonly List<KeyValuePair<long, string>> buffer = new List<KeyValuePair<long, string>>();
-        static long seq = 0;
+        static long seq = Jobs.Now();   // 3.95.1: not from 0, or a window left open over a restart takes everything new for old and shows nothing
         const int MaxBuffer = 6000;
 
         // APRS-IS traffic goes in its own, smaller buffer so it can't push Dire Wolf's output out of the replay.

@@ -362,7 +362,20 @@ const KEPT = (() => {
 // Updates (3.14): the chip, the dialog, the Configuration panel, and reconnecting after a restart or a move to the service.
 const UPD = {
   st:null, waiting:false,
-  async load(){ try { this.st = await api('/api/update'); } catch(e){ return; } this.render(); },
+  async load(){ try { this.st = await api('/api/update'); } catch(e){ return; } this.render(); this.stale(); },
+  // 3.95.1: CommsUnit was updated by itself while this window stayed open, so the window is still the old version. It loads the new one
+  // when nobody is in the middle of something; otherwise it says so and waits for Reload.
+  busy(){
+    if (performance.now() - this.used < 20000 || document.querySelector('dialog[open], .btn.save.dirty') || (CF.loaded && CF.text !== CF.saved)) return true;
+    return [...document.querySelectorAll('textarea, input[type=text], input:not([type]), [contenteditable=true]')].some(x => this.typed.has(x) && x.offsetParent && (x.value || x.textContent || '').trim());
+  },
+  used:-1e9, typed:new WeakSet(),
+  stale(){
+    const now = this.st && this.st.current, n = $('#verNote'), old = !!(now && INFO.studioVersion && now !== INFO.studioVersion); n.hidden = true; clearTimeout(this.staleT); if (!old || this.waiting) return;
+    let tried = ''; try { tried = sessionStorage.getItem('cu.reloaded'); } catch(e){ QUIET(e); }
+    if (!this.busy() && tried !== now) { try { sessionStorage.setItem('cu.reloaded', now); } catch(e){ QUIET(e); } location.reload(); return; }
+    n.innerHTML = `<b>CommsUnit is now ${esc(now)}.</b> This window still shows ${esc(INFO.studioVersion)}. Finish what you're typing, then reload it.<div class="row" style="margin-top:8px"><button class="btn sm primary" type="button" id="verReload">Reload</button></div>`; n.hidden = false; if (tried !== now) this.staleT = setTimeout(() => this.stale(), 15000);
+  },
   onEvent(ev){ if (ev.error) toast('Update: ' + ev.error, true); this.load(); },
   render(){
     const st = this.st || {}, c = $('#updChip');
@@ -403,6 +416,8 @@ const UPD = {
   moved(url){ if (!url || this.waiting) return; this.waiting = true; $('#restartT').textContent = 'Moving to the Windows service'; $('#restartP').textContent = 'This window connects to the service in a moment.'; $('#restartCover').hidden = false; setTimeout(() => { location.href = url; }, 800); }
 };
 $('#updChip').onclick = () => UPD.open();
+$('#verNote').onclick = e => { if (e.target.id === 'verReload') location.reload(); };
+['pointerdown', 'keydown'].forEach(k => document.addEventListener(k, e => { if (e.isTrusted) UPD.used = performance.now(); }, true)); document.addEventListener('input', e => { if (e.isTrusted) UPD.typed.add(e.target); }, true);
 $('#updDlgNo').onclick = () => $('#updDlg').close();
 $('#updDlgYes').onclick = () => UPD.install();
 $('#updInstall').onclick = () => UPD.open();

@@ -137,7 +137,9 @@ const restartHooks = [];     // f(event) when the host schedules an automatic Di
 
 function jobRec(id, tool){ return jobs[id] || (jobs[id] = {id, tool, lines:[], done:false, code:null, listeners:[]}); }
 
-function connectEvents(){
+async function connectEvents(){
+  // A new start of CommsUnit counts its events from the beginning, so this window does too
+  try { const b = (await (await fetch('/api/ping?t=' + TOKEN, {cache:'no-store'})).json()).boot; if (connectEvents.boot && b && b !== connectEvents.boot) lastSeq = 0; if (b) connectEvents.boot = b; } catch(e){ if (connectEvents.boot) { connectEvents.lost = true; setTimeout(connectEvents, 1000); return; } }
   const es = new EventSource('/api/events?t='+TOKEN+'&since='+lastSeq);
   es.onmessage = m => {
     const ev = JSON.parse(m.data);
@@ -279,7 +281,8 @@ function connectEvents(){
     }
     else if (ev.type === 'exit'){ j.done = true; j.code = ev.code; j.listeners.forEach(l => l.exit && l.exit(ev.code)); }
   };
-  es.onerror = () => { es.close(); setTimeout(connectEvents, 1000); };
+  es.onopen = () => { if (connectEvents.lost) { connectEvents.lost = false; UPD.load(); } };   // back after a restart: maybe a new version
+  es.onerror = () => { es.close(); connectEvents.lost = true; setTimeout(connectEvents, 1000); };
 }
 
 function listen(id, tool, l){

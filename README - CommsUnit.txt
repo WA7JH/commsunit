@@ -1017,6 +1017,12 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.95.1
+--------------------
+- Fixed: after CommsUnit updated itself, a window that stayed open kept showing the old version,
+  without the new features. It now reloads by itself, or asks you to when you're typing.
+- Fixed: after CommsUnit restarted, a window that stayed open could stop showing new traffic.
+
 What's new in 3.95.0
 --------------------
 - More weather stations: Davis with a WeatherLink Live, Ecowitt and Ambient Weather, read over

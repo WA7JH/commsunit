@@ -420,6 +420,20 @@ def main(browser, a, b):
         ev("()=>go('map')"); pa.wait_for_function('()=>!!MAP.map'); ev("()=>MAP.map.setView([47.6,-122.6],10,{animate:false})"); pa.wait_for_timeout(500); ev("()=>go('setup')"); pa.wait_for_timeout(300)
         w, s_, e, n = [float(x) for x in ev("()=>MYM.areaOf('seen').bbox").split(',')]; assert w < -122.7 < -122.5 < e and s_ < 47.55 < 47.65 < n, (w, s_, e, n)
 
+    @check('after an update by itself, an open window loads the new version, but not while somebody is typing')
+    def _():
+        c = Copy('verw', 'W7TST-1')
+        try:
+            p = c.page(browser); real = ev('()=>INFO.studioVersion', None, p); wait(lambda: ev('()=>!!(UPD.st&&UPD.st.current)', None, p), 'no version'); assert ev('()=>UPD.st.current', None, p) == real and not p.is_visible('#verNote'), 'a note with nothing wrong'
+            # it reconnects to a newer one with nobody using it: the page is loaded again
+            ev("()=>{window.__old=1;INFO.studioVersion='0.0.1';UPD.used=-1e9;connectEvents.lost=true;connectEvents()}", None, p); wait(lambda: ev('()=>!window.__old&&typeof INFO!=="undefined"&&INFO.studioVersion', None, p) == real, 'the window was not loaded again', 30); assert not p.is_visible('#verNote')
+            # CommsUnit started again under an open window: what's new still comes through
+            ev("()=>{window.__got=0;const f=MYM.onEvent.bind(MYM);MYM.onEvent=e=>{window.__got++;f(e)};lastSeq=9e15;connectEvents.boot='before';connectEvents()}", None, p); time.sleep(1.5); c.api('/api/mymaps', {'action': 'notNow', 'id': 'x'}); wait(lambda: ev('()=>window.__got', None, p) >= 1, 'the window gets nothing new after a restart', 20)
+            # somebody is typing: it asks, and keeps what was typed
+            ev("()=>{sessionStorage.clear();go('chat')}", None, p); box = p.locator('section[data-page=chat] textarea:visible, section[data-page=chat] input:visible').last; box.click(); p.keyboard.type('half a message'); ev("()=>{window.__old=1;INFO.studioVersion='0.0.1';UPD.load()}", None, p); wait(lambda: p.is_visible('#verReload'), 'it does not say so'); assert ev('()=>window.__old', None, p) == 1 and box.input_value() == 'half a message'; assert 'This window still shows 0.0.1' in p.inner_text('#verNote')
+            p.click('#verReload'); wait(lambda: ev('()=>!window.__old&&typeof INFO!=="undefined"&&INFO.studioVersion', None, p) == real, 'Reload does nothing', 30); p.close()
+        finally: c.stop(); c.log.close()
+
     @check('weather stations: Davis is asked, Ecowitt and Ambient send, and each shows as the Tempest does')
     def _():
         import http.server; c = Copy('wxst', 'W7TST-1', {}, 'PBEACON delay=1 every=30 symbol="/-" lat=47.6 long=-122.6'); up = free(); dv = {'rain': 10, 'temp': 50.0}; w = lambda **b: c.api('/api/weather', b or None)
