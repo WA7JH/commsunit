@@ -13909,6 +13909,8 @@ const MYM = {
   set(d){ this.d = d; this.render(); this.offer(); },
   async act(b, ok){ try { this.set(await api('/api/mymaps', b)); if (ok) toast(ok); return true; } catch(e){ toast(e.message, true); return false; } },
   onEvent(ev){ if (this.d) { const was = this.d.now; this.d.now = ev.now; if (!ev.now || !was || was.id !== ev.now.id) { clearTimeout(this.t); this.t = setTimeout(() => this.load(), 200); } this.prog(); this.offer(); } },
+  // Goes to the panel, also the first time Configuration opens, when it's still filling in
+  async open(tab){ if (tab) this.tab = tab; go('setup'); for (let i = 0; i < 40 && !CF.loaded; i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 60)); CFM.openSection('Map pack'); this.render(); },
   show(){ if (!this.d) this.load(); if (!this.tab) this.tab = this.d && this.d.mine.length ? 'mine' : 'get'; this.render(); },
   // ---- progress, in the panel and on the Map page's offer
   bar(n){ return `<div class="mymbar"><div style="width:${n.pct}%"></div></div><div class="row" style="gap:10px;align-items:center;margin-top:6px"><span style="flex:1"><b>${esc(n.step)}${n.pct > 0 && n.pct < 99 ? ', ' + n.pct + '%' : ''}</b>${n.sub ? `<span class="hint" style="display:block">${esc(n.sub)}</span>` : ''}</span><button class="btn sm stop" type="button" data-mym="stop">Stop</button></div>`; },
@@ -13973,7 +13975,7 @@ document.addEventListener('click', async e => {
   else if (a === 'see') { const b = m.bbox.split(',').map(Number); go('map'); setTimeout(() => MAP.map && MAP.map.fitBounds([[b[1], b[0]], [b[3], b[2]]]), 150); }
   else if (a === 'remove') { if (await ASK.yes(`Remove ${m.name}? Its file is deleted from this computer. You can get it again.`)) MYM.act({action:'remove', id}); }
   else if (a === 'copy') { MYM.taking = id; MYM.act({action:'copy', id}); }
-  else if (a === 'mine') { MYM.taking = ''; MYM.tab = 'mine'; MYM.offer(); CFM.openSection('Map pack'); }
+  else if (a === 'mine') { MYM.taking = ''; MYM.tab = 'mine'; MYM.offer(); MYM.open(); }
   else if (a === 'shut') { MYM.taking = ''; MYM.offer(); }
   else MYM.act({action:a, id});
 });
