@@ -1230,7 +1230,7 @@ def main(browser, a, b):
                 os.chmod(dw, 0o755); os.chmod(pat, 0o755)
                 c.api('/api/connections', {'list': [{'id': 'pk1', 'name': 'Packet radio', 'radio': 'd878', 'iface': 'sound', 'ptt': 'vox', 'adevIn': 'USB Two', 'adevOut': 'x', 'baud': '1200', 'functions': ['winlink'], 'modes': ['packet'], 'wlModes': ['packet']}]})
                 c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'patPath': pat, 'auto': '0'}); path = lambda: next((x for x in c.api('/api/winlink')['paths'] if x['id'] == 'packet:pk1' and x['ready']), None); p1 = wait(path, 'the packet radio never got ready', 30)
-                c.api('/api/winlink', {'action': 'settings', 'p2p': 'packet:pk1'}); seen = os.path.join(c.dir, 'seen.json'); wait(lambda: os.path.exists(seen) and os.path.getsize(seen) > 0, 'it never listened')     # the APRS TNC isn't running, and doesn't have to be
+                c.api('/api/winlink', {'action': 'mail', 'op': 'listen', 'args': {'on': True, 'path': 'packet:pk1', 'mhz': 145.05, 'hours': 4}}); seen = os.path.join(c.dir, 'seen.json'); wait(lambda: os.path.exists(seen) and os.path.getsize(seen) > 0, 'it never listened')     # the APRS TNC isn't running, and doesn't have to be
                 assert json.load(open(seen))['agwpe']['addr'] == f"127.0.0.1:{p1['agw']}", (json.load(open(seen))['agwpe'], p1['agw']); assert '--listen ax25' in open(os.path.join(c.dir, 'args')).read()
                 # by itself it calls only a starred gateway, on the frequency that was starred
                 c.api('/api/net', {'offline': True}); gwf(c.dir); star = lambda dial, on: c.api('/api/winlink', {'action': 'settings', 'star': 'W7FAR-10', 'starKind': 'packet', 'starDial': dial, 'starOn': on})['willGo']
