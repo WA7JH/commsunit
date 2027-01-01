@@ -1017,6 +1017,17 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.83.0
+---------------------
+- GPS on a Pi SkyHarbor Feeder: the GPS window shows the sky from a GPS plugged into your Pi,
+  with the last 3 hours and blocked sky, marked From Sky Harbor. Add it under Configuration,
+  Connections, Add a connection. Needs Feeder 2.16.0 or newer. A GPS on this computer comes
+  first.
+- Use the Pi's position for my station is a choice, off at first. This PC's clock is never
+  set from the Pi.
+- Fixed: in a narrow GPS window, the fix covered the Sky dome, From space and Flat buttons.
+  It's below them now when there isn't room.
+
 What's new in 3.82.0
 --------------------
 - Copy to mine: put a linked station's tags, ship names and tactical names in your own list,

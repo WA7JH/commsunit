@@ -825,6 +825,7 @@ $('#connAdd').onchange = async () => {
   if (v === 'drones' || v === 'dronesusb') { CFM.show('radio'); CFM.openSection('Drones (Remote ID)'); DRONES.add(v === 'drones' ? 'list' : 'usb'); return; }
   if (v === 'wx') { go('weather'); return; }
   if (v === 'gps') { GPSF.add(); return; }
+  if (v === 'gpspi') { GPSF.addPi(); return; }
   if (v === 'data') { if (!devLoaded) await loadDevices(); CONN.open(null); return; }
   if (v === 'aprs') { CFM.opened.add('APRS'); CFM.roll(); if (!devLoaded) await loadDevices(); CONN.render(); CONN.openAprs(); return; }
   if (v === 'isrx') { await CONN.isAdd(false); return; }

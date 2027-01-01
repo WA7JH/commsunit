@@ -4,7 +4,7 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 
 ## Related repos
 
-- `WA7JH/pi-skyharbor` (public) owns the Raspberry Pi feeder and radio decoding. CommsUnit can read its aircraft (SBS, port 30003) and ship (NMEA, port 10110) feeds, and its drone list (`http://<Pi>:8095/map.json`, `drones`, Feeder 2.4.1 and newer). The same reply gives aircraft types (`aircraft`: `hex`, `t`, `desc`, Feeder 2.6.0 and newer). A change to those ports or fields needs a matching change here.
+- `WA7JH/pi-skyharbor` (public) owns the Raspberry Pi feeder and radio decoding. CommsUnit can read its aircraft (SBS, port 30003) and ship (NMEA, port 10110) feeds, and its drone list (`http://<Pi>:8095/map.json`, `drones`, Feeder 2.4.1 and newer). The same reply gives aircraft types (`aircraft`: `hex`, `t`, `desc`, Feeder 2.6.0 and newer). A GPS plugged into the Pi is read too (next section). A change to those ports or fields needs a matching change here.
 - Other related repos may be named in the Claude Project's instructions. If one is private, don't name it or copy its code here without asking Jamie.
 
 ## Working across repos
@@ -24,6 +24,21 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 - Other projects copy top-level drawing functions and tables out of `src/ui.html` by name. If you rename, remove or split one, say so.
 - The Feeder (2.6.0 and newer) carries unedited copies of `src/mapdraw.js`, `src/mapdraw.css` and `src/sym*.png` in its `symbols` folder, with their checksums in `sdr_status.py`. When one of those changes here, tell Jamie the Feeder needs new copies.
 - The aircraft type rules in `src/host/Aircraft.cs` (`FamilyOf`, `Families`, `Blades`, `HeliRefine`, `KindFromFamily`, `KindOf`, `Role`) are ported by hand elsewhere, in the Feeder's `symbols/aircraft.js` for one. When they change, say what to change there.
+
+## The Feeder's GPS is shared
+
+`PiGps` in `src/host/PiGps.cs` reads two addresses of the Feeder (2.16.0 and newer). They and these fields are shared: a change on either side needs a matching change on the other. CommsUnit only reads them, and a 404 means that Pi has no GPS set up.
+
+- `http://<Pi>:8095/gps.json`, about once a second while the GPS window is open and every 10 seconds otherwise:
+  - `state` (`ok`, `lost`, `quiet`, `error`, `starting`, `stopped`), `detail`, `name`
+  - `fix` (true or false), `mode` (0 none, 2 = 2D, 3 = 3D), `inUse`
+  - `lat`, `lon`, `alt` (meters), `hdop`: can be null. `lat` and `lon` stay at the last good position when the fix is lost, so check `fix` before using them.
+  - `spd` (knots), `crs` (degrees), `utc` (GPS time, Unix seconds; can be null)
+  - `sats`: a list of `s` (system: G, R, E, C, J, S), `n` (number), `el`, `az` (-1 when not known), `db`, `use`
+- `http://<Pi>:8095/gps-sky.json`, about once a minute: `now`, `mins`, `known`, `shots`, `blocked`, in the format of `/api/gpssky`. The times are the Pi's; the reply's `Date` header is used to change them to this computer's.
+- Never set the PC's clock from `utc`: the network delay isn't known. The Pi is also an NTP server, so use NTP if time from it is ever added.
+- The Pi's position is where the Pi is, not where this computer is. Using it for the station is a choice, off at first.
+- The Feeder (2.16.0 and newer) carries an unedited copy of `src/ui/27b2-gps-sky.js` as `symbols/gps-sky.js`, with its checksum in `sdr_status.py`. When that file changes, or needs anything new from the page (an element, a style, a function such as `api`, or a field), tell Jamie the Feeder needs a new copy and what its page has to add.
 
 ## Drone receiver firmware is shared
 

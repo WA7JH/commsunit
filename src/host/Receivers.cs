@@ -924,7 +924,7 @@ namespace CommsUnit
             hosts.RemoveAll(h => !Adsb.Feeds.IsLocal(h) && !typed.Contains(h));   // only this network, and what was typed
             return hosts;
         }
-        static string PiUrl(string host) { return "http://" + (host.Contains(":") && !host.StartsWith("[") ? "[" + host + "]" : host) + ":" + (Settings.Get("skyharborPort") ?? "8095") + "/map.json"; }
+        public static string PiUrl(string host, string page = "/map.json") { return "http://" + (host.Contains(":") && !host.StartsWith("[") ? "[" + host + "]" : host) + ":" + (Settings.Get("skyharborPort") ?? "8095") + page; }
         // The whole reply of a Pi SkyHarbor Feeder at this address, or null.
         public static Dictionary<string, object> PiMap(string host) { return Program.Json.DeserializeObject(Fetch(PiUrl(host))) as Dictionary<string, object>; }
         public static Dictionary<string, object> FindList(string typed)
@@ -934,7 +934,7 @@ namespace CommsUnit
             var found = new Dictionary<string, object>[hosts.Count]; var th = new List<Thread>();
             for (int i = 0; i < hosts.Count; i++)
             {
-                int n = i; string url = "http://" + (hosts[n].Contains(":") && !hosts[n].StartsWith("[") ? "[" + hosts[n] + "]" : hosts[n]) + ":" + (Settings.Get("skyharborPort") ?? "8095") + "/map.json";
+                int n = i; string url = PiUrl(hosts[n]);
                 var t = new Thread(() =>
                 {
                     try
@@ -950,14 +950,14 @@ namespace CommsUnit
             foreach (var t in th) t.Join(12000);
             return found.Where(x => x != null).OrderByDescending(x => (bool)x["on"]).FirstOrDefault() ?? new Dictionary<string, object> { { "url", "" }, { "tried", string.Join(", ", hosts) } };
         }
-        static string Fetch(string url)
+        public static string Fetch(string url, Action<HttpWebResponse> seen = null)
         {
             var q = (HttpWebRequest)WebRequest.Create(url);
             q.Timeout = 5000; q.ReadWriteTimeout = 5000; q.UserAgent = "CommsUnit"; q.Accept = "application/json"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             if (Adsb.Feeds.IsLocal(q.RequestUri.Host)) q.Proxy = null;
             using (var r = (HttpWebResponse)q.GetResponse()) using (var rd = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
             {
-                var sb = new StringBuilder(); var c = new char[32768]; int n;
+                if (seen != null) seen(r); var sb = new StringBuilder(); var c = new char[32768]; int n;
                 while ((n = rd.Read(c, 0, c.Length)) > 0) { sb.Append(c, 0, n); if (sb.Length > 16000000) throw new Exception("the list is too long"); }
                 return sb.ToString();
             }

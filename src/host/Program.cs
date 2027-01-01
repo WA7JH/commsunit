@@ -24,9 +24,9 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyDescription("CommsUnit, an emergency communications station for amateur radio, built on the Dire Wolf software TNC. Imagined by WA7JH, built by Claude.")]
 [assembly: AssemblyCompany("Imagined by WA7JH, built by Claude")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Jamie Hughes, WA7JH. GPL v3. Built by Claude. Dire Wolf by John Langner, WB2OSZ.")]
-[assembly: AssemblyVersion("3.82.0.0")]
+[assembly: AssemblyVersion("3.83.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6", FrameworkDisplayName = ".NET Framework 4.6")]
-[assembly: AssemblyFileVersion("3.82.0.0")]
+[assembly: AssemblyFileVersion("3.83.0.0")]
 
 namespace CommsUnit
 {
@@ -258,7 +258,7 @@ namespace CommsUnit
             }
             else Log.Write("Self-test OK");
 
-            DeviceWatch.Init(); GpsFeed.Init();
+            DeviceWatch.Init(); GpsFeed.Init(); PiGps.Apply();
             try { Connections.Migrate(); } catch (Exception ex) { Log.Write("Connections: couldn't move to the 3.32 layout: " + ex.Message); }
             // A serial KISS TNC that's been set up starts on its own, like Dire Wolf with a sound card.
             if (Background || Settings.Get("autoStart") == "true" || (KissTnc.Enabled && !string.IsNullOrEmpty(Settings.Get("kissCom")) && Settings.Get("kissAuto") != "false"))

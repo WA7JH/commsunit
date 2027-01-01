@@ -85,7 +85,7 @@ const CFM = {
       'Aircraft (ADS-B)':{opt:true, rm:true, set:!!adsbOn, sum:() => ADSB.cfg.source === 'off' && !(ADSB.cfg.feeds || []).length ? 'Off' : ADSB.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (ADSB.cfg.host || 'the network') + ((ADSB.cfg.feeds || []).length ? ' + ' + ADSB.cfg.feeds.length + ' more' : ''), add:'Aircraft (ADS-B)'},
       'Ships (AIS)':{opt:true, rm:true, set:!!aisOn, sum:() => SHIPS.cfg.source === 'off' ? 'Off' : SHIPS.cfg.source === 'sdr' ? 'From an SDR on this computer' : 'From ' + (SHIPS.cfg.host || 'the network'), add:'Ships (AIS)'},
       'Drones (Remote ID)':{opt:true, set:typeof DRONES !== 'undefined' && !!(DRONES.cfg && DRONES.cfg.on), sum:() => DRONES.sources(), add:'Drones (Remote ID)'},
-      'GPS':{opt:true, set:typeof GPSF !== 'undefined' && GPSF.on(), sum:() => GPSF.status()[1].replace(/^. /, ''), add:'GPS receiver'},
+      'GPS':{opt:true, set:typeof GPSF !== 'undefined' && (GPSF.on() || GPSF.piOn()), sum:() => (GPSF.on() ? GPSF.status()[1] : 'Sky Harbor: ' + GPSF.piStatus()[1].replace(/^. /, '')).replace(/^. /, ''), add:'GPS receiver'},
       'APRS from an SDR':{opt:true, set:rx, sum:() => { const a = SDRUI.st.aprs; return 'Receive only · SDR ' + (a.index + 1) + ' on ' + a.freq + ' MHz' + (a.running ? ' · listening' : ''); }, add:'APRS, receive only, from an SDR'},
       'SDR receivers on this computer':{opt:true, set:!!((ADSB.cfg && ADSB.cfg.source === 'sdr') || (SHIPS.cfg && SHIPS.cfg.source === 'sdr')), sum:() => 'Feeding ' + [ADSB.cfg && ADSB.cfg.source === 'sdr' ? 'aircraft' : '', SHIPS.cfg && SHIPS.cfg.source === 'sdr' ? 'ships' : ''].filter(Boolean).join(' and '), add:'SDR receivers on this computer'}
     };

@@ -972,6 +972,64 @@ def main(browser, a, b):
         wait(lambda: sky()[:2] == ['⚠ No fix 8 in view', 'skyb warn'], f'no fix: {sky()}'); os.remove(nmea); wait(lambda: g()['state'] == 'lost', 'unplugged was not noticed', 20); wait(lambda: sky()[1:] == ['skyb bad', 0] and 'Unplugged' in sky()[0], f'unplugged: {sky()}')
         a.api('/api/gpsfeed', {'com': '', 'share': True, 'clock': 'warn'}); assert a.api('/api/stationpos') == home, 'the station did not go back'; wait(lambda: sky() is None, 'still in the top bar')
 
+    @check('GPS on a Pi SkyHarbor Feeder: found, its sky shown with where it is from, and its place used only when chosen')
+    def _():
+        import http.server
+        sky = [['G', 8, 10, 319, 0, False], ['G', 10, 50, 236, 27, True], ['G', 16, 24, 265, 25, True], ['G', 18, 60, 88, 21, True], ['G', 23, 87, 262, 24, True], ['G', 24, -1, -1, 0, False], ['R', 70, 41, 302, 19, True]]
+        pi = {'state': 'ok', 'fix': True, 'lat': 47.7012, 'lon': -122.5011, 'on': True, 'skew': 3600, 'slow': 0}; asked = []   # its clock is an hour ahead, and so is its GPS time
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def date_time_string(self, timestamp=None): return super().date_time_string(time.time() + pi['skew'])
+            def do_POST(self): asked.append(('POST', time.time())); self.send_error(405)
+            def do_GET(self):
+                p = self.path; asked.append((p, time.time())); now = time.time() + pi['skew']; ok = pi['state'] == 'ok'; fix = ok and pi['fix']
+                if p == '/map.json': d = {'aircraft': [], 'ts': int(now * 1000)}
+                elif p == '/gps.json' and pi['on']: d = {'at': now, 'state': pi['state'], 'detail': '', 'name': 'u-blox 7 <b>GPS</b>', 'fix': fix, 'mode': 3 if fix else 0, 'inUse': 5 if fix else 0, 'lat': pi['lat'], 'lon': pi['lon'], 'alt': 101.1 if fix else None, 'hdop': 2.36 if fix else None, 'spd': 0, 'crs': 0.0, 'utc': now if ok else None,
+                    'sats': [dict(zip(('s', 'n', 'el', 'az', 'db', 'use'), x)) for x in sky] + [{'s': '"><img src=x onerror=alert(1)>', 'n': 1, 'el': 1, 'az': 1, 'db': 1, 'use': True}] if ok else []}
+                elif p == '/gps-sky.json' and pi['on']: n = int(now * 1000); d = {'now': n - 40000, 'mins': 400, 'known': 30, 'blocked': [[180, 10], [255, 10], ['x', 2]], 'shots': [{'t': n - 40000 - i * 60000, 'm': 3, 's': [[x[0] + str(x[1]), x[2], x[3], x[4], int(x[5])] for x in sky] + [['<i>', 1, 1, 1, 1]]} for i in range(20, -1, -1)]}
+                else: self.send_error(404); return
+                b = json.dumps(d).encode(); self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=web.serve_forever, daemon=True).start()
+        c = Copy('pg', 'W7TST-5', {'skyharborPort': str(web.server_port)}); copies.append(c); pc = c.page(browser); pe = lambda s, arg=None: ev(s, arg, pc); g = lambda: c.api('/api/gpsfeed'); home = c.api('/api/stationpos')
+        chip = lambda: pe("()=>{const b=$('#chipSky');return b.hidden?null:[b.querySelector('b').textContent,b.querySelector('small').textContent,b.querySelectorAll('.sat').length,b.className.trim()]}")
+        assert g()['pi'] is None; pe("()=>{go('setup');CFM.show('radio')}"); pc.select_option('#connAdd', 'gpspi'); wait(lambda: pc.is_visible('#gpsPi'), 'no place to add it')
+        # a Feeder with no GPS set up, then one with
+        pi['on'] = False; pc.fill('#gpsPi', '127.0.0.1'); pc.click('#gpsPiFind'); wait(lambda: 'no GPS set up' in pc.inner_text('#gpsPiNote'), 'a Pi without a GPS is not told apart')
+        pi['on'] = True; pc.click('#gpsPiFind'); wait(lambda: 'Found a GPS at 127.0.0.1' in pc.inner_text('#gpsPiNote'), 'not found'); assert g()['pi'] is None, 'finding it already used it'
+        pc.click('#gpsPiSave'); wait(lambda: (g()['pi'] or {}).get('fix'), 'not read'); q = g()['pi']; assert len(q['sats']) == 7 and q['mode'] == 3 and q['inUse'] == 5 and abs(q['lat'] - 47.7012) < 1e-5 and q['sats'][5]['el'] == -1, q
+        wait(lambda: pc.is_visible('#skyCv') and pe("()=>$$('#skyBars [data-sat]').length") == 7, 'its satellites are not listed'); wait(lambda: pc.inner_text('#skyFrom') == 'From Sky Harbor', 'not marked with where it is from'); assert 'over the Pi at 127.0.0.1' in pc.inner_text('#gpsSrc') and not pc.is_visible('#gpsLive') and not pc.is_visible('#gpsClockBox')
+        wait(lambda: chip() == ['3D fix', 'Sky Harbor', 6, 'skyb'], f'not in the top bar: {chip()}'); wait(lambda: '5 satellites in use' in (pe("()=>($(`[data-conn='feed:GPS on Sky Harbor']`)||{}).textContent") or ''), 'no card')
+        # its last hours, in this computer's time, and its blocked sky
+        wait(lambda: pe('()=>SKY.hist.shots.length') == 21, 'its last hours are not there', 40); assert pe("()=>{const a=Date.now()-SKY.hist.shots.at(-1).t;return a>30000&&a<150000}"), pe("()=>Date.now()-SKY.hist.shots.at(-1).t"); assert pe('()=>SKY.hist.blocked') == [[180, 10], [255, 10]] and pe('()=>SKY.hist.shots[0].s.length') == 7
+        # how often: once a second with the window open, seldom with it closed, the sky once a minute; nothing but reading
+        n = lambda p, t0: len([1 for x, t in asked if x == p and t > t0]); t0 = time.time(); pc.wait_for_timeout(8000); k = n('/gps.json', t0); assert 5 <= k <= 9, f'{k} times in 8 s, window open'
+        pe("()=>go('station')"); pc.wait_for_timeout(8000); t0 = time.time(); pc.wait_for_timeout(12000); k = n('/gps.json', t0); assert k <= 2, f'{k} times in 12 s, window closed'; assert n('/gps-sky.json', 0) <= 2
+        # its place is the Pi's: the station stays where it is until that's chosen, and its time never counts
+        assert c.api('/api/stationpos') == home and g()['cfg']['posFrom'] == '' and abs((pe('()=>MY.lat') or 0) - 47.7012) > 1e-3, 'the station moved by itself'; x = g()['clock']; assert x['off'] is None and x['src'] == '', x
+        pc.click('#chipSky'); wait(lambda: pc.is_visible('#gpsPiPos'), 'no choice'); assert not pc.is_checked('#gpsPiPos'); pc.check('#gpsPiPos'); wait(lambda: abs(c.api('/api/stationpos')['lat'] - 47.7012) < 1e-4, 'its place was not used'); wait(lambda: abs((pe('()=>MY.lat') or 0) - 47.7012) < 1e-4, 'the window did not follow')
+        pi['lat'] += .00003; pc.wait_for_timeout(2500); assert abs(g()['pi']['pos']['lat'] - 47.7012) < 1e-6, 'it wanders while parked'
+        # no fix: lat and lon aren't taken as news; unplugged, and gone, are said
+        pi['fix'] = False; wait(lambda: not g()['pi']['fix'], 'still a fix'); pi['lat'] = 46.0; pc.wait_for_timeout(2500); assert abs(c.api('/api/stationpos')['lat'] - 47.7012) < 1e-4, 'a place without a fix was used'; wait(lambda: (chip() or [])[0] == '⚠ No fix', f'the top bar: {chip()}')
+        pi['state'] = 'lost'; wait(lambda: 'unplugged' in pc.inner_text('#gpsNote') and 'unplugged' in pc.inner_text('#gpsPiState'), 'unplugged is not said'); wait(lambda: chip()[0] == '⚠ Unplugged' and chip()[3] == 'skyb bad', f'the top bar: {chip()}')
+        pi['on'] = False; wait(lambda: 'no GPS set up' in pc.inner_text('#gpsPiState'), 'a 404 is not explained'); wait(lambda: chip() is None and not pc.is_visible('#sky3'), 'still showing')
+        pi.update(on=True, state='ok', fix=True, lat=47.7012); wait(lambda: g()['pi']['fix'], 'it did not come back', 20)
+        pc.uncheck('#gpsPiPos'); wait(lambda: c.api('/api/stationpos') == home, 'the station did not go back')
+        # a GPS on this computer comes first, and both can be looked at
+        nm = os.path.join(c.dir, 'own.txt')
+        with open(nm, 'w') as f: f.write('$GNRMC,{T},A,4739.0720,N,12241.9220,W,0.0,0.0,{D},,,A*00\n$GNGGA,{T},4739.0720,N,12241.9220,W,1,07,0.9,64.5,M,-18.0,M,,*00\n$GPGSV,1,1,02,05,71,040,46,12,55,128,44,1*00\n')
+        c.api('/api/gpsfeed', {'com': 'file:' + nm, 'baud': '0', 'posFrom': 'pi'}); wait(lambda: g()['fix'], 'no fix here'); wait(lambda: pe("()=>$$('#gpsFrom3 button').map(b=>b.querySelector('b').textContent)") == ['This computer', 'Sky Harbor'], 'not both to pick from'); wait(lambda: pc.inner_text('#skyFrom') == 'From this computer' and pe('()=>SKY.list.length') == 2, 'its own is not first')
+        assert abs(c.api('/api/stationpos')['lat'] - 47.6512) < 1e-4 and pc.is_disabled('#gpsPiPos'), 'the Pi came before the GPS here'; pc.click('#gpsFrom3 button:nth-child(2)'); wait(lambda: pc.inner_text('#skyFrom') == 'From Sky Harbor' and pe('()=>SKY.list.length') == 7, 'the Pi does not show')
+        # the fix never covers the view buttons: beside them when there's room, below them when there isn't
+        seen = set()
+        for w in (1920, 1366, 1100, 1000, 900, 800, 760, 700, 620, 500, 390):
+            pc.set_viewport_size({'width': w, 'height': 800}); pc.wait_for_timeout(250); r = pe("()=>{const a=$('#skyViews').getBoundingClientRect(),c=$('.sk3c').getBoundingClientRect();return [...$$('.sk3f>*')].map(e=>{const s=document.createRange();s.selectNodeContents(e);const b=s.getBoundingClientRect();return [b.left<a.right&&b.right>a.left&&b.top<a.bottom&&b.bottom>a.top,b.left>=c.left&&b.right<=c.right,b.top>=a.bottom]})}"); assert r and not any(x[0] for x in r) and all(x[1] for x in r), (w, r); seen.add(r[0][2])
+            assert pe("()=>$('#gpsPanel').scrollWidth<=$('#gpsPanel').clientWidth+1"), (w, 'too wide')
+            if os.environ.get('SHOT'): pe("()=>$('#sky3').scrollIntoView()"); pc.screenshot(path=os.environ['SHOT'] + f'pi-{w}.png')
+        assert seen == {True, False}, seen
+        if os.environ.get('SHOT'): pc.set_viewport_size({'width': 1366, 'height': 2000}); pc.wait_for_timeout(500); pc.locator('#gpsPanel').screenshot(path=os.environ['SHOT'] + 'pi.png')
+        # Remove: gone here, and the choice of its place with it
+        pc.click('#gpsPiRemove'); wait(lambda: g()['pi'] is None and g()['cfg']['posFrom'] == '', 'not removed'); assert not [x for x, t in asked if x == 'POST'], 'something was sent to the Pi'; web.shutdown(); pc.context.close(); c.proc.terminate(); c.proc.wait()
+
     @check('plugged in: the GPS is followed to another port, a cable is only suggested, and new devices show at once')
     def _():
         c = Copy('g', 'W7TST-1'); copies.append(c); pc = c.page(browser); pe = lambda s, arg=None: ev(s, arg, pc); nmea = os.path.join(c.dir, 'nmea.txt'); un = os.path.join(c.dir, 'fake-unplugged.txt')

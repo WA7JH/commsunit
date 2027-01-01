@@ -28,7 +28,7 @@ namespace CommsUnit
         public static bool Share { get { return Flag("gpsShare", true); } }
         static bool ShareTime { get { return Share && Flag("gpsShareTime", true); } }
         static bool SetClock { get { return Settings.Get("gpsClock") == "set"; } }
-        static string PosFrom { get { return Settings.Get("gpsPosFrom") ?? ""; } }   // a linked CommsUnit at the same place
+        static string PosFrom { get { return Settings.Get("gpsPosFrom") ?? ""; } }   // a linked CommsUnit at the same place, or PiGps.Id
         static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
         // Its port, or the one it had before CommsUnit followed it to another: a beacon set to that port still means this GPS.
         public static bool Owns(string port) { return On && !string.IsNullOrEmpty(port) && (Same(port, Com) || Same(port, Settings.Get("gpsComWas"))); }
@@ -188,6 +188,7 @@ namespace CommsUnit
         public static Dictionary<string, object> Where()
         {
             if (Follow) lock (gate) { if (double.IsNaN(posLat)) return null; bool ok = HasFix; return new Dictionary<string, object> { { "lat", Math.Round(posLat, 6) }, { "lon", Math.Round(posLon, 6) }, { "spd", ok && spd >= 2 ? spd : 0.0 }, { "crs", crs } }; }
+            if (PosFrom == PiGps.Id) return PiGps.Where();   // 3.83.0: the Pi's place, only when chosen
             if (PosFrom.Length > 0) { var g = Links.GpsOf(PosFrom); if (g != null) return new Dictionary<string, object> { { "lat", Convert.ToDouble(g["lat"]) }, { "lon", Convert.ToDouble(g["lon"]) }, { "spd", Convert.ToDouble(g["spd"]) }, { "crs", Convert.ToDouble(g["crs"]) } }; }
             return null;
         }
@@ -333,7 +334,7 @@ namespace CommsUnit
                     { "utc", state == "ok" && utc > DateTime.MinValue && (Mono.Utc - heardAt).TotalSeconds < 5 ? utc.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv) : null },
                     { "sats", sats.Values.OrderBy(s => s.Sys == "G" ? 0 : s.Sys == "R" ? 1 : s.Sys == "E" ? 2 : 3).ThenBy(s => s.Prn).Select(s => (object)new Dictionary<string, object> { { "s", s.Sys }, { "n", s.Prn }, { "el", s.El }, { "az", s.Az }, { "db", s.Snr }, { "use", used.Contains(s.Sys + s.Prn) } }).ToList() },
                     { "clock", new Dictionary<string, object> { { "off", double.IsNaN(o) ? null : (object)Math.Round(o) }, { "src", src }, { "admin", needAdmin }, { "note", clockNote }, { "set", lastSet > DateTime.MinValue ? (object)Jobs.Epoch(lastSet) : null }, { "setFrom", lastSrc } } },
-                    { "track", new Dictionary<string, object> { { "km", Math.Round(trackKm, 2) }, { "pts", track.Count } } }, { "peers", Links.GpsPeers() } };
+                    { "track", new Dictionary<string, object> { { "km", Math.Round(trackKm, 2) }, { "pts", track.Count } } }, { "peers", Links.GpsPeers() }, { "pi", PiGps.Get() } };
             }
         }
     }

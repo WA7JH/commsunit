@@ -1065,7 +1065,7 @@ namespace CommsUnit
                             }
                             SendJson(s, AprsRadios.Get()); return;
                         }
-                    case "/api/gpssky": SendJson(s, r.Q.ContainsKey("from") ? GpsSky.GetFar(r.Q["from"], !r.Q.ContainsKey("ask")) : GpsSky.Get()); return;   // 3.74.0: the last 3 hours of satellites, and blocked sky
+                    case "/api/gpssky": SendJson(s, r.Q.ContainsKey("from") ? r.Q["from"] == PiGps.Id ? PiGps.Sky() : GpsSky.GetFar(r.Q["from"], !r.Q.ContainsKey("ask")) : GpsSky.Get()); return;   // 3.74.0: the last 3 hours of satellites, and blocked sky
                     case "/api/gpsfeed":   // 3.65.0
                         {
                             if (r.Method == "POST")
@@ -1074,6 +1074,7 @@ namespace CommsUnit
                                 if (act == "setClock") GpsFeed.SetNow();
                                 else if (act == "gpx") { SendJson(s, new Dictionary<string, object> { { "text", GpsFeed.Gpx() } }); return; }
                                 else if (act == "newTrack") GpsFeed.NewTrack();
+                                else if (act == "findPi") { SendJson(s, PiGps.Find(Str(b, "url"))); return; }   // 3.83.0
                                 else if (act == "fakeSky") GpsSky.FakeEvery(Convert.ToInt32(b["s"]));
                                 else if (act == "fakeSlow") GpsFeed.FakeSlow(Convert.ToDouble(b["ms"]));
                                 else if (act == "fakeSkew" && Devices.Fake) Mono.FakeSkew = Convert.ToInt64(b["ms"]);
@@ -1082,11 +1083,12 @@ namespace CommsUnit
                                     foreach (var k in new[] { "follow", "smart", "track", "share", "shareTime" }) if (b.ContainsKey(k)) Settings.Set("gps" + char.ToUpperInvariant(k[0]) + k.Substring(1), Bool(b, k) ? "true" : "false");
                                     if (b.ContainsKey("clock")) Settings.Set("gpsClock", Str(b, "clock") == "set" ? "set" : "warn");
                                     if (b.ContainsKey("posFrom")) Settings.Set("gpsPosFrom", Str(b, "posFrom") ?? "");
+                                    if (b.ContainsKey("pi")) PiGps.Configure(Str(b, "pi"));
                                     if (b.ContainsKey("com")) { string c = (Str(b, "com") ?? "").Trim(), who = c.Length > 0 ? Connections.PortUser(c) : null; if (who != null) throw new Exception(c + " belongs to " + who + ". Pick the GPS's own port."); GpsFeed.Picked(c); Settings.Set("gpsCom", c); Settings.Set("gpsBaud", Str(b, "baud") ?? "0"); GpsFeed.Apply(); }
                                     if (b.ContainsKey("share") || b.ContainsKey("shareTime") || b.ContainsKey("clock") || b.ContainsKey("com")) ThreadPool.QueueUserWorkItem(_ => { try { Links.StatusNow(); } catch (Exception qx) { Noticed.Note(qx); } });
                                 }
                             }
-                            SendJson(s, GpsFeed.Get()); return;
+                            if (r.Q.ContainsKey("watch")) PiGps.Watch(); SendJson(s, GpsFeed.Get()); return;
                         }
                     case "/api/gps": if (r.Q.ContainsKey("source") && GpsFeed.Owns(r.Q["source"]))
                         {
