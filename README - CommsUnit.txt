@@ -1017,6 +1017,17 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.92.0
+---------------------
+- Winlink straight between two stations, with no gateway and no internet: Call a station, at the
+  top of the Winlink page. Mark a message Send directly only to keep it for such a call.
+- Let stations call me: others can leave mail for you and pick up theirs. It turns off by itself
+  after 4 hours, or when you sign out.
+- Mail for a linked CommsUnit can go over the link into its Winlink Inbox, with nothing
+  transmitted. Both ends need 3.92.0.
+- Simpler Winlink setup, in three steps: your account, the ways to send found from your radios,
+  and which to use. Radio only is new.
+
 What's new in 3.91.0
 ---------------------
 - A new top bar. One status button says All OK, or names the problem. Click it for a list with

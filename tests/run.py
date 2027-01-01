@@ -1919,6 +1919,62 @@ def main(browser, a, b):
         finally:
             for c in (x, y): c.stop(); c.log.close()
 
+    if os.name != 'nt':   # its pretend Pat is a shell script
+        @check('Winlink direct: call a station, let stations call me, and mail to a linked CommsUnit over the link')
+        def _():
+            import base64, struct; port = {n: free() for n in 'uv'}; lid = {'u': '7' * 16, 'v': '8' * 16}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode(); mo = []
+            cfg = lambda n, m, **o: {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}]), **o}
+            x, y = Copy('wdu', 'W7TST-1', cfg('u', 'v')), Copy('wdv', 'W7TST-2', cfg('v', 'u')); pat = os.path.join(x.dir, 'pat'); py = os.path.join(x.dir, 'pat.py'); script = os.path.join(x.dir, 'calls.txt')
+            # a Pat that calls as in the ARDOP check, and that listens: it opens the modem, and each line in calls.txt is a station connecting
+            listen = """import json, os, socket, sys, time, glob
+a = sys.argv; cfg = json.load(open(a[a.index('--config') + 1])); me = a[a.index('--mycall') + 1]; box = os.path.join(a[a.index('--mbox') + 1], me)
+if '--listen' in a:
+    h, p = cfg['ardop']['addr'].split(':'); c = socket.create_connection((h, int(p))); c.sendall(b'INITIALIZE\\rMYCALL ' + me.encode() + b'\\rLISTEN TRUE\\r'); f = %r
+    print('Listening for incoming traffic on ' + a[a.index('--listen') + 1] + '...', flush=True)
+    while True:
+        time.sleep(.2)
+        if not os.path.exists(f): continue
+        who, n = open(f).read().split(); os.remove(f); print('2027/01/01 10:00:00 Got connect (ardop:' + who + ')', flush=True); time.sleep(.5)
+        for i in range(int(n)): os.makedirs(os.path.join(box, 'in'), exist_ok=True); open(os.path.join(box, 'in', 'LISTENED%%04d.b2f' %% i), 'wb').write(('Mid: LISTENED%%04d\\r\\nBody: 5\\r\\nDate: 2026/12/24 18:00\\r\\nFrom: ' %% i + who + '\\r\\nTo: W7TST\\r\\nSubject: Left\\r\\n\\r\\nHello\\r\\n').encode())
+        for o in glob.glob(os.path.join(box, 'out', '*.b2f')):
+            if ('To: ' + who + '\\r\\n').encode() in open(o, 'rb').read(): os.makedirs(os.path.join(box, 'sent'), exist_ok=True); os.replace(o, o.replace(os.sep + 'out' + os.sep, os.sep + 'sent' + os.sep))
+        print('2027/01/01 10:00:05 Disconnected.', flush=True)
+""" % script
+            open(py, 'w').write(listen + PAT_ARDOP); open(pat, 'w').write(f'#!/bin/sh\nexec {sys.executable} {py} "$@"\n'); os.chmod(pat, 0o755)
+            wl = lambda op, c=x, **a: c.api('/api/winlink', {'action': 'mail', 'op': op, 'args': a})['result']; put = lambda to, subj, c=x, **k: wl('compose', c, to=to, subject=subj, body='Hello', **k); names = lambda box, c=x: sorted(m['subject'] for m in wl('list', c, box=box)['list'])
+            try:
+                for c, call_ in ((x, 'W7TST'), (y, 'W7UNV')):
+                    c.api('/api/winlink', {'action': 'settings', 'call': call_, 'patPath': pat, 'auto': '0', 'tactical': 'SHELTER-' + c.name[-1].upper()}); c.api('/api/winlink', {'action': 'setPassword', 'password': 'SECRET12'})
+                conn = {'id': 'hf1', 'name': 'IC-7300', 'radio': 'other', 'iface': 'sound', 'ptt': 'rts', 'pttPort': 'COM3', 'adevIn': 'x', 'adevOut': 'x', 'functions': ['winlink'], 'wlModes': ['ardop'], 'modes': ['ardop']}; x.api('/api/connections', {'list': [conn]}); st = lambda: x.api('/api/connections')['status']['hf1:ardop']; mo.append(ArdopModem(st()['port'], gateway='W7ABC'))
+                # only for one callsign, and it never counts as waiting for a gateway
+                for bad in ('W7ABC W7DEF', 'joe@example.com'):
+                    try: put(bad, 'No', direct=True); raise AssertionError('taken: ' + bad)
+                    except urllib.error.HTTPError as er: assert 'directly' in json.load(er)['error']
+                put('W7ABC', 'Net schedule', direct=True); put('W7ABC W7DEF', 'For two'); s = x.api('/api/winlink'); assert s['counts']['out'] == 2 and s['outGw'] == 1, s['counts']; f = [open(os.path.join(x.dir, 'winlink', 'mailbox', 'W7TST', 'out', n), 'rb').read() for n in os.listdir(os.path.join(x.dir, 'winlink', 'mailbox', 'W7TST', 'out'))]; assert sum(b'X-P2POnly: true\r\n' in z for z in f) == 1
+                p = x.page(browser); ev("()=>go('winlink')", None, p); p.click('[data-wltab=call]'); p.wait_for_selector('#wldGo'); wait(lambda: p.is_visible('[data-wlwho^="l:"]'), 'the linked one is not offered', 60); p.click('[data-wlwho=new]'); assert p.is_disabled('#wldGo') and 'Type a callsign' in p.inner_text('#wldWhy'); p.fill('#wldCs', 'w7abc'); p.fill('#wldFq', '7.101')
+                wait(lambda: 'Net schedule' in p.inner_text('#wldMail') and 'For two' not in p.inner_text('#wldMail'), 'its mail is not shown'); p.click('#wldGo'); wait(lambda: 'via W7ABC' in (x.api('/api/winlink')['lastResult'] or ''), f"no session: {x.api('/api/winlink')['lastResult']}", 60); wait(lambda: 'Connected' in p.inner_text('#wldLog') and 'Listening first' in p.inner_text('#wldLog'), 'nothing said on the page')
+                d = wl('direct'); assert d['list'][0]['call'] == 'W7ABC' and d['list'][0]['ok'] and abs(d['list'][0]['mhz'] - 7.101) < 1e-6, d['list']; assert not x.api('/api/winlink')['lastGws'], 'kept as a gateway'
+                # over the link: only what's for that station, into its Inbox once, with no radio
+                put('W7UNV', 'Shift change'); put('SHELTER-V', 'Cots'); calls_ = lambda: len([l for l in mo[0].log if l.startswith('ARQCALL')]); n = calls_(); ev("()=>WLD.load()", None, p); p.click('[data-wlwho^="l:"]'); wait(lambda: 'Shift change' in p.inner_text('#wldMail') and 'Cots' in p.inner_text('#wldMail'), 'not listed'); assert 'over the link' in p.inner_text('#wldGo') and not p.is_visible('#wldFq')
+                if os.environ.get('SHOT'): p.screenshot(path=os.environ['SHOT'] + 'direct1.png')
+                p.click('#wldGo'); wait(lambda: names('in', y) == ['Cots', 'Shift change'], f"not delivered: {names('in', y)} {p.inner_text('#wldLog')}", 40); assert 'Shift change' in names('sent') and calls_() == n, 'it used the radio'; m = [z for z in wl('list', box='sent')['list'] if z['subject'] == 'Cots'][0]; assert m['link'] == 'Delivered over the link to Unit v'
+                # listening: the modem opens, a station leaves mail and takes some, and it's off after its time or a sign-out
+                put('W7DEF', 'For the caller'); p.click('[data-wltab=listen]'); p.wait_for_selector('#wllOn'); p.fill('#wllFq', '6.9'); p.click('#wllOn'); wait(lambda: 'amateur' in p.inner_text('#toast'), 'let on outside the bands'); p.fill('#wllFq', '7.103'); p.click('#wllOn'); wait(lambda: wl('direct')['listen']['up'], f"not listening: {wl('direct')['listen']}", 40)
+                wait(lambda: 'Listening on 7.103 MHz as W7TST' in p.inner_text('#wllSay'), p.inner_text('#wllSay')); assert 'LISTEN TRUE' in mo[0].log; open(script, 'w').write('W7DEF 2'); wait(lambda: wl('direct')['listen']['calls'], 'nobody connected', 20); cl = wl('direct')['listen']['calls'][0]; assert cl['who'] == 'W7DEF' and cl['text'] == 'Left 2 messages, picked up 1', cl; assert names('in').count('Left') == 2 and 'For the caller' in names('sent')
+                wait(lambda: 'Left 2 messages' in p.inner_text('#wllCalls'), 'not on the page')
+                if os.environ.get('SHOT'): p.screenshot(path=os.environ['SHOT'] + 'direct2.png')
+                # its own session pauses it, and it comes back
+                put('W7ABC', 'Again', direct=True); wl('connect', path='ardop:hf1', url='ardop:///W7ABC?freq=7101', gw='W7ABC', direct=True); wait(lambda: 'Again' in names('sent'), f"no session while listening: {x.api('/api/winlink')['lastResult']}", 60); wait(lambda: wl('direct')['listen']['up'], 'it did not listen again', 40)
+                try: y.api('/api/links', {}); 
+                except urllib.error.HTTPError: pass
+                p.click('#wllOn'); wait(lambda: not wl('direct')['listen']['on'] and not wl('direct')['listen']['up'], 'still listening'); wait(lambda: st()['state'] == 'idle', f'the modem stays open: {st()}', 30); p.close()
+                # the setup: three steps, and which way
+                q = x.page(browser); ev("()=>WLM.goSettings()", None, q); q.wait_for_selector('[data-wlroute=radio]'); assert q.input_value('#wsCall') == 'W7TST' and not q.is_visible('#wsTac'); q.click('[data-wlroute=radio]'); wait(lambda: x.api('/api/winlink')['route'] == 'radio', 'not saved'); assert all(c['kind'] not in ('telnet', 'po') for c in wl('plan')['plan'])
+                q.click('[data-wlway="ardop:hf1"]'); wait(lambda: q.inner_text('[data-wlwayst="ardop:hf1"]') not in ('Checking…', ''), 'no answer'); q.click('#wsMore summary'); q.fill('#wsTac', 'KARS-EOC'); q.click('#wsSave'); wait(lambda: x.api('/api/winlink')['tacticals'] == ['KARS-EOC'], 'tactical not saved'); q.close()
+            finally:
+                for m in mo: m.close()
+                for c in (x, y): c.stop(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
+
     @check('top bar: one status button, with each problem and its fix')
     def _():
         c = Copy('sb', 'W7TST-10', {}, 'ADEVICE plughw:1,0\nPTT COM3 RTS'); copies.append(c); p = c.page(browser); e = lambda s, arg=None: ev(s, arg, p)

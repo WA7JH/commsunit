@@ -536,6 +536,13 @@ namespace CommsUnit
         // ---- station status
         public static bool Linked { get { if (!on) return false; lock (gate) return peers.Values.Any(x => x.Sess != null); } }
         public static void StatusNow() { SendStatus(); }
+        // 3.92.0: linked CommsUnits in reach with a Winlink mailbox of their own, and the addresses it takes mail for
+        public static List<Dictionary<string, object>> WlPeers()
+        {
+            var r = new List<Dictionary<string, object>>(); if (!on) return r; var h = Hops();
+            lock (stations) foreach (var s in stations.Values) { var w = s.ContainsKey("wl") ? s["wl"] as Dictionary<string, object> : null; if (w == null || J(s, "id") == MyId || !h.ContainsKey(J(s, "id")) || !Fresh(s, 150000)) continue; var l = (w.ContainsKey("addr") ? w["addr"] as System.Collections.IEnumerable : null ?? new object[0]); if (l == null) continue; r.Add(new Dictionary<string, object> { { "id", J(s, "id") }, { "name", J(s, "name") }, { "call", J(s, "call") }, { "addr", l.Cast<object>().Select(Convert.ToString).ToList() } }); }
+            return r;
+        }
         static Dictionary<string, object> GpsField(Dictionary<string, object> st) { return st != null && st.ContainsKey("gps") ? st["gps"] as Dictionary<string, object> : null; }
         // A linked station's shared GPS, while it's fresh.
         public static Dictionary<string, object> GpsOf(string id)
@@ -605,7 +612,7 @@ namespace CommsUnit
                 { "nc", IsNc }, { "ncTerm", ncTerm }, { "ncSince", ncSince }, { "bk", on && iAmBk }, { "bkDecline", Settings.Get("bkDecline") == "true" || Program.Unattended },
                 { "objCall", IsNc ? (Settings.Get("ncObjCall") ?? "") : "" }, { "myObjCall", ObjectCall() ?? "" },
                 { "hostSelf", HostSelf }, { "hostOk", hostOk }, { "hostCheck", hostCheck }, { "hostPick", IsNc ? (Settings.Get("hostPick") ?? "") : "" }, { "gps", GpsFeed.ForLinks() },
-                { "op", Operator.ForLinks() }, { "inc", Incident.ForLinks() }, { "held", WlMail.HeldForLinks() }, { "shares", Shares.ForLinks() }, { "lend", Lend.ForLinks() }, { "changing", Changing() }, { "one", OneSender.ForLinks(StationCalls()) } };
+                { "op", Operator.ForLinks() }, { "inc", Incident.ForLinks() }, { "held", WlMail.HeldForLinks() }, { "wl", WlMail.AddrForLinks() }, { "shares", Shares.ForLinks() }, { "lend", Lend.ForLinks() }, { "changing", Changing() }, { "one", OneSender.ForLinks(StationCalls()) } };
             Originate("status", "status", null, d, "s:" + MyId);
         }
         static Dictionary<string, object> Status(Dictionary<string, object> env, Dictionary<string, object> d, string via, int hops)
@@ -1783,7 +1790,7 @@ namespace CommsUnit
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Dictionary<string, object> res;
-                try { if (J(d, "svc") == "shares") res = new Dictionary<string, object> { { "result", Shares.From(op, args ?? new Dictionary<string, object>(), origin, name) } }; else if (J(d, "svc") == "radio") res = new Dictionary<string, object> { { "result", Lend.From(op, args ?? new Dictionary<string, object>(), origin, name) } }; else if (!WlMail.Holder) throw new Exception("This station doesn't hold the shared mailbox."); else res = new Dictionary<string, object> { { "result", WlMail.Handle(op, args ?? new Dictionary<string, object>(), origin, name) } }; }
+                try { if (J(d, "svc") == "shares") res = new Dictionary<string, object> { { "result", Shares.From(op, args ?? new Dictionary<string, object>(), origin, name) } }; else if (J(d, "svc") == "mail") res = new Dictionary<string, object> { { "result", WlMail.FromLink(op, args ?? new Dictionary<string, object>(), name) } }; else if (J(d, "svc") == "radio") res = new Dictionary<string, object> { { "result", Lend.From(op, args ?? new Dictionary<string, object>(), origin, name) } }; else if (!WlMail.Holder) throw new Exception("This station doesn't hold the shared mailbox."); else res = new Dictionary<string, object> { { "result", WlMail.Handle(op, args ?? new Dictionary<string, object>(), origin, name) } }; }
                 catch (Exception ex) { res = new Dictionary<string, object> { { "error", ex.Message } }; }
                 res["to"] = origin; res["rid"] = rid;
                 Originate("wlResp", "chat", null, res, null);

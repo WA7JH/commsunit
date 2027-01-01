@@ -632,10 +632,14 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 
 **Winlink**, in the side menu, is a Winlink mailbox. **Pat**, the free Winlink client by LA5NTA, does the Winlink sessions; CommsUnit downloads it, sets it up and runs it for you.
 
-**Setting up:** **Configuration > APRS and Winlink** (the **Settings** button on the Winlink page goes there):
+**Setting up (simpler in 3.92.0):** **Configuration > APRS and Winlink > Winlink** (**Winlink settings** on the Winlink page goes there), in three steps:
 
-- **Winlink account:** your callsign, with no SSID.
-- **Password:** saved encrypted on this computer. It's never shown again and never sent to linked stations. It goes only into full backups and Go Mobile files, which are locked with your password. Pat gets it only while a session runs.
+1. **Your Winlink account:** your callsign, with no SSID, and your Winlink password. The password is kept encrypted on this computer. It's never shown again and never sent to linked stations. It goes only into full backups and Go Mobile files, which are locked with your password. **Check sign-in** tries it, and leaves your mail where it is.
+2. **Ways to send mail:** found from your connections, so there's nothing to set up twice. **Test** says whether the radio answers; it doesn't transmit.
+3. **Which to use:** **Automatic** (internet first, then radio), **Ask before radio**, or **Radio only**, for exercises or to keep off the internet.
+
+Under **More settings**, for the few who need them:
+
 - **Tactical addresses:** for example `KARS-EOC`. Mail to them is fetched too, and you can send as them. Winlink's rule (3.74): 3 to 24 characters, at least 3 letters first, then, if you like, a dash and letters or numbers. Register each one with Winlink first.
 - **Pat:** **Download Pat** gets the newest Windows build from its GitHub page. After that, **Update everything** on the Network page keeps it up to date, and the Go-kit carries it (3.74). **Use a pat.exe I already have** is for your own copy, which you update yourself.
 
@@ -714,11 +718,21 @@ The line above the button says how many messages are waiting and where they will
 
 **Forecast (3.85).** For VARA HF and ARDOP, the gateway list can say how well the path to each gateway should work this hour: **Good** (60 or more of 100), **Fair** (30 or more) or **Poor**. Pat works it out with VOACAP, a free program from the US government. Install it in `C:\itshfbc`, the folder it suggests, and open the list again; there's nothing to set up in CommsUnit. Pat has to be 0.19 or newer. It's an estimate for an average station: it doesn't know about your antenna, local noise, or a gateway that's off.
 
-**Peer-to-peer (3.27).** Type another station's callsign in the gateway list and click **Connect**: the two stations swap the messages addressed to each other directly, with no gateway. To let others connect to you, choose a packet radio under **Listen for peer-to-peer** in Configuration > APRS and Winlink. The listener runs while APRS is running and pauses during your own sessions; mail it brings in appears in the Inbox.
+**Straight between two stations (3.92.0).** No gateway and no internet. Two tabs at the top of the Winlink page:
+
+- **Call a station.** Pick a station you've called before, a linked CommsUnit, or **Another…** to type a callsign. Choose the radio and type the frequency you agreed on. CommsUnit tunes the radio if it can, listens, and calls. The two stations swap the messages addressed to each other. The right side shows what will go.
+  - They have to be listening, in CommsUnit, Winlink Express (Peer-to-Peer) or another Winlink program.
+  - Only messages with that one station as the address go this way.
+  - **Send directly only**, when you write a message, keeps it for a direct call. It never goes out by a gateway or the internet.
+  - **A linked CommsUnit** gets its mail over the link, straight into its Winlink Inbox, and nothing is transmitted. **Send by radio anyway** calls it by radio instead, for an exercise. The other station needs 3.92.0 or newer, and a Winlink mailbox of its own.
+- **Let stations call me.** Choose a radio and a frequency, and turn it on. Other stations can leave mail for you and pick up what you have for them. **Who connected** lists them.
+  - It turns off by itself after 4 hours, unless you choose 12 hours or Never, and when the operator who turned it on signs out.
+  - Your station transmits to answer a call, so you're the control operator while it's on. Only the operator at this computer can turn it on.
+  - With VARA or ARDOP the modem stays open and keeps the radio, so WSJT-X and other programs can't use it until you turn this off. It pauses during your own Winlink sessions. The APRS radio can't be used for this: it has to stay on its own frequency.
 
 **Forms by Winlink.** On any form, choose **Winlink** under **Send to**. The message has the form written out as text, for anyone, and the form itself attached (3.73.0: in Winlink's own format where Winlink has that form, so Winlink Express opens it too). When one arrives, **Open the form** next to the attachment puts it with your received forms.
 
-**Test Winlink** (3.73.0), in **Configuration > APRS and Winlink**, checks your callsign, Pat, the password, the server and the login, and says what to do about a step that fails. It uses the internet and transmits nothing. Your Outbox stays where it is, and new mail stays at Winlink (3.85). With mail waiting, the login step takes a minute or so longer. An older Pat may take the mail in anyway. **Test by radio…** next to a radio takes you to the Winlink page to make a real connection.
+**Check sign-in** (called Test Winlink before 3.92.0), in **Configuration > APRS and Winlink > Winlink**, checks your callsign, Pat, the password, the server and the login, and says what to do about a step that fails. It uses the internet and transmits nothing. Your Outbox stays where it is, and new mail stays at Winlink (3.85). With mail waiting, the login step takes a minute or so longer. An older Pat may take the mail in anyway. **Test by radio…** next to a radio takes you to the Winlink page to make a real connection.
 
 **CAT tuning (3.27).** Before a radio session, CommsUnit tunes a Winlink data radio whose push-to-talk is set to CAT (Icom CI-V, Kenwood or Yaesu) to the gateway's dial frequency. Pat doesn't retune the radio itself. If a tune fails, the session stops before anything is sent. The APRS radio is retuned only if you turn on sharing it (below).
 
