@@ -1040,6 +1040,9 @@ What's new in 3.93.0
 - The SWR is also watched as each call starts, and a bad one stops the call.
 - CommsUnit can ask an Icom radio where it can transmit, without transmitting, and refuses a Winlink
   call outside that.
+- Fixed: the line for sharing a radio with linked CommsUnits appeared two or three times on its
+  card, and came and went. The setting itself didn't change.
+- Fixed: Show everything, in Events, sometimes did nothing.
 
 What's new in 3.92.0
 ---------------------

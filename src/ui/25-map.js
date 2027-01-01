@@ -121,6 +121,7 @@ const MAP = {
     try { await this.load(); } catch(e){ $('#mapNote').textContent = 'The map component didn\'t load.'; return; }
     if (!this.map) {
       this.map = L.map('mapBox', {worldCopyJump:true, maxZoom:18}).setView(MY.lat!=null ? [MY.lat, MY.lon] : [47.6, -122.5], MY.lat!=null ? 9 : 7);
+      { const c = this.map.getContainer(), f = c.focus.bind(c); c.focus = () => f({preventScroll:true}); }   // a press on the map mustn't scroll the page under the pointer, or the click is lost
       this.applyView();
       this.makeCluster();
       const tiles = this.tiles = tileRetry(L.tileLayer('/tile/{z}/{x}/{y}.png?t='+TOKEN, {maxZoom:18, attribution:'© OpenStreetMap contributors'})).addTo(this.map);
