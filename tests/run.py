@@ -1842,6 +1842,39 @@ def main(browser, a, b):
         finally:
             for c in (x, y): c.stop(); c.log.close()
 
+    @check('earthquakes: on the map, alert, one sent to APRS with an end, automatic sending by one station, three at most')
+    def _():
+        import base64; import pathlib; d = os.path.join(work, 'usgs'); os.makedirs(d); now = lambda: int(time.time() * 1000); qs = []
+        def q(i, mag, ago=5, lat=47.6, lon=-122.7, typ='earthquake', km=22.5): return {'type': 'Feature', 'id': i, 'properties': {'mag': mag, 'place': '5 mi N of ' + i, 'time': now() - int(ago * 60000), 'type': typ, 'status': 'automatic'}, 'geometry': {'type': 'Point', 'coordinates': [lon, lat, km]}}
+        def put(*l): qs[:] = l; [open(os.path.join(d, n), 'w').write(json.dumps({'type': 'FeatureCollection', 'features': qs})) for n in ('2.5_week.geojson', '2.5_hour.geojson', '1.0_week.geojson', '1.0_hour.geojson')]
+        put(q('big', 4.2), q('old', 5.1, 3000), q('far', 6.0, 30, 36, -120), q('blast', 3.0, typ='quarry blast'), q('tiny', 1.4))
+        port = {n: free() for n in 'uv'}; lid = {'u': 'a' * 16, 'v': 'b' * 16}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode(); here = json.dumps({'lat': 47.56, 'lon': -122.63, 'call': 'W7TST-1', 'sym': '/-'})
+        cfg = lambda n, m: {'eqBase': pathlib.Path(d).as_uri() + '/', 'isBeacon': here, 'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}])}
+        x, y = Copy('equ', 'W7TST-1', cfg('u', 'v')), Copy('eqv', 'W7TST-2', cfg('v', 'u')); E = lambda c, **b: c.api('/api/quakes', b or None); S = lambda c, k, v: E(c, action='set', key=k, value=v); objs = lambda c: {o['name']: o for o in c.api('/api/objects')['objects']}
+        try:
+            assert E(x)['on'] is False and not E(x)['auto'] and not E(x)['list']; time.sleep(1); S(x, 'on', 'true'); r = wait(lambda: (lambda g: g if g['list'] else None)(E(x)), 'no earthquakes'); assert r['pos'], r
+            assert [z['id'] for z in r['list']] == ['big', 'old'] and [z['id'] for z in r['alerts']] == ['big'], r; z = r['list'][0]; hh = time.strftime('%H%M', time.localtime(z['at'] / 1000)); assert z['name'] == 'EQ-' + hh and z['text'] == f'M4.2 14 mi deep {hh} local, USGS' and z['mi'] < 6, z; assert not objs(x), 'sent without being asked'
+            S(x, 'far', '9999'); S(x, 'min', '1'); wait(lambda: len(E(x)['list']) == 4, 'smaller and farther ones are missing'); S(x, 'min', '2.5'); S(x, 'far', '300')
+            p = x.page(browser); p.wait_for_selector('#eqAlert', timeout=15000); assert 'magnitude 4.2' in p.inner_text('#eqAlert'); p.click('#eqAlert .btn.primary'); p.wait_for_selector('.eqwin .eqcard', timeout=15000); wait(lambda: not p.query_selector('#eqAlert'), 'the alert stays'); wait(lambda: len(p.query_selector_all('.eqpin')) == 2, 'not on the map')
+            if os.environ.get('SHOT'): p.wait_for_timeout(600); p.screenshot(path=os.environ['SHOT'] + 'eq1.png')
+            p.click('[data-eqsend]'); o = wait(lambda: objs(x).get('EQ-' + hh), 'not sent'); assert o['sym'] == '\\Q' and o['every'] == 30 and o['via'] == 'rf' and 115 < (o['until'] - now()) / 60000 <= 120, o; wait(lambda: p.query_selector('[data-eqstop]'), 'no Stop sending')
+            if os.environ.get('SHOT'): p.wait_for_timeout(600); p.screenshot(path=os.environ['SHOT'] + 'eq2.png')
+            S(y, 'on', 'true'); wait(lambda: any(z['id'] == 'big' and z['by'] == 'Unit u' for z in E(y)['list']), 'the other station does not know who sends it', 60)
+            try: E(y, action='send', id='big'); raise AssertionError('sent twice')
+            except urllib.error.HTTPError as er: assert 'already' in json.load(er)['error']
+            p.click('[data-eqstop]'); wait(lambda: not objs(x), 'not stopped')
+            # automatic at both: each new one goes out from one of them, and older ones don't
+            S(x, 'auto', '3'); S(y, 'auto', '3'); time.sleep(1.5); put(*qs, q('a1', 3.1, 0), q('a2', 3.3, 0), q('a3', 3.6, 0), q('a4', 2.9, 0), q('a5', 5.0, 0, 46.0))
+            def both(): return [(c, z['id']) for c in (x, y) for z in E(c)['list'] if z['state'] == 'sent']
+            wait(lambda: len(both()) == 3, f'not sent automatically: {both()} {E(x)["note"]} {E(x)["err"]}', 150); time.sleep(25); b = both(); assert sorted(i for _, i in b) == ['a1', 'a2', 'a3'] and len(objs(x)) + len(objs(y)) >= 3, b
+            # a stronger one takes the weakest one's place; one USGS withdraws goes away
+            put(*qs, q('a6', 4.8, 0)); wait(lambda: sorted(i for _, i in both()) == ['a2', 'a3', 'a6'], f'a stronger one did not go out: {both()}', 150)
+            put(*[z for z in qs if z['id'] != 'a6']); S(x, 'min', '1'); S(y, 'min', '1'); wait(lambda: 'a6' not in [i for _, i in both()], 'a withdrawn one is still sent', 60)
+            # its time is up: it goes by itself, also when the computer was off
+            x.stop(); f = os.path.join(x.dir, 'settings.json'); s = json.load(open(f)); l = json.loads(s.get('objects') or '[]'); l.append({'name': 'EQ-0001', 'lat': 47.6, 'lon': -122.6, 'sym': '\\Q', 'comment': 'x', 'every': 30, 'path': '', 'via': 'rf', 'from': 'W7TST-1', 'last': now(), 'step': 2, 'until': now() - 1000}); s['objects'] = json.dumps(l); json.dump(s, open(f, 'w')); x.start(); wait(lambda: 'EQ-0001' not in objs(x), 'an object past its end is still sent', 60); p.close()
+        finally:
+            for c in (x, y): c.stop(); c.log.close()
+
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors
 

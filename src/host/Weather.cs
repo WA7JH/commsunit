@@ -296,7 +296,7 @@ namespace CommsUnit
         static string Base { get { var v = Settings.Get("wxRadarBase"); return string.IsNullOrEmpty(v) ? "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/" : v; } }
         static string NwsBase { get { var v = Settings.Get("wxNwsBase"); return string.IsNullOrEmpty(v) ? "https://api.weather.gov" : v.TrimEnd('/'); } }
         static string Ua { get { return "CommsUnit/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " (github.com/WA7JH/commsunit)"; } }
-        static byte[] Http(string url, string accept)
+        internal static byte[] Http(string url, string accept)
         {
             Links.NetRelayed = false;
             if (url.StartsWith("file:")) return File.ReadAllBytes(new Uri(url).LocalPath);

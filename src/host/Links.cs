@@ -1059,7 +1059,7 @@ namespace CommsUnit
         public static Dictionary<string, object> PubOf(Dictionary<string, object> o) { double la = Convert.ToDouble(o["lat"], System.Globalization.CultureInfo.InvariantCulture), lo = Convert.ToDouble(o["lon"], System.Globalization.CultureInfo.InvariantCulture); if (Math.Abs(la) > 90 || Math.Abs(lo) > 180) throw new Exception("That position isn't valid."); var d = ObjOf(o); if (S2(d, "comment").Length > 200) throw new Exception("The comment is too long."); return d; }
         static Dictionary<string, object> ObjOf(Dictionary<string, object> o)
         {
-            var keys = new[] { "name", "oldName", "lat", "lon", "sym", "comment", "path", "every", "via" }; var d = new Dictionary<string, object>();
+            var keys = new[] { "name", "oldName", "lat", "lon", "sym", "comment", "path", "every", "via", "until" }; var d = new Dictionary<string, object>();
             foreach (var k in keys) if (o.ContainsKey(k)) d[k] = o[k];
             string n = (J(d, "name") ?? "").Trim(); if (n.Length == 0 || n.Length > 9) throw new Exception("Give the object a name of 1 to 9 letters, numbers or symbols.");
             d["name"] = n; return d;
@@ -1142,14 +1142,21 @@ namespace CommsUnit
         // 3.77.0: with no Control Station, somebody who can't transmit (Support, or no callsign on this computer) still puts
         // objects on every map. A station with an APRS radio sends them under its own callsign.
         public static bool OpenObjects { get { return on && !ObjectsGoToNc && !IsNc && AnyReach && (Operator.Deny() != null || string.IsNullOrEmpty(Station.Call())); } }
-        public static Dictionary<string, object> Official(string name) { lock (store) return store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).FirstOrDefault(x => x != null && J(x, "name") == name && J(x, "kill") != "True"); }
+        public static Dictionary<string, object> Official(string name) { lock (store) return store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).FirstOrDefault(x => x != null && J(x, "name") == name && J(x, "kill") != "True" && !Over(x)); }
+        // 3.88.0: an object can have an end ("until"). Past it, every station counts it as removed.
+        public static bool Over(Dictionary<string, object> p) { long u = L(p, "until"); return u > 0 && u < Jobs.Now(); }
+        public static bool EndPub(string name)
+        {
+            Dictionary<string, object> p; lock (store) p = store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).FirstOrDefault(x => x != null && J(x, "name") == name && J(x, "kill") != "True");
+            if (p == null) return false; var n = new Dictionary<string, object>(p); n["kill"] = true; n["pts"] = Jobs.Now(); Originate("objPub", "status", null, n, "p:" + name); ApplyPub(n); return true;
+        }
         // An object whose sender went away, or that nobody could send, is taken on by the first station with an APRS radio.
         static long adoptAt;
         static void Adopt()
         {
             if (!on || !AprsNet.Here || !AprsNet.Shared || string.IsNullOrEmpty(Station.Call()) || Mono.Ms - onSince < 60000 || Mono.Ms - adoptAt < 20000) return; adoptAt = Mono.Ms;
             var live = LiveStations(); if (live.Any(st => string.CompareOrdinal(J(st, "id"), MyId) < 0 && st.ContainsKey("one") && S2(st["one"] as Dictionary<string, object>, "radio") == "True")) return;
-            List<Dictionary<string, object>> l; lock (store) l = store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).Where(x => x != null && J(x, "kill") != "True" && (J(x, "pubVia") == "rf" || J(x, "pubVia") == "both")).ToList();
+            List<Dictionary<string, object>> l; lock (store) l = store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).Where(x => x != null && J(x, "kill") != "True" && !Over(x) && (J(x, "pubVia") == "rf" || J(x, "pubVia") == "both")).ToList();
             foreach (var p in l)
             {
                 string tx = J(p, "tx") ?? ""; if (tx == MyId || live.Any(st => J(st, "id") == tx)) continue; Dictionary<string, object> was; lock (stations) stations.TryGetValue(tx, out was); if (was != null && L(was, "signedOff") == 0 && Fresh(was, 300000)) continue;
@@ -1185,7 +1192,7 @@ namespace CommsUnit
         {
             lock (pubGate)
             {
-                string name = J(p, "name"), via = J(p, "pubVia") ?? "rf"; bool kill = J(p, "kill") == "True";
+                string name = J(p, "name"), via = J(p, "pubVia") ?? "rf"; bool kill = J(p, "kill") == "True" || Over(p);
                 bool rf = (via == "rf" || via == "both") && J(p, "tx") == MyId, isx = (via == "is" || via == "both") && J(p, "host") == MyId;
                 if (!string.IsNullOrEmpty(J(p, "oldName")) && J(p, "oldName") != name) ObjectBeacons.Forget(J(p, "oldName"));
                 var mine = ObjectBeacons.List().FirstOrDefault(x => S2(x, "name") == name && S2(x, "nc") == "1");
@@ -1193,7 +1200,7 @@ namespace CommsUnit
                 else if (rf || isx)
                 {
                     var rec = new Dictionary<string, object> { { "name", name }, { "oldName", name }, { "lat", p["lat"] }, { "lon", p["lon"] }, { "sym", J(p, "sym") ?? "/r" }, { "comment", J(p, "comment") ?? "" },
-                        { "path", J(p, "path") ?? "WIDE2-1" }, { "every", p.ContainsKey("every") ? p["every"] : 10 }, { "via", rf && isx ? "both" : rf ? "rf" : "is" }, { "from", Station.Call() ?? "" }, { "nc", "1" } };
+                        { "path", J(p, "path") ?? "WIDE2-1" }, { "every", p.ContainsKey("every") ? p["every"] : 10 }, { "via", rf && isx ? "both" : rf ? "rf" : "is" }, { "from", Station.Call() ?? "" }, { "nc", "1" } }; if (L(p, "until") > 0) rec["until"] = L(p, "until");
                     try { ObjectBeacons.Save(rec); } catch (Exception ex) { Log.Write("Objects: couldn't send " + name + " for the Control Station: " + ex.Message); }
                 }
                 else if (mine != null) ObjectBeacons.Forget(name);                // another station sends it now
@@ -1204,7 +1211,7 @@ namespace CommsUnit
         public static Dictionary<string, object> ObjState()
         {
             List<Dictionary<string, object>> l; lock (objGate) l = Reqs().ToList();
-            List<Dictionary<string, object>> pubs; lock (store) pubs = store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).Where(x => x != null).ToList();
+            List<Dictionary<string, object>> pubs; lock (store) pubs = store.Values.Where(x => J(x, "k") == "objPub").Select(x => x.ContainsKey("d") ? x["d"] as Dictionary<string, object> : null).Where(x => x != null && (J(x, "kill") == "True" || !Over(x))).ToList();
             var pol = new Dictionary<string, object>(); lock (stations) foreach (var st in stations.Values) pol[J(st, "id")] = Policy(J(st, "id"));
             return new Dictionary<string, object> { { "reqs", l }, { "official", pubs }, { "policy", pol }, { "pubVia", Settings.Get("ncPubVia") ?? "rf" }, { "pubTx", Settings.Get("ncPubTx") ?? "nearest" },
                 { "toNc", ObjectsGoToNc }, { "ncName", NcId == null ? null : NameOf(NcId) }, { "isNc", IsNc } };
@@ -1282,8 +1289,8 @@ namespace CommsUnit
         static bool NetAllowed(string url)
         {
             Uri u; if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) return false;
-            var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tile.openstreetmap.org", "mesonet.agron.iastate.edu", "nowcoast.noaa.gov", "mrms.ncep.noaa.gov", "mapservices.weather.noaa.gov", "api.weather.gov", "nominatim.openstreetmap.org" };
-            foreach (var k in new[] { "wxRadarBase", "wxNwsBase", "wxLtgBase", "wxTypeBase", "wxSnowBase", "tileBase", "nominatimBase", "netRelayAllow" }) { var v = Settings.Get(k); Uri b; if (!string.IsNullOrEmpty(v) && Uri.TryCreate(v, UriKind.Absolute, out b)) hosts.Add(b.Host); }
+            var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tile.openstreetmap.org", "mesonet.agron.iastate.edu", "nowcoast.noaa.gov", "mrms.ncep.noaa.gov", "mapservices.weather.noaa.gov", "api.weather.gov", "earthquake.usgs.gov", "nominatim.openstreetmap.org" };
+            foreach (var k in new[] { "wxRadarBase", "wxNwsBase", "wxLtgBase", "wxTypeBase", "wxSnowBase", "eqBase", "tileBase", "nominatimBase", "netRelayAllow" }) { var v = Settings.Get(k); Uri b; if (!string.IsNullOrEmpty(v) && Uri.TryCreate(v, UriKind.Absolute, out b)) hosts.Add(b.Host); }
             return hosts.Contains(u.Host);
         }
         public static byte[] NetGet(string url, string accept)

@@ -45,7 +45,7 @@ namespace CommsUnit
                     if (!System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$")) color = old != null ? S(old, "color") : Colors.OrderBy(c => live.Count(x => S(x, "color") == c)).First();   // the one used least
                     e = By(new Dictionary<string, object> { { "id", id.Length > 0 ? id : Guid.NewGuid().ToString("N").Substring(0, 12) }, { "name", name }, { "color", color }, { "done", false } }, old); evs[S(e, "id")] = e;
                 }
-                else if (a == "finish") { Dictionary<string, object> old; if (!evs.TryGetValue(S(b, "id"), out old)) throw new Exception("That event is gone."); e = By(new Dictionary<string, object>(old) { ["done"] = true }, old); evs[S(e, "id")] = e; Log.Write("Event finished: " + S(e, "name")); }
+                else if (a == "finish") { Dictionary<string, object> old; if (!evs.TryGetValue(S(b, "id"), out old)) throw new Exception("That event is gone."); e = new Dictionary<string, object>(old); e["done"] = true; e = By(e, old); evs[S(e, "id")] = e; Log.Write("Event finished: " + S(e, "name")); }
                 else if (a == "thing")
                 {
                     string key = S(b, "key"); if (key.Length == 0 || key.Length > 80) throw new Exception("Which item?"); Dictionary<string, object> old; things.TryGetValue(key, out old); var ids = Ids(old == null ? null : old["evs"]); string ev = S(b, "event"); if (!evs.ContainsKey(ev) || S(evs[ev], "done") == "True") throw new Exception("That event is finished.");

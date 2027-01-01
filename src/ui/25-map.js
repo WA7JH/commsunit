@@ -32,7 +32,7 @@ const MAPTOOLS = {
     if (!this.btn) {
       const c = L.control({position:'topleft'});
       c.onAdd = () => {
-        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations, address search and recent emergencies" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
+        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations, address search, recent emergencies, events and earthquakes" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
         L.DomEvent.disableClickPropagation(d); this.btn = d.firstChild; this.box = d.lastChild; this.btn.onclick = () => this.show(this.box.hidden);
         d.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.box.hidden) { e.stopPropagation(); this.show(false); this.btn.focus(); } });
         return d;

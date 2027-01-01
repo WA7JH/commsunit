@@ -40,7 +40,7 @@ const EVT = {
     el.querySelector('.mlx').onclick = () => this.show(false); el.addEventListener('click', e => this.click(e)); el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); this.show(false); } if (e.key === 'Enter' && e.target.id === 'evName') this.save(); }); el.addEventListener('input', () => this.check());
     MAPTOOLS.add('mapEvtCtl', 'Events', 'Events: what belongs together, and showing only one', () => this.show(el.hidden)); this.all();
   },
-  show(on){ if (!this.el) return; this.el.hidden = !on; if (on) { this.render(); MLIST.clear.call(Object.assign(Object.create(MLIST), {el:this.el})); } },
+  show(on){ if (!this.el) return; this.el.hidden = !on; if (on) { if (QUAKE.el) QUAKE.show(false); this.render(); MLIST.clear.call(Object.assign(Object.create(MLIST), {el:this.el})); } },
   check(){ const b = $('#evSave'); if (b) b.disabled = !$('#evName').value.trim(); },
   async save(){ const n = $('#evName').value.trim(), f = this.form; if (!n) return; const r = await this.run({action:'event', id:f.id || '', name:n, color:f.color || ''}); if (!r) return; this.form = null; if (f.key) await this.run({action:'thing', key:f.key, event:r.id, on:true, label:HL.labelOf(f.key)}); else if (!f.id) this.cur = ''; this.all(); },
   count(id){ return Object.values(this.things).filter(t => t.evs.includes(id)).length; },

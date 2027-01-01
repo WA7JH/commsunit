@@ -147,6 +147,7 @@ function connectEvents(){
     if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    if (ev.type === 'quakes'){ QUAKE.load(); return; }
     if (ev.type === 'mapEvents'){ EVT.load(); return; }
     if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
     if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }
@@ -235,6 +236,7 @@ function connectEvents(){
     else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     else if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    else if (ev.type === 'quakes'){ QUAKE.load(); return; }
     else if (ev.type === 'mapEvents'){ EVT.load(); return; }
     else if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
     else if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }

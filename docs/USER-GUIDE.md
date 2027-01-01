@@ -1041,6 +1041,18 @@ These do more:
 - **Linked CommsUnits** with 3.87.0 or newer get the same events and what's in them, and anyone can change them. A station that was off catches up. The later change wins.
 - Nothing about events goes to APRS. They aren't on the shared map or the Roku.
 
+**Earthquakes (3.88).** **Tools, Earthquakes** on the map, then **Show earthquakes**. They come from the US Geological Survey (USGS) over the internet, about once a minute, and through the services host when this computer has no internet of its own. They're off until you turn them on.
+
+- **On the map:** the last 7 days. A bigger circle is a stronger earthquake. Red is the last hour, orange the last day, gray older. Click one for its card.
+- **Smallest to show** and **How far away** change only your own map. Distances are from your station's location.
+- **Alert me** shows a notice on any page, with a sound, for a 4.0 or stronger within 100 miles in the last hour. The sound follows the aircraft emergency sound setting.
+- **Send to APRS** on the card sends it for 2 hours with the APRS Earthquake symbol, such as `EQ-1748`, `M4.2 14 mi deep 1748 local, USGS`. Then it's removed from everybody's map. **Stop sending** removes it sooner.
+- **Send to APRS automatically** is **Never** until you choose a strength (3.0, 4.0, 5.0 or 6.0) and a distance (50, 100 or 300 miles). Only earthquakes after you turn it on go out, and only within an hour of happening. Each goes out from one station: linked CommsUnits first compare, which takes about half a minute. Three at a time at most, strongest first: a stronger new one takes the place of the weakest automatic one.
+- **Send** is how they go out: by radio (the first choice), on the internet or both.
+- **The rules for objects hold:** the Control Station approves them if you have one, one station sends in each area, they slow down to once every 30 minutes, they wait during Winlink, and nothing goes out in presentation mode. Somebody signed in as Support never sends automatically.
+- When USGS changes the strength by 0.3 or more, the object is updated. When USGS withdraws the earthquake, the object is removed.
+- Don't rely on this for safety: the first report takes a few minutes, and the alert needs the internet.
+
 The **To APRS** line in the window of an object, aircraft or ship says when it's being sent to APRS (3.80): which CommsUnit sends it, under which callsign, by radio, to APRS-IS or both, how often, and when it last went out. It covers this station and the linked ones. For an object sent by radio it also says (3.84) **Sent from**, the stations whose radios sent it, and **Repeated by**, the digipeater heard repeating it and when, here or at a linked CommsUnit. **Not heard back yet** doesn't prove that nobody repeated it. An object that only goes to linked CommsUnits says **No, on the linked maps only**. A station or object from someone else has no such line.
 
 ### When an item was last heard

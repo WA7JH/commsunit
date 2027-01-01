@@ -957,7 +957,10 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .wxlist .grad{display:inline-block;width:120px;height:8px;border-radius:4px;vertical-align:1px;margin:0 6px}
 .wxlist .wxf button{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}
 .evring{pointer-events:none}.evring span{display:block;width:100%;height:100%;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));filter:drop-shadow(0 0 1px #0A1422)}
-.evwin{width:290px}.evrow{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:4px 10px;border:2px solid transparent;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.evrow:hover,.evrow:focus-visible{background:var(--well)}.evrow.on{border-color:var(--accent);background:var(--well)}.evrow:disabled{cursor:default;opacity:.75}.evrow span{flex:1}.evrow small{color:var(--muted)}.evrow i,.pp-ev i{flex:none;width:12px;height:12px;border-radius:50%}
+.evwin{width:290px}.eqwin{width:310px}.eqwin .mlb{padding:8px 12px}.eqpin span{display:grid;place-items:center;box-sizing:border-box;width:100%;height:100%;border:3px solid;border-radius:50%;background:rgba(10,20,34,.82);color:#fff;font-weight:700}.eqpin.on span{outline:2px solid #fff;outline-offset:2px}
+.eqon{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}.eqgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin:6px 0 10px}.eqgrid select{width:100%}.eqgrid .l{display:block;margin:0 0 3px;font-size:13px;font-weight:600}.eqcard{margin:0 0 10px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--well)}.eqcard p{margin:0 0 8px}.eqobj{display:flex;align-items:center;gap:8px;margin-top:8px}.eqkey{display:flex;gap:12px}.eqkey i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+#eqAlert{position:fixed;z-index:9500;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:min(560px,calc(100vw - 32px));padding:14px 16px;border:2px solid #FF6B57;border-radius:10px;background:var(--panel);color:var(--ink);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.evrow{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:4px 10px;border:2px solid transparent;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.evrow:hover,.evrow:focus-visible{background:var(--well)}.evrow.on{border-color:var(--accent);background:var(--well)}.evrow:disabled{cursor:default;opacity:.75}.evrow span{flex:1}.evrow small{color:var(--muted)}.evrow i,.pp-ev i{flex:none;width:12px;height:12px;border-radius:50%}
 .evwin h4{margin:14px 8px 4px;font-size:13px}.evform{margin:8px;padding:10px;border:1px solid var(--line);border-radius:8px}.evcols{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}.evcols button{width:28px;height:28px;border:2px solid var(--line2);border-radius:50%;cursor:pointer}.evcols button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}
 #evNote{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);top:var(--mbar,12px);display:flex;align-items:center;gap:12px;padding:6px 8px 6px 14px;border-radius:8px;border:1px solid var(--line2);background:var(--panel)}#evNote[hidden]{display:none}
 .pp-ev{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0;font-size:13px}.pp-ev label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}.pp-ev small{flex-basis:100%;color:var(--muted)}
@@ -2952,6 +2955,7 @@ function connectEvents(){
     if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    if (ev.type === 'quakes'){ QUAKE.load(); return; }
     if (ev.type === 'mapEvents'){ EVT.load(); return; }
     if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
     if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }
@@ -3040,6 +3044,7 @@ function connectEvents(){
     else if (ev.type === 'link'){ MESH.onLine(ev.line, ev.ts, ev.via, ev.src, ev.vid); return; }
     else if (ev.type === 'chat'){ CHAT.onEntry(ev.entry); return; }
     else if (ev.type === 'chatAck'){ CHAT.onAck(ev.id, ev.by); return; }
+    else if (ev.type === 'quakes'){ QUAKE.load(); return; }
     else if (ev.type === 'mapEvents'){ EVT.load(); return; }
     else if (ev.type === 'chatGroups'){ CHAT.onGroups(ev); return; }
     else if (ev.type === 'chatGone'){ CHAT.onGone(ev.ids); return; }
@@ -10475,7 +10480,7 @@ const ADDR = {
     el.querySelector('.ao').onclick = () => this.online();
     el.querySelector('.ac').onclick = () => this.clear();
     MAPTOOLS.add('mapAddrCtl', 'Address', 'Find an address', () => this.show(el.hidden));
-    MAPTOOLS.add('mapEmgCtl', 'Emergencies', 'Aircraft emergencies heard in the last 30 days', () => EMGLOG.open()); EVT.init();
+    MAPTOOLS.add('mapEmgCtl', 'Emergencies', 'Aircraft emergencies heard in the last 30 days', () => EMGLOG.open()); EVT.init(); QUAKE.init();
   },
   show(on){ if (!this.el) this.init(); if (!this.el) return; this.el.hidden = !on; if (on) { const q = this.el.querySelector('.aq'); q.focus(); q.select(); this.status(); } },
   async status(){ try { this.st = await api('/api/addr'); } catch(e){ return; } if (!this.el.querySelector('.aq').value) this.note(this.st.total > 0 ? this.st.total.toLocaleString() + ' addresses saved on this computer. Type a number and street.' : this.st.total < 0 ? 'Loading the saved addresses…' : 'No addresses saved yet: add some in Configuration, Address search. Until then, Search online works when there\'s internet.'); },
@@ -10688,7 +10693,7 @@ const MAPTOOLS = {
     if (!this.btn) {
       const c = L.control({position:'topleft'});
       c.onAdd = () => {
-        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations, address search and recent emergencies" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
+        const d = L.DomUtil.create('div', 'maptools'); d.innerHTML = '<button type="button" class="mapctl-btn" id="mapToolsBtn" title="Geofences, list, weather stations, address search, recent emergencies, events and earthquakes" aria-expanded="false" aria-controls="mapTools">Tools <i aria-hidden="true"></i></button><div id="mapTools" role="group" aria-label="Map tools" hidden></div>';
         L.DomEvent.disableClickPropagation(d); this.btn = d.firstChild; this.box = d.lastChild; this.btn.onclick = () => this.show(this.box.hidden);
         d.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.box.hidden) { e.stopPropagation(); this.show(false); this.btn.focus(); } });
         return d;
@@ -13937,7 +13942,7 @@ const EVT = {
     el.querySelector('.mlx').onclick = () => this.show(false); el.addEventListener('click', e => this.click(e)); el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); this.show(false); } if (e.key === 'Enter' && e.target.id === 'evName') this.save(); }); el.addEventListener('input', () => this.check());
     MAPTOOLS.add('mapEvtCtl', 'Events', 'Events: what belongs together, and showing only one', () => this.show(el.hidden)); this.all();
   },
-  show(on){ if (!this.el) return; this.el.hidden = !on; if (on) { this.render(); MLIST.clear.call(Object.assign(Object.create(MLIST), {el:this.el})); } },
+  show(on){ if (!this.el) return; this.el.hidden = !on; if (on) { if (QUAKE.el) QUAKE.show(false); this.render(); MLIST.clear.call(Object.assign(Object.create(MLIST), {el:this.el})); } },
   check(){ const b = $('#evSave'); if (b) b.disabled = !$('#evName').value.trim(); },
   async save(){ const n = $('#evName').value.trim(), f = this.form; if (!n) return; const r = await this.run({action:'event', id:f.id || '', name:n, color:f.color || ''}); if (!r) return; this.form = null; if (f.key) await this.run({action:'thing', key:f.key, event:r.id, on:true, label:HL.labelOf(f.key)}); else if (!f.id) this.cur = ''; this.all(); },
   count(id){ return Object.values(this.things).filter(t => t.evs.includes(id)).length; },
@@ -13964,6 +13969,58 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-evnew]'); if (!a) return; e.preventDefault(); const k = a.closest('[data-evkey]').dataset.evkey; if (a.closest('#objDlg')) { ASK.text('What is the event called?', '').then(async n => { if (!n || !n.trim()) return; const r = await EVT.run({action:'event', id:'', name:n.trim()}); if (r) EVT.run({action:'thing', key:k, event:r.id, on:true, label:HL.labelOf(k)}); }); return; }
   EVT.form = {key:k}; EVT.show(true); EVT.render();
 });
+/* ---- 3.88.0: earthquakes from the US Geological Survey. Bigger circles are stronger; the color is how long ago. */
+const QUAKE = {
+  st:null, el:null, sel:'', marks:{}, sig:'', shut:new Set(),
+  init(){
+    const el = this.el = document.createElement('div'); el.className = 'maplist evwin eqwin'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Earthquakes');
+    el.innerHTML = '<div class="mlh" title="Drag to move"><b>Earthquakes</b><button type="button" class="mlx" title="Close" aria-label="Close earthquakes">×</button></div><div class="mlb"></div>'; $('#mapBox').appendChild(el);
+    ['mousedown', 'dblclick', 'wheel', 'pointerdown', 'contextmenu'].forEach(x => el.addEventListener(x, e => e.stopPropagation()));
+    const hd = el.querySelector('.mlh'); hd.addEventListener('pointerdown', ev => { if (ev.target.closest('button')) return; const sx = ev.clientX, sy = ev.clientY, ox = el.offsetLeft, oy = el.offsetTop; hd.setPointerCapture(ev.pointerId); const mv = e2 => MLIST.place.call(this, ox + e2.clientX - sx, oy + e2.clientY - sy), up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); }; hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); ev.preventDefault(); });
+    el.querySelector('.mlx').onclick = () => this.show(false); el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); this.show(false); } });
+    el.addEventListener('click', e => { const b = e.target.closest('[data-eqgo],[data-eqsend],[data-eqstop]'); if (!b) return; const d = b.dataset; if (d.eqgo) this.pick(d.eqgo, true); else if (d.eqsend) this.run({action:'send', id:d.eqsend}); else this.run({action:'stop', id:d.eqstop}); });
+    el.addEventListener('change', e => { const k = e.target.dataset.eqset; if (k) this.run({action:'set', key:k, value:e.target.type === 'checkbox' ? String(e.target.checked) : e.target.value}); });
+    MAPTOOLS.add('mapEqCtl', 'Earthquakes', 'Earthquakes: the last 7 days, from the US Geological Survey', () => this.show(el.hidden)); this.paint(); setInterval(() => { if (this.st && this.st.on) this.paint(); }, 60e3);
+  },
+  show(on){ if (!this.el) return; this.el.hidden = !on; if (on) { if (EVT.el) EVT.show(false); this.load(); this.render(); MLIST.clear.call(Object.assign(Object.create(MLIST), {el:this.el})); } },
+  async load(){ try { this.st = await api('/api/quakes'); } catch(e){ QUIET(e); return; } this.paint(); this.render(); this.alert(); },
+  async run(b){ try { this.st = await api('/api/quakes', b); this.paint(); this.alert(); if (b.action !== 'set') { OBJ.load(); OREQ.load(); } } catch(e){ toast(e.message, true); } this.render(true); },
+  color(q){ const h = (Date.now() - q.at) / 36e5; return h < 1 ? '#FF6B57' : h < 24 ? '#F5A623' : '#9DB2CF'; },
+  clock(at){ return new Date(at).toLocaleTimeString([], {hour: CLOCK.fmt === '12' ? 'numeric' : '2-digit', minute:'2-digit', hour12: CLOCK.fmt === '12'}); },
+  when(q){ const d = new Date(q.at), t = this.clock(q.at); return d.toDateString() === new Date().toDateString() ? t + ' today' : d.toLocaleDateString([], {weekday:'short', month:'short', day:'numeric'}) + ', ' + t; },
+  far(q){ return q.mi == null ? '' : fmtDist(q.mi * 1.609344) + ' away'; },
+  pick(id, go){ this.sel = id; const q = this.st.list.find(x => x.id === id); if (!this.el.hidden) this.render(true); else this.show(true); this.paint(); if (q && go) { if (!MAP.map.getBounds().contains([q.lat, q.lon])) MAP.map.panTo([q.lat, q.lon]); } const c = this.el.querySelector('.eqcard'); if (c) c.scrollIntoView({block:'nearest'}); },
+  paint(){
+    if (!MAP.map) return; const seen = new Set(); (this.st && this.st.on ? this.st.list : []).forEach(q => {
+      seen.add(q.id); const z = Math.round(Math.max(24, q.mag * 11)), c = this.color(q), on = this.sel === q.id, sig = [z, c, on, q.mag, q.lat, q.lon].join(), m = this.marks[q.id]; if (m && m._sig === sig) return; if (m) m.remove();
+      const n = this.marks[q.id] = L.marker([q.lat, q.lon], {zIndexOffset:Math.round(q.mag * 10) - 400 + (on ? 2000 : Date.now() - q.at < 36e5 ? 200 : 0), alt:'Magnitude ' + q.mag.toFixed(1) + ', ' + q.place, icon:L.divIcon({className:'eqpin' + (on ? ' on' : ''), iconSize:[z, z], iconAnchor:[z / 2, z / 2], html:`<span style="border-color:${c};font-size:${z < 32 ? 10 : 13}px">${q.mag.toFixed(1)}</span>`})}); n._sig = sig; n.on('click', () => this.pick(q.id)); n.addTo(MAP.map);
+    }); Object.keys(this.marks).forEach(k => { if (!seen.has(k)) { this.marks[k].remove(); delete this.marks[k]; } });
+  },
+  card(q){
+    const how = {rf:'by radio', is:'on the internet', both:'by radio and on the internet'}[this.st.via], go = `<button class="btn sm primary" type="button" data-eqsend="${esc(q.id)}">Send to APRS</button><div class="eqobj">${symArt('\\', 'Q', 30)}<span class="small muted">Goes out ${how} for 2 hours as <b>${esc(q.name)}</b>: ${esc(q.text)}</span></div>`;
+    const act = q.state === 'asked' ? `<p class="small" role="status">Sent to the Control Station as <b>${esc(q.name)}</b>. It goes out when they approve it.</p><button class="btn sm" type="button" data-eqstop="${esc(q.id)}">Take it back</button>` : q.state === 'sent' ? `<p class="small good" role="status">Sent ${q.auto ? 'automatically ' : ''}by this station as <b>${esc(q.name)}</b> at ${esc(this.clock(q.sentAt))}, for 2 hours. Other linked CommsUnits won't send it again.</p><button class="btn sm" type="button" data-eqstop="${esc(q.id)}">Stop sending</button>` : q.by ? `<p class="small good" role="status">${esc(q.by)} sends it to APRS.</p>` : go;
+    return `<div class="eqcard"><b style="font-size:16px">Magnitude ${q.mag.toFixed(1)}</b><div>${esc(q.place)}</div><div class="small muted">${esc(this.when(q))}, ${Math.round(q.km / 1.609344)} miles deep${q.mi == null ? '' : '<br>' + esc(this.far(q))}</div><div style="margin-top:8px">${act}</div></div>`;
+  },
+  render(force){
+    const s = this.st; if (!this.el || this.el.hidden || !s) return; const sig = JSON.stringify(s) + this.sel, f = document.activeElement; if (!force && (sig === this.sig || (f && f.tagName === 'SELECT' && this.el.contains(f)))) return; this.sig = sig; const b = this.el.querySelector('.mlb'), top = b.scrollTop, had = f && this.el.contains(f) ? f.dataset.eqset : '';
+    const sel = (k, v, l, lab, off) => `<select data-eqset="${k}" class="sm" aria-label="${lab}"${off ? ' disabled' : ''}>${l.map(([x, t]) => `<option value="${x}"${+x === +v && x !== '' || x === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`, q = s.list.find(x => x.id === this.sel), list = s.list.slice(0, 100);
+    b.innerHTML = `<label class="eqon"><input type="checkbox" data-eqset="on"${s.on ? ' checked' : ''}> Show earthquakes</label><p class="hint" style="margin:0 0 10px">From the US Geological Survey, over the internet.${s.on && s.err ? ' <span class="bad">Can\'t be reached now.</span>' + (s.list.length ? ' These are from before.' : '') : ''}</p>`
+      + (!s.on ? '' : `${q ? this.card(q) : ''}<div class="eqgrid"><div><span class="l">Smallest to show</span>${sel('min', s.min, [['1', '1.0'], ['2.5', '2.5'], ['4', '4.0'], ['5', '5.0']], 'Smallest to show')}</div><div><span class="l">How far away</span>${sel('far', s.far, [['100', '100 miles'], ['300', '300 miles'], ['9999', 'Anywhere']], 'How far away', !s.pos)}</div></div>
+      <label class="eqon"><input type="checkbox" data-eqset="tell"${s.tell ? ' checked' : ''}${s.pos ? '' : ' disabled'}> Alert me to 4.0 or stronger within 100 miles</label>${s.pos ? '' : '<p class="hint" style="margin:0 0 8px">Distances need your station\'s location: set it in Configuration.</p>'}
+      <div class="eqgrid"><div style="grid-column:1/-1"><span class="l">Send to APRS automatically</span></div>${sel('auto', s.auto, [['0', 'Never'], ['3', '3.0 or stronger'], ['4', '4.0 or stronger'], ['5', '5.0 or stronger'], ['6', '6.0 or stronger']], 'How strong to send automatically')}${sel('autoFar', s.autoFar, [['50', '50 miles'], ['100', '100 miles'], ['300', '300 miles']], 'How close to send automatically', !+s.auto)}<div style="grid-column:1/-1"><span class="l">Send</span>${sel('via', s.via, [['rf', 'By radio'], ['is', 'On the internet (APRS-IS)'], ['both', 'Both']], 'How to send')}</div></div>
+      <p class="hint" style="margin:0 0 10px">${s.note ? esc(s.note) : +s.auto ? 'New ones go out once, by one station, three at a time at most. Weaker or farther ones only when you click.' : 'Nothing goes out unless you click Send to APRS.'}</p>
+      <div class="eqkey small"><span><i style="background:#FF6B57"></i>Last hour</span><span><i style="background:#F5A623"></i>Last day</span><span><i style="background:#9DB2CF"></i>Older</span></div>
+      <h4>${s.list.length ? s.list.length + ' in the last 7 days' : s.okAt ? 'None in the last 7 days' : 'Asking…'}</h4>${list.map(x => `<button type="button" class="evrow${x.id === this.sel ? ' on' : ''}" data-eqgo="${esc(x.id)}"><b style="color:${this.color(x)};width:30px">${x.mag.toFixed(1)}</b><span>${esc(x.place)}<small style="display:block">${esc(this.when(x))}${x.mi == null ? '' : ', ' + esc(this.far(x))}${x.state === 'sent' || x.by ? ', on APRS' : ''}</small></span></button>`).join('')}${s.list.length > 100 ? '<p class="hint">The newest 100 are listed. All of them are on the map.</p>' : ''}`);
+    b.scrollTop = top; if (had) { const e = b.querySelector(`[data-eqset="${had}"]`); if (e) e.focus(); }
+  },
+  // A strong one close by: stays until somebody closes it, on any page
+  alert(){
+    const l = ((this.st && this.st.alerts) || []); let d = $('#eqAlert'); if (!l.length) { if (d) d.remove(); return; } const sig = l.map(q => q.id + q.mag).join(); if (d && d.dataset.sig === sig) return; const fresh = l.some(q => !this.shut.has(q.id)); l.forEach(q => this.shut.add(q.id)); if (d) d.remove();
+    d = document.createElement('div'); d.id = 'eqAlert'; d.dataset.sig = sig; d.setAttribute('role', 'alert'); d.innerHTML = `<div>${l.map(q => `<b>Earthquake, magnitude ${q.mag.toFixed(1)}</b><br>${esc(q.place)}, ${esc(this.when(q))}${q.mi == null ? '' : ', ' + esc(this.far(q))}`).join('<br>')}</div><button class="btn sm primary" type="button">Show</button><button class="btn sm" type="button">Close</button>`; document.body.appendChild(d);
+    const [show, shut] = d.querySelectorAll('button'), done = () => this.run({action:'seen'}); shut.onclick = done; show.onclick = async () => { const q = l[0]; go('map'); await done(); setTimeout(() => { if (MAP.map) { this.pick(q.id); MAP.map.setView([q.lat, q.lon], 9); } }, 300); };
+    if (fresh && EMG.prefs().sound && !document.body.classList.contains('mapOnly')) try { EMG.burst(); } catch(e){ QUIET(e); }
+  }
+};
 /* ================================================ GPS */
 const GPSW = [];
 function gpsSources(){
@@ -15196,7 +15253,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#wiz').cl
   if (new URLSearchParams(location.search).get('view') === 'map') { document.body.classList.add('mapOnly'); document.title = 'Map - CommsUnit'; setTimeout(() => go('map'), 0); }
   adoptRunningJobs().finally(connectEvents);
   loadAppSettings().then(() => { loadMapPrefs(); ISF.apply(); });
-  OBJ.load(); LNKOBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); DRONES.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); ARAD.load(); HL.load(); EVT.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){ QUIET(e); } setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
+  OBJ.load(); LNKOBJ.load(); ADSB.load(); ACS.load(); GRP.load(); SHIPS.load(); DRONES.load(); SDRUI.load(); loadIsCache(); loadRfCache(); MESH.loadRecent(); ARAD.load(); HL.load(); EVT.load(); QUAKE.load(); PT.load(); FORMS.load(); REF.load(); ADDRCFG.load(); WSVC.load(); UPD.load(); SHARE.load(); try { KEPT.mark(); } catch(e){ QUIET(e); } setTimeout(() => TAGS.load(), 1500); LINK.load(); CHAT.load(); OREQ.load(); ISTX.load();
   try { NIGHT.init(); } catch(e){ QUIET(e); }
   let page = 'station'; try { page = localStorage.getItem('dws.page') || 'station'; } catch(e){ QUIET(e); }
   if ($(`section[data-page="${page}"]`)) go(page); else go('station');

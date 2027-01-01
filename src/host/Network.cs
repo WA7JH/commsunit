@@ -141,6 +141,7 @@ namespace CommsUnit
             rows.Add(Row("tiles", "Map tiles (OpenStreetMap)", Svc2("tiles", true), "", TileStat()));
             rows.Add(Row("radar", "Weather radar (NWS, through Iowa Environmental Mesonet)", Svc2("radar", Weather.RadarUsed), Weather.RadarUsed ? "" : "Weather is off on the map", Weather.RadarSaved()));
             bool ltgUsed = (Mono.Utc - Weather.LtgAt).TotalMinutes < 30;
+            bool eqUsed = Settings.Get("eqOn") == "true"; rows.Add(Row("quakes", "Earthquakes (US Geological Survey)", Svc2("quakes", eqUsed), eqUsed ? "" : "Earthquakes are off: Tools, Earthquakes on the map", ""));
             rows.Add(Row("lightning", "Lightning (NOAA nowCOAST)", Svc2("lightning", ltgUsed), ltgUsed ? "" : "Lightning is off on the map", ""));
             bool snUsed = (Mono.Utc - Weather.SnowAt).TotalMinutes < 30;
             rows.Add(Row("snowtype", "Rain or snow, for the radar's colors (NOAA MRMS)", Svc2("snowtype", Weather.TypeUsed), Weather.TypeUsed ? "" : "Snow colors aren't in use", ""));

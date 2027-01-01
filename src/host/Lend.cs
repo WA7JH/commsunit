@@ -178,7 +178,7 @@ namespace CommsUnit
         public static void Sent() { lock (gate) { tx.Add(Mono.Ms); tx.RemoveAll(t => Mono.Ms - t > Window); } }
         public static Dictionary<string, object> ForLinks(IEnumerable<string> calls)
         {
-            lock (gate) return new Dictionary<string, object> { { "tx", tx.Count(t => Mono.Ms - t < Window) }, { "rx", heard.Values.Any(t => Mono.Ms - t < Window) }, { "hears", calls.Where(c => { long t; return c.Length > 0 && heard.TryGetValue(c, out t) && Mono.Ms - t < Window; }).ToList() }, { "acs", AcBeacons.Offers() }, { "radio", AprsNet.Here && AprsNet.Shared } };
+            lock (gate) return new Dictionary<string, object> { { "tx", tx.Count(t => Mono.Ms - t < Window) }, { "rx", heard.Values.Any(t => Mono.Ms - t < Window) }, { "hears", calls.Where(c => { long t; return c.Length > 0 && heard.TryGetValue(c, out t) && Mono.Ms - t < Window; }).ToList() }, { "acs", AcBeacons.Offers() }, { "eq", Quakes.ForLinks() }, { "radio", AprsNet.Here && AprsNet.Shared } };
         }
         static string S(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
         static bool Hears(Dictionary<string, object> one, string call) { return call.Length > 0 && (one["hears"] as System.Collections.IEnumerable ?? new object[0]).Cast<object>().Any(c => Convert.ToString(c).Equals(call, StringComparison.OrdinalIgnoreCase)); }

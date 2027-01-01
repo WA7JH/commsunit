@@ -1144,6 +1144,7 @@ namespace CommsUnit
                 var l = List();
                 if (l.Any(x => S(x, "name") == name && name != old)) throw new Exception("There's already an object named " + name + ".");
                 int i = l.FindIndex(x => S(x, "name") == (old.Length > 0 ? old : name));
+                if (D(o, "until") > 0) rec["until"] = (long)D(o, "until"); else if (i >= 0 && D(l[i], "until") > 0 && !o.ContainsKey("until")) rec["until"] = (long)D(l[i], "until");
                 rec["sentAt"] = i >= 0 && S(l[i], "name") == name ? SentAt(l[i]) : 0L;   // a new name hasn't been sent yet
                 if (i >= 0) { if (S(l[i], "name") != name) killed = l[i]; l[i] = rec; } else l.Add(rec);
                 SaveList(l);
@@ -1208,9 +1209,26 @@ namespace CommsUnit
 
         public static void TncReady() { ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(3000); Tick(); Links.StatusNow(); }); }
 
+        // 3.88.0: an object with an end is removed from every map when its time is up, whether or not it can be sent now
+        static long wallE;
+        static void Ended()
+        {
+            long now = Jobs.Now(), back = Mono.WentBack(ref wallE); List<string> names;
+            lock (gate)
+            {
+                var l = List(); var u = l.Where(o => D(o, "until") > 0).ToList(); if (u.Count == 0) return; if (back > 0) { foreach (var o in u) o["until"] = (long)D(o, "until") - back; SaveList(l); }
+                names = u.Where(o => D(o, "until") < now).Select(o => S(o, "name")).ToList();
+            }
+            foreach (var n in names)
+            {
+                var o = Get(n); if (o == null) continue; Log.Write("Object " + n + " removed: its time is up"); if (S(o, "nc") != "1" || !Links.EndPub(n)) Delete(n);
+                Events.Publish(new Dictionary<string, object> { { "type", "object" }, { "name", n }, { "kill", true }, { "ts", now } });
+            }
+        }
         static long wall;
         static void Tick()
         {
+            try { Ended(); } catch (Exception qx) { Noticed.Note(qx); }
             bool rf = AprsNet.Any, inet = (AprsIs.Verified && AprsIs.TxEnabled) || Links.CanRelayIs;
             if (!rf && !inet && !AprsRadios.Any) return;
             List<Dictionary<string, object>> due;

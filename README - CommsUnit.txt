@@ -1017,6 +1017,15 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.88.0
+---------------------
+- Earthquakes from the US Geological Survey: on the map, turn them on under Tools,
+  Earthquakes. Choose the smallest to show and how far away. An alert tells you about a 4.0
+  or stronger within 100 miles.
+- Send an earthquake to APRS for 2 hours with a click, or automatically from the strength and
+  distance you choose. Automatic sending is off until you turn it on. Everything that holds
+  for your objects holds for these too, and linked CommsUnits send each one only once.
+
 What's new in 3.87.0
 ---------------------
 - Events: give things on the map that belong together a name and a color. Click a station,
