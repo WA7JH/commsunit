@@ -1580,6 +1580,9 @@ def main(browser, a, b):
                 tok = y.api('/api/links', {'action': 'pair', 'addr': '127.0.0.1', 'port': lp})['token']; code = wait(lambda: ev('()=>window.__code', None, px), 'no pairing code'); y.api('/api/links', {'action': 'code', 'token': tok, 'code': code})
                 wl = lambda: y.api('/api/winlink'); far = lambda: next((p for p in wl()['paths'] if p.get('far')), None); time.sleep(3); assert not far(), 'shared before anyone said so'
                 x.api('/api/lend', {'action': 'share', 'conn': 'hf1', 'share': 'ask'}); p = wait(far, 'the shared radio never showed', 40); assert p['name'] == 'ARDOP on HF radio at Shelter 2' and 'asked' in p['note'], p
+                # its sharing line on the radio's card: one, however often it's refreshed, and none while the card is rolled up
+                ev("()=>go('setup')", None, px); wait(lambda: ev('()=>CF.loaded', None, px), 'Configuration does not load'); px.click('[data-cfg=radio]'); sel = '#connList .conn-card[data-conn=hf1]'; wait(lambda: px.locator(sel + ' [data-lshare]').count() > 0, 'no sharing line'); ev("()=>{for(let i=0;i<4;i++)LENDR.cards()}", None, px); assert px.locator(sel + ' [data-lshare]').count() == 1, 'the sharing line is there more than once'; assert px.input_value(sel + ' [data-lshare]') == 'ask'
+                ev("s=>document.querySelector(s).classList.add('rolled')", sel, px); assert not px.is_visible(sel + ' [data-lshare]'), 'it shows on a rolled-up card'
                 call = lambda gw: y.api('/api/winlink', {'action': 'mail', 'op': 'connect', 'args': {'path': p['id'], 'url': 'ardop:///' + gw + '?freq=3590', 'gw': gw}}); loan = lambda: x.api('/api/lend')['loan']; ev("()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close())", None, px)
                 call('W7GW-10'); wait(lambda: loan(), 'never asked', 30); wait(lambda: px.is_visible('[data-lend=allow]'), 'no question on screen'); assert 'EOC wants to use your HF radio' in px.inner_text('#lendBar') and not m.log, m.log
                 if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'lend.png')
@@ -1838,6 +1841,9 @@ def main(browser, a, b):
             vis = lambda p: ev("()=>['W7AAA-9','W7BBB-9','W7CCC-9'].filter(k=>MAP.marks[k]&&MAP.visible(MAP.ents[k]))", None, p); assert len(vis(px)) == 3
             px.click('#mapToolsBtn'); px.click('#mapEvtCtl'); px.click(f'[data-evpick="{run}"]'); assert vis(px) == ['W7AAA-9'] and 'Showing only Harbor Run' in px.inner_text('#evNote') and not px.query_selector('[data-evgo="W7BBB-9"]'), vis(px); assert len(vis(pv)) == 3, 'it changed what the other station shows'
             if os.environ.get('SHOT'): px.wait_for_timeout(300); px.screenshot(path=os.environ['SHOT'] + 'ev2.png')
+            for i in range(20):
+                ev("r=>{EVT.cur=r;EVT.all()}", run, px); px.click('[data-evall]'); assert not ev("()=>EVT.cur", None, px), f'press {i} did nothing'
+            ev("r=>{EVT.cur=r;EVT.all()}", run, px)
             px.click('[data-evall]'); wait(lambda: len(vis(px)) == 3, lambda: f'not everything is back: {vis(px)} ' + str(ev("()=>[EVT.cur,Object.keys(MAP.marks).join(),MAP.map.getZoom(),$('#evNote').hidden,['W7AAA-9','W7BBB-9','W7CCC-9'].map(k=>MAP.ents[k]&&[MAP.ents[k].ts-Date.now(),MAP.visible(MAP.ents[k])])]", None, px))); assert not px.is_visible('#evNote')
             # made on the page from a card, and one of this station's own objects
             x.api('/api/objects', {'name': 'AID1', 'oldName': '', 'lat': 47.61, 'lon': -122.6, 'sym': '/+', 'comment': '', 'every': 0, 'path': '', 'via': 'is', 'from': 'W7TST-1'}); px.reload(); px.wait_for_timeout(3000); ev("()=>go('map')", None, px); wait(lambda: ev("()=>!!(MAP.map&&MAP.objMarks.AID1)", None, px), 'no object'); ev("()=>OBJ.open(OBJ.byName('AID1'))", None, px); px.check('#objEvents label:has-text("Harbor Run") input'); wait(lambda: ring(px, 'obj:AID1'), 'no circle around your own object'); ev("()=>OBJ.close()", None, px)

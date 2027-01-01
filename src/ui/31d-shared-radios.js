@@ -12,7 +12,8 @@ const LENDR = {
   cards(){
     const ap = $('#connList .conn-card[data-conn="aprs"] .cc-acts'); if (ap && !ap.parentNode.querySelector('[data-aprslink]')) { ap.insertAdjacentHTML('beforebegin', `<label class="check small" style="margin:8px 0"><input type="checkbox" data-aprslink data-nosave${this.aprs === false ? '' : ' checked'}> Linked CommsUnits can send APRS messages and objects through this radio</label>`); }
     ((this.st || {}).radios || []).forEach(r => {
-      const c = $(`#connList .conn-card[data-conn="${CSS.escape(r.conn)}"] .cc-acts`); if (!c || c.contains(document.activeElement) && document.activeElement.matches('[data-lshare]')) return; let s = c.querySelector('[data-lshare]');
+      const c = $(`#connList .conn-card[data-conn="${CSS.escape(r.conn)}"] .cc-acts`); if (!c) return; let s = c.parentNode.querySelector('[data-lshare]'); if (s && s === document.activeElement) return;   // it's above .cc-acts, not in it; being picked from: left alone
+     
       if (!s) { c.insertAdjacentHTML('beforebegin', `<label class="small lshare" style="display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap">Share with linked CommsUnits, for Winlink <select data-lshare="${esc(r.conn)}" style="width:auto" data-nosave><option value="off">Off</option><option value="ask">Ask me each time</option><option value="on">Allow</option></select>${r.can ? '' : '<span class="muted">Needs a radio that CommsUnit can tune (CAT).</span>'}</label>`); s = c.parentNode.querySelector('[data-lshare]'); }
       s.value = r.share; s.disabled = !r.can;
     });
