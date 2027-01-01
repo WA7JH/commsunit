@@ -172,7 +172,7 @@ Use the club's call as the station's callsign, and let everyone sign in with the
 
 With Support at the keyboard, a control operator can approve and send their messages at the same computer.
 
-**What to say on the air:** when the control operator's class is higher than the station licensee's, their call is added after the station's, like W7CLB/WA7JH (47 CFR 97.119(e)). For a club, CommsUnit compares with the trustee's class, which you pick once. The rule doesn't mention clubs, so check with your trustee or ARRL. On APRS a status packet says it, every 10 minutes while the station is sending. Winlink by radio doesn't carry it.
+**What to say on the air:** when the control operator's class is higher than the station licensee's, their call is added after the station's, like W7CLB/WA7JH (47 CFR 97.119(e)). For a club, CommsUnit compares with the trustee's class, which you pick once. The rule doesn't mention clubs, so check with your trustee or ARRL. On APRS a status packet says it, every 10 minutes while the station is sending. Winlink by radio says it too (3.90.0): inside a VARA or ARDOP session near the start, about every 10 minutes between messages and at the end, and by packet in an ID packet before and after the call. Every other session goes out as before, with the station's call alone. A session through another station's shared radio doesn't carry it.
 
 **The operators log** keeps the role, the station's call, the control operator, and how each radio session ended. After **TX anyway** you can add why it was needed. The first entry stays as it was written.
 
@@ -520,6 +520,7 @@ A USB GPS receiver gives CommsUnit your position and the exact time, with no int
 - **Follow me on the map:** the station moves with the GPS, everywhere CommsUnit uses its position: the map, beacons, distances, and the grid square for Winlink and HF. Parked, it holds still instead of wandering. If the fix is lost, the last good place stays. While you drive, the map moves to keep you in view, unless you've just dragged it.
 - **Smart beaconing:** your position beacon goes out by speed (every 1½ minutes at 60 mph, up to 10 minutes when slow), at each turn, and every 30 minutes when parked. It uses the position beacon under **APRS**, by radio or internet, so that has to be on. Off, the beacon keeps its usual schedule, still from where you are.
 - **Record my track:** off at first. **Save my track** writes a GPX file, which nearly every mapping program can open. Tracks stay on this computer for 30 days.
+- **A wrong clock (3.90.0):** with or without a GPS, CommsUnit checks this computer's clock against internet time (time.windows.com, then time.cloudflare.com), a GPS on a Pi SkyHarbor Feeder, a GPS here, or a linked CommsUnit that has one of those, in that order. When it's more than 10 seconds off, a notice says so, with **Fix the clock**. CommsUnit never fixes it by itself unless you chose **Set it from the GPS**. Linked CommsUnits keep working with a wrong clock, and the other station's card under **Linked stations** says whose is wrong. With nothing to go by, it only says the two clocks differ.
 - **This PC's clock:** **Only warn me when it's off** (the default) tells you when it's more than a second off. **Set it from the GPS** corrects it when it's more than half a second off. Windows needs administrator rights for that: CommsUnit has them when it runs as a Windows service; otherwise press **Set the clock now** and Windows asks you. A USB GPS is usually good to a few tenths of a second.
 - **A linked station's sky (3.76.0):** the GPS window shows the sky over any linked CommsUnit that shares its GPS, marked **From** and its name. Buttons above the picture list the stations with a GPS; a GPS on this computer comes first. Replay, Paths and Blocked sky work the same. It's only for looking: your station doesn't move. The small sky follows about every 30 seconds, and the full view about every 5 seconds, only while it's open. A station out of reach stays listed for 2 hours with what it sent last. **Add a GPS here** sets one up on this computer.
 - **A GPS on a Pi SkyHarbor Feeder (3.83.0):** shows the sky from a GPS plugged into your Pi, with Feeder 2.16.0 or newer. **Add a connection › GPS on a Pi SkyHarbor Feeder**, type the Pi's address or press **Find Sky Harbor**, then **Use this Pi**. Its sky is marked **From Sky Harbor**, and Replay, Paths and Blocked sky work the same. A GPS on this computer comes first. CommsUnit only reads the Pi, and never sets this PC's clock from it. **Use the Pi's position for my station** is off at first, because it's where the Pi is, not where this computer is: turn it on only when both are at the same place. If the Pi's fix is lost, its last good place stays.
@@ -638,6 +639,8 @@ Each group you join gets its own conversation. Typing there sends to everyone in
 - **Sent** and **Archive**.
 
 **Deleting a message:** open it and press **Delete** (3.63.1). It goes to the Archive; from the Inbox or your own folders, **Undo** puts it back. To remove it for good, open it in the **Archive** and press **Delete** there. A message still in the Outbox has **Withdraw** instead: it isn't sent, and goes to the Archive. Deleting removes only this station's copy.
+
+**Empty Archive (3.90.0)**, at the top of the Archive, deletes everything shown there for good, after asking. Mail that arrives in the Archive meanwhile stays, and so do the Inbox, Sent and your folders.
 
 **Writing:** **New message**, or **Reply**, **Reply all** or **Forward** on a message. Addresses can be callsigns, tactical addresses or email addresses, separated by commas. Replies show under the message they answer.
 
@@ -1311,6 +1314,7 @@ Washington State Ferries show their sidelights on the bridge at the front and a 
 **A ship shows its MMSI number until its name arrives, which can take up to about 6 minutes.** Ships broadcast their names separately from their positions.
 
 - **From AIS-catcher's web view:** AIS-catcher's web view lists every ship it already knows. CommsUnit reads that list when it connects and every 3 minutes, so new ships are named right away instead of after up to 6 minutes. Names heard over the air are never replaced.
+  - **Positions too (3.90.0):** ships AIS-catcher heard before CommsUnit started are on the map at once, moored ones included. **Last heard** and the position's age are the real ones: a position without a known age, older than 20 minutes, or only approximate isn't used.
   - Turn it on or off, and set the address, under **Configuration > Connections > Ships (AIS) > Get ship names from AIS-catcher's web view**.
   - The address is filled in for you. For your own receiver it's `http://<receiver address>:8100`, AIS-catcher's usual web port. For an SDR run by CommsUnit it's `http://127.0.0.1:8110`, and CommsUnit turns the web view on itself.
   - Type another address and press **Save address** if yours is different. **Use the default** puts it back.
@@ -1711,7 +1715,7 @@ Check the receive level meter on the Station page. Use **Find my sound card** in
 Use **Test transmit**. With a CAT-only cable, make sure push to talk is set to **Radio CAT command** and that CommsUnit stays running.
 
 **A ship shows a number instead of a name.**
-That's its MMSI. With AIS-catcher's web view turned on, names arrive within a few minutes; otherwise they arrive with the ship's own name message, within about 6 minutes. You can also name it yourself. If the status under **Get ship names from AIS-catcher's web view** says it can't reach the web view, check the address and that the web view is turned on.
+That's its MMSI. With AIS-catcher's web view turned on, names arrive within a few minutes; otherwise they arrive with the ship's own name message, within about 6 minutes. You can also name it yourself. If the status under **Get ship names and positions from AIS-catcher's web view** says it can't reach the web view, check the address and that the web view is turned on.
 
 **The Weather station page says it's waiting for the Tempest.**
 Make sure this computer is on the same network as the Tempest hub, and that Windows Firewall allows CommsUnit (UDP port 50222). Readings arrive once a minute.

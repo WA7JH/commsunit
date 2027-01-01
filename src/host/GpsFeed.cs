@@ -248,38 +248,42 @@ namespace CommsUnit
         // ---- the time: how far this computer's clock is off (positive: slow), from the GPS here or a linked CommsUnit's
         static double fakeSlow, peerOff = double.NaN; static DateTime peerAt; static string peerName = "", clockNote = ""; static bool needAdmin; static DateTime lastSet = DateTime.MinValue, asked = DateTime.MinValue; static string lastSrc = "";
         static double OwnOff { get { lock (gate) return HasFix && offs.Count >= 8 ? offs.Max() : double.NaN; } }
+        // 3.90.0: internet time first, then a Pi Feeder's, this GPS, and a linked CommsUnit that has one of them.
+        static double Best(out string src) { double o = TrueTime.Off(out src); return double.IsNaN(o) ? Off(out src) : o; }
         static double Off(out string src)
         {
             double o = OwnOff; src = "this GPS"; if (!double.IsNaN(o)) return o;
             if ((Mono.Utc - peerAt).TotalSeconds < 200) { src = peerName; return peerOff; }
             src = ""; return double.NaN;
         }
-        // What a linked CommsUnit asks for: this computer's time, corrected by the GPS. Not without a good fix.
-        public static bool Time(out double ms) { ms = 0; double o = OwnOff; if (!ShareTime || double.IsNaN(o) || Math.Abs(o) > 86400000.0) return false; ms = (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + o; return true; }
+        // For the notice about a wrong clock: how far this one is off, and by what.
+        public static Dictionary<string, object> Clock() { string src; double o = Best(out src); return new Dictionary<string, object> { { "off", double.IsNaN(o) ? null : (object)Math.Round(o) }, { "src", src } }; }
+        // What a linked CommsUnit asks for: this computer's time, corrected by the internet's or the GPS. Not without a good fix.
+        public static bool Time(out double ms) { ms = 0; string ts; double o = TrueTime.Off(out ts); if (!double.IsNaN(o)) { ms = Jobs.Now() + o; return true; } o = OwnOff; if (!ShareTime || double.IsNaN(o) || Math.Abs(o) > 86400000.0) return false; ms = (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + o; return true; }
         public static void PeerTime(string name, double off) { lock (gate) { peerOff = off; peerAt = Mono.Utc; peerName = name; } }
 
         [StructLayout(LayoutKind.Sequential)] struct SYSTEMTIME { public ushort Y, M, W, D, H, Mi, S, Ms; }
         [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetSystemTime(ref SYSTEMTIME t);
         static bool Shift(double ms, out int err)
         {
-            err = 0; if (Devices.Fake) { fakeSlow -= ms; return true; }
+            err = 0; if (Devices.Fake) { if (Mono.FakeSkew != 0) Mono.FakeSkew += (long)ms; else fakeSlow -= ms; return true; }
             var t = DateTime.UtcNow.AddMilliseconds(ms); var s = new SYSTEMTIME { Y = (ushort)t.Year, M = (ushort)t.Month, D = (ushort)t.Day, H = (ushort)t.Hour, Mi = (ushort)t.Minute, S = (ushort)t.Second, Ms = (ushort)t.Millisecond };
             if (SetSystemTime(ref s)) return true; err = Marshal.GetLastWin32Error(); return false;
         }
         // CommsUnit.exe --shift-clock <ms>: run once with administrator rights when the user presses Set the clock now
-        public static int ShiftArg(string v) { double ms; int e; return double.TryParse(v, NumberStyles.Float, Inv, out ms) && Math.Abs(ms) < 86400000.0 && Shift(ms, out e) ? 0 : 1; }
+        public static int ShiftArg(string v) { double ms; int e; return double.TryParse(v, NumberStyles.Float, Inv, out ms) && Math.Abs(ms) < 50 * 366 * 86400000.0 && Shift(ms, out e) ? 0 : 1; }
         static void AfterSet(double ms, string src) { lock (gate) { offs.Clear(); peerAt = DateTime.MinValue; asked = DateTime.MinValue; lastSet = Mono.Utc; } clockNote = ""; needAdmin = false; lastSrc = src; Log.Write("Clock: moved " + (ms / 1000).ToString("+0.00;-0.00", Inv) + " s, from " + src); }
         public static void SetNow()
         {
-            string src; double o = Off(out src); if (double.IsNaN(o)) throw new Exception("There's no GPS time to go by right now."); if (Math.Abs(o) > 86400000.0) throw new Exception("The GPS gives a date more than a day away from this computer's. Check the date first: some older receivers send a wrong one.");
-            int err; if (Shift(o, out err)) { AfterSet(o, src); return; }
+            string src; double o = Best(out src); if (double.IsNaN(o)) throw new Exception("There's nothing to set the clock by right now: no internet time, no GPS, and no linked CommsUnit that has either."); if (Math.Abs(o) > 86400000.0 && src != TrueTime.Internet && src != TrueTime.Pi) throw new Exception("The GPS gives a date more than a day away from this computer's. Check the date first: some older receivers send a wrong one.");
+            int err; if (Shift(o, out err)) { AfterSet(o, src); ThreadPool.QueueUserWorkItem(_ => { try { Links.StatusNow(); } catch (Exception qx) { Noticed.Note(qx); } }); return; }
             try
             {
                 using (var p = Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--shift-clock " + o.ToString("0", Inv)) { UseShellExecute = true, Verb = "runas" }))
                 { if (!p.WaitForExit(60000) || p.ExitCode != 0) throw new Exception("Windows didn't change the clock."); }
             }
             catch (System.ComponentModel.Win32Exception) { throw new Exception("Windows needs your permission to change the clock, and it wasn't given."); }
-            AfterSet(o, src);
+            AfterSet(o, src); ThreadPool.QueueUserWorkItem(_ => { try { Links.StatusNow(); } catch (Exception qx) { Noticed.Note(qx); } });   // the linked ones see it's right again
         }
         static void ClockTick()
         {
@@ -295,10 +299,10 @@ namespace CommsUnit
             if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) return;
             try
             {
-                ticks++; ClockTick(); Keep(); bool fix; double la, lo; lock (gate) { fix = HasFix; la = posLat; lo = posLon; if (!fix && state == "ok") { good = 0; } }
+                ticks++; if (ticks > (Devices.Fake ? 3 : 20)) TrueTime.Tick(Links.ClocksDiffer); ClockTick(); Keep(); bool fix; double la, lo; lock (gate) { fix = HasFix; la = posLat; lo = posLon; if (!fix && state == "ok") { good = 0; } }
                 // linked CommsUnits hear about a move within 10 seconds, and at once when the fix comes or goes
                 if (On && Share && Links.Linked && (fix != sentFix && (Mono.Utc - sentAt).TotalSeconds > 3 || fix && (Mono.Utc - sentAt).TotalSeconds >= 10 && (double.IsNaN(sentLat) || Airports.Km(sentLat, sentLon, la, lo) > .03))) { sentFix = fix; sentLat = la; sentLon = lo; sentAt = Mono.Utc; ThreadPool.QueueUserWorkItem(_ => Links.StatusNow()); }
-                if (double.IsNaN(OwnOff) && (Mono.Utc - asked).TotalSeconds > (double.IsNaN(peerOff) || (Mono.Utc - peerAt).TotalSeconds > 200 ? 10 : 60)) { asked = Mono.Utc; Links.AskTime(); }
+                string ts; if (double.IsNaN(OwnOff) && double.IsNaN(TrueTime.Off(out ts)) && (Mono.Utc - asked).TotalSeconds > (double.IsNaN(peerOff) || (Mono.Utc - peerAt).TotalSeconds > 200 ? 10 : 60)) { asked = Mono.Utc; Links.AskTime(); }
                 if (ticks % 60 == 0 && fix) try { File.WriteAllText(LastPath, la.ToString("0.000000", Inv) + " " + lo.ToString("0.000000", Inv)); } catch (Exception qx) { Noticed.Note(qx); }
             }
             catch (Exception ex) { Log.Write("GPS: " + ex.Message); }
@@ -308,8 +312,8 @@ namespace CommsUnit
         // ---- for linked CommsUnits and the window
         public static Dictionary<string, object> ForLinks()
         {
-            string src; double o = Off(out src); var d = new Dictionary<string, object> { { "clk", double.IsNaN(o) ? null : (object)Math.Round(o) }, { "clkSrc", src == "this GPS" ? "own" : src }, { "clkSet", SetClock } };
-            lock (gate) { d["has"] = On && Share; if (On && Share) { bool f = HasFix; d["fix"] = f; d["mode"] = mode; d["sats"] = inUse; d["spd"] = f && spd >= 2 ? Math.Round(spd, 1) : 0.0; d["crs"] = Math.Round(crs); d["time"] = ShareTime && f; d["lat"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLat, 6); d["lon"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLon, 6); d["sky"] = SkyText(); } }
+            string src; double o = Best(out src); var d = new Dictionary<string, object> { { "clk", double.IsNaN(o) ? null : (object)Math.Round(o) }, { "clkSrc", src == "this GPS" ? "own" : src }, { "clkSet", SetClock }, { "time", src == TrueTime.Internet || src == TrueTime.Pi } };
+            lock (gate) { d["has"] = On && Share; if (On && Share) { bool f = HasFix; d["fix"] = f; d["mode"] = mode; d["sats"] = inUse; d["spd"] = f && spd >= 2 ? Math.Round(spd, 1) : 0.0; d["crs"] = Math.Round(crs); if (ShareTime && f) d["time"] = true; d["lat"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLat, 6); d["lon"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLon, 6); d["sky"] = SkyText(); } }
             return d;
         }
         // 3.76.0: the satellites, short enough for the link: "G5 71 40 46 1;..." is GPS 5, 71 degrees up, bearing 40, 46 dB, in use
@@ -324,7 +328,7 @@ namespace CommsUnit
         }
         public static Dictionary<string, object> Get()
         {
-            string src; double o = Off(out src); Func<double, int, object> N = (v, n) => double.IsNaN(v) ? null : (object)Math.Round(v, n);
+            string src; double o = Best(out src); Func<double, int, object> N = (v, n) => double.IsNaN(v) ? null : (object)Math.Round(v, n);
             lock (gate)
             {
                 bool f = HasFix; var sats = Overhead();

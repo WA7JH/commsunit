@@ -29,7 +29,7 @@ namespace CommsUnit
     {
         public class Peer
         {
-            public string Id, Call = "", Name = "", Addr = "", Network = "lan", Key = ""; public int Port = 7373; public bool Encrypt;
+            public string Id, Call = "", Name = "", Addr = "", Network = "lan", Key = ""; [System.Web.Script.Serialization.ScriptIgnore] public long Skew; public int Port = 7373; public bool Encrypt;
             public Dictionary<string, string> Share = new Dictionary<string, string> { { "map", "both" }, { "msgs", "both" }, { "chat", "both" }, { "forms", "both" }, { "wx", "send" } };
             public long PairedAt;
             [System.Web.Script.Serialization.ScriptIgnore] public Session Sess;
@@ -566,13 +566,15 @@ namespace CommsUnit
                 res.Add(new Dictionary<string, object> { { "gone", !hops.ContainsKey(J(s, "id")) }, { "id", J(s, "id") }, { "name", J(s, "name") }, { "call", J(s, "call") }, { "age", Jobs.Now() - L(s, "heard") }, { "gps", GpsField(s) } });
             return res;
         }
+        // 3.90.0: a directly linked CommsUnit's clock and this one's don't agree.
+        public static bool ClocksDiffer { get { lock (gate) return peers.Values.Any(x => x.Sess != null && Math.Abs(x.Skew) > TrueTime.Wrong); } }
         class TimeTry { public double Rtt, Off; } static readonly Dictionary<string, List<TimeTry>> tries = new Dictionary<string, List<TimeTry>>();
-        static double NowMs { get { return (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; } }
+        static double NowMs { get { return (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + Mono.FakeSkew; } }
         // Asks a directly linked CommsUnit with a GPS for the time, eight times, and keeps the answer with the shortest trip.
         public static void AskTime()
         {
             if (!on) return; Peer p = null; List<Peer> ps; lock (gate) ps = peers.Values.Where(x => x.Sess != null).OrderBy(x => x.Rtt < 0 ? 9999 : x.Rtt).ToList();
-            foreach (var x in ps) { var g = GpsOf(x.Id); if (g != null && J(g, "time") == "True") { p = x; break; } } if (p == null) return;
+            lock (stations) foreach (var x in ps) { Dictionary<string, object> st; if (!stations.TryGetValue(x.Id, out st)) continue; var g = GpsField(st); if (g != null && J(g, "time") == "True" && Fresh(st, 150000)) { p = x; break; } } if (p == null) return;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 lock (tries) tries[p.Id] = new List<TimeTry>();
@@ -630,6 +632,7 @@ namespace CommsUnit
             if (id == null || origin == MyId) return;
             if (kind == "status" && origin == p.Id && !s.Pic && TakesPic(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null)) { s.Pic = true; ThreadPool.QueueUserWorkItem(_ => SendPicture(p, s)); }
             if (!FirstTime(id, kind)) return;                                      // seen it already: a relayed copy
+            if (kind == "status" && origin == p.Id && s.Pic && msg.ContainsKey("age") && J(msg, "h") == "0") p.Skew = L(msg, "ts") + L(msg, "age") + Math.Max(0, p.Rtt) / 2 - Jobs.Now();   // 3.90.0: its clock against this one's
             TakeAge(msg, kind, s);
             int hops; int.TryParse(J(msg, "h"), out hops); hops++; if (hops > MaxHops) return;
             if (!Takes(p, share)) return;
@@ -2060,7 +2063,7 @@ namespace CommsUnit
             lock (gate)
             {
                 ps = peers.Values.Select(p => new Dictionary<string, object> { { "id", p.Id }, { "call", p.Call }, { "name", p.Name }, { "addr", p.Addr }, { "port", p.Port }, { "network", p.Network },
-                    { "encrypt", p.Encrypt }, { "share", p.Share }, { "state", p.State }, { "error", p.Error }, { "rtt", p.Rtt }, { "since", p.Since }, { "in", p.In }, { "out", p.Out },
+                    { "encrypt", p.Encrypt }, { "share", p.Share }, { "state", p.State }, { "error", p.Error }, { "rtt", p.Rtt }, { "skew", p.Sess != null ? p.Skew : 0 }, { "since", p.Since }, { "in", p.In }, { "out", p.Out },
                     { "fingerprint", string.IsNullOrEmpty(p.Key) ? "" : Fingerprint(p.Key) } }).ToList();
                 fs = found.Values.Where(f => !peers.ContainsKey(f.Id)).Select(f => new Dictionary<string, object> { { "id", f.Id }, { "call", f.Call }, { "name", f.Name }, { "addr", f.Addr }, { "port", f.Port } }).ToList();
             }

@@ -1017,6 +1017,18 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.90.0
+---------------------
+- A wrong clock is noticed, and one button fixes it. CommsUnit compares this computer's clock
+  with internet time, a GPS, or a linked CommsUnit that knows the time, and offers Fix the clock
+  when it's more than 10 seconds off. It never changes the clock by itself unless you told it to
+  set it from the GPS. Links keep working meanwhile, and say whose clock is wrong.
+- Ships are on the map as soon as CommsUnit starts: their positions come from AIS-catcher's
+  list as well as their names, with their real age.
+- Winlink: Empty Archive deletes everything in the Archive for good, after asking.
+- Winlink by radio gives the control operator's call after the station's (like W7CLB/WA7JH) when
+  their license class is higher than the station licensee's. Other sessions haven't changed.
+
 What's new in 3.89.0
 ---------------------
 - A new Incident page: a calendar of everything sent or handed in for an incident, by

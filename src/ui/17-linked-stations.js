@@ -291,7 +291,7 @@ const LINK = {
         <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary save" data-lksave="${p.id}">Save</button><button class="btn sm ghost" data-lkcancel>Cancel</button></div>`;
     }
     return `<div class="conn-card"${ed ? ` data-lkform="${esc(p.id)}"` : ''}><div class="cc-top"><b>${esc(p.name || p.call)}</b><span class="hint">${esc(p.call || '')}</span><div class="chips"><span class="chip">CommsUnit</span><span class="chip">${esc(net)}</span>${p.encrypt ? '<span class="chip">Encrypted</span>' : '<span class="chip">Signed</span>'}</div></div>
-      <div class="cc-st">${st}<span class="hint">Security code ${esc(p.fingerprint)}</span>${live ? `<span class="hint">${p.in} in · ${p.out} out</span>` : ''}</div>
+      <div class="cc-st">${st}<span class="hint">Security code ${esc(p.fingerprint)}</span>${live ? `<span class="hint">${p.in} in · ${p.out} out</span>` : ''}</div>${CLKN.peer(p)}
       ${ed ? edit : `<div class="cc-acts"><button class="btn sm ghost" data-lkedit="${p.id}">Change</button><button class="btn sm ghost" data-lkunpair="${p.id}">Unpair</button></div>`}</div>`;
   },
   async pair(addr, port, network){

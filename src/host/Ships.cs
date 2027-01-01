@@ -181,7 +181,7 @@ namespace CommsUnit
         static int WebNames(string url)
         {
             object doc = null; Exception last = null;
-            foreach (var path in new[] { "/api/v1/vessels?view=brief", "/api/ships.json", "/ships.json" })
+            foreach (var path in new[] { "/api/ships.json", "/ships.json", "/api/v1/vessels?view=brief" })   // the first two have positions as well (3.90.0)
             {
                 try { var t = WebGet(url + path).TrimStart(); if (t.StartsWith("{") || t.StartsWith("[")) { doc = Program.Json.DeserializeObject(t); if (Rows(doc).Any()) break; } }
                 catch (Exception ex) { last = ex; }
@@ -199,7 +199,52 @@ namespace CommsUnit
                 double len = num(new[] { "length_m" }); if (len <= 0) { double b = num(new[] { "to_bow_m", "to_bow" }), st = num(new[] { "to_stern_m", "to_stern" }); if (b > 0 && st > 0) len = b + st; }
                 Learn(mmsi, name, call, type, len > 0 ? (int)Math.Round(len) : 0); n++;
             }
+            try { WebPlaces(url, Rows(doc).ToList()); } catch (Exception ex) { Log.Write("Ships: couldn't read the positions in AIS-catcher's list: " + ex.Message); }
             return n;
+        }
+        // 3.90.0: positions from the same list, so a ship that's moored, or was heard before CommsUnit started, is on the map at once.
+        // Its "last_signal" is the seconds since ANY message, so an old position can look new. "last_position" is the position's own age
+        // (AIS-catcher after v0.71). Without it, the ship's track has the time of each position. With neither, no position is taken.
+        static void WebPlaces(string url, List<Dictionary<string, object>> rows)
+        {
+            var l = new List<Dictionary<string, object>>(); var ask = new List<Dictionary<string, object>>();
+            foreach (var r in rows)
+            {
+                string mmsi = Text(r, "mmsi"); double sig = Num(r, "last_signal"), la = Num(r, "lat"), lo = Num(r, "lon"), kind = Num(r, "mmsi_type");
+                if (!System.Text.RegularExpressions.Regex.IsMatch(mmsi, @"^[2-7]\d{8}$") || !(sig >= 0 && sig < 1200) || !(Math.Abs(la) <= 90 && Math.Abs(lo) <= 180) || (la == 0 && lo == 0) || Text(r, "approx") == "True" || kind > 2) continue;   // ships only, and no rough positions
+                var d = new Dictionary<string, object> { { "mmsi", mmsi }, { "seen", sig }, { "lat", la }, { "lon", lo }, { "name", Text(r, "shipname").Trim('@', ' ') }, { "call", Text(r, "callsign").Trim('@', ' ') }, { "dest", Text(r, "destination").Trim('@', ' ') }, { "type", r.ContainsKey("shiptype") ? r["shiptype"] : null } };
+                double b = Num(r, "to_bow"), st = Num(r, "to_stern"); if (b > 0 && st > 0) d["len"] = b + st;
+                foreach (var k in new[] { "speed:sog", "cog:cog", "heading:hdg", "status:status" }) { var f = k.Split(':'); if (r.ContainsKey(f[0])) d[f[1]] = r[f[0]]; }
+                if (r.ContainsKey("last_position")) { double p = Num(r, "last_position"); if (!double.IsNaN(p)) { d["seen_pos"] = Math.Max(p, sig); l.Add(d); } }
+                else ask.Add(d);
+            }
+            lock (gate) ask = ask.Where(d => { Ship s; return !ships.TryGetValue(Text(d, "mmsi"), out s) || double.IsNaN(s.Lat); }).ToList();   // the tracks are big: only for a ship that isn't on the map
+            if (ask.Count > 0)
+            {
+                Dictionary<string, object> tr = null; try { tr = Program.Json.DeserializeObject(WebGet(url + "/api/allpath.json")) as Dictionary<string, object>; } catch (Exception qx) { Noticed.Note(qx); }
+                if (tr != null)
+                {
+                    // Times there are by the receiver's clock. A ship's newest position is never newer than its last message, and for most
+                    // ships it was the last message, so the latest "position's time + seconds since the last message" is the receiver's time now.
+                    var ends = new Dictionary<string, double[]>(); double now = 0;
+                    foreach (var r in rows)
+                    {
+                        object o; string m = Text(r, "mmsi"); double sig = Num(r, "last_signal"); if (!(sig >= 0) || !tr.TryGetValue(m, out o)) continue; double[] best = null;
+                        foreach (var p in (o as System.Collections.IEnumerable ?? new object[0]).Cast<object>().OfType<System.Collections.IEnumerable>())
+                        {
+                            var v = p.Cast<object>().Select(x => { double y; return x != null && double.TryParse(Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out y) ? y : double.NaN; }).ToArray();
+                            if (v.Length >= 4 && v[3] > 0 && (best == null || v[3] > best[3])) best = v;
+                        }
+                        if (best != null) { ends[m] = best; now = Math.Max(now, best[3] + sig); }
+                    }
+                    foreach (var d in ask) { double[] e; if (!ends.TryGetValue(Text(d, "mmsi"), out e)) continue; d["lat"] = e[0]; d["lon"] = e[1]; d["seen_pos"] = Math.Max(now - e[3], Num(d, "seen")); l.Add(d); }
+                }
+            }
+            l = l.Where(d => Num(d, "seen_pos") < 1200).ToList();
+            lock (gate) l = l.Where(d => { Ship s; return !ships.TryGetValue(Text(d, "mmsi"), out s) || double.IsNaN(s.Lat) || Ago(s.PosAt) > Num(d, "seen_pos") + 5; }).ToList();
+            if (l.Count == 0) return;
+            if (l.Count > 20) Geofences.Settling();   // what was there already is only noted
+            ShipsFromLink(l, 0); Links.SendShips(l); Log.Write("Ships: " + l.Count + " position" + (l.Count == 1 ? "" : "s") + " from AIS-catcher's list");
         }
         static IEnumerable<Dictionary<string, object>> Rows(object o)
         {

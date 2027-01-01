@@ -370,7 +370,7 @@ namespace CommsUnit
         // ---- Winlink through Pat (3.25): VARA takes one client on its command port, and CommsUnit is it. For a Winlink
         // session CommsUnit opens a stand-in pair of ports for Pat and passes everything through both ways, still keying
         // the radio itself when VARA asks (PTT ON / OFF), as it does for its own sessions.
-        TcpListener pxCmdL, pxDataL; TcpClient pxCmd, pxData; protected volatile bool proxying;
+        TcpListener pxCmdL, pxDataL; TcpClient pxCmd, pxData; protected volatile bool proxying; public volatile TwoCalls Ids;   // 3.90.0: set for a session that has to give two calls
         public bool Ready { get { var c = cmd; return closing == 0 && c != null && c.Connected && State != "error" && State != "stopped" && State != "starting" && State != "idle"; } }
         public int BeginProxy()
         {
@@ -400,7 +400,11 @@ namespace CommsUnit
                 try
                 {
                     pxData = dl.AcceptTcpClient(); var st = pxData.GetStream(); var buf = new byte[4096]; int n;
-                    while (proxying && (n = st.Read(buf, 0, buf.Length)) > 0) { if (data != null) { data.GetStream().Write(buf, 0, n); BytesOut += n; } }
+                    while (proxying && (n = st.Read(buf, 0, buf.Length)) > 0)
+                    {
+                        if (data == null) continue; var ids = Ids; if (ids == null) { data.GetStream().Write(buf, 0, n); BytesOut += n; continue; }
+                        var b = ids.Pass(buf, n); if (b.Length > 0) { data.GetStream().Write(b, 0, b.Length); BytesOut += b.Length; }
+                    }
                 }
                 catch (Exception qx) { Noticed.Note(qx); }
             }) { IsBackground = true, Name = "vara-px-data" }.Start();
@@ -410,7 +414,7 @@ namespace CommsUnit
         public void EndProxy()
         {
             if (!proxying && pxCmdL == null) return;
-            proxying = false; LastUse = Mono.Ms;
+            proxying = false; Ids = null; LastUse = Mono.Ms;
             try { if (pxCmd != null) pxCmd.Close(); } catch (Exception qx) { Noticed.Note(qx); } try { if (pxData != null) pxData.Close(); } catch (Exception qx) { Noticed.Note(qx); }
             try { if (pxCmdL != null) pxCmdL.Stop(); } catch (Exception qx) { Noticed.Note(qx); } try { if (pxDataL != null) pxDataL.Stop(); } catch (Exception qx) { Noticed.Note(qx); }
             pxCmd = pxData = null; pxCmdL = pxDataL = null;

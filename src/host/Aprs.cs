@@ -1175,6 +1175,13 @@ namespace CommsUnit
         public static bool SendKill(Dictionary<string, object> o) { return Send(o, true); }
         // Stop sending an object without removing it from maps (another station sends it now).
         public static void Forget(string name) { lock (gate) { var l = List(); int i = l.FindIndex(x => S(x, "name") == name); if (i < 0) return; l.RemoveAt(i); SaveList(l); } }
+        // 3.90.0: the station's ID while Winlink has the APRS radio on a gateway's frequency
+        public static bool IdPacket(string info)
+        {
+            if (Demo.Playing || !Jobs.TncRunning || KissPort == 0) return false;
+            try { using (var c = new TcpClient()) { c.Connect(IPAddress.Loopback, KissPort); var st = c.GetStream(); var f = Kiss(Ax25(Station.Call(), "ID", "", info)); st.Write(f, 0, f.Length); st.Flush(); Thread.Sleep(200); } return true; }
+            catch (Exception ex) { Log.Write("Couldn't send the station's ID: " + ex.Message); return false; }
+        }
         // Any packet by radio through Dire Wolf's KISS port.
         public static bool SendPacket(string from, string path, string info)
         {

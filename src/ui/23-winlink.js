@@ -43,12 +43,17 @@ var WLM = {
   renderList(){
     this.nav(); if (this.mode !== 'list') return;
     const inb = !['out', 'sent', 'review'].includes(this.box), who = m => inb ? m.from : 'To ' + (m.to || []).join(', '), n = this.list.length, pane = $('#wlPane'), top = pane.scrollTop;
-    pane.innerHTML = `<div class="fhead"><h2>${esc(this.boxName(this.box))}</h2><span class="st">${n ? n + ' message' + (n === 1 ? '' : 's') : ''}</span></div>
+    pane.innerHTML = `<div class="fhead"><h2>${esc(this.boxName(this.box))}</h2><span class="st">${n ? n + ' message' + (n === 1 ? '' : 's') : ''}</span>${this.box === 'archive' && n && !this.remote ? '<button class="btn sm ghost" type="button" id="wlEmpty" style="margin-left:auto">Empty Archive</button>' : ''}</div>
       ${this.undo ? `<div class="wlundo" role="status">${esc(this.undo.text)} <a href="#" data-wlundo>Undo</a></div>` : ''}
       ${n ? `<div class="wlrows">${this.list.map(m => `<button type="button" class="conv wlitem${m.unread ? ' unread' : ''}" data-wlmid="${esc(m.mid)}"><span class="wwho">${esc(who(m) || '')}</span>
       <span class="wm"><b>${esc(m.subject || '(no subject)')}</b><span class="wc">${m.unread ? '<span class="wlchip own">New</span>' : ''}${this.box === 'out' ? '<span class="wlchip">Waiting</span>' : ''}${m.by && this.box !== 'in' ? `<span class="wlchip">From ${esc(m.by)}</span>` : ''}${(m.replies || []).length ? `<span class="wlchip">Replied</span>` : ''}${m.note ? `<span class="wlchip">Declined</span>` : ''}${this.chips(m.mid)}</span></span><span class="wt">${esc(this.when(m.ts))}</span></button>`).join('')}</div>`
       : `<div class="fempty">${{in:'No mail yet. Send/receive checks for new mail.', review:'Nothing is waiting. Messages from linked stations wait here for the Control Station to approve them.', out:'The outbox is empty.', sent:'Nothing sent yet.', archive:'The archive is empty.'}[this.box] || 'Nothing in this folder.'}</div>`}`;
     pane.scrollTop = top;
+  },
+  // 3.90.0
+  async emptyArchive(){
+    const mids = this.list.map(m => m.mid), n = mids.length; if (!n || !await ASK.yes(`Delete ${n === 1 ? 'the 1 message' : 'all ' + n + ' messages'} in the Archive for good? This can't be undone. The Inbox, Sent and your folders aren't touched.`)) return;
+    try { const r = await this.call('emptyArchive', {mids}); this.undo = null; toast(r.gone + ' message' + (r.gone === 1 ? '' : 's') + ' deleted.'); await this.load(); } catch(e){ toast(e.message, true); }
   },
   // 3.34: the Session pane: the channel check, what went out and came back, and what Pat said
   sessFmt(l){ const k = {me:'', pat:'Pat', tx:'Sent', rx:'Heard', dw:'Dire Wolf', vr:'VARA', err:'Stopped', ok:'Done'}[l.k] || ''; return `<div class="sl sl-${esc(l.k)}" data-n="${l.n || ''}"><span class="mono muted">${new Date(l.t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</span> ${k ? `<b>${k}</b> ` : ''}<span class="${l.k === 'tx' || l.k === 'rx' ? 'mono' : ''}">${esc(l.x)}</span></div>`; },
@@ -371,6 +376,7 @@ $('#wlFolders').addEventListener('click', async e => {
 $('#wlPane').addEventListener('click', async e => {
   const q = s => e.target.closest(s); let b;
   if (b = q('[data-wlmid]')) { WLM.undo = null; WLM.show(b.dataset.wlmid); return; }
+  if (q('#wlEmpty')) { WLM.emptyArchive(); return; }
   if (q('[data-wlundo]')) { e.preventDefault(); const u = WLM.undo; WLM.undo = null; try { if (u) await u.run(); } catch(x){ toast(x.message, true); } WLM.showList(); return; }
   if (q('[data-wlback]')) { WLM.showList(); return; }
   if (q('[data-wlmv]')) { WLM.mvOpen = !WLM.mvOpen; WLM.renderActs(); return; }

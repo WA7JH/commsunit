@@ -86,9 +86,11 @@ namespace CommsUnit
             Log.Write("Sent on " + S(c, "name") + ": " + from + ">APDW18" + (string.IsNullOrEmpty(path) ? "" : "," + path) + ":" + info);
             return true;
         }
-        static bool Frame(string id, byte[] ax25, string what)
+        // 3.90.0: one packet on a radio set up for Winlink, whether or not it does APRS
+        public static bool Raw(string id, string info) { return Frame(id, ObjectBeacons.Ax25(Station.Call(), "ID", "", info), "the station's ID", true); }
+        static bool Frame(string id, byte[] ax25, string what, bool any = false)
         {
-            if (!Ready("c:" + id)) return false;
+            if (!any && !Ready("c:" + id)) return false;
             try
             {
                 var t = DataLinks.TncOf(id); if (t != null) return t.Send(ObjectBeacons.Kiss(ax25));

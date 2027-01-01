@@ -1286,6 +1286,12 @@ def main(browser, a, b):
                 try: op(action='reason', id=e['id'], text='Changed my mind'); raise AssertionError('the reason was changed')
                 except urllib.error.HTTPError as er: assert 'already' in json.load(er)['error']
                 pc.close(); op(action='in', kind='radio', call='W7GEN', cls='General', name='Lee', pos='RADO'); wait(lambda: not wl()['busy'] and st()['state'] == 'idle', 'busy'); call('W7GW-10'); wait(lambda: next((x for x in op()['log'] if x['k'] == 'tx' and x.get('res')), None), f"an ordinary session isn't logged: {op()['log'][:2]}", 60)
+                # 3.90.0: both calls, only when the control operator's class is higher than the licensee's, and never inside a message
+                with open(py, 'w') as f: f.write(PAT_ARDOP.replace("m = bytes(range(256)) * 12; d.sendall(struct.pack('>H', len(m)) + m); assert data() == b'ARQOK 3072'", "put = lambda b: (d.sendall(struct.pack('>H', len(b)) + b), data())\nput(b';FW: W7TST\\r[Pat-1.0-B2FHM$]\\r; W7GW-10 DE W7'); put(b'TST (CN87)\\r'); put(b'FC EM X 1 1 0\\rF> 00\\r'); put(bytes(range(256)) * 12); put(b'FF\\r'); put(b'FQ\\r')"))
+                body = b';FW: W7TST\r[Pat-1.0-B2FHM$]\r%s; W7GW-10 DE W7TST (CN87)\rFC EM X 1 1 0\rF> 00\r' + bytes(range(256)).replace(b'%', b'%%') * 12 + b'FF\r%sFQ\r'; two = b'; W7TST/W7EXT control operator\r'
+                def run(): wait(lambda: not wl()['busy'] and st()['state'] == 'idle', 'busy', 60); m.sent = b''; call('W7GW-10'); time.sleep(1); wait(lambda: not wl()['busy'], 'the session never ended', 60); return m.sent
+                op(action='station', club=True, trustee='Technician'); i = op()['ident']; assert i['second'] == 'W7GEN', i; op(action='ctl', call='W7EXT', name='Alex Sample', here=True, cls='Extra'); s = run(); assert s == body % (two, two), (s[:200], s[-90:], wl()['lastResult'])
+                assert 'gives W7TST/W7EXT' in ' | '.join(l['x'] for l in wl()['sessLog']); op(action='station', club=True, trustee='Extra'); s = run(); assert s == body % (b'', b''), (s[:200], s[-90:])
             finally:
                 for m in mo: m.close()
                 c.proc.terminate(); c.proc.wait(); c.log.close(); subprocess.run(['pkill', '-f', c.dir])
@@ -1913,6 +1919,73 @@ def main(browser, a, b):
             i = docs(x)[0]['id']; x.api('/api/incdocs', {'action': 'remove', 'id': i}); wait(lambda: all(d['id'] != i for d in docs(y)), 'a removed document stays at the other station'); p.close(); q.close()
         finally:
             for c in (x, y): c.stop(); c.log.close()
+
+    @check('a wrong clock: links keep working, it is noticed by internet time, and one button fixes it')
+    def _():
+        import base64, struct; port = {n: free() for n in 'uv'}; lid = {'u': 'e' * 16, 'v': 'f' * 16}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode()
+        cfg = lambda n, m, **o: {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}]), **o}
+        ntp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); ntp.bind(('127.0.0.1', 0)); said = {'li': 0, 'stratum': 2, 'n': 0}
+        def serve():
+            while True:
+                try: d, who = ntp.recvfrom(100)
+                except OSError: return
+                said['n'] += 1; s = lambda: (lambda x: struct.pack('>II', int(x), int(x % 1 * 2 ** 32)))(time.time() + 2208988800); g = s(); ntp.sendto(bytes([said['li'] << 6 | 0x24, said['stratum'], 0, 0]) + b'\0' * 20 + d[40:48] + g + s(), who)
+        threading.Thread(target=serve, daemon=True).start()
+        x, y = Copy('cku', 'W7TST-1', cfg('u', 'v')), Copy('ckv', 'W7TST-2', cfg('v', 'u')); g = lambda c: c.api('/api/gpsfeed')['clock']; L = lambda c: c.api('/api/links'); skew = lambda c: L(c)['peers'][0]['skew']
+        try:
+            y.api('/api/gpsfeed', {'action': 'fakeSkew', 'ms': -600000}); wait(lambda: abs(skew(x) + 600000) < 4000 and abs(skew(y) - 600000) < 4000, f'not noticed: {skew(x)} {skew(y)}', 90)
+            # neither knows the time: both are told the clocks differ, and nobody is called wrong
+            p, q = x.page(browser), y.page(browser); wait(lambda: q.is_visible('#clkNote') and "can't tell which is right" in q.inner_text('#clkNote') and '10 min apart' in q.inner_text('#clkNote') and not q.is_visible('[data-clkfix]'), 'nothing said about clocks that differ', 50)
+            # the link works all the same: in reach, chat both ways, and a services host can be that station
+            assert all(s.get('reach') is not None for s in L(x)['stations'] if s['id'] == lid['v']); y.api('/api/chat', {'text': 'From the slow one', 'to': '*'}); wait(lambda: any(e['text'] == 'From the slow one' for e in x.api('/api/chat')['list']), 'chat did not come over')
+            # a server that says it isn't set itself is not believed; a good one is, and the linked one gets the time from it
+            said.update(li=3, stratum=0); x.api('/api/gpsfeed', {'action': 'fakeNtp', 'at': f'127.0.0.1:{ntp.getsockname()[1]}'}); wait(lambda: said['n'] > 1, 'the time was never asked for', 30); assert g(x)['off'] is None, g(x)
+            said.update(li=0, stratum=2); wait(lambda: g(x)['off'] is not None and abs(g(x)['off']) < 300 and g(x)['src'] == 'internet time', f'no time: {g(x)}', 30); wait(lambda: abs((g(y)['off'] or 0) - 600000) < 1500 and g(y)['src'] == 'Unit u', f'the linked one has no time: {g(y)}', 90)
+            wait(lambda: q.is_visible('[data-clkfix]') and '10 min slow' in q.inner_text('#clkNote') and 'the time at Unit u' in q.inner_text('#clkNote'), 'no offer to fix it', 40); wait(lambda: not p.is_visible('#clkNote'), 'the right one is told off too', 40)
+            ev("()=>{go('setup');CFM.show('link')}", None, p); wait(lambda: 'Its clock is 10 min slow' in p.inner_text('#lkCards'), 'not on its card', 40)
+            if os.environ.get('SHOT'): q.screenshot(path=os.environ['SHOT'] + 'clock1.png'); p.screenshot(path=os.environ['SHOT'] + 'clock2.png')
+            q.click('[data-clkfix]'); wait(lambda: not q.is_visible('#clkNote'), 'still there after the fix'); wait(lambda: abs(skew(x)) < 2500 and abs(skew(y)) < 2500, f'still apart: {skew(x)} {skew(y)}', 60); p.close(); q.close()
+        finally:
+            ntp.close()
+            for c in (x, y): c.stop(); c.log.close()
+
+    @check("ship positions from AIS-catcher's list, by their own age")
+    def _():
+        import http.server
+        state = {'new': False, 'asked': []}; S_ = lambda m, sig, la, **o: {'mmsi': m, 'lat': la, 'lon': -122.5, 'last_signal': sig, 'approx': False, 'mmsi_type': 1, 'speed': 0.1, 'cog': 90.0, 'heading': None, 'status': 5, 'shipname': f'SHIP {m % 10}', 'callsign': 'WDT1', 'shiptype': 70, 'to_bow': 100, 'to_stern': 20, 'destination': 'SEATTLE', **o}
+        base = [S_(367000001, 10, 47.61), S_(367000002, 30, 47.62), S_(367000003, 5, 47.63), S_(367000004, 60, 47.64, approx=True), S_(993672001, 60, 47.65, mmsi_type=6), S_(367000006, 4000, 47.66), S_(367000007, 40, None)]; pos = {1: 10, 2: 300, 3: 9000}   # the third: a name just now, its position 2 and a half hours ago
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                u = self.path.split('?')[0]; state['asked'].append(u); t = int(time.time()) + 5000   # the receiver's own clock is wrong
+                if u == '/api/ships.json': d = {'count': 7, 'ships': [dict(r, last_position=pos.get(r['mmsi'] % 10)) if state['new'] else r for r in base]}
+                elif u == '/api/allpath.json': d = {str(367000000 + k): [[base[k - 1]['lat'], -122.5, t - v - 50, t - v], [40.0, -120.0, t - v - 900, t - v - 800]] for k, v in pos.items()}
+                else: self.send_response(404); self.end_headers(); return
+                b = json.dumps(d).encode(); self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=web.serve_forever, daemon=True).start(); nm = socket.socket(); nm.bind(('127.0.0.1', 0)); nm.listen(1)
+        try:
+            for new in (False, True):
+                state.update(new=new, asked=[]); c = Copy('ais' + str(new), 'W7TST-1', {'aisSource': 'remote', 'aisHost': '127.0.0.1', 'aisPort': str(nm.getsockname()[1]), 'aisProto': 'tcp', 'aisShow': 'true', 'aisWeb': f'http://127.0.0.1:{web.server_port}'})
+                try:
+                    px = c.page(browser); l = lambda: ev("()=>Object.values(MAP.ents).filter(x=>x.ship).map(x=>[x.name,x.lat,(Date.now()-x.last)/1000])", None, px); wait(lambda: len(l()) >= 2, f'no ships: {l()}', 30); time.sleep(4); r = sorted(l())
+                    assert [x[0] for x in r] == ['SHIP 1', 'SHIP 2'] and abs(r[0][1] - 47.61) < 1e-4 and r[1][2] < 90, r; assert ('/api/allpath.json' in state['asked']) == (not new), state['asked']
+                    s = {x['mmsi']: x for x in json.load(open(os.path.join(c.dir, 'ships-now.json')))['ships']} if c.stop() is None and os.path.exists(os.path.join(c.dir, 'ships-now.json')) else {}
+                    if s: assert 295 < s['367000002']['seen_pos'] < 360, s['367000002']
+                finally: c.proc.kill(); c.log.close()
+        finally: web.shutdown(); nm.close()
+
+    @check('Empty Archive deletes what is shown there, and nothing else')
+    def _():
+        c = Copy('ea', 'W7TST-1', {'wlCall': 'W7TST'}); root = os.path.join(c.dir, 'winlink', 'mailbox', 'W7TST')
+        def put(box, mid): os.makedirs(os.path.join(root, box), exist_ok=True); open(os.path.join(root, box, mid + '.b2f'), 'wb').write(f'Mid: {mid}\r\nBody: 5\r\nDate: 2026/12/24 18:00\r\nFrom: K7ABC\r\nTo: W7TST\r\nSubject: Test {mid}\r\n\r\nHello\r\n'.encode())
+        has = lambda box: sorted(f[:-4] for f in os.listdir(os.path.join(root, box)))
+        try:
+            c.api('/api/winlink', {'action': 'settings', 'call': 'W7TST', 'auto': '0'}); [put('archive', 'ARCHIVE0000' + str(i)) for i in range(3)]; put('in', 'INBOX0000001'); put('sent', 'SENT00000001')
+            px = c.page(browser); ev("()=>go('winlink')", None, px); px.click('[data-wlbox=in]'); wait(lambda: 'INBOX' in px.inner_text('#wlPane'), 'no mail'); assert not px.is_visible('#wlEmpty'); px.click('[data-wlbox=archive]'); wait(lambda: px.is_visible('#wlEmpty'), 'no button')
+            put('archive', 'ARCHIVE00009'); px.click('#wlEmpty'); wait(lambda: 'all 3 messages' in px.inner_text('body'), 'it does not ask'); assert len(has('archive')) == 4, 'deleted before the answer'
+            if os.environ.get('SHOT'): px.screenshot(path=os.environ['SHOT'] + 'archive.png')
+            ev("()=>{const b=[...document.querySelectorAll('button')].filter(x=>x.offsetParent&&/^(Yes|OK|Delete)/.test(x.textContent.trim()));b[b.length-1].click()}", None, px); wait(lambda: has('archive') == ['ARCHIVE00009'], f"left: {has('archive')}"); assert has('in') == ['INBOX0000001'] and has('sent') == ['SENT00000001']
+        finally: c.stop(); c.log.close()
 
     @check('no errors in any window')
     def _(): assert not page_errors, page_errors

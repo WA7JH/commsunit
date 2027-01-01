@@ -48,6 +48,11 @@ namespace CommsUnit
             }
             catch (Exception ex) { Log.Write("Links: couldn't send the map: " + ex.Message); }
         }
+        // 3.90.0: ships that didn't come as lines
+        public static void SendShips(List<Dictionary<string, object>> l)
+        {
+            if (!on || !AnyPic) return; for (int i = 0; i < l.Count; i += 100) Originate("pic", "map", null, new Dictionary<string, object> { { "what", "sh" }, { "items", l.Skip(i).Take(100).ToList() } }, null);
+        }
         static Dictionary<string, object> Pic(string what, List<Dictionary<string, object>> items, bool full)
         {
             var env = new Dictionary<string, object> { { "t", "item" }, { "k", "pic" }, { "s", "map" }, { "id", MyId + ":" + Jobs.Now().ToString("x") + ":" + Interlocked.Increment(ref seqN).ToString("x") },

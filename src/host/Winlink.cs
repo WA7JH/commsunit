@@ -450,6 +450,12 @@ namespace CommsUnit
                         lock (gate) { if (op == "delete" && box == "archive") File.Delete(f); else { Directory.CreateDirectory(BoxDir("archive")); File.Move(f, FileOf("archive", mid)); } }
                         Changed("move"); return "OK";
                     }
+                case "emptyArchive":   // 3.90.0: only what the person was shown, so mail archived meanwhile stays
+                    {
+                        if (!local) throw new Exception("Empty the Archive at the station that holds the mailbox."); int gone = 0;
+                        lock (gate) foreach (var m in ((a.ContainsKey("mids") ? a["mids"] as System.Collections.IEnumerable : null) ?? new object[0]).Cast<object>().Select(x => Convert.ToString(x)).ToList()) { var f = FileOf("archive", m); if (File.Exists(f)) { File.Delete(f); gone++; } }
+                        Log.Write("Winlink: emptied the Archive (" + gone + " message" + (gone == 1 ? "" : "s") + ")"); Changed("move"); return new Dictionary<string, object> { { "gone", gone } };
+                    }
                 case "toInbox":   // 3.46.3: out of the archive again
                     {
                         string mid = Str(a, "mid"); lock (gate) { Directory.CreateDirectory(BoxDir("in")); File.Move(FileOf("archive", mid), FileOf("in", mid)); }
@@ -1344,7 +1350,7 @@ namespace CommsUnit
                 if (string.IsNullOrEmpty(gw)) gw = um.Groups[2].Value.ToUpperInvariant();
             }
             // 3.77.0: a frequency outside the amateur bands, or outside the operator's class. The window asks before it gets here.
-            bool byRadio = kind != "telnet" && kind != "po", over = false; string opId = null; DataLinks.PttOwner held = null;
+            bool byRadio = kind != "telnet" && kind != "po", over = false; string opId = null, twoCalls = ""; DataLinks.PttOwner held = null;
             if (byRadio && !byHand && box_ == null) CheckPort(path);
             if (byRadio && box_ == null)
             {
@@ -1415,6 +1421,13 @@ namespace CommsUnit
                 CheckStop();
                 if (box_ != null && vara != null) { WlSession.Add("me", "Listening first."); Thread.Sleep(Devices.Fake ? 200 : 4000); for (int i = 0; i < (Devices.Fake ? 5 : 60) && vara.Busy; i++) { Thread.Sleep(1000); CheckStop(); } if (vara.Busy) throw new NoTxException("The channel is busy, so nothing was sent."); }
                 if (over) Operator.Over((tuneMhz > 0 ? tuneMhz : DialMhz(path)).ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz");
+                // 3.90.0: the control operator's call after the station's, only when the rules need it
+                if (byRadio && box_ == null && !path.ContainsKey("far") && Operator.In) { var id = Operator.Ident(); if (Str(id, "second").Length > 0 && Str(id, "call") == License.Base(Call)) twoCalls = Str(id, "say"); }
+                if (twoCalls.Length > 0)
+                {
+                    if (vara != null) vara.Ids = new TwoCalls(twoCalls, vara is ArdopLink); else if (kind == "packet") SayCalls(path, twoCalls);
+                    WlSession.Add("me", "This session gives " + twoCalls + ", for the control operator.");
+                }
                 Log.Write("Winlink: connecting to " + gw + " by " + Str(path, "name") + (url.Contains("radio_only=true") ? " (radio-only)" : "") + (tuneMhz > 0 ? " on " + tuneMhz.ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) + " MHz" : ""));
                 Events.Publish(new Dictionary<string, object> { { "type", "wl" }, { "state", new Dictionary<string, object> { { "what", "session" }, { "busy", true }, { "via", Str(path, "name") }, { "gw", gw } } } });
                 var psi = new ProcessStartInfo(PatExe, "--config \"" + ConfigPath + "\" --mbox \"" + MboxRoot + "\" --mycall " + Call + " connect " + url) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true, WorkingDirectory = Dir };
@@ -1460,6 +1473,7 @@ namespace CommsUnit
             finally
             {
                 lock (patGate) patNow = null;
+                if (twoCalls.Length > 0 && kind == "packet" && vara == null && !stopAsked) SayCalls(path, twoCalls);   // and at the end, while the radio is still there
                 if (vara != null) try { WlSession.VaraSummary(); } catch (Exception qx) { Noticed.Note(qx); }
                 if (lease != null) Lend.Return(lease); else if (stopAsked || cut) SignOff(kind, path, vara);
                 try { WriteConfig(null); } catch (Exception qx) { Noticed.Note(qx); }   // the password stays in CommsUnit's encrypted store, not in Pat's file
@@ -1476,6 +1490,12 @@ namespace CommsUnit
                 if (over) Operator.Over("");
                 busy = false; stopAsked = false; Changed("session");
             }
+        }
+        // By packet the two calls go in a packet of their own, before the call and after it.
+        static void SayCalls(Dictionary<string, object> path, string calls)
+        {
+            string t = calls + " control operator"; bool ok = false; try { ok = path.ContainsKey("conn") ? AprsRadios.Raw(Str(path, "conn"), t) : ObjectBeacons.IdPacket(t); if (ok) Thread.Sleep(Devices.Fake ? 100 : 2500); } catch (Exception qx) { Noticed.Note(qx); }
+            if (!ok) Log.Write("Winlink: couldn't send the control operator's call by packet");
         }
         public static byte[] File_(string box, string mid, int i, out string name)
         {

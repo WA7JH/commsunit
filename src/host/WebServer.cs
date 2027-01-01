@@ -1085,6 +1085,7 @@ namespace CommsUnit
                                 else if (act == "findPi") { SendJson(s, PiGps.Find(Str(b, "url"))); return; }   // 3.83.0
                                 else if (act == "fakeSky") GpsSky.FakeEvery(Convert.ToInt32(b["s"]));
                                 else if (act == "fakeSlow") GpsFeed.FakeSlow(Convert.ToDouble(b["ms"]));
+                                else if (act == "fakeNtp" && Devices.Fake) Settings.Set("ntpTest", Str(b, "at"));
                                 else if (act == "fakeSkew" && Devices.Fake) Mono.FakeSkew = Convert.ToInt64(b["ms"]);
                                 else
                                 {

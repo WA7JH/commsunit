@@ -12,12 +12,13 @@ const GPSF = {
     const was = this.said, now = JSON.stringify([this.status.call({d:r}), r.hint, r.pi && this.piStatus(r.pi)]); this.d = r; this.said = now; this.apply(); if (this.shown()) this.render();
     this.mini();
     if (was && was !== now && $('#connPanel') && $('#connPanel').offsetParent) this.recard();
-    const c = r.clock, bad = c.off != null && Math.abs(c.off) > 1000 && r.cfg.clock === 'warn';
-    if (bad && !this.warned) { this.warned = true; toast('This computer\'s clock is ' + this.offText(c.off) + ', by ' + (c.src === 'this GPS' ? 'the GPS' : 'the GPS at ' + c.src) + '. See Configuration, Connections, GPS.', true); } if (!bad) this.warned = false;
+    const c = r.clock, big = c.off != null && Math.abs(c.off) > 10000, bad = !big && c.off != null && Math.abs(c.off) > 1000 && r.cfg.clock === 'warn' && (this.on() || this.peersWith().length > 0); CLKN.show();
+    if (bad && !this.warned) { this.warned = true; toast('This computer\'s clock is ' + this.offText(c.off) + ', by ' + this.byText(c.src) + '. See Configuration, Connections, GPS.', true); } if (!bad) this.warned = false;
   },
   async set(o){ try { this.take(await api('/api/gpsfeed', o)); if ('com' in o || 'pi' in o) { CONN.render(); CFM.roll(); } return true; } catch(e){ toast(e.message, true); await this.load(); return false; } },
   // How often: every second while its window is open, every 2 seconds with a GPS, 5 with one on a Pi, else every 15 (a linked one may show up)
   loop(){ clearTimeout(this.t); this.t = setTimeout(async () => { if (!document.hidden || this.on()) await this.load(); this.loop(); }, this.shown() ? 1000 : this.on() ? 2000 : this.piOn() ? 5000 : 15000); },
+  byText(s){ return s === 'this GPS' || s === 'internet time' || s === 'the Pi\'s GPS' ? s : 'the time at ' + s; },
   offText(ms){ const s = Math.abs(ms) / 1000; return s < .3 ? 'right on' : (s < 10 ? s.toFixed(1) + ' s' : s < 120 ? Math.round(s) + ' s' : s < 7200 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h') + (ms > 0 ? ' slow' : ' fast'); },
   // ---- the station's place, and linked CommsUnits that share theirs
   apply(){
@@ -132,12 +133,12 @@ const GPSF = {
     $('#gpsNote').hidden = !note; $('#gpsNote').textContent = note || '';
     $$('[data-gps]').forEach(i => { if (i !== document.activeElement || !i.dataset.busy) i.checked = !!d.cfg[i.dataset.gps]; }); $('[data-gps=shareTime]').disabled = !d.cfg.share; $$('[name=gpsClock]').forEach(i => i.checked = i.value === d.cfg.clock);
     if (x) SKY.live(x); else if (on) this.live(d);
-    $('#gpsClk').textContent = c.off == null ? 'No GPS time to go by yet.' : 'Now ' + this.offText(c.off) + ', by ' + (c.src === 'this GPS' ? 'this GPS' : 'the GPS at ' + c.src) + '.' + (c.set && Date.now() - c.set < 864e5 ? ' Last set at ' + fmtTime(c.set) + '.' : '');
+    $('#gpsClk').textContent = c.off == null ? 'Nothing to go by yet: no GPS or internet time.' : 'Now ' + this.offText(c.off) + ', by ' + this.byText(c.src) + '.' + (c.set && Date.now() - c.set < 864e5 ? ' Last set at ' + fmtTime(c.set) + '.' : '');
     $('#gpsSetT').textContent = on ? 'Set it from the GPS' : 'Set it from the shared GPS';
     $('#gpsClkSet').innerHTML = c.admin && d.cfg.clock === 'set' ? '<span style="color:var(--warn)">Windows didn\'t allow it: that takes administrator rights. CommsUnit has them when it runs as a Windows service. Otherwise, press Set the clock now and Windows asks you.</span>' : 'By itself, when it\'s more than half a second off. Needs administrator rights, which CommsUnit has as a Windows service.';
     $('#gpsSetNow').disabled = c.off == null;
     $('#gpsShS').textContent = d.cfg.share ? 'They see where you are, live, with your speed and fix.' : 'Off: linked CommsUnits see only the place set under Station.';
-    const near = d.peers.filter(q => !q.gone); $('#gpsPeers').innerHTML = near.length ? near.map(p => { const g = p.gps, k = g && g.clk; return `<div class="gpeer"><b>${esc(p.name || p.call)}</b><span class="${k != null && Math.abs(k) > 1000 ? 'bad' : ''}">${k == null ? '' : 'Clock ' + this.offText(k)}</span><span>${g ? esc(this.peerLine(p)) : 'Runs an older CommsUnit'}</span><span>${g && k != null ? (g.clkSrc === 'own' ? 'By its own GPS' : 'By the GPS at ' + esc(g.clkSrc)) : ''}</span></div>`; }).join('') : '<p class="hint" style="margin:6px 0 0">No linked CommsUnits right now.</p>';
+    const near = d.peers.filter(q => !q.gone); $('#gpsPeers').innerHTML = near.length ? near.map(p => { const g = p.gps, k = g && g.clk; return `<div class="gpeer"><b>${esc(p.name || p.call)}</b><span class="${k != null && Math.abs(k) > 1000 ? 'bad' : ''}">${k == null ? '' : 'Clock ' + this.offText(k)}</span><span>${g ? esc(this.peerLine(p)) : 'Runs an older CommsUnit'}</span><span>${g && k != null ? (g.clkSrc === 'own' ? 'By its own GPS' : 'By ' + esc(this.byText(g.clkSrc))) : ''}</span></div>`; }).join('') : '<p class="hint" style="margin:6px 0 0">No linked CommsUnits right now.</p>';
     const f = $('#gpsFrom'), pos = d.cfg.posFrom === 'pi' ? '' : d.cfg.posFrom; $('#gpsFromBox').hidden = (on && d.cfg.follow) || (!shared.length && !pos); if (f !== document.activeElement) { f.innerHTML = '<option value="">No, use the place set under Station</option>' + (d.cfg.posFrom === 'pi' ? [{id:'pi', name:'No, use the Pi\'s position (set below)'}] : []).concat(shared, pos && !shared.some(p => p.id === d.cfg.posFrom) ? [{id:d.cfg.posFrom, name:(d.peers.find(p => p.id === d.cfg.posFrom) || {}).name || 'A CommsUnit that isn\'t linked now'}] : []).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''); f.value = d.cfg.posFrom; }
   },
   live(d){
@@ -174,6 +175,20 @@ $('#gpsPiFind').onclick = async () => {
 $('#gpsPiSave').onclick = async () => { const v = $('#gpsPi').value.trim(); if (!v) { toast('Type the Pi\'s address first, or press Find Sky Harbor.', true); return; } const was = GPSF.d && GPSF.d.cfg.posFrom; if (await GPSF.set({pi:v})) { delete $('#gpsPi').dataset.touched; $('#gpsPiNote').textContent = ''; GPSF.piMoved(was); GPSF.loop(); } };
 $('#gpsPiRemove').onclick = async () => { const was = GPSF.d.cfg.posFrom; if (await GPSF.set({pi:''})) { delete $('#gpsPi').dataset.touched; $('#gpsPi').value = ''; GPSF.render(); GPSF.piMoved(was); toast('Removed. Nothing changed on the Pi.'); } };
 $('#gpsPiPos').onchange = async e => { const on = e.target.checked; await GPSF.set({posFrom:on ? 'pi' : ''}); if (!on) GPSF.piMoved('pi'); };
+// 3.90.0: a wrong clock makes times wrong in logs, chat and forms, here and at linked CommsUnits. Says so, and offers the fix; never fixes it by itself.
+const CLKN = {
+  show(){
+    const el = $('#clkNote'), c = GPSF.d && GPSF.d.clock; if (!el || !c) return;
+    const off = c.off, wrong = off != null && Math.abs(off) > 10000, odd = off == null ? ((HOSTCHIP.d || {}).peers || []).filter(p => p.state === 'connected' && Math.abs(p.skew || 0) > 10000) : [];
+    const k = wrong ? 'me' : odd.length ? 'odd' : ''; if (!k) this.gone = ''; el.hidden = !k || this.gone === k; if (el.hidden) return;
+    const h = wrong ? `<b>This computer's clock is ${esc(GPSF.offText(off))}</b>, by ${esc(GPSF.byText(c.src))}. Times in logs, chat and forms are wrong until it's fixed, and digital modes like FT8 won't work. Windows may ask for an administrator. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm primary" data-clkfix>Fix the clock</button><button class="btn sm ghost" data-clkno>Not now</button></span>`
+      : `<b>This computer's clock and ${esc(odd[0].name || odd[0].call)}'s are ${esc(GPSF.offText(odd[0].skew).replace(/ (slow|fast)$/, ''))} apart.</b> CommsUnit can't tell which is right: there's no internet time or GPS here. Check both clocks. <span class="row" style="display:inline-flex;gap:8px;margin-left:8px"><button class="btn sm ghost" data-clkno>OK</button></span>`;
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } this.k = k;
+  },
+  // For a linked CommsUnit's card: its clock, when this one's is known to be right.
+  peer(p){ const c = GPSF.d && GPSF.d.clock; if (!p.skew || !c || c.off == null || p.state !== 'connected') return ''; const off = c.off - p.skew; return Math.abs(off) > 10000 ? `<div class="small" style="color:var(--warn);margin-top:6px">⚠ Its clock is ${esc(GPSF.offText(off))}. The link still works. Fix the clock on that computer.</div>` : ''; }
+};
+$('#clkNote').onclick = async e => { const b = e.target.closest('button'); if (!b) return; if ('clkno' in b.dataset) { CLKN.gone = CLKN.k; CLKN.show(); return; } b.disabled = true; if (await GPSF.set({action:'setClock'})) toast('The clock is fixed.'); b.disabled = false; };
 $('#gpsSetNow').onclick = async () => { if (await GPSF.set({action:'setClock'})) toast('The clock is set.'); };
 $('#gpsNew').onclick = async () => { if (await ASK.yes('Start a new track? Today\'s track so far is put aside on this computer. Save it as a GPX file first if you want it.')) await GPSF.set({action:'newTrack'}); };
 $('#gpsGpx').onclick = async () => {
