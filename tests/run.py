@@ -917,7 +917,9 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
 
     @check('forms: package an incident, open it on another CommsUnit, delete a draft with Undo, delete the incident')
     def _():
-        ev("()=>{go('forms');INC.cur='Period Test';FORMS.render();window.__ask=FMPICK.ask;FMPICK.ask=async()=>'print';window.__pw=FORMS.printWin;FORMS.printWin=(t,g)=>{window.__print=g}}"); ev('()=>FORMS.pack()'); g = ev('()=>window.__print'); assert len(g) == 3 and '2 of them drafts' in g[0] and 'DRAFT' in g[1] and 'undefined' not in ''.join(g), g[0]
+        ev("()=>{go('forms');INC.cur='Period Test';FORMS.render();window.__ask=FMPICK.ask;FMPICK.ask=async()=>'print';window.__pw=FORMS.printWin;FORMS.printWin=(t,g)=>{window.__print=g}}"); wait(lambda: ev("()=>INC.forms('Period Test').length") == 2, 'its forms are not listed')
+        # the draft saved just before can still be drawing the page again, which puts the picked incident back: pick it again
+        g = wait(lambda: ev("async()=>{INC.cur='Period Test';await FORMS.pack();return window.__print||null}"), 'nothing to print'); assert len(g) == 3 and '2 of them drafts' in g[0] and 'DRAFT' in g[1] and 'undefined' not in ''.join(g), g[0]
         ev("()=>{FMPICK.ask=async()=>'zip';FORMS.printWin=window.__pw}")
         with pa.expect_download() as dl: ev('()=>FORMS.pack()')
         z = os.path.join(work, 'pack.zip'); dl.value.save_as(z); import zipfile; names = zipfile.ZipFile(z).namelist(); assert 'CommsUnit-forms.json' in names and any(x.endswith('.html') for x in names), names; ev('()=>{FMPICK.ask=window.__ask}')
