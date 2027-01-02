@@ -2,10 +2,15 @@
 """Runs CommsUnit with stand-in aircraft, ships and weather, opens it in Chrome, and checks what matters most.
 The release build runs this on Windows before anything is published.
 
-Usage:  python tests/run.py build/CommsUnit.exe        (on Linux it's started with mono)
+Usage:  python tests/run.py build/CommsUnit.exe                  every check (on Linux it's started with mono)
+        python tests/run.py build/CommsUnit.exe "radar" "GPS:"   only the checks with these words in their names, and what those need
+        python tests/run.py build/CommsUnit.exe --jobs 3         every check, in 3 parts at the same time (Linux: each has a network of its own)
+        python tests/run.py build/CommsUnit.exe --part 2/4       the second of 4 parts: the release build gives each part its own computer
+Checks run in the order they're written. One that only works after an earlier one says so: @check('name', needs='the earlier name').
+tests/times.json has how long each takes, to make the parts even. A new one isn't in it at first, and counts as 20 seconds.
 Needs:  pip install playwright numpy pillow pyyaml, and Google Chrome
 """
-import io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.request, zipfile
+import ast, io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.request, zipfile
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -14,7 +19,73 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fakes import ArdopModem, Fakes, Icom, SHIP, bits, buoy, nmea, ship_static
 
 EXE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'build/CommsUnit.exe')
-ONLY = sys.argv[2] if len(sys.argv) > 2 else ''
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def option(name):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else ''
+
+
+def every_check():
+    """The checks in this file, in order, with the ones each needs first."""
+    out = []
+    for n in sorted((n for n in ast.walk(ast.parse(open(__file__, encoding='utf-8').read())) if isinstance(n, ast.FunctionDef)), key=lambda n: n.lineno):
+        for d in n.decorator_list:
+            if isinstance(d, ast.Call) and getattr(d.func, 'id', '') == 'check': out.append((ast.literal_eval(d.args[0]), [ast.literal_eval(k.value) for k in d.keywords if k.arg == 'needs']))
+    names = [n for n, _ in out]; assert len(set(names)) == len(names), 'two checks have the same name'; assert all(x in names for _, q in out for x in q), 'a check needs one that is not there'
+    return out
+
+
+def parts(names, n):
+    """Splits them, in their order, into n parts that take about as long."""
+    times = json.load(open(os.path.join(HERE, 'times.json'), encoding='utf-8')); mine = 'windows' if os.name == 'nt' else 'linux'
+    cost = [times[x].get(mine, 0) if x in times else 20 for x in names]
+    def fit(most):
+        out, left = [[]], most
+        for x, c in zip(names, cost):
+            if c > left and out[-1]: out.append([]); left = most
+            out[-1].append(x); left -= c
+        return out
+    most = max(cost + [1])
+    while len(fit(most)) > n: most += 1
+    out = fit(most); return out + [[] for _ in range(n - len(out))]
+
+
+ALL = every_check(); NAMES = [n for n, _ in ALL]; NEEDS = dict(ALL)
+ONLY = [a for i, a in enumerate(sys.argv[2:], 2) if not a.startswith('--') and sys.argv[i - 1] not in ('--part', '--jobs')]
+MINE = [n for n in NAMES if not ONLY or any(o in n for o in ONLY)]
+if option('--part'): _i, _n = map(int, option('--part').split('/')); MINE = parts(MINE, _n)[_i - 1]
+WANT = set(MINE)
+while True:   # and what those need
+    more = {x for n in WANT for x in NEEDS[n]} - WANT
+    if not more: break
+    WANT |= more
+
+
+def together(n):
+    """Runs every part at the same time, and shows each one's results as they come."""
+    lost, lock = [], threading.Lock(); total = [0, 0]; began = time.time()
+    def one(i):
+        q = subprocess.Popen([sys.executable, '-u', os.path.abspath(__file__), EXE, *ONLY, '--part', f'{i}/{n}', '--own-network'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); said = []
+        for line in q.stdout:
+            said.append(line); m = re.match(r'(\d+) of (\d+) checks passed', line)
+            with lock:
+                if m: total[0] += int(m[1]); total[1] += int(m[2])
+                elif line.startswith(('  ok  ', '  FAIL')): print(line.rstrip(), flush=True)
+        if q.wait(): lost.append(i); open(f'check-part-{i}.log', 'w', encoding='utf-8').writelines(said); print(f'Part {i} did not pass: see check-part-{i}.log', flush=True)
+    ts = [threading.Thread(target=one, args=(i,)) for i in range(1, n + 1)]; [x.start() for x in ts]; [x.join() for x in ts]
+    print(f'{total[0]} of {total[1]} checks passed in {(time.time() - began) / 60:.0f} minutes'); sys.exit(1 if lost else 0)
+
+
+def own_network():
+    """Linux: a network that only this part can see, so parts running at the same time never want the same port."""
+    import ctypes, fcntl, struct
+    if ctypes.CDLL(None, use_errno=True).unshare(0x40000000): raise SystemExit('No network of its own: run as root, or without --jobs')
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); fcntl.ioctl(s, 0x8914, struct.pack('16sh', b'lo', 0x1 | 0x40)); s.close()   # turn on 127.0.0.1
+
+
+if option('--jobs'): together(int(option('--jobs')))
+if '--own-network' in sys.argv and os.name != 'nt': own_network()
 work = tempfile.mkdtemp(prefix='commsunit-test-')
 fakes = Fakes()
 TOKEN = 'testtoken'
@@ -90,12 +161,13 @@ class Copy:
         return p
 
 
-page_errors, results = [], []
+page_errors, results, met = [], [], []
 
 
-def check(name):
+def check(name, needs=None):
     def deco(f):
-        if ONLY and ONLY not in name: return f
+        met.append(name)
+        if name not in WANT: return f
         t = time.time()
         try: f(); results.append((name, None)); print(f'  ok    {name}  ({time.time() - t:.1f} s)', flush=True)
         except Exception as e:
@@ -250,6 +322,22 @@ def main(browser, a, b):
         wait(lambda: ship(pa) == ['REAL NAME', 'Cargo', 'cargo'], 'AIS did not take over', 30)
         mine(nameAlways=True, kindAlways=True); wait(lambda: ship(pa) == ['PACIFIC HERON', 'Tug', 'tug'], 'yours did not win')
         a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': ''}); wait(lambda: ship(pa) == ['REAL NAME', 'Cargo', 'cargo'], 'back to AIS')
+
+    @check('a ship that is no longer heard: your type still changes its icon, and one the program dropped goes from the map')
+    def _():
+        k = 'sh:366978710'; old = lambda: ev("k=>{const e=MAP.ents[k];return e&&[e.label,shipTypeName(e),shipKind(e),(MAP.marks[k]?MAP.marks[k].options.icon.options.html:'').length>0]}", k)
+        put = lambda ago: ev("([m,ago])=>{const t=Date.now();SHIPS.onEvent({ts:t,ships:[{mmsi:m,name:'GYRFALCON',aisName:'GYRFALCON',aisType:20,type:20,mk:null,lat:47.62,lon:-122.5,sog:8.2,cog:328,last:t-5920e3}],gone:[]});MAP.ents['sh:'+m].at=t-ago}", ['366978710', ago])
+        ev("()=>go('map')"); wait(lambda: ev('()=>!!MAP.map'), 'no map'); put(0); assert old()[1:3] == ['Wing in ground', 'wig'], old()
+        try:
+            a.api('/api/ais', {'mineMmsi': '366978710', 'name': 'GYRFALCON', 'kind': 'tug', 'kindAlways': True}); wait(lambda: old()[1:3] == ['Tug', 'tug'], lambda: f'still {old()}')
+            a.api('/api/ais', {'mineMmsi': '366978710', 'name': '', 'kind': ''}); wait(lambda: old()[:3] == ['GYRFALCON', 'Wing in ground', 'wig'], lambda: f'not back: {old()}')
+        finally: a.api('/api/ais', {'mineMmsi': '366978710', 'name': '', 'kind': ''})
+        put(60000); ev('()=>SHIPS.check()'); wait(lambda: old() is None, 'it stays on the map'); assert ship(pa), 'a ship that is heard went too'
+
+    @check('Coast Guard ships are known by name, also when they send "other" as their type')
+    def _():
+        cg = lambda n, t: ev("([n,t])=>{const e={ship:true,mmsi:'303902000',name:n,type:t};return [isCg(e),shipKind(e)]}", [n, t])
+        for n, t, want in (('CG HEALY', 90, [True, 'cgIce']), ('CG HEALY', 60, [True, 'cgIce']), ('USCGC FIR', 90, [True, 'cgBuoy']), ('CGC ACTIVE', 99, [True, 'cg']), ('CG ACTIVE', 35, [True, 'cg']), ('CG LOGGER', 70, [False, 'cargo']), ('HEALY', 90, [False, 'other']), ('CGM MARSEILLE', 90, [False, 'other'])): assert cg(n, t) == want, (n, t, cg(n, t))
 
     @check('a wing in ground craft has its own icon, and your own type wins')
     def _():
@@ -1161,7 +1249,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         else: raise AssertionError('no TNC port list to check')
         pc.context.close(); c.proc.terminate(); c.proc.wait()
 
-    @check('a second APRS radio: its own map, kept off APRS-IS, replies and objects on that radio, shared with a linked copy')
+    @check('a second APRS radio: its own map, kept off APRS-IS, replies and objects on that radio, shared with a linked copy', needs='two linked copies: share a ship name, and move an object')
     def _():
         srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(5); tnc, got = [], bytearray()
         def serve():
@@ -2247,9 +2335,10 @@ try:
 finally:
     for c in copies:
         c.proc.kill(); c.proc.wait(); c.log.close()
+if [n for n in met if n not in NAMES] or met != [n for n in NAMES if n in met]: results.append(('the list of checks', 'it does not match the checks that ran')); print('  FAIL  the list of checks')
 bad = [r for r in results if r[1]]
 if bad:
     for c in copies: print(f'---- {c.name}\n{c.tail()}')
 shutil.rmtree(work, ignore_errors=True)
 print(f'{len(results) - len(bad)} of {len(results)} checks passed')
-sys.exit(1 if bad or not results else 0)
+sys.exit(1 if bad or (WANT and not met) or (ONLY and not results and not option('--part')) else 0)

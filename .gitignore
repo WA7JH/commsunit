@@ -7,3 +7,4 @@ dist/
 *.exe
 !src/**
 __pycache__/
+check-part-*.log

@@ -507,6 +507,7 @@ const LEFTOVER = {
   }
 };
 setInterval(() => { try { LEFTOVER.sweep(); } catch(x){ QUIET(x); } }, 10000);
+setInterval(() => { if (!document.hidden && Object.values(MAP.ents).some(e => e.ship)) SHIPS.check(); }, 120000); document.addEventListener('visibilitychange', () => { if (!document.hidden) SHIPS.check(); });
 setInterval(() => { try { DRAW.sweep(); } catch(x){ QUIET(x); } }, 5000);
 $('#mapFit').onclick = () => MAP.fit();
 $('#mapTrackStop').onclick = () => MAP.setFollow(MAP.follow);

@@ -1,0 +1,419 @@
+{
+"the window opens with few requests": {
+"linux": 0,
+"windows": 0
+},
+"every page opens": {
+"linux": 4,
+"windows": 4
+},
+"the TNC shows once, at the top": {
+"linux": 0,
+"windows": 0
+},
+"every field and button has a name": {
+"linux": 0,
+"windows": 0
+},
+"side menu: your pages, More, and stars": {
+"linux": 0,
+"windows": 0
+},
+"side menu: pages can be put in your own order": {
+"linux": 3,
+"windows": 3
+},
+"the map gets the window, and Layers opens over it": {
+"linux": 2,
+"windows": 2
+},
+"names: a switch for each source, and All names": {
+"linux": 1,
+"windows": 1
+},
+"the clocks at the top": {
+"linux": 1,
+"windows": 1
+},
+"the map works from the keyboard": {
+"linux": 0,
+"windows": 0
+},
+"the mouse wheel zooms one level at a time": {
+"linux": 7,
+"windows": 7
+},
+"ships and buoys show, with when they were heard": {
+"linux": 0,
+"windows": 0
+},
+"a ship: AIS first, or always yours": {
+"linux": 12,
+"windows": 11
+},
+"a wing in ground craft has its own icon, and your own type wins": {
+"linux": 18,
+"windows": 18
+},
+"fireboats: your own type or a tag, and the light bars flash one side then the other": {
+"linux": 6,
+"windows": 6
+},
+"radar: rain keeps its colors, snow gets its own": {
+"linux": 0,
+"windows": 0
+},
+"questions use our own window": {
+"linux": 0,
+"windows": 0
+},
+"a deleted conversation can be put back": {
+"linux": 0,
+"windows": 0
+},
+"the problem report has no secrets": {
+"linux": 0,
+"windows": 0
+},
+"feedback opens the right GitHub form, with nothing private": {
+"linux": 1,
+"windows": 1
+},
+"setup asks only what is needed": {
+"linux": 1,
+"windows": 1
+},
+"choices are kept after a reload": {
+"linux": 4,
+"windows": 4
+},
+"an aircraft says why it is marked, and your own tag comes off from the card": {
+"linux": 3,
+"windows": 3
+},
+"an aircraft sent to APRS says who owns it, but never a private person": {
+"linux": 3,
+"windows": 4
+},
+"aircraft.json: a clock set back, and a decoder that stops": {
+"linux": 69,
+"windows": 70
+},
+"aircraft emergencies: over when the code stops, and kept in a list": {
+"linux": 68,
+"windows": 66
+},
+"lightning from the Tempest is checked against NOAA": {
+"linux": 0,
+"windows": 1
+},
+"Forms: groups roll up and stay so, search still finds, and Cancel asks only when something was typed": {
+"linux": 0,
+"windows": 0
+},
+"our guides open without internet, and a map pack is for the area last seen": {
+"linux": 1,
+"windows": 1
+},
+"after an update by itself, an open window loads the new version, but not while somebody is typing": {
+"linux": 6,
+"windows": 6
+},
+"weather stations: Davis is asked, Ecowitt and Ambient send, and each shows as the Tempest does": {
+"linux": 8,
+"windows": 7
+},
+"My maps: one button gets a map, it stays up to date, and linked CommsUnits share it a piece at a time": {
+"linux": 52,
+"windows": 50
+},
+"Winlink page: Send as, how often and how mail goes out, and tactical addresses follow Winlink's rule": {
+"linux": 1,
+"windows": 2
+},
+"Winlink gateways: a star puts one first in the list, on that frequency only": {
+"linux": 1,
+"windows": 1
+},
+"the shared map: PIN, items and weather": {
+"linux": 27,
+"windows": 28
+},
+"the Roku: the weather in lines under its clock, and every file of the channel": {
+"linux": 1,
+"windows": 1
+},
+"the Roku: its APRS icons are the ones the page draws": {
+"linux": 0,
+"windows": 0
+},
+"the Roku: its ambient sound is one stream that goes on, with a horn and an airliner in it": {
+"linux": 10,
+"windows": 10
+},
+"a new callsign and place under Station reach the internet beacon and the weather station": {
+"linux": 1,
+"windows": 1
+},
+"the clock set back an hour: a transmit tone still stops, and an object still goes out": {
+"linux": 44,
+"windows": 45
+},
+"APRS symbols: our drawings, with the standard one on the card and in setup": {
+"linux": 1,
+"windows": 1
+},
+"map buttons: one look, and Tools holds the rest": {
+"linux": 1,
+"windows": 1
+},
+"the clock on the full map, and the row along the bottom": {
+"linux": 8,
+"windows": 8
+},
+"the color key is a switch like the others": {
+"linux": 1,
+"windows": 1
+},
+"My station off hides your own beacon too": {
+"linux": 1,
+"windows": 1
+},
+"Save turns purple while there are changes": {
+"linux": 2,
+"windows": 2
+},
+"Winlink: Delete on a message, Undo, and delete for good": {
+"linux": 1,
+"windows": 1
+},
+"new forms: net log, EMD-078, hazmat and Coast Guard forms save, print and send": {
+"linux": 0,
+"windows": 0
+},
+"ICS forms: every time is 24-hour": {
+"linux": 0,
+"windows": 0
+},
+"forms are grouped by incident, and a mission number follows the name": {
+"linux": 0,
+"windows": 0
+},
+"forms: sent by Winlink once, with its state on the form, and back to a draft when taken back": {
+"linux": 2,
+"windows": 3
+},
+"forms: one operational period for the incident, on new forms and drafts, never on sent ones or a net log": {
+"linux": 0,
+"windows": 0
+},
+"forms: package an incident, open it on another CommsUnit, delete a draft with Undo, delete the incident": {
+"linux": 5,
+"windows": 5
+},
+"forms: favorites are kept with the settings, and the old Winlink forms page opens Forms": {
+"linux": 0,
+"windows": 0
+},
+"Demo Mode is in the menu only when it is turned on, and Test Winlink says what each step found": {
+"linux": 1,
+"windows": 0
+},
+"reference documents: the ICS booklet and the EMD-078 are offered, with who they come from": {
+"linux": 0,
+"windows": 0
+},
+"Winlink forms: copied from Winlink Express, filled in, read and replied to, and kept in their box": {
+"linux": 2,
+"windows": 2
+},
+"weather notices come in full": {
+"linux": 0,
+"windows": 0
+},
+"weather notices: all of them can be read": {
+"linux": 2,
+"windows": 2
+},
+"two linked copies: share a ship name, and move an object": {
+"linux": 19,
+"windows": 12
+},
+"a link form keeps what is typed, a name stays, and either station can call": {
+"linux": 41,
+"windows": 39
+},
+"the APRS radio can be removed, and APRS-IS and Winlink over the internet stay": {
+"linux": 17,
+"windows": 17
+},
+"aircraft and ship feeds: Off stays off, and Remove removes": {
+"linux": 12,
+"windows": 13
+},
+"GPS: sky, place, clock, track, and sharing with a linked copy": {
+"linux": 105,
+"windows": 112
+},
+"GPS on a Pi SkyHarbor Feeder: found, its sky shown with where it is from, and its place used only when chosen": {
+"linux": 50,
+"windows": 50
+},
+"plugged in: the GPS is followed to another port, a cable is only suggested, and new devices show at once": {
+"linux": 51,
+"windows": 50
+},
+"a second APRS radio: its own map, kept off APRS-IS, replies and objects on that radio, shared with a linked copy": {
+"linux": 23,
+"windows": 32
+},
+"setting up a connection: each step starts at its top": {
+"linux": 3,
+"windows": 3
+},
+"each radio: RX and TX chips, its own traffic, unplugged and back": {
+"linux": 11,
+"windows": 10
+},
+"the 878 has its own setup steps": {
+"linux": 0,
+"windows": 0
+},
+"receive levels: each radio adjusts itself, and does not chase one loud station": {
+"linux": 13
+},
+"Winlink: peer-to-peer listens on the radio that was picked, and only a starred gateway is called by itself": {
+"linux": 7
+},
+"ARDOP is a connection: its own copy of Winlink's modem, with the sound card and ports filled in": {
+"linux": 0,
+"windows": 0
+},
+"ARDOP: a Winlink session through the modem, keyed by CommsUnit, and Stop": {
+"linux": 52
+},
+"packet terminal: a call lasts, on the radio that was picked": {
+"linux": 26
+},
+"a second APRS radio on a sound card sends through its own Dire Wolf": {
+"linux": 5
+},
+"sign-in: the FCC list on this computer, classes, Support and the message check": {
+"linux": 6,
+"windows": 6
+},
+"Home and Incident, changing operators, a club call and a control operator": {
+"linux": 45,
+"windows": 46
+},
+"SHARES: a form from a linked station, reviewed or always allowed, sent on its channels": {
+"linux": 66
+},
+"license warning: Hold for higher class goes to a Control Station with that class": {
+"linux": 67,
+"windows": 67
+},
+"one sender: linked stations send each aircraft once, unless they are out of each other's range": {
+"linux": 0,
+"windows": 0
+},
+"an aircraft leaves the map even when the window missed that it was gone": {
+"linux": 0,
+"windows": 0
+},
+"APRS radios are shared, for any number of stations: each one sends, or hears one that does": {
+"linux": 0,
+"windows": 0
+},
+"a station with no radio sends APRS through a linked one, under its own callsign": {
+"linux": 115
+},
+"shared radio: a linked station connects through it, with permission, and Stop": {
+"linux": 36
+},
+"linked copies: the whole map comes over at once, newest wins, and hidden stays hidden": {
+"linux": 70,
+"windows": 69
+},
+"linked copies: tags and names show who set them, and can be copied to your own list": {
+"linux": 70,
+"windows": 70
+},
+"save buttons: orange with the reason when a save is stopped, purple once it can be saved": {
+"linux": 12,
+"windows": 12
+},
+"chat: kept 7 days, and a message can be deleted for everyone": {
+"linux": 24,
+"windows": 22
+},
+"SSIDs: none above 15 by radio, and the packet terminal has its own": {
+"linux": 0,
+"windows": 0
+},
+"SHARES: a channel the radio says it can't transmit on is marked, without transmitting": {
+"linux": 4,
+"windows": 4
+},
+"the radio is let go between calls, and a call waits for WSJT-X or closes it": {
+"linux": 25
+},
+"a weather station at home is drawn beside the station, not on top of it": {
+"linux": 0,
+"windows": 0
+},
+"Winlink: a forecast for each HF gateway, and the test leaves mail at Winlink": {
+"linux": 0,
+"windows": 0
+},
+"chat groups: only the members see one, through a station that is not in it, with catch-up, changes and leaving": {
+"linux": 21,
+"windows": 20
+},
+"events: tick something on the map, a color for each event, show only one, shared with linked copies": {
+"linux": 33,
+"windows": 19
+},
+"earthquakes: on the map, alert, one sent to APRS with an end, automatic sending by one station, three at most": {
+"linux": 172,
+"windows": 174
+},
+"incident page: forms and documents by period at every linked copy, versions, a document read and replaced": {
+"linux": 18,
+"windows": 17
+},
+"antenna tuning: only when something changed, NO MATCH stops the call, and the radio goes back at the end": {
+"linux": 114
+},
+"Winlink direct: call a station, let stations call me, and mail to a linked CommsUnit over the link": {
+"linux": 34
+},
+"top bar: one status button, with each problem and its fix": {
+"linux": 16,
+"windows": 17
+},
+"Configuration: Basics, rows that open, find any setting, and the callsign in two boxes": {
+"linux": 6,
+"windows": 6
+},
+"every page fits every window size": {
+"linux": 52,
+"windows": 51
+},
+"a wrong clock: links keep working, it is noticed by internet time, and one button fixes it": {
+"linux": 39,
+"windows": 54
+},
+"ship positions from AIS-catcher's list, by their own age": {
+"linux": 17,
+"windows": 17
+},
+"Empty Archive deletes what is shown there, and nothing else": {
+"linux": 4,
+"windows": 4
+},
+"no errors in any window": {
+"linux": 0,
+"windows": 0
+}
+}

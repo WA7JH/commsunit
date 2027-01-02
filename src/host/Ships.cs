@@ -466,7 +466,7 @@ namespace CommsUnit
         public static Dictionary<string, object> MineInfo(string mmsi)
         {
             Ship s; lock (gate) ships.TryGetValue(mmsi ?? "", out s); var own = OwnMine(mmsi); var m = own ?? MineOf(mmsi) ?? new Mine { Name = UserName(mmsi) };
-            return new Dictionary<string, object> { { "mmsi", mmsi }, { "aisName", s == null ? "" : s.Name }, { "aisType", s == null ? -1 : s.Type }, { "name", m.Name }, { "nameAlways", m.NameAlways }, { "kind", m.Kind }, { "kindAlways", m.KindAlways }, { "private", m.Private }, { "from", own == null ? Links.SharedBy("shi", mmsi) : null }, { "linked", Links.On } };
+            return new Dictionary<string, object> { { "mmsi", mmsi }, { "kindType", m.Kind.Length > 0 && Kinds.ContainsKey(m.Kind) ? (object)Kinds[m.Kind] : null }, { "aisName", s == null ? "" : s.Name }, { "aisType", s == null ? -1 : s.Type }, { "name", m.Name }, { "nameAlways", m.NameAlways }, { "kind", m.Kind }, { "kindAlways", m.KindAlways }, { "private", m.Private }, { "from", own == null ? Links.SharedBy("shi", mmsi) : null }, { "linked", Links.On } };
         }
         public static void SetUserName(string mmsi, string name)
         {

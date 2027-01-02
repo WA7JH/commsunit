@@ -1017,6 +1017,14 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.95.2
+--------------------
+- Fixed: a name or type you give a ship now shows on the map right away, also when the ship isn't
+  heard any more.
+- Fixed: a ship that was gone could stay on the map.
+- Coast Guard ships that send "other" as their type, such as the icebreaker HEALY, now show as
+  Coast Guard ships.
+
 What's new in 3.95.1
 --------------------
 - Fixed: after CommsUnit updated itself, a window that stayed open kept showing the old version,

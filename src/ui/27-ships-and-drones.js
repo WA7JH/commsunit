@@ -279,12 +279,12 @@ const CG_CLASS = {STORIS:'cgIce', HEALY:'cgIce', 'POLAR STAR':'cgIce', 'POLAR SE
   'ANTHONY PETIT':'cgBuoy', 'BARBARA MABRITY':'cgBuoy', 'WILLIAM TATE':'cgBuoy', 'HARRY CLAIBORNE':'cgBuoy', 'MARIA BRAY':'cgBuoy', 'HENRY BLAKE':'cgBuoy', 'GEORGE COBB':'cgBuoy'};
 const CG_KIND_NAMES = {cg:'Cutter', cgIce:'Icebreaker', cgBuoy:'Buoy tender'};
 function cgName(e){ return (e.name||'').toUpperCase().trim().replace(/\s+/g,' ').replace(/^((USCGC?|CGC?|COAST ?GUARD)\b[ .\/-]*)+/,'').trim(); }
-// "USCG...", "COAST GUARD...", "CG 87342", a listed MMSI, or "CG STORIS" / "CGC STORIS" on a military or law enforcement ship (or one whose type isn't known yet).
+// "USCG...", "COAST GUARD...", "CG 87342", a listed MMSI, or "CG STORIS" / "CGC STORIS" on a military, law enforcement or "other" ship (or one whose type isn't known yet). The HEALY sends "other" (3.95.2). A listed name counts with any type.
 function isCg(e){
   if (e.mk) return /^cg/.test(e.mk);
   const n = (e.name||'').toUpperCase().trim();
   if (CG_MMSI[String(e.mmsi||'')] || /^USCG|COAST ?GUARD|^CG ?\d{3,}/.test(n)) return true;
-  return /^CGC?\b[ .-]*[A-Z]/.test(n) && (e.type == null || e.type <= 0 || e.type === 35 || e.type === 55);
+  return /^CGC?\b[ .-]*[A-Z]/.test(n) && (e.type == null || e.type <= 0 || e.type === 35 || e.type === 55 || e.type >= 90 || !!CG_CLASS[cgName(e)]);
 }
 function cgKind(e, tag){ return tag === 'cgIce' || tag === 'cgBuoy' ? tag : CG_MMSI[String(e.mmsi||'')] || CG_CLASS[cgName(e)] || 'cg'; }
 // WSF classes with two stacks (Issaquah, Super, Olympic); the rest have one.
@@ -333,6 +333,16 @@ $('#shKey').innerHTML = [['wsfB','Washington State Ferries'],['cg','Coast Guard 
   .map(([k,n]) => `<span><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">${SHIP_ICONS[k].b}</svg>${n}</span>`).join('') + '<span>Ships turn to their heading; stopped ships keep the last one. Coast Guard ships show their real colors (icebreakers red, buoy tenders black, cutters white), search and rescue hulls flash orange and white, law enforcement red and blue, and fireboats red and amber; law enforcement and fireboats have a flashing light bar too. AIS has no fireboat type, so pick it under Name and type; hospital ships show a flashing blue light under way; ships you highlight get yellow rings.</span><span>With Running lights on: masthead, red and green sidelights and sternlight under way (WSF ferries: red and green on the leading bridge, white on the trailing one); white anchor lights at anchor or stopped; none when moored.</span>';
 const SHIPS = {
   cfg:null,
+  // 3.95.2: your name and type go on the map right away, also for a ship that isn't heard any more: the program has nothing to send about it
+  mine(m){
+    const e = MAP.ents['sh:' + m.mmsi]; if (!e || (typeof DEMO !== 'undefined' && DEMO.playing)) return; const an = m.aisName || e.aisName || '', at = m.aisType > 0 ? m.aisType : e.aisType > 0 ? e.aisType : -1;
+    const n = m.name && (m.nameAlways || !an) ? m.name : an, k = m.kind && (m.kindAlways || !(at > 0)) ? m.kind : null; Object.assign(e, {name:n, label:n || e.call || e.mmsi, own:!!n && n !== an, mk:k, type:k ? m.kindType : at, aisName:an, aisType:at}); MAP.draw(e);
+  },
+  // The program's own list of ships, now and then: one it dropped while this window wasn't listening goes from the map
+  async check(){
+    if (typeof DEMO !== 'undefined' && DEMO.playing) return; let r; const t0 = Date.now(); try { r = await api('/api/ais?all=1'); } catch(e){ return; } if (!r || !r.ships || (typeof DEMO !== 'undefined' && DEMO.playing)) return;
+    const have = new Set(r.ships.map(s => 'sh:' + s.mmsi)); Object.values(MAP.ents).forEach(e => { if (e.ship && !have.has(e.key) && e.at < t0 - 5000) this.drop(e.key); });
+  },
   drop(key){ MAP.unmark(key); const l = MAP.lines[key]; if (l) { l.remove(); delete MAP.lines[key]; } delete MAP.ents[key]; if (MAP.follow===key) MAP.setFollow(key); },
   onEvent(ev){
     (ev.gone||[]).forEach(m => this.drop('sh:'+m));

@@ -54,7 +54,10 @@ This repo is public. It owns the **map drawing**: aircraft, ship, buoy and APRS 
 
 ## Build and release
 
-- `python3 tests/run.py build/CommsUnit.exe` runs the checks (`tests/fakes.py` has the pretend aircraft, ships and weather). Run them before every push, and add one for each new feature or fixed bug. The release build runs them on Windows and publishes nothing if one fails.
+- `python3 tests/run.py build/CommsUnit.exe --jobs 3` runs every check, three at a time (about 12 minutes on Linux); without `--jobs`, one at a time (30). `tests/fakes.py` has the pretend aircraft, ships and weather. Add a check for each new feature or fixed bug.
+- **Before a push:** for a small fix, run the checks it touches: give words from their names, `python3 tests/run.py build/CommsUnit.exe "radar" "GPS:"`. Always add `"every page opens"` and `"no errors"`. Run every check for anything bigger: a new feature, or a change to transmitting, links, settings on disk, updates, or code that many pages use. If unsure, run them all. (Jamie, 2027-01-01.)
+- The release build runs every check on Windows, split over four computers, and publishes nothing if one fails. Never publish around it.
+- A check that only works after an earlier one says so with `needs='...'`. `tests/times.json` keeps how long each takes, so the parts are even.
 - `python3 tests/roku.py` runs the Roku map's tile loading in a simulator. After changing the Roku channel, raise `minor_version` in `src/roku/manifest` and tell Jamie to press Install on Roku again.
 - `tools/check_map_packs.py` tests map packs. The release build runs it on Windows before publishing.
 - `src/host/*.cs` is the program, one file a subject (`Program.cs` has the version number); `src/ui/*` is its interface.

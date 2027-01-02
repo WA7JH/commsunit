@@ -1456,14 +1456,14 @@ namespace CommsUnit
         public static bool IsCg(string mmsi, string n, int type)
         {
             if (Map("cgMmsi", mmsi ?? "") != null || System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}")) return true;
-            return System.Text.RegularExpressions.Regex.IsMatch(n, @"^CGC?\b[ .-]*[A-Z]") && (type <= 0 || type == 35 || type == 55);
+            return System.Text.RegularExpressions.Regex.IsMatch(n, @"^CGC?\b[ .-]*[A-Z]") && (type <= 0 || type == 35 || type == 55 || type >= 90 || Map("cgClass", CgBare(n)) != null);
         }
+        static string CgBare(string n) { return System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(n, @"\s+", " "), @"^((USCGC?|CGC?|COAST ?GUARD)\b[ ./-]*)+", "").Trim(); }
         static string CgKind(string mmsi, string n)
         {
             string w = Ais.ShipClassWord(mmsi, n);
             if (w == "icebreaker") return "cgIce"; if (w == "tender" || w == "buoytender") return "cgBuoy"; if (w == "cutter") return "cg";
-            string bare = System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(n, @"\s+", " "), @"^((USCGC?|CGC?|COAST ?GUARD)\b[ ./-]*)+", "").Trim();
-            return Map("cgMmsi", mmsi ?? "") ?? Map("cgClass", bare) ?? "cg";
+            return Map("cgMmsi", mmsi ?? "") ?? Map("cgClass", CgBare(n)) ?? "cg";
         }
         public static string ShipKind(Ship v)
         {

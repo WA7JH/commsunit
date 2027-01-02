@@ -213,6 +213,7 @@ async function connectEvents(){
     if (ev.type === 'droneStatus'){ DRONES.status(ev); return; }
     if (ev.type === 'droneLoad'){ DRONES.loading(ev); return; }
     if (ev.type === 'ais'){ SHIPS.onEvent(ev); return; }
+    if (ev.type === 'shMine'){ SHIPS.mine(ev.mine); return; }
     if (ev.type === 'aton'){ ATON.onEvent(ev); return; }
     if (ev.type === 'aisStatus'){ SHIPS.status(ev); return; }
     if (ev.type === 'aisWeb'){ SHIPS.webStatus(ev.state, ev.detail); return; }
@@ -281,7 +282,7 @@ async function connectEvents(){
     }
     else if (ev.type === 'exit'){ j.done = true; j.code = ev.code; j.listeners.forEach(l => l.exit && l.exit(ev.code)); }
   };
-  es.onopen = () => { if (connectEvents.lost) { connectEvents.lost = false; UPD.load(); } };   // back after a restart: maybe a new version
+  es.onopen = () => { if (connectEvents.lost) { connectEvents.lost = false; UPD.load(); SHIPS.check(); } };   // back after a restart: maybe a new version
   es.onerror = () => { es.close(); connectEvents.lost = true; setTimeout(connectEvents, 1000); };
 }
 
