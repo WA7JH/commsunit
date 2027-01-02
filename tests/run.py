@@ -31,7 +31,7 @@ def every_check():
     out = []
     for n in sorted((n for n in ast.walk(ast.parse(open(__file__, encoding='utf-8').read())) if isinstance(n, ast.FunctionDef)), key=lambda n: n.lineno):
         for d in n.decorator_list:
-            if isinstance(d, ast.Call) and getattr(d.func, 'id', '') == 'check': out.append((ast.literal_eval(d.args[0]), [ast.literal_eval(k.value) for k in d.keywords if k.arg == 'needs']))
+            if isinstance(d, ast.Call) and getattr(d.func, 'id', '') == 'check': out.append((ast.literal_eval(d.args[0]), [x for k in d.keywords if k.arg == 'needs' for v in [ast.literal_eval(k.value)] for x in ([v] if isinstance(v, str) else v)]))
     names = [n for n, _ in out]; assert len(set(names)) == len(names), 'two checks have the same name'; assert all(x in names for _, q in out for x in q), 'a check needs one that is not there'
     return out
 
@@ -275,7 +275,7 @@ def main(browser, a, b):
         pa.click('#lyClose'); assert not pa.is_visible('#layers')
         was = ev("()=>$('#mapShips').checked"); pa.click('[data-fav=mapShips]'); assert ev("()=>$('#mapShips').checked") != was; pa.click('[data-fav=mapShips]')
 
-    @check('names: a switch for each source, and All names')
+    @check('names: a switch for each source, and All names', needs='the map gets the window, and Layers opens over it')
     def _():
         shown = lambda: ev("""()=>{const o={},t={ap:'',ac:'ac',dr:'drone',sh:'ship',bu:'aton'};for(const k in t){const d=document.createElement('div');d.className='leaflet-marker-icon aprs '+t[k];d.innerHTML='<span class="lab"><span class="nm">x</span></span>';$('#mapBox').append(d);o[k]=getComputedStyle(d.firstChild).display!=='none';d.remove()}return o}""")
         on = dict(ap=True, ac=True, dr=True, sh=True, bu=True); ids = ev('()=>NAMES.of'); pa.click('#mapCtlToggle'); assert shown() == on, shown()
@@ -305,12 +305,12 @@ def main(browser, a, b):
             pa.set_viewport_size({'width': w, 'height': 768}); pa.wait_for_timeout(200); r = ev("()=>{const r=$('#chipClock').getBoundingClientRect(),m=$('main').getBoundingClientRect();return [r.left-m.left,m.right-r.right]}"); assert min(r) >= 0, f'{w} px: the clocks stick out, {r}'
         pa.set_viewport_size({'width': 1366, 'height': 768})
 
-    @check('the map works from the keyboard')
+    @check('the map works from the keyboard', needs='the map gets the window, and Layers opens over it')
     def _():
         pa.focus('#mapBox'); pa.keyboard.press('l'); assert pa.is_visible('#layers'); pa.keyboard.press('Escape'); assert not pa.is_visible('#layers')
         pa.focus('#mapBox'); pa.keyboard.press('o'); pa.keyboard.press('Enter'); assert pa.is_visible('#objDlg'), 'Enter did not place an object'; ev('()=>OBJ.close()')
 
-    @check('the mouse wheel zooms one level at a time')
+    @check('the mouse wheel zooms one level at a time', needs='the map gets the window, and Layers opens over it')
     def _():
         wheel_check(pa, 'MAP.map')
 
@@ -329,7 +329,7 @@ def main(browser, a, b):
         mine(nameAlways=True, kindAlways=True); wait(lambda: ship(pa) == ['PACIFIC HERON', 'Tug', 'tug'], 'yours did not win')
         a.api('/api/ais', {'mineMmsi': SHIP, 'name': '', 'kind': ''}); wait(lambda: ship(pa) == ['REAL NAME', 'Cargo', 'cargo'], 'back to AIS')
 
-    @check('a ship that is no longer heard: your type still changes its icon, and one the program dropped goes from the map')
+    @check('a ship that is no longer heard: your type still changes its icon, and one the program dropped goes from the map', needs='a ship: AIS first, or always yours')
     def _():
         k = 'sh:366978710'; old = lambda: ev("k=>{const e=MAP.ents[k];return e&&[e.label,shipTypeName(e),shipKind(e),(MAP.marks[k]?MAP.marks[k].options.icon.options.html:'').length>0]}", k)
         put = lambda ago: ev("([m,ago])=>{const t=Date.now();SHIPS.onEvent({ts:t,ships:[{mmsi:m,name:'GYRFALCON',aisName:'GYRFALCON',aisType:20,type:20,mk:null,lat:47.62,lon:-122.5,sog:8.2,cog:328,last:t-5920e3}],gone:[]});MAP.ents['sh:'+m].at=t-ago}", ['366978710', ago])
@@ -429,10 +429,10 @@ def main(browser, a, b):
         vis = lambda: ev("()=>$$('#cfgNav .cfgitem').filter(b=>b.offsetParent).map(b=>b.dataset.cfg)"); assert vis() == ['basics', 'radio', 'aprs', 'tags', 'pc', 'adv'], vis()
         a.api('/api/settings', {'purpose': ''})
 
-    @check('choices are kept after a reload')
+    @check('choices are kept after a reload', needs=('the map gets the window, and Layers opens over it', 'the clocks at the top', 'side menu: your pages, More, and stars'))
     def _():
         ev("()=>go('map')"); ev("()=>{for(const i of ['#mapSnow','#mapDark'])if(!$(i).checked)$(i).click()}"); pa.wait_for_timeout(300); pa.reload(); pa.wait_for_timeout(3500)
-        assert ev("()=>[$('#mapSnow').checked,$('#mapDark').checked,LAYERS.fav.includes('mapSnow'),NAVM.now().includes('tt'),$('section[data-page].on').dataset.page,CLOCK.list.map(c=>c.n).join()]") == [True, True, True, True, 'map', 'Tokyo,FEMA <b>']
+        got = ev("()=>[$('#mapSnow').checked,$('#mapDark').checked,LAYERS.fav.includes('mapSnow'),NAVM.now().includes('tt'),$('section[data-page].on').dataset.page,CLOCK.list.map(c=>c.n).join()]"); assert got == [True, True, True, True, 'map', 'Tokyo,FEMA <b>'], got
 
     @check('an aircraft says why it is marked, and your own tag comes off from the card')
     def _():
@@ -1088,7 +1088,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         wait(lambda: ec("()=>!$('#feedList [data-feedrm]')&&$('#acPanel').style.display==='none'&&$('#shState').closest('.panel').style.display==='none'"), 'still shown')
         ec("()=>PEND.saveAll()"); pc.reload(); pc.wait_for_timeout(3000); assert src() == ('off', 'off') == shown(), 'came back'
 
-    @check('GPS: sky, place, clock, track, and sharing with a linked copy')
+    @check('GPS: sky, place, clock, track, and sharing with a linked copy', needs='two linked copies: share a ship name, and move an object')
     def _():
         nmea = os.path.join(work, 'gps.txt')
         def put(lat, lon, spd=0.0, crs=0.0, fix=True):
