@@ -1876,6 +1876,20 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         finally:
             for c in (x, y): c.stop(); c.log.close()
 
+    @check('geofences: only the controls for the picked zone show, an area drawn is used, and a followed drawing has its outline')
+    def _():
+        c = Copy('gf', 'W7TST-9', {}); copies.append(c); q = c.page(browser); e_ = lambda s, arg=None: ev(s, arg, q)
+        c.api('/api/objects', {'name': 'Test Box', 'oldName': '', 'lat': 47.6, 'lon': -122.6, 'sym': chr(92) + 'l', 'comment': '930/430', 'every': 10, 'path': 'WIDE2-1', 'via': 'rf', 'from': 'W7TST-9'})
+        e_("()=>{go('map');OBJ.load()}"); wait(lambda: e_("()=>!!MAP.map&&MAP.objs.length===1"), 'no map or no box'); e_("()=>{GEO.open()}"); vis = lambda: e_("()=>['gCircle','gPoly','gDraw','geoFootList','geoFootEdit','geoDel'].filter(i=>$('#'+i).getClientRects().length)")
+        assert vis() == ['geoFootList'], vis(); q.click('#geoNew'); assert vis() == ['gCircle', 'geoFootEdit'], vis(); q.click('[name=gKind][value=poly]'); assert vis() == ['gPoly', 'geoFootEdit'], vis(); q.click('[name=gKind][value=drawing]'); assert vis() == ['gDraw', 'geoFootEdit'], vis()
+        lines = lambda: e_("()=>{let n=0;if(!GEO.layer)return [0,0];GEO.layer.eachLayer(l=>{if(l instanceof L.Polygon)n++});return [n,GEO.layer.getLayers().length]}")
+        # it follows a drawing: outline and name; gone with the drawing, and the list says so
+        q.fill('#geoNameIn', 'Boxed'); q.click('#geoSave'); wait(lambda: lines() == [1, 2], lambda: f'no outline: {lines()}'); e_("()=>{MAP.map.setView([40,-100],5,{animate:false})}"); q.click('[data-geoshow]'); wait(lambda: e_("()=>MAP.map.getBounds().contains([47.6,-122.6])"), 'Show did not go there')
+        c.api('/api/objects', {'delete': 'Test Box'}); e_("()=>{OBJ.load();GEO.open()}"); wait(lambda: lines() == [0, 0] and 'not on the map now' in q.inner_text('#geoList'), 'still drawn, or nothing said')
+        # corners drawn make it a drawn area, whatever was picked before
+        q.click('[data-geoedit]'); e_("()=>GEO.startPick('poly')"); e_("()=>{for(const p of [[47.5,-122.7],[47.7,-122.7],[47.7,-122.5]])MAP.map.fire('click',{latlng:L.latLng(p)})}"); q.click('#geoPickDone')
+        assert vis() == ['gPoly', 'geoFootEdit', 'geoDel'] and '3 points' in q.inner_text('#gPoly'), vis(); q.click('#geoSave'); wait(lambda: lines() == [1, 2], lambda: f'the drawn area is not shown: {lines()}'); q.close()
+
     @check('linked copies: tags and names show who set them, and can be copied to your own list')
     def _():
         # ta hears everything and has tags; tb has no aircraft or ships of its own, as at a laptop that only links

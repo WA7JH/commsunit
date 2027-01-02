@@ -95,6 +95,7 @@ const ADSB = {
     if (!on) { Object.keys(MAP.ents).filter(k => k.startsWith('ac:')).forEach(k => this.drop(k)); }   // collection stopped in Configuration
   },
   status(ev){
+    if (this.cfg && this.cfg.source === 'off' && ev.state !== 'off') ev = {state:'off'};   // a reader that was still trying when it was turned off
     const st = $('#acState');
     st.className = 'state' + (ev.state==='connected' ? ' ok' : ev.state==='error' ? ' bad' : '');
     st.textContent = ev.state==='connected' ? 'Receiving from '+ev.detail+'.' : ev.state==='connecting' ? 'Connecting to '+ev.detail+'…' : ev.state==='error' ? 'Can\'t reach the receiver: '+ev.detail+'. Trying again.' : this.cfg && this.cfg.source === 'off' ? 'Off.' : 'Off. Press Connect.';

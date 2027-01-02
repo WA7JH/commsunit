@@ -57,8 +57,22 @@ const GEO = {
       if (f.off) return;
       if (f.kind === 'circle' && f.lat != null) L.circle([f.lat, f.lon], Object.assign({radius:+f.r}, st)).addTo(this.layer);
       else if (f.kind === 'poly' && (f.pts || []).length > 2) L.polygon(f.pts, st).addTo(this.layer);
-      if (f.kind !== 'drawing') { const c = f.kind === 'circle' ? [f.lat, f.lon] : f.pts[0]; L.marker(c, {interactive:false, icon:L.divIcon({className:'', html:`<span style="font:600 11px var(--body);color:#F0B03C;text-shadow:0 0 3px #000;white-space:nowrap">${esc(f.name)}</span>`, iconSize:[0, 0]})}).addTo(this.layer); }
+      const d = f.kind === 'drawing' && this.drawing(f.obj); if (d) this.shape(d).forEach(l => { l.setStyle(Object.assign({}, st, {color:'#F0B03C', fillColor:'#F0B03C', fill:l instanceof L.Polygon})); l.addTo(this.layer); });
+      if (f.kind !== 'drawing' || d) { const c = f.kind === 'poly' ? f.pts[0] : d ? [d.lat, d.lon] : [f.lat, f.lon]; L.marker(c, {interactive:false, icon:L.divIcon({className:'', html:`<span style="font:600 11px var(--body);color:#F0B03C;text-shadow:0 0 3px #000;white-space:nowrap">${esc(f.name)}</span>`, iconSize:[0, 0]})}).addTo(this.layer); }
     });
+  },
+  // 3.95.2: the drawing a geofence follows, yours or heard, with its shape; null when it isn't on the map
+  drawing(name){
+    const n = String(name || '').toLowerCase(), o = (MAP.objs || []).find(x => x.name.toLowerCase() === n);
+    if (o) { const a = o.sym === '\\l' ? DRAW.parseArea(o.comment) : null, m = a ? null : DRAW.parseMulti(o.comment); if (a || m) return {lat:+o.lat, lon:+o.lon, area:a && a.area, ml:m && m.ml}; }
+    return Object.values(MAP.ents || {}).find(e => e.obj && !e.dead && (e.area || e.ml) && String(e.label).toLowerCase() === n) || null;
+  },
+  shape(d){ return DRAW.build(d.lat, d.lon, d.area, d.ml); },
+  // the drawings move, change, come and go: the outline and the list keep up
+  follow(){
+    const l = (this.st.fences || []).filter(f => f.kind === 'drawing' && !f.off); if (!MAP.map || !l.length && !this.sig) return;
+    const sig = l.length ? JSON.stringify(l.map(f => { const d = this.drawing(f.obj); return [f.id, d && [d.lat, d.lon, d.area, d.ml]]; })) : ''; if (sig === this.sig) return;
+    this.sig = sig; this.draw(); if ($('#geoDlg').classList.contains('show') && !this.cur) this.list();
   },
   open(){ SAVE.dirty($('#geoSave'), false); this.cur = null; this.list(); $('#geoDlg').classList.add('show'); },
   close(){ $('#geoDlg').classList.remove('show'); this.cur = null; },
@@ -66,15 +80,15 @@ const GEO = {
     $('#geoEdit').hidden = true; $('#geoList').hidden = false; $('#geoFootEdit').hidden = true; $('#geoFootList').hidden = false; $('#geoTitle').textContent = 'Geofences';
     const f = this.st.fences || [], kinds = x => [x.kinds.includes('s') && 'stations', x.kinds.includes('o') && 'objects', x.kinds.includes('a') && 'aircraft', x.kinds.includes('v') && 'ships', x.kinds.includes('d') && 'drones'].filter(Boolean).join(', ');
     const when = x => [x.onEnter && 'enters', x.onLeave && 'leaves', +x.dwell > 0 && 'stays ' + x.dwell + ' min'].filter(Boolean).join(', ');
-    $('#geoList').innerHTML = (f.length ? f.map(x => `<div class="geoitem"><label class="check" title="On or off"><input type="checkbox" data-geoon="${esc(x.id)}"${x.off ? '' : ' checked'}></label><div style="flex:1"><b>${esc(x.name)}</b><span class="small">${x.kind === 'circle' ? 'Circle, ' + (x.r / this.unit()).toFixed(2) + ' ' + (UNITS === 'km' ? 'km' : 'mi') : x.kind === 'poly' ? 'Drawn area' : 'Follows the drawing ' + esc(x.obj)} · watching ${esc(x.who ? x.who : kinds(x) || 'stations')}${+x.maxAlt > 0 && /[ad]/.test(x.kinds) ? ' below ' + (+x.maxAlt).toLocaleString() + ' ft' : ''} · alerts when it ${esc(when(x) || 'never')}</span></div><button class="btn sm ghost" data-geoshow="${esc(x.id)}">Show</button><button class="btn sm" data-geoedit="${esc(x.id)}">Edit</button></div>`).join('')
+    $('#geoList').innerHTML = (f.length ? f.map(x => `<div class="geoitem"><label class="check" title="On or off"><input type="checkbox" data-geoon="${esc(x.id)}"${x.off ? '' : ' checked'}></label><div style="flex:1"><b>${esc(x.name)}</b><span class="small">${x.kind === 'circle' ? 'Circle, ' + (x.r / this.unit()).toFixed(2) + ' ' + (UNITS === 'km' ? 'km' : 'mi') : x.kind === 'poly' ? 'Drawn area' : 'Follows the drawing ' + esc(x.obj) + (this.drawing(x.obj) ? '' : ' <b class="bad" style="display:inline">(not on the map now, so nothing is watched)</b>')} · watching ${esc(x.who ? x.who : kinds(x) || 'stations')}${+x.maxAlt > 0 && /[ad]/.test(x.kinds) ? ' below ' + (+x.maxAlt).toLocaleString() + ' ft' : ''} · alerts when it ${esc(when(x) || 'never')}</span></div><button class="btn sm ghost" data-geoshow="${esc(x.id)}">Show</button><button class="btn sm" data-geoedit="${esc(x.id)}">Edit</button></div>`).join('')
       : '<p class="muted">No geofences yet. <b>New geofence</b> makes one: a circle, an area you draw, or one of the drawings on the map.</p>')
       + `<h3 style="margin:16px 0 4px;font-size:14px">Recent alerts</h3><div class="geolog">${(this.st.log || []).slice(0, 50).map(a => `<div><span class="muted">${new Date(a.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span> · ${esc(a.text)}</div>`).join('') || '<span class="muted">None.</span>'}</div>`;
   },
   edit(f){
     this.cur = f ? JSON.parse(JSON.stringify(f)) : {kind:'circle', kinds:'s', onEnter:true, onLeave:true, dwell:0, sound:true, linked:false, aprs:'', who:''};
     const c = this.cur;
-    $('#geoTitle').textContent = f ? 'Edit geofence' : 'New geofence';
-    $('#geoList').hidden = true; $('#geoEdit').hidden = false; $('#geoFootList').hidden = true; $('#geoFootEdit').hidden = false; $('#geoDel').hidden = !f;
+    $('#geoTitle').textContent = c.id ? 'Edit geofence' : 'New geofence';
+    $('#geoList').hidden = true; $('#geoEdit').hidden = false; $('#geoFootList').hidden = true; $('#geoFootEdit').hidden = false; $('#geoDel').hidden = !c.id;
     $('#geoNameIn').value = c.name || ''; document.querySelector(`input[name=gKind][value=${c.kind}]`).checked = true;
     $('#gRU').textContent = UNITS === 'km' ? 'km' : 'mi'; $('#gR').value = c.r ? (c.r / this.unit()).toFixed(2) : (UNITS === 'km' ? '0.5' : '0.25');
     ['s', 'o', 'a', 'v', 'd'].forEach(k => $('#gk' + k.toUpperCase()).checked = (c.kinds || '').includes(k));
@@ -109,10 +123,10 @@ const GEO = {
     $('#geoPickText').textContent = kind === 'circle' ? 'Click the center of the zone' : 'Click the corners of the area, then Finish';
     $('#geoPickDone').hidden = kind === 'circle'; $('#geoPickUndo').hidden = kind === 'circle';
     const end = ok => { MAP.map.off('click', onClick); box.classList.remove('geopick'); bar.hidden = true; line.remove(); this.pick = null;
-      if (ok && kind === 'poly') { if (pts.length < 3) { toast('An area needs at least 3 points.', true); } else this.cur.pts = pts.slice(); }
+      if (ok && kind === 'poly') { if (pts.length < 3) { toast('An area needs at least 3 points.', true); } else { this.cur.pts = pts.slice(); this.cur.kind = 'poly'; } }
       $('#geoDlg').classList.add('show'); this.edit(this.cur.id ? Object.assign({}, this.cur) : this.cur); };
     const onClick = ev => { const p = [+ev.latlng.lat.toFixed(6), +ev.latlng.lng.toFixed(6)];
-      if (kind === 'circle') { this.cur.lat = p[0]; this.cur.lon = p[1]; end(true); } else { pts.push(p); line.setLatLngs(pts.concat(pts.length > 2 ? [pts[0]] : [])); } };
+      if (kind === 'circle') { this.cur.lat = p[0]; this.cur.lon = p[1]; this.cur.kind = 'circle'; end(true); } else { pts.push(p); line.setLatLngs(pts.concat(pts.length > 2 ? [pts[0]] : [])); } };
     MAP.map.on('click', onClick);
     this.pick = {end, undo:() => { pts.pop(); line.setLatLngs(pts); }};
   },
@@ -152,6 +166,7 @@ $('#geoBack').onclick = () => { GEO.cur = null; GEO.list(); };
 $('#geoSave').onclick = () => GEO.save(); SAVE.rule('#geoSave', () => GEO.cur ? GEO.problem(GEO.read()) : '');
 $('#geoDel').onclick = async () => { const gone = GEO.cur; try { GEO.st = await api('/api/geofences', {action:'delete', id:GEO.cur.id}); toastUndo('Deleted the geofence ' + gone.name + '.', async () => { try { GEO.st = await api('/api/geofences', {action:'save', fence:gone}); GEO.draw(); GEO.list(); toast('It\'s back.'); } catch(e){ toast(e.message, true); } }); GEO.draw(); GEO.cur = null; GEO.list(); } catch(e){ toast(e.message, true); } };
 $('#geoClear').onclick = async () => { try { GEO.st = await api('/api/geofences', {action:'clearLog'}); GEO.list(); } catch(e){ toast(e.message, true); } };
+setInterval(() => GEO.follow(), 3000);
 $('#gPickC').onclick = () => GEO.startPick('circle');
 $('#gPickP').onclick = () => GEO.startPick('poly');
 $('#geoPickDone').onclick = () => GEO.pick && GEO.pick.end(true);
@@ -160,7 +175,7 @@ $('#geoPickCancel').onclick = () => GEO.pick && GEO.pick.end(false);
 $('#geoList').addEventListener('click', async e => {
   const t = e.target;
   if (t.dataset.geoedit) GEO.edit(GEO.st.fences.find(f => f.id === t.dataset.geoedit));
-  else if (t.dataset.geoshow) { const f = GEO.st.fences.find(x => x.id === t.dataset.geoshow); GEO.close(); go('map'); setTimeout(() => { if (f.kind === 'circle') MAP.map.fitBounds(L.latLng(f.lat, f.lon).toBounds(f.r * 2.4)); else if (f.kind === 'poly') MAP.map.fitBounds(L.latLngBounds(f.pts), {padding:[40, 40]}); }, 100); }
+  else if (t.dataset.geoshow) { const f = GEO.st.fences.find(x => x.id === t.dataset.geoshow); GEO.close(); go('map'); setTimeout(() => { if (f.kind === 'circle') MAP.map.fitBounds(L.latLng(f.lat, f.lon).toBounds(f.r * 2.4)); else if (f.kind === 'poly') MAP.map.fitBounds(L.latLngBounds(f.pts), {padding:[40, 40]}); else { const d = GEO.drawing(f.obj); if (d) MAP.map.fitBounds(L.featureGroup(GEO.shape(d)).getBounds(), {padding:[40, 40]}); else toast('The drawing ' + f.obj + ' isn\'t on the map now.', true); } }, 100); }
 });
 $('#geoList').addEventListener('change', async e => { const id = e.target.dataset.geoon; if (!id) return; const f = Object.assign({}, GEO.st.fences.find(x => x.id === id), {off:!e.target.checked}); try { GEO.st = await api('/api/geofences', {action:'save', fence:f}); GEO.draw(); } catch(x){ toast(x.message, true); } });
 document.addEventListener('click', e => {

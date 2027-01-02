@@ -1024,6 +1024,9 @@ What's new in 3.95.2
 - Fixed: a ship that was gone could stay on the map.
 - Fixed: an object another of your CommsUnits sends under your callsign showed only Kill, and came
   back at the next beacon. It now has Edit and Remove everywhere, and the one that sends it stops.
+- Fixed: the geofence window showed the controls for every kind of zone, so an area you drew could
+  be left unused. Only the ones for the zone you picked show now, and drawing an area picks it.
+- A geofence that follows a drawing now has its outline and name on the map, and Show goes to it.
 - Coast Guard ships that send "other" as their type, such as the icebreaker HEALY, now show as
   Coast Guard ships.
 

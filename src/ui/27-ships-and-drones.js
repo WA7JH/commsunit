@@ -358,6 +358,7 @@ const SHIPS = {
     });
   },
   status(ev){
+    if (this.cfg && this.cfg.source === 'off' && ev.state !== 'off') ev = {state:'off'};   // a reader that was still trying when it was turned off
     const st = $('#shState');
     st.className = 'state' + (ev.state==='connected' ? ' ok' : ev.state==='error' ? ' bad' : '');
     st.textContent = ev.state==='connected' ? 'Receiving: '+ev.detail+'.' : ev.state==='connecting' ? 'Connecting to '+ev.detail+'…' : ev.state==='error' ? 'Not receiving: '+ev.detail+'. Trying again.' : (this.cfg && this.cfg.source==='off' ? 'Off.' : 'Not connected. Press Connect.');

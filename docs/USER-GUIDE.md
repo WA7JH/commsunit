@@ -898,7 +898,7 @@ The addresses come from **Configuration, Address search**:
 2. Choose the zone:
    - **A circle:** click **Pick the center on the map**, click the map, and set the radius.
    - **An area I draw:** click **Draw it on the map**, click the corners, then **Finish** (**Undo** takes back a corner).
-   - **A drawing on the map:** one of the areas or lines drawn on the map, yours or heard from another station. If it moves or changes, the zone follows it.
+   - **A drawing on the map:** one of the areas or lines drawn on the map, yours or heard from another station. If it moves or changes, the zone follows it. Its outline shows in amber. If the drawing isn't on the map, the list of geofences says so, and nothing is watched until it's back.
 3. Choose what to watch: **Stations**, **Objects**, **Aircraft**, **Ships** and **Drones**, and optionally **only these** calls or names (tactical names work too; `*` matches any characters, for example `MEDIC*`).
    - **Aircraft and drones only below** so many feet (3.52) skips traffic passing high overhead. It's the altitude they send, not height above the ground, and one that sends none still counts.
 4. Choose when to alert: **It enters**, **It leaves**, **It stays longer than** so many minutes.
