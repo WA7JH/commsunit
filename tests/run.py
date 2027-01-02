@@ -711,7 +711,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         line = wait(lambda: [l for l in got if '>APDW18' in l], 'no beacon')[0]
         assert line.startswith('VE7TST-4>') and '4737.56N/12237.18WO' in line and line.endswith('NEW'), line
 
-    @check('the clock set back an hour: a transmit tone still stops, and an object still goes out')
+    @check('the clock set back an hour: a transmit tone still stops, and an object still goes out', needs='a new callsign and place under Station reach the internet beacon and the weather station')
     def _():
         c = copies[-1]; skew = lambda ms: c.api('/api/gpsfeed', {'action': 'fakeSkew', 'ms': ms}); n = lambda: len([l for l in c.got if ';CLKTST   *' in l])
         try:
@@ -1839,6 +1839,23 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         assert ec("()=>{const e=MAP.ents['obj:OWN TWO'];return !e||e.dead}") and ec("()=>!!MAP.ents['obj:OWN ONE']"), 'the removed object came back'
         for c in mine: c.stop(); copies.remove(c); c.log.close()
         web.shutdown()
+
+    @check("linked copies: another one's object can be removed, also when it goes out under your own callsign")
+    def _():
+        import base64; port = {'p': free(), 'q': free()}; lid = {'p': 'a1' * 8, 'q': 'b2' * 8}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode()
+        cfg = lambda n, m: {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}])}
+        x, y = Copy('obp', 'W7TST-2', cfg('p', 'q')), Copy('obq', 'W7TST-4', cfg('q', 'p')); names = lambda: [o['name'] for o in x.api('/api/objects')['objects']]
+        try:
+            # one station sends them under the other one's callsign
+            for n, la in (('Fire Test', 47.6), ('Fire Two', 47.62)): x.api('/api/objects', {'name': n, 'oldName': '', 'lat': la, 'lon': -122.6, 'sym': '/:', 'comment': 'Test', 'every': 10, 'path': 'WIDE2-1', 'via': 'rf', 'from': 'W7TST-4'})
+            q = y.page(browser); e_ = lambda s, arg=None: ev(s, arg, q); wait(lambda: len([o for o in y.api('/api/links?aprs=1')['items'] if not o.get('me')]) == 2, 'the other one does not know who sends them', 60)
+            e_("()=>go('map')"); wait(lambda: e_("()=>!!(MAP.map&&MAP.ents['obj:Fire Test']&&MAP.ents['obj:Fire Two'])"), 'not on the map', 40); e_("()=>{$('#mapAprs').checked=true;MAP.redrawAll();MAP.map.setView([47.6,-122.6],15,{animate:false})}"); q.wait_for_timeout(500)
+            e_("()=>MAP.marks['obj:Fire Test'].openPopup()"); wait(lambda: q.locator('.leaflet-popup [data-fremove]').count() == 1, 'no Remove everywhere'); assert q.locator('.leaflet-popup [data-objkill]').count() == 0, 'Kill too, which the next beacon would undo'
+            q.click('.leaflet-popup [data-fremove]'); q.keyboard.press('Enter'); wait(lambda: names() == ['Fire Two'], lambda: f'still sent: {names()}', 30); wait(lambda: e_("()=>{const o=MAP.ents['obj:Fire Test'];return !o||!!o.dead}"), 'still on the map', 30)
+            # a window that still offers Kill gets the same
+            r = y.api('/api/objects', {'killName': 'Fire Two', 'lat': 47.62, 'lon': -122.6, 'sym': '/:', 'from': 'W7TST-4', 'via': 'rf'}); assert r.get('routed') == 'Unit p', r; wait(lambda: names() == [], lambda: f'still sent: {names()}', 30); q.close()
+        finally:
+            for c in (x, y): c.stop(); c.log.close()
 
     @check('linked copies: tags and names show who set them, and can be copied to your own list')
     def _():

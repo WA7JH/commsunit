@@ -11390,7 +11390,7 @@ const MAP = {
       common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name')).replace('<div class="pp-h">', '<div class="pp-h">').replace(/(<\/div><\/div>)(<dl class="pp-g">|<div class="pp-m">)/, '$1' + wxTiles(e) + '$2');
     return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
       (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + LH.html(e, src),
-      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && !fixed && isMyCall(e.by) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !fixed && !OBJ.byName(e.label) && !isMyCall(e.by) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call && !fixed ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
+      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && !fixed && ownObj(e) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !fixed && !OBJ.byName(e.label) && !ownObj(e) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call && !fixed ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
   },
   setFollow(key){
     if (key !== this.follow && !this.ents[key]) return;
@@ -11498,15 +11498,18 @@ $('#mapFit').onclick = () => MAP.fit();
 $('#mapTrackStop').onclick = () => MAP.setFollow(MAP.follow);
 document.addEventListener('click', e => { const a = e.target.closest('[data-follow]'); if (a) { e.preventDefault(); MAP.setFollow(a.dataset.follow); } });
 // Kill an object your station sent: CommsUnit's own object, an aircraft or ship it's sending, or (from another program) a one-off kill.
+// Under your callsign, and no linked CommsUnit says it sends it: with the same callsign on several, the one that sends it has to remove it
+function ownObj(e){ return isMyCall(e.by) && !TOAPRS.items.some(o => !o.me && !o.h && o.n === e.label); }
 function isMyCall(c){ const b = x => String(x||'').toUpperCase().split('-')[0]; return !!c && !!MY.call && b(c) === b(MY.call); }
 document.addEventListener('click', async ev => { const k = ev.target.closest('[data-objkill]'); if (!k) return; ev.preventDefault();
   const e = MAP.ents[k.dataset.objkill]; if (!e) return; const name = e.label;
-  if (!await ASK.yes('Kill ' + name + '? A removal is sent so other maps drop it.')) return;
+  if (!await ASK.yes('Kill ' + name + '? A removal is sent so other maps drop it.')) return; let r = null;
   try {
     if (OBJ.byName(name)) { await api('/api/objects', {delete:name}); OBJ.load(); }
     else { const s = ACS.list.find(x => x.name === name);
       if (s) await ACS.stop(s.hex);
-      else await api('/api/objects', {killName:name, lat:e.lat, lon:e.lon, sym:(e.symT||'/') + (e.symC||'/'), from:e.by, via:e.layer ? 'c:' + ARAD.conn(e.layer) : e.rf && e.is ? 'both' : e.is ? 'is' : 'rf'}); }
+      else r = await api('/api/objects', {killName:name, lat:e.lat, lon:e.lon, sym:(e.symT||'/') + (e.symC||'/'), from:e.by, via:e.layer ? 'c:' + ARAD.conn(e.layer) : e.rf && e.is ? 'both' : e.is ? 'is' : 'rf'}); }
+    if (r && r.routed) { e.pending = 'removal'; MAP.draw(e); MAP.map.closePopup(); toast('Removal of ' + name + ' sent to ' + r.routed + ', which sends it.'); return; }
     MAP.killed(name, e.layer); MAP.map.closePopup(); toast('Kill sent for ' + name + '.');
   } catch(x){ toast(x.message, true); } });
 document.addEventListener('click', async ev => {

@@ -149,6 +149,13 @@ namespace CommsUnit
             var gone = ListOf(old).Where(x => IsObj(x) && !names.Contains(J(x, "n")) && Official(J(x, "n")) == null).Select(x => new Dictionary<string, object> { { "n", J(x, "n") }, { "f", J(x, "f") } }).ToList();
             Events.Publish(new Dictionary<string, object> { { "type", "linkObjs" }, { "objs", l }, { "gone", gone }, { "ts", Jobs.Now() } });
         }
+        // 3.95.2: the linked station that sends this object, by what each one says it sends. The callsign isn't enough: several stations can
+        // be the same operator's, and one can send an object as another. One in reach comes first. null when none does.
+        public static string SenderOf(string name)
+        {
+            if (!on || string.IsNullOrEmpty(name)) return null; var l = Lists().Where(e => ListOf(e).Any(x => IsObj(x) && J(x, "n") == name)).Select(e => J(e, "o")).ToList(); if (l.Count < 2) return l.FirstOrDefault();
+            var live = new HashSet<string>(LiveStations().Select(x => J(x, "id"))); return l.FirstOrDefault(live.Contains) ?? l[0];
+        }
         // For a page that just opened.
         public static List<Dictionary<string, object>> LinkedObjects() { return Lists().SelectMany(ListOf).Where(IsObj).ToList(); }
         // For the To APRS line: everything this unit and the linked ones send, and the objects that only go on the linked maps.

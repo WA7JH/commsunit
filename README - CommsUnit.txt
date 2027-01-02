@@ -1022,6 +1022,8 @@ What's new in 3.95.2
 - Fixed: a name or type you give a ship now shows on the map right away, also when the ship isn't
   heard any more.
 - Fixed: a ship that was gone could stay on the map.
+- Fixed: an object another of your CommsUnits sends under your callsign showed only Kill, and came
+  back at the next beacon. It now has Edit and Remove everywhere, and the one that sends it stops.
 - Coast Guard ships that send "other" as their type, such as the icebreaker HEALY, now show as
   Coast Guard ships.
 

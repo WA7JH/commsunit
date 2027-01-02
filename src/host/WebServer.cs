@@ -654,7 +654,7 @@ namespace CommsUnit
                                     string op = Str(b, "foreign"), fname = (Str(b, "target") ?? "").Trim(), owner = (Str(b, "owner") ?? "").Trim().ToUpperInvariant(), note = Str(b, "note") ?? "";
                                     if (fname.Length == 0) throw new Exception("Which object?");
                                     var before = new Dictionary<string, object> { { "name", fname }, { "lat", b.ContainsKey("oldLat") ? b["oldLat"] : b["lat"] }, { "lon", b.ContainsKey("oldLon") ? b["oldLon"] : b["lon"] }, { "sym", Str(b, "oldSym") ?? Str(b, "sym") }, { "comment", Str(b, "oldComment") ?? "" }, { "from", owner }, { "every", 10 }, { "via", "rf" }, { "path", "WIDE2-1" } };
-                                    string oid = Links.OwnerIdFor(owner);
+                                    string oid = (ObjectBeacons.Get(fname) == null ? Links.SenderOf(fname) : null) ?? Links.OwnerIdFor(owner);
                                     if (oid != null)
                                     {
                                         var obj = new Dictionary<string, object>(); foreach (var k in new[] { "lat", "lon", "sym", "comment", "every", "via", "path" }) if (b.ContainsKey(k)) obj[k] = b[k];
@@ -698,6 +698,8 @@ namespace CommsUnit
                                 {
                                     // A one-off kill for an object your callsign sent from elsewhere.
                                     string kn = (Str(b, "killName") ?? "").Trim(), sym = Str(b, "sym") ?? "//", via = Str(b, "via") ?? "rf";
+                                    // A linked station sends it: that station stops and sends the removal, or it would be back at the next beacon
+                                    string sid = AprsRadios.IsVia(via) || ObjectBeacons.Get(kn) != null ? null : Links.SenderOf(kn); if (sid != null) { Links.ObjEdit(sid, "remove", kn, new Dictionary<string, object>(), "", null); SendJson(s, new Dictionary<string, object> { { "routed", Links.NameOfPublic(sid) }, { "objects", ObjectBeacons.List() } }); return; }
                                     if (kn.Length == 0 || kn.Length > 9 || sym.Length != 2) throw new Exception("That object can't be killed from here.");
                                     if (!System.Text.RegularExpressions.Regex.IsMatch((Str(b, "from") ?? "").ToUpperInvariant(), @"^[A-Z0-9]{1,6}(-\d{1,2})?$")) throw new Exception("That object wasn't sent by a callsign CommsUnit can send as.");
                                     KillQueue.Add(new Dictionary<string, object> { { "name", kn }, { "lat", Convert.ToDouble(b["lat"]) }, { "lon", Convert.ToDouble(b["lon"]) }, { "sym", sym }, { "from", Str(b, "from") ?? "" }, { "path", "WIDE2-1" }, { "via", via == "is" || via == "both" || AprsRadios.IsVia(via) ? via : "rf" }, { "comment", "" } });
