@@ -684,7 +684,7 @@ document.addEventListener('click', async ev => {
   if (ut) {   // 3.73.0: your own tag, taken off from the card
     ev.preventDefault(); const h = ut.dataset.acuntag, e = MAP.ents['ac:'+h]; try {
       const keys = [h, e && e.n].filter(Boolean).map(x => x.toUpperCase()), roles = ((await api('/api/acreg')).roles || '').split('\n').filter(l => { const k = (l.trim().split(/[\s,]+/)[0]||'').toUpperCase(); return l.trim() && !keys.includes(k) && !keys.includes('N'+k); }).join('\n');
-      await api('/api/acreg', {roles}); if (document.activeElement !== $('#acRoles')) $('#acRoles').value = roles; MAP.map && MAP.map.closePopup(); toast('Tag removed. The aircraft changes within a few seconds.');
+      await api('/api/acreg', {roles}); ACTAG.set(roles); MAP.map && MAP.map.closePopup(); toast('Tag removed. The aircraft changes within a few seconds.');
     } catch(err){ toast(err.message, true); } return;
   }
   const hl = ev.target.closest('[data-achl]');
@@ -698,7 +698,7 @@ document.addEventListener('click', async ev => {
       const on = !(e && e.role === 'hl');
       if (on) lines.push(h + ' highlight');
       const roles = lines.filter(l => l.trim()).join('\n');
-      await api('/api/acreg', {roles}); if (document.activeElement !== $('#acRoles')) $('#acRoles').value = roles;
+      await api('/api/acreg', {roles}); ACTAG.set(roles);
       MAP.map && MAP.map.closePopup();
       toast(on ? 'Highlighted. It flashes yellow within a few seconds.' : 'Highlight removed.');
     } catch(err){ toast(err.message, true); }
@@ -791,13 +791,12 @@ async function acRegLoad(){
     $('#acRegState').textContent = r.state==='ready' ? `${r.count.toLocaleString()} aircraft, downloaded ${r.date}${r.detail?'. '+r.detail:''}` : r.state==='downloading' ? 'Downloading: '+r.detail : r.state==='loading' ? 'Loading…' : r.state==='error' ? r.detail : 'Not downloaded yet.';
     $('#acRegGet').textContent = r.state==='ready' ? 'Download again' : 'Download FAA registry';
     $('#acRegGet').disabled = r.state==='downloading' || r.state==='loading';
-    if (document.activeElement !== $('#acRoles')) $('#acRoles').value = r.roles || '';
+    ACTAG.set(r.roles);
     $('#acTypeLookup').checked = r.typeLookup !== false; $('#acTypeCount').textContent = r.types ? r.types.toLocaleString() + ' aircraft types saved so far.' : ''; if (r.typePi) $('#acTypeCount').textContent += ' Sky Harbor at ' + r.typePi + ' is asked first.';
     clearTimeout(acRegLoad.t); if (r.state==='downloading' || r.state==='loading') acRegLoad.t = setTimeout(acRegLoad, 1500);
   } catch(e){ QUIET(e); }
 }
 $('#acRegGet').onclick = async () => { try { await api('/api/acreg', {download:true}); acRegLoad(); } catch(e){ toast(e.message, true); } };
-$('#shNamesSave').onclick = async () => { try { const r = await api('/api/ais', {shNames:$('#shNames').value}); $('#shNames').value = r.names; toast('Ship names saved.'); } catch(e){ toast(e.message, true); } };
 document.addEventListener('click', async ev => { const b = ev.target.closest('[data-tact]'); if (!b) return; ev.preventDefault();
   const call = b.dataset.tact, t = TACT.map[call.toUpperCase()], n = await ASK.text('Tactical name for ' + call + ', such as AID 3 or NET CONTROL (leave empty to remove it)', t ? t.name : '');
   if (n == null) return;

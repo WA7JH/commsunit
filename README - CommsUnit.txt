@@ -1017,6 +1017,16 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.98.0
+--------------------
+- Tags and names has one list of ships and one of aircraft. Yours and the ones linked CommsUnits
+  share are together, each once, with who set it.
+- A ship's name, type and tag are changed in the same place. The names from Your own ship names have
+  moved into the list, and linked CommsUnits get them too. To keep one here, press Change and tick
+  Keep on this station only.
+- Aircraft are tagged with a form as well.
+- Fixed: the list of ships left out names set at a linked CommsUnit.
+
 What's new in 3.97.0
 --------------------
 - New cards on the map: what matters on top, three buttons, and Events, Actions and Details rolled

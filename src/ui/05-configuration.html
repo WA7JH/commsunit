@@ -332,28 +332,37 @@
   </div>
   <div class="panel" id="tagPanel">
     <h2>Tags and names</h2>
-    <p class="hint" style="margin-top:-4px">What you and linked CommsUnits call aircraft and ships. <b>Copy to mine</b> puts a linked station's entry in your own list, where it stays even if they change theirs or the link is gone.</p>
+    <p class="hint" style="margin-top:-4px">What you and linked CommsUnits call aircraft and ships, each one once. Yours are shared with linked CommsUnits, unless you keep one on this station. <b>Copy to mine</b> puts a linked station's in yours, where it stays even if they change theirs or the link is gone.</p>
     <h3 style="margin:20px 0 0;font-size:15px">Aircraft</h3>
-    <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
-    <h3 style="margin:20px 0 0;font-size:15px">Ships</h3>
+    <form id="acTagForm" class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px" autocomplete="off">
+      <label class="small">Tail number or ICAO address<br><input id="acTagKey" class="mono" maxlength="10" placeholder="N123AB" style="width:12em" data-nosave></label>
+      <label class="small">Tag<br><select id="acTagWord" data-nosave></select></label>
+      <label class="check small" style="padding-bottom:9px"><input type="checkbox" id="acTagPriv" data-nosave> Keep on this station only</label>
+      <button class="btn sm primary" type="submit" id="acTagAdd">Add</button><button class="btn sm ghost" type="button" id="acTagNo" hidden>Cancel</button>
+    </form>
+    <div class="state bad" id="acTagE" role="alert" style="margin-top:6px"></div>
+    <div id="acTagList" style="margin-top:8px"></div>
+    <p class="hint" style="margin:6px 0 0">A tag wins over what CommsUnit works out by itself. <b>None</b> takes a wrong one off.</p>
+    <details class="more" id="acTagText" style="margin-top:8px"><summary>Edit as text</summary>
+      <div class="field" style="margin-top:8px"><label class="l" for="acRoles">One aircraft per line: tail number or ICAO address, then the tag</label><textarea id="acRoles" rows="4" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;ADFDF8 cg"></textarea><span class="hint">Tags: law, fire, med, cg, highlight, mil or none. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
+      <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div></details>
+    <h3 style="margin:24px 0 0;font-size:15px">Ships</h3>
     <form id="shTagForm" class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px" autocomplete="off">
       <label class="small">MMSI<br><input id="shTagMmsi" class="mono" inputmode="numeric" maxlength="9" placeholder="338000001" style="width:9em" data-nosave></label>
       <label class="small">Vessel name<br><input id="shTagName" maxlength="30" placeholder="Either one, or both" style="width:16em" data-nosave></label>
+      <label class="small">Type<br><select id="shTagKind" data-nosave></select></label>
       <label class="small">Tag<br><select id="shTagWord" data-nosave></select></label>
+      <label class="small">Name and type<br><select id="shTagWhen" data-nosave><option value="always">Always use mine</option><option value="fill">Until the ship sends its own</option></select></label>
       <label class="check small" style="padding-bottom:9px"><input type="checkbox" id="shTagPriv" data-nosave> Keep on this station only</label>
       <button class="btn sm primary" type="submit" id="shTagAdd">Add</button><button class="btn sm ghost" type="button" id="shTagNo" hidden>Cancel</button>
     </form>
     <div class="state bad" id="shTagE" role="alert" style="margin-top:6px"></div>
+    <input type="search" id="shTagFind" placeholder="Find a ship in the list" aria-label="Find a ship in the list" style="margin-top:8px;width:min(320px,100%)" data-nosave hidden>
     <div id="shTagList" style="margin-top:8px"></div>
-    <p class="hint" style="margin:6px 0 0">It works for a ship that isn't on the map, too. With both, the MMSI finds the ship and the name becomes yours for it. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and all but Highlight and Ferry count for automatic sending to APRS.</p>
-    <details class="more" id="shTagText" style="margin-top:8px"><summary>Edit as text</summary>
+    <p class="hint" style="margin:6px 0 0">It works for a ship that isn't on the map, too. The type sets its picture. Highlight keeps the ship's color and adds yellow rings; the other tags give it that role's colors, and all but Highlight and Ferry count for automatic sending to APRS.</p>
+    <details class="more" id="shTagText" style="margin-top:8px"><summary>Edit tags as text</summary>
       <div class="field" style="margin-top:8px"><label class="l" for="shRoles">One ship per line: its MMSI or name, then the tag</label><textarea id="shRoles" rows="4" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">Tags: highlight, cg, icebreaker, tender, law, fire, medical, sar or ferry. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
       <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div></details>
-    <h3 style="margin:20px 0 0;font-size:15px">Ship names and types</h3>
-    <div class="field" style="margin-top:12px"><span class="l">Set with Name and type in a ship's window, here or at a linked CommsUnit</span><div id="shInfoList"></div></div>
-    <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The list below has names and types set with the Name and type button in a ship's window, which can also win over AIS.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shNamesSave" type="button">Save names</button></div>
   </div>
   <div class="panel" id="gpsPanel">
     <h2>GPS</h2>

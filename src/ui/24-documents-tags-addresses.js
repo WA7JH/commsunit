@@ -59,7 +59,7 @@ const LNKOBJ = {
 };
 const TAGS = {
   list:[], me:'', on:false,
-  async load(){ try { const r = await api('/api/tags'); this.list = r.shared || []; this.me = r.me; this.on = r.on; } catch(e){ return; } this.apply(); this.render(); try { const c = await api('/api/ais'); if (SHIPS.cfg) SHIPS.cfg.info = c.info; SHNAME.list(); } catch(e){ QUIET(e); } },
+  async load(){ try { const r = await api('/api/tags'); this.list = r.shared || []; this.me = r.me; this.on = r.on; } catch(e){ return; } this.apply(); this.render(); try { const c = await api('/api/ais'); if (SHIPS.cfg) Object.assign(SHIPS.cfg, {info:c.info, known:c.known, names:c.names}); SHTAG.list(); } catch(e){ QUIET(e); } },
   others(kind){ return this.list.filter(x => x.kind === kind && x.owner !== this.me); },
   get(kind, key){ const e = this.list.find(x => x.kind === kind && x.key === String(key || '').toUpperCase()); return e ? e.value : null; },
   apply(){
@@ -75,12 +75,12 @@ const TAGS = {
   copyLink(x){ return ` <a href="#" data-tagcopy="${x.kind}|${esc(x.key)}">Copy to mine</a>`; },
   has(x){ const m = this.mine(x.kind)[x.key]; return m == null ? '' : (x.kind === 'tac' ? m === String(x.value).split(',')[0].trim() : x.kind === 'shi' ? m === x.value : this.norm(m) === this.norm(x.value)) ? 'same' : 'differs'; },
   copyBtn(x){ return this.has(x) === 'same' ? '<span class="muted">In yours</span>' : `<button class="btn sm ghost" type="button" data-tagcopy="${x.kind}|${esc(x.key)}">Copy to mine</button>`; },
-  copyAll(kind){ const n = this.others(kind).filter(x => this.has(x) !== 'same').length; return n ? `<div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-tagcopyall="${kind}">Copy all to mine (${n})</button></div>` : ''; },
+  copyAll(kind){ const n = kind.split(' ').flatMap(k => this.others(k)).filter(x => this.has(x) !== 'same').length; return n ? `<div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-tagcopyall="${kind}">Copy all to mine (${n})</button></div>` : ''; },
   async copy(items, replace){
     const box = items.some(x => x.kind === 'tac') ? '#tactList' : '#tagPanel', p = $(box) && $(box).closest('.panel');
     if (CFM.dirty.has('tagPanel') && box === '#tagPanel' || p && p.querySelector('.btn.save.dirty')) { toast('You have unsaved changes in your own list. Save them first, then copy.', true); return; }
     let r; try { r = await api('/api/tags', {action:'copy', items, replace:!!replace}); } catch(e){ toast(e.message, true); return; }
-    if ($('#acRoles')) $('#acRoles').value = r.acRoles; SHTAG.set(r.shRoles); if (SHIPS.cfg) { SHIPS.cfg.info = r.shInfo; SHIPS.cfg.roles = r.shRoles; }
+    ACTAG.set(r.acRoles); if (SHIPS.cfg) { SHIPS.cfg.info = r.shInfo; SHIPS.cfg.roles = r.shRoles; } SHTAG.set(r.shRoles);
     TACT.parse(r.tactical); if ($('#tactList')) $('#tactList').value = TACT.text; this.list = r.shared || this.list; this.apply(); this.render(); CFM.status(); MAP.map && MAP.map.closePopup();
     const c = r.conflicts || [];
     if (c.length && !replace) {
@@ -94,10 +94,11 @@ const TAGS = {
     if (kind === 'tac') { const f = l.split(','); k = (f[0] || '').trim().toUpperCase(); v = (f[1] || '').trim(); } else if (kind === 'ac') { const p = l.split(/[\s,]+/); k = (p[0] || '').toUpperCase(); v = (p[1] || '').toLowerCase(); } else { const i = l.search(/[\s,][^\s,]*$/); if (i < 1) return; k = l.slice(0, i).trim().replace(/,$/, '').toUpperCase(); v = l.slice(i + 1).trim().toLowerCase(); }
     if (k) m[k] = v; }); return m; },
   render(){
-    [['ac', '#acRoles'], ['sh', '#shRoles'], ['tac', '#tactList']].forEach(([kind, box]) => {
+    ACTAG.list(); SHTAG.list();   // 3.98.0: aircraft and ships each have one list, theirs and yours together
+    [['tac', '#tactList']].forEach(([kind, box]) => {
       const host = $(box); if (!host) return;
       let el = document.getElementById('shared_' + kind);
-      if (!el) { el = document.createElement('div'); el.id = 'shared_' + kind; el.className = 'sharedtags'; const anchor = kind === 'tac' ? host : kind === 'sh' ? $('#shTagText') : host.closest('.field'); (kind === 'sh' ? anchor : anchor.nextElementSibling || anchor).after(el); }
+      if (!el) { el = document.createElement('div'); el.id = 'shared_' + kind; el.className = 'sharedtags'; (host.nextElementSibling || host).after(el); }
       const rows = this.others(kind), mine = this.mine(kind), what = kind === 'tac' ? 'tactical names' : 'tags';
       const val = x => kind === 'tac' ? esc(String(x.value || '').split(',')[0]) + (String(x.value || '').split(',')[1] ? ' <span class="muted mono">' + esc(String(x.value).split(',')[1]) + '</span>' : '') : esc(x.value);
       el.innerHTML = `<div class="sth"><b>Shared ${what}</b> <span class="hint">from linked CommsUnits${this.on ? '' : ' (linking is off: none arrive)'}. Yours above are shared too, unless a line ends with <span class="mono">private</span>.</span></div>`
@@ -120,7 +121,7 @@ const TAGS = {
 };
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-tagcopy]'); if (c) { e.preventDefault(); const [kind, key] = c.dataset.tagcopy.split('|'); TAGS.copy([{kind, key}]); return; }
-  const a = e.target.closest('[data-tagcopyall]'); if (a) { TAGS.copy(TAGS.others(a.dataset.tagcopyall).map(x => ({kind:x.kind, key:x.key}))); return; }
+  const a = e.target.closest('[data-tagcopyall]'); if (a) { TAGS.copy(a.dataset.tagcopyall.split(' ').flatMap(k => TAGS.others(k)).map(x => ({kind:x.kind, key:x.key}))); return; }
   if (e.target.closest('[data-totags]')) { e.preventDefault(); CFM.show('tags'); $('#tagPanel').scrollIntoView({block:'start'}); }
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-tagedit],[data-tagdel]'); if (!b) return; const [k, key] = (b.dataset.tagedit || b.dataset.tagdel).split('|'); TAGS.edit(k, key, !!b.dataset.tagdel); });

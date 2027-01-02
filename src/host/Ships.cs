@@ -581,14 +581,39 @@ namespace CommsUnit
         {
             key = (key ?? "").Trim(); Settings.Set("shRoles", string.Join("\n", (Settings.Get("shRoles") ?? "").Split('\n').Select(x => x.TrimEnd('\r')).Where(x => x.Trim().Length > 0 && !key.Equals(LineKey(x), StringComparison.OrdinalIgnoreCase) && !key.Equals(x.Trim(), StringComparison.OrdinalIgnoreCase))));
         }
-        public static void TagShip(string mmsi, string name, string word, bool priv, string was)
+        // 3.98.0: one form for a ship's name, type and tag. Changing one (was) takes the boxes as they are, so an empty one clears; adding keeps what's there.
+        public static void TagShip(string mmsi, string name, string word, bool priv, string was, string kind, string when)
         {
-            mmsi = (mmsi ?? "").Trim(); name = TagName(name); word = (word ?? "").Trim().ToLowerInvariant();
-            if (mmsi.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(mmsi, @"^\d{9}$")) throw new Exception("An MMSI is 9 digits.");
-            if (mmsi.Length == 0 && name.Length == 0) throw new Exception("Type the ship's MMSI, its name, or both."); if (NormRole(word) == null) throw new Exception("Pick a tag.");
-            string key = mmsi.Length > 0 ? mmsi : name; if (!string.IsNullOrEmpty(was)) UntagShip(was); UntagShip(key);
-            var have = Settings.Get("shRoles") ?? ""; Settings.Set("shRoles", (have.Length > 0 ? have + "\n" : "") + key + " " + word + (priv ? " private" : ""));
-            if (mmsi.Length > 0 && name.Length > 0) NameIt(mmsi, name, priv);
+            mmsi = (mmsi ?? "").Trim(); name = TagName(name); word = (word ?? "").Trim().ToLowerInvariant(); kind = (kind ?? "").Trim(); was = (was ?? "").Trim(); bool num = mmsi.Length > 0, tag = word.Length > 0, change = was.Length > 0;
+            if (num && !System.Text.RegularExpressions.Regex.IsMatch(mmsi, @"^\d{9}$")) throw new Exception("An MMSI is 9 digits.");
+            if (!num && name.Length == 0) throw new Exception("Type the ship's MMSI, its name, or both."); if (tag && NormRole(word) == null) throw new Exception("Pick a tag."); if (kind.Length > 0 && !Kinds.ContainsKey(kind)) throw new Exception("Pick a type.");
+            if (!num && kind.Length > 0) throw new Exception("A type needs the ship's MMSI."); if (!num && !tag) throw new Exception("Pick a tag, or type the ship's MMSI to give it a name."); if (!tag && name.Length == 0 && kind.Length == 0) throw new Exception("Give the ship a name, a type or a tag.");
+            string key = num ? mmsi : name; if (change) UntagShip(was); if (tag || change) UntagShip(key);
+            if (tag) { var have = Settings.Get("shRoles") ?? ""; Settings.Set("shRoles", (have.Length > 0 ? have + "\n" : "") + key + " " + word + (priv ? " private" : "")); }
+            if (change && was != mmsi && OwnMine(was) != null) { SetMine(was, new Mine()); Told(was); }
+            if (!num) return; var m = OwnMine(mmsi); var n = new Mine { Name = name.Length > 0 || change || m == null ? name : m.Name, Kind = kind.Length > 0 || change || m == null ? kind : m.Kind, Private = priv };
+            n.NameAlways = when != null ? when == "always" : m == null || m.NameAlways; n.KindAlways = when != null ? when == "always" : m == null || m.KindAlways;
+            // The same as a linked station's: nothing of one's own is needed
+            var their = m == null ? MineOf(mmsi) : null; if (their != null && !priv && (n.Name.Length == 0 || n.Name == their.Name) && (n.Kind.Length == 0 || n.Kind == their.Kind) && (when == null || (their.NameAlways || their.Name.Length == 0) == (when == "always"))) return;
+            if (m == null && n.Name.Length == 0 && n.Kind.Length == 0) return; SetMine(mmsi, n); Told(mmsi);
+        }
+        static void Told(string mmsi) { Renamed(); Links.TagsSoon(); Events.Publish(new Dictionary<string, object> { { "type", "shMine" }, { "mine", MineInfo(mmsi) } }); }
+        // Remove, in the list: the tag, the name and the type
+        public static void ForgetShip(string key) { key = (key ?? "").Trim(); UntagShip(key); if (System.Text.RegularExpressions.Regex.IsMatch(key, @"^\d{9}$") && (OwnMine(key) != null || UserName(key).Length > 0)) { SetMine(key, new Mine()); Told(key); } }
+        // Undo
+        public static void PutBack(string roles, string info, string names) { Settings.Set("shRoles", roles ?? ""); Settings.Set("shInfo", info ?? ""); Settings.Set("shNames", names ?? ""); Renamed(); Links.TagsSoon(); }
+        // The list "Your own ship names" is part of the other one now: each name fills in until the ship sends its own, as it did. Where a linked station's name is already
+        // the one in use, the old line stays behind it, so nothing of theirs is changed. What the list said is kept in shNamesOld.
+        static void MoveNames()
+        {
+            var text = Settings.Get("shNames") ?? ""; if (text.Trim().Length == 0) return; int n = 0; if (Settings.Get("shNamesOld") == null) Settings.Set("shNamesOld", text);
+            foreach (var raw in text.Split('\n'))
+            {
+                var g = System.Text.RegularExpressions.Regex.Match(raw.Trim(), @"^(\d{9})[\s,;:=-]+(.+)$"); if (!g.Success) continue; string id = g.Groups[1].Value; var m = OwnMine(id); if (m == null && Links.SharedTag("shi", id) != null) continue;
+                if (m != null && m.Name.Length > 0) { SetUserName(id, ""); continue; }   // the newer one was the one in use
+                SetMine(id, new Mine { Name = g.Groups[2].Value, NameAlways = false, Kind = m == null ? "" : m.Kind, KindAlways = m != null && m.KindAlways, Private = m != null && m.Private }); n++;
+            }
+            if (n > 0) { Log.Write("Ship names: " + n + " moved into the one list of ships"); Renamed(); Links.TagsSoon(); }
         }
         static void NameIt(string mmsi, string name, bool priv)
         {
@@ -597,7 +622,7 @@ namespace CommsUnit
             Renamed(); Links.TagsSoon(); Events.Publish(new Dictionary<string, object> { { "type", "shMine" }, { "mine", MineInfo(mmsi) } });
         }
         // "338561673 BFD Marine 20 fire" matched no ship, and nothing said so: it's the MMSI, its name and its tag
-        static readonly object tidyGate = new object(); static bool tidied; public static void TidyOnce() { lock (tidyGate) { if (tidied) return; tidied = true; try { TidyTags(); } catch (Exception qx) { Noticed.Note(qx); } } }
+        static readonly object tidyGate = new object(); static bool tidied; public static void TidyOnce() { lock (tidyGate) { if (tidied) return; tidied = true; try { TidyTags(); } catch (Exception qx) { Noticed.Note(qx); } try { MoveNames(); } catch (Exception qx) { Noticed.Note(qx); } } }
         public static void TidyTags()
         {
             var text = Settings.Get("shRoles") ?? ""; var names = new List<KeyValuePair<string, string>>(); var secret = new HashSet<string>();
@@ -608,7 +633,14 @@ namespace CommsUnit
             }).ToList();
             var now = string.Join("\n", l); if (now != text) { Settings.Set("shRoles", now); foreach (var n in names) NameIt(n.Key, n.Value, secret.Contains(n.Key)); }
         }
-        public static Dictionary<string, object> TagsSaved() { Links.TagsSoon(); return new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" }, { "info", Settings.Get("shInfo") ?? "" }, { "names", Settings.Get("shNames") ?? "" } }; }
+        public static Dictionary<string, object> TagsSaved() { Links.TagsSoon(); return new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" }, { "info", Settings.Get("shInfo") ?? "" }, { "names", Settings.Get("shNames") ?? "" }, { "known", KnownNames() } }; }
+        // What the ships in the list were last heard to be called
+        public static Dictionary<string, object> KnownNames()
+        {
+            var ids = new HashSet<string>(); foreach (var k in new[] { "shRoles", "shInfo" }) foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Settings.Get(k) ?? "", @"(?m)^\s*(\d{9})\b")) ids.Add(m.Groups[1].Value);
+            foreach (var x in Links.TagList()) if (Convert.ToString(x["kind"]).StartsWith("sh")) ids.Add(Convert.ToString(x["key"]));
+            var d = new Dictionary<string, object>(); lock (gate) foreach (var id in ids) { string[] r; Ship s; string n = ships.TryGetValue(id, out s) && s.Name.Length > 0 ? s.Name : Known().TryGetValue(id, out r) ? r[0] : ""; if (n.Length > 0) d[id] = n; } return d;
+        }
         // The Highlight button: add or remove one ship's line.
         public static void SetShipTag(string mmsi, string role)
         {

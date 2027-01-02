@@ -782,6 +782,7 @@ namespace CommsUnit
                             {
                                 var b = Body(r);
                                 if (b.ContainsKey("testFile") && Devices.Fake) { SendJson(s, Ais.DecodeFile(Str(b, "testFile"))); return; }
+                                if (b.ContainsKey("putBack")) { Ais.PutBack(Str(b, "shRoles"), Str(b, "shInfo"), Str(b, "shNames")); SendJson(s, Ais.TagsSaved()); return; }
                                 if (b.ContainsKey("tagMmsi")) { Ais.SetShipTag(Str(b, "tagMmsi"), Ais.NormRole(Str(b, "tagRole"))); SendJson(s, new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" } }); return; }
                                 if (b.ContainsKey("mineMmsi"))
                                 {
@@ -795,7 +796,7 @@ namespace CommsUnit
                                 if (b.ContainsKey("shNames")) { Settings.Set("shNames", Str(b, "shNames") ?? ""); Ais.Renamed(); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
                                 if (b.ContainsKey("tagShip") || b.ContainsKey("untagShip"))
                                 {
-                                    if (b.ContainsKey("untagShip")) Ais.UntagShip(Str(b, "untagShip")); else Ais.TagShip(Str(b, "mmsi"), Str(b, "name"), Str(b, "tagShip"), Bool(b, "private"), Str(b, "was"));
+                                    if (b.ContainsKey("untagShip")) Ais.ForgetShip(Str(b, "untagShip")); else Ais.TagShip(Str(b, "mmsi"), Str(b, "name"), Str(b, "tagShip"), Bool(b, "private"), Str(b, "was"), Str(b, "kind"), Str(b, "when"));
                                     SendJson(s, Ais.TagsSaved()); return;
                                 }
                                 if (b.ContainsKey("shRoles")) { Settings.Set("shRoles", Str(b, "shRoles") ?? ""); Ais.TidyTags(); SendJson(s, Ais.TagsSaved()); return; }
@@ -806,7 +807,7 @@ namespace CommsUnit
                             Ais.TidyOnce();   // a page can ask before the start is through
                             if (r.Q.ContainsKey("mine")) { SendJson(s, Ais.MineInfo(r.Q["mine"])); return; }
                             if (r.Q.ContainsKey("all")) { SendJson(s, Ais.AllNow()); return; }
-                            SendJson(s, new Dictionary<string, object> { { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "on", (Ais.Source ?? "off") != "off" }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" }, { "info", Settings.Get("shInfo") ?? "" } }); return;
+                            SendJson(s, new Dictionary<string, object> { { "known", Ais.KnownNames() }, { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "on", (Ais.Source ?? "off") != "off" }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" }, { "info", Settings.Get("shInfo") ?? "" } }); return;
                         }
                     case "/api/drones":
                         {
