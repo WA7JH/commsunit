@@ -42,8 +42,8 @@ $('#shnForm').addEventListener('input', () => SHNAME.hint());
 $('#shnNo').onclick = () => $('#shnDlg').close(); $('#shnClear').onclick = () => SHNAME.save(true);
 // 3.96.0: your own ship tags as a form and a list. They're kept as the lines they were ("shRoles"); the text is under "Edit as text".
 const SHTAG = {
-  WORDS:{highlight:'Highlight', cg:'Coast Guard', icebreaker:'Coast Guard icebreaker', tender:'Coast Guard buoy tender', law:'Law enforcement', fire:'Fireboat', sar:'Search and rescue', ferry:'Ferry'},
-  SAME:{hi:'highlight', hl:'highlight', coastguard:'cg', uscg:'cg', coast:'cg', cutter:'cg', buoytender:'tender', police:'law', fireboat:'fire', rescue:'sar', wsf:'ferry'}, was:'', text:null,
+  WORDS:{highlight:'Highlight', cg:'Coast Guard', icebreaker:'Coast Guard icebreaker', tender:'Coast Guard buoy tender', law:'Law enforcement', fire:'Fireboat', medical:'Medical', sar:'Search and rescue', ferry:'Ferry'},
+  SAME:{hi:'highlight', hl:'highlight', coastguard:'cg', uscg:'cg', coast:'cg', cutter:'cg', buoytender:'tender', police:'law', fireboat:'fire', rescue:'sar', med:'medical', hospital:'medical', wsf:'ferry'}, was:'', text:null,
   set(text){ this.text = String(text || ''); SHTAGS.set(this.text); const b = $('#shRoles'); if (b && document.activeElement !== b) b.value = this.text; this.list(); },
   lines(){ return String(this.text || '').split('\n').map(l => l.trim()).filter(l => l && l[0] !== '#').map(raw => { const priv = /[\s,]+private\s*$/i.test(raw), l = raw.replace(/[\s,]+private\s*$/i, ''), i = l.search(/[\s,][^\s,]*$/), w = i < 1 ? '' : l.slice(i + 1).toLowerCase(), word = this.SAME[w] || w; return this.WORDS[word] ? {raw, priv, word, key:l.slice(0, i).trim().replace(/,$/, '').toUpperCase()} : {raw, bad:true, key:raw}; }); },
   named(mmsi){ const m = String((SHIPS.cfg && SHIPS.cfg.info) || '').split('\n').find(l => l.trim().startsWith(mmsi + ',')), e = MAP.ents['sh:' + mmsi]; return (m && m.trim().slice(10).split(',')[0]) || (e && e.name) || ''; },
@@ -250,7 +250,7 @@ function isWsf(e){
 }
 // Your own ship tags (by MMSI or name), from Configuration or the Highlight button.
 const SHTAGS = {map:new Map(), shared:new Map(), set(text){ this.map = new Map(); String(text||'').split('\n').forEach(l => { l = l.trim().replace(/[\s,]+private\s*$/i, ''); if (!l || l[0]==='#') return; const i = l.search(/[\s,][^\s,]*$/); if (i < 1) return;
-  const k = l.slice(0, i).trim().replace(/,$/,'').toUpperCase(), r = ({highlight:'hl',hi:'hl',hl:'hl',coastguard:'cg',uscg:'cg',coast:'cg',cg:'cg',cutter:'cg',icebreaker:'cgIce',tender:'cgBuoy',buoytender:'cgBuoy',police:'law',law:'law',fire:'fire',fireboat:'fire',sar:'sar',rescue:'sar',ferry:'wsf',wsf:'wsf'})[l.slice(i+1).trim().toLowerCase()]; if (r) this.map.set(k, r); }); },
+  const k = l.slice(0, i).trim().replace(/,$/,'').toUpperCase(), r = ({highlight:'hl',hi:'hl',hl:'hl',coastguard:'cg',uscg:'cg',coast:'cg',cg:'cg',cutter:'cg',icebreaker:'cgIce',tender:'cgBuoy',buoytender:'cgBuoy',police:'law',law:'law',fire:'fire',fireboat:'fire',sar:'sar',rescue:'sar',medical:'med',med:'med',hospital:'med',ferry:'wsf',wsf:'wsf'})[l.slice(i+1).trim().toLowerCase()]; if (r) this.map.set(k, r); }); },
   of(e){ const nm = e.name ? String(e.name).toUpperCase().trim() : ''; return this.map.get(String(e.mmsi||'')) || (nm ? this.map.get(nm) : null) || this.shared.get(String(e.mmsi||'')) || (nm ? this.shared.get(nm) : null) || null; } };
 function shipColor(e){
   const tag = SHTAGS.of(e);
@@ -260,6 +260,7 @@ function shipColor(e){
   if (tag === 'law') return {role:'law', fill:'#E5484D', stroke:'#10161B'};
   if (tag === 'fire') return {role:'fire', fill:'#E5484D', stroke:'#10161B'};
   if (tag === 'sar') return {role:'sar', fill:'#F97316', stroke:'#10161B'};
+  if (tag === 'med') return {role:'med', fill:'#F2F4F6', stroke:'#10161B'};
   return shipColorBase(e);
 }
 // Hospital ships (3.23): AIS type 58 (medical transport), or the Navy's USNS Mercy and Comfort by name or MMSI.

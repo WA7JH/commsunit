@@ -646,8 +646,8 @@ section[data-page="map"].on{margin:-10px -12px 0}
 #mapTools:not([hidden]){display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:6px;width:max-content}#mapTools .mapctl-btn{text-align:left}
 .mapctl-btn.primary{background:var(--accent);color:#10161B;border-color:var(--accent)}
 .mapctl-btn{background:var(--raised);color:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:5px 10px;font:600 12.5px var(--display);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35)}
-#mapBox{--pp-bg:#FFFFFF;--pp-ink:#18222A;--pp-mute:#6A7780;--pp-line:#E5EAED;--pp-btn:#F0F3F5;--pp-btnh:#E2E8EC;--pp-acc:#0B6E99}
-#mapBox.dark{--pp-bg:#1C252C;--pp-ink:#E6EDF1;--pp-mute:#93A2AC;--pp-line:#2C3840;--pp-btn:#27323A;--pp-btnh:#323F48;--pp-acc:#62C6D3}
+#mapBox{--pp-bg:#FFFFFF;--pp-ink:#18222A;--pp-mute:#6A7780;--pp-line:#E5EAED;--pp-btn:#F0F3F5;--pp-btnh:#E2E8EC;--pp-acc:#0B6E99;--pp-bad:#B3262C}
+#mapBox.dark{--pp-bg:#1C252C;--pp-ink:#E6EDF1;--pp-mute:#93A2AC;--pp-line:#2C3840;--pp-btn:#27323A;--pp-btnh:#323F48;--pp-acc:#62C6D3;--pp-bad:#FF9C9F}
 #mapBox .leaflet-popup-content-wrapper{background:var(--pp-bg);color:var(--pp-ink);border-radius:12px;padding:0;box-shadow:0 10px 30px rgba(0,0,0,.28),0 0 0 1px var(--pp-line)}
 #mapBox .leaflet-popup-tip{background:var(--pp-bg);box-shadow:0 0 0 1px var(--pp-line)}
 #mapBox .leaflet-popup-content{margin:0;min-width:250px;max-width:320px;font:13px/1.45 var(--body, system-ui, sans-serif)}
@@ -788,6 +788,13 @@ section[data-page="map"].on{margin:-10px -12px 0}
 .pp-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 #mapBox .pp-b{display:inline-block;padding:5px 10px;border-radius:7px;background:var(--pp-btn);color:var(--pp-ink);text-decoration:none;font:600 12px var(--display, system-ui)}
 #mapBox .pp-b:hover{background:var(--pp-btnh);color:var(--pp-acc)}
+.pp:has(.pp-r){width:272px;max-width:100%}.pp-rb a[data-evnew]{color:var(--pp-acc)}.pp-top{margin-top:10px}.pp-top .pp-c{font-size:13.5px;overflow-wrap:anywhere}.pp-say{font-size:13.5px}.pp-top .pp-lh{display:inline}.pp-top .pp-lh b{display:inline}.pp-top .pp-lh span{display:none}.pp-top>.pp-u{margin-left:8px;white-space:nowrap}
+.pp-a.main{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.pp-a.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+#mapBox :is(.pp-a.main,.pp-a.more) .pp-b{display:flex;align-items:center;justify-content:center;text-align:center;min-height:36px;box-sizing:border-box;padding:4px 6px;font-size:13px;line-height:1.15}
+#mapBox .pp-b.bad{grid-column:1/-1;background:none;border:1px solid var(--pp-bad);color:var(--pp-bad)}
+.pp-r{border-top:1px solid var(--pp-line)}.pp-a.main+.pp-r{margin-top:12px}.pp-r>summary{display:flex;align-items:center;gap:8px;min-height:38px;cursor:pointer;list-style:none;font-size:13.5px}.pp-r>summary::-webkit-details-marker{display:none}.pp-r>summary span{flex:1;min-width:0;text-align:right;color:var(--pp-mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pp-r>summary i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 6px;vertical-align:-1px}
+.pp-r>summary:after{content:'';flex:none;width:7px;height:7px;margin:-4px 3px 0 2px;border:solid var(--pp-acc);border-width:0 2px 2px 0;transform:rotate(45deg)}.pp-r[open]>summary:after{transform:rotate(225deg);margin-top:4px}.pp-r>summary:focus-visible{outline:2px solid var(--pp-acc);outline-offset:-2px;border-radius:6px}
+.pp-rb{padding:2px 0 12px}.pp-rb .pp-ev{margin:0}.pp-rb .pp-ev>b{display:none}.pp-rb .pp-ev label{min-height:28px}.pp-rb .pp-g{margin:0;padding:0;border:0}
 .ackey label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .ackey .cnt{color:var(--faint)}
 .ackey .only{font-size:12px;color:var(--faint);text-decoration:none;margin-left:2px}
@@ -1920,11 +1927,11 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
     <h4 style="margin:12px 0 4px;font-size:13px" id="emgPastH">Recent emergencies</h4>
     <div id="emgPast" class="small"></div>
     <h3 style="margin:16px 0 4px;font-size:14px">Send aircraft to APRS</h3>
-    <p class="hint" style="margin:0 0 8px">Any aircraft can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the aircraft turns, climbs, descends or changes speed; parked aircraft slow down to every 30 minutes. At most 10 aircraft and ships are sent at once, and each counts toward the usual transmit limits.</p>
+    <p class="hint" style="margin:0 0 8px">Any aircraft can be sent to APRS as an object from its window on the map (Send to APRS). <b>Smart</b> goes by speed: every minute and a half at 60 mph and faster. Any rate goes out early, at most once a minute, when the aircraft turns, climbs, descends or changes speed, and slows down to every 30 minutes when it's parked. At most 10 aircraft and ships are sent at once, and each counts toward the usual transmit limits.</p>
     <label class="check"><input type="checkbox" id="acsAuto"> Automatically send law enforcement, firefighting, medical and Coast Guard aircraft</label>
     <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
       <div class="field"><label class="l" for="acsAutoVia">Send by</label><select id="acsAutoVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
-      <div class="field"><label class="l" for="acsAutoEvery">Update</label><select id="acsAutoEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
+      <div class="field"><label class="l" for="acsAutoEvery">Update</label><select id="acsAutoEvery"><option value="0" selected>Smart: by speed (recommended)</option><option value="1">Every minute</option><option value="2">Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
       <div class="field"><label class="l" for="acsAutoPath">Path</label><input id="acsAutoPath" class="mono" value="WIDE2-1"></div>
     </div>
     <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="acsAutoSave">Save</button><span class="small muted" id="acsNow"></span></div>
@@ -1957,15 +1964,11 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
     </div>
     <p class="hint" style="margin:12px 0 0">Your own tags and ship names are in <a href="#" data-totags>Tags and names</a>.</p>
     <h3 style="margin:16px 0 4px;font-size:14px">Send ships to APRS</h3>
-    <p class="hint" style="margin:0 0 8px">Any ship can be sent to APRS as an object from its window on the map (Send to APRS). Updates go out on your schedule, and early (at most once a minute) when the ship turns or changes speed; ships at anchor or tied up slow down to every 30 minutes. Ships count toward the same 10-at-once limit as aircraft.</p>
-    <label class="check"><input type="checkbox" id="shsAuto"> Automatically send:</label>
-    <div class="row" style="gap:16px;margin:6px 0 0 26px;flex-wrap:wrap">
-      <label class="check small"><input type="checkbox" id="shsShips" checked> Coast Guard, law enforcement and search-and-rescue vessels</label>
-      <label class="check small"><input type="checkbox" id="shsWsf"> Washington State Ferries</label>
-    </div>
+    <p class="hint" style="margin:0 0 8px">Any ship can be sent to APRS as an object from its window on the map (Send to APRS). <b>Smart</b> goes by speed: every 4 minutes at 20 knots, every 10 when slow. Any rate goes out early, at most once a minute, when the ship turns or changes speed, and slows down to every 30 minutes at anchor or tied up. A ship lying still stays on APRS for an hour without being heard, others for 10 minutes. Ships count toward the same 10-at-once limit as aircraft.</p>
+    <label class="check"><input type="checkbox" id="shsAuto"> Automatically send Coast Guard, law enforcement, search and rescue and medical ships, and fireboats</label>
     <div class="fields" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
       <div class="field"><label class="l" for="shsVia">Send by</label><select id="shsVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
-      <div class="field"><label class="l" for="shsEvery">Update</label><select id="shsEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
+      <div class="field"><label class="l" for="shsEvery">Update</label><select id="shsEvery"><option value="0" selected>Smart: by speed (recommended)</option><option value="1">Every minute</option><option value="2">Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
       <div class="field"><label class="l" for="shsPath">Path</label><input id="shsPath" class="mono" value="WIDE2-1"></div>
     </div>
     <div class="row" style="gap:8px;margin-top:4px"><button class="btn primary save" id="shsSave">Save</button></div>
@@ -1986,9 +1989,9 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
     </form>
     <div class="state bad" id="shTagE" role="alert" style="margin-top:6px"></div>
     <div id="shTagList" style="margin-top:8px"></div>
-    <p class="hint" style="margin:6px 0 0">It works for a ship that isn't on the map, too. With both, the MMSI finds the ship and the name becomes yours for it. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law enforcement and search and rescue count for automatic sending to APRS.</p>
+    <p class="hint" style="margin:6px 0 0">It works for a ship that isn't on the map, too. With both, the MMSI finds the ship and the name becomes yours for it. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and all but Highlight and Ferry count for automatic sending to APRS.</p>
     <details class="more" id="shTagText" style="margin-top:8px"><summary>Edit as text</summary>
-      <div class="field" style="margin-top:8px"><label class="l" for="shRoles">One ship per line: its MMSI or name, then the tag</label><textarea id="shRoles" rows="4" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">Tags: highlight, cg, icebreaker, tender, law, fire, sar or ferry. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
+      <div class="field" style="margin-top:8px"><label class="l" for="shRoles">One ship per line: its MMSI or name, then the tag</label><textarea id="shRoles" rows="4" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">Tags: highlight, cg, icebreaker, tender, law, fire, medical, sar or ferry. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
       <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div></details>
     <h3 style="margin:20px 0 0;font-size:15px">Ship names and types</h3>
     <div class="field" style="margin-top:12px"><span class="l">Set with Name and type in a ship's window, here or at a linked CommsUnit</span><div id="shInfoList"></div></div>
@@ -2793,7 +2796,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
       <p class="hint" style="margin-top:0">Sends this aircraft as an APRS object with its course, speed and altitude, so other stations see it on their maps. It's removed from their maps when the aircraft hasn't been heard for 3 minutes, or when you stop.</p>
       <div class="fields">
         <div class="field"><label class="l" for="acsVia">Send by</label><select id="acsVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
-        <div class="field"><label class="l" for="acsEvery">Update</label><select id="acsEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
+        <div class="field"><label class="l" for="acsEvery">Update</label><select id="acsEvery"><option value="0" selected>Smart: by speed (recommended)</option><option value="1">Every minute</option><option value="2">Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
         <div class="field"><label class="l" for="acsPath">Path</label><input id="acsPath" class="mono" placeholder="WIDE2-1" value="WIDE2-1"><span class="hint">Used by radio only.</span></div>
       </div>
       <div class="state" id="acsState" style="margin-top:10px"></div>
@@ -8469,7 +8472,7 @@ const LH = {
       if (ts === +el.dataset.ts) return;
       el.dataset.ts = ts; el.lastChild.textContent = this.at(ts);
       const pp = el.closest('.pp'), t = document.createElement('template'); try { t.innerHTML = MAP.popup(e); } catch(x){ return; }
-      ['.pp-g', '.wxp'].forEach(q => { const a = pp.querySelector(q), b = t.content.querySelector(q); if (a && b && a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; });
+      ['.pp-g', '.wxp', '.pp-say', '.pp-top>.pp-u'].forEach(q => { const a = pp.querySelector(q), b = t.content.querySelector(q); if (a && b && a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; });
     });
   }
 };
@@ -11376,10 +11379,8 @@ const MAP = {
       + btn(`data-track="${esc(e.key)}" role="button" aria-pressed="${this.tracked.has(e.key)}"`, this.tracked.has(e.key)?'Hide track':'Show track')
       + (e.layer ? '' : btn(`data-hist="${esc(e.key)}" title="Play back where it went and what changed"`, PLAY.keys.has(e.key) ? 'In playback' : 'History'))
       + (e.ac || e.ship || e.drone ? '' : btn(`data-hlk="${esc(e.key)}" title="Yellow rings on this map and every linked map"`, HL.has(e.key) ? 'Remove highlight' : 'Highlight'));
-    const card = (icon, title, sub, badge, rows, muted, actions) =>
-      `<div class="pp"><div class="pp-h"><span class="pp-i">${icon}</span><div class="pp-hd"><div class="pp-t">${title}${badge?` <span class="pp-badge ${badge[1]}">${badge[0]}</span>`:''}</div>${sub?`<div class="pp-s">${sub}</div>`:''}</div></div>`
-      + HL.banner(e.key) + (e.layer ? '' : EVT.ticks(e.key))
-      + (rows ? `<dl class="pp-g">${rows}</dl>` : '') + (muted ? `<div class="pp-m">${muted}</div>` : '') + `<div class="pp-a">${actions}</div></div>`;
+    // 3.97.0 (mockup approved by Jamie): what matters on top, three buttons, then Events, Actions and Details, each rolled up
+    const card = (icon, title, sub, badge, rows, muted, actions, o) => CARDS.html(e, {icon, title, sub, badge, rows, muted, actions, dist}, o || {});
     if (e.aton) return ATON.popup(e, row, card, common, dist);
     if (e.drone) return DRONES.popup(e, row, card, common, dist);
     if (e.ship) {
@@ -11390,9 +11391,10 @@ const MAP = {
         + row('Speed', e.sog!=null ? e.sog.toFixed(1)+' kn' : '') + row('Course', moving && e.cog!=null ? Math.round(e.cog)+'° '+compass(e.cog) : '')
         + row('Destination', e.dest ? esc(e.dest) : '') + row('Length', e.len ? e.len+' m' : '') + row('Distance', dist) + row('Callsign', e.call ? esc(e.call) : '') + row('MMSI', esc(e.mmsi));
       const stx = ACS.get('S:'+e.mmsi);
-      const rows2 = rows + TAGWHO.ship(e, row) + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', TOAPRS.row(e, stx && stx.how === '' && stx.by ? '' : stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.how || stx.via]||'radio'}, every ${stx.every} min${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : ''));
+      const rows2 = rows + TAGWHO.ship(e, row) + (e.own || e.mk ? row('AIS says', esc(SHNAME.ais(e.aisName, e.aisType))) : '') + row('To APRS', TOAPRS.row(e, stx && stx.how === '' && stx.by ? '' : stx ? `As <b>${esc(stx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[stx.how || stx.via]||'radio'}, ${ACS.rate(stx)}${stx.auto?' (automatic)':''}${stx.err ? ` <span class="pp-u">waiting: ${esc(stx.err)}</span>` : stx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(stx.lastSent)}</span>` : ''}` : ''));
       return card(icon, esc(e.label===e.mmsi ? 'Unnamed vessel' : e.label), (e.mk ? 'Your type: ' : 'AIS type: ') + esc(shipTypeName(e)) + (c.role === 'cg' && !e.mk ? ' · ' + CG_KIND_NAMES[shipKind(e, SHTAGS.of(e) || c.role)] : ''), c.role && SHIP_BADGE[c.role] ? [SHIP_BADGE[c.role], c.role] : null,
-        rows2, LH.html(e), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + btn(`data-shname="${esc(e.mmsi)}"`, 'Name and type') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'));
+        rows2, LH.html(e), common + btn(`data-acsend="S:${esc(e.mmsi)}"`, stx ? 'Stop sending to APRS' : 'Send to APRS') + btn(`data-shhl="${esc(e.mmsi)}"`, SHTAGS.of(e) === 'hl' || HL.has(e.key) ? 'Remove highlight' : 'Highlight') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings') + btn(`data-shname="${esc(e.mmsi)}"`, 'Name and type') + btn(`data-url="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${esc(e.mmsi)}"`, 'MarineTraffic'),
+        {say:moving ? e.sog.toFixed(1) + ' kn' + (e.cog != null ? ', heading ' + compass(e.cog) : '') : e.status != null && NAVSTAT[e.status] ? esc(NAVSTAT[e.status][0].toUpperCase() + NAVSTAT[e.status].slice(1)) : e.sog != null ? 'Not moving' : '', det:'AIS, tags, APRS'});
     }
     if (e.ac) {
       const c = acColor(e), al = acAirline(e), em = acEmerg(e), role = em ? (em.code ? em.code + ' ' : '') + em.text : {law:'Law enforcement', fire:'Firefighting', med:'Medical', mil:'Military', cg:'Coast Guard', hl:'Highlighted'}[e.role] || '', tx = ACS.get(e.hex);
@@ -11411,30 +11413,31 @@ const MAP = {
             : (AC_FAM_NAMES[e.fam] || AC_KIND_NAMES[e.kind]) ? (AC_FAM_NAMES[e.fam] || AC_KIND_NAMES[e.kind]) + (e.bl ? `, ${e.bl}-blade rotor` : '') + (e.cat ? ` <span class="pp-u">ADS-B category ${esc(e.cat)}</span>` : '') : '')
         + row('Owner', e.owner && sub !== esc(titleCase(e.owner)) ? esc(titleCase(e.owner)) : '') + row('ICAO', esc(e.hex.replace(/^~/,'')))
         + row('Also on APRS as', (() => { const o = Object.values(this.ents).filter(x => x.obj && this.directOf(x) === e).map(x => esc(x.label) + (x.by && x.by !== MY.call ? ' <span class="pp-u">from ' + esc(x.by) + '</span>' : '')); return o.join(', '); })())
-        + row('To APRS', TOAPRS.row(e, tx && tx.how === '' && tx.by ? '' : tx ? `As <b>${esc(tx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[tx.how || tx.via]||'radio'}, every ${tx.every} min${tx.auto?' (automatic)':''}${tx.err ? ` <span class="pp-u">waiting: ${esc(tx.err)}</span>` : tx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(tx.lastSent)}</span>` : ''}` : ''));
+        + row('To APRS', TOAPRS.row(e, tx && tx.how === '' && tx.by ? '' : tx ? `As <b>${esc(tx.name)}</b> by ${{rf:'radio',is:'internet',both:'radio and internet'}[tx.how || tx.via]||'radio'}, ${ACS.rate(tx)}${tx.auto?' (automatic)':''}${tx.err ? ` <span class="pp-u">waiting: ${esc(tx.err)}</span>` : tx.lastSent ? ` <span class="pp-u">last sent ${fmtTime(tx.lastSent)}</span>` : ''}` : ''));
       const hlOn = e.role === 'hl' || HL.has(e.key);
       const bandTag = (e.bands||[]).includes('uat') ? ' <span class="pp-band" title="Heard on 978 MHz UAT">978 UAT</span>' : e.rb ? ' <span class="pp-band rb" title="Only heard through a ground station rebroadcast">TIS-B</span>' : '';
       return card(icon, esc(e.label) + bandTag, sub, role ? [role, em ? 'emg' : e.role] : null, rows, LH.html(e),
         common + btn(`data-acsend="${esc(e.hex)}"`, tx ? 'Stop sending to APRS' : 'Send to APRS') + (e.hex ? btn(`data-achl="${esc(e.hex)}"`, hlOn ? 'Remove highlight' : 'Highlight') : '') + btn(`data-tring="${esc(e.key)}"`, TRINGS.on[e.key] != null ? 'Hide time rings' : 'Time rings')
-        + btn(`data-url="https://globe.adsbexchange.com/?icao=${esc(e.hex.replace(/^~/,'').toLowerCase())}"`, 'ADS-B Exchange'));
+        + btn(`data-url="https://globe.adsbexchange.com/?icao=${esc(e.hex.replace(/^~/,'').toLowerCase())}"`, 'ADS-B Exchange'),
+        {say:[e.gnd === true ? 'On the ground' : e.alt != null ? fmtAlt(e.alt) + (e.vr != null && Math.abs(e.vr) >= 200 ? (e.vr > 0 ? ', climbing' : ', descending') : '') : '', e.speed != null ? (UNITS === 'km' ? Math.round(e.speed*1.852) + ' km/h' : Math.round(e.speed*1.151) + ' mph') : '', e.course != null ? 'heading ' + compass(e.course) : ''].filter(Boolean).join(', '), det:'Owner, type, squawk'});
     }
     const hb = e.heard ? Object.keys(e.heard).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))).map(k => k === '' ? 'this station' : k) : [];
     const isTxt = e.isVia ? 'APRS-IS (through ' + esc(e.isVia) + ')' : 'APRS-IS';
     const src = hb.length && (hb.length > 1 || hb[0] !== 'this station') ? 'Heard by ' + esc(hb.join(', ')) + (e.is ? ', and ' + isTxt : '') : e.rf && e.is ? 'Radio and ' + isTxt : e.rf ? 'Heard on the radio' : 'From ' + isTxt;
     const call = e.obj ? e.by : e.label, lconn = e.layer ? ARAD.conn(e.layer) : '', fixed = e.layer && !lconn;   // fixed: only a linked station has a radio on that frequency
     const rows = (e.layer ? row('APRS radio', `<i class="laydot" style="--c:${ARAD.color(e.layer)}"></i> ${esc(ARAD.name(e.layer))}, ${esc(e.layer)} MHz`) : '') + row('Speed', e.speed ? (UNITS==='km' ? e.speed+' km/h' : Math.round(e.speed/1.609)+' mph') : '') + row('Heading', e.speed && e.course!=null ? e.course+'° '+compass(e.course) : '')
-      + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '') + row('To APRS', TOAPRS.row(e)) + row('Drawing', e.area || e.ml ? esc(DRAW.describe(e)) : '') + row('Pending', e.pending ? '<span class="bad">' + esc(e.pending) + ' sent to its station, not on the air yet</span>' : '');
+      + row('Location', e.approx ? 'Approximate: near ' + esc(e.near||'') + ', the first digipeater that heard it. It hasn\'t sent a position.' : '') + row('Distance', e.approx ? '' : dist) + row('Level', e.level!=null && e.rf ? e.level : '') + row('Positions', e.track.length > 1 ? e.track.length : '') + row('Sent by', e.obj ? esc(e.by||'') : '') + row('To APRS', TOAPRS.row(e)) + row('Drawing', e.area || e.ml ? esc(DRAW.describe(e)) : '');
     const sub = e.obj ? (e.dead ? 'Removed object' : e.kind || 'Object') : e.kind ? esc(e.kind) : '';
     const pic = symStill(e, 30);
     const ov = e.symT && e.symT !== '/' && e.symT !== '\\' ? e.symT : '', tbl = (e.symT||'/') === '/' ? '/' : '\\', sname = ((SYMNAMES[tbl] || {})[e.symC||''] || 'Unknown symbol').replace(/ \(overlay[^)]*\)$/, '');
     const symLine = `<span class="pp-sym">${symHtml(e.symT||'/', e.symC||'/', 16)} APRS symbol: ${esc(sname)} (${esc(tbl + (e.symC||''))}${ov ? ', overlay ' + esc(ov) : ''})</span>`;
     const tt = TACT.of(e);
-    if (e.wx) return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
-      (e.comment && !/^[\d.]{3}\/[\d.]{3}/.test(e.comment) ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + LH.html(e, src),
-      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name')).replace('<div class="pp-h">', '<div class="pp-h">').replace(/(<\/div><\/div>)(<dl class="pp-g">|<div class="pp-m">)/, '$1' + wxTiles(e) + '$2');
-    return card(pic, esc(tt ? tt.name : e.label), (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub ? sub + '<br>' : '') + symLine, null, rows,
-      (e.comment ? `<div class="pp-c">${esc(e.comment)}</div>` : '') + LH.html(e, src),
-      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && !fixed && ownObj(e) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !fixed && !OBJ.byName(e.label) && !ownObj(e) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call && !fixed ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'));
+    const face = {say:[e.pending ? '<span class="bad">' + esc(e.pending[0].toUpperCase() + e.pending.slice(1)) + ' sent to its station, not on the air yet</span>' : '', e.approx ? 'Approximate place: it hasn\'t sent a position' : '', e.speed ? (UNITS === 'km' ? e.speed + ' km/h' : Math.round(e.speed/1.609) + ' mph') + (e.course != null ? ', heading ' + compass(e.course) : '') : ''].filter(Boolean).join('<br>'), det:e.obj ? 'APRS, repeaters, symbol' : 'Path, level, symbol'}, more = rows + row('Symbol', symLine);
+    const head = (tt ? esc(e.label) + ' · tactical name<br>' : '') + (sub || (e.obj ? 'Object' : 'Station')) + (e.obj && e.by ? ', sent by ' + esc(e.by) : '');
+    if (e.wx) return card(pic, esc(tt ? tt.name : e.label), head, null, more, LH.html(e, src), common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name'),
+      Object.assign(face, {note:e.comment && !/^[\d.]{3}\/[\d.]{3}/.test(e.comment) ? esc(e.comment) : '', top:wxTiles(e)}));
+    return card(pic, esc(tt ? tt.name : e.label), head, null, more, LH.html(e, src),
+      common + btn(`data-tact="${esc(e.label)}"`, tt ? 'Change tactical name' : 'Tactical name') + (e.obj && !e.dead && !fixed && ownObj(e) ? btn(`data-objkill="${esc(e.key)}"`, 'Kill') : '') + (e.obj && !e.dead && !fixed && !OBJ.byName(e.label) && !ownObj(e) ? btn(`data-fedit="${esc(e.key)}" title="Change it everywhere"`, 'Edit') + btn(`data-fremove="${esc(e.key)}" title="Remove it from every map"`, 'Remove everywhere') : '') + (VEH[VEH_SYM[symKey(e)]]?.fl ? btn(`data-vflash="${esc(e.key)}" role="button" aria-pressed="${VFLASH.on(e)}"`, VFLASH.on(e) ? 'Stop flashing' : 'Flash lights') : '') + (call ? btn(`data-objhide="${esc(call)}"`, e.obj ? 'Hide '+esc(call)+' on map' : 'Hide on map') : '') + (!e.obj && call && !fixed ? btn(`data-msgto="${esc(call)}"`, 'Message') + btn(`data-ask="${esc(call)}"`, 'Ask…') : '') + btn(`data-url="https://aprs.fi/info/a/${encodeURIComponent(e.obj ? e.label : call||'')}"`, 'aprs.fi'), Object.assign(face, {note:e.comment ? esc(e.comment) : ''}));
   },
   setFollow(key){
     if (key !== this.follow && !this.ents[key]) return;
@@ -11725,6 +11728,37 @@ document.addEventListener('click', e => {
 
 /* ---- ADS-B aircraft (the host reads the receiver and sends changes every 2 seconds) */
 function fmtAlt(ft){ return UNITS==='km' ? Math.round(ft*0.3048).toLocaleString()+' m' : ft >= 18000 ? 'FL'+String(Math.round(ft/100)).padStart(3,'0') : ft.toLocaleString()+' ft'; }
+// ---- 3.97.0: the card of anything on the map. Its name, what it is, what it says and when it was last heard; three buttons; then Events, Actions and
+// Details, each rolled up with a few words of what's in it. What's left open is remembered for each kind of thing, on this computer.
+const CARDS = {
+  open:(() => { try { return JSON.parse(localStorage.getItem('dws.cards') || '{}') || {}; } catch(e){ return {}; } })(),
+  kind(e){ return e.ac ? 'ac' : e.ship ? 'sh' : e.drone ? 'dr' : e.aton ? 'at' : e.obj ? 'obj' : e.wx ? 'wx' : 'st'; },
+  isOpen(kind, part){ const o = this.open[kind + ':' + part]; return o == null ? part === 'det' && (kind === 'dr' || kind === 'at') : !!o; },   // a drone's and a buoy's facts are what they're opened for
+  // The three that stay: follow it, what's done most with this kind of thing, and its history
+  split(actions){
+    const all = actions.match(/<a [\s\S]*?<\/a>/g) || [], take = (...keys) => { for (const k of keys) { const i = all.findIndex(a => a.includes('data-' + k + '=')); if (i >= 0) return all.splice(i, 1)[0]; } return ''; };
+    const main = [take('follow'), take('fedit', 'acsend', 'msgto', 'hlk', 'track'), take('hist', 'focus')].filter(Boolean), bad = [take('objkill', 'fremove')].filter(Boolean).map(a => a.replace('class="pp-b"', 'class="pp-b bad"'));
+    return {main, rest:all.concat(bad)};
+  },
+  roll(kind, part, name, few, body){ return body ? `<details class="pp-r" data-ppr="${kind}:${part}"${this.isOpen(kind, part) ? ' open' : ''}><summary><b>${name}</b><span>${few}</span></summary><div class="pp-rb">${body}</div></details>` : ''; },
+  html(e, c, o){
+    const k = this.kind(e), a = this.split(c.actions), on = e.layer ? [] : EVT.of(EVT.norm(e.key));
+    return `<div class="pp"><div class="pp-h"><span class="pp-i">${c.icon}</span><div class="pp-hd"><div class="pp-t">${c.title}${c.badge ? ` <span class="pp-badge ${c.badge[1]}">${c.badge[0]}</span>` : ''}</div>${c.sub ? `<div class="pp-s">${c.sub}</div>` : ''}</div></div>`
+      + HL.banner(e.key) + (o.top || '') + `<div class="pp-top">${o.note ? `<div class="pp-c">${o.note}</div>` : ''}${o.say ? `<div class="pp-say">${o.say}</div>` : ''}${LH.html(e)}${c.dist && !e.approx ? `<span class="pp-u">${c.dist}</span>` : ''}</div>`
+      + `<div class="pp-a main">${a.main.join('')}</div>`
+      + (e.layer ? '' : this.roll(k, 'ev', 'Events', on.length ? on.map(x => `<i style="background:${esc(x.color)}"></i>${esc(x.name)}`).join(' ') : 'None', EVT.ticks(e.key)))
+      + this.roll(k, 'act', 'Actions', a.rest.length + ' more', a.rest.length ? `<div class="pp-a more">${a.rest.join('')}</div>` : '')
+      + this.roll(k, 'det', 'Details', o.det || '', (c.rows ? `<dl class="pp-g">${c.rows}</dl>` : '') + (c.muted ? `<div class="pp-m">${c.muted}</div>` : '')) + '</div>';
+  }
+};
+// Opened or closed by hand: remembered, and the window fits itself again. Drawing a card that was left open says "toggle" too, and changes nothing.
+document.addEventListener('toggle', ev => {
+  const d = ev.target; if (!d.dataset || !d.dataset.ppr) return; const [kind, part] = d.dataset.ppr.split(':'); if (CARDS.isOpen(kind, part) === d.open) return;
+  CARDS.open[d.dataset.ppr] = d.open ? 1 : 0; try { localStorage.setItem('dws.cards', JSON.stringify(CARDS.open)); } catch(e){ QUIET(e); }
+  const p = MAP.map && MAP.map._popup; if (!p || !p._contentNode || !p._contentNode.contains(d)) return;
+  const k = Object.keys(MAP.marks).find(x => MAP.marks[x].getPopup && MAP.marks[x].getPopup() === p); if (k && MAP.ents[k]) p._content = MAP.popup(MAP.ents[k]);   // drawn again later, it stays this way
+  p._updateLayout(); p._updatePosition(); p._adjustPan();
+}, true);
 const ADSB = {
   cfg:null,
   async load(){
@@ -12348,6 +12382,7 @@ setTimeout(() => EMGLOG.load(), 9000); $('#emgDlgX').onclick = () => $('#emgDlg'
 /* ---- aircraft sent to APRS as objects */
 const ACS = {
   list:[], hex:null,
+  rate(x){ return (x.smart ? 'smart rate, now ' : '') + 'every ' + x.every + ' min'; },   // 3.97.0
   get(hex){ return this.list.find(x => x.hex === hex); },
   ent(hex){ return MAP.ents[hex.startsWith('S:') ? 'sh:'+hex.slice(2) : 'ac:'+hex]; },
   set(list){
@@ -12357,11 +12392,11 @@ const ACS = {
     this.info();
     const m = MAP.map && MAP.map._popup; if (m && m.isOpen && m.isOpen()) { const k = Object.keys(MAP.marks).find(k => MAP.marks[k].getPopup() === m); if (k && (k.startsWith('ac:') || k.startsWith('sh:')) && MAP.ents[k]) m.setContent(MAP.popup(MAP.ents[k])); }
   },
-  info(){ const n = this.list.length; $('#acsNow').textContent = n ? `Sending ${n} aircraft now: ${this.list.map(x => x.name).join(', ')}.` : ''; },
+  info(){ const n = this.list.length; $('#acsNow').textContent = n ? `Sending ${n} now: ${this.list.map(x => x.name).join(', ')}.` : ''; },
   async load(){
     try { const r = await api('/api/acsend'); this.set(r.list); const a = r.auto || {};
       $('#acsAuto').checked = !!a.on; if (a.via) $('#acsAutoVia').value = a.via;
-      const sa = r.shipAuto || {}; $('#shsAuto').checked = !!sa.on; if (sa.via) $('#shsVia').value = sa.via; if (sa.every) $('#shsEvery').value = String(sa.every); if (sa.path != null) $('#shsPath').value = sa.path; $('#shsShips').checked = sa.ships !== false; $('#shsWsf').checked = !!sa.wsf; if (a.every) $('#acsAutoEvery').value = String(a.every); if (a.path != null) $('#acsAutoPath').value = a.path;
+      const sa = r.shipAuto || {}; $('#shsAuto').checked = !!sa.on; if (sa.via) $('#shsVia').value = sa.via; if (sa.every) $('#shsEvery').value = sa.smart ? '0' : String(sa.every); if (sa.path != null) $('#shsPath').value = sa.path; if (a.every) $('#acsAutoEvery').value = a.smart ? '0' : String(a.every); if (a.path != null) $('#acsAutoPath').value = a.path;
     } catch(e){ QUIET(e); }
   },
   open(hex){
@@ -12383,7 +12418,7 @@ $('#acsClose').onclick = () => ACS.close();
 $('#acsStart').onclick = () => ACS.start();
 $('#acsDlg').addEventListener('keydown', e => { if (e.key === 'Escape') ACS.close(); });
 $('#shsSave').onclick = async () => {
-  try { const r = await api('/api/acsend', {action:'autoShips', on:$('#shsAuto').checked, via:$('#shsVia').value, every:+$('#shsEvery').value, path:$('#shsPath').value, from:MY.call||'', ships:$('#shsShips').checked, wsf:$('#shsWsf').checked}); ACS.set(r.list); toast($('#shsAuto').checked ? 'Saved. Those ships will be sent automatically.' : 'Saved. Automatic ship sending is off.'); }
+  try { const r = await api('/api/acsend', {action:'autoShips', on:$('#shsAuto').checked, via:$('#shsVia').value, every:+$('#shsEvery').value, path:$('#shsPath').value, from:MY.call||''}); ACS.set(r.list); toast($('#shsAuto').checked ? 'Saved. Those ships will be sent automatically.' : 'Saved. Automatic ship sending is off.'); }
   catch(e){ toast(e.message, true); }
 };
 $('#acsAutoSave').onclick = async () => {
@@ -12786,8 +12821,8 @@ $('#shnForm').addEventListener('input', () => SHNAME.hint());
 $('#shnNo').onclick = () => $('#shnDlg').close(); $('#shnClear').onclick = () => SHNAME.save(true);
 // 3.96.0: your own ship tags as a form and a list. They're kept as the lines they were ("shRoles"); the text is under "Edit as text".
 const SHTAG = {
-  WORDS:{highlight:'Highlight', cg:'Coast Guard', icebreaker:'Coast Guard icebreaker', tender:'Coast Guard buoy tender', law:'Law enforcement', fire:'Fireboat', sar:'Search and rescue', ferry:'Ferry'},
-  SAME:{hi:'highlight', hl:'highlight', coastguard:'cg', uscg:'cg', coast:'cg', cutter:'cg', buoytender:'tender', police:'law', fireboat:'fire', rescue:'sar', wsf:'ferry'}, was:'', text:null,
+  WORDS:{highlight:'Highlight', cg:'Coast Guard', icebreaker:'Coast Guard icebreaker', tender:'Coast Guard buoy tender', law:'Law enforcement', fire:'Fireboat', medical:'Medical', sar:'Search and rescue', ferry:'Ferry'},
+  SAME:{hi:'highlight', hl:'highlight', coastguard:'cg', uscg:'cg', coast:'cg', cutter:'cg', buoytender:'tender', police:'law', fireboat:'fire', rescue:'sar', med:'medical', hospital:'medical', wsf:'ferry'}, was:'', text:null,
   set(text){ this.text = String(text || ''); SHTAGS.set(this.text); const b = $('#shRoles'); if (b && document.activeElement !== b) b.value = this.text; this.list(); },
   lines(){ return String(this.text || '').split('\n').map(l => l.trim()).filter(l => l && l[0] !== '#').map(raw => { const priv = /[\s,]+private\s*$/i.test(raw), l = raw.replace(/[\s,]+private\s*$/i, ''), i = l.search(/[\s,][^\s,]*$/), w = i < 1 ? '' : l.slice(i + 1).toLowerCase(), word = this.SAME[w] || w; return this.WORDS[word] ? {raw, priv, word, key:l.slice(0, i).trim().replace(/,$/, '').toUpperCase()} : {raw, bad:true, key:raw}; }); },
   named(mmsi){ const m = String((SHIPS.cfg && SHIPS.cfg.info) || '').split('\n').find(l => l.trim().startsWith(mmsi + ',')), e = MAP.ents['sh:' + mmsi]; return (m && m.trim().slice(10).split(',')[0]) || (e && e.name) || ''; },
@@ -12994,7 +13029,7 @@ function isWsf(e){
 }
 // Your own ship tags (by MMSI or name), from Configuration or the Highlight button.
 const SHTAGS = {map:new Map(), shared:new Map(), set(text){ this.map = new Map(); String(text||'').split('\n').forEach(l => { l = l.trim().replace(/[\s,]+private\s*$/i, ''); if (!l || l[0]==='#') return; const i = l.search(/[\s,][^\s,]*$/); if (i < 1) return;
-  const k = l.slice(0, i).trim().replace(/,$/,'').toUpperCase(), r = ({highlight:'hl',hi:'hl',hl:'hl',coastguard:'cg',uscg:'cg',coast:'cg',cg:'cg',cutter:'cg',icebreaker:'cgIce',tender:'cgBuoy',buoytender:'cgBuoy',police:'law',law:'law',fire:'fire',fireboat:'fire',sar:'sar',rescue:'sar',ferry:'wsf',wsf:'wsf'})[l.slice(i+1).trim().toLowerCase()]; if (r) this.map.set(k, r); }); },
+  const k = l.slice(0, i).trim().replace(/,$/,'').toUpperCase(), r = ({highlight:'hl',hi:'hl',hl:'hl',coastguard:'cg',uscg:'cg',coast:'cg',cg:'cg',cutter:'cg',icebreaker:'cgIce',tender:'cgBuoy',buoytender:'cgBuoy',police:'law',law:'law',fire:'fire',fireboat:'fire',sar:'sar',rescue:'sar',medical:'med',med:'med',hospital:'med',ferry:'wsf',wsf:'wsf'})[l.slice(i+1).trim().toLowerCase()]; if (r) this.map.set(k, r); }); },
   of(e){ const nm = e.name ? String(e.name).toUpperCase().trim() : ''; return this.map.get(String(e.mmsi||'')) || (nm ? this.map.get(nm) : null) || this.shared.get(String(e.mmsi||'')) || (nm ? this.shared.get(nm) : null) || null; } };
 function shipColor(e){
   const tag = SHTAGS.of(e);
@@ -13004,6 +13039,7 @@ function shipColor(e){
   if (tag === 'law') return {role:'law', fill:'#E5484D', stroke:'#10161B'};
   if (tag === 'fire') return {role:'fire', fill:'#E5484D', stroke:'#10161B'};
   if (tag === 'sar') return {role:'sar', fill:'#F97316', stroke:'#10161B'};
+  if (tag === 'med') return {role:'med', fill:'#F2F4F6', stroke:'#10161B'};
   return shipColorBase(e);
 }
 // Hospital ships (3.23): AIS type 58 (medical transport), or the Navy's USNS Mercy and Comfort by name or MMSI.

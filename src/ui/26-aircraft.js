@@ -621,6 +621,7 @@ setTimeout(() => EMGLOG.load(), 9000); $('#emgDlgX').onclick = () => $('#emgDlg'
 /* ---- aircraft sent to APRS as objects */
 const ACS = {
   list:[], hex:null,
+  rate(x){ return (x.smart ? 'smart rate, now ' : '') + 'every ' + x.every + ' min'; },   // 3.97.0
   get(hex){ return this.list.find(x => x.hex === hex); },
   ent(hex){ return MAP.ents[hex.startsWith('S:') ? 'sh:'+hex.slice(2) : 'ac:'+hex]; },
   set(list){
@@ -630,11 +631,11 @@ const ACS = {
     this.info();
     const m = MAP.map && MAP.map._popup; if (m && m.isOpen && m.isOpen()) { const k = Object.keys(MAP.marks).find(k => MAP.marks[k].getPopup() === m); if (k && (k.startsWith('ac:') || k.startsWith('sh:')) && MAP.ents[k]) m.setContent(MAP.popup(MAP.ents[k])); }
   },
-  info(){ const n = this.list.length; $('#acsNow').textContent = n ? `Sending ${n} aircraft now: ${this.list.map(x => x.name).join(', ')}.` : ''; },
+  info(){ const n = this.list.length; $('#acsNow').textContent = n ? `Sending ${n} now: ${this.list.map(x => x.name).join(', ')}.` : ''; },
   async load(){
     try { const r = await api('/api/acsend'); this.set(r.list); const a = r.auto || {};
       $('#acsAuto').checked = !!a.on; if (a.via) $('#acsAutoVia').value = a.via;
-      const sa = r.shipAuto || {}; $('#shsAuto').checked = !!sa.on; if (sa.via) $('#shsVia').value = sa.via; if (sa.every) $('#shsEvery').value = String(sa.every); if (sa.path != null) $('#shsPath').value = sa.path; $('#shsShips').checked = sa.ships !== false; $('#shsWsf').checked = !!sa.wsf; if (a.every) $('#acsAutoEvery').value = String(a.every); if (a.path != null) $('#acsAutoPath').value = a.path;
+      const sa = r.shipAuto || {}; $('#shsAuto').checked = !!sa.on; if (sa.via) $('#shsVia').value = sa.via; if (sa.every) $('#shsEvery').value = sa.smart ? '0' : String(sa.every); if (sa.path != null) $('#shsPath').value = sa.path; if (a.every) $('#acsAutoEvery').value = a.smart ? '0' : String(a.every); if (a.path != null) $('#acsAutoPath').value = a.path;
     } catch(e){ QUIET(e); }
   },
   open(hex){
@@ -656,7 +657,7 @@ $('#acsClose').onclick = () => ACS.close();
 $('#acsStart').onclick = () => ACS.start();
 $('#acsDlg').addEventListener('keydown', e => { if (e.key === 'Escape') ACS.close(); });
 $('#shsSave').onclick = async () => {
-  try { const r = await api('/api/acsend', {action:'autoShips', on:$('#shsAuto').checked, via:$('#shsVia').value, every:+$('#shsEvery').value, path:$('#shsPath').value, from:MY.call||'', ships:$('#shsShips').checked, wsf:$('#shsWsf').checked}); ACS.set(r.list); toast($('#shsAuto').checked ? 'Saved. Those ships will be sent automatically.' : 'Saved. Automatic ship sending is off.'); }
+  try { const r = await api('/api/acsend', {action:'autoShips', on:$('#shsAuto').checked, via:$('#shsVia').value, every:+$('#shsEvery').value, path:$('#shsPath').value, from:MY.call||''}); ACS.set(r.list); toast($('#shsAuto').checked ? 'Saved. Those ships will be sent automatically.' : 'Saved. Automatic ship sending is off.'); }
   catch(e){ toast(e.message, true); }
 };
 $('#acsAutoSave').onclick = async () => {

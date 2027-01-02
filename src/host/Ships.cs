@@ -514,7 +514,7 @@ namespace CommsUnit
         }
         public static int KnownCount { get { lock (gate) return Known().Count; } }
         // What your own type for a ship counts as, for sending ships to APRS (null: go by AIS).
-        static string MineRole(string k) { return k == null || k == "wsfA" ? null : k.StartsWith("cg") ? "cg" : k == "law" || k == "sar" || k == "fire" ? k : ""; }
+        static string MineRole(string k) { return k == null || k == "wsfA" ? null : k.StartsWith("cg") ? "cg" : k == "law" || k == "sar" || k == "fire" ? k : k == "hosp" ? "med" : ""; }
         public static List<Adsb.Snap> Snaps()
         {
             var r = new List<Adsb.Snap>();
@@ -523,7 +523,7 @@ namespace CommsUnit
                 {
                     if (double.IsNaN(s.Lat)) continue;
                     string n = NameOf(s).ToUpperInvariant().Trim(), role = ShipTag(s.Mmsi, n) ?? MineRole(KindOf(s)) ??
-                        (MapIcons.IsCg(s.Mmsi, n, s.Type) ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : WsfMmsi.Contains(s.Mmsi) || IsWsf(n, s.Type) ? "wsf" : "");
+                        (MapIcons.IsCg(s.Mmsi, n, s.Type) ? "cg" : s.Type == 55 ? "law" : s.Type == 51 ? "sar" : MapIcons.IsHosp(s.Mmsi, n, s.Type) ? "med" : WsfMmsi.Contains(s.Mmsi) || IsWsf(n, s.Type) ? "wsf" : "");
                     r.Add(new Adsb.Snap { Hex = "S:" + s.Mmsi, Call = NameOf(s), N = s.Mmsi, Role = role, Lat = s.Lat, Lon = s.Lon, Age = (DateTime.UtcNow - s.PosAt).TotalSeconds,
                         Alt = int.MinValue, Spd = s.Sog < 0 ? -1 : (int)Math.Round(s.Sog), Trk = s.Cog < 0 ? -1 : (int)Math.Round(s.Cog), Ship = true, Sail = TypeOf(s) == 36 || s.Status == 8 });
                 }
@@ -570,7 +570,7 @@ namespace CommsUnit
         {
             r = (r ?? "").Trim().ToLowerInvariant();
             if (r == "highlight" || r == "hi" || r == "hl") return "hl"; if (r == "coastguard" || r == "uscg" || r == "coast" || r == "cg" || r == "cutter" || r == "icebreaker" || r == "tender" || r == "buoytender") return "cg";
-            if (r == "police" || r == "law") return "law"; if (r == "fire" || r == "fireboat") return "fire"; if (r == "sar" || r == "rescue") return "sar"; if (r == "ferry" || r == "wsf") return "wsf";
+            if (r == "police" || r == "law") return "law"; if (r == "fire" || r == "fireboat") return "fire"; if (r == "sar" || r == "rescue") return "sar"; if (r == "medical" || r == "med" || r == "hospital") return "med"; if (r == "ferry" || r == "wsf") return "wsf";
             return null;
         }
         // 3.96.0: the form under Tags and names. A ship goes by its MMSI, or by its name when that's all there is. With both, the name is

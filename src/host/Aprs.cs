@@ -720,9 +720,12 @@ namespace CommsUnit
         static void SaveList(List<Dictionary<string, object>> l) { Settings.Set("acSend", Program.Json.Serialize(l)); Links.MineDirty = true; Changed(l); }
         public static Dictionary<string, object> Auto()
         {
-            try { return Program.Json.Deserialize<Dictionary<string, object>>(Settings.Get("acSendAuto") ?? "{}") ?? new Dictionary<string, object>(); }
+            try { return Smarter(Program.Json.Deserialize<Dictionary<string, object>>(Settings.Get("acSendAuto") ?? "{}") ?? new Dictionary<string, object>()); }
             catch { return new Dictionary<string, object>(); }
         }
+        // 3.97.0: "smart" goes by speed. Settings from before it that still have the 2 minutes they came with get it; a rate somebody chose stays.
+        static Dictionary<string, object> Smarter(Dictionary<string, object> d) { if (!d.ContainsKey("smart")) d["smart"] = Every(L(d, "every")) == 2; d["every"] = Every(L(d, "every")); return d; }
+        static bool On(Dictionary<string, object> d, string k) { return S(d, k) == "True" || S(d, k) == "true"; }
         // Ships have their own automatic settings (before 1.27 they were part of the aircraft ones: carried over once).
         public static Dictionary<string, object> ShipAuto()
         {
@@ -733,20 +736,31 @@ namespace CommsUnit
                 {
                     var a = Auto(); bool sh = S(a, "ships") == "True" || S(a, "ships") == "true", w = S(a, "wsf") == "True" || S(a, "wsf") == "true";
                     var d = new Dictionary<string, object> { { "on", (sh || w) && (S(a, "on") == "True" || S(a, "on") == "true") }, { "via", Via(S(a, "via")) }, { "every", Every(L(a, "every")) }, { "from", S(a, "from") }, { "path", S(a, "path") }, { "ships", sh }, { "wsf", w } };
-                    Settings.Set("shSendAuto", Program.Json.Serialize(d)); return d;
+                    Settings.Set("shSendAuto", Program.Json.Serialize(d)); return ShipsOnly(d);
                 }
-                return Program.Json.Deserialize<Dictionary<string, object>>(j) ?? new Dictionary<string, object>();
+                return ShipsOnly(Program.Json.Deserialize<Dictionary<string, object>>(j) ?? new Dictionary<string, object>());
             }
             catch { return new Dictionary<string, object>(); }
         }
-        public static void SetShipAuto(bool on, string via, long every, string from, string path, bool ships, bool wsf)
+        // 3.97.0: the ferries' own switch is gone (Jamie), and with it the one beside it. On with only the ferries ticked is off now: nothing starts that wasn't chosen.
+        static Dictionary<string, object> ShipsOnly(Dictionary<string, object> d) { if (d.ContainsKey("ships") && !On(d, "ships")) d["on"] = false; d.Remove("ships"); d.Remove("wsf"); return Smarter(d); }
+        public static void SetShipAuto(bool on, string via, long every, string from, string path)
         {
-            on = on && (ships || wsf);
-            Settings.Set("shSendAuto", Program.Json.Serialize(new Dictionary<string, object> { { "on", on }, { "via", Via(via) }, { "every", Every(every) }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) }, { "ships", ships }, { "wsf", wsf } }));
+            Settings.Set("shSendAuto", Program.Json.Serialize(new Dictionary<string, object> { { "on", on }, { "via", Via(via) }, { "every", Every(every) }, { "smart", every == 0 }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) } }));
             List<Dictionary<string, object>> gone;
-            lock (gate) { var l = List(); gone = l.Where(x => Convert.ToBoolean(x.ContainsKey("auto") ? x["auto"] : false) && S(x, "hex").StartsWith("S:") && (!on || (S(x, "role") == "wsf" ? !wsf : !ships))).ToList(); l.RemoveAll(gone.Contains); SaveList(l); }
+            lock (gate) { var l = List(); gone = l.Where(x => Convert.ToBoolean(x.ContainsKey("auto") ? x["auto"] : false) && S(x, "hex").StartsWith("S:") && !on).ToList(); Rate(l, true, every); l.RemoveAll(gone.Contains); SaveList(l); }
             foreach (var e in gone) Kill(e, "automatic sending changed");
             ThreadPool.QueueUserWorkItem(_ => Tick());
+        }
+        // A new rate for the ones already going out by themselves
+        static void Rate(List<Dictionary<string, object>> l, bool ships, long every) { foreach (var x in l.Where(x => On(x, "auto") && S(x, "hex").StartsWith("S:") == ships)) { x["smart"] = every == 0; if (every != 0) x["every"] = Every(every); } }
+        // How long until the next one, with nothing changing. Smart: as SmartBeaconing for this station's own GPS, by speed: 1.5 minutes at 60 mph and up, 4 for a ship at
+        // 20 knots, 10 when slow. Parked aircraft and ships at anchor slow down either way: 2, 4, 8, 16 then 30 minutes (or the chosen rate if slower).
+        static double Gap(Dictionary<string, object> e, Adsb.Snap a)
+        {
+            bool smart = On(e, "smart"); double every = L(e, "every"), mph = a.Spd * 1.15078;
+            if (Parked(a)) return Math.Min(30, Math.Max(smart ? 2 : every, Math.Pow(2, Math.Max(1, Math.Min(5, L(e, "still") + 1)))));
+            return !smart ? every : a.Spd < 0 ? 2 : Math.Max(1.5, Math.Min(10, 90 / Math.Max(1, mph)));
         }
         static double AngleDiff(double a, double b) { double d = Math.Abs(a - b) % 360; return d > 180 ? 360 - d : d; }
         // Smart updates: a turn, a climb or descent, or a big speed change sends an update early (never more than once a minute).
@@ -791,7 +805,7 @@ namespace CommsUnit
             string ext = (a.Trk >= 0 && a.Spd >= 0 ? (a.Trk == 0 ? 360 : a.Trk).ToString("000") + "/" + Math.Min(a.Spd, 999).ToString("000") : "");
             string alt = a.Alt != int.MinValue ? "/A=" + Math.Max(0, a.Alt).ToString("000000") : "";
             string what = (a.Role == "cg" ? "Coast Guard " : "") + (a.Model != null ? a.Model.Trim() + " " : "");
-            string comment = ext + alt + " " + (a.Ship ? (a.Role == "cg" ? "Coast Guard " : a.Role == "wsf" ? "WA State Ferry " : "") + "MMSI " + a.N + " via AIS" : (what + "via ADS-B").Trim());
+            string comment = ext + alt + " " + (a.Ship ? (a.Role == "cg" ? "Coast Guard " : a.Role == "wsf" ? "WA State Ferry " : a.Role == "med" ? "Medical " : a.Role == "fire" ? "Fireboat " : "") + "MMSI " + a.N + " via AIS" : (what + "via ADS-B").Trim());
             // 3.81.0: who it belongs to comes first, then the model if all of it fits. Without an owner to name, as before.
             if (!a.Ship)
             {
@@ -822,14 +836,14 @@ namespace CommsUnit
                 e = l.FirstOrDefault(x => S(x, "hex") == hex);
                 if (e == null)
                 {
-                    if (l.Count >= MaxAtOnce) throw new Exception("At most " + MaxAtOnce + " aircraft can be sent to APRS at once. Stop one first.");
+                    if (l.Count >= MaxAtOnce) throw new Exception("At most " + MaxAtOnce + " aircraft and ships can be sent to APRS at once. Stop one first.");
                     e = new Dictionary<string, object> { { "hex", hex }, { "name", NameFor(a) } }; l.Add(e);
                 }
-                e["via"] = via; e["every"] = Every(every); e["from"] = from; e["path"] = path; e["auto"] = false; e["last"] = 0L;
+                e["via"] = via; e["every"] = Every(every); e["smart"] = every == 0; e["from"] = from; e["path"] = path; e["auto"] = false; e["last"] = 0L;
                 KillQueue.Cancel(S(e, "name"));
                 SaveList(l);
             }
-            Log.Write("Sending aircraft " + hex + " to APRS as object " + S(e, "name") + " by " + via + " every " + S(e, "every") + " min");
+            Log.Write("Sending aircraft " + hex + " to APRS as object " + S(e, "name") + " by " + via + (every == 0 ? ", smart rate" : " every " + S(e, "every") + " min"));
             ThreadPool.QueueUserWorkItem(_ => Tick());
             return e;
         }
@@ -854,19 +868,17 @@ namespace CommsUnit
         }
         static HashSet<string> SkipList() { return new HashSet<string>((Settings.Get("acSendSkip") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)); }
         static List<Adsb.Snap> All() { var l = Adsb.All(); l.AddRange(Ais.Snaps()); return l; }
-        static bool AutoRole(Adsb.Snap a, bool ships, bool wsf)
-        {
-            if (!a.Ship) return a.Role == "law" || a.Role == "fire" || a.Role == "med" || a.Role == "cg";
-            return (ships && (a.Role == "cg" || a.Role == "law" || a.Role == "sar")) || (wsf && a.Role == "wsf");
-        }
+        // 3.97.0: medical ships and fireboats too, as medical and firefighting aircraft already were; ferries no longer
+        static bool AutoRole(Adsb.Snap a) { return a.Role == "law" || a.Role == "fire" || a.Role == "med" || a.Role == "cg" || (a.Ship && a.Role == "sar"); }
         public static void SetAuto(bool on, string via, long every, string from, string path) { SetAuto(on, via, every, from, path, true, false, false); }
         public static void SetAuto(bool on, string via, long every, string from, string path, bool planes, bool ships, bool wsf)
         {
             on = on && (planes || ships || wsf);
             ShipAuto();   // carry any old ship choices over first
-            var d = new Dictionary<string, object> { { "on", on && planes }, { "via", Via(via) }, { "every", Every(every) }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) }, { "planes", true } };
+            var d = new Dictionary<string, object> { { "on", on && planes }, { "via", Via(via) }, { "every", Every(every) }, { "smart", every == 0 }, { "from", on ? From(from) : (from ?? "") }, { "path", Path(path) }, { "planes", true } };
             Settings.Set("acSendAuto", Program.Json.Serialize(d));
-            if (!(on && planes))
+            if (on && planes) lock (gate) { var l = List(); Rate(l, false, every); SaveList(l); }
+            else
             {
                 List<Dictionary<string, object>> gone;
                 lock (gate) { var l = List(); gone = l.Where(x => Convert.ToBoolean(x.ContainsKey("auto") ? x["auto"] : false) && !S(x, "hex").StartsWith("S:")).ToList(); l.RemoveAll(gone.Contains); SaveList(l); }
@@ -883,6 +895,7 @@ namespace CommsUnit
             Log.Write("Stopped sending aircraft " + S(e, "hex") + " (" + S(e, "name") + ") to APRS: " + why);
         }
 
+        static readonly Dictionary<string, long> lastHeard = new Dictionary<string, long>();
         static int busy;
         static void Tick()
         {
@@ -892,7 +905,6 @@ namespace CommsUnit
                 var planes = All().ToDictionary(x => x.Hex);
                 var auto = Auto(); bool autoOn = S(auto, "on") == "True" || S(auto, "on") == "true";
                 var sauto = ShipAuto(); bool shipOn = S(sauto, "on") == "True" || S(sauto, "on") == "true";
-                bool aShips = shipOn && (S(sauto, "ships") == "True" || S(sauto, "ships") == "true"), aWsf = shipOn && (S(sauto, "wsf") == "True" || S(sauto, "wsf") == "true");
                 var toKill = new List<Tuple<Dictionary<string, object>, string>>(); var toSend = new List<Tuple<Dictionary<string, object>, Adsb.Snap>>();
                 lock (gate)
                 {
@@ -900,11 +912,11 @@ namespace CommsUnit
                     if (autoOn || shipOn)
                     {
                         var skip = SkipList();
-                        foreach (var a in planes.Values.Where(x => (x.Ship ? shipOn : autoOn) && AutoRole(x, aShips, aWsf) && x.Age < (x.Ship ? 600 : 60) && !skip.Contains(x.Hex)))
+                        foreach (var a in planes.Values.Where(x => (x.Ship ? shipOn : autoOn) && AutoRole(x) && x.Age < (x.Ship ? 600 : 60) && !skip.Contains(x.Hex)))
                         {
                             if (l.Any(x => S(x, "hex") == a.Hex) || l.Count >= MaxAtOnce) continue;
                             var c = a.Ship ? sauto : auto;
-                            l.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "name", NameFor(a) }, { "via", Via(S(c, "via")) }, { "every", Every(L(c, "every")) },
+                            l.Add(new Dictionary<string, object> { { "hex", a.Hex }, { "name", NameFor(a) }, { "via", Via(S(c, "via")) }, { "every", Every(L(c, "every")) }, { "smart", On(c, "smart") },
                                 { "from", S(c, "from") }, { "path", S(c, "path") }, { "auto", true }, { "last", 0L }, { "role", a.Role ?? "" } });
                             changed = true;
                         }
@@ -914,11 +926,14 @@ namespace CommsUnit
                         Adsb.Snap a; planes.TryGetValue(S(e, "hex"), out a);
                         bool isAuto = Convert.ToBoolean(e.ContainsKey("auto") ? e["auto"] : false);
                         bool isShip = S(e, "hex").StartsWith("S:");
-                        string why = a == null || a.Age > (isShip ? 600 : 180) ? (isShip ? "not heard for 10 minutes" : "no position for 3 minutes") : isAuto && ((isShip && !shipOn) || (!isShip && !autoOn) || !AutoRole(a, aShips, aWsf)) ? "no longer tagged" : null;
-                        if (why != null) { l.Remove(e); toKill.Add(Tuple.Create(e, why)); changed = true; continue; }
-                        double every = L(e, "every"), since = Mono.Since(L(e, "last"));
-                        // Parked aircraft and ships at anchor slow down: 2, 4, 8, 16 then 30 minutes (or your rate if slower).
-                        if (Parked(a)) every = Math.Min(30, Math.Max(every, Math.Pow(2, Math.Max(1, Math.Min(5, L(e, "still") + 1)))));
+                        // 3.97.0: a ship that was lying still when last sent is kept for an hour: with patchy reception it was removed after 10 minutes, and began again at 2.
+                        // What isn't heard isn't sent either. Measured here, because a ship leaves the list before the hour is up.
+                        long heardAt; string id = S(e, "hex"); if (a != null) lastHeard[id] = Mono.Ms - (long)(a.Age * 1000); else if (!lastHeard.ContainsKey(id)) lastHeard[id] = Mono.Ms; heardAt = lastHeard[id];
+                        bool lying = isShip && L(e, "still") > 0 && (a == null || Parked(a)); double quiet = (Mono.Ms - heardAt) / 1000.0, most = (!isShip ? 180 : lying ? 3600 : 600) / (Devices.Fake && Settings.Get("quietFast") == "true" ? 60.0 : 1);   // the checks can't wait an hour
+                        string why = quiet > most ? (!isShip ? "no position for 3 minutes" : lying ? "not heard for an hour" : "not heard for 10 minutes") : isAuto && ((isShip && !shipOn) || (!isShip && !autoOn) || (a != null && !AutoRole(a))) ? "no longer tagged" : null;
+                        if (why != null) { l.Remove(e); lastHeard.Remove(id); toKill.Add(Tuple.Create(e, why)); changed = true; continue; }
+                        if (a == null || a.Age > (isShip ? 600 : 180)) continue;
+                        double every = Gap(e, a), since = Mono.Since(L(e, "last")); if (On(e, "smart") && L(e, "every") != (long)Math.Ceiling(every)) { e["every"] = (long)Math.Ceiling(every); changed = true; }   // what the cards say
                         bool timer = since >= every * 60000 - 5000, smart = since >= 60000 && Changed(e, a);
                         if (timer || smart) { e["why"] = smart && !timer ? "change" : "timer"; toSend.Add(Tuple.Create(e, a)); }
                     }

@@ -457,7 +457,7 @@
       <p class="hint" style="margin-top:0">Sends this aircraft as an APRS object with its course, speed and altitude, so other stations see it on their maps. It's removed from their maps when the aircraft hasn't been heard for 3 minutes, or when you stop.</p>
       <div class="fields">
         <div class="field"><label class="l" for="acsVia">Send by</label><select id="acsVia"><option value="rf">Radio</option><option value="is">Internet (APRS-IS)</option><option value="both">Both</option></select></div>
-        <div class="field"><label class="l" for="acsEvery">Update</label><select id="acsEvery"><option value="1">Every minute</option><option value="2" selected>Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
+        <div class="field"><label class="l" for="acsEvery">Update</label><select id="acsEvery"><option value="0" selected>Smart: by speed (recommended)</option><option value="1">Every minute</option><option value="2">Every 2 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option></select></div>
         <div class="field"><label class="l" for="acsPath">Path</label><input id="acsPath" class="mono" placeholder="WIDE2-1" value="WIDE2-1"><span class="hint">Used by radio only.</span></div>
       </div>
       <div class="state" id="acsState" style="margin-top:10px"></div>

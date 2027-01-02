@@ -1017,6 +1017,19 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.97.0
+--------------------
+- New cards on the map: what matters on top, three buttons, and Events, Actions and Details rolled
+  up. A card opens the way you left the last one of its kind.
+- Medical ships, such as the USNS Mercy, and fireboats are now sent to APRS automatically, with the
+  Coast Guard, law enforcement and search and rescue ones. Ferries no longer have a switch: send
+  one from its card.
+- Smart rate for aircraft and ships sent to APRS: by speed, and down to every 30 minutes when
+  they're still. Automatic sending that was at every 2 minutes uses it now; a rate you chose stays.
+- A ship at anchor or tied up stays on APRS for an hour without being heard. It was removed after 10
+  minutes, and then began again.
+- Ships can be tagged Medical.
+
 What's new in 3.96.0
 --------------------
 - Geofences can show on linked CommsUnits' maps: tick Share with linked CommsUnits. Changes follow,

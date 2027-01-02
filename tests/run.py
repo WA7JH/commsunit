@@ -164,6 +164,12 @@ class Copy:
 page_errors, results, met = [], [], []
 
 
+def roll(p, part):
+    """Opens Events (ev), Actions (act) or Details (det) on the card that's showing."""
+    d = p.locator(f'.leaflet-popup [data-ppr$=":{part}"]'); d.wait_for()
+    if d.get_attribute('open') is None: d.locator('summary').click(); p.wait_for_timeout(200)
+
+
 def check(name, needs=None):
     def deco(f):
         met.append(name)
@@ -1818,7 +1824,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         # an APRS station keeps its real age even with this clock 10 minutes off (the page's own clock is right)
         it = [x for x in mb.api('/api/links?recent=1')['items'] if x['line'].startswith('W7ST-9>APDW18:!')]; assert len(it) == 1 and abs((time.time() * 1000 - 600000 - it[0]['ts']) / 1000 - real) < 8, (it, real)
         # the card says which unit sends it
-        eb("()=>go('map')"); wait(lambda: eb('()=>!!MAP.map'), 'no map'); eb("()=>{$('#mapFollow').checked=false}"); pb.wait_for_timeout(1500); eb("()=>{$('#mapAprs').checked=true;MAP.redrawAll();MAP.map.setView([47.5,-122.7],17,{animate:false})}"); pb.wait_for_timeout(500); eb("()=>MAP.marks['obj:OWN ONE'].openPopup()"); txt = lambda: eb("()=>($('.leaflet-popup-content .pp-g')||{}).innerText||''")
+        eb("()=>go('map')"); wait(lambda: eb('()=>!!MAP.map'), 'no map'); eb("()=>{$('#mapFollow').checked=false}"); pb.wait_for_timeout(1500); eb("()=>{$('#mapAprs').checked=true;MAP.redrawAll();MAP.map.setView([47.5,-122.7],17,{animate:false})}"); pb.wait_for_timeout(500); eb("()=>MAP.marks['obj:OWN ONE'].openPopup()"); roll(pb, 'det'); txt = lambda: eb("()=>($('.leaflet-popup-content .pp-g')||{}).innerText||''")
         wait(lambda: 'To APRS' in txt() and 'Unit ma' in txt() and 'W7TST-10' in txt() and 'every 10 min' in txt(), 'no To APRS line: ' + txt()); eb("()=>MAP.map.closePopup()")
         # the shared map and the Roku have it all too, the pilot included
         sh = mb.api('/api/share', {'action': 'set', 'on': True, 'port': free()}); its = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{sh['port']}/items.json?pin={sh['pin']}", timeout=20).read())['items']; ids = {x['id'] for x in its}; pl = [x for x in its if x['id'] == 'pilot:DRONE12345']
@@ -1851,7 +1857,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
             q = y.page(browser); e_ = lambda s, arg=None: ev(s, arg, q); wait(lambda: len([o for o in y.api('/api/links?aprs=1')['items'] if not o.get('me')]) == 2, 'the other one does not know who sends them', 60)
             e_("()=>go('map')"); wait(lambda: e_("()=>!!(MAP.map&&MAP.ents['obj:Fire Test']&&MAP.ents['obj:Fire Two'])"), 'not on the map', 40); e_("()=>{$('#mapAprs').checked=true;MAP.redrawAll();MAP.map.setView([47.6,-122.6],15,{animate:false})}"); q.wait_for_timeout(500)
             e_("()=>MAP.marks['obj:Fire Test'].openPopup()"); wait(lambda: q.locator('.leaflet-popup [data-fremove]').count() == 1, 'no Remove everywhere'); assert q.locator('.leaflet-popup [data-objkill]').count() == 0, 'Kill too, which the next beacon would undo'
-            q.click('.leaflet-popup [data-fremove]'); q.keyboard.press('Enter'); wait(lambda: names() == ['Fire Two'], lambda: f'still sent: {names()}', 30); wait(lambda: e_("()=>{const o=MAP.ents['obj:Fire Test'];return !o||!!o.dead}"), 'still on the map', 30)
+            roll(q, 'act'); q.click('.leaflet-popup [data-fremove]'); q.keyboard.press('Enter'); wait(lambda: names() == ['Fire Two'], lambda: f'still sent: {names()}', 30); wait(lambda: e_("()=>{const o=MAP.ents['obj:Fire Test'];return !o||!!o.dead}"), 'still on the map', 30)
             # a window that still offers Kill gets the same
             r = y.api('/api/objects', {'killName': 'Fire Two', 'lat': 47.62, 'lon': -122.6, 'sym': '/:', 'from': 'W7TST-4', 'via': 'rf'}); assert r.get('routed') == 'Unit p', r; wait(lambda: names() == [], lambda: f'still sent: {names()}', 30); q.close()
         finally:
@@ -1870,7 +1876,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
             wait(lambda: len([o for o in y.api('/api/links?aprs=1')['items'] if not o.get('me')]) == 2, 'the other one does not know who sends them', 60); e_("()=>{$('#mapAprs').checked=true;MAP.redrawAll();MAP.map.setView([47.61,-122.6],14,{animate:false})}")
             for n in ('FIRE BOX', 'EVAC'):
                 k = 'obj:' + n; wait(lambda: e_("k=>!!DRAW.shapes[k]", k), 'no shape for ' + n, 40); e_("k=>{MAP.map.setView(MAP.marks[k].getLatLng(),17,{animate:false});MAP.marks[k].openPopup()}", k)
-                wait(lambda: q.locator('.leaflet-popup [data-fremove]').count() == 1, 'no Remove everywhere for ' + n); q.click('.leaflet-popup [data-fremove]'); q.keyboard.press('Enter')
+                wait(lambda: q.locator('.leaflet-popup [data-fremove]').count() == 1, 'no Remove everywhere for ' + n); roll(q, 'act'); q.click('.leaflet-popup [data-fremove]'); q.keyboard.press('Enter')
                 wait(lambda: n not in names(), lambda: f'still sent: {names()}', 30); wait(lambda: not e_("k=>!!DRAW.shapes[k]", k), 'the shape of ' + n + ' is still on the map', 30)
             q.close()
         finally:
@@ -1945,6 +1951,60 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         finally:
             for c in (x, y): c.stop(); c.log.close()
             web.shutdown()
+
+    @check('ships sent to APRS: medical and fireboats too, ferries not, at a smart rate, and one at its berth is kept through a gap')
+    def _():
+        import re as rx
+        srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(5); got = []; net = socket.socket(); net.bind(('127.0.0.1', 0)); net.listen(5); on = {'v': True}
+        ship = lambda m, la, sog, cog=900: nmea(bits([(1, 6), (0, 2), (m, 30), (0, 4), (0, 8), (sog, 10), (0, 1), (int(-122.6 * 600000), 28), (int(la * 600000), 27), (cog, 12), (90, 9), (10, 6), (0, 25)]))
+        def feed():
+            while True:
+                try: s = net.accept()[0]
+                except OSError: return
+                try:
+                    while True:
+                        if on['v']:
+                            for m, la, sog in ((367816000, 47.60, 0), (338000020, 47.61, 200), (366709770, 47.62, 150), (367000001, 47.63, 100), (367000002, 47.64, 0)):
+                                for l in ship(m, la, sog): s.sendall((l + '\r\n').encode())
+                        time.sleep(1)
+                except OSError: pass
+        def serve():
+            while True:
+                try: s = srv.accept()[0]
+                except OSError: return
+                try:
+                    f = s.makefile('rwb')
+                    for l in f:
+                        l = l.decode('utf-8', 'replace').strip(); got.append(l)
+                        if l.startswith('user '): f.write(f'# logresp {l.split()[1]} verified, server TEST\r\n'.encode()); f.flush()
+                except OSError: pass
+        for x in (feed, serve): threading.Thread(target=x, daemon=True).start()
+        old = {'on': True, 'via': 'is', 'every': 2, 'from': 'VE7TST-9', 'path': '', 'ships': True, 'wsf': True}      # as 3.96.0 saved it, at the rate it came with, ferries ticked
+        c = Copy('sb', 'VE7TST-9', {'aisSource': 'remote', 'aisHost': '127.0.0.1', 'aisPort': str(net.getsockname()[1]), 'aisProto': 'tcp', 'aisShow': 'true', 'shSendAuto': json.dumps(old), 'shRoles': '338000020 fire', 'shInfo': '338000020,MARINE 20,always,,fill\n367000002,CLINIC BOAT,always,hosp,always',
+                                   'quietFast': 'true', 'isTx': 'true', 'isPass': '12345', 'aprsis': 'true', 'aprsisServer': f'127.0.0.1:{srv.getsockname()[1]}', 'aprsisFilter': 'VE7TST-9|47.6|-122.6|50'}); copies.append(c)
+        lst = lambda: {x['hex']: x for x in c.api('/api/acsend')['list']}; kills = lambda: [l for l in got if rx.search(r';\S[^*_]{8}_', l)]
+        wait(lambda: len(lst()) == 3 and all(x.get('sent') for x in lst().values()), lambda: f'not sent: {lst()}', 60); l = lst(); assert set(l) == {'S:367816000', 'S:338000020', 'S:367000002'} and all(x['smart'] for x in l.values()), l
+        r = c.api('/api/acsend'); assert r['shipAuto']['smart'] and 'wsf' not in r['shipAuto'] and r['shipAuto']['on'] and 'Medical' in r['says']['S:367816000'] and 'Fireboat' in r['says']['S:338000020'], r
+        wait(lambda: lst()['S:338000020']['every'] == 4 and lst()['S:367816000']['every'] == 4, lambda: f'the rates: {lst()}', 30)      # 20 knots: every 3.9 minutes; at its berth: sent once, now 4, then 8, 16 and 30
+        # nothing heard: the moving one goes after 10 minutes (10 seconds here), the ones lying still stay for an hour, and aren't sent meanwhile
+        n = len([x for x in got if ';3678' in x or 'MERCY' in x]); on['v'] = False; wait(lambda: 'S:338000020' not in lst(), 'the moving one stayed', 40); time.sleep(12); assert set(lst()) == {'S:367816000', 'S:367000002'} and len(kills()) == 1, (lst(), kills())
+        on['v'] = True; time.sleep(12); assert lst()['S:367816000']['still'] >= 1, 'it began again'; on['v'] = False; wait(lambda: 'S:367816000' not in lst(), 'never removed', 100)
+        # the page: one switch and the smart rate; a rate that's chosen stays
+        q = c.page(browser); e_ = lambda s, arg=None: ev(s, arg, q); e_("()=>ACS.load()"); q.wait_for_timeout(500); assert e_("()=>[$('#shsEvery').value,$('#shsAuto').checked,!!$('#shsWsf'),$('#acsAutoEvery').value]") == ['0', True, False, '0']
+        c.api('/api/acsend', {'action': 'autoShips', 'on': True, 'via': 'is', 'every': 5, 'from': 'VE7TST-9', 'path': ''}); x = c.api('/api/acsend')['shipAuto']; assert x['every'] == 5 and not x['smart'], x; q.close(); srv.close(); net.close()
+
+    @check('cards: three buttons, and Events, Actions and Details rolled up the way they were left')
+    def _():
+        c = Copy('cd', 'W7TST-9', {}); copies.append(c); q = c.page(browser); e_ = lambda s, arg=None: ev(s, arg, q); c.api('/api/mapevents', {'action': 'event', 'name': 'Ridge Fire', 'color': '#FF7A59'})
+        e_("()=>{go('map')}"); wait(lambda: e_("()=>!!MAP.map&&EVT.evs.length===1"), 'no map or no event')
+        put = "()=>{const n=Date.now();MY.lat=47.58;MY.lon=-122.62;OREQ.onPub({name:'FIRE ONE',lat:47.6,lon:-122.6,sym:'/:',comment:'Test <b>fire</b>',pts:n,src:'K7ABC-4',open:true,by:'W7TST-2'});OREQ.onPub({name:'FIRE TWO',lat:47.61,lon:-122.6,sym:'/:',comment:'Two',pts:n,src:'K7ABC-4',open:true,by:'W7TST-2'});SHIPS.onEvent({ts:n,ships:[{mmsi:'367816000',name:'MERCY',type:35,lat:47.601,lon:-122.61,sog:0,cog:0,status:5,last:n}]});$('#mapFollow').checked=$('#mapCluster').checked=false;$('#mapAprs').checked=$('#mapShips').checked=true;MAP.redrawAll()}"
+        e_(put); q.wait_for_timeout(1000); show = lambda k: (e_("k=>{MAP.map.closePopup();MAP.map.setView([MAP.ents[k].lat+.004,MAP.ents[k].lon],14,{animate:false});MAP.marks[k].openPopup()}", k), q.wait_for_timeout(1200)); txt = lambda s: [x.strip() for x in q.locator('.leaflet-popup ' + s).all_inner_texts()]; openp = lambda: e_("()=>[...document.querySelectorAll('.leaflet-popup .pp-r[open]')].map(x=>x.dataset.ppr)")
+        show('obj:FIRE ONE'); assert txt('.pp-a.main .pp-b') == ['Follow', 'Edit', 'History'] and txt('.pp-r summary b') == ['Events', 'Actions', 'Details'] and openp() == [], (txt('.pp-a.main .pp-b'), openp()); assert 'Test <b>fire</b>' in txt('.pp-c')[0] and 'sent by K7ABC-4' in txt('.pp-s')[0] and not q.is_visible('.leaflet-popup [data-fremove]')
+        h = lambda: e_("()=>document.querySelector('.leaflet-popup').getBoundingClientRect().height"); h0 = h(); assert h0 < 330, h0
+        # opened by hand: the window grows and stays on the map, and the next object opens the same way; a ship has its own
+        roll(q, 'act'); wait(lambda: h() > h0 + 100, 'the window did not grow'); assert txt('.pp-a.more .pp-b')[-1] == 'Remove everywhere' and e_("()=>{const p=document.querySelector('.leaflet-popup').getBoundingClientRect(),m=$('#mapBox').getBoundingClientRect();return p.top>=m.top-1}"); roll(q, 'ev'); q.check('.leaflet-popup [data-evt]'); wait(lambda: 'Ridge Fire' in txt('.pp-r summary span')[0], 'the event is not in the heading'); assert openp() == ['obj:ev', 'obj:act'], openp()
+        show('obj:FIRE TWO'); assert openp() == ['obj:ev', 'obj:act'], openp(); show('sh:367816000'); assert openp() == [] and txt('.pp-a.main .pp-b')[1] == 'Send to APRS' and txt('.pp-say') == ['Moored'] and txt('.pp-badge') == ['Medical'], (openp(), txt('.pp-say'), txt('.pp-badge'))
+        q.reload(); q.wait_for_timeout(2500); e_("()=>go('map')"); wait(lambda: e_("()=>!!MAP.map"), 'no map'); q.wait_for_timeout(1500); e_(put); q.wait_for_timeout(1000); show('obj:FIRE ONE'); assert openp() == ['obj:ev', 'obj:act'], (openp(), e_("()=>localStorage['dws.cards']"), q.locator('.leaflet-popup').count()); q.locator('.leaflet-popup [data-ppr="obj:ev"] summary').focus(); q.keyboard.press('Enter'); q.wait_for_timeout(200); assert openp() == ['obj:act'], 'not with the keyboard'; q.close()
 
     @check('ship tags: added by MMSI, name or both, changed and removed in a list, and a line with all three is understood')
     def _():
@@ -2152,7 +2212,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
             run = E(x, action='event', id='', name='Harbor Run')['id']; sar = E(x, action='event', id='', name='Ridge search')['id']; assert len({e['color'] for e in E(x)['events']}) == 2, 'two events with one color'
             wait(lambda: len(E(y)['events']) == 2, 'events did not reach the linked copy', 60); px, pv = x.page(browser), y.page(browser)
             for p in (px, pv): wait(lambda: ev('()=>typeof MAP!=="undefined"', None, p), 'no page'); ev("()=>go('map')", None, p); wait(lambda: ev('()=>!!MAP.map', None, p), 'no map'); ev(put, None, p)
-            ev("()=>MAP.marks['W7AAA-9'].openPopup()", None, px); px.check('.leaflet-popup .pp-ev label:has-text("Harbor Run") input'); wait(lambda: E(y)['things'], 'a tick did not reach the linked copy'); wait(lambda: ev("()=>EVT.of('W7AAA-9').length", None, px) == 1, 'not ticked here'); px.check('.leaflet-popup .pp-ev label:has-text("Ridge search") input'); wait(lambda: ev("()=>EVT.of('W7AAA-9').length", None, pv) == 2, 'the second event is missing at the linked copy')
+            ev("()=>MAP.marks['W7AAA-9'].openPopup()", None, px); roll(px, 'ev'); px.check('.leaflet-popup .pp-ev label:has-text("Harbor Run") input'); wait(lambda: E(y)['things'], 'a tick did not reach the linked copy'); wait(lambda: ev("()=>EVT.of('W7AAA-9').length", None, px) == 1, 'not ticked here'); px.check('.leaflet-popup .pp-ev label:has-text("Ridge search") input'); wait(lambda: ev("()=>EVT.of('W7AAA-9').length", None, pv) == 2, 'the second event is missing at the linked copy')
             E(x, action='thing', key='W7BBB-9', event=sar, on=True, label='W7BBB-9'); ring = lambda p, k: ev("k=>{const r=EVT.rings[k];return r&&MAP.map.hasLayer(r)?r.getElement().firstChild.getAttribute('style'):''}", k, p)
             wait(lambda: ring(pv, 'W7BBB-9'), 'no circle at the linked copy'); cols = {e['id']: e['color'].lower() for e in E(x)['events']}; st = ring(px, 'W7AAA-9').lower(); assert 'conic' in st and ring(px, 'W7CCC-9') == '' and 'conic' not in ring(px, 'W7BBB-9'), st
             if os.environ.get('SHOT'): px.wait_for_timeout(500); px.screenshot(path=os.environ['SHOT'] + 'ev1.png')

@@ -948,6 +948,14 @@ Click anything on the map to open its window. Depending on what it is, you'll fi
 - **Flash lights:** turns a vehicle's light bar on or off by hand.
 - **Name and type:** your own name and type for a ship. See [Ships](#9-ships-ferries-buoys-and-lights).
 
+**What's on a card (3.97).** Click anything on the map for its card. On top: its name, what it is, what it says, its speed and heading, and when it was last heard. Below that are three buttons: **Follow**, the one used most for that kind of thing (**Edit**, **Send to APRS** or **Message**) and **History**. The rest is rolled up; click a heading to open it:
+
+- **Events** shows the events it's in, and has the ticks to change them.
+- **Actions** has the other buttons. **Remove everywhere** or **Kill** is the last one, in red.
+- **Details** has the rest of the facts, the APRS and repeater lines, and the symbol.
+
+A card opens the way you left the last one of its kind: objects, stations, ships and aircraft each have their own. Buoys and drones open with Details showing at first.
+
 Station and object windows show CommsUnit's drawing and the standard APRS symbol with its name and code, for example "APRS symbol: Police (/P)".
 
 ### Time rings
@@ -1262,7 +1270,7 @@ Aircraft squawking **7500** (hijack), **7600** (radio failure) or **7700** (emer
 **Send to APRS** in an aircraft's window sends it as an APRS object, named by its callsign or tail number, with course, speed and altitude.
 
 - **Owner (3.81):** the comment also says who owns it, such as "Washington State Patrol", then the model if there's room. It comes from the FAA registry, so download that first (**Configuration > Radios and feeds > Aircraft (ADS-B)**). Long names are shortened. Only agencies and companies are named, never a private person, and not a bank or trust that only holds the title. Without an owner to name, the comment has the model and "via ADS-B".
-- **How:** by radio, internet or both, every 1 to 10 minutes. It goes out early when the aircraft turns, climbs or changes speed a lot, but never more than once a minute.
+- **How:** by radio, internet or both, at the **Smart** rate (3.97) or every 1 to 10 minutes. Smart goes by speed: every minute and a half at 60 mph and faster, less often when slower, and every 10 minutes when slow. At any rate, it goes out early when the aircraft turns, climbs or changes speed a lot, but never more than once a minute, and a parked aircraft slows down step by step to every 30 minutes.
 - **On your map:** aircraft being sent show a blue **APRS** tag. CommsUnit's own copy is hidden, so you don't see the aircraft twice.
 - **Stopping:** **Stop sending to APRS** removes it from other stations' maps. It's also removed automatically when the aircraft has had no position for 3 minutes.
 - **Automatic sending:** optionally, under **Configuration > Radios and feeds > Aircraft (ADS-B)**, for every law enforcement, firefighting, medical and Coast Guard aircraft.
@@ -1333,11 +1341,11 @@ Tick **Ships** in the map's Marine panel to show them.
 - **Kitsap Transit fast ferries:** drawn as catamarans in their livery, with their blue in labels and the List window, and named **Kitsap Transit fast ferry** in their windows.
 - **Tags:**
   - Search and rescue vessels flash their hull orange and white, and law enforcement red and blue. Coast Guard ships don't flash, so their colors show.
-  - **Fireboats (3.79)** flash their hull red and amber, like fire aircraft, and have two water jets. AIS has no fireboat type, so CommsUnit can't tell by itself: click the ship, then **Name and type**, and pick **Fireboat**, or tag it `fire`. Fireboats aren't part of automatic sending to APRS.
+  - **Fireboats (3.79)** flash their hull red and amber, like fire aircraft, and have two water jets. AIS has no fireboat type, so CommsUnit can't tell by itself: click the ship, then **Name and type**, and pick **Fireboat**, or tag it `fire`. Fireboats are part of automatic sending to APRS (3.97).
   - Law enforcement boats and fireboats have a light bar that flashes: red and blue for law, red and white for fire. The hulls and light bars stay still when your computer is set to reduce motion.
   - **Highlight** gives a ship yellow rings.
   - Add your own tags under **Configuration > Tags and names > Ships** (3.96): type the ship's **MMSI**, its **Vessel name** or both, pick a **Tag**, and press **Add**. It works for a ship that isn't on the map too. With both, the MMSI finds the ship, and the name becomes yours for it. The list below has **Change** and **Remove**. Tick **Keep on this station only** to keep one off linked CommsUnits.
-  - **Edit as text** has the same list as lines, for many at once: an MMSI or a name, then `highlight`, `cg`, `icebreaker`, `tender`, `law`, `fire`, `sar` or `ferry`. Tags shared with linked stations carry Coast Guard, not the kind.
+  - **Edit as text** has the same list as lines, for many at once: an MMSI or a name, then `highlight`, `cg`, `icebreaker`, `tender`, `law`, `fire`, `medical`, `sar` or `ferry`. Tags shared with linked stations carry Coast Guard, not the kind.
 
 ### Running lights
 
@@ -1377,9 +1385,10 @@ Washington State Ferries show their sidelights on the bridge at the front and a 
 
 **Send to APRS** in a ship's window sends it as an APRS object (ship or sailboat symbol, course and speed), by radio, internet or both.
 
-- **Removal:** it's removed from other maps when the ship hasn't been heard for 10 minutes, or when you stop it.
-- **Slower updates when still:** ships at anchor or tied up are sent less often.
-- **Automatic sending:** under **Configuration > Radios and feeds > Ships (AIS)**, for Coast Guard, law and SAR vessels, and Washington State Ferries.
+- **Smart rate (3.97):** every 4 minutes at 20 knots, every 10 when slow, and early after a turn or a change of speed, at most once a minute.
+- **Slower updates when still:** a ship at anchor or tied up slows down to every 2, 4, 8, 16 and then 30 minutes.
+- **Removal:** it's removed from other maps when the ship hasn't been heard for 10 minutes, or when you stop it. One that was lying still is kept for an hour (3.97), so a gap in reception doesn't start it over. Nothing is sent while it isn't heard.
+- **Automatic sending:** under **Configuration > Radios and feeds > Ships (AIS)**, for Coast Guard, law enforcement, search and rescue and medical ships, and fireboats (3.97). Medical ships are those that report medical transport, the Navy's hospital ships Mercy and Comfort, and any you tag or set as medical. Ferries aren't sent automatically; use **Send to APRS** in a ferry's window. At most 10 aircraft and ships are sent at once.
 
 ### Buoys and lights
 

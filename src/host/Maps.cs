@@ -1458,6 +1458,8 @@ namespace CommsUnit
             if (Map("cgMmsi", mmsi ?? "") != null || System.Text.RegularExpressions.Regex.IsMatch(n, @"^USCG|COAST ?GUARD|^CG ?\d{3,}")) return true;
             return System.Text.RegularExpressions.Regex.IsMatch(n, @"^CGC?\b[ .-]*[A-Z]") && (type <= 0 || type == 35 || type == 55 || type >= 90 || Map("cgClass", CgBare(n)) != null);
         }
+        // A ship that says it's medical transport, or the Navy's hospital ships
+        public static bool IsHosp(string mmsi, string n, int t) { return t == 58 || mmsi == "367816000" || (System.Text.RegularExpressions.Regex.IsMatch(n, @"^(USNS )?(MERCY|COMFORT)\b") && (t == 35 || n.StartsWith("USNS"))); }
         static string CgBare(string n) { return System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(n, @"\s+", " "), @"^((USCGC?|CGC?|COAST ?GUARD)\b[ ./-]*)+", "").Trim(); }
         static string CgKind(string mmsi, string n)
         {
@@ -1482,9 +1484,9 @@ namespace CommsUnit
             if (mk != null) return mk;
             int t = v.Type;
             if (IsCg(v.Mmsi, n, t) || Ais.ShipTag(v.Mmsi, n) == "cg") return CgKind(v.Mmsi, n);
-            var tag = Ais.ShipTag(v.Mmsi, n); if (tag == "fire" || tag == "law" || tag == "sar") return tag;
+            var tag = Ais.ShipTag(v.Mmsi, n); if (tag == "fire" || tag == "law" || tag == "sar") return tag; if (tag == "med") return "hosp";
             if (t == 55) return "law"; if (t == 51) return "sar";
-            if (t == 58 || v.Mmsi == "367816000" || (System.Text.RegularExpressions.Regex.IsMatch(n, @"^(USNS )?(MERCY|COMFORT)\b") && (t == 35 || n.StartsWith("USNS")))) return "hosp";   // hospital ship
+            if (IsHosp(v.Mmsi, n, t)) return "hosp";
             if (t == 36 || v.Status == 8) return "sail";
             if (t >= 70 && t < 80) return "cargo"; if (t >= 80 && t < 90) return "tanker"; if (t >= 60 && t < 70) return "pass";
             if (t == 52 || t == 31 || t == 32) return "tug"; if (t == 30) return "fish"; if (t == 37) return "pleasure";

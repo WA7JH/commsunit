@@ -130,7 +130,7 @@ const LH = {
       if (ts === +el.dataset.ts) return;
       el.dataset.ts = ts; el.lastChild.textContent = this.at(ts);
       const pp = el.closest('.pp'), t = document.createElement('template'); try { t.innerHTML = MAP.popup(e); } catch(x){ return; }
-      ['.pp-g', '.wxp'].forEach(q => { const a = pp.querySelector(q), b = t.content.querySelector(q); if (a && b && a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; });
+      ['.pp-g', '.wxp', '.pp-say', '.pp-top>.pp-u'].forEach(q => { const a = pp.querySelector(q), b = t.content.querySelector(q); if (a && b && a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; });
     });
   }
 };
