@@ -147,16 +147,18 @@
         <p class="hint" style="margin-top:0">The CommsUnit Map channel shows this map on a Roku. Remote: arrows move, fast forward and rewind zoom, OK goes home, Play/Pause (or ✱) chooses what to show (dark map, labels, APRS, aircraft, ships, buoys and lights, drawings, animations).</p>
         <ol class="small" style="margin:0 0 10px;padding-left:20px;line-height:1.6">
           <li>On the Roku remote press <b>Home</b> three times, <b>Up</b> twice, then <b>Right, Left, Right, Left, Right</b>. Choose <b>Enable installer and restart</b>, agree, and set a developer password.</li>
-          <li>Find the Roku's IP address: <b>Settings &gt; Network &gt; About</b>.</li>
-          <li>Type both below and click <b>Install on Roku</b>. CommsUnit Map opens on the TV, and stays on the Roku's home screen.</li>
+          <li>Press <b>Find Rokus</b> and pick yours. If it isn't found, type its IP address: on the Roku, <b>Settings &gt; Network &gt; About</b>.</li>
+          <li>Type the developer password and click <b>Install on Roku</b>. CommsUnit Map opens on the TV, and stays on the Roku's home screen.</li>
         </ol>
         <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
           <label class="small">Roku IP address<br><input id="rkIp" placeholder="192.168.1.50" style="width:10em"></label>
+          <button class="btn sm" id="rkFind" type="button">Find Rokus</button>
           <label class="small">Developer password<br><input id="rkPw" type="password" autocomplete="off" style="width:10em"></label>
           <label class="small">The Roku reads the map from<br><select id="rkHost" style="max-width:18em"></select></label>
           <button class="btn sm primary" id="rkGo" type="button">Install on Roku</button>
           <a class="btn sm ghost" id="rkZip" href="#" download="commsunit-map-roku.zip">Download the channel</a>
         </div>
+        <div id="rkFound" aria-live="polite" style="margin-top:8px"></div>
         <p class="hint" style="margin-top:8px">The channel has this computer's address and the map PIN built in. After a new PIN or port, install it again.</p>
       </div>
       <div class="panel" id="updPanel">
@@ -339,8 +341,19 @@
     <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
     <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
     <h3 style="margin:20px 0 0;font-size:15px">Ships</h3>
-    <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), icebreaker or tender (a Coast Guard icebreaker or buoy tender, in its own colors), law, fire (a fireboat), sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div>
+    <form id="shTagForm" class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px" autocomplete="off">
+      <label class="small">MMSI<br><input id="shTagMmsi" class="mono" inputmode="numeric" maxlength="9" placeholder="338000001" style="width:9em" data-nosave></label>
+      <label class="small">Vessel name<br><input id="shTagName" maxlength="30" placeholder="Either one, or both" style="width:16em" data-nosave></label>
+      <label class="small">Tag<br><select id="shTagWord" data-nosave></select></label>
+      <label class="check small" style="padding-bottom:9px"><input type="checkbox" id="shTagPriv" data-nosave> Keep on this station only</label>
+      <button class="btn sm primary" type="submit" id="shTagAdd">Add</button><button class="btn sm ghost" type="button" id="shTagNo" hidden>Cancel</button>
+    </form>
+    <div class="state bad" id="shTagE" role="alert" style="margin-top:6px"></div>
+    <div id="shTagList" style="margin-top:8px"></div>
+    <p class="hint" style="margin:6px 0 0">It works for a ship that isn't on the map, too. With both, the MMSI finds the ship and the name becomes yours for it. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law enforcement and search and rescue count for automatic sending to APRS.</p>
+    <details class="more" id="shTagText" style="margin-top:8px"><summary>Edit as text</summary>
+      <div class="field" style="margin-top:8px"><label class="l" for="shRoles">One ship per line: its MMSI or name, then the tag</label><textarea id="shRoles" rows="4" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">Tags: highlight, cg, icebreaker, tender, law, fire, sar or ferry. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
+      <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div></details>
     <h3 style="margin:20px 0 0;font-size:15px">Ship names and types</h3>
     <div class="field" style="margin-top:12px"><span class="l">Set with Name and type in a ship's window, here or at a linked CommsUnit</span><div id="shInfoList"></div></div>
     <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The list below has names and types set with the Name and type button in a ship's window, which can also win over AIS.</span></div>

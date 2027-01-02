@@ -573,6 +573,42 @@ namespace CommsUnit
             if (r == "police" || r == "law") return "law"; if (r == "fire" || r == "fireboat") return "fire"; if (r == "sar" || r == "rescue") return "sar"; if (r == "ferry" || r == "wsf") return "wsf";
             return null;
         }
+        // 3.96.0: the form under Tags and names. A ship goes by its MMSI, or by its name when that's all there is. With both, the name is
+        // kept as your name for it, the same as with Name and type.
+        static string LineKey(string raw) { bool pv; var l = Links.StripPrivate((raw ?? "").Trim(), out pv).Trim(); if (l.StartsWith("#")) return null; int sp = l.LastIndexOfAny(new[] { ' ', '\t', ',' }); return sp < 1 ? l.ToUpperInvariant() : l.Substring(0, sp).Trim().TrimEnd(',').ToUpperInvariant(); }
+        static string TagName(string s) { s = System.Text.RegularExpressions.Regex.Replace(s ?? "", @"[,\s]+", " ").Trim().ToUpperInvariant(); return s.Length > 30 ? s.Substring(0, 30).Trim() : s; }
+        public static void UntagShip(string key)
+        {
+            key = (key ?? "").Trim(); Settings.Set("shRoles", string.Join("\n", (Settings.Get("shRoles") ?? "").Split('\n').Select(x => x.TrimEnd('\r')).Where(x => x.Trim().Length > 0 && !key.Equals(LineKey(x), StringComparison.OrdinalIgnoreCase) && !key.Equals(x.Trim(), StringComparison.OrdinalIgnoreCase))));
+        }
+        public static void TagShip(string mmsi, string name, string word, bool priv, string was)
+        {
+            mmsi = (mmsi ?? "").Trim(); name = TagName(name); word = (word ?? "").Trim().ToLowerInvariant();
+            if (mmsi.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(mmsi, @"^\d{9}$")) throw new Exception("An MMSI is 9 digits.");
+            if (mmsi.Length == 0 && name.Length == 0) throw new Exception("Type the ship's MMSI, its name, or both."); if (NormRole(word) == null) throw new Exception("Pick a tag.");
+            string key = mmsi.Length > 0 ? mmsi : name; if (!string.IsNullOrEmpty(was)) UntagShip(was); UntagShip(key);
+            var have = Settings.Get("shRoles") ?? ""; Settings.Set("shRoles", (have.Length > 0 ? have + "\n" : "") + key + " " + word + (priv ? " private" : ""));
+            if (mmsi.Length > 0 && name.Length > 0) NameIt(mmsi, name, priv);
+        }
+        static void NameIt(string mmsi, string name, bool priv)
+        {
+            var m = OwnMine(mmsi); if (m != null && m.Name == name) return; if (m == null && MineOf(mmsi) != null && MineOf(mmsi).Name == name) return;
+            SetMine(mmsi, new Mine { Name = name, NameAlways = true, Kind = m == null ? "" : m.Kind, KindAlways = m != null && m.KindAlways, Private = m == null ? priv : m.Private });
+            Renamed(); Links.TagsSoon(); Events.Publish(new Dictionary<string, object> { { "type", "shMine" }, { "mine", MineInfo(mmsi) } });
+        }
+        // "338561673 BFD Marine 20 fire" matched no ship, and nothing said so: it's the MMSI, its name and its tag
+        static readonly object tidyGate = new object(); static bool tidied; public static void TidyOnce() { lock (tidyGate) { if (tidied) return; tidied = true; try { TidyTags(); } catch (Exception qx) { Noticed.Note(qx); } } }
+        public static void TidyTags()
+        {
+            var text = Settings.Get("shRoles") ?? ""; var names = new List<KeyValuePair<string, string>>(); var secret = new HashSet<string>();
+            var l = text.Split('\n').Select(x => x.TrimEnd('\r')).Select(x =>
+            {
+                bool pv; var t = Links.StripPrivate(x.Trim(), out pv).Trim(); var m = System.Text.RegularExpressions.Regex.Match(t, @"^(\d{9})[\s,]+(\S.*?)[\s,]+([^\s,]+)$"); if (!m.Success || NormRole(m.Groups[3].Value) == null) return x;
+                string id = m.Groups[1].Value; if (OwnMine(id) == null || OwnMine(id).Name.Length == 0) { names.Add(new KeyValuePair<string, string>(id, TagName(m.Groups[2].Value))); if (pv) secret.Add(id); } return id + " " + m.Groups[3].Value.ToLowerInvariant() + (pv ? " private" : "");
+            }).ToList();
+            var now = string.Join("\n", l); if (now != text) { Settings.Set("shRoles", now); foreach (var n in names) NameIt(n.Key, n.Value, secret.Contains(n.Key)); }
+        }
+        public static Dictionary<string, object> TagsSaved() { Links.TagsSoon(); return new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" }, { "info", Settings.Get("shInfo") ?? "" }, { "names", Settings.Get("shNames") ?? "" } }; }
         // The Highlight button: add or remove one ship's line.
         public static void SetShipTag(string mmsi, string role)
         {

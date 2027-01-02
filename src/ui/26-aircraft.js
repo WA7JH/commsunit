@@ -674,7 +674,7 @@ document.addEventListener('click', async ev => {
   if (shl && !(MAP.ents['sh:'+shl.dataset.shhl] && SHTAGS.of(MAP.ents['sh:'+shl.dataset.shhl]) === 'hl')) { ev.preventDefault(); const k = 'sh:' + shl.dataset.shhl; HL.set(k, !HL.has(k)); return; }
   if (shl) {
     ev.preventDefault(); const mm = shl.dataset.shhl, e = MAP.ents['sh:'+mm], on = !(e && SHTAGS.of(e) === 'hl');   // a highlight from your own ship tags: change the tag list
-    try { const r = await api('/api/ais', {tagMmsi:mm, tagRole:on ? 'hl' : ''}); SHTAGS.set(r.roles); if ($('#shRoles')) $('#shRoles').value = r.roles;
+    try { const r = await api('/api/ais', {tagMmsi:mm, tagRole:on ? 'hl' : ''}); SHTAG.set(r.roles);
       if (e) { MAP.draw(e); const m = MAP.marks[e.key]; if (m && m.isPopupOpen()) m.setPopupContent(MAP.popup(e)); } toast(on ? 'Highlighted. It stays highlighted until you remove it.' : 'Highlight removed.'); }
     catch(err){ toast(err.message, true); }
     return;

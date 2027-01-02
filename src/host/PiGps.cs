@@ -134,6 +134,27 @@ namespace CommsUnit
             }
         }
         public static Dictionary<string, object> Sky() { lock (gate) return new Dictionary<string, object> { { "now", Jobs.Now() }, { "mins", mins }, { "known", known }, { "blocked", blocked }, { "shots", shots } }; }
+        // 3.96.0: passed on to linked CommsUnits, when this computer has no GPS of its own. "pi" says whose it is: its place is where the
+        // Pi is, so a map doesn't take it for this station's unless "here" says that's how it's used.
+        public static bool Shared { get { lock (gate) return On && okAt != 0 && Mono.Ms - okAt < 60000 && state != "none"; } }
+        public static void ForLinks(Dictionary<string, object> d)
+        {
+            if (!Shared) return;
+            lock (gate)
+            {
+                bool f = fix && Mono.Ms - okAt < 30000; d["has"] = true; d["pi"] = true; d["here"] = Settings.Get("gpsPosFrom") == Id; d["fix"] = f; d["mode"] = f ? mode : 0; d["sats"] = f ? inUse : 0; d["spd"] = f ? Math.Round(spd, 1) : 0.0; d["crs"] = Math.Round(crs); d["lat"] = O(posLat, 6); d["lon"] = O(posLon, 6);
+                d["sky"] = string.Join(";", sats.Cast<Dictionary<string, object>>().Select(s => s["s"] + "" + s["n"] + " " + s["el"] + " " + s["az"] + " " + s["db"] + " " + ((bool)s["use"] ? 1 : 0)));
+            }
+        }
+        // Its last 3 hours of satellites, the way GpsSky.ForLink sends this computer's own
+        public static Dictionary<string, object> ForLink(long since)
+        {
+            lock (gate)
+            {
+                var t = string.Join("\n", shots.Cast<Dictionary<string, object>>().Where(x => (long)x["t"] > since).Select(x => x["t"] + "|" + x["m"] + "|" + string.Join(";", ((List<object>)x["s"]).Cast<object[]>().Select(s => string.Join(" ", s)))));
+                return new Dictionary<string, object> { { "now", Jobs.Now() }, { "mins", mins }, { "known", known }, { "blocked", blocked }, { "shots", GpsSky.Zip(t) } };
+            }
+        }
         // For the station's own place, only when that was chosen. Without a fix, the last good place, standing still.
         public static Dictionary<string, object> Where()
         {

@@ -314,6 +314,7 @@ namespace CommsUnit
         {
             string src; double o = Best(out src); var d = new Dictionary<string, object> { { "clk", double.IsNaN(o) ? null : (object)Math.Round(o) }, { "clkSrc", src == "this GPS" ? "own" : src }, { "clkSet", SetClock }, { "time", src == TrueTime.Internet || src == TrueTime.Pi } };
             lock (gate) { d["has"] = On && Share; if (On && Share) { bool f = HasFix; d["fix"] = f; d["mode"] = mode; d["sats"] = inUse; d["spd"] = f && spd >= 2 ? Math.Round(spd, 1) : 0.0; d["crs"] = Math.Round(crs); if (ShareTime && f) d["time"] = true; d["lat"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLat, 6); d["lon"] = double.IsNaN(posLat) ? null : (object)Math.Round(posLon, 6); d["sky"] = SkyText(); } }
+            if (!On && Share) PiGps.ForLinks(d);   // 3.96.0: no GPS here, but one on a Pi
             return d;
         }
         // 3.76.0: the satellites, short enough for the link: "G5 71 40 46 1;..." is GPS 5, 71 degrees up, bearing 40, 46 dB, in use

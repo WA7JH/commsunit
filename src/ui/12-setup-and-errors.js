@@ -378,7 +378,7 @@ async function findLocation(q, outEl, pick){
   } catch(e){ outEl.innerHTML = `<p class="hint" style="margin-top:6px;color:var(--red)">${esc(e.message)}</p>`; }
 }
 $('#bFindGo').onclick = () => findLocation($('#bFind').value, $('#bFindOut'), (la, lo, label) => {
-  $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5); if (!$('#cBcnOn').checked) $('#cBcnOn').checked = true;
+  GPSREAD(); $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5); if (!$('#cBcnOn').checked) $('#cBcnOn').checked = true;
   formToText(); CF.text = setLocationTag(CF.text, la, lo); $('#cfText').value = CF.text; cfDirty();
   toast(label ? 'Location set: '+label.split(',').slice(0,2).join(',') : 'Location set');
 });
@@ -410,7 +410,7 @@ const PICK = {
   use(){
     if (!this.ll) return; const la = this.ll.lat, lo = this.ll.lng;
     if (this.onUse) { $('#pickDlg').close(); this.onUse(la, lo); return; }
-    $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5); if (!$('#cBcnOn').checked) $('#cBcnOn').checked = true;
+    GPSREAD(); $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5); if (!$('#cBcnOn').checked) $('#cBcnOn').checked = true;
     formToText(); CF.text = setLocationTag(CF.text, la, lo); $('#cfText').value = CF.text; cfDirty();
     $('#pickDlg').close(); toast('Position set: ' + la.toFixed(5) + ', ' + lo.toFixed(5) + ' (' + toGrid(la, lo) + '). Save to keep it.');
   }

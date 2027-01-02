@@ -1890,6 +1890,97 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         q.click('[data-geoedit]'); e_("()=>GEO.startPick('poly')"); e_("()=>{for(const p of [[47.5,-122.7],[47.7,-122.7],[47.7,-122.5]])MAP.map.fire('click',{latlng:L.latLng(p)})}"); q.click('#geoPickDone')
         assert vis() == ['gPoly', 'geoFootEdit', 'geoDel'] and '3 points' in q.inner_text('#gPoly'), vis(); q.click('#geoSave'); wait(lambda: lines() == [1, 2], lambda: f'the drawn area is not shown: {lines()}'); q.close()
 
+    @check('linked copies: a shared geofence shows on the other map, follows its changes, and alerts there only when that is chosen')
+    def _():
+        import base64; port = {'p': free(), 'q': free()}; lid = {'p': 'e5' * 8, 'q': 'f6' * 8}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode()
+        cfg = lambda n, m: {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}])}
+        x, y = Copy('gsp', 'W7TST-2', cfg('p', 'q')), Copy('gsq', 'W7TST-4', cfg('q', 'p')); far = lambda: {f['name']: f for f in y.api('/api/geofences')['linked']}
+        try:
+            px, q = x.page(browser), y.page(browser); ex = lambda s, arg=None: ev(s, arg, px); e_ = lambda s, arg=None: ev(s, arg, q); wait(lambda: ex("()=>!!MAP.map||(go('map'),false)") and e_("()=>!!MAP.map||(go('map'),false)"), 'no map')
+            wait(lambda: any(p['state'] == 'connected' for p in y.api('/api/links')['peers']), 'not linked', 60); ex("()=>GEO.load()"); px.wait_for_timeout(500)
+            # made in the window: sharing is on at first at a linked station; one that isn't shared stays here
+            circ = lambda n, **o: x.api('/api/geofences', {'action': 'save', 'fence': {'id': '', 'name': n, 'kind': 'circle', 'lat': 47.6, 'lon': -122.6, 'r': 2000, 'kinds': 'so', 'onEnter': True, 'onLeave': True, 'dwell': 0, 'sound': True, 'linked': False, 'aprs': 'W7TST-9', 'who': '', **o}})
+            ex("()=>{GEO.open();$('#geoNew').click()}"); assert px.is_checked('#gShared') and px.is_visible('#gShared'), 'sharing is not offered'; ex("()=>{GEO.cur.lat=47.6;GEO.cur.lon=-122.6;$('#gR').value='1.5';$('#gkO').checked=true}"); px.fill('#geoNameIn', 'Shelter'); px.click('#geoSave'); wait(lambda: 'shared with linked' in px.inner_text('#geoList'), 'not saved as shared')
+            circ('Mine only'); wait(lambda: 'Shelter' in far(), lambda: f'did not come: {far()}', 30); time.sleep(2); assert list(far()) == ['Shelter'] and not far()['Shelter']['alert'] and 'aprs' not in far()['Shelter'] and not y.api('/api/geofences')['fences'], far()
+            names = lambda: e_("()=>{const r=[];GEO.layer&&GEO.layer.eachLayer(l=>{if(l.options.icon)r.push(l.options.icon.options.html.replace(/<[^>]+>/g,''))});return r}"); wait(lambda: names() == ['Shelter (Unit p)'], lambda: f'not on its map: {names()}', 20)
+            e_("()=>GEO.open()"); assert 'From Unit p' in q.inner_text('#geoList') and q.locator('[data-geoedit]').count() == 0, q.inner_text('#geoList'); e_("()=>{MAP.map.setView([40,-100],5,{animate:false})}"); q.click('[data-geoshow]'); wait(lambda: e_("()=>MAP.map.getBounds().contains([47.6,-122.6])"), 'Show did not go there')
+            # no alert until it's turned on; then only here, and nothing goes out from here
+            rf = lambda la: y.api('/api/links', {'action': 'testRf', 'line': f'[0.1] W7ST-9>APDW18:;RUNNER   *232126z{la}N/12236.00WhGo'}); log = lambda: [a['text'] for a in y.api('/api/geofences')['log']]
+            rf('4800.00'); time.sleep(11); rf('4736.00'); time.sleep(12); assert not log(), log()
+            rf('4800.00'); time.sleep(11); e_("()=>GEO.open()"); q.check('[data-geoalert]'); wait(lambda: far()['Shelter']['alert'], 'not turned on'); time.sleep(11); rf('4736.00'); wait(lambda: log() == ['RUNNER entered Shelter'], lambda: f'no alert: {log()}', 30)
+            # a change follows and keeps the choice; taking it back takes it off; a page can't change another station's
+            f = [f for f in x.api('/api/geofences')['fences'] if f['name'] == 'Shelter'][0]; x.api('/api/geofences', {'action': 'save', 'fence': {**f, 'name': 'Shelter B', 'r': 3000}}); wait(lambda: 'Shelter B' in far() and far()['Shelter B']['r'] == 3000 and far()['Shelter B']['alert'] and len(far()) == 1, lambda: f'the change did not come: {far()}', 30)
+            x.api('/api/geofences', {'action': 'save', 'fence': {**f, 'shared': False}}); wait(lambda: not far(), 'still shared', 30); x.api('/api/geofences', {'action': 'save', 'fence': f}); wait(lambda: 'Shelter' in far(), 'did not come back', 30); x.api('/api/geofences', {'action': 'delete', 'id': f['id']}); wait(lambda: not far() and names() == [], 'not removed', 30); q.close(); px.close()
+        finally:
+            for c in (x, y): c.stop(); c.log.close()
+
+    @check("GPS: Basics lists every GPS known, a Pi's goes on to linked copies, and what was read is not left standing")
+    def _():
+        import http.server
+        pi = {'fix': True}
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                now = time.time(); n = int(now * 1000)
+                d = {'state': 'ok', 'detail': '', 'name': 'u-blox', 'fix': pi['fix'], 'mode': 3, 'inUse': 2, 'lat': 47.7012, 'lon': -122.5011, 'alt': 100.0, 'hdop': 1.0, 'spd': 0, 'crs': 0.0, 'utc': now, 'sats': [{'s': 'G', 'n': i, 'el': 40, 'az': 90 * i, 'db': 30, 'use': True} for i in (1, 2, 3)]} if self.path == '/gps.json' else {'now': n, 'mins': 400, 'known': 30, 'blocked': [[180, 10]], 'shots': [{'t': n - i * 60000, 'm': 3, 's': [['G1', 40, 90, 30, 1]]} for i in range(5, -1, -1)]} if self.path == '/gps-sky.json' else None
+                if d is None: self.send_error(404); return
+                b = json.dumps(d).encode(); self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=web.serve_forever, daemon=True).start()
+        import base64; port = {'p': free(), 'q': free()}; lid = {'p': '1a' * 8, 'q': '2b' * 8}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode()
+        cfg = lambda n, m: {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}])}
+        x, y = Copy('ppp', 'W7TST-2', {**cfg('p', 'q'), 'skyharborPort': str(web.server_port), 'gpsPi': '127.0.0.1'}), Copy('ppq', 'W7TST-4', cfg('q', 'p')); peer = lambda: (y.api('/api/gpsfeed')['peers'] or [{}])[0].get('gps') or {}
+        try:
+            wait(lambda: x.api('/api/gpsfeed')['pi']['fix'], 'the Pi is not read'); wait(lambda: peer().get('pi') and peer().get('fix'), lambda: f'not passed on: {peer()}', 90); g = peer(); assert abs(g['lat'] - 47.7012) < 1e-6 and g['sats'] == 2 and not g['here'] and not g['time'], g
+            px, q = x.page(browser), y.page(browser); ex = lambda s, arg=None: ev(s, arg, px); e_ = lambda s, arg=None: ev(s, arg, q); opts = lambda e: e("()=>[...document.querySelectorAll('#bGps .gSrc option')].map(o=>o.textContent)")
+            # its sky at the linked one, marked as the Pi's, and not as where that station is
+            e_("()=>GPSF.load()"); wait(lambda: e_("()=>$('#chipSky').innerText").replace('\n', ' ') == '3D fix Sky Harbor at Unit p', lambda: e_("()=>$('#chipSky').innerText")); e_("()=>{go('setup');CFM.show('radio');CFM.openSection('GPS')}"); wait(lambda: e_("()=>SKY.hist&&SKY.hist.shots.length") == 6, 'its last hours did not come', 40); assert not q.is_visible('#gpsClockBox'); e_("()=>go('map')"); wait(lambda: e_("()=>!!MAP.map"), 'no map'); q.wait_for_timeout(700); assert e_("()=>Object.keys(GPSF.marks).length") == 0, 'the Pi shows as where the station is'
+            # Basics: what's known comes first, and reading it fills in the boxes
+            for e, pg, name in ((ex, px, 'Sky Harbor'), (e_, q, 'Sky Harbor at Unit p')):
+                e("()=>{GPSF.load();go('setup');CFM.show('basics')}"); wait(lambda: opts(e)[:1] == [name] and 'Windows location' in ' '.join(opts(e)), lambda: f'not listed: {opts(e)}'); assert not pg.is_visible('#bGps .gBaud')
+                pg.click('#bGps button'); wait(lambda: pg.input_value('#bLat') == '47.70120' and pg.input_value('#bLon') == '-122.50110', lambda: 'not filled in: ' + pg.input_value('#bLat')); said = pg.inner_text('#bGps .state'); assert 'Got it. ' + name in said and 'only if this computer is there too' in said, said
+                e("()=>{$('#bFind').value='47.5,-122.4';$('#bFindGo').click()}"); wait(lambda: pg.input_value('#bLat') == '47.50000', 'not looked up'); assert pg.inner_text('#bGps .state') == '', 'what was read before is still said'
+            pi['fix'] = False; wait(lambda: not x.api('/api/gpsfeed')['pi']['fix'], 'still a fix', 30); px.click('#bGps button'); wait(lambda: 'no fix right now' in px.inner_text('#bGps .state'), 'a place without a fix'); assert px.input_value('#bLat') == '47.50000'
+            # not shared any more
+            x.api('/api/gpsfeed', {'share': False}); wait(lambda: not peer().get('has'), 'still passed on', 90); px.close(); q.close()
+        finally:
+            for c in (x, y): c.stop(); c.log.close()
+            web.shutdown()
+
+    @check('ship tags: added by MMSI, name or both, changed and removed in a list, and a line with all three is understood')
+    def _():
+        c = Copy('st', 'W7TST-9', {'shRoles': '# mine\n366772990 highlight\n338561673 BFD Marine 20 fire\nwhat is this\nOTHER ONE sar private'}); copies.append(c); q = c.page(browser); e_ = lambda s, arg=None: ev(s, arg, q); ais = lambda: c.api('/api/ais'); rows = lambda: e_("()=>[...document.querySelectorAll('#shTagList tbody tr')].map(r=>[...r.cells].slice(0,-1).map(x=>x.innerText.replace(/\\s+/g,' ').trim()).join('|'))")
+        assert ais()['roles'].split('\n') == ['# mine', '366772990 highlight', '338561673 fire', 'what is this', 'OTHER ONE sar private'] and '338561673,BFD MARINE 20,always' in ais()['info'], (ais()['roles'], ais()['info'])
+        e_("()=>{go('setup');CFM.show('tags')}"); wait(lambda: len(rows()) == 4, lambda: f'the list: {rows()}'); r = rows(); assert r[0] == '366772990||Highlight' and r[1] == '338561673|BFD MARINE 20|Fireboat' and "isn't used" in r[2] and r[3] == '|OTHER ONE|Search and rescue This station only', r
+        add = lambda m, n, w: (q.fill('#shTagMmsi', m), q.fill('#shTagName', n), q.select_option('#shTagWord', w), q.click('#shTagAdd')); err = lambda: q.inner_text('#shTagE')
+        add('', '', 'law'); wait(lambda: 'its name, or both' in err(), 'nothing said'); add('12345', '', 'law'); wait(lambda: '9 digits' in err(), 'a short MMSI'); add('338000001', '', ''); wait(lambda: 'Pick a tag' in err(), 'no tag')
+        add('338000001', 'Harbor, Patrol', 'law'); wait(lambda: '338000001|HARBOR PATROL|Law enforcement' in rows(), lambda: str(rows())); add('', 'Kitsap Sheriff', 'law'); wait(lambda: '|KITSAP SHERIFF|Law enforcement' in rows(), lambda: str(rows())); add('338000002', '', 'icebreaker'); wait(lambda: '338000002||Coast Guard icebreaker' in rows(), lambda: str(rows())); assert q.input_value('#shTagMmsi') == '' and not q.is_visible('#shRoles')
+        # change one: its line is replaced, not doubled; remove one, and take that back
+        e_("()=>[...document.querySelectorAll('#shTagList tr')].find(r=>/KITSAP/.test(r.textContent)).querySelector('[data-shtag]').click()"); assert q.input_value('#shTagName') == 'KITSAP SHERIFF' and q.inner_text('#shTagAdd') == 'Save'; q.select_option('#shTagWord', 'sar'); q.click('#shTagAdd'); wait(lambda: 'KITSAP SHERIFF sar' in ais()['roles'] and 'SHERIFF law' not in ais()['roles'], ais()['roles'])
+        n = len(rows()); e_("()=>document.querySelector('[data-shuntag]').click()"); wait(lambda: '366772990' not in ais()['roles'] and len(rows()) == n - 1, 'not removed'); q.click('#toast button'); wait(lambda: '366772990 highlight' in ais()['roles'], 'Undo did nothing'); assert ais()['roles'].startswith('# mine'), 'the note line is gone'
+        # the text still works, and what it says is drawn
+        e_("()=>{$('#shTagText').open=true}"); q.fill('#shRoles', '338561673 fire\n338000009, Tug Nine, law'); q.click('#shRolesSave'); wait(lambda: rows() == ['338561673|BFD MARINE 20|Fireboat', '338000009|TUG NINE|Law enforcement'], lambda: str(rows())); assert e_("()=>[SHTAGS.of({mmsi:'338561673'}),SHTAGS.of({mmsi:'338000009'})]") == ['fire', 'law']; q.close()
+
+    @check('Find Rokus: listed by name, and one with a new address is found again; and a KISS TNC does not gray out the gateway')
+    def _():
+        import http.server, socket
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self): b = b'<?xml version="1.0"?><device-info><user-device-name>Shack &amp; TV &lt;b&gt;</user-device-name><model-name>Roku Ultra</model-name><developer-enabled>false</developer-enabled></device-info>'; self.send_response(200 if self.path == '/query/device-info' else 404); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=web.serve_forever, daemon=True).start(); u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(('127.0.0.1', 0)); got = []; on = {'v': False}
+        def ssdp():
+            while True:
+                try: d, a = u.recvfrom(2000)
+                except OSError: return
+                got.append(d.decode())
+                if on['v']: u.sendto(f'HTTP/1.1 200 OK\r\nCache-Control: max-age=3600\r\nST: roku:ecp\r\nUSN: uuid:roku:ecp:TEST1\r\nLocation: http://10.9.9.9:{web.server_port}/\r\n\r\n'.encode(), a)
+        threading.Thread(target=ssdp, daemon=True).start()
+        c = Copy('rk', 'W7TST-9', {'rokuSearchPort': str(u.getsockname()[1]), 'tncType': 'kiss'}); copies.append(c); q = c.page(browser); e_ = lambda s, arg=None: ev(s, arg, q); e_("()=>{go('setup');CFM.show('computer');CFM.openSection('Share the map')}"); wait(lambda: e_("()=>!!$('#rkFind').offsetParent||(document.querySelectorAll('[data-cfg]').forEach(b=>/computer/i.test(b.textContent)&&b.click()),$('#sharePanel').classList.remove('cfg-rolled'),false)"), 'the section is not open')
+        q.click('#rkFind'); wait(lambda: 'No Roku answered' in q.inner_text('#rkFound'), 'nothing said when none is found', 20); assert 'ST: roku:ecp' in got[0] and 'M-SEARCH' in got[0]
+        on['v'] = True; q.click('#rkFind'); wait(lambda: 'Shack & TV <b>' in q.inner_text('#rkFound'), lambda: q.inner_text('#rkFound'), 20); t = q.inner_text('#rkFound'); assert 'Roku Ultra' in t and '127.0.0.1' in t and 'developer mode is off' in t and '10.9.9.9' not in t, t
+        q.click('#rkFound [data-rk]'); wait(lambda: q.input_value('#rkIp') == '127.0.0.1' and c.api('/api/share')['roku'] == '127.0.0.1', 'not picked')
+        q.fill('#rkIp', '10.1.1.1'); q.click('#rkFind'); wait(lambda: q.input_value('#rkIp') == '127.0.0.1', 'its new address was not taken', 20)
+        e_("()=>{document.querySelector('[name=tncType][value=kiss]').checked=true;KTNC.vis()}"); assert e_("()=>['igPanel','digiPanel'].map(i=>$('#'+i).classList.contains('dimmed'))") == [False, False] and e_("()=>$$('#cfForm .panel.dimmed').length") > 0; q.close(); u.close(); web.shutdown()
+
     @check('linked copies: tags and names show who set them, and can be copied to your own list')
     def _():
         # ta hears everything and has tags; tb has no aircraft or ships of its own, as at a laptop that only links
@@ -1902,7 +1993,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         vis = lambda q: e("q=>{const x=document.querySelector(q);return !!x&&x.offsetParent!==null}", q)
         # Configuration: always there, with whose each one is, though this station has no ship section
         e("()=>{go('setup')}"); pb.wait_for_timeout(1500); e("()=>CFM.show('radio')"); pb.wait_for_timeout(300); assert not vis('#shPanel'), 'this copy has ships of its own'; e("()=>CFM.show('tags')"); pb.wait_for_timeout(1200); txt = e("()=>$('#tagPanel').innerText")
-        assert vis('#tagPanel') and vis('#acRoles') and vis('#shRoles') and 'DOC MAYNARD' in txt and txt.count('Unit ta') >= 5 and 'Copy all to mine' in txt, txt
+        assert vis('#tagPanel') and vis('#acRoles') and vis('#shTagForm') and 'DOC MAYNARD' in txt and txt.count('Unit ta') >= 5 and 'Copy all to mine' in txt, txt
         # the cards
         ship = lambda: e("m=>{const d=document.createElement('div');d.innerHTML=MAP.popup(MAP.ents['sh:'+m]);return [...d.querySelectorAll('dt')].map(x=>x.textContent+': '+x.nextSibling.textContent)}", SHIP); ac = lambda: e("()=>{const d=document.createElement('div');d.innerHTML=MAP.popup(MAP.ents['ac:A11111']);return [...d.querySelectorAll('dt')].map(x=>x.textContent+': '+x.nextSibling.textContent)}")
         assert {'Marked by: Unit ta Copy to mine', 'Named by: Unit ta Copy to mine'} <= set(ship()), ship(); assert 'Marked by: Unit ta Copy to mine' in ac(), ac()

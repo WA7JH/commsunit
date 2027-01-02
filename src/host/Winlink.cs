@@ -1596,10 +1596,10 @@ namespace CommsUnit
             // channel is busy; a hardware TNC can't tell.
             var v = vlink; bool tnc = mode == "packet" && (srcId == "aprs" ? KissTnc.Enabled : DataLinks.TncOf(srcId) != null);
             if (tnc || (v == null && mode != "packet")) { if (mode == "packet") { long h0 = LastHeard(gw); Add("me", h0 > 0 ? gw + " was last heard " + Ago(Mono.Ms - h0) + " ago." : gw + " hasn't been heard by this station today."); } return; }
-            int before = dcd, vb = 0; bool was = false; Add("me", "Checking the channel for " + seconds + " seconds…");
-            for (int i = 0; i < seconds * 10; i++) { if (quit()) return; if (v != null) { if (v.Busy && !was) vb++; was = v.Busy; } Thread.Sleep(100); }
+            int before = dcd, vb = 0, ticks = 0; bool was = false; Add("me", "Checking the channel for " + seconds + " seconds…");
+            for (int i = 0; i < seconds * 10; i++) { if (quit()) return; if (v != null) { if (v.Busy && !was) vb++; was = v.Busy; if (was) ticks++; } Thread.Sleep(100); }
             int busy = v != null ? vb : dcd - before; long lh = LastHeard(gw);
-            if (v != null) { Add("me", busy == 0 ? "The channel is quiet." : mode == "varahf" || mode == "ardop" ? "Signal or noise on the channel. Listen before you call." : "Signal on the channel while listening; it may be busy."); return; }
+            if (v != null) { Add("me", busy == 0 ? "The channel is quiet." : mode == "varahf" || mode == "ardop" ? "Signal or noise on the channel. Listen before you call." : ticks < seconds * 3 ? "Mostly quiet: VARA heard something for about " + Math.Max(1, ticks / 10) + " of " + seconds + " seconds." : "VARA hears a signal or noise on the channel. With the radio's squelch open, noise alone can do this."); return; }
             string heardTxt = lh > 0 ? gw + " was last decoded " + Ago(Mono.Ms - lh) + " ago." : gw + " hasn't been decoded by this station today.";
             Add("me", (busy == 0 ? "The channel is quiet. " : "Signal on the channel " + busy + " time" + (busy == 1 ? "" : "s") + " while listening; it may be busy. ") + heardTxt);
         }

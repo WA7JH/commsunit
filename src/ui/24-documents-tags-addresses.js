@@ -80,7 +80,7 @@ const TAGS = {
     const box = items.some(x => x.kind === 'tac') ? '#tactList' : '#tagPanel', p = $(box) && $(box).closest('.panel');
     if (CFM.dirty.has('tagPanel') && box === '#tagPanel' || p && p.querySelector('.btn.save.dirty')) { toast('You have unsaved changes in your own list. Save them first, then copy.', true); return; }
     let r; try { r = await api('/api/tags', {action:'copy', items, replace:!!replace}); } catch(e){ toast(e.message, true); return; }
-    if ($('#acRoles')) $('#acRoles').value = r.acRoles; if ($('#shRoles')) $('#shRoles').value = r.shRoles; SHTAGS.set(r.shRoles); if (SHIPS.cfg) { SHIPS.cfg.info = r.shInfo; SHIPS.cfg.roles = r.shRoles; }
+    if ($('#acRoles')) $('#acRoles').value = r.acRoles; SHTAG.set(r.shRoles); if (SHIPS.cfg) { SHIPS.cfg.info = r.shInfo; SHIPS.cfg.roles = r.shRoles; }
     TACT.parse(r.tactical); if ($('#tactList')) $('#tactList').value = TACT.text; this.list = r.shared || this.list; this.apply(); this.render(); CFM.status(); MAP.map && MAP.map.closePopup();
     const c = r.conflicts || [];
     if (c.length && !replace) {
@@ -97,7 +97,7 @@ const TAGS = {
     [['ac', '#acRoles'], ['sh', '#shRoles'], ['tac', '#tactList']].forEach(([kind, box]) => {
       const host = $(box); if (!host) return;
       let el = document.getElementById('shared_' + kind);
-      if (!el) { el = document.createElement('div'); el.id = 'shared_' + kind; el.className = 'sharedtags'; const anchor = kind === 'tac' ? host : host.closest('.field'); (anchor.nextElementSibling || anchor).after(el); }
+      if (!el) { el = document.createElement('div'); el.id = 'shared_' + kind; el.className = 'sharedtags'; const anchor = kind === 'tac' ? host : kind === 'sh' ? $('#shTagText') : host.closest('.field'); (kind === 'sh' ? anchor : anchor.nextElementSibling || anchor).after(el); }
       const rows = this.others(kind), mine = this.mine(kind), what = kind === 'tac' ? 'tactical names' : 'tags';
       const val = x => kind === 'tac' ? esc(String(x.value || '').split(',')[0]) + (String(x.value || '').split(',')[1] ? ' <span class="muted mono">' + esc(String(x.value).split(',')[1]) + '</span>' : '') : esc(x.value);
       el.innerHTML = `<div class="sth"><b>Shared ${what}</b> <span class="hint">from linked CommsUnits${this.on ? '' : ' (linking is off: none arrive)'}. Yours above are shared too, unless a line ends with <span class="mono">private</span>.</span></div>`

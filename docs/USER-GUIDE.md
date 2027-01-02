@@ -471,7 +471,7 @@ Your location is set under **Station**, with your callsign. It can come from:
 - **A fixed location:** typed in, a grid square, an address, read once from a GPS, or **Pick on the map** (3.36): click the map or drag the pin, then **Use this spot**. It shows the latitude, longitude and grid square as you go, and works on saved map tiles without the internet.
 - **For a mobile station,** live from a GPS receiver on a COM port. CommsUnit then sends tracker beacons (Dire Wolf did before 3.29), with SmartBeaconing or on a fixed schedule. The GPS is set up once, under Connections, and used here too (3.74). If you had set a COM port here before, it still works.
 
-**Read position** works with Windows location, or with a GPS receiver on a COM port such as a USB GPS puck.
+**Read position** works with every GPS CommsUnit already reads (3.96): one on this computer, one on a Pi SkyHarbor Feeder, and one a linked CommsUnit shares. Those come first in the list. It also works with Windows location, and with a GPS receiver on a COM port such as a USB GPS puck. A Pi's or a linked station's position is where that GPS is, so use it only when this computer is there too.
 
 Windows location has to be allowed for desktop apps: **Windows Settings > Privacy & security > Location**, turn on **Location services** and **Let desktop apps access your location**. It can't feed Dire Wolf's live beacons; that needs a GPS on a COM port.
 
@@ -542,6 +542,7 @@ A USB GPS receiver gives CommsUnit your position and the exact time, with no int
 - **A linked station's sky (3.76.0):** the GPS window shows the sky over any linked CommsUnit that shares its GPS, marked **From** and its name. Buttons above the picture list the stations with a GPS; a GPS on this computer comes first. Replay, Paths and Blocked sky work the same. It's only for looking: your station doesn't move. The small sky follows about every 30 seconds, and the full view about every 5 seconds, only while it's open. A station out of reach stays listed for 2 hours with what it sent last. **Add a GPS here** sets one up on this computer.
 - **A GPS on a Pi SkyHarbor Feeder (3.83.0):** shows the sky from a GPS plugged into your Pi, with Feeder 2.16.0 or newer. **Add a connection › GPS on a Pi SkyHarbor Feeder**, type the Pi's address or press **Find Sky Harbor**, then **Use this Pi**. Its sky is marked **From Sky Harbor**, and Replay, Paths and Blocked sky work the same. A GPS on this computer comes first. CommsUnit only reads the Pi, and never sets this PC's clock from it. **Use the Pi's position for my station** is off at first, because it's where the Pi is, not where this computer is: turn it on only when both are at the same place. If the Pi's fix is lost, its last good place stays.
 - **Share with my CommsUnits:** linked CommsUnits see where you are, live, on their map, and the satellites your GPS hears. With **Share the time too**, one without a GPS can set its clock from yours; the network's delay is measured and taken out. The time comes from a CommsUnit you're linked with directly. Nothing goes out without a good fix. Sharing is on at first, and only with CommsUnits you've linked.
+- **A Pi's GPS for linked CommsUnits (3.96):** a CommsUnit without a GPS of its own passes on the one on its Pi SkyHarbor Feeder. Linked stations see it as **Sky Harbor at** and the station's name, with its satellites and position. It isn't shown as where that station is, unless the station uses the Pi's position. **Share this GPS with linked CommsUnits** turns it off.
 - **On a CommsUnit without a GPS,** the same window shows the shared one: choose whether to set the clock from it, and whether to use its position too, when both are at the same place.
 
 The older way for a mobile station, a GPS under **Beacon** in the APRS settings, still works. Use one or the other for the same receiver.
@@ -902,10 +903,13 @@ The addresses come from **Configuration, Address search**:
 3. Choose what to watch: **Stations**, **Objects**, **Aircraft**, **Ships** and **Drones**, and optionally **only these** calls or names (tactical names work too; `*` matches any characters, for example `MEDIC*`).
    - **Aircraft and drones only below** so many feet (3.52) skips traffic passing high overhead. It's the altitude they send, not height above the ground, and one that sends none still counts.
 4. Choose when to alert: **It enters**, **It leaves**, **It stays longer than** so many minutes.
+   - **Share with linked CommsUnits (3.96)** puts it on their maps too, with your station's name. See below.
 5. Choose how: **On screen, with a sound**, **Tell linked stations** (as CommsUnit chat), and an **APRS message to** a call.
    - The sound is a soft two-note chime, not the aircraft emergency alarm (3.48): rising when something enters, falling when it leaves, and the same note twice when it stays too long. **Test** plays all three. Its volume follows the emergency alarm's volume slider. Several alerts at once play one after another, up to three (3.53).
 
 Zones show on the map as dashed amber outlines. What's already inside when you save doesn't alert; changes from then on do.
+
+**Shared geofences (3.96).** With **Share with linked CommsUnits** ticked, which it is at first for a new one on a linked station, a geofence shows on every linked map, with who made it. Changes follow, and so does deleting it. Only the station that made it can change it. The others find it in the Geofences window under **From linked CommsUnits**, with **Alert here too**, off at first: it alerts there on screen, with a sound. An APRS message or a chat message only comes from the station that made it. Geofences go over the links, never to APRS. Geofences made before 3.96 aren't shared until you tick the box. Both CommsUnits need 3.96 or newer.
 
 **What to expect (3.52)**
 
@@ -1030,8 +1034,8 @@ What viewers get: stations and objects heard by radio, by internet and from link
 Rokus don't have a web browser, so CommsUnit has its own Roku channel, **CommsUnit Map**. It draws the same view-only map on the TV with nothing else plugged in. Share the map has to be on, because the channel reads from it.
 
 1. **Turn on the Roku's developer mode** (one time). On the Roku remote press **Home** three times, **Up** twice, then **Right, Left, Right, Left, Right**. Choose **Enable installer and restart**, agree to the terms, and set a developer password. The Roku restarts.
-2. **Find the Roku's IP address:** on the Roku, **Settings > Network > About**.
-3. In **Configuration > This computer > Share the map > Roku TV**, type the Roku's IP address and the developer password, and click **Install on Roku**. CommsUnit Map opens on the TV and stays on the Roku's home screen.
+2. In **Configuration > This computer > Share the map > Roku TV**, press **Find Rokus** (3.96) and pick yours. It shows each Roku's name, model and address, and whether its developer mode is on. If yours isn't found, type its IP address: on the Roku, **Settings > Network > About**. A Roku on a guest network can't be found.
+3. Type the developer password, and click **Install on Roku**. CommsUnit Map opens on the TV and stays on the Roku's home screen.
 
 On the TV: **arrows** move the map, **fast forward** zooms in, **rewind** zooms out, **OK** goes back home, **Play/Pause** (or **\***) opens **Show on the map**: the dark map, labels, APRS stations, APRS objects, From APRS-IS, aircraft, ships, buoys and lights, drawings, **Animations** and **Keep the TV awake** (up and down to choose, OK to turn on or off, Back or Play/Pause to close; the Roku remembers them). Some Rokus keep **\*** for their own sound menu, so Play/Pause is the sure way in. **Back** leaves the channel. Stations, aircraft, ships and buoys use the same icons as CommsUnit's own map, with their lights: aircraft strobes and red beacons flash, nav lights shine, landing lights come on as an aircraft comes in low (with wig-wag lights on final), ships show running lights under way and anchor lights when stopped, and buoys and lights flash in their own colors and patterns. Turn off **Animations** if an older Roku struggles; the lights then shine steadily.
 
@@ -1332,7 +1336,8 @@ Tick **Ships** in the map's Marine panel to show them.
   - **Fireboats (3.79)** flash their hull red and amber, like fire aircraft, and have two water jets. AIS has no fireboat type, so CommsUnit can't tell by itself: click the ship, then **Name and type**, and pick **Fireboat**, or tag it `fire`. Fireboats aren't part of automatic sending to APRS.
   - Law enforcement boats and fireboats have a light bar that flashes: red and blue for law, red and white for fire. The hulls and light bars stay still when your computer is set to reduce motion.
   - **Highlight** gives a ship yellow rings.
-  - Add your own tags under **Configuration > Tags and names**, by MMSI or name: `highlight`, `cg`, `law`, `fire`, `sar` or `ferry`. For a Coast Guard ship CommsUnit doesn't know, `icebreaker`, `tender` or `cutter` sets its kind as well. Tags shared with linked stations carry Coast Guard, not the kind.
+  - Add your own tags under **Configuration > Tags and names > Ships** (3.96): type the ship's **MMSI**, its **Vessel name** or both, pick a **Tag**, and press **Add**. It works for a ship that isn't on the map too. With both, the MMSI finds the ship, and the name becomes yours for it. The list below has **Change** and **Remove**. Tick **Keep on this station only** to keep one off linked CommsUnits.
+  - **Edit as text** has the same list as lines, for many at once: an MMSI or a name, then `highlight`, `cg`, `icebreaker`, `tender`, `law`, `fire`, `sar` or `ferry`. Tags shared with linked stations carry Coast Guard, not the kind.
 
 ### Running lights
 

@@ -295,6 +295,7 @@ namespace CommsUnit
                                 var b = Body(r); string a = Str(b, "action") ?? "";
                                 if (a == "save") { var f = b["fence"] as Dictionary<string, object>; if (f == null) throw new Exception("No geofence."); Geofences.Save(f); }
                                 else if (a == "delete") Geofences.Delete(Str(b, "id"));
+                                else if (a == "alertHere") Geofences.AlertHere(Str(b, "id"), Bool(b, "on"));
                                 else if (a == "clearLog") Geofences.ClearLog();
                                 else throw new Exception("Unknown action.");
                             }
@@ -308,6 +309,8 @@ namespace CommsUnit
                                 if (a == "set") { MapShare.Configure(b); SendJson(s, MapShare.Status()); return; }
                                 if (a == "firewall") { MapShare.AllowFirewall(); SendJson(s, MapShare.Status()); return; }
                                 if (a == "saver") { int mins; if (!int.TryParse(Str(b, "minutes") ?? "", out mins)) mins = 10; Saver.Set(Bool(b, "on"), mins); SendJson(s, MapShare.Status()); return; }
+                                if (a == "rokuFind") { SendJson(s, new Dictionary<string, object> { { "rokus", RokuFind.Find() } }); return; }
+                                if (a == "rokuPick") { Settings.Set("rokuIp", Str(b, "ip") ?? ""); Settings.Set("rokuId", Str(b, "id") ?? ""); SendJson(s, MapShare.Status()); return; }
                                 if (a == "rokuHost") { Settings.Set("rokuHost", Str(b, "host") ?? ""); SendJson(s, MapShare.Status()); return; }
                                 if (a == "roku") { var msg = MapShare.InstallRoku(Str(b, "ip"), Str(b, "password")); var st = MapShare.Status(); st["message"] = msg; SendJson(s, st); return; }
                                 throw new Exception("Unknown action.");
@@ -790,11 +793,17 @@ namespace CommsUnit
                                 }
                                 if (b.ContainsKey("nameMmsi")) { Ais.SetUserName(Str(b, "nameMmsi"), Str(b, "name")); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
                                 if (b.ContainsKey("shNames")) { Settings.Set("shNames", Str(b, "shNames") ?? ""); Ais.Renamed(); SendJson(s, new Dictionary<string, object> { { "names", Settings.Get("shNames") ?? "" } }); return; }
-                                if (b.ContainsKey("shRoles")) { Settings.Set("shRoles", Str(b, "shRoles") ?? ""); SendJson(s, new Dictionary<string, object> { { "roles", Settings.Get("shRoles") ?? "" } }); return; }
+                                if (b.ContainsKey("tagShip") || b.ContainsKey("untagShip"))
+                                {
+                                    if (b.ContainsKey("untagShip")) Ais.UntagShip(Str(b, "untagShip")); else Ais.TagShip(Str(b, "mmsi"), Str(b, "name"), Str(b, "tagShip"), Bool(b, "private"), Str(b, "was"));
+                                    SendJson(s, Ais.TagsSaved()); return;
+                                }
+                                if (b.ContainsKey("shRoles")) { Settings.Set("shRoles", Str(b, "shRoles") ?? ""); Ais.TidyTags(); SendJson(s, Ais.TagsSaved()); return; }
                                 foreach (var k in new[] { "aisSource", "aisHost", "aisProto", "aisShow", "aisWeb", "aisWebOn" }) if (b.ContainsKey(k)) Settings.Set(k, Str(b, k));
                                 if (b.ContainsKey("aisPort")) Settings.Set("aisPort", Int(b, "aisPort").ToString());
                                 Ais.Apply();
                             }
+                            Ais.TidyOnce();   // a page can ask before the start is through
                             if (r.Q.ContainsKey("mine")) { SendJson(s, Ais.MineInfo(r.Q["mine"])); return; }
                             if (r.Q.ContainsKey("all")) { SendJson(s, Ais.AllNow()); return; }
                             SendJson(s, new Dictionary<string, object> { { "web", Settings.Get("aisWeb") ?? "" }, { "webDefault", Ais.WebDefault }, { "webOn", Ais.WebOn }, { "webState", Ais.WebState }, { "webDetail", Ais.WebDetail }, { "source", Ais.Source }, { "on", (Ais.Source ?? "off") != "off" }, { "host", Settings.Get("aisHost") ?? "127.0.0.1" }, { "port", Ais.Port }, { "proto", Ais.Proto }, { "show", Ais.Show }, { "state", Ais.State }, { "detail", Ais.Detail }, { "roles", Settings.Get("shRoles") ?? "" }, { "names", Settings.Get("shNames") ?? "" }, { "info", Settings.Get("shInfo") ?? "" } }); return;

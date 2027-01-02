@@ -1783,16 +1783,18 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
         <p class="hint" style="margin-top:0">The CommsUnit Map channel shows this map on a Roku. Remote: arrows move, fast forward and rewind zoom, OK goes home, Play/Pause (or ✱) chooses what to show (dark map, labels, APRS, aircraft, ships, buoys and lights, drawings, animations).</p>
         <ol class="small" style="margin:0 0 10px;padding-left:20px;line-height:1.6">
           <li>On the Roku remote press <b>Home</b> three times, <b>Up</b> twice, then <b>Right, Left, Right, Left, Right</b>. Choose <b>Enable installer and restart</b>, agree, and set a developer password.</li>
-          <li>Find the Roku's IP address: <b>Settings &gt; Network &gt; About</b>.</li>
-          <li>Type both below and click <b>Install on Roku</b>. CommsUnit Map opens on the TV, and stays on the Roku's home screen.</li>
+          <li>Press <b>Find Rokus</b> and pick yours. If it isn't found, type its IP address: on the Roku, <b>Settings &gt; Network &gt; About</b>.</li>
+          <li>Type the developer password and click <b>Install on Roku</b>. CommsUnit Map opens on the TV, and stays on the Roku's home screen.</li>
         </ol>
         <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
           <label class="small">Roku IP address<br><input id="rkIp" placeholder="192.168.1.50" style="width:10em"></label>
+          <button class="btn sm" id="rkFind" type="button">Find Rokus</button>
           <label class="small">Developer password<br><input id="rkPw" type="password" autocomplete="off" style="width:10em"></label>
           <label class="small">The Roku reads the map from<br><select id="rkHost" style="max-width:18em"></select></label>
           <button class="btn sm primary" id="rkGo" type="button">Install on Roku</button>
           <a class="btn sm ghost" id="rkZip" href="#" download="commsunit-map-roku.zip">Download the channel</a>
         </div>
+        <div id="rkFound" aria-live="polite" style="margin-top:8px"></div>
         <p class="hint" style="margin-top:8px">The channel has this computer's address and the map PIN built in. After a new PIN or port, install it again.</p>
       </div>
       <div class="panel" id="updPanel">
@@ -1975,8 +1977,19 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
     <div class="field" style="margin-top:12px"><label class="l" for="acRoles">Your own tags</label><textarea id="acRoles" rows="3" class="mono" placeholder="N123AB law&#10;N456CD fire&#10;N789EF med&#10;ADFDF8 cg&#10;N321XY highlight"></textarea><span class="hint">One aircraft per line: tail number (or ICAO address) then law, fire, med, cg (Coast Guard, orange and white), highlight (yellow), mil or none. These override the automatic choice. The Highlight button in an aircraft's window adds and removes highlight lines for you. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
     <div class="row" style="margin-top:6px"><button class="btn primary save" id="acRolesSave">Save tags</button></div>
     <h3 style="margin:20px 0 0;font-size:15px">Ships</h3>
-    <div class="field" style="margin-top:12px"><label class="l" for="shRoles">Your own tags</label><textarea id="shRoles" rows="3" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">One ship per line: its MMSI or name, then highlight, cg (Coast Guard), icebreaker or tender (a Coast Guard icebreaker or buoy tender, in its own colors), law, fire (a fireboat), sar (search and rescue) or ferry. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law and search and rescue count for automatic sending to APRS. The Highlight button in a ship's window adds and removes lines here for you.</span></div>
-    <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div>
+    <form id="shTagForm" class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px" autocomplete="off">
+      <label class="small">MMSI<br><input id="shTagMmsi" class="mono" inputmode="numeric" maxlength="9" placeholder="338000001" style="width:9em" data-nosave></label>
+      <label class="small">Vessel name<br><input id="shTagName" maxlength="30" placeholder="Either one, or both" style="width:16em" data-nosave></label>
+      <label class="small">Tag<br><select id="shTagWord" data-nosave></select></label>
+      <label class="check small" style="padding-bottom:9px"><input type="checkbox" id="shTagPriv" data-nosave> Keep on this station only</label>
+      <button class="btn sm primary" type="submit" id="shTagAdd">Add</button><button class="btn sm ghost" type="button" id="shTagNo" hidden>Cancel</button>
+    </form>
+    <div class="state bad" id="shTagE" role="alert" style="margin-top:6px"></div>
+    <div id="shTagList" style="margin-top:8px"></div>
+    <p class="hint" style="margin:6px 0 0">It works for a ship that isn't on the map, too. With both, the MMSI finds the ship and the name becomes yours for it. Highlight keeps the ship's color and adds yellow rings; the others give it that role's colors, and Coast Guard, law enforcement and search and rescue count for automatic sending to APRS.</p>
+    <details class="more" id="shTagText" style="margin-top:8px"><summary>Edit as text</summary>
+      <div class="field" style="margin-top:8px"><label class="l" for="shRoles">One ship per line: its MMSI or name, then the tag</label><textarea id="shRoles" rows="4" class="mono" placeholder="366772990 highlight&#10;KITSAP SHERIFF law&#10;338000001 cg"></textarea><span class="hint">Tags: highlight, cg, icebreaker, tender, law, fire, sar or ferry. End a line with <span class="mono">private</span> to keep it off linked CommsUnits.</span></div>
+      <div class="row" style="margin-top:6px"><button class="btn primary save" id="shRolesSave" type="button">Save tags</button></div></details>
     <h3 style="margin:20px 0 0;font-size:15px">Ship names and types</h3>
     <div class="field" style="margin-top:12px"><span class="l">Set with Name and type in a ship's window, here or at a linked CommsUnit</span><div id="shInfoList"></div></div>
     <div class="field" style="margin-top:12px"><label class="l" for="shNames">Your own ship names</label><textarea id="shNames" rows="3" class="mono" placeholder="366709770 WENATCHEE&#10;367649320 TOKITAE"></textarea><span class="hint">One ship per line: its MMSI, then its name. Used for ships that don't send their name over AIS; if a ship does send one, that wins. Names here never expire. The list below has names and types set with the Name and type button in a ship's window, which can also win over AIS.</span></div>
@@ -2680,6 +2693,7 @@ body:not(.incident) #topChips .ncbtn:not(.held):not(.release):not(.req){display:
           <div id="gCircle" class="row" style="gap:10px;margin-top:8px;flex-wrap:wrap;align-items:flex-end"><button class="btn sm" type="button" id="gPickC">Pick the center on the map</button><label class="small">Radius<br><input id="gR" type="number" min="0.05" step="0.05" style="width:7em"> <span id="gRU">mi</span></label><span class="small muted" id="gCWhere"></span></div>
           <div id="gPoly" hidden class="row" style="gap:10px;margin-top:8px"><button class="btn sm" type="button" id="gPickP">Draw it on the map</button><span class="small muted" id="gPWhere"></span></div>
           <div id="gDraw" hidden style="margin-top:8px"><select id="gObj" aria-label="Drawing used as the geofence" style="width:100%"></select><span class="hint">Areas and lines drawn on the map, yours or heard. If the drawing moves or changes, the zone follows it.</span></div></div>
+        <div class="field" style="grid-column:1/-1"><label class="check"><input type="checkbox" id="gShared"> Share with linked CommsUnits</label><span class="hint">It shows on their maps, with your station's name. Each one chooses whether to alert for it. It goes over the links only, never to APRS.</span></div>
         <div class="field" style="grid-column:1/-1"><span class="l">Watch</span>
           <div class="row" style="gap:14px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="gkS" checked> Stations</label><label class="check"><input type="checkbox" id="gkO"> Objects</label><label class="check"><input type="checkbox" id="gkA"> Aircraft</label><label class="check"><input type="checkbox" id="gkV"> Ships</label><label class="check"><input type="checkbox" id="gkD"> Drones</label></div>
           <input id="gWho" aria-label="Only these stations, ships or aircraft" style="margin-top:8px;width:100%" placeholder="Only these (optional): calls, tactical names or ship and aircraft names, * for any characters"><span class="hint">For example KF7ABC-9, MEDIC*, N123AB. Leave empty to watch everything of the kinds ticked.</span>
@@ -4833,7 +4847,7 @@ async function findLocation(q, outEl, pick){
   } catch(e){ outEl.innerHTML = `<p class="hint" style="margin-top:6px;color:var(--red)">${esc(e.message)}</p>`; }
 }
 $('#bFindGo').onclick = () => findLocation($('#bFind').value, $('#bFindOut'), (la, lo, label) => {
-  $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5); if (!$('#cBcnOn').checked) $('#cBcnOn').checked = true;
+  GPSREAD(); $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5); if (!$('#cBcnOn').checked) $('#cBcnOn').checked = true;
   formToText(); CF.text = setLocationTag(CF.text, la, lo); $('#cfText').value = CF.text; cfDirty();
   toast(label ? 'Location set: '+label.split(',').slice(0,2).join(',') : 'Location set');
 });
@@ -4865,7 +4879,7 @@ const PICK = {
   use(){
     if (!this.ll) return; const la = this.ll.lat, lo = this.ll.lng;
     if (this.onUse) { $('#pickDlg').close(); this.onUse(la, lo); return; }
-    $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5); if (!$('#cBcnOn').checked) $('#cBcnOn').checked = true;
+    GPSREAD(); $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5); if (!$('#cBcnOn').checked) $('#cBcnOn').checked = true;
     formToText(); CF.text = setLocationTag(CF.text, la, lo); $('#cfText').value = CF.text; cfDirty();
     $('#pickDlg').close(); toast('Position set: ' + la.toFixed(5) + ', ' + lo.toFixed(5) + ' (' + toGrid(la, lo) + '). Save to keep it.');
   }
@@ -7928,6 +7942,18 @@ $('#shSaverMin').onchange = async () => { if (!$('#shSaver').checked) return; tr
 $('#shPin').onclick = async () => { if (await ASK.yes('Make a new PIN? Screens using the old one, and the Roku channel, will need the new one.')) SHARE.set({newPin:true}); };
 $('#shFw').onclick = async () => { try { SHARE.st = await api('/api/share', {action:'firewall'}); SHARE.render(); toast('Windows Firewall now allows the map on private networks.'); } catch(e){ toast(e.message, true); } };
 $('#rkIp').oninput = () => SHARE.render();
+// 3.96.0: the Rokus on this network, to pick from
+$('#rkFind').onclick = async () => {
+  const b = $('#rkFind'), el = $('#rkFound'); b.disabled = true; el.innerHTML = '<span class="small muted">Looking for Rokus, about 5 seconds…</span>';
+  try {
+    const l = (await api('/api/share', {action:'rokuFind'})).rokus, was = l.find(r => r.saved), old = $('#rkIp').value.trim();
+    el.innerHTML = l.length ? '<div class="devlist">' + l.map((r, i) => `<button type="button" data-rk="${i}"><b>${esc(r.name || 'Roku')}</b> <span class="small">${esc([r.model, r.ip, r.dev == null ? '' : r.dev ? 'developer mode is on' : 'developer mode is off: do step 1 first'].filter(Boolean).join(' · '))}</span></button>`).join('') + '</div>'
+      : '<p class="hint" style="margin:0">No Roku answered. It has to be turned on and on the same network as this computer. A guest network or a VPN can keep them apart. Its address is on the Roku under Settings, Network, About.</p>';
+    const pick = async r => { $('#rkIp').value = r.ip; SHARE.st = await api('/api/share', {action:'rokuPick', ip:r.ip, id:r.id}); SHARE.render(); };
+    el.querySelectorAll('[data-rk]').forEach(x => x.onclick = async () => { const r = l[+x.dataset.rk]; try { await pick(r); } catch(e){ toast(e.message, true); return; } el.innerHTML = ''; toast('Picked ' + (r.name || r.ip) + (r.dev === false ? '. Turn on its developer mode first: step 1.' : '. Type its developer password, then Install on Roku.')); $('#rkPw').focus(); });
+    if (was && old && was.ip !== old) { await pick(was); toast((was.name || 'Your Roku') + ' has a new address: ' + was.ip + '. Install on Roku uses it now.'); }
+  } catch(e){ el.innerHTML = ''; toast(e.message, true); } finally { b.disabled = false; }
+};
 $('#rkHost').onchange = async e => { try { SHARE.st = await api('/api/share', {action:'rokuHost', host:e.target.value}); SHARE.render(); toast('Install the channel on the Roku again to use this address.'); } catch(x){ toast(x.message, true); } };
 $('#rkGo').onclick = async () => {
   const b = $('#rkGo'); b.disabled = true; const t = b.textContent; b.textContent = 'Installing…';
@@ -7936,22 +7962,23 @@ $('#rkGo').onclick = async () => {
 };
 // Geofences (3.17): zones on the map and alerts when what's watched enters, leaves or stays. Checked on the host.
 const GEO = {
-  st:{fences:[], log:[], inside:[]}, cur:null, layer:null, pick:null,
+  st:{fences:[], linked:[], log:[], inside:[]}, cur:null, layer:null, pick:null,
   async load(){ try { this.st = await api('/api/geofences'); } catch(e){ return; } this.draw(); if ($('#geoDlg').classList.contains('show') && !this.cur) this.list(); },
   ctl(){
     MAPTOOLS.add('mapGeoCtl', 'Geofences', 'Geofences: alerts when something enters or leaves a zone', () => GEO.open()); this.load();
   },
+  all(){ return (this.st.fences || []).concat(this.st.linked || []); },   // yours, and those linked CommsUnits share (3.96.0)
   unit(){ return UNITS === 'km' ? 1000 : 1609.344; },
   // the zones on the map, dashed
   draw(){
     if (!MAP.map) return; if (!this.layer) this.layer = L.layerGroup().addTo(MAP.map); this.layer.clearLayers();
     const st = {color:'#69BE28', weight:2, dashArray:'6 6', fill:true, fillOpacity:.04, interactive:false};
-    (this.st.fences || []).forEach(f => {
+    this.all().forEach(f => {
       if (f.off) return;
       if (f.kind === 'circle' && f.lat != null) L.circle([f.lat, f.lon], Object.assign({radius:+f.r}, st)).addTo(this.layer);
       else if (f.kind === 'poly' && (f.pts || []).length > 2) L.polygon(f.pts, st).addTo(this.layer);
       const d = f.kind === 'drawing' && this.drawing(f.obj); if (d) this.shape(d).forEach(l => { l.setStyle(Object.assign({}, st, {color:'#F0B03C', fillColor:'#F0B03C', fill:l instanceof L.Polygon})); l.addTo(this.layer); });
-      if (f.kind !== 'drawing' || d) { const c = f.kind === 'poly' ? f.pts[0] : d ? [d.lat, d.lon] : [f.lat, f.lon]; L.marker(c, {interactive:false, icon:L.divIcon({className:'', html:`<span style="font:600 11px var(--body);color:#F0B03C;text-shadow:0 0 3px #000;white-space:nowrap">${esc(f.name)}</span>`, iconSize:[0, 0]})}).addTo(this.layer); }
+      if (f.kind !== 'drawing' || d) { const c = f.kind === 'poly' ? f.pts[0] : d ? [d.lat, d.lon] : [f.lat, f.lon]; L.marker(c, {interactive:false, icon:L.divIcon({className:'', html:`<span style="font:600 11px var(--body);color:#F0B03C;text-shadow:0 0 3px #000;white-space:nowrap">${esc(f.name)}${f.byId ? ' <span style="font-weight:400">(' + esc(f.byName || 'linked') + ')</span>' : ''}</span>`, iconSize:[0, 0]})}).addTo(this.layer); }
     });
   },
   // 3.95.2: the drawing a geofence follows, yours or heard, with its shape; null when it isn't on the map
@@ -7963,7 +7990,7 @@ const GEO = {
   shape(d){ return DRAW.build(d.lat, d.lon, d.area, d.ml); },
   // the drawings move, change, come and go: the outline and the list keep up
   follow(){
-    const l = (this.st.fences || []).filter(f => f.kind === 'drawing' && !f.off); if (!MAP.map || !l.length && !this.sig) return;
+    const l = this.all().filter(f => f.kind === 'drawing' && !f.off); if (!MAP.map || !l.length && !this.sig) return;
     const sig = l.length ? JSON.stringify(l.map(f => { const d = this.drawing(f.obj); return [f.id, d && [d.lat, d.lon, d.area, d.ml]]; })) : ''; if (sig === this.sig) return;
     this.sig = sig; this.draw(); if ($('#geoDlg').classList.contains('show') && !this.cur) this.list();
   },
@@ -7971,14 +7998,15 @@ const GEO = {
   close(){ $('#geoDlg').classList.remove('show'); this.cur = null; },
   list(){
     $('#geoEdit').hidden = true; $('#geoList').hidden = false; $('#geoFootEdit').hidden = true; $('#geoFootList').hidden = false; $('#geoTitle').textContent = 'Geofences';
-    const f = this.st.fences || [], kinds = x => [x.kinds.includes('s') && 'stations', x.kinds.includes('o') && 'objects', x.kinds.includes('a') && 'aircraft', x.kinds.includes('v') && 'ships', x.kinds.includes('d') && 'drones'].filter(Boolean).join(', ');
+    const f = this.st.fences || [], far = (this.st.linked || []).filter(x => !x.off), kinds = x => [x.kinds.includes('s') && 'stations', x.kinds.includes('o') && 'objects', x.kinds.includes('a') && 'aircraft', x.kinds.includes('v') && 'ships', x.kinds.includes('d') && 'drones'].filter(Boolean).join(', ');
     const when = x => [x.onEnter && 'enters', x.onLeave && 'leaves', +x.dwell > 0 && 'stays ' + x.dwell + ' min'].filter(Boolean).join(', ');
-    $('#geoList').innerHTML = (f.length ? f.map(x => `<div class="geoitem"><label class="check" title="On or off"><input type="checkbox" data-geoon="${esc(x.id)}"${x.off ? '' : ' checked'}></label><div style="flex:1"><b>${esc(x.name)}</b><span class="small">${x.kind === 'circle' ? 'Circle, ' + (x.r / this.unit()).toFixed(2) + ' ' + (UNITS === 'km' ? 'km' : 'mi') : x.kind === 'poly' ? 'Drawn area' : 'Follows the drawing ' + esc(x.obj) + (this.drawing(x.obj) ? '' : ' <b class="bad" style="display:inline">(not on the map now, so nothing is watched)</b>')} · watching ${esc(x.who ? x.who : kinds(x) || 'stations')}${+x.maxAlt > 0 && /[ad]/.test(x.kinds) ? ' below ' + (+x.maxAlt).toLocaleString() + ' ft' : ''} · alerts when it ${esc(when(x) || 'never')}</span></div><button class="btn sm ghost" data-geoshow="${esc(x.id)}">Show</button><button class="btn sm" data-geoedit="${esc(x.id)}">Edit</button></div>`).join('')
+    $('#geoList').innerHTML = (f.length ? f.map(x => `<div class="geoitem"><label class="check" title="On or off"><input type="checkbox" data-geoon="${esc(x.id)}"${x.off ? '' : ' checked'}></label><div style="flex:1"><b>${esc(x.name)}</b><span class="small">${x.kind === 'circle' ? 'Circle, ' + (x.r / this.unit()).toFixed(2) + ' ' + (UNITS === 'km' ? 'km' : 'mi') : x.kind === 'poly' ? 'Drawn area' : 'Follows the drawing ' + esc(x.obj) + (this.drawing(x.obj) ? '' : ' <b class="bad" style="display:inline">(not on the map now, so nothing is watched)</b>')} · watching ${esc(x.who ? x.who : kinds(x) || 'stations')}${+x.maxAlt > 0 && /[ad]/.test(x.kinds) ? ' below ' + (+x.maxAlt).toLocaleString() + ' ft' : ''} · alerts when it ${esc(when(x) || 'never')}${x.shared && this.st.linking ? ' · shared with linked CommsUnits' : ''}</span></div><button class="btn sm ghost" data-geoshow="${esc(x.id)}">Show</button><button class="btn sm" data-geoedit="${esc(x.id)}">Edit</button></div>`).join('')
       : '<p class="muted">No geofences yet. <b>New geofence</b> makes one: a circle, an area you draw, or one of the drawings on the map.</p>')
+      + (far.length ? `<h3 style="margin:16px 0 0;font-size:14px">From linked CommsUnits</h3><p class="hint" style="margin:2px 0 0">Changed and removed where they were made. Alerts here are off until you turn them on.</p>` + far.map(x => `<div class="geoitem"><div style="flex:1"><b>${esc(x.name)}</b><span class="small">From ${esc(x.byName || 'a linked station')} · ${x.kind === 'circle' ? 'Circle, ' + (x.r / this.unit()).toFixed(2) + ' ' + (UNITS === 'km' ? 'km' : 'mi') : x.kind === 'poly' ? 'Drawn area' : 'Follows the drawing ' + esc(x.obj) + (this.drawing(x.obj) ? '' : ' (not on the map now)')} · watching ${esc(x.who || kinds(x) || 'stations')} · when it ${esc(when(x) || 'never')}</span><label class="check small" style="margin-top:4px"><input type="checkbox" data-geoalert="${esc(x.id)}"${x.alert ? ' checked' : ''}> Alert here too</label></div><button class="btn sm ghost" data-geoshow="${esc(x.id)}">Show</button></div>`).join('') : '')
       + `<h3 style="margin:16px 0 4px;font-size:14px">Recent alerts</h3><div class="geolog">${(this.st.log || []).slice(0, 50).map(a => `<div><span class="muted">${new Date(a.ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span> · ${esc(a.text)}</div>`).join('') || '<span class="muted">None.</span>'}</div>`;
   },
   edit(f){
-    this.cur = f ? JSON.parse(JSON.stringify(f)) : {kind:'circle', kinds:'s', onEnter:true, onLeave:true, dwell:0, sound:true, linked:false, aprs:'', who:''};
+    this.cur = f ? JSON.parse(JSON.stringify(f)) : {kind:'circle', kinds:'s', onEnter:true, onLeave:true, dwell:0, sound:true, linked:false, shared:!!this.st.linking, aprs:'', who:''};
     const c = this.cur;
     $('#geoTitle').textContent = c.id ? 'Edit geofence' : 'New geofence';
     $('#geoList').hidden = true; $('#geoEdit').hidden = false; $('#geoFootList').hidden = true; $('#geoFootEdit').hidden = false; $('#geoDel').hidden = !c.id;
@@ -7987,7 +8015,7 @@ const GEO = {
     ['s', 'o', 'a', 'v', 'd'].forEach(k => $('#gk' + k.toUpperCase()).checked = (c.kinds || '').includes(k));
     $('#gWho').value = c.who || ''; $('#gEnter').checked = !!c.onEnter; $('#gLeave').checked = !!c.onLeave; $('#gDwellOn').checked = +c.dwell > 0; $('#gDwell').value = +c.dwell > 0 ? c.dwell : 15;
     $('#gLow').checked = +c.maxAlt > 0; $('#gMaxAlt').value = +c.maxAlt > 0 ? c.maxAlt : 3000;
-    $('#gSound').checked = c.sound !== false; $('#gLinked').checked = !!c.linked; $('#gAprs').value = c.aprs || '';
+    $('#gSound').checked = c.sound !== false; $('#gLinked').checked = !!c.linked; $('#gShared').checked = !!c.shared; $('#gAprs').value = c.aprs || '';
     const objs = Object.values(MAP.ents || {}).filter(e => e.obj && (e.area || e.ml)).map(e => e.label || e.obj).concat((MAP.objs || []).filter(o => o.sym === '\\l' || /\}[a-l][0-9?]/.test(o.comment || '')).map(o => o.name));
     $('#gObj').innerHTML = [...new Set(objs)].sort().map(n => `<option>${esc(n)}</option>`).join('') || '<option value="">No drawings on the map yet</option>';
     if (c.obj) $('#gObj').value = c.obj;
@@ -8000,7 +8028,7 @@ const GEO = {
     c.r = Math.round(parseFloat($('#gR').value) * this.unit()); c.kinds = ['s', 'o', 'a', 'v', 'd'].filter(k => $('#gk' + k.toUpperCase()).checked).join('');
     c.who = $('#gWho').value.trim(); c.onEnter = $('#gEnter').checked; c.onLeave = $('#gLeave').checked; c.dwell = $('#gDwellOn').checked ? Math.max(1, parseInt($('#gDwell').value) || 15) : 0;
     c.maxAlt = $('#gLow').checked ? Math.min(60000, Math.max(100, parseInt($('#gMaxAlt').value) || 3000)) : 0;
-    c.sound = $('#gSound').checked; c.linked = $('#gLinked').checked; c.aprs = $('#gAprs').value.trim().toUpperCase(); c.obj = c.kind === 'drawing' ? $('#gObj').value : '';
+    c.sound = $('#gSound').checked; c.linked = $('#gLinked').checked; c.shared = $('#gShared').checked; c.aprs = $('#gAprs').value.trim().toUpperCase(); c.obj = c.kind === 'drawing' ? $('#gObj').value : '';
     return c;
   },
   problem(c){ return !c.name ? 'Give the geofence a name.' : c.kind === 'circle' && (c.lat == null || !(c.r > 0)) ? 'Pick the center on the map and set a radius.' : c.kind === 'poly' && !((c.pts || []).length > 2) ? 'Draw the area on the map (at least 3 points).' : c.kind === 'drawing' && !c.obj ? 'Choose a drawing.' : !c.kinds ? 'Tick at least one kind to watch.' : ''; },
@@ -8068,9 +8096,9 @@ $('#geoPickCancel').onclick = () => GEO.pick && GEO.pick.end(false);
 $('#geoList').addEventListener('click', async e => {
   const t = e.target;
   if (t.dataset.geoedit) GEO.edit(GEO.st.fences.find(f => f.id === t.dataset.geoedit));
-  else if (t.dataset.geoshow) { const f = GEO.st.fences.find(x => x.id === t.dataset.geoshow); GEO.close(); go('map'); setTimeout(() => { if (f.kind === 'circle') MAP.map.fitBounds(L.latLng(f.lat, f.lon).toBounds(f.r * 2.4)); else if (f.kind === 'poly') MAP.map.fitBounds(L.latLngBounds(f.pts), {padding:[40, 40]}); else { const d = GEO.drawing(f.obj); if (d) MAP.map.fitBounds(L.featureGroup(GEO.shape(d)).getBounds(), {padding:[40, 40]}); else toast('The drawing ' + f.obj + ' isn\'t on the map now.', true); } }, 100); }
+  else if (t.dataset.geoshow) { const f = GEO.all().find(x => x.id === t.dataset.geoshow); GEO.close(); go('map'); setTimeout(() => { if (f.kind === 'circle') MAP.map.fitBounds(L.latLng(f.lat, f.lon).toBounds(f.r * 2.4)); else if (f.kind === 'poly') MAP.map.fitBounds(L.latLngBounds(f.pts), {padding:[40, 40]}); else { const d = GEO.drawing(f.obj); if (d) MAP.map.fitBounds(L.featureGroup(GEO.shape(d)).getBounds(), {padding:[40, 40]}); else toast('The drawing ' + f.obj + ' isn\'t on the map now.', true); } }, 100); }
 });
-$('#geoList').addEventListener('change', async e => { const id = e.target.dataset.geoon; if (!id) return; const f = Object.assign({}, GEO.st.fences.find(x => x.id === id), {off:!e.target.checked}); try { GEO.st = await api('/api/geofences', {action:'save', fence:f}); GEO.draw(); } catch(x){ toast(x.message, true); } });
+$('#geoList').addEventListener('change', async e => { const al = e.target.dataset.geoalert; if (al) { try { GEO.st = await api('/api/geofences', {action:'alertHere', id:al, on:e.target.checked}); toast(e.target.checked ? 'Alerts for it are on here. What\'s inside now doesn\'t alert.' : 'Alerts for it are off here.'); } catch(x){ toast(x.message, true); } return; } const id = e.target.dataset.geoon; if (!id) return; const f = Object.assign({}, GEO.st.fences.find(x => x.id === id), {off:!e.target.checked}); try { GEO.st = await api('/api/geofences', {action:'save', fence:f}); GEO.draw(); } catch(x){ toast(x.message, true); } });
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-geogo]'); if (g) { e.preventDefault(); const [la, lo] = g.dataset.geogo.split(',').map(Number); go('map'); setTimeout(() => MAP.map && MAP.map.setView([la, lo], Math.max(MAP.map.getZoom(), 14)), 100); }
   const x = e.target.closest('[data-geox]'); if (x) { e.preventDefault(); x.closest('.note').remove(); }
@@ -10757,7 +10785,7 @@ const TAGS = {
     const box = items.some(x => x.kind === 'tac') ? '#tactList' : '#tagPanel', p = $(box) && $(box).closest('.panel');
     if (CFM.dirty.has('tagPanel') && box === '#tagPanel' || p && p.querySelector('.btn.save.dirty')) { toast('You have unsaved changes in your own list. Save them first, then copy.', true); return; }
     let r; try { r = await api('/api/tags', {action:'copy', items, replace:!!replace}); } catch(e){ toast(e.message, true); return; }
-    if ($('#acRoles')) $('#acRoles').value = r.acRoles; if ($('#shRoles')) $('#shRoles').value = r.shRoles; SHTAGS.set(r.shRoles); if (SHIPS.cfg) { SHIPS.cfg.info = r.shInfo; SHIPS.cfg.roles = r.shRoles; }
+    if ($('#acRoles')) $('#acRoles').value = r.acRoles; SHTAG.set(r.shRoles); if (SHIPS.cfg) { SHIPS.cfg.info = r.shInfo; SHIPS.cfg.roles = r.shRoles; }
     TACT.parse(r.tactical); if ($('#tactList')) $('#tactList').value = TACT.text; this.list = r.shared || this.list; this.apply(); this.render(); CFM.status(); MAP.map && MAP.map.closePopup();
     const c = r.conflicts || [];
     if (c.length && !replace) {
@@ -10774,7 +10802,7 @@ const TAGS = {
     [['ac', '#acRoles'], ['sh', '#shRoles'], ['tac', '#tactList']].forEach(([kind, box]) => {
       const host = $(box); if (!host) return;
       let el = document.getElementById('shared_' + kind);
-      if (!el) { el = document.createElement('div'); el.id = 'shared_' + kind; el.className = 'sharedtags'; const anchor = kind === 'tac' ? host : host.closest('.field'); (anchor.nextElementSibling || anchor).after(el); }
+      if (!el) { el = document.createElement('div'); el.id = 'shared_' + kind; el.className = 'sharedtags'; const anchor = kind === 'tac' ? host : kind === 'sh' ? $('#shTagText') : host.closest('.field'); (kind === 'sh' ? anchor : anchor.nextElementSibling || anchor).after(el); }
       const rows = this.others(kind), mine = this.mine(kind), what = kind === 'tac' ? 'tactical names' : 'tags';
       const val = x => kind === 'tac' ? esc(String(x.value || '').split(',')[0]) + (String(x.value || '').split(',')[1] ? ' <span class="muted mono">' + esc(String(x.value).split(',')[1]) + '</span>' : '') : esc(x.value);
       el.innerHTML = `<div class="sth"><b>Shared ${what}</b> <span class="hint">from linked CommsUnits${this.on ? '' : ' (linking is off: none arrive)'}. Yours above are shared too, unless a line ends with <span class="mono">private</span>.</span></div>`
@@ -12373,7 +12401,7 @@ document.addEventListener('click', async ev => {
   if (shl && !(MAP.ents['sh:'+shl.dataset.shhl] && SHTAGS.of(MAP.ents['sh:'+shl.dataset.shhl]) === 'hl')) { ev.preventDefault(); const k = 'sh:' + shl.dataset.shhl; HL.set(k, !HL.has(k)); return; }
   if (shl) {
     ev.preventDefault(); const mm = shl.dataset.shhl, e = MAP.ents['sh:'+mm], on = !(e && SHTAGS.of(e) === 'hl');   // a highlight from your own ship tags: change the tag list
-    try { const r = await api('/api/ais', {tagMmsi:mm, tagRole:on ? 'hl' : ''}); SHTAGS.set(r.roles); if ($('#shRoles')) $('#shRoles').value = r.roles;
+    try { const r = await api('/api/ais', {tagMmsi:mm, tagRole:on ? 'hl' : ''}); SHTAG.set(r.roles);
       if (e) { MAP.draw(e); const m = MAP.marks[e.key]; if (m && m.isPopupOpen()) m.setPopupContent(MAP.popup(e)); } toast(on ? 'Highlighted. It stays highlighted until you remove it.' : 'Highlight removed.'); }
     catch(err){ toast(err.message, true); }
     return;
@@ -12756,7 +12784,38 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-sh
 $('#shnForm').addEventListener('submit', ev => { ev.preventDefault(); SHNAME.save(); });
 $('#shnForm').addEventListener('input', () => SHNAME.hint());
 $('#shnNo').onclick = () => $('#shnDlg').close(); $('#shnClear').onclick = () => SHNAME.save(true);
-$('#shRolesSave').onclick = async () => { try { const r = await api('/api/ais', {shRoles:$('#shRoles').value}); SHTAGS.set(r.roles); Object.values(MAP.ents).forEach(e => { if (e.ship) MAP.draw(e); }); toast('Ship tags saved.'); } catch(e){ toast(e.message, true); } };
+// 3.96.0: your own ship tags as a form and a list. They're kept as the lines they were ("shRoles"); the text is under "Edit as text".
+const SHTAG = {
+  WORDS:{highlight:'Highlight', cg:'Coast Guard', icebreaker:'Coast Guard icebreaker', tender:'Coast Guard buoy tender', law:'Law enforcement', fire:'Fireboat', sar:'Search and rescue', ferry:'Ferry'},
+  SAME:{hi:'highlight', hl:'highlight', coastguard:'cg', uscg:'cg', coast:'cg', cutter:'cg', buoytender:'tender', police:'law', fireboat:'fire', rescue:'sar', wsf:'ferry'}, was:'', text:null,
+  set(text){ this.text = String(text || ''); SHTAGS.set(this.text); const b = $('#shRoles'); if (b && document.activeElement !== b) b.value = this.text; this.list(); },
+  lines(){ return String(this.text || '').split('\n').map(l => l.trim()).filter(l => l && l[0] !== '#').map(raw => { const priv = /[\s,]+private\s*$/i.test(raw), l = raw.replace(/[\s,]+private\s*$/i, ''), i = l.search(/[\s,][^\s,]*$/), w = i < 1 ? '' : l.slice(i + 1).toLowerCase(), word = this.SAME[w] || w; return this.WORDS[word] ? {raw, priv, word, key:l.slice(0, i).trim().replace(/,$/, '').toUpperCase()} : {raw, bad:true, key:raw}; }); },
+  named(mmsi){ const m = String((SHIPS.cfg && SHIPS.cfg.info) || '').split('\n').find(l => l.trim().startsWith(mmsi + ',')), e = MAP.ents['sh:' + mmsi]; return (m && m.trim().slice(10).split(',')[0]) || (e && e.name) || ''; },
+  list(){
+    const el = $('#shTagList'); if (!el || this.text == null) return; const l = this.lines();
+    const h = l.length ? '<div class="tablewrap"><table class="tbl small"><thead><tr><th>MMSI</th><th>Name</th><th>Tag</th><th></th></tr></thead><tbody>' + l.map((x, i) => { const num = /^\d{9}$/.test(x.key);
+      return `<tr>${x.bad ? `<td colspan="3"><span class="mono">${esc(x.raw)}</span><div class="hint" style="color:var(--warn)">This line isn't used: CommsUnit can't tell the ship or the tag from it.</div></td>` : `<td class="mono">${num ? esc(x.key) : ''}</td><td>${esc(num ? this.named(x.key) : x.key)}</td><td>${esc(this.WORDS[x.word])}${x.priv ? '<div class="hint">This station only</div>' : ''}</td>`}<td style="text-align:right;white-space:nowrap"><button class="btn sm ghost" type="button" data-shtag="${i}">Change</button> <button class="btn sm ghost" type="button" data-shuntag="${i}">Remove</button></td></tr>`; }).join('') + '</tbody></table></div>'
+      : '<p class="hint" style="margin:0">No tags of yours yet.</p>';
+    if (el._h !== h) { el._h = h; el.innerHTML = h; }
+  },
+  took(r){ if (SHIPS.cfg) { SHIPS.cfg.info = r.info; SHIPS.cfg.roles = r.roles; } if (r.names != null && document.activeElement !== $('#shNames')) $('#shNames').value = r.names; this.set(r.roles); SHNAME.list(); Object.values(MAP.ents).forEach(e => { if (e.ship) MAP.draw(e); }); },
+  clean(){ return !$('#tagPanel .btn.save.dirty') || $('#shRoles').value === this.text || (toast('You have unsaved changes under Edit as text. Save them first.', true), false); },
+  clear(){ this.was = ''; $('#shTagForm').reset(); $('#shTagAdd').textContent = 'Add'; $('#shTagNo').hidden = true; $('#shTagE').textContent = ''; },
+  async send(body){ const r = await api('/api/ais', body); this.took(r); }
+};
+$('#shTagWord').innerHTML = '<option value="">Pick a tag</option>' + Object.entries(SHTAG.WORDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+$('#shTagForm').addEventListener('submit', async ev => {
+  ev.preventDefault(); if (!SHTAG.clean()) return; const mmsi = $('#shTagMmsi').value.trim(), name = $('#shTagName').value.trim(), was = SHTAG.was;
+  try { await SHTAG.send({tagShip:$('#shTagWord').value, mmsi, name, private:$('#shTagPriv').checked, was}); SHTAG.clear(); toast((was ? 'Changed ' : 'Tagged ') + (name || mmsi) + '.'); $('#shTagMmsi').focus(); } catch(e){ $('#shTagE').textContent = e.message; }
+});
+$('#shTagNo').onclick = () => SHTAG.clear();
+$('#shTagList').addEventListener('click', async ev => {
+  const c = ev.target.closest('[data-shtag]'), d = ev.target.closest('[data-shuntag]'); if (!c && !d || !SHTAG.clean()) return; const x = SHTAG.lines()[+(c || d).dataset[c ? 'shtag' : 'shuntag']]; if (!x) return;
+  if (d) { const text = SHTAG.text; try { await SHTAG.send({untagShip:x.key}); if (SHTAG.was === x.key) SHTAG.clear(); toastUndo('Removed the tag.', async () => { try { await SHTAG.send({shRoles:text}); toast('It\'s back.'); } catch(e){ toast(e.message, true); } }); } catch(e){ toast(e.message, true); } return; }
+  const num = /^\d{9}$/.test(x.key), m = x.bad && /\b\d{9}\b/.exec(x.raw); SHTAG.clear(); SHTAG.was = x.key; $('#shTagMmsi').value = num ? x.key : m ? m[0] : ''; $('#shTagName').value = num ? SHTAG.named(x.key) : x.bad ? '' : x.key; $('#shTagWord').value = x.word || ''; $('#shTagPriv').checked = !!x.priv;
+  $('#shTagAdd').textContent = 'Save'; $('#shTagNo').hidden = false; $('#shTagMmsi').focus(); $('#shTagForm').scrollIntoView({block:'nearest'});
+});
+$('#shRolesSave').onclick = async () => { try { const r = await api('/api/ais', {shRoles:$('#shRoles').value}); $('#shRoles').blur(); SHTAG.took(r); toast('Ship tags saved.'); } catch(e){ toast(e.message, true); } };
 $('#acTypeLookup').onchange = async () => { try { await api('/api/acreg', {typeLookup:$('#acTypeLookup').checked}); toast($('#acTypeLookup').checked ? 'Aircraft types will be looked up online.' : 'Aircraft types won\'t be looked up online.'); } catch(e){ toast(e.message, true); } };
 $('#acRolesSave').onclick = async () => { try { await api('/api/acreg', {roles:$('#acRoles').value}); toast('Saved. Aircraft update within a few seconds.'); } catch(e){ toast(e.message, true); } };
 
@@ -13082,7 +13141,7 @@ const SHIPS = {
   async load(){
     try { this.cfg = await api('/api/ais'); } catch(e){ return; }
     if (!this.had) { this.had = true; api('/api/ais?all=1').then(r => { if (DEMO.playing) return; this.onEvent({ships:r.ships}); ATON.onEvent({atons:r.atons}); }).catch(QUIET); }   // 3.80.0: ships that haven't spoken since this window opened
-    SHTAGS.set(this.cfg.roles); if (document.activeElement !== $('#shRoles')) $('#shRoles').value = this.cfg.roles || '';
+    SHTAG.set(this.cfg.roles);
     if (document.activeElement !== $('#shNames')) $('#shNames').value = this.cfg.names || ''; SHNAME.list();
     $('#shHost').value = this.cfg.host; $('#shPort').value = this.cfg.port; $('#shProto').value = this.cfg.proto;
     try { if (!localStorage.getItem('dws.shView')) { localStorage.setItem('dws.shView', '1'); if (!this.cfg.show && this.cfg.source && this.cfg.source !== 'off') { $('#mapShips').checked = false; saveMapPrefs(); this.save({aisShow:'true'}); } } } catch(e){ QUIET(e); }
@@ -13177,8 +13236,9 @@ const GPSF = {
   peersWith(){ return ((this.d || {}).peers || []).filter(p => p.gps && p.gps.has && !p.gone && p.age < 150000); },
   async load(){ let r; try { r = await api('/api/gpsfeed' + (this.shown() && !document.hidden ? '?watch=1' : '')); } catch(e){ return; } this.take(r); },
   take(r){
+    (r.peers || []).forEach(p => { if (p.gps && p.gps.pi) { p.unit = p.name || p.call; p.name = 'Sky Harbor at ' + p.unit; } });   // 3.96.0: not its own GPS: one on a Pi it reads, passed on
     const was = this.said, now = JSON.stringify([this.status.call({d:r}), r.hint, r.pi && this.piStatus(r.pi)]); this.d = r; this.said = now; this.apply(); if (this.shown()) this.render();
-    this.mini();
+    this.mini(); GPSW.forEach(f => f());
     if (was && was !== now && $('#connPanel') && $('#connPanel').offsetParent) this.recard();
     const c = r.clock, big = c.off != null && Math.abs(c.off) > 10000, bad = !big && c.off != null && Math.abs(c.off) > 1000 && r.cfg.clock === 'warn' && (this.on() || this.peersWith().length > 0); CLKN.show();
     if (bad && !this.warned) { this.warned = true; toast('This computer\'s clock is ' + this.offText(c.off) + ', by ' + this.byText(c.src) + '. See Configuration, Radios and feeds, GPS.', true); } if (!bad) this.warned = false;
@@ -13188,6 +13248,9 @@ const GPSF = {
   loop(){ clearTimeout(this.t); this.t = setTimeout(async () => { if (!document.hidden || this.on()) await this.load(); this.loop(); }, this.shown() ? 1000 : this.on() ? 2000 : this.piOn() ? 5000 : 15000); },
   byText(s){ return s === 'this GPS' || s === 'internet time' || s === 'the Pi\'s GPS' ? s : 'the time at ' + s; },
   offText(ms){ const s = Math.abs(ms) / 1000; return s < .3 ? 'right on' : (s < 10 ? s.toFixed(1) + ' s' : s < 120 ? Math.round(s) + ' s' : s < 7200 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h') + (ms > 0 ? ' slow' : ' fast'); },
+  // 3.96.0: every GPS CommsUnit knows, for the lists that read a position once: this computer's, a Pi's, and linked CommsUnits'
+  known(){ return this.sources().filter(p => !this.old(p)).map(p => [p.id, (p.id ? p.name || p.call : 'GPS on this computer') + (p.gps.fix ? '' : ' (no fix now)')]); },
+  spot(id){ const p = this.sources().find(q => q.id === id); if (!p) return null; const g = p.id ? this.far(p) : this.d; return g.fix && g.lat != null ? {lat:+g.lat, lon:+g.lon, alt:g.alt != null ? +g.alt : null, sats:p.id ? g.inUse : this.d.inUse, source:p.id ? p.name || p.call : 'GPS on this computer', away:!!p.id} : null; },
   // ---- the station's place, and linked CommsUnits that share theirs
   apply(){
     const d = this.d, src = d.cfg.com && d.cfg.follow ? d : d.cfg.posFrom === 'pi' ? (d.pi && d.pi.pos) : d.cfg.posFrom ? ((d.peers.find(p => p.id === d.cfg.posFrom) || {}).gps || {}) : null;
@@ -13201,13 +13264,13 @@ const GPSF = {
   drawPeers(){
     if (!MAP.map || typeof L === 'undefined') return;
     if (!this.layer) { this.layer = L.layerGroup().addTo(MAP.map); MAP.map.on('dragstart', () => { this.dragged = Date.now(); }); }
-    const want = {}; if ($('#mapAprs').checked) this.peersWith().forEach(p => { if (p.gps.lat != null && p.id !== this.d.cfg.posFrom) want[p.id] = p; });
+    const want = {}; if ($('#mapAprs').checked) this.peersWith().forEach(p => { if (p.gps.lat != null && (!p.gps.pi || p.gps.here) && p.id !== this.d.cfg.posFrom) want[p.id] = p; });
     Object.keys(this.marks).forEach(k => { if (!want[k]) { this.layer.removeLayer(this.marks[k]); delete this.marks[k]; } });
     Object.values(want).forEach(p => {
-      const g = p.gps, mv = g.spd > 0, z = 22, html = `<span class="gpsunit"><svg width="${z}" height="${z}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#0E1A2B" stroke="${g.fix ? '#69BE28' : '#A3B5CE'}" stroke-width="2"/>${mv ? `<path d="M12 4L17 18L12 15L7 18Z" fill="#fff" transform="rotate(${+g.crs} 12 12)"/>` : '<circle cx="12" cy="12" r="4" fill="#fff"/>'}</svg></span>` + MAP.lab('<span class="nm">' + esc(p.name) + '</span>', z);
+      const g = p.gps, mv = g.spd > 0, z = 22, html = `<span class="gpsunit"><svg width="${z}" height="${z}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#0E1A2B" stroke="${g.fix ? '#69BE28' : '#A3B5CE'}" stroke-width="2"/>${mv ? `<path d="M12 4L17 18L12 15L7 18Z" fill="#fff" transform="rotate(${+g.crs} 12 12)"/>` : '<circle cx="12" cy="12" r="4" fill="#fff"/>'}</svg></span>` + MAP.lab('<span class="nm">' + esc(p.unit || p.name) + '</span>', z);
       const icon = L.divIcon({className:'aprs commsunit', html, iconSize:[z, z], iconAnchor:[z / 2, z / 2]}), at = [g.lat, g.lon];
-      if (this.marks[p.id]) { this.marks[p.id].setLatLng(at); if (this.marks[p.id]._h !== html) this.marks[p.id].setIcon(icon); } else this.marks[p.id] = L.marker(at, {icon, zIndexOffset:1200, title:p.name + ' (linked CommsUnit)'}).bindPopup('').addTo(this.layer);
-      this.marks[p.id]._h = html; this.marks[p.id].setPopupContent(`<b>${esc(p.name)}</b><br>${esc(p.call || '')}<br>Linked CommsUnit, by its own GPS<br>${esc(this.peerLine(p))}<br>${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`);
+      if (this.marks[p.id]) { this.marks[p.id].setLatLng(at); if (this.marks[p.id]._h !== html) this.marks[p.id].setIcon(icon); } else this.marks[p.id] = L.marker(at, {icon, zIndexOffset:1200, title:(p.unit || p.name) + ' (linked CommsUnit)'}).bindPopup('').addTo(this.layer);
+      this.marks[p.id]._h = html; this.marks[p.id].setPopupContent(`<b>${esc(p.unit || p.name)}</b><br>${esc(p.call || '')}<br>Linked CommsUnit, by ${p.unit ? 'the GPS on its Pi' : 'its own GPS'}<br>${esc(this.peerLine(p))}<br>${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`);
     });
   },
   spdText(kn){ return UNITS === 'km' ? Math.round(kn * 1.852) + ' km/h' : Math.round(kn * 1.151) + ' mph'; },
@@ -13250,7 +13313,8 @@ const GPSF = {
   pickSrc:(() => { try { return localStorage.getItem('dws.skyFrom') || ''; } catch(e){ return ''; } })(), away:false,
   sources(){
     const d = this.d; if (!d) return []; const own = this.on() ? [{id:'', name:'This computer', gps:{has:true, fix:d.state === 'ok' && d.fix, mode:d.mode, sats:d.inUse, spd:d.spd, crs:d.crs}}] : [];
-    const pi = this.piSrc(); return own.concat(pi ? [pi] : [], d.peers.filter(p => p.gps && p.gps.has));
+    const pi = this.piSrc(), q = d.pi;   // the Pi read here, passed on by another one that reads it too, is listed once
+    return own.concat(pi ? [pi] : [], d.peers.filter(p => p.gps && p.gps.has && !(p.gps.pi && pi && q.lat != null && p.gps.lat != null && distKm(q.lat, q.lon, p.gps.lat, p.gps.lon) < .1)));
   },
   old(p){ return !!p.id && (p.gone || p.age > 150000); },
   src(){ const l = this.sources(); return l.find(p => p.id === this.pickSrc) || l.find(p => !p.id) || l.find(p => !this.old(p)) || l[0] || null; },
@@ -13294,19 +13358,19 @@ const GPSF = {
     $('#gpsRemove').hidden = !on; $('#gpsLive').hidden = !on || !!x; $('#sky3').hidden = !p; if (on) this.adding = false; $('#gpsPick').hidden = !on && !!p && !this.adding;
     const sb = $('#gpsFrom3'), sh = !p || (on && from.length < 2) ? '' : from.map(q => `<button type="button" data-skyfrom="${esc(q.id)}" aria-pressed="${q === p}"><i class="${this.old(q) ? 'old' : q.gps.fix ? '' : 'nofix'}"></i><b>${esc(q.name || q.call)}</b><small>${esc(this.srcLine(q))}</small></button>`).join('') + (on || this.adding ? '' : '<button type="button" class="add" data-skyadd><b>Add a GPS here</b><small>To this computer</small></button>');
     sb.hidden = !sh; if (sb._h !== sh) { const f = sb.contains(document.activeElement) ? document.activeElement.dataset : null; sb._h = sh; sb.innerHTML = sh; if (f) { const e = f.skyfrom != null ? [...sb.children].find(q => q.dataset.skyfrom === f.skyfrom) : sb.querySelector('[data-skyadd]'); if (e) e.focus(); } }
-    const say = !p || !sh ? '' : x ? 'From ' + x.name + (x.old ? ', ' + this.ago(x.age) : '') : 'From this computer'; if ($('#skyFrom').textContent !== say) $('#skyFrom').textContent = say; $('#gpsBoth').hidden = !on && !shared.length; $('#gpsShareBox').hidden = !on;
-    this.piRender(); $('#gpsClockBox').hidden = !on && !shared.length;
+    const say = !p || !sh ? '' : x ? 'From ' + x.name + (x.old ? ', ' + this.ago(x.age) : '') : 'From this computer'; if ($('#skyFrom').textContent !== say) $('#skyFrom').textContent = say; $('#gpsBoth').hidden = !on && !shared.length && !this.piOn(); $('#gpsShareBox').hidden = !on && !this.piOn();
+    this.piRender(); $('#gpsClockBox').hidden = !on && !shared.some(q => !q.gps.pi);
     $('#gpsSrc').textContent = x && x.far === 'pi' ? 'You\'re seeing the sky over the Pi at ' + d.pi.host + ', from its GPS.' + (on ? ' This computer\'s own GPS keeps running.' : d.cfg.posFrom === 'pi' ? ' This station uses its position.' : ' This station stays where it is.') : x ? (on ? 'You\'re seeing the sky over ' + x.name + ', from its GPS. This computer\'s own GPS keeps running.' : 'This station has no GPS of its own. You\'re seeing the sky over ' + x.name + ', from its GPS.') : own ? `Receiver on ${d.cfg.com}, ${d.baud} baud. Updated every second.` : 'A USB GPS receiver gives CommsUnit your position and the exact time, with no internet needed.';
     const st = this.status(), note = x ? (x.old ? 'Nothing heard from ' + x.name + ' since ' + this.ago(x.age) + '. This is the last it sent.' : x.bad ? x.name + ': ' + this.piStatus()[1].replace(/^\S /, '') + '.' : x.noSky ? x.name + ' runs an older CommsUnit. Update it to 3.76.0 or newer to see its satellites.' : '') : on && st[0] === 'bad' ? (d.state === 'lost' ? d.cfg.com + ' isn\'t there. ' + (d.hint ? 'The same kind of device is on ' + d.hint + '. If that\'s the GPS, pick it below and press Save.' : 'Plug the receiver in and it starts by itself, on another COM port too if Windows can tell it\'s a GPS.') : d.state === 'ok' ? 'The GPS has no fix right now. Give the receiver a clear view of the sky; the first fix can take a few minutes.' : d.detail.charAt(0).toUpperCase() + d.detail.slice(1) + '.') + (d.lat != null && d.cfg.follow ? ' Your position stays at the last good one.' : '') : c.note;
     $('#gpsNote').hidden = !note; $('#gpsNote').textContent = note || '';
-    $$('[data-gps]').forEach(i => { if (i !== document.activeElement || !i.dataset.busy) i.checked = !!d.cfg[i.dataset.gps]; }); $('[data-gps=shareTime]').disabled = !d.cfg.share; $$('[name=gpsClock]').forEach(i => i.checked = i.value === d.cfg.clock);
+    $$('[data-gps]').forEach(i => { if (i !== document.activeElement || !i.dataset.busy) i.checked = !!d.cfg[i.dataset.gps]; }); $('[data-gps=shareTime]').disabled = !d.cfg.share; $('[data-gps=shareTime]').closest('label').hidden = !on; $$('[name=gpsClock]').forEach(i => i.checked = i.value === d.cfg.clock);
     if (x) SKY.live(x); else if (on) this.live(d);
     $('#gpsClk').textContent = c.off == null ? 'Nothing to go by yet: no GPS or internet time.' : 'Now ' + this.offText(c.off) + ', by ' + this.byText(c.src) + '.' + (c.set && Date.now() - c.set < 864e5 ? ' Last set at ' + fmtTime(c.set) + '.' : '');
     $('#gpsSetT').textContent = on ? 'Set it from the GPS' : 'Set it from the shared GPS';
     $('#gpsClkSet').innerHTML = c.admin && d.cfg.clock === 'set' ? '<span style="color:var(--warn)">Windows didn\'t allow it: that takes administrator rights. CommsUnit has them when it runs as a Windows service. Otherwise, press Set the clock now and Windows asks you.</span>' : 'By itself, when it\'s more than half a second off. Needs administrator rights, which CommsUnit has as a Windows service.';
     $('#gpsSetNow').disabled = c.off == null;
-    $('#gpsShS').textContent = d.cfg.share ? 'They see where you are, live, with your speed and fix.' : 'Off: linked CommsUnits see only the place set under Basics.';
-    const near = d.peers.filter(q => !q.gone); $('#gpsPeers').innerHTML = near.length ? near.map(p => { const g = p.gps, k = g && g.clk; return `<div class="gpeer"><b>${esc(p.name || p.call)}</b><span class="${k != null && Math.abs(k) > 1000 ? 'bad' : ''}">${k == null ? '' : 'Clock ' + this.offText(k)}</span><span>${g ? esc(this.peerLine(p)) : 'Runs an older CommsUnit'}</span><span>${g && k != null ? (g.clkSrc === 'own' ? 'By its own GPS' : 'By ' + esc(this.byText(g.clkSrc))) : ''}</span></div>`; }).join('') : '<p class="hint" style="margin:6px 0 0">No linked CommsUnits right now.</p>';
+    $('#gpsShS').textContent = !on ? (d.cfg.share ? 'They see the satellites and the position of the GPS on your Pi.' : 'Off: the GPS on your Pi stays with this CommsUnit.') : d.cfg.share ? 'They see where you are, live, with your speed and fix.' : 'Off: linked CommsUnits see only the place set under Basics.';
+    const near = d.peers.filter(q => !q.gone); $('#gpsPeers').innerHTML = near.length ? near.map(p => { const g = p.gps, k = g && g.clk; return `<div class="gpeer"><b>${esc(p.unit || p.name || p.call)}</b><span class="${k != null && Math.abs(k) > 1000 ? 'bad' : ''}">${k == null ? '' : 'Clock ' + this.offText(k)}</span><span>${g ? (g.pi ? 'On its Pi: ' : '') + esc(this.peerLine(p)) : 'Runs an older CommsUnit'}</span><span>${g && k != null ? (g.clkSrc === 'own' ? 'By its own GPS' : 'By ' + esc(this.byText(g.clkSrc))) : ''}</span></div>`; }).join('') : '<p class="hint" style="margin:6px 0 0">No linked CommsUnits right now.</p>';
     const f = $('#gpsFrom'), pos = d.cfg.posFrom === 'pi' ? '' : d.cfg.posFrom; $('#gpsFromBox').hidden = (on && d.cfg.follow) || (!shared.length && !pos); if (f !== document.activeElement) { f.innerHTML = '<option value="">No, use the place set under Basics</option>' + (d.cfg.posFrom === 'pi' ? [{id:'pi', name:'No, use the Pi\'s position (set below)'}] : []).concat(shared, pos && !shared.some(p => p.id === d.cfg.posFrom) ? [{id:d.cfg.posFrom, name:(d.peers.find(p => p.id === d.cfg.posFrom) || {}).name || 'A CommsUnit that isn\'t linked now'}] : []).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''); f.value = d.cfg.posFrom; }
   },
   live(d){
@@ -14542,27 +14606,37 @@ async function readGps(source, baud, stateEl){
 function gpsWidget(el, onFix){
   el.innerHTML = `<div class="row"><span class="small muted">Or read it from a GPS:</span><select class="gSrc" aria-label="GPS source"></select><select class="gBaud" aria-label="GPS speed"><option value="">Auto speed</option><option>4800</option><option>9600</option><option>38400</option><option>115200</option></select><button class="btn sm">Read position</button></div><div class="state" style="margin-top:6px"></div>`;
   const src = el.querySelector('.gSrc'), bd = el.querySelector('.gBaud'), st = el.querySelector('.state');
+  // 3.96.0: the GPSes CommsUnit already reads come first (bug: only Windows and the COM ports were listed)
+  const baud = () => { bd.style.display = /^COM|^\/dev|^file:/i.test(src.value) ? '' : 'none'; };
+  let drawn = '';
   const fill = () => {
-    let last = 'windows'; try { last = localStorage.getItem('dws.gpsSrc') || 'windows'; } catch(e){ QUIET(e); }
-    src.innerHTML = gpsSources().map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
-    src.value = [...src.options].some(o => o.value===last) ? last : 'windows';
-    bd.style.display = src.value==='windows' ? 'none' : '';
+    const have = typeof GPSF !== 'undefined' && GPSF.d ? GPSF.known() : [], own = have.some(o => !o[0]) ? GPSF.d.cfg.com : '';
+    const l = have.map(o => ['gps:' + o[0], o[1]]).concat(gpsSources().filter(o => !own || o[0] !== own)), sig = JSON.stringify(l); if (sig === drawn || src === document.activeElement && drawn) return;
+    let last = ''; try { last = localStorage.getItem('dws.gpsSrc') || ''; } catch(e){ QUIET(e); }
+    drawn = sig; src.innerHTML = l.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
+    src.value = l.some(o => o[0] === last) ? last : l[0][0]; baud();
   };
-  src.onchange = e => { e.stopPropagation(); bd.style.display = src.value==='windows' ? 'none' : ''; try { localStorage.setItem('dws.gpsSrc', src.value); } catch(x){ QUIET(x); } };
+  src.onchange = e => { e.stopPropagation(); baud(); try { localStorage.setItem('dws.gpsSrc', src.value); } catch(x){ QUIET(x); } };
   bd.onchange = e => e.stopPropagation();
   el.querySelector('button').onclick = async e => {
     e.preventDefault(); const b = e.currentTarget; b.disabled = true;
-    const r = await readGps(src.value, bd.value, st); b.disabled = false;
-    if (r) onFix(r.lat, r.lon, r);
+    let r;
+    if (src.value.startsWith('gps:')) {
+      await GPSF.load(); r = GPSF.spot(src.value.slice(4)); st.className = r ? 'state ok' : 'state bad';
+      st.textContent = r ? 'Got it. ' + fmtFix(r) + (r.away ? '. That\'s where that GPS is: right only if this computer is there too.' : '') : 'That GPS has no fix right now. Try again when it does.';
+    } else r = await readGps(src.value, bd.value, st);
+    b.disabled = false; if (r) onFix(r.lat, r.lon, r);
   };
-  fill(); GPSW.push(fill);
+  fill(); GPSW.push(fill); return () => { st.className = 'state'; st.textContent = ''; };
 }
 function refreshGps(){ GPSW.forEach(f => f()); fillGpsPort(); }
 
-gpsWidget($('#bGps'), (la, lo) => {
+// What was read is only said while the boxes still hold it: it stayed after another place was picked, and looked wrong (3.96.0)
+const GPSREAD = gpsWidget($('#bGps'), (la, lo) => {
   $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5);
   formToText(); CF.text = setLocationTag(CF.text, la, lo); $('#cfText').value = CF.text; cfDirty();
 });
+['bLat', 'bLon'].forEach(i => $('#' + i).addEventListener('input', () => GPSREAD()));
 gpsWidget($('#wGps'), (la, lo) => { $('#wLat').value = la.toFixed(5); $('#wLon').value = lo.toFixed(5); });
 gpsWidget($('#llGps'), (la, lo) => { $('#llLat').value = la.toFixed(5); $('#llLon').value = lo.toFixed(5); $('#llRun').click(); });
 
@@ -14585,7 +14659,8 @@ const KTNC = {
   vis(){
     const k = ($$('[name=tncType]').find(r => r.checked) || {}).value === 'kiss';
     $('#kissBox').style.display = k ? '' : 'none';
-    $$('#cfForm .panel').forEach(p => { const t = (p.querySelector('h2')||{}).textContent || ''; if (/^(Radio and interface|USB sound adapters|Sound card|Push to talk|Transmit level calibration|Digipeater|Internet gateway)/.test(t.trim())) p.classList.toggle('dimmed', k); });
+    // Digipeater and Internet gateway aren't in this list: CommsUnit runs both itself, with a KISS TNC too
+    $$('#cfForm .panel').forEach(p => { const t = (p.querySelector('h2')||{}).textContent || ''; if (/^(Radio and interface|USB sound adapters|Sound card|Push to talk|Transmit level calibration)/.test(t.trim())) p.classList.toggle('dimmed', k); });
     $('#kissState').textContent = this.cfg ? (this.cfg.type === 'kiss' ? 'Using the KISS TNC on ' + this.cfg.com + '.' : 'Using Dire Wolf.') : '';
   },
   fillPorts(){

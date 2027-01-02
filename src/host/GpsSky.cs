@@ -64,11 +64,16 @@ namespace CommsUnit
             {
                 Load(); int known; var bad = Blocked(out known);
                 var t = string.Join("\n", shots.Where(x => x.T > since).Select(x => x.T + "|" + x.Mode + "|" + string.Join(";", x.S.Select(s => s.K + " " + s.El + " " + s.Az + " " + s.Db + " " + (s.Use ? 1 : 0)))));
-                using (var ms = new MemoryStream())
-                {
-                    using (var z = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionMode.Compress, true)) { var b = System.Text.Encoding.ASCII.GetBytes(t); z.Write(b, 0, b.Length); }
-                    return new Dictionary<string, object> { { "now", Jobs.Now() }, { "mins", mins }, { "known", known }, { "blocked", bad }, { "shots", t.Length == 0 ? "" : Convert.ToBase64String(ms.ToArray()) } };
-                }
+                return new Dictionary<string, object> { { "now", Jobs.Now() }, { "mins", mins }, { "known", known }, { "blocked", bad }, { "shots", Zip(t) } };
+            }
+        }
+        public static string Zip(string t)
+        {
+            if (t.Length == 0) return "";
+            using (var ms = new MemoryStream())
+            {
+                using (var z = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionMode.Compress, true)) { var b = System.Text.Encoding.ASCII.GetBytes(t); z.Write(b, 0, b.Length); }
+                return Convert.ToBase64String(ms.ToArray());
             }
         }
         // The same from a linked CommsUnit, in this computer's time

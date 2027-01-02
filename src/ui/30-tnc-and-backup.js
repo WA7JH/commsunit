@@ -22,27 +22,37 @@ async function readGps(source, baud, stateEl){
 function gpsWidget(el, onFix){
   el.innerHTML = `<div class="row"><span class="small muted">Or read it from a GPS:</span><select class="gSrc" aria-label="GPS source"></select><select class="gBaud" aria-label="GPS speed"><option value="">Auto speed</option><option>4800</option><option>9600</option><option>38400</option><option>115200</option></select><button class="btn sm">Read position</button></div><div class="state" style="margin-top:6px"></div>`;
   const src = el.querySelector('.gSrc'), bd = el.querySelector('.gBaud'), st = el.querySelector('.state');
+  // 3.96.0: the GPSes CommsUnit already reads come first (bug: only Windows and the COM ports were listed)
+  const baud = () => { bd.style.display = /^COM|^\/dev|^file:/i.test(src.value) ? '' : 'none'; };
+  let drawn = '';
   const fill = () => {
-    let last = 'windows'; try { last = localStorage.getItem('dws.gpsSrc') || 'windows'; } catch(e){ QUIET(e); }
-    src.innerHTML = gpsSources().map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
-    src.value = [...src.options].some(o => o.value===last) ? last : 'windows';
-    bd.style.display = src.value==='windows' ? 'none' : '';
+    const have = typeof GPSF !== 'undefined' && GPSF.d ? GPSF.known() : [], own = have.some(o => !o[0]) ? GPSF.d.cfg.com : '';
+    const l = have.map(o => ['gps:' + o[0], o[1]]).concat(gpsSources().filter(o => !own || o[0] !== own)), sig = JSON.stringify(l); if (sig === drawn || src === document.activeElement && drawn) return;
+    let last = ''; try { last = localStorage.getItem('dws.gpsSrc') || ''; } catch(e){ QUIET(e); }
+    drawn = sig; src.innerHTML = l.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
+    src.value = l.some(o => o[0] === last) ? last : l[0][0]; baud();
   };
-  src.onchange = e => { e.stopPropagation(); bd.style.display = src.value==='windows' ? 'none' : ''; try { localStorage.setItem('dws.gpsSrc', src.value); } catch(x){ QUIET(x); } };
+  src.onchange = e => { e.stopPropagation(); baud(); try { localStorage.setItem('dws.gpsSrc', src.value); } catch(x){ QUIET(x); } };
   bd.onchange = e => e.stopPropagation();
   el.querySelector('button').onclick = async e => {
     e.preventDefault(); const b = e.currentTarget; b.disabled = true;
-    const r = await readGps(src.value, bd.value, st); b.disabled = false;
-    if (r) onFix(r.lat, r.lon, r);
+    let r;
+    if (src.value.startsWith('gps:')) {
+      await GPSF.load(); r = GPSF.spot(src.value.slice(4)); st.className = r ? 'state ok' : 'state bad';
+      st.textContent = r ? 'Got it. ' + fmtFix(r) + (r.away ? '. That\'s where that GPS is: right only if this computer is there too.' : '') : 'That GPS has no fix right now. Try again when it does.';
+    } else r = await readGps(src.value, bd.value, st);
+    b.disabled = false; if (r) onFix(r.lat, r.lon, r);
   };
-  fill(); GPSW.push(fill);
+  fill(); GPSW.push(fill); return () => { st.className = 'state'; st.textContent = ''; };
 }
 function refreshGps(){ GPSW.forEach(f => f()); fillGpsPort(); }
 
-gpsWidget($('#bGps'), (la, lo) => {
+// What was read is only said while the boxes still hold it: it stayed after another place was picked, and looked wrong (3.96.0)
+const GPSREAD = gpsWidget($('#bGps'), (la, lo) => {
   $('#bLat').value = la.toFixed(5); $('#bLon').value = lo.toFixed(5);
   formToText(); CF.text = setLocationTag(CF.text, la, lo); $('#cfText').value = CF.text; cfDirty();
 });
+['bLat', 'bLon'].forEach(i => $('#' + i).addEventListener('input', () => GPSREAD()));
 gpsWidget($('#wGps'), (la, lo) => { $('#wLat').value = la.toFixed(5); $('#wLon').value = lo.toFixed(5); });
 gpsWidget($('#llGps'), (la, lo) => { $('#llLat').value = la.toFixed(5); $('#llLon').value = lo.toFixed(5); $('#llRun').click(); });
 
@@ -65,7 +75,8 @@ const KTNC = {
   vis(){
     const k = ($$('[name=tncType]').find(r => r.checked) || {}).value === 'kiss';
     $('#kissBox').style.display = k ? '' : 'none';
-    $$('#cfForm .panel').forEach(p => { const t = (p.querySelector('h2')||{}).textContent || ''; if (/^(Radio and interface|USB sound adapters|Sound card|Push to talk|Transmit level calibration|Digipeater|Internet gateway)/.test(t.trim())) p.classList.toggle('dimmed', k); });
+    // Digipeater and Internet gateway aren't in this list: CommsUnit runs both itself, with a KISS TNC too
+    $$('#cfForm .panel').forEach(p => { const t = (p.querySelector('h2')||{}).textContent || ''; if (/^(Radio and interface|USB sound adapters|Sound card|Push to talk|Transmit level calibration)/.test(t.trim())) p.classList.toggle('dimmed', k); });
     $('#kissState').textContent = this.cfg ? (this.cfg.type === 'kiss' ? 'Using the KISS TNC on ' + this.cfg.com + '.' : 'Using Dire Wolf.') : '';
   },
   fillPorts(){

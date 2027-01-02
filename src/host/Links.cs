@@ -101,7 +101,7 @@ namespace CommsUnit
         {
             bool want = Enabled;
             if (want == on) return;
-            on = want; onSince = Mono.Ms; if (want) { ThreadPool.QueueUserWorkItem(_ => MeasureLatency()); ThreadPool.QueueUserWorkItem(_ => { try { MapEvents.ShareAll(); } catch (Exception qx) { Noticed.Note(qx); } }); }   // ready before the first election
+            on = want; onSince = Mono.Ms; if (want) { ThreadPool.QueueUserWorkItem(_ => MeasureLatency()); ThreadPool.QueueUserWorkItem(_ => { try { MapEvents.ShareAll(); } catch (Exception qx) { Noticed.Note(qx); } try { Geofences.ShareAll(); } catch (Exception qx) { Noticed.Note(qx); } }); }   // ready before the first election
             if (want)
             {
                 try { listener = new TcpListener(IPAddress.Any, MyPort); listener.Start(); new Thread(Accept) { IsBackground = true, Name = "link-accept" }.Start(); }
@@ -426,7 +426,7 @@ namespace CommsUnit
         static bool Takes(Peer p, string what) { if (what == "status") return true; var v = ShareOf(p, what); return v == "both" || v == "recv"; }
         const int MaxHops = 8;
         static bool Live(string k) { return k == "docGet" || k == "docPart" || k == "wlReq" || k == "wlResp" || k == "wlState" || k == "sbs" || k == "ais" || k == "isRel" || k == "isRelAck" || k == "msgVia" || k == "netReq" || k == "netResp" || k == "fileQ" || k == "fileInfo" || k == "fileGet" || k == "fileChunk" || k == "addrList" || k == "addrListR" || k == "skyQ" || k == "skyA" || k == "tun" || k == "aprsTx" || k == "pic"; }   // objEdit and objLog are kept: an owner that was offline applies the change when it comes back   // isRel: objects resend on their own schedule, so no catch-up   // relayed as they come, not kept for catch-up
-        static bool Chatty(string k) { return k == "chatGrp" || k == "mapEv" || k == "incDoc" || k == "wlFile" || k == "chat" || k == "chatDel" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
+        static bool Chatty(string k) { return k == "chatGrp" || k == "mapEv" || k == "geof" || k == "incDoc" || k == "wlFile" || k == "chat" || k == "chatDel" || k == "chatAck" || k == "objReq" || k == "objResp" || k == "objPub" || k == "form" || k == "formAck" || k == "formRead" || k == "formReply" || k == "hl" || k == "objEdit" || k == "objLog" || k == "tag"; }   // kept 7 days, so a station away for days still gets them
         static bool FirstTime(string id, string kind)
         {
             lock (seen) { if (seen.ContainsKey(id)) return false; seen[id] = Jobs.Now() + (Live(kind) ? 120000L : Chatty(kind) ? 8 * 86400000L : 3 * 3600000L); return true; }
@@ -452,7 +452,7 @@ namespace CommsUnit
         static string ActWhat(string kind, string what)
         {
             if (!string.IsNullOrEmpty(what) && (kind == "isRel" || kind == "objReq" || kind == "objPub")) return what;
-            switch (kind) { case "aprs": case "aprs2": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "pic": return "aircraft, ships and drones"; case "mine": return "its objects"; case "chat": return "a chat message"; case "chatDel": return "a deleted chat message"; case "chatGrp": return "a chat group"; case "mapEv": return "an event"; case "incDoc": return "an incident document"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Control Station"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
+            switch (kind) { case "aprs": case "aprs2": return "APRS heard by radio"; case "wx": return "weather"; case "sbs": return "aircraft"; case "ais": return "ships"; case "pic": return "aircraft, ships and drones"; case "mine": return "its objects"; case "chat": return "a chat message"; case "chatDel": return "a deleted chat message"; case "chatGrp": return "a chat group"; case "mapEv": return "an event"; case "geof": return "a geofence"; case "incDoc": return "an incident document"; case "chatAck": return "a chat receipt"; case "netReq": return "map and weather data"; case "form": return "an ICS form"; case "tag": return "a shared tag"; case "fileGet": return "the FAA registry or Light List"; case "formAck": case "formRead": case "formReply": return "a form receipt"; case "isRel": return "an object for APRS-IS"; case "msg": return "an APRS message"; case "msgAck": return "an APRS message ack"; case "objEdit": return "an object change"; case "objLog": return "the object log"; case "hl": return "a highlight"; case "msgVia": return "an APRS message or ack to send"; case "objReq": return "an object request"; case "objResp": return "an object answer"; case "objPub": return "an official object"; case "nc": return "Control Station"; case "wlReq": case "wlResp": case "wlState": return "the Winlink mailbox"; default: return kind; }
         }
         static void HostAct(bool sent, string kind, string what, string from)
         {
@@ -557,8 +557,8 @@ namespace CommsUnit
             var d = msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null; if (d == null || J(d, "to") != MyId) return;
             if (kind == "skyQ")
             {
-                long since = L(d, "since"); if (!GpsFeed.On || !GpsFeed.Share) return;
-                ThreadPool.QueueUserWorkItem(_ => { try { var a = GpsSky.ForLink(since); a["to"] = origin; a["gps"] = GpsFeed.ForLinks(); Originate("skyA", "map", null, a, null); } catch (Exception ex) { Log.Write("GPS: couldn't send the sky to a linked station: " + ex.Message); } });
+                long since = L(d, "since"); bool own = GpsFeed.On; if (!GpsFeed.Share || (!own && !PiGps.Shared)) return; if (!own) PiGps.Watch();
+                ThreadPool.QueueUserWorkItem(_ => { try { var a = own ? GpsSky.ForLink(since) : PiGps.ForLink(since); a["to"] = origin; a["gps"] = GpsFeed.ForLinks(); Originate("skyA", "map", null, a, null); } catch (Exception ex) { Log.Write("GPS: couldn't send the sky to a linked station: " + ex.Message); } });
                 return;
             }
             var g = d.ContainsKey("gps") ? d["gps"] as Dictionary<string, object> : null; if (g == null || J(g, "has") != "True") return;
@@ -647,11 +647,11 @@ namespace CommsUnit
             TakeAge(msg, kind, s);
             int hops; int.TryParse(J(msg, "h"), out hops); hops++; if (hops > MaxHops) return;
             if (!Takes(p, share)) return;
-            msg["h"] = hops; if (HaveNewer(msg, kind, origin, id) || OldGroup(msg, kind) || OldEvent(msg, kind)) return;
+            msg["h"] = hops; if (HaveNewer(msg, kind, origin, id) || OldGroup(msg, kind) || OldEvent(msg, kind) || OldFence(msg, kind)) return;
             if (kind != "status" && kind != "skyQ" && kind != "skyA") HostAct(false, kind, null, NameOf(origin));
             Deliver(p, msg, kind, origin);
             if (kind == "is") Keep(msg, KeyOf(kind, origin, id, J(msg, "l") ?? ""));
-            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "mine" ? "mine:" + origin : kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "incDoc" ? IncKey((Dictionary<string, object>)msg["d"]) : kind == "mapEv" ? EvKey((Dictionary<string, object>)msg["d"]) : kind == "chatGrp" ? "cg:" + J(GroupIn(msg), "id") : kind == "chatDel" ? "cd:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "mid") : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
+            else if (!Live(kind) && kind != "aprs") Keep(msg, kind == "mine" ? "mine:" + origin : kind == "objEdit" ? "oe:" + id : kind == "objLog" ? "ol:" + id : kind == "hl" ? "hl:" + HlKey(msg) : kind == "tag" ? "tg:" + TagKey(msg) : kind == "status" ? "s:" + origin : kind == "wx" ? "w:" + origin : kind == "chat" ? "c:" + id : kind == "chatAck" ? "k:" + id : kind == "incDoc" ? IncKey((Dictionary<string, object>)msg["d"]) : kind == "geof" ? FenceKey(msg) : kind == "mapEv" ? EvKey((Dictionary<string, object>)msg["d"]) : kind == "chatGrp" ? "cg:" + J(GroupIn(msg), "id") : kind == "chatDel" ? "cd:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "mid") : kind == "objReq" ? "q:" + id : kind == "objResp" ? "r:" + id : kind == "objPub" ? "p:" + J(msg.ContainsKey("d") ? msg["d"] as Dictionary<string, object> : null, "name") : "x:" + id);
             if (kind == "aprs") Keep(msg, KeyOf(kind, origin, id, J(msg, "l") ?? "") ?? "m:" + id);
             Forward(p, msg);
         }
@@ -678,6 +678,7 @@ namespace CommsUnit
                 case "chatDel": OnChatDel(msg, origin); return;
                 case "chatGrp": OnChatGroup(msg); return;
                 case "mapEv": OnMapEvent(msg); return;
+                case "geof": Geofences.FromLink(FenceOf(msg), origin); return;
                 case "incDoc": OnIncDoc(msg); return;
                 case "docGet": OnDocGet(msg, origin); return;
                 case "docPart": OnDocPart(msg); return;
@@ -1727,6 +1728,8 @@ namespace CommsUnit
         // sends it under its own call. The change log is shared with everyone.
         public static string MyIdPublic { get { return MyId; } }
         public static bool On { get { return on; } }
+        // Linked with directly, or heard through the others in the last day
+        public static bool IsKnown(string id) { lock (gate) if (peers.ContainsKey(id)) return true; lock (stations) return stations.ContainsKey(id); }
         public static string NameOfPublic(string id) { return string.IsNullOrEmpty(id) ? null : NameOf(id); }
         // Shared highlights: kept by item, so a station that was off catches up to the latest state (on or cleared).
         public static void ShareHl(Dictionary<string, object> e) { if (on) Originate("hl", "chat", null, new Dictionary<string, object> { { "entry", e }, { "what", "a highlight" } }, "hl:" + J(e, "key")); }

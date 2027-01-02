@@ -40,7 +40,38 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-sh
 $('#shnForm').addEventListener('submit', ev => { ev.preventDefault(); SHNAME.save(); });
 $('#shnForm').addEventListener('input', () => SHNAME.hint());
 $('#shnNo').onclick = () => $('#shnDlg').close(); $('#shnClear').onclick = () => SHNAME.save(true);
-$('#shRolesSave').onclick = async () => { try { const r = await api('/api/ais', {shRoles:$('#shRoles').value}); SHTAGS.set(r.roles); Object.values(MAP.ents).forEach(e => { if (e.ship) MAP.draw(e); }); toast('Ship tags saved.'); } catch(e){ toast(e.message, true); } };
+// 3.96.0: your own ship tags as a form and a list. They're kept as the lines they were ("shRoles"); the text is under "Edit as text".
+const SHTAG = {
+  WORDS:{highlight:'Highlight', cg:'Coast Guard', icebreaker:'Coast Guard icebreaker', tender:'Coast Guard buoy tender', law:'Law enforcement', fire:'Fireboat', sar:'Search and rescue', ferry:'Ferry'},
+  SAME:{hi:'highlight', hl:'highlight', coastguard:'cg', uscg:'cg', coast:'cg', cutter:'cg', buoytender:'tender', police:'law', fireboat:'fire', rescue:'sar', wsf:'ferry'}, was:'', text:null,
+  set(text){ this.text = String(text || ''); SHTAGS.set(this.text); const b = $('#shRoles'); if (b && document.activeElement !== b) b.value = this.text; this.list(); },
+  lines(){ return String(this.text || '').split('\n').map(l => l.trim()).filter(l => l && l[0] !== '#').map(raw => { const priv = /[\s,]+private\s*$/i.test(raw), l = raw.replace(/[\s,]+private\s*$/i, ''), i = l.search(/[\s,][^\s,]*$/), w = i < 1 ? '' : l.slice(i + 1).toLowerCase(), word = this.SAME[w] || w; return this.WORDS[word] ? {raw, priv, word, key:l.slice(0, i).trim().replace(/,$/, '').toUpperCase()} : {raw, bad:true, key:raw}; }); },
+  named(mmsi){ const m = String((SHIPS.cfg && SHIPS.cfg.info) || '').split('\n').find(l => l.trim().startsWith(mmsi + ',')), e = MAP.ents['sh:' + mmsi]; return (m && m.trim().slice(10).split(',')[0]) || (e && e.name) || ''; },
+  list(){
+    const el = $('#shTagList'); if (!el || this.text == null) return; const l = this.lines();
+    const h = l.length ? '<div class="tablewrap"><table class="tbl small"><thead><tr><th>MMSI</th><th>Name</th><th>Tag</th><th></th></tr></thead><tbody>' + l.map((x, i) => { const num = /^\d{9}$/.test(x.key);
+      return `<tr>${x.bad ? `<td colspan="3"><span class="mono">${esc(x.raw)}</span><div class="hint" style="color:var(--warn)">This line isn't used: CommsUnit can't tell the ship or the tag from it.</div></td>` : `<td class="mono">${num ? esc(x.key) : ''}</td><td>${esc(num ? this.named(x.key) : x.key)}</td><td>${esc(this.WORDS[x.word])}${x.priv ? '<div class="hint">This station only</div>' : ''}</td>`}<td style="text-align:right;white-space:nowrap"><button class="btn sm ghost" type="button" data-shtag="${i}">Change</button> <button class="btn sm ghost" type="button" data-shuntag="${i}">Remove</button></td></tr>`; }).join('') + '</tbody></table></div>'
+      : '<p class="hint" style="margin:0">No tags of yours yet.</p>';
+    if (el._h !== h) { el._h = h; el.innerHTML = h; }
+  },
+  took(r){ if (SHIPS.cfg) { SHIPS.cfg.info = r.info; SHIPS.cfg.roles = r.roles; } if (r.names != null && document.activeElement !== $('#shNames')) $('#shNames').value = r.names; this.set(r.roles); SHNAME.list(); Object.values(MAP.ents).forEach(e => { if (e.ship) MAP.draw(e); }); },
+  clean(){ return !$('#tagPanel .btn.save.dirty') || $('#shRoles').value === this.text || (toast('You have unsaved changes under Edit as text. Save them first.', true), false); },
+  clear(){ this.was = ''; $('#shTagForm').reset(); $('#shTagAdd').textContent = 'Add'; $('#shTagNo').hidden = true; $('#shTagE').textContent = ''; },
+  async send(body){ const r = await api('/api/ais', body); this.took(r); }
+};
+$('#shTagWord').innerHTML = '<option value="">Pick a tag</option>' + Object.entries(SHTAG.WORDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+$('#shTagForm').addEventListener('submit', async ev => {
+  ev.preventDefault(); if (!SHTAG.clean()) return; const mmsi = $('#shTagMmsi').value.trim(), name = $('#shTagName').value.trim(), was = SHTAG.was;
+  try { await SHTAG.send({tagShip:$('#shTagWord').value, mmsi, name, private:$('#shTagPriv').checked, was}); SHTAG.clear(); toast((was ? 'Changed ' : 'Tagged ') + (name || mmsi) + '.'); $('#shTagMmsi').focus(); } catch(e){ $('#shTagE').textContent = e.message; }
+});
+$('#shTagNo').onclick = () => SHTAG.clear();
+$('#shTagList').addEventListener('click', async ev => {
+  const c = ev.target.closest('[data-shtag]'), d = ev.target.closest('[data-shuntag]'); if (!c && !d || !SHTAG.clean()) return; const x = SHTAG.lines()[+(c || d).dataset[c ? 'shtag' : 'shuntag']]; if (!x) return;
+  if (d) { const text = SHTAG.text; try { await SHTAG.send({untagShip:x.key}); if (SHTAG.was === x.key) SHTAG.clear(); toastUndo('Removed the tag.', async () => { try { await SHTAG.send({shRoles:text}); toast('It\'s back.'); } catch(e){ toast(e.message, true); } }); } catch(e){ toast(e.message, true); } return; }
+  const num = /^\d{9}$/.test(x.key), m = x.bad && /\b\d{9}\b/.exec(x.raw); SHTAG.clear(); SHTAG.was = x.key; $('#shTagMmsi').value = num ? x.key : m ? m[0] : ''; $('#shTagName').value = num ? SHTAG.named(x.key) : x.bad ? '' : x.key; $('#shTagWord').value = x.word || ''; $('#shTagPriv').checked = !!x.priv;
+  $('#shTagAdd').textContent = 'Save'; $('#shTagNo').hidden = false; $('#shTagMmsi').focus(); $('#shTagForm').scrollIntoView({block:'nearest'});
+});
+$('#shRolesSave').onclick = async () => { try { const r = await api('/api/ais', {shRoles:$('#shRoles').value}); $('#shRoles').blur(); SHTAG.took(r); toast('Ship tags saved.'); } catch(e){ toast(e.message, true); } };
 $('#acTypeLookup').onchange = async () => { try { await api('/api/acreg', {typeLookup:$('#acTypeLookup').checked}); toast($('#acTypeLookup').checked ? 'Aircraft types will be looked up online.' : 'Aircraft types won\'t be looked up online.'); } catch(e){ toast(e.message, true); } };
 $('#acRolesSave').onclick = async () => { try { await api('/api/acreg', {roles:$('#acRoles').value}); toast('Saved. Aircraft update within a few seconds.'); } catch(e){ toast(e.message, true); } };
 
@@ -366,7 +397,7 @@ const SHIPS = {
   async load(){
     try { this.cfg = await api('/api/ais'); } catch(e){ return; }
     if (!this.had) { this.had = true; api('/api/ais?all=1').then(r => { if (DEMO.playing) return; this.onEvent({ships:r.ships}); ATON.onEvent({atons:r.atons}); }).catch(QUIET); }   // 3.80.0: ships that haven't spoken since this window opened
-    SHTAGS.set(this.cfg.roles); if (document.activeElement !== $('#shRoles')) $('#shRoles').value = this.cfg.roles || '';
+    SHTAG.set(this.cfg.roles);
     if (document.activeElement !== $('#shNames')) $('#shNames').value = this.cfg.names || ''; SHNAME.list();
     $('#shHost').value = this.cfg.host; $('#shPort').value = this.cfg.port; $('#shProto').value = this.cfg.proto;
     try { if (!localStorage.getItem('dws.shView')) { localStorage.setItem('dws.shView', '1'); if (!this.cfg.show && this.cfg.source && this.cfg.source !== 'off') { $('#mapShips').checked = false; saveMapPrefs(); this.save({aisShow:'true'}); } } } catch(e){ QUIET(e); }

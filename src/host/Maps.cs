@@ -1498,7 +1498,7 @@ namespace CommsUnit
     // Zones on the map (a circle, a drawn area, or one of the drawings on the map) and what to watch in them. Checked
     // every 10 seconds on the host, so they work with no window open and as the Windows service. Alerts on entering,
     // leaving, or staying longer than a set time: in the window (with a sound), to linked stations, and by APRS message.
-    static class Geofences
+    static partial class Geofences
     {
         static readonly object gate = new object();
         static Timer timer;
@@ -1522,7 +1522,8 @@ namespace CommsUnit
         static bool B(Dictionary<string, object> o, string k) { return S(o, k) == "True" || S(o, k) == "true"; }
         public static Dictionary<string, object> Status()
         {
-            lock (gate) return new Dictionary<string, object> { { "fences", List() }, { "log", log.AsEnumerable().Reverse().Take(100).ToList() },
+            var linked = Linked(); bool can = Links.On;
+            lock (gate) return new Dictionary<string, object> { { "linked", linked }, { "linking", can }, { "fences", List() }, { "log", log.AsEnumerable().Reverse().Take(100).ToList() },
                 { "inside", spots.Where(x => x.Value.In).Select(x => x.Key).ToList() } };
         }
         public static void Save(Dictionary<string, object> f)
@@ -1532,11 +1533,12 @@ namespace CommsUnit
             l.RemoveAll(x => S(x, "id") == id); l.Add(f);
             Settings.Set("geofences", Program.Json.Serialize(l));
             lock (gate) { foreach (var k in spots.Keys.Where(k => k.StartsWith(id + "|")).ToList()) spots.Remove(k); quietNew[id] = true; quietApart[id] = true; }   // start fresh: no alert for what's already inside
+            Tell(id, f);
             Events.Publish(new Dictionary<string, object> { { "type", "geofences" } });
         }
         public static void Delete(string id)
         {
-            var l = List(); l.RemoveAll(x => S(x, "id") == id); Settings.Set("geofences", Program.Json.Serialize(l));
+            var l = List(); l.RemoveAll(x => S(x, "id") == id); Settings.Set("geofences", Program.Json.Serialize(l)); Tell(id, null);
             Events.Publish(new Dictionary<string, object> { { "type", "geofences" } });
         }
         public static void ClearLog() { lock (gate) log.Clear(); try { File.Delete(LogPath); } catch (Exception qx) { Noticed.Note(qx); } Events.Publish(new Dictionary<string, object> { { "type", "geofences" } }); }
@@ -1610,7 +1612,7 @@ namespace CommsUnit
             {
                 long now = Mono.Ms; if (started == 0) started = now;
                 lock (gate) foreach (var k in spots.Where(x => now - x.Value.Seen > (Moves(x.Key) ? Forget : ForgetAprs)).Select(x => x.Key).ToList()) spots.Remove(k);
-                var fences = List().Where(f => S(f, "off") != "True").ToList(); if (fences.Count == 0) return;
+                var fences = List().Concat(Linked().Where(f => B(f, "alert"))).Where(f => S(f, "off") != "True").ToList();   // 3.96.0: a linked station's, when alerts for it are on here if (fences.Count == 0) return;
                 bool slow = now - slowAt >= 9500; if (slow) slowAt = now;
                 if (!slow && !fences.Any(f => S(f, "kinds").IndexOfAny(new[] { 'a', 'v', 'd' }) >= 0)) return;
                 var items = ((System.Collections.IEnumerable)MapShare.Items(true, !slow)["items"]).Cast<Dictionary<string, object>>().ToList();

@@ -1017,6 +1017,22 @@ What's new in 2.5.0
   - If direwolf.conf already had a digipeater or IGate, its settings carry
     over, and saving turns Dire Wolf's own lines off.
 
+What's new in 3.96.0
+--------------------
+- Geofences can show on linked CommsUnits' maps: tick Share with linked CommsUnits. Changes follow,
+  and each station chooses whether to alert for it. They go over the links only, never to APRS.
+- Tag a ship with a form: its MMSI, its name or both, then the tag. Under Configuration > Tags and
+  names, with Change and Remove for each one.
+- Find Rokus lists the Rokus on your network, so you don't have to look up an address.
+- A CommsUnit that reads the GPS on a Pi SkyHarbor Feeder passes it on to linked CommsUnits.
+- Fixed: Or read it from a GPS, under Basics, left out the GPSes CommsUnit already uses. It now
+  has this computer's, a Pi's and a linked CommsUnit's.
+- Fixed: what was read from a GPS stayed on the screen after you picked another place.
+- Fixed: a ship tag line with an MMSI, a name and a tag did nothing. It's understood now.
+- Fixed: Digipeater and Internet gateway looked grayed out with a KISS TNC, though they work.
+- The channel check before a VARA FM call says how long VARA heard something, and that noise alone
+  can do it when the radio's squelch is open.
+
 What's new in 3.95.2
 --------------------
 - Fixed: a name or type you give a ship now shows on the map right away, also when the ship isn't
