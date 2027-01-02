@@ -1857,6 +1857,25 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         finally:
             for c in (x, y): c.stop(); c.log.close()
 
+    @check("linked copies: another one's drawings can be removed, shape and all")
+    def _():
+        import base64; port = {'p': free(), 'q': free()}; lid = {'p': 'c3' * 8, 'q': 'd4' * 8}; key = base64.b64encode((''.join(sorted(lid.values())) * 16).encode()[:32]).decode()
+        cfg = lambda n, m: {'linkOn': 'true', 'linkId': lid[n], 'linkName': 'Unit ' + n, 'linkPort': str(port[n]), 'linkPeers': json.dumps([{'Id': lid[m], 'Call': 'W7TST-1', 'Name': 'Unit ' + m, 'Addr': '127.0.0.1', 'Port': port[m], 'Network': 'lan', 'Key': key, 'Encrypt': False, 'Share': {k: 'both' for k in ('map', 'msgs', 'chat', 'forms', 'wx')}}])}
+        x, y = Copy('drp', 'W7TST-2', cfg('p', 'q')), Copy('drq', 'W7TST-4', cfg('q', 'p')); names = lambda: [o['name'] for o in x.api('/api/objects')['objects']]
+        try:
+            q = y.page(browser); e_ = lambda s, arg=None: ev(s, arg, q); e_("()=>go('map')"); wait(lambda: e_("()=>!!MAP.map"), 'no map')
+            multi = e_("()=>DRAW.multiCode('a','0',[[47.62,-122.6],[47.63,-122.6],[47.63,-122.59]],'ABCDE')")
+            mk = lambda n, la, sym, co, fr: x.api('/api/objects', {'name': n, 'oldName': '', 'lat': la, 'lon': -122.6, 'sym': sym, 'comment': co, 'every': 10, 'path': 'WIDE2-1', 'via': 'rf', 'from': fr})
+            mk('FIRE BOX', 47.6, chr(92) + 'l', '930/430Fire', 'W7TST-2'); mk('EVAC', 47.62, '/r', 'Leave' + multi, 'W7TST-4')
+            wait(lambda: len([o for o in y.api('/api/links?aprs=1')['items'] if not o.get('me')]) == 2, 'the other one does not know who sends them', 60); e_("()=>{$('#mapAprs').checked=true;MAP.redrawAll();MAP.map.setView([47.61,-122.6],14,{animate:false})}")
+            for n in ('FIRE BOX', 'EVAC'):
+                k = 'obj:' + n; wait(lambda: e_("k=>!!DRAW.shapes[k]", k), 'no shape for ' + n, 40); e_("k=>{MAP.map.setView(MAP.marks[k].getLatLng(),17,{animate:false});MAP.marks[k].openPopup()}", k)
+                wait(lambda: q.locator('.leaflet-popup [data-fremove]').count() == 1, 'no Remove everywhere for ' + n); q.click('.leaflet-popup [data-fremove]'); q.keyboard.press('Enter')
+                wait(lambda: n not in names(), lambda: f'still sent: {names()}', 30); wait(lambda: not e_("k=>!!DRAW.shapes[k]", k), 'the shape of ' + n + ' is still on the map', 30)
+            q.close()
+        finally:
+            for c in (x, y): c.stop(); c.log.close()
+
     @check('linked copies: tags and names show who set them, and can be copied to your own list')
     def _():
         # ta hears everything and has tags; tb has no aircraft or ships of its own, as at a laptop that only links
