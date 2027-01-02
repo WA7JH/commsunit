@@ -915,7 +915,7 @@ print('Extract transferred 3.1 MB (overfetch 0.05) for an archive size of 3.0 MB
         ev("()=>{window.__yes=ASK.yes;ASK.yes=async()=>false}"); pa.fill('#fmPane [data-k="2tt"]', '07:00'); pa.press('#fmPane [data-k="2tt"]', 'Tab'); ev('()=>FORMS.save(false)'); wait(lambda: ev("()=>INC.forms('Period Test').length") == 2, 'not saved'); assert ev("()=>INC.get('Period Test').per.tt") == '06:00' and pa.input_value('#fmPane [data-k="2tt"]') == '07:00', 'one form\'s own time was lost'
         ev("()=>{ASK.yes=window.__yes}"); wait(lambda: 'Period Test' in (a.api('/api/settings').get('formInc') or ''), 'not kept with the settings')
 
-    @check('forms: package an incident, open it on another CommsUnit, delete a draft with Undo, delete the incident')
+    @check('forms: package an incident, open it on another CommsUnit, delete a draft with Undo, delete the incident', needs='forms: one operational period for the incident, on new forms and drafts, never on sent ones or a net log')
     def _():
         ev("()=>{go('forms');INC.cur='Period Test';FORMS.render();window.__ask=FMPICK.ask;FMPICK.ask=async()=>'print';window.__pw=FORMS.printWin;FORMS.printWin=(t,g)=>{window.__print=g}}"); wait(lambda: ev("()=>INC.forms('Period Test').length") == 2, 'its forms are not listed')
         # the draft saved just before can still be drawing the page again, which puts the picked incident back: pick it again
